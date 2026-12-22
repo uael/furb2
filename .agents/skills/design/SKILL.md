@@ -212,6 +212,35 @@ All of it is TOML, as the owner chose. Models and people know it, it takes comme
 - A file is read again when it changes, and the change is an event of the log. A session that plays again never reads the file of today.
 - A secret never stands in one: the file names where it is.
 
+### 19. How a mind runs
+
+One loop runs all of a mind, one piece at a time, so between two awaits no other program changes a name. In furb-land the rules below were
+spread over local state: 55 repairs concern who speaks next, 10 a wait that cannot end, and 9 a close that ended work.
+
+| Question | Rule | Weight, and the strongest other |
+|---|---|---|
+| A reply | It is a program with a task of its own. It can wait for hours while later replies run beside it | 90. One program at a time (45): the model could answer nobody while it waits |
+| Work in the background | An act starts when it is made. When no program awaits it, its end is told once, as soon as no program of its prompt runs | 80. Told at once (58): a reply is paid for a result that the program was about to await |
+| Who is asked | A prompt with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
+| A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
+| A stop | `stop(name)` ends one program or one act. A person can do the same, or stop a whole prompt with all that runs for it | 88. Only a whole prompt (50): a change of course then ends good work too |
+| A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
+| A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
+| A wait that nothing can end | The program is stopped and told why | 90. Wait for ever (0) |
+| A call that nobody awaits | It is told at once, since the function did not run | 88. Silence (0) |
+| A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
+| Replies that do nothing | After three, a person is asked, with what is open | 80 |
+
+What the model must see of this, beside the code itself:
+
+- The last line of each turn names what still runs for that prompt and since when, so it never has to guess or to ask.
+- A path that starts with `furb:` reads any file that furb ships, the kernel too, so a mind can look up each thing that its text leaves out.
+- The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
+
+In the code and under the random orders today: the first two rules, turns by who waits longest, a message during work, a close, a fault, a
+wait that nothing can end, and three replies that do nothing. Not yet: a person before all, `stop(name)`, a call that nobody awaits, a call
+that blocks, the line of what runs, and `furb:`.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
