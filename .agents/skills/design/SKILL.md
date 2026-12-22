@@ -1,10 +1,14 @@
-# furb v2: the design
+---
+name: design
+description: Use when you design, change or judge a part of furb v2, or when one of its criteria fails.
+---
+# The design of furb v2
 
 A session is a room. People and chains talk and work in it. A chain is a model with a living Python: each of its replies is a
 program, and the names that it binds stay. One daemon owns every session, and each client reads and speaks through one door.
 
-This is the best answer so far to `ACCEPTANCE.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
-them from passing, the decision goes, however much was built on it. `LEARNED.md` holds what already proved false.
+This is the best answer so far to `AGENTS.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
+them from passing, the decision goes, however much was built on it. The last section holds what already proved false.
 
 The decisions that could fall first, with what would show it:
 
@@ -92,6 +96,18 @@ one block. A thread is a kit that groups messages by what they are about (89 for
 The core holds words, acts, prompts, crafted first replies, the room and who speaks next. Chains, compaction, memory, skills, each
 provider and each view are kits, and they use the same door as the kit of a stranger. The core answers a prompt with no kit loaded.
 
+The core names none of them and works without any. A kit is a folder that holds all that it brings, and a built-in kit is no other thing:
+
+| File | What it holds |
+|---|---|
+| `mind.py` | Its code in the Python of each mind, which is also what a model reads of it |
+| `window.py` | Its parts of the window |
+| `skills/` | The texts that a model loads when a task needs them |
+| a program | What answers its acts outside, such as a provider of models |
+| `check.py` | Its laws over random orders of events, with the faults that they must see |
+
+No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another mind asks for a mind.
+
 ### 10. Providers of models
 
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
@@ -163,7 +179,7 @@ The price: time stands still inside a step. A word that times a loop of its own 
 
 | Option | Weight | Why |
 |---|---|---|
-| **One door in the core, `compact(keep, text)`, and the policy in a kit** | 90 | The past of a model changes in one place only. What people said and what is still open stays by itself, whatever a kit asks. |
+| **One door in the core, `forget(keep, text)`, and the policy in a kit** | 90 | The past of a model changes in one place only. What people said and what is still open stays by itself, whatever a kit asks. |
 | All of it in a kit, which writes the list of turns | 52 | Each other kit could then change the past too, and nothing guards an open prompt. |
 | All of it in the core | 45 | When to compact and what to keep are matters of taste, and each change would be one of the core. |
 
@@ -229,3 +245,16 @@ kills and no fault.
 
 Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, two people at once, a view, and
 the undo of a step. The library of the guest comes from a build published by one person: v2 must build it from the source of CPython.
+
+## What proved false
+
+One entry for each belief that a run or a question overturned: what was believed, what showed it false, what changed.
+
+- **The counter names an act wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. An act now takes its name from its row in the log.
+- **The changed memory of a chain can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
+- **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
+- **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
+- **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
+- **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
+- **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
+- **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.

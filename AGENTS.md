@@ -1,6 +1,19 @@
-# What must hold
+# furb v2
 
-These criteria judge furb v2. The design does not: `DESIGN.md` is the best answer so far, and it may change at any time, also as a whole.
+A harness in which each reply of a model is a Python program that runs at once, in a session that people and models share.
+
+- `text/` is what each model reads: the engine, which is also the code that runs, and the doctrine. furb sends both, so neither is a note.
+- `guest/` is what runs that code. A model never reads it.
+- `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
+  kit and works without any.
+- `check/` proves it: `orders.py` plays random orders of events, `apart.py` finds a kit named in the core, `size.py` counts what a model
+  reads, and `accept.py` runs the check of each criterion below.
+- Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
+- What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
+
+## What must hold
+
+These criteria judge furb v2. The design does not: it is the best answer so far, and it may change at any time, also as a whole.
 Only the owner moves a criterion. A bound marked * is a proposal of the agent, and any other comes from the words of the owner.
 
 Each check goes through what a person or a program can reach from outside: the command `furb`, its door and its files. So the same checks
@@ -21,6 +34,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | self-aware | A model understands what runs it | It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use | - |
 | extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay | - |
 | like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here | - |
+| core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
 | many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | - |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
@@ -37,4 +51,5 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
 2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
 3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
-4. What was believed, what showed it false and what changed goes into `LEARNED.md`, so that no later turn believes it again.
+4. What was believed, what showed it false and what changed goes to the end of the skill `design`, so that no
+   later turn believes it again.
