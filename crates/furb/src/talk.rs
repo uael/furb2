@@ -3,8 +3,6 @@ use crate::{Here, fault::{Fault, Result}, session::MAIN};
 use serde_json::{Value, json};
 use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, process, thread, time::Duration};
 
-/// The model of a new session, when nobody names one.
-const MODEL: &str = "haiku";
 const TRIES: u32 = 600;
 
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
@@ -17,9 +15,8 @@ fn join(here: &Here) -> Result<UnixStream> {
     if !started {
       let path = here.session.join("daemon.log");
       let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
-      let model = env::var("FURB_MODEL").unwrap_or_else(|_| MODEL.to_owned());
       let program = env::current_exe().map_err(Fault::at(&path))?;
-      process::Command::new(&program).arg("serve").arg(&here.folder).arg(model).process_group(0).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(log).spawn().map_err(Fault::at(&program))?;
+      process::Command::new(&program).arg("serve").arg(&here.folder).process_group(0).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(log).spawn().map_err(Fault::at(&program))?;
       started = true;
     }
     thread::sleep(Duration::from_millis(50));
@@ -50,6 +47,10 @@ fn talk(here: &Here, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::
         break;
       }
       from = line.pointer("/fact/n").and_then(Value::as_i64).unwrap_or(from);
+      for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
+        let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));
+        writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(|why| Fault::File("the terminal".to_owned(), why))?;
+      }
       if each(&line).map_err(|why| Fault::File("the terminal".to_owned(), why))? {
         return Ok(());
       }
@@ -78,9 +79,23 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
   })
 }
 
-/// Say something in the room.
+/// Say something in the room, or give a command and print its answer.
 pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
-  talk(here, Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()))
+  if !text.starts_with('/') {
+    return talk(here, Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()));
+  }
+  let mut id = String::new();
+  talk(here, Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+    if let Some(row) = line.get("row").and_then(Value::as_i64) {
+      id = format!("command{row}");
+    }
+    let Some([Value::String(kind), Value::String(by), _, Value::String(about), Value::String(text)]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    if kind != "tell" || *by != id || *about != id {
+      return Ok(false);
+    }
+    writeln!(io::stdout(), "{text}")?;
+    Ok(true)
+  })
 }
 
 /// Print each fact as it comes.

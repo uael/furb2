@@ -721,7 +721,7 @@ dependencies = [
  "serde_json",
  "sha2 0.11.3",
  "thiserror",
- "toml",
+ "toml_edit",
  "wasmtime",
 ]
 
@@ -1625,6 +1625,7 @@ dependencies = [
  "indexmap",
  "toml_datetime",
  "toml_parser",
+ "toml_writer",
  "winnow",
 ]
 

@@ -47,6 +47,9 @@ pub(crate) struct Client {
   pub(crate) halted: Vec<(String, String)>,
   /// What it was last told that each mind waits for.
   pub(crate) waiting: BTreeMap<String, String>,
+  /// What it was last told that each mind can be told as a command, and at which change of the settings.
+  pub(crate) commands: BTreeMap<String, Value>,
+  pub(crate) config: u64,
   /// How far it read along with each act that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
   who: String,
@@ -78,6 +81,7 @@ struct Line {
   about: String,
   say: Option<String>,
   prompt: Option<String>,
+  command: Option<String>,
   #[serde(default)]
   shape: String,
   #[serde(default)]
@@ -90,7 +94,7 @@ struct Line {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), waiting: BTreeMap::new(), flows: BTreeMap::new(), who: "@somebody".to_owned(), waits: Vec::new() }
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), who: "@somebody".to_owned(), waits: Vec::new() }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {
@@ -125,7 +129,7 @@ impl Client {
     if let Some(before) = line.before {
       return Ok(Asked::Older { before, most: line.most.unwrap_or(400).clamp(0, 4000) });
     }
-    let Line { key, to, about, reader, say, prompt, shape, craft, stop, answer, value, .. } = line;
+    let Line { key, to, about, reader, say, prompt, command, shape, craft, stop, answer, value, .. } = line;
     if let Some(name) = answer {
       return Ok(Asked::Answer { mind: to, name, key, value });
     }
@@ -133,6 +137,8 @@ impl Client {
       vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
     } else if let Some(text) = prompt {
       vec![json!("prompt"), json!("prompt?"), json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
+    } else if let Some(text) = command {
+      vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {
       vec![json!("stop"), json!(name)]
     } else {

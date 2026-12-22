@@ -38,6 +38,8 @@ pub(crate) struct Said {
   pub(crate) acts: Vec<Box<RawValue>>,
   pub(crate) waits: Value,
   pub(crate) clock: Option<f64>,
+  /// What can be called as a command, when that changed.
+  pub(crate) commands: Option<Value>,
 }
 
 /// Why a step has no answer. After each of them the heap is worth nothing, and its last image is.

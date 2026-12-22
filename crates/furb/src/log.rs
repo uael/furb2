@@ -21,6 +21,7 @@ create table if not exists long(digest text primary key, said text not null) str
 create table if not exists act(mind text not null, name text not null, row integer not null, state text, primary key(mind, name)) strict, without rowid;
 create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
 create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
+create table if not exists commands(mind text primary key, said text not null) strict, without rowid;
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
@@ -338,9 +339,33 @@ impl Log {
   }
 
   pub(crate) fn waits(&self) -> Result<Vec<(String, String)>> {
-    let mut ask = self.db.prepare_cached("select mind, said from waits order by mind")?;
+    self.pairs("select mind, said from waits order by mind")
+  }
+
+  /// What each mind can be told as a command, as its heap last said it.
+  pub(crate) fn commands(&self) -> Result<Vec<(String, String)>> {
+    self.pairs("select mind, said from commands order by mind")
+  }
+
+  pub(crate) fn commanded(&self, mind: &str, said: &str) -> Result<()> {
+    self.db.prepare_cached("insert into commands values(?1, ?2) on conflict(mind) do update set said = ?2")?.execute(params![mind, said])?;
+    Ok(())
+  }
+
+  /// Each change of a setting that a session heard, the oldest first.
+  pub(crate) fn settings(&self) -> Result<Vec<(String, String)>> {
+    self.pairs("select mind, said from fact where kind = 'set' and cause = 0 and cut is null order by n")
+  }
+
+  fn pairs(&self, ask: &str) -> Result<Vec<(String, String)>> {
+    let mut ask = self.db.prepare_cached(ask)?;
     let got = ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// Who gave a command.
+  pub(crate) fn author(&self, mind: &str, row: i64) -> Result<Option<String>> {
+    Ok(self.db.prepare_cached("select json_extract(said, '$[1]') from fact where mind = ? and row = ? and kind = 'command'")?.query_row(params![mind, row], |r| r.get(0)).optional()?)
   }
 
   /// The saved pages of a mind, each with its place.

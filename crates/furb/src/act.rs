@@ -8,7 +8,8 @@ use std::collections::HashMap;
 macro_rules! acts {
   ($($kind:literal $name:ident { $($word:ident: $type:ty),* })*) => {
     $(#[derive(Debug, Deserialize)]
-    pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $(pub(crate) $word: $type),* })*
+    pub(crate) struct $name { _kind: IgnoredAny, #[expect(dead_code, reason = "most kinds do not ask who")]
+    pub(crate) by: Option<String>, $(pub(crate) $word: $type),* })*
 
     #[derive(Debug)]
     pub(crate) enum Act { $($name($name)),* }
@@ -38,4 +39,8 @@ acts! {
   "stop" Stop { id: String }
   "tell" Tell { to: String, about: Value, text: Value }
   "mind" Mind { label: String, source: String, model: Value }
+  "kit" Take { name: String }
+  "model" Model { name: String }
+  "config" Setting { key: String, value: Value, place: String }
+  "reload" Reload {}
 }
