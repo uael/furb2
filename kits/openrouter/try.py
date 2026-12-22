@@ -1,0 +1,154 @@
+#!/usr/bin/env python3
+"""Plays a server in the place of OpenRouter, and checks what openrouter.py says to each answer. It asks no model.
+
+Run it with no argument. It also runs each case that a planted fault concerns on a copy with that fault, which must fail.
+"""
+import http.server, json, os, subprocess, sys, tempfile, threading, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+USAGE = {'prompt_tokens': 100, 'completion_tokens': 7, 'prompt_tokens_details': {'cached_tokens': 80}}
+asked, script = [], []
+
+
+def piece(text=None, end=None, **more):
+  return dict({'choices': [{'delta': {'content': text} if text else {}, 'finish_reason': end}]}, **more)
+
+
+WHOLE = [piece('```python\nprint('), piece('1)\n'), piece('```', end='stop'), {'choices': [], 'usage': USAGE}, '[DONE]']
+
+
+class Server(http.server.BaseHTTPRequestHandler):
+  def log_message(self, *_):
+    pass
+
+  def do_GET(self):
+    self.answer(200, json.dumps({'data': [{'id': 'maker/one'}, {'id': 'maker/two'}, {'id': 'other/two'}]}))
+
+  def do_POST(self):
+    asked.append((time.time(), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
+    status, heads, lines = script.pop(0)
+    if status != 200:
+      return self.answer(status, json.dumps({'error': {'code': status, 'message': 'no'}}), heads)
+    self.send_response(200)
+    self.end_headers()
+    self.wfile.write(b': OPENROUTER PROCESSING\n\n')
+    for line in lines:
+      if isinstance(line, (int, float)):
+        time.sleep(line)
+      else:
+        self.wfile.write(b'data: %s\n\n' % (line if isinstance(line, str) else json.dumps(line)).encode())
+        self.wfile.flush()
+
+  def answer(self, status, text, heads=()):
+    self.send_response(status)
+    for key, value in dict(heads).items():
+      self.send_header(key, value)
+    self.send_header('Content-Length', str(len(text)))
+    self.end_headers()
+    self.wfile.write(text.encode())
+
+
+def play(program, url, answers, model='openrouter/maker/one/low', key='a key', **settings):
+  """Run the program on answers in turn. Give its text, its waits, its done, its exit and what it wrote to stderr."""
+  asked[:], script[:] = [], answers
+  with tempfile.TemporaryDirectory() as folder:
+    ask = {'model': model, 'system': 'You are furb.', 'turns': [['prompt1', 'Hello'], ['craft1', 'x = 1'], ['told1', 'a'], ['told2', 'b']], 'same': 2,
+      'mind': 'main', 'settings': dict(settings, url=url)}
+    with open(os.path.join(folder, 'ask.json'), 'w') as file:
+      json.dump(ask, file)
+    env = dict({one: value for one, value in os.environ.items() if not one.startswith('OPENROUTER')}, OPENROUTER_API_KEY=key)
+    ran = subprocess.run([sys.executable, program], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
+  lines = [json.loads(line) for line in ran.stdout.decode().splitlines()]
+  text = ''.join(line.get('text', '') for line in lines)
+  return text, [line for line in lines if 'waits' in line], [line['done'] for line in lines if 'done' in line], ran.returncode, ran.stderr.decode()
+
+
+def whole(run):
+  text, waits, done, code, _ = run
+  sent = asked[-1][1]
+  assert text == 'print(1)', text
+  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7}] and code == 0, (done, code)
+  assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'user'], sent['messages']
+  assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'] == 'maker/one' and sent['reasoning'] == {'effort': 'low'}, sent
+  return waits
+
+
+def limit(run):
+  waits = whole(run)
+  assert len(waits) == 1 and asked[1][0] - asked[0][0] >= 4 and waits[0]['until'] >= asked[0][0] + 4, (waits, asked)
+
+
+def cut(run):
+  text, _, done, code, err = run
+  assert (text, done, code) == ('print(1', [], 1) and 'cut' in err and len(asked) == 1, run
+
+
+def refused(word):
+  def check(run):
+    text, _, done, code, err = run
+    assert (text, done, code) == ('', [], 1) and word in err and 'a key' not in err, run
+  return check
+
+
+def waited(word):
+  def check(run):
+    waits = whole(run)
+    assert any(word in one['waits'] for one in waits), waits
+  return check
+
+
+CASES = {
+  'pieces': (whole, [(200, {}, WHOLE)], {}),
+  'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + WHOLE[2:])], {}),
+  'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one/low'}),
+  'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
+  'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
+  'a host that is down': (waited('503'), [(503, {}, []), (200, {}, WHOLE)], {}),
+  'a cut before the text': (waited('cut'), [(200, {}, []), (200, {}, WHOLE)], {}),
+  'a cut in the text': (cut, [(200, {}, [piece('print(1')])], {}),
+  'an error in the stream': (waited('busy'), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
+  'a wrong key': (refused('refuses the key'), [(401, {}, [])], {}),
+  'no credit': (refused('no credit'), [(402, {}, [])], {}),
+  'no key': (refused('No key'), [], {'key': ''}),
+  'a thought': (waited('thinks'), [(200, {}, [{'choices': [{'delta': {'reasoning': 'hm'}}]}] + WHOLE)], {}),
+  'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + WHOLE)], {'quiet': 1, 'stall': 9}),
+  'a stall': (waited('said nothing for 2 seconds'), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
+}
+# A fault to plant: the case that must see it, what stands in the program, and what takes its place.
+PLANTED = {
+  'a limit with a reset': ("max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
+  'a fence in a piece of its own': ("if not self.sent and not self.fenced:", "if not self.sent:"),
+  'a cut in the text': ("if why != 'stop':", "if why not in ('stop', None):"),
+}
+
+
+def main():
+  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  url, bad = 'http://127.0.0.1:%d/v1' % server.server_port, []
+
+  def holds(program, name):
+    check, answers, more = CASES[name]
+    try:
+      check(play(program, url, list(answers), **more))
+    except AssertionError as no:
+      return str(no) or 'it does not hold'
+
+  for name in CASES:
+    no = holds(os.path.join(HERE, 'openrouter.py'), name)
+    no and bad.append('%s: %s' % (name, no))
+  with open(os.path.join(HERE, 'openrouter.py')) as file:
+    text = file.read()
+  for name, (good, wrong) in PLANTED.items():
+    assert text.count(good) == 1, 'the fault for %s has no place to stand' % name
+    with tempfile.TemporaryDirectory() as folder:
+      with open(os.path.join(folder, 'openrouter.py'), 'w') as file:
+        file.write(text.replace(good, wrong))
+      holds(os.path.join(folder, 'openrouter.py'), name) or bad.append('%s: the planted fault was not seen' % name)
+  print('%d cases, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED), len(bad)))
+  print('\n'.join(bad))
+  return bool(bad)
+
+
+if __name__ == '__main__':
+  sys.exit(main())
