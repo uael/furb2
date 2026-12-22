@@ -15,7 +15,7 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, mem, path::PathBuf, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The mind that a person speaks to when he names nobody.
 pub(crate) const MAIN: &str = "main";
@@ -963,18 +963,29 @@ impl Session {
   }
 }
 
-/// Live until the store fails. A kill at any moment ends it as well as anything else does.
-pub(crate) async fn live(mut session: Session, door: UnixListener) -> Result<()> {
+/// Ready once the process that started this daemon is gone, which the end of stdin says. A daemon that serves more than one run never is.
+async fn left(once: bool) -> Result<()> {
+  if !once {
+    return pending().await;
+  }
+  apart(|| io::copy(&mut io::stdin().lock(), &mut io::sink()).map_err(|why| format!("stdin: {why}"))).await.map(drop).map_err(Fault::Refused)
+}
+
+/// Live until the store fails, or, for the daemon of one run, until the process that started it is gone. A kill at any moment ends it as
+/// well as anything else does.
+pub(crate) async fn live(mut session: Session, door: UnixListener, once: bool) -> Result<()> {
   let mut work = FuturesUnordered::new();
   work.push(run(Task::Accept(Rc::new(door))));
   for task in session.begin()? {
     work.push(run(task));
   }
+  let mut gone = pin!(left(once).fuse());
   loop {
     for task in session.due()? {
       work.push(run(task));
     }
     let done = select_biased! {
+      end = gone => return end,
       done = work.select_next_some() => Some(done),
       () = sleep(session.rest()).fuse() => None,
     };

@@ -331,6 +331,9 @@ impl Config {
         (key.value, key.from) = (value.clone(), Some(from.clone()));
       }
     }
+    if let (Some(model), Some(key)) = (&shipped.model, all.keys.iter_mut().find(|key| key.one.key == "model")) {
+      (key.value, key.from) = (Value::String(model.clone()), Some(("--model".to_owned(), 0)));
+    }
     all.join();
     let order: Vec<String> = all.value("order").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
     all.kits.sort_by_key(|kit| order.iter().position(|name| *name == kit.name).unwrap_or(usize::MAX));

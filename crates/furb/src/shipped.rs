@@ -14,6 +14,8 @@ pub(crate) struct Shipped {
   pub(crate) home: PathBuf,
   /// The file with the settings of the person.
   pub(crate) mine: PathBuf,
+  /// The model that the command line gives for one run, over each file.
+  pub(crate) model: Option<String>,
 }
 
 /// A kit as a mind runs it: its name, its code and its settings.
