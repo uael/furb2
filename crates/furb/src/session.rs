@@ -405,11 +405,11 @@ impl Session {
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
       Done::Opened { mind, got } => {
-        if let Some(life) = self.minds.get_mut(&mind) {
-          match got {
-            Ok((heap, prints, clock)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
-            Err(why) => life.halted = Some(why.to_string()),
-          }
+        match (got, self.minds.get_mut(&mind)) {
+          (Ok((heap, prints, clock)), Some(life)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
+          (Err(why), Some(life)) if self.log.knows(&mind, "born")? => life.halted = Some(why.to_string()),
+          (Err(why), Some(_)) => self.born(&mind, Err(why.to_string()))?,
+          (_, None) => {}
         }
         Ok(Vec::new())
       }
@@ -496,6 +496,9 @@ impl Session {
       tasks.extend(self.start(act)?);
     }
     self.dropped(&event.mind)?;
+    if kind(&event.said) == "born" {
+      self.born(&event.mind, Ok(()))?;
+    }
     Ok(tasks)
   }
 
@@ -539,9 +542,13 @@ impl Session {
     self.log.cut(&step, &why)?;
     let mut event = step.event;
     let mind = event.mind.clone();
+    let last = why.lines().last().unwrap_or_default();
+    if kind(&event.said) == "born" && self.log.maker(&mind)?.is_some() {
+      self.born(&mind, Err(format!("this mind could not begin: {last}")))?;
+      return Ok(Vec::new());
+    }
     let task = self.wake(&mind)?;
     if misfit {
-      let last = why.lines().last().unwrap_or_default();
       self.tell(&event, Err(last.split_once(": ").map_or(last, |(_, why)| why).to_owned()));
       return Ok(vec![task]);
     }
@@ -583,7 +590,15 @@ impl Session {
     let places = self.places.clone();
     match asked {
       Err(why) => self.end(&act, Err(why), None),
-      Ok(Act::Bash(_) | Act::Reply(_)) if state.as_deref() == Some(STOP) && !self.job(&act).exists() => self.settle(&[act])?,
+      // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.
+      Ok(Act::Bash(_) | Act::Reply(_)) if state.as_deref() == Some(STOP) => {
+        let folder = self.job(&act);
+        if folder.exists() {
+          job::stop(&folder).map_err(Fault::at(&folder))?;
+          return Ok(Some(Task::Job { act, folder, reply: false }));
+        }
+        self.settle(&[act])?;
+      }
       Ok(Act::Bash(one)) => {
         let spec = Spec { program: ["bash", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&act);
@@ -694,6 +709,8 @@ impl Session {
         job::stop(&folder).map_err(Fault::at(&folder))?;
         return self.settle(&[act]);
       }
+      // A birth goes to its end, since a mind that is not born yet cannot stand alone.
+      Some(Ok(Act::Mind(_))) => return self.settle(&[act]),
       Some(Ok(Act::Prompt(one))) if self.minds.contains_key(&one.to) => {
         let name = id(&which, &one.to);
         self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), ..Event::default() });
@@ -721,9 +738,30 @@ impl Session {
       self.birth(&name, copy)?;
       task = Some(self.wake(&name)?);
     }
-    self.hear(&name, Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() });
-    self.end(act, Ok(json!(name)), None);
+    if self.log.knows(&name, "born")? {
+      self.end(act, Ok(json!(name)), None);
+    } else if let Some(life) = self.minds.get_mut(&name) {
+      // Nothing comes before it: a copy that hears another event first goes on as its source.
+      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() }, 0));
+    }
     Ok(task)
+  }
+
+  /// A mind is born once its first step stands in the log. Until then the act that asks for it stays open, so a start after a kill begins
+  /// the birth again. A birth that fails leaves no mind, and who asked hears why. The main mind is asked for by nobody.
+  fn born(&mut self, name: &str, got: Answer<()>) -> Result<()> {
+    let Some(act) = self.log.maker(name)? else {
+      if let (Err(why), Some(life)) = (got, self.minds.get_mut(name)) {
+        life.halted = Some(why);
+      }
+      return Ok(());
+    };
+    if got.is_err() {
+      self.minds.remove(name);
+      self.log.unborn(name)?;
+    }
+    self.end(&act, got.map(|()| json!(name)), None);
+    Ok(())
   }
 
   /// What a client asked, line by line.

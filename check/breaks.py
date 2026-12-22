@@ -110,6 +110,36 @@ close("done")""", to="twin")
   law(sorted(s.file("effect").splitlines()) == ["main task", "main word", "twin own"], "the effects are", s.file("effect").splitlines())
 
 @case
+def stops(s):
+  """A stop stood in the log and not yet in the folder of its job when the daemon was killed, and the next daemon ran the job."""
+  met, known, jobs = 0, set(), s.place / "jobs"
+  for n in range(6):
+    s.send({"key": f"stops{n}", "to": "main", "prompt": "eight", "shape": "typing.Any", "craft": [f"for a in [bash('echo ran >> effects') for i in range(8)]: stop(a.id)\nclose({n})"]})
+    end = time.monotonic() + 20
+    while time.monotonic() < end and not {p.name for p in jobs.iterdir() if p.suffix != ".new"} - known: pass
+    s.end()
+    known |= {p.name for p in jobs.iterdir()}
+    left = [name for name, in s.rows("select name from act where state = 'stop'") if (s.place / f"jobs/main.{name}").exists() and not (s.place / f"jobs/main.{name}/stop").exists()]
+    met += len(left)
+    s.begin_again(); s.rest()
+    law(s.file("effects") is None, "of the jobs", left, "that were stopped, there ran", s.file("effects"))
+  law(met, "no kill came between the folder and its mark, so this proves nothing")
+
+@case
+def unborn(s):
+  """A kill after a copy was named and before its birth left a mind that took itself for its source."""
+  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await chain('kid', source=me.name))")
+  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+  time.sleep(0.3)
+  s.end()
+  law(not s.said("born", "kid", acts=False), "the copy was born before the kill, so this proves nothing")
+  s.begin_again()
+  law(s.answer(id, most=60) == "kid", "the copy has another name")
+  s.until("birth of the copy", 30, lambda: s.said("born", "kid", acts=False))
+  law(s.answer(s.ask("b", "close(me.name)", to="kid"), "kid", 30) == "kid", "the copy takes itself for", s.said("close", "kid"))
+  law(s.rows("select said from waits where mind = 'kid'") == [("{}",)], "the copy waits for", s.rows("select * from waits"))
+
+@case
 def young(s):
   """A copy of a mind that computes at that moment was that mind as it had been long before."""
   s.answer(s.ask("a", "close(await chain('kid'))"))

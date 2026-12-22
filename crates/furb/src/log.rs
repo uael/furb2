@@ -162,6 +162,22 @@ impl Log {
     Ok(())
   }
 
+  /// The act that asks for a mind which is not born yet. Its state is the name that the mind gets.
+  pub(crate) fn maker(&self, name: &str) -> Result<Option<(String, String)>> {
+    Ok(self.db.prepare_cached("select mind, name from act where state = ? and name glob 'mind[0-9]*'")?.query_row([name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  }
+
+  /// Take back a mind whose birth failed.
+  pub(crate) fn unborn(&mut self, name: &str) -> Result<()> {
+    let to = self.db.transaction()?;
+    for table in ["page", "seen", "waits"] {
+      to.execute(&format!("delete from {table} where mind = ?"), [name])?;
+    }
+    to.execute("delete from mind where name = ?", [name])?;
+    to.commit()?;
+    Ok(())
+  }
+
   pub(crate) fn knows(&self, mind: &str, key: &str) -> Result<bool> {
     Ok(self.db.prepare_cached("select 1 from log where mind = ? and key = ?")?.exists(params![mind, key])?)
   }
