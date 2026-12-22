@@ -4,7 +4,7 @@
 def begin(engine, kits, space):
   global furb
   furb = sys.modules["window"] = types.ModuleType("window")
-  furb.loop = loop
+  furb.loop, furb.blame = loop, lambda kit: _furb.library("@" + kit)  # the host asks no more than whose part runs, for the case that it must cut it
   exec(compile(engine, "window", "exec"), furb.__dict__)
   for name, code in kits: furb.load(name, code)
 

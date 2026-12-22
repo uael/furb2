@@ -18,7 +18,9 @@ const PAUSE: f64 = 0.5;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
-const MOST: usize = 4 << 20;
+const MOST: usize = 1 << 20;
+/// A step of the parts that computes longer than this is cut: about half a second.
+const FUEL: u64 = 2_000_000_000;
 /// After so many faults of its heap in a row, a window ends and says why.
 const FAULTS: u32 = 3;
 
@@ -52,6 +54,10 @@ struct Window<'a> {
   state: Option<(Value, f64)>,
   next: Vec<String>,
   faults: u32,
+  /// Where a button of the mouse went down, as a row and a column.
+  held: Option<(usize, usize)>,
+  /// The text of each kit that was cut. It stays out until it has another text.
+  shut: BTreeMap<String, String>,
   open: bool,
 }
 
@@ -90,7 +96,7 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
         image
       }
     };
-    guest.wake(&image).await
+    Ok(guest.wake(&image).await?.with_fuel(FUEL))
   })
 }
 
@@ -105,7 +111,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let heap = fresh(here, &runtime, &guest, &texts)?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, open: true };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, shut: BTreeMap::new(), open: true };
   let old = fs::read(here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
@@ -159,7 +165,7 @@ impl Window<'_> {
     self.state = Some((old.clone(), f64::INFINITY));
     let about = json!({"who": who, "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = vec![json!(["open", about, old]).to_string()];
-    events.extend(self.texts.kits.iter().map(|(name, code)| json!(["kit", name, code]).to_string()));
+    events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
     events.append(&mut self.next);
     self.step(false, &events)
   }
@@ -225,16 +231,39 @@ impl Window<'_> {
     Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
   }
 
-  fn said(&self, input: Input) -> Value {
+  fn said(&mut self, input: Input) -> Value {
     match input {
       Input::Key(name) => json!(["key", name]),
       Input::Text(text) => json!(["type", text]),
       Input::Paste(text) => json!(["paste", text]),
-      Input::Mouse { what, x, y } => json!(["mouse", what, self.painter.at(x, y), x, y]),
+      Input::Mouse { what, x, y } => self.moused(what, x, y),
       Input::Focus(here) => json!(["focused", here]),
       Input::Paper(color) => json!(["paper", color]),
       Input::Nothing => json!(["nothing"]),
     }
+  }
+
+  /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text.
+  fn moused(&mut self, what: &str, x: usize, y: usize) -> Value {
+    match (what, self.held) {
+      ("down", _) => {
+        self.held = Some((y, x));
+        self.painter.mark(None);
+      }
+      ("drag", Some(from)) => self.painter.mark(Some([from, (y, x)])),
+      ("up", Some(from)) => {
+        self.held = None;
+        let text = self.painter.picked();
+        if from == (y, x) || text.is_empty() {
+          self.painter.mark(None);
+          return json!(["click", self.painter.at(x, y)]);
+        }
+        return json!(["marked", text]);
+      }
+      (wheel, _) if wheel.starts_with("wheel") => return json!(["key", wheel]),
+      _ => {}
+    }
+    json!(["nothing"])
   }
 
   /// Send what waits, and read what the session said.
@@ -323,7 +352,15 @@ impl Window<'_> {
       Ok(said) => said,
       Err(why) => {
         self.faults += 1;
-        let (Stopped::Cut { why, .. } | Stopped::Raised(why)) = why;
+        let (guilty, why) = match why {
+          Stopped::Cut { program, why } => (program, why),
+          Stopped::Raised(why) => (String::new(), why),
+        };
+        if let Some(code) = self.texts.kits.get(&guilty) {
+          self.shut.insert(guilty.clone(), code.clone());
+          self.faults = 0;
+          return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
+        }
         if self.faults >= FAULTS {
           return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
         }
@@ -365,6 +402,10 @@ impl Window<'_> {
       "theme" => {
         self.painter.dress(one);
         self.painter.forget();
+      }
+      "copy" => {
+        let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
+        self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
       }
       "quit" => self.open = false,
       other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),

@@ -9,7 +9,7 @@ A part is a function with a public name that gives what it shows. A kit brings i
   @on("fact")          hears each event of that kind.
   @complete("/")       what the sign completes: a function from the word so far to [name, about] pairs.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
-import asyncio, difflib, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, difflib, inspect, json, re, time, traceback, types
 
 me = types.SimpleNamespace(who="", id="", folder="", model="", width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
@@ -148,10 +148,14 @@ def show(name, *x):
   def at(i):
     if i < 0: return None
     kit, _, _, f, wraps = layers[i]
-    try: return f(at(i - 1), *x) if wraps else f(*x)
+    below = at(i - 1) if wraps else None
+    if kit != "furb": blame(kit)
+    try: return f(below, *x) if wraps else f(*x)
     except Exception as why:
       notice(f"{name} of {kit} failed: {fault(why)}", "bad")
-      return at(i - 1)
+      return below if wraps else at(i - 1)
+    finally:
+      if kit != "furb": blame("")
   return at(len(layers) - 1)
 
 def has(name): return ("part", name) in doors
@@ -177,6 +181,11 @@ def save():
 def again(wait):
   """Draw again after so many seconds."""
   me.due = min(me.due or 1e300, me.now + wait)
+
+def copy(text):
+  """Put a text on the clipboard of this person, also over ssh."""
+  do("copy", base64.b64encode(text.encode()).decode())
+  notice(f"copied {many(text.count(chr(10)) + 1, 'line')}", "good", 3)
 
 def notice(said, style="dim", stay=8):
   """Say something to this person alone, for some seconds."""
@@ -238,81 +247,133 @@ class Act:
   def lasted(self): return (self.end or me.now) - self.at
 
 class Item:
-  """One thing in the room: sort is talk, work, ask or note."""
-  def __init__(self, sort, at, **o): self.sort, self.at, self.key = sort, at, f"i{len(items)}"; self.__dict__.update(o)
+  """One thing in the room: sort is talk, work, ask or note, and key names it for good."""
+  def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-acts, minds, requests, waits, live, items, halted = {}, {}, {}, {}, {}, [], []
+acts, minds, asked, waits, live, items, halted, ended = {}, {}, {}, {}, {}, [], [], {}
 DONE = "tell", "close", "stop", "forget", "craft"  # what is done once the log holds it
+me.first, me.asking = 0, False  # the oldest fact that is here, and whether older ones are on their way
 
 def running(mind=None): return [a for a in acts.values() if a.end is None and mind in (None, a.mind)]
-def questions(): return [i.act for i in items if i.sort == "ask" and i.act.end is None]
+def questions(): return [a for a in running() if a.kind == "prompt" and a.words[0] in ("@people", "@" + me.who)]
+def requests():
+  """Each open request as its mind, its name and the names that it waits on, as the session says them."""
+  return [(mind, id, on) for mind, those in waits.items() for id, on in those.items()]
 
-def put(sort, at, **o):
-  items.append(Item(sort, at, **o))
+def put(sort, at, key="", **o):
+  items.append(Item(sort, at, key or f"own{me.count}.{len(items)}", **o))
   return items[-1]
 
-def work(a):
+def work(a, key):
   """Add an act to what its mind does since it last spoke."""
   last = minds.setdefault(a.mind, State(model="", used=0)).get("work")
-  if not last: last = minds[a.mind]["work"] = put("work", a.at, mind=a.mind, acts=[])
+  if not last: last = minds[a.mind]["work"] = put("work", a.at, key, mind=a.mind, acts=[])
   last.acts.append(a)
 
-def talk(mind, at, **o):
+def talk(mind, at, key, **o):
   if mind in minds: minds[mind]["work"] = None
-  return put("talk", at, **o)
+  return put("talk", at, key, **o)
+
+def over(mind, id, at, value=None, error=None):
+  """An act ended. One that is older than what is here is kept for the day that it comes."""
+  a = acts.get((mind, id))
+  if not a: ended[mind, id] = at, value, error
+  elif a.end is None: a.end, a.value, a.error = at, value, error
+  live.pop((mind, id), None)
 
 def fact(n, mind, row, cause, at, said, cut=None, **_):
-  me.n = max(me.n, n)
-  kind, *w = said
-  if cut: return put("note", at, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
+  me.n, me.first = max(me.n, n), min(me.first or n, n)
+  key, (kind, *w) = f"n{n}", said
+  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
   if cause:
-    a = acts[mind, f"{kind}{row}"] = Act(mind, f"{kind}{row}", kind, w[0], w[1:], at)
+    a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
     match kind, w[1:]:
-      case "tell", [to, about, text]: talk(mind, at, who=mind, text=text, to=to, about=about)
+      case "tell", [to, about, text]: talk(mind, at, key, who=mind, text=text, to=to, about=about)
       case "close", [id, value]:
-        asked = requests.pop((mind, id), None)
-        if asked and "." not in id and (mind, id) not in acts: talk(mind, at, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
-      case "stop", [id] if (mind, id) in acts: acts[mind, id].end, acts[mind, id].error = at, "stopped"
-      case "prompt", [to, *_] if to[:1] == "@": put("ask", at, act=a)
-      case ("forget" | "stop" | "craft"), _: pass
-      case _ if a.by: work(a)
+        if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+      case "stop", [id]: over(mind, id, at, error="stopped")
+      case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
+      case ("forget" | "craft"), _: pass
+      case _ if a.by: work(a, key)
     return
   match kind, w:
     case "say", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      item = talk(None, at, who=who, text=text, to=to, about=about, mine=mine)
       for m in minds.values(): m["work"] = None
+      talk(None, at, key, who=who, text=text, to=to, about=about, mine=mine)
       sent = next((k for k, p in state("sent").items() if mine and p["text"] == text and at >= p["at"] - 2), None)
       if sent: del state("sent")[sent]; me.dirty = True
     case "prompt", [id, shape, text, *_]:
-      requests[mind, id] = State(mind=mind, id=id, shape=shape, text=text, at=at)
-      if "." not in id and (mind, id) not in acts: talk(None, at, who="", text=text, to="", about="", mine=True)
-    case "done", [id, value, error] if (mind, id) in acts:
-      a = acts[mind, id]
-      a.end, a.value, a.error = at, value, error
-      live.pop((mind, id), None)
-      if a.kind == "reply" and isinstance(value, list) and value[1:] and value[1]: minds[mind]["used"] = value[1]
-    case "stop", [id]:
-      requests.pop((mind, id), None)
-      if (mind, id) in acts and acts[mind, id].end is None: acts[mind, id].end, acts[mind, id].error = at, "stopped"
+      asked[mind, id] = State(shape=shape, text=text, at=at)
+      if "." not in id and (mind, id) not in acts: talk(None, at, key, who="", text=text, to="", about="", mine=True)
+    case "done", [id, value, error]:
+      over(mind, id, at, value, error)
+      if id.startswith("reply") and isinstance(value, list) and value[1:] and value[1]: minds.setdefault(mind, State(model=""))["used"] = value[1]
+    case "stop", [id]: over(mind, id, at, error="stopped")
     case "born", [name, model, *_]: minds.setdefault(mind, State(used=0))["model"] = model
+
+def older(facts):
+  """Facts from before what is here. They go to the start, and an act among them runs only when the session said that it is open."""
+  me.asking = False
+  if not facts: me.first = 1; return
+  new, works = [*items], {m: s.get("work") for m, s in minds.items()}
+  known, used = {*acts}, {m: (s.get("used"), s.get("model")) for m, s in minds.items()}
+  items.clear()
+  for s in minds.values(): s["work"] = None
+  for f in facts: fact(**f)
+  for m, s in minds.items():
+    s["work"] = works.get(m)
+    if m in used: s["used"], s["model"] = used[m]
+  for k in acts.keys() - known:
+    a = acts[k]
+    if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
+  many = len(items)
+  items.extend(new)
+  tell("grown", many)
+
+def more():
+  """Ask for what came before."""
+  if me.first > 1 and me.linked and not me.asking: me.asking = True; do("send", {"before": me.first, "most": 400})
+
+class Flow:
+  """What an act that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
+  def __init__(self): self.raw = self.text = self.waits = ""
+  def add(self, name, new):
+    if not name.startswith("reply"): self.text = (self.text + new)[-20000:]; return
+    *whole, self.raw = (self.raw + new).split("\n")
+    for l in whole:
+      try: l = json.loads(l)
+      except ValueError: continue
+      if "text" in l: self.text += l["text"]; self.waits = ""
+      if "waits" in l: self.waits = l["waits"]
+
+def tell(kind, *x):
+  """Give an event to each function that asked for its kind."""
+  for m in doors.get(("on", kind), []): call(kind, m[3], *x)
 
 def line(said):
   """One line of the door."""
   match said:
     case {"fact": f}: fact(**f)
+    case {"open": facts}:
+      for f in facts: acts.setdefault((f["mind"], f"{f['said'][0]}{f['row']}"), Act(f["mind"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
+    case {"older": facts}: older(facts)
     case {"kept": key}:
-      if one := state("sent").get(key): one["got"] = True; me.dirty = True
+      if one := state("sent").get(key):
+        if one["text"]: one["got"] = True
+        else: del state("sent")[key]
+        me.dirty = True
     case {"refused": key, "why": why}:
       one = state("sent").pop(key, None)
-      for f in doors.get(("on", "refused"), []): call("refused", f[3], one, why)
+      tell("refused", one, why)
       notice(f"furb refused it: {why}", "bad", 30)
       me.dirty = True
-    case {"waits": now}: waits.clear(); waits.update(now)
+    case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
-    case {"live": [mind, name, text]}: live[mind, name] = text
+    case {"flow": [mind, name, text]}: live.setdefault((mind, name), Flow()).add(name, text)
+
 
 def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
@@ -336,18 +397,17 @@ def hear(kind, *x):
     case ["line", said]: line(said)
     case ["linked"]:
       me.linked, me.why = True, ""
-      do("send", {"who": me.who, "facts": me.n})
+      live.clear()
+      do("send", {"who": me.who, "facts": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
-    case ["lost", why]: me.linked, me.why = False, why
+    case ["lost", why]: me.linked, me.why, me.asking = False, why, False
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)
     case ["type", said]: press("type", said)
     case ["paste", said]: press("paste", plain(said).replace("\r", "\n"))
-    case ["mouse", what, name, *at]:
-      if what.startswith("wheel"): press(what)
-      elif what == "down" and name: press("click", name)
-  for m in doors.get(("on", kind), []): call(kind, m[3], *x)
+    case ["click", name] if name: press("click", name)
+  tell(kind, *x)
 
 def draw():
   notices[:] = [n for n in notices if n[2] > me.now]

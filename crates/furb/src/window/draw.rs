@@ -52,6 +52,8 @@ pub(crate) struct Painter {
   rows: Vec<usize>,
   told: Value,
   old: Vec<Line>,
+  /// Where a drag of the mouse began and where it is, each as a row and a column.
+  marked: Option<[(usize, usize); 2]>,
 }
 
 impl Style {
@@ -135,6 +137,18 @@ fn breaks(cells: &[Cell], first: usize, rest: usize, (any, keep): (bool, bool)) 
   found
 }
 
+/// Give a style to each place of a line where a text stands, whatever its case.
+fn light(line: &mut Line, sought: &str, style: Style) {
+  let signs: Vec<char> = line.iter().map(|cell| char::from_u32(cell.glyph).and_then(|sign| sign.to_lowercase().next()).unwrap_or(' ')).collect();
+  let sought: Vec<char> = sought.chars().collect();
+  let places: Vec<usize> = signs.windows(sought.len()).enumerate().filter(|(_, part)| *part == sought).map(|(at, _)| at).collect();
+  for at in places {
+    for cell in line.iter_mut().skip(at).take(sought.len()) {
+      cell.style = cell.style.with(style);
+    }
+  }
+}
+
 fn size(opts: &Value, name: &str) -> usize {
   opts.get(name).and_then(Value::as_u64).and_then(|size| usize::try_from(size).ok()).unwrap_or(0)
 }
@@ -170,6 +184,43 @@ impl Painter {
   pub(crate) fn at(&self, x: usize, y: usize) -> &str {
     let on = self.old.get(y).and_then(|line| line.get(x)).map_or(0, |cell| usize::from(cell.on));
     on.checked_sub(1).and_then(|on| self.names.get(on)).map_or("", String::as_str)
+  }
+
+  /// Mark what a drag went over, from (row, column) to (row, column), or nothing.
+  pub(crate) fn mark(&mut self, marked: Option<[(usize, usize); 2]>) {
+    self.marked = marked;
+  }
+
+  /// The columns of a row that are marked.
+  fn marks(&self, y: usize) -> Range<usize> {
+    let Some([one, two]) = self.marked else { return 0..0 };
+    let (from, to) = (one.min(two), one.max(two));
+    if y < from.0 || y > to.0 {
+      return 0..0;
+    }
+    (if y == from.0 { from.1 } else { 0 })..(if y == to.0 { to.1 + 1 } else { usize::MAX })
+  }
+
+  /// The text that is marked, without the bar beside a message and the frame around the input.
+  pub(crate) fn picked(&self) -> String {
+    let rows = self.old.iter().enumerate().filter(|(y, _)| !self.marks(*y).is_empty()).map(|(y, line)| {
+      let marks = self.marks(y);
+      let mut text = String::new();
+      for cell in line.iter().take(marks.end).skip(marks.start).filter(|cell| cell.glyph != HALF) {
+        self.put(&mut text, cell.glyph);
+      }
+      text.trim_start_matches(['▎', '│']).trim_end_matches([' ', '│']).to_owned()
+    });
+    let rows: Vec<String> = rows.collect();
+    let inset = rows.iter().filter(|row| !row.trim().is_empty()).map(|row| row.len() - row.trim_start().len()).min().unwrap_or(0);
+    rows.iter().map(|row| row.get(inset..).unwrap_or_default()).collect::<Vec<_>>().join("\n")
+  }
+
+  fn put(&self, to: &mut String, glyph: u32) {
+    match glyph.checked_sub(CLUSTERS) {
+      Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| self.clusters.get(at)).map_or(" ", |sign| sign)),
+      None => to.push(char::from_u32(glyph).unwrap_or(' ')),
+    }
   }
 
   /// How tall each item of the feed is, how many of its rows are hidden below, and where each row of the input begins, when it changed.
@@ -224,8 +275,8 @@ impl Painter {
 
   /// The rows of a part. A part that takes the rest gives exactly `high` rows when that is known.
   fn block(&mut self, node: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
-    let none = Value::Null;
-    let opts = node.get(1).unwrap_or(&none);
+    let nothing = Value::Null;
+    let opts = node.get(1).unwrap_or(&nothing);
     let left = size(opts, "left").min(wide / 2);
     let inner = wide - left;
     let mut lines = match tag(node) {
@@ -234,7 +285,7 @@ impl Painter {
       "r" => self.row(list(node.get(2)), inner),
       "b" => self.framed(node, opts, inner),
       "m" => self.middle(node, inner, high),
-      "f" => self.feed(node, opts, inner, high),
+      "f" => self.feed(node, inner, high),
       "e" => self.edit(node, opts, inner),
       "g" => self.grid(node, opts, inner),
       other => vec![self.said(&format!("no part has the kind {other:?}"), "bad")],
@@ -271,7 +322,9 @@ impl Painter {
     if hidden == 1 {
       return lines;
     }
-    let told = self.said(&format!("  … {hidden} more rows"), "dim");
+    let beside = if tail { lines.last() } else { lines.first() };
+    let inset = beside.map_or(0, |line| line.iter().take_while(|cell| cell.glyph == SPACE).count());
+    let told = self.said(&format!("{}… {hidden} more rows", " ".repeat(inset)), "faint");
     if tail {
       lines.drain(..hidden);
       lines.insert(0, told);
@@ -369,15 +422,14 @@ impl Painter {
   }
 
   fn framed(&mut self, node: &Value, opts: &Value, wide: usize) -> Vec<Line> {
-    let (none, edge, look) = (Value::Null, word(opts, "edge"), word(opts, "style"));
-    let inside = node.get(2).unwrap_or(&none);
+    let (edge, look) = (word(opts, "edge"), word(opts, "style"));
     let (before, after) = match edge {
       "bar" => (self.said("▎ ", look), Line::new()),
       "none" => (vec![blank(Style::default()); size(opts, "pad")], vec![blank(Style::default()); size(opts, "pad")]),
       _ => (self.said("│ ", look), self.said(" │", look)),
     };
     let inner = wide.saturating_sub(span(&before) + span(&after)).max(2);
-    let mut lines = self.block(inside, inner, None);
+    let mut lines = self.block(node.get(2).unwrap_or(&Value::Null), inner, None);
     for line in &mut lines {
       if !after.is_empty() {
         pad(line, inner);
@@ -386,16 +438,17 @@ impl Painter {
       line.extend_from_slice(&after);
     }
     if !matches!(edge, "bar" | "none") {
-      let (top, end) = (self.rule(opts.get("title"), look, wide, ["╭─", "╮"]), self.rule(opts.get("foot"), look, wide, ["╰─", "╯"]));
+      let (top, end) = (self.rule(opts, "title", wide), self.rule(opts, "foot", wide));
       lines.insert(0, top);
       lines.push(end);
     }
     lines
   }
 
-  fn rule(&mut self, said: Option<&Value>, look: &str, wide: usize, [start, end]: [&str; 2]) -> Line {
+  fn rule(&mut self, opts: &Value, name: &str, wide: usize) -> Line {
+    let (look, [start, end]) = (word(opts, "style"), if name == "title" { ["╭─", "╮"] } else { ["╰─", "╯"] });
     let mut line = self.said(start, look);
-    let said = self.cells(said);
+    let said = self.cells(opts.get(name));
     line.extend_from_slice(clip(&said, wide.saturating_sub(4)));
     let more = wide.saturating_sub(span(&line) + 1);
     line.extend(self.said(&"─".repeat(more), look));
@@ -419,7 +472,8 @@ impl Painter {
   }
 
   /// The end of a list of named parts, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
-  fn feed(&mut self, node: &Value, opts: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
+  fn feed(&mut self, node: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
+    let opts = node.get(1).unwrap_or(&Value::Null);
     let (skip, high) = (size(opts, "skip"), high.unwrap_or(usize::MAX / 4));
     let (mut parts, mut tall) = (Vec::new(), 0);
     for item in list(node.get(2)).iter().rev() {
@@ -442,6 +496,10 @@ impl Painter {
       lines.drain(..lines.len().saturating_sub(high));
       let above = high - lines.len();
       lines.splice(0..0, repeat_n(Line::new(), above));
+    }
+    let (sought, found) = (word(opts, "seek").to_lowercase(), self.look("found"));
+    if !sought.is_empty() {
+      lines.iter_mut().for_each(|line| light(line, &sought, found));
     }
     lines
   }
@@ -537,7 +595,8 @@ impl Painter {
     self.laid.clear();
     let mut lines = self.block(tree, wide, Some(high));
     lines.resize(high, Line::new());
-    let new: Vec<Line> = lines.iter().map(|line| {
+    let mark = self.look("mark");
+    let new: Vec<Line> = lines.iter().enumerate().map(|(y, line)| {
       let mut row: Line = Vec::with_capacity(wide);
       for cell in clip(line, wide) {
         row.push(*cell);
@@ -546,8 +605,18 @@ impl Painter {
         }
       }
       row.resize(wide, blank(Style::default()));
+      let marks = self.marks(y);
+      for cell in row.iter_mut().take(marks.end).skip(marks.start) {
+        cell.style = cell.style.with(mark);
+      }
       row
     }).collect();
+    let to = self.changes(&new, wide);
+    self.old = new;
+    to.into_bytes()
+  }
+
+  fn changes(&self, new: &[Line], wide: usize) -> String {
     let mut to = String::from("\x1b[?2026h\x1b[?25l");
     let (mut pen, mut caret) = (None, None);
     for (y, row) in new.iter().enumerate() {
@@ -569,12 +638,10 @@ impl Painter {
           pen = Some(cell.style);
         }
         next = x + usize::from(cell.wide);
-        if let Some(at) = cell.glyph.checked_sub(CLUSTERS) {
-          to.push_str(usize::try_from(at).ok().and_then(|at| self.clusters.get(at)).map_or(" ", |sign| sign));
-          next = usize::MAX;
-        } else {
-          to.push(char::from_u32(cell.glyph).unwrap_or(' '));
+        if cell.glyph >= CLUSTERS {
+          next = usize::MAX; // terminals differ on how far such a sign goes
         }
+        self.put(&mut to, cell.glyph);
       }
     }
     to.push_str("\x1b[0m");
@@ -582,8 +649,7 @@ impl Painter {
       let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);
     }
     to.push_str("\x1b[?2026l");
-    self.old = new;
-    to.into_bytes()
+    to
   }
 }
 
@@ -611,7 +677,7 @@ mod tests {
   fn rows_that_do_not_fit_are_counted_and_the_caret_stays() {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
-    assert_eq!(rows, ["", "", "said", "1", "2", "3", "  … 7 more rows", "me"]);
+    assert_eq!(rows, ["", "", "said", "1", "2", "3", "… 7 more rows", "me"]);
   }
 
   #[test]
