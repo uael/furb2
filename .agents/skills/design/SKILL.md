@@ -63,6 +63,9 @@ The place of its row in the log (90). No counter exists, so two acts can never s
 Refused: a counter in the heap (70), since a copy repeats it. The word, the task and the place (60), since it is long and only needed
 where words run again.
 
+An act that makes a mind stays open until the birth of that mind stands in the log, and the birth is the first event that the mind hears.
+A kill between the two brings the birth with the next start, so no copy ever takes itself for its source.
+
 ### 5. Where the rules of a session live
 
 In the Python text that the model reads and that runs in its heap (82). A chain can read the rule that wakes it, and change it with no
@@ -84,10 +87,12 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. One gap is
+open: a keeper killed between the start of its command and the note of its group leaves a command that no limit and no stop can end.
 
 A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
-starts, since only the loop of the session starts one, after it read that no stop stands.
+starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
+the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job.
 
 ### 8. The room
 
@@ -164,7 +169,8 @@ The price is about 32 MB for each window.
 ### 13. How v2 improves itself
 
 `trial()` plays the log of a real session again on another text, in a heap that is thrown away, with no model and no command. `change()`
-then gives that text to the open session and cuts no word. A fault becomes a cut of the log that fails before its repair. A new build
+then gives that text to the open session and cuts no word. The kernel changes in an open heap too: `guest/renew.py` comes as an event that a
+kernel of any age takes, and an act under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
 ### 14. What stays out until the core holds
@@ -342,7 +348,10 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 | `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
-- `write(text)` shows what changed since the read, and refuses a file that changed on the disk since then.
+- `write(text)` shows what changed since the read. It carries the digest of the text that it was made from, and it is refused when the file
+  holds another one, whoever wrote it. A look at a part of a file gives no right to write it.
+- The writes of one file run one after the other, by whatever spelling of its path, and the check and the write are one turn. Writes of
+  different files run at once.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
