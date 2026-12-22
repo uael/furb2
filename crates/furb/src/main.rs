@@ -6,6 +6,7 @@ mod files;
 mod guest;
 mod job;
 mod log;
+mod look;
 mod session;
 mod shipped;
 mod talk;

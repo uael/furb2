@@ -2,7 +2,7 @@
 use crate::{fault::{Fault, Result}, log::digest};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
+use std::{collections::BTreeMap, env, fs, path::{Path, PathBuf}};
 
 #[derive(Clone, Debug)]
 pub(crate) struct Shipped {
@@ -56,6 +56,18 @@ pub(crate) struct Answers {
 
 fn text(path: &Path) -> Result<String> {
   fs::read_to_string(path).map_err(Fault::at(path))
+}
+
+/// Why a setting has no value, as when the variable that its secret comes from is not set.
+fn lacks(one: &Setting, home: &Path) -> Option<String> {
+  let Some(value) = &one.default else { return Some("it has no value".to_owned()) };
+  let word = |name| value.get(name).and_then(toml::Value::as_str);
+  if let Some(name) = word("env") && env::var_os(name).is_none_or(|value| value.is_empty()) {
+    return Some(format!("the variable {name} is not set"));
+  }
+  let path = word("file")?;
+  let real = path.strip_prefix("~/").map_or_else(|| PathBuf::from(path), |rest| home.join(rest));
+  (!real.exists()).then(|| format!("no file stands at {path}"))
 }
 
 impl Texts {
@@ -118,6 +130,17 @@ impl Shipped {
       }
     }
     Ok(Texts { kernel: text(&self.root.join("guest/kernel.py"))?, engine: text(&self.root.join("text/engine.py"))?, kits })
+  }
+
+  /// Each model that a kit answers for, with its kit, and why it cannot be used when a setting has no value.
+  pub(crate) fn models(&self, folder: &Path, home: &Path) -> Result<Vec<(String, String, Option<String>)>> {
+    let mut models = Vec::new();
+    for kit in self.kits(folder)? {
+      let why = kit.manifest.settings.iter().find_map(|(key, one)| lacks(one, home).map(|why| format!("{key} of {}: {why}", kit.name)));
+      let names = kit.manifest.provider.into_iter().flat_map(|provider| provider.models);
+      models.extend(names.map(|name| (name, kit.name.clone(), why.clone())));
+    }
+    Ok(models)
   }
 
   /// The parts that each kit brings to a window.
