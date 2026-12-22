@@ -2,10 +2,11 @@
 
   python3 check/breaks.py                each case
   python3 check/breaks.py stop keeper    some of them, by name
+  python3 check/breaks.py --broke 79e82ee stop    the same on the build of that revision, where each case must break, or it proves no repair
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -398,8 +399,30 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
+def broke(revision, names):
+  """Play cases on an older build, with the session of the checks of its time. It is built once, in a folder that stays."""
+  at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+  old = TMP / f"furb-v2-at-{at}"
+  if not (old / "target/debug/furb").exists():
+    old.mkdir(parents=True, exist_ok=True)
+    subprocess.run(f"git archive {at} | tar -x -C '{old}'", shell=True, cwd=ROOT, check=True)
+    if (ROOT / "target").exists() and not (old / "target").exists(): subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(ROOT / "target"), str(old / "target")], check=True)
+    (old / "target/debug/furb").unlink(missing_ok=True)
+    with open(TMP / "furb-v2-build.lock", "a") as lock:
+      fcntl.flock(lock, fcntl.LOCK_EX)
+      subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+  shutil.copy(__file__, old / "check/breaks.py")
+  env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
+  for name in "FURB", "FURB_ROOT": env.pop(name, None)
+  out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)
+  held = [name for name in names if f"\n{name}: " not in "\n" + out.stdout]
+  print(out.stdout + out.stderr + (f"on {at} these hold too, so they prove no repair: {held}" if held else f"each of them breaks on {at}"))
+  return bool(held)
+
 def main():
-  names = sys.argv[1:] or [*CASES]
+  names = sys.argv[1:]
+  if names[:1] == ["--broke"]: return broke(names[1], names[2:] or [*CASES])
+  names = names or [*CASES]
   if set(names) - CASES.keys(): sys.exit(f"no case {sorted(set(names) - CASES.keys())}: the names are {[*CASES]}")
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names)]
   with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
