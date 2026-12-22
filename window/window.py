@@ -7,11 +7,11 @@ A part is a function with a public name that gives what it shows. A kit brings i
   @command             a function that a person calls as /name words. Its first line is its help.
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
   @on("fact")          hears each event of that kind.
-  @complete("/")       what the sign completes: a function from the word so far to [name, about] pairs.
+  @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
-import ast, asyncio, base64, difflib, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -129,6 +129,7 @@ def load(name, code):
   finally: loading = "furb"
   at = next((i for i, m in enumerate(before) if m[0] == name), len(before))
   made[:] = before[:at] + made + [m for m in before[at:] if m[0] != name]
+  dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
   doors.clear()
@@ -229,8 +230,9 @@ def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
   name, _, rest = line[1:].partition(" ")
   known = sorts("command")
+  if name not in known and any(c["name"] == name for c in me.commands.get("main", [])): return send(command=line, to="main") or True
   if name not in known:
-    near = difflib.get_close_matches(name, known, 1)
+    near = difflib.get_close_matches(name, [*known, *(c["name"] for c in me.commands.get("main", []))], 1)
     notice(f"no command is named /{name}" + (f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
     return False
   got, named = words(known[name], rest)
@@ -250,7 +252,7 @@ class Item:
   """One thing in the room: sort is talk, work, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-acts, minds, asked, waits, live, items, halted, ended = {}, {}, {}, {}, {}, [], [], {}
+acts, minds, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
 DONE = "tell", "close", "stop", "forget", "craft"  # what is done once the log holds it
 me.first, me.asking = 0, False  # the oldest fact that is here, and whether older ones are on their way
 
@@ -266,7 +268,7 @@ def put(sort, at, key="", **o):
 
 def work(a, key):
   """Add an act to what its mind does since it last spoke."""
-  last = minds.setdefault(a.mind, State(model="", used=0)).get("work")
+  last = minds.setdefault(a.mind, State()).get("work")
   if not last: last = minds[a.mind]["work"] = put("work", a.at, key, mind=a.mind, acts=[])
   last.acts.append(a)
 
@@ -289,7 +291,9 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
     a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
     match kind, w[1:]:
-      case "tell", [to, about, text]: talk(mind, at, key, who=mind, text=text, to=to, about=about)
+      case "tell", [to, about, text]:
+        talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about))
+        if (mind, about) in orders: tell("told", orders[mind, about], text)
       case "close", [id, value]:
         if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(mind, id, at, error="stopped")
@@ -302,30 +306,35 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       if who[:1] != "@": return
       mine = who == "@" + me.who
       for m in minds.values(): m["work"] = None
-      talk(None, at, key, who=who, text=text, to=to, about=about, mine=mine)
-      sent = next((k for k, p in state("sent").items() if mine and p["text"] == text and at >= p["at"] - 2), None)
-      if sent: del state("sent")[sent]; me.dirty = True
+      talk(None, at, key, who=who, text=text, to=to or (mind if mind != "main" else ""), about=about, mine=mine)
+      if mine: landed(text, at)
+    case "command", [who, *_, text]:
+      orders[mind, f"command{row}"] = text
+      talk(None, at, key, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
+      if who == "@" + me.who: landed(text, at)
     case "prompt", [id, shape, text, *_]:
       asked[mind, id] = State(shape=shape, text=text, at=at)
       if "." not in id and (mind, id) not in acts: talk(None, at, key, who="", text=text, to="", about="", mine=True)
     case "done", [id, value, error]:
       over(mind, id, at, value, error)
-      if id.startswith("reply") and isinstance(value, list) and value[1:] and value[1]: minds.setdefault(mind, State(model=""))["used"] = value[1]
     case "stop", [id]: over(mind, id, at, error="stopped")
-    case "born", [name, model, *_]: minds.setdefault(mind, State(used=0))["model"] = model
+    case "born", _: minds.setdefault(mind, State())
+
+def landed(text, at):
+  """What this person sent stands in the log now, so it waits no more."""
+  sent = next((k for k, p in state("sent").items() if p["text"] == text and at >= p["at"] - 2), None)
+  if sent: del state("sent")[sent]; me.dirty = True
 
 def older(facts):
   """Facts from before what is here. They go to the start, and an act among them runs only when the session said that it is open."""
   me.asking = False
   if not facts: me.first = 1; return
   new, works = [*items], {m: s.get("work") for m, s in minds.items()}
-  known, used = {*acts}, {m: (s.get("used"), s.get("model")) for m, s in minds.items()}
+  known = {*acts}
   items.clear()
   for s in minds.values(): s["work"] = None
   for f in facts: fact(**f)
-  for m, s in minds.items():
-    s["work"] = works.get(m)
-    if m in used: s["used"], s["model"] = used[m]
+  for m, s in minds.items(): s["work"] = works.get(m)
   for k in acts.keys() - known:
     a = acts[k]
     if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
@@ -348,6 +357,14 @@ class Flow:
       except ValueError: continue
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]
+
+seen = {}
+def look(**what):
+  """What the session sees and no log holds: paths="word", files=[patterns] with most=n, or models=True. Until it answers, this gives what was last seen of that kind, and then the window draws again."""
+  key, kind = json.dumps(what), next(iter(what))
+  one = seen.setdefault(key, {"at": 0, "got": seen.get(kind, [])})
+  if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
+  return one["got"]
 
 def tell(kind, *x):
   """Give an event to each function that asked for its kind."""
@@ -372,6 +389,12 @@ def line(said):
       me.dirty = True
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
+    case {"minds": now}:
+      for name, about in now.items(): minds.setdefault(name, State()).update(about)
+    case {"commands": now}: me.commands = now
+    case {"config": now}: me.config = now
+    case {"seen": key, **got}:
+      for kind, value in got.items(): seen[key]["got"] = seen[kind] = value
     case {"flow": [mind, name, text]}: live.setdefault((mind, name), Flow()).add(name, text)
 
 
@@ -379,8 +402,8 @@ def send(**said):
   """Say an event in the name of this person. It stands in the state until the log holds it, so neither a lost link nor a kill loses it."""
   me.count += 1
   key = f"{me.id}.{me.count}"
-  state("sent")[key] = {"at": me.now, "got": False, "text": "", **{k: v for k, v in said.items() if k == "say"}, "line": {"key": key, **said}}
-  if "say" in said: state("sent")[key]["text"] = said["say"]
+  state("sent")[key] = {"at": me.now, "got": False, "text": "", "line": {"key": key, **said}}
+  state("sent")[key]["text"] = said.get("say") or said.get("command") or ""
   save()
   if me.linked: do("send", state("sent")[key]["line"])
 
@@ -397,7 +420,7 @@ def hear(kind, *x):
     case ["line", said]: line(said)
     case ["linked"]:
       me.linked, me.why = True, ""
-      live.clear()
+      live.clear(); seen.clear()
       do("send", {"who": me.who, "facts": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]: me.linked, me.why, me.asking = False, why, False

@@ -93,7 +93,7 @@ def once(w):
     if n == 3: w.kill(); w.open(); w.until("● script")
     w.until("● script")
   w.rest(1.5)
-  assert sorted(w.said()) == [f"@people message {n}" for n in range(6)], w.said()
+  assert sorted(w.said()) == [f"message {n}" for n in range(6)], w.said()
   assert "sending" not in w.text(), w.text()
 
 def keys(w):

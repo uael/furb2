@@ -19,7 +19,7 @@ def theme():
 
 @part("screen")
 def screen():
-  return column(show("top"), show("room"), "", show("requests"), show("runs"), show("questions"), show("notices"), show("list"), show("input"), show("foot"))
+  return column(show("top"), *[show("settings"), middle("")] if now.form else [show("room")], "", show("requests"), show("runs"), show("questions"), show("notices"), show("list"), show("input"), show("foot"))
 
 @part("top")
 def top():
@@ -72,7 +72,9 @@ def _(): where.at, where.skip = None, 0
 
 @part("welcome")
 def welcome():
-  return middle(column(text(("furb", "bold accent")), "", text("Say what you want done, and press enter."), text(("What you start goes on when you close this window.", "dim"))), align=True)
+  model = minds.get("main", {}).get("model") or ""
+  shut = next((f"{model} is not ready. {m['why']}" for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) and not m["ready"]), "")
+  return middle(column(text(("furb", "bold accent")), "", text((shut, "bad")) if shut else None, text("Say what you want done, and press enter."), text(("What you start goes on when you close this window.", "dim"))), align=True)
 
 @part("talk")
 def talked(i):
@@ -83,7 +85,7 @@ def talked(i):
   to = [(f" to {i.to}", "dim")] if i.to else []
   about = [(f" about {i.about}", "dim")] if i.about else []
   head = text((name, "bold you" if i.who[:1] == "@" or mine else "bold accent"), *to, *about, right=mark, cut=True)
-  body = markdown(i.text)
+  body = text((i.text, "bold")) if getattr(i, "plain", False) else markdown(i.text)
   return column("", box(column(head, body), edge="bar", style="you" if mine else "good" if i.who[:1] == "@" else "accent"))
 
 folds = state("folds")
@@ -231,13 +233,13 @@ def asks():
   return column("" if going() else None, *rows) if rows else None
 
 @part("notices")
-def told(): return column(*[text((said, style), lead=" ", most=6) for said, style, _ in notices]) if notices else None
+def told(): return column(*[text((said, style), lead="  ", most=6) for said, style, _ in notices]) if notices else None
 
 # The input.
 
 draft = state("draft", text="", caret=0)
 past = state("past", said=[])
-now = types.SimpleNamespace(back=0, held="", pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False)
+now = types.SimpleNamespace(back=0, held="", pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -258,44 +260,89 @@ def change(lo, hi, new=""):
 def fill(text): draft.text, draft.caret, now.pick, now.shut = text, len(text), 0, ""
 
 def word():
-  """The sign and the word that the caret stands after, when a sign began it."""
-  m = re.search(r"(?:^|(?<=\s))([/$@])([^\s]*)$", draft.text[:draft.caret])
+  """The sign and the word that the caret stands after, with the place of the word. The words of a command have its name as their sign."""
+  before = draft.text[:draft.caret]
+  if (m := re.match(r"(/\w+) (.*)$", before)) and m[1] in sorts("complete"): pass
+  else: m = re.search(r"(?:^|(?<=\s))([/$@])([^\s]*)$", before)
   if not m or m[1] == "/" and m.start() or m[0] == now.shut: return None
-  return m[1], m[2], m.start()
+  return m[1], m[2], m.start(2)
 
 def found():
-  """What completes that word: names that start with it before those that hold it."""
+  """What completes that word: names that start with it, or whose last part does, before those that hold it."""
   at = word()
   f = at and sorts("complete").get(at[0])
   got = f and call("complete", f, at[1]) or []
   low = at[1].lower() if at else ""
-  return sorted([g for g in got if low in g[0].lower()], key=lambda g: (not g[0].lower().startswith(low), g[0]))[:200]
+  return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
+
+def usage():
+  """Each command by its name, with its words and what it does: those of this window, then those of the session."""
+  of = {c["name"]: (c["words"], c["about"].split("\n")[0]) for c in me.commands.get("main", [])}
+  for n, f in sorts("command").items():
+    of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], (inspect.getdoc(f) or "").split("\n")[0]
+  return dict(sorted(of.items()))
 
 @complete("/")
-def commands(_): return [[n, (inspect.getdoc(f) or "").split("\n")[0]] for n, f in sorts("command").items()]
+def commands(_): return [[n, about] for n, (_, about) in usage().items()]
+
+def people(): return sorted({i.who[1:] for i in items if i.sort == "talk" and i.who[:1] == "@"} - {me.who})
+
+@complete("@")
+def names(so):
+  """Whom a message can go to, then the files that it can speak of."""
+  return [["people", "everyone here, and no mind"], *([p, "a person"] for p in people()), *([m, f"a mind, {s.get('model') or 'no model'}"] for m, s in minds.items()), *([p, ""] for p in look(paths=so))]
+
+@complete("/model")
+def models(_):
+  """The models of the kits: what is ready to use comes first."""
+  has = minds.get("main", {}).get("model") or ""
+  return [[m["name"].rstrip("*"), ("it answers now" if m["name"] == has else "ready") + f", {m['kit']}" + ", and any name that begins so" * m["name"].endswith("*") if m["ready"] else f"not ready: {m['why']}"] for m in sorted(look(models=True), key=lambda m: (m["name"] != has, not m["ready"]))]
+
+@complete("/config")
+def keys(so):
+  key, space, _ = so.partition(" ")
+  one = next((k for k in me.config["keys"] if k["key"] == key), None)
+  if space: return [[f"{key} {c}", ""] for c in choices(one)] if one else []
+  return [[k["key"], f"{valued(k)}  {k['about'].split(chr(10))[0]}"] for k in me.config["keys"]]
+
+def aimed(said):
+  """Whom a message goes to by its first word, as @people or @lint, and what is said to them. Any other @ is a part of what is said."""
+  m = re.match(r"@([\w.-]+)\s+(?=\S)", said)
+  if m and m[1] in minds: return {"to": m[1]}, said[m.end():]
+  if m and m[1] in ("people", *people()): return {"to": "", "for": "@" + m[1]}, said[m.end():]
+  return {"to": ""}, said
 
 @part("list")
 def listed():
   got = found()
-  if not got: return None
+  if not got:
+    name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
+    if name not in usage(): return None
+    takes, about = usage()[name]
+    return text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (about, "faint"), lead="  ", cut=True)
   now.pick %= len(got)
   lo = max(0, min(now.pick - 3, len(got) - 8))
   wide = max(len(g[0]) for g in got) + 3
-  rows = [row(text((word()[0] + name, "bold accent" if i == now.pick else ""), w=wide, cut=True), text((about, "dim"), grow=True, cut=True), fill="mark" if i == now.pick else "", left=1) for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
+  of = word()[0] if len(word()[0]) == 1 else ""
+  wide = min(wide, me.width * 2 // 3)
+  rows = [row(text((of + name, "bold accent" if i == now.pick else ""), w=wide, cut=True), text((about, "dim"), grow=True, cut=True), fill="mark" if i == now.pick else "", left=1) for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
   return column(*rows, text((f" {now.pick + 1} of {len(got)}", "faint")) if len(got) > 8 else None)
 
 @part("input")
 def typed():
-  a = turned()
+  if now.form: return None
+  a, to = turned(), aimed(draft.text)[0]
+  goes = to.get("for") or to["to"]
   if now.seek is not None: return box(edit(now.seek, len(now.seek), hint="Find in this session"), title=(" find ", "warn"), edge="round", style="warn", lead=("› ", "warn"))
-  return box(edit(draft.text, draft.caret, hint="Say what you want done" if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=(f" answer {a.mind} ", "warn") if a else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
+  return box(edit(draft.text, draft.caret, hint="Say what you want done" if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=(f" answer {a.mind} ", "warn") if a else (f" to {goes} ", "accent") if goes else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
 
 @part("foot")
 def foot():
   if now.quit > me.now: again(now.quit - me.now); return text(("ctrl+c again closes the window. What runs goes on.", "warn"), lead="  ")
-  left = [("enter", "dim"), (" send  ", "faint"), ("shift+enter", "dim"), (" new line  ", "faint"), ("/", "dim"), (" commands", "faint")]
+  left = [("enter", "dim"), (" send  ", "faint"), ("shift+enter", "dim"), (" new line  ", "faint"), ("/", "dim"), (" commands  ", "faint"), ("$", "dim"), (" skills  ", "faint"), ("@", "dim"), (" people and files", "faint")]
   if now.halt > me.now: again(now.halt - me.now); return text(("esc again stops all that runs", "warn"), lead="  ")
   if now.seek is not None: left = [("enter ↑", "dim"), (" older  ", "faint"), ("↓", "dim"), (" newer  ", "faint"), ("esc", "dim"), (" ends", "faint"), ("   looks further back " + spin() if now.looks else "", "warn")]
+  elif now.form: left = [("enter", "dim"), (" changes  ", "faint"), ("delete", "dim"), (" takes it back  ", "faint"), ("esc", "dim"), (" ends", "faint")] if now.form.edit is None else [("enter", "dim"), (" keeps it  ", "faint"), ("esc", "dim"), (" leaves it", "faint")]
   elif going() and not draft.text: left = [("esc esc", "dim"), (" stop  ", "faint"), ("ctrl+f", "dim"), (" find  ", "faint"), ("/", "dim"), (" commands", "faint")]
   if where.at is not None and now.seek is None: left = [("↓ more below  ", "warn"), ("ctrl+end", "dim"), (" to the end", "faint")]
   return text(*left, lead="  ", right=[(f"{len(going())} running " if going() else "", "faint")], cut=True)
@@ -319,7 +366,10 @@ def enter():
     except ValueError as why: return notice(str(why), "warn")
     return fill("")
   got, at = found(), word()
-  if got and at[1] != got[now.pick % len(got)][0]: return tab()
+  if got and at[1] != got[now.pick % len(got)][0]:
+    name = got[now.pick % len(got)][0]
+    tab()
+    if at[0] != "/" or any(w["must"] for w in usage()[name][0]): return
   said = draft.text.strip()
   if not said: return
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
@@ -327,7 +377,8 @@ def enter():
     if not order(said): return
   else:
     where.at, where.skip = None, 0
-    send(say=said, to="")
+    to, words = aimed(said)
+    send(say=words, **to)
   past.said = [p for p in past.said if p != said][-499:] + [said]
   now.back = 0
   fill("")
@@ -336,7 +387,9 @@ def enter():
 @key("tab")
 def tab():
   got, at = found(), word()
-  if got: return change(at[2] + 1, draft.caret, got[now.pick % len(got)][0] + " ")
+  if got:
+    name = got[now.pick % len(got)][0]
+    return change(at[2], draft.caret, name + " " * (name[-1:] not in "-/"))
   those = [(a.mind, a.name) for a in questions()] + [None]
   now.answers, now.pick = those[(those.index(now.answers) + 1) % len(those) if now.answers in those and now.answers else 0], 0
 
@@ -466,7 +519,8 @@ def clicked(name):
 
 @on("refused")
 def back(one, why):
-  if one and one.get("text") and not draft.text: fill(one["text"])
+  to = (one or {}).get("line", {})
+  if one and one["text"] and not draft.text: fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
 
 @command
 def quit():
@@ -484,4 +538,101 @@ def stop(name="", mind="main"):
 @command
 def help():
   """Say what each command does."""
-  put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- `/{n}` {(inspect.getdoc(f) or '').split(chr(10))[0]}" for n, f in sorts("command").items()))
+  put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- `/{n}` {about}" for n, (_, about) in usage().items()))
+
+
+# The settings: every key with its value, where it comes from, and a change of it in its place.
+
+def valued(k):
+  """The value of a setting in words. Of a secret there is only the place where it stands."""
+  v = k["value"]
+  if k["type"] == "secret" and isinstance(v, dict): return next((f"in {dict(env='the variable', file='the file', keychain='the keychain as').get(w, w)} {at}" for w, at in v.items()), "nowhere")
+  if isinstance(v, bool): return "yes" if v else "no"
+  return v if isinstance(v, str) and v else json.dumps(v, ensure_ascii=False)
+
+def choices(k):
+  """What a setting can be, when that is one of a few words."""
+  if k["type"] == "yes or no": return ["true", "false"]
+  return k["type"].split(" or ") if " or " in k["type"] else []
+
+def put_setting(key, value):
+  """Ask the session to change a setting. A secret itself is never sent, since the log would hold it."""
+  one = next((k for k in me.config["keys"] if k["key"] == key), None)
+  if one and one["type"] == "secret" and value != "default" and value[:1] != "{":
+    return notice('say where the secret stands, as { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }: the secret itself never goes here', "warn", 15)
+  send(command=f"/config {key} {value}", to="main")
+  return True
+
+@command
+def config(change=""):
+  """Show every setting and change it in its place, or change one: /config key value."""
+  key, _, value = change.partition(" ")
+  if value: return put_setting(key, value.strip())
+  now.form = types.SimpleNamespace(so=key, pick=0, edit=None, caret=0, sure=None)
+  dialogs.append(settle)
+
+def formed():
+  """The settings that hold what is sought."""
+  so = now.form.so.lower().split()
+  return [k for k in me.config["keys"] if all(w in f"{k['key']} {k['about']}".lower() for w in so)]
+
+def settle(name, *x):
+  """The keys while the settings are open."""
+  f, those = now.form, formed()
+  k = those[f.pick % len(those)] if those else None
+  if name in ("esc", "ctrl+c") and f.edit is None: now.form = None; dialogs.remove(settle); return
+  if f.edit is not None:
+    match name:
+      case "esc" | "ctrl+c": f.edit = None
+      case "type" | "paste": f.edit, f.caret = f.edit[:f.caret] + x[0] + f.edit[f.caret:], f.caret + len(x[0])
+      case "backspace": lo = beside(f.edit, f.caret, -1); f.edit, f.caret = f.edit[:lo] + f.edit[f.caret:], lo
+      case "left" | "right": f.caret = beside(f.edit, f.caret, -1 if name == "left" else 1)
+      case "home" | "end": f.caret = 0 if name == "home" else len(f.edit)
+      case "ctrl+u": f.edit, f.caret = f.edit[f.caret:], 0
+      case "enter":
+        if f.edit.strip() and put_setting(k["key"], f.edit.strip()): f.edit = None
+    return
+  match name:
+    case "up" | "wheelup": f.pick -= 1; f.sure = None
+    case "down" | "wheeldown": f.pick += 1; f.sure = None
+    case "pageup" | "pagedown": f.pick = min(max(f.pick + (10 if name == "pagedown" else -10), 0), max(len(those) - 1, 0))
+    case "type" | "paste": f.so, f.pick = f.so + x[0], 0
+    case "backspace": f.so, f.pick = f.so[:beside(f.so, len(f.so), -1)], 0
+    case "ctrl+u": f.so, f.pick = "", 0
+    case "click" if x[0].startswith("set "): f.pick = int(x[0][4:]); return settle("enter")
+    case "delete" | "ctrl+d" if k: put_setting(k["key"], "default")
+    case "enter" | "left" | "right" if k:
+      those, value = choices(k), k["value"]
+      if those:
+        at = those.index(json.dumps(value) if isinstance(value, bool) else value) if (json.dumps(value) if isinstance(value, bool) else value) in those else -1
+        if value is True and k.get("with") and f.sure != k["key"]: f.sure = k["key"]; return
+        f.sure = None
+        put_setting(k["key"], those[(at + (-1 if name == "left" else 1)) % len(those)])
+      elif name == "enter": f.edit = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False); f.caret = len(f.edit)
+
+@part("settings")
+def settings():
+  f, those = now.form, formed()
+  if not me.config["keys"]: return middle(text(("this session tells no settings", "dim")))
+  if those: f.pick %= len(those)
+  high = max(3, me.height - 13)
+  lo = max(0, min(f.pick - high // 2, len(those) - high))
+  heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
+  names = [k["key"][5:-3] if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + k["key"].rsplit(".", 1)[1] if k["key"].rpartition(".")[0] + "." in heads else k["key"] for k in those]
+  wide = min(max(map(len, names), default=0) + 3, me.width // 2)
+  rows = []
+  for i, k in enumerate(those[lo:lo + high], lo):
+    on, own = i == f.pick, k["file"] is not None
+    from_ = f"{k['file'].rsplit('/', 1)[-1]}:{k['line']}" if own else ""
+    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else "dim"), (f"   {k['about'].split(chr(10))[0]}" if names[i][:1] != " " and "." in k["key"] and not on else "", "faint"), right=(from_ + " ", "faint"), grow=True, cut=True)
+    rows.append(row(text((names[i], "bold" if on or names[i][:1] != " " else ""), w=wide, cut=True), value, fill="mark" if on else "", left=2, on=f"set {i}"))
+    if on:
+      rows.append(text((k["about"], "dim"), lead="    ", most=5))
+      rows.append(text((f"{k['type']}, {valued({**k, 'value': k['default']})} when nobody sets it", "faint"), lead="    ", cut=True))
+      if f.sure == k["key"]: rows.append(text((f"With it go: {', '.join(k['with'])}. Enter again turns all of them off.", "warn"), lead="    "))
+  wrong = [text((f"{w['file']}:{w['line']} {w['key']}: {w['why']}", "bad"), lead="  ", most=3) for w in me.config["wrong"]]
+  return column("", text(("Settings ", "bold accent"), (f.so or "type to find one", "" if f.so else "faint"), right=(f"{f.pick % len(those) + 1} of {len(those)}  " if those else "none holds that  ", "faint"), lead="  ", cut=True), *wrong, "", *rows)
+
+@on("told")
+def settled(line, said):
+  if now.form: notice(said, "good", 6)
