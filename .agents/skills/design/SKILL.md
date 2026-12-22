@@ -284,6 +284,31 @@ What turning a kit off does, in one step:
 The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
 Not built yet: a kit can be loaded and changed today, and not turned off.
 
+### 21. One action, two doors
+
+What a person can do, a mind can do, and the other way round. furb-land had verbs for the model, slash commands for the person, keys and
+clicks for the window, and each list lacked something of the others.
+
+| Option | Weight | Why |
+|---|---|---|
+| **An action is one Python function, and a command is another way to call it** | 92 | `reload()` and `/reload` are the same code. The name, the arguments and the help come from its signature and its first line, so no second list exists. |
+| Two lists, and a check that compares them | 55 | Each action is written twice, and the check comes after the fault. |
+| Commands for people alone | 0 | It is what he refused. |
+
+- `/stop reply12` calls `stop("reply12")`, and `/chain reader source=me` calls `chain("reader", source="me")`. A word takes the type that the
+  signature gives, and the last text takes the rest of the line, so `/bash cargo test` needs no quotes. `/run` takes any Python.
+- A command is an event of the log with its author, and the answer goes to him. The model is told in its next turn what he ran, and is not
+  woken by it.
+- A kit adds an action by defining a function. A key, a button and an entry of a menu name that function too, so the window can do nothing
+  that has no name.
+- What belongs to furb as a whole, such as `reload`, a model, an account, a setting, a session or an update, is a function as well.
+- A mind can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what a mind
+  does is signed by the mind.
+- The rights of a person hold for a command as for a message.
+
+The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
+with no type or no first line fails, since a person could not be offered it.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:

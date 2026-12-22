@@ -36,6 +36,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay | - |
 | like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here | - |
 | core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
+| same-power | Everything that a person can do an agent can do, and the other way round | Each action is run once as a function and once as a command, and gives the same events: 0 actions with one door alone | - |
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
 | many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | - |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
