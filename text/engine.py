@@ -144,7 +144,7 @@ def prompt(shape, message, to="", craft=()):
 def close(value=None, id=""):
   """Answer your prompt, or the one that id names. It ends no work: what still runs goes on, and the room hears its end."""
   p = prompts.get(id) if id else mine.get()
-  if not p or prompts.get(p.id) is not p: raise Refused(f"{id or p.id} is not open")
+  if not p or prompts.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(prompts)}")
   if p.id == "room": raise Refused("the room stays open: tell() answers there")
   if not fits(value, p.shape): raise Refused(f"{value!r:.200} is no {p.shape}")
   send("close", p.id, value)
