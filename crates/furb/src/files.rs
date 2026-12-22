@@ -1,8 +1,8 @@
 //! files: what a mind does with files. Each function takes values and blocks, so it runs on a thread of the pool, and gives a value
 //! or why not, in words that the program of the mind reads.
-use crate::log::digest;
+use crate::{act::Files, log::digest};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fmt::Display, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
+use std::{fmt::Display, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
 
 /// A file larger than this enters no heap.
 const MOST: u64 = 4 << 20;
@@ -115,7 +115,8 @@ pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Answer<Got> {
 }
 
 /// The files that stand at these patterns and that differ from the digests in `known`.
-pub(crate) fn files(places: &Places, patterns: &[String], known: &HashMap<String, String>, most: usize, cwd: &str) -> Got {
+pub(crate) fn files(places: &Places, wanted: &Files) -> Got {
+  let Files { patterns, known, most, cwd, .. } = wanted;
   let (mut value, mut seen) = (Vec::new(), Vec::new());
   for path in patterns.iter().flat_map(|pattern| places.named(cwd, pattern)) {
     let real = places.real(cwd, &path);
@@ -124,7 +125,7 @@ pub(crate) fn files(places: &Places, patterns: &[String], known: &HashMap<String
     if known.get(&path) == Some(&now) {
       continue;
     }
-    let part = if most == 0 { text } else { text.chars().take(most).collect() };
+    let part = if *most == 0 { text } else { text.chars().take(*most).collect() };
     value.push(json!([path, part]));
     seen.push((real.display().to_string(), now));
   }
@@ -132,21 +133,19 @@ pub(crate) fn files(places: &Places, patterns: &[String], known: &HashMap<String
 }
 
 /// A file as a whole. It must be new, or stand as the mind last saw it.
-pub(crate) fn write(places: &Places, path: &str, new: String, cwd: &str, seen: impl FnOnce(&str) -> Option<String>) -> Answer<Change> {
-  let real = places.real(cwd, path);
+pub(crate) fn write(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Answer<Change> {
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
   if let Some(now) = &before {
-    match seen(&real.display().to_string()) {
+    match seen {
       None => return Err(format!("{path} stands already, and you never read it: read it first, or change it with edit()")),
-      Some(old) if old != *now => return Err(format!("{path} changed since you last saw it: read it again")),
+      Some(old) if old != now => return Err(format!("{path} changed since you last saw it: read it again")),
       Some(_) => {}
     }
   }
   Ok(Change { path: real, before, after: digest(new.as_bytes()), text: new })
 }
 
-pub(crate) fn edit(places: &Places, path: &str, pairs: &[(String, String)], cwd: &str) -> Answer<Change> {
-  let real = places.real(cwd, path);
+pub(crate) fn edit(real: PathBuf, path: &str, pairs: &[(String, String)]) -> Answer<Change> {
   let old = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there"))?;
   let mut text = old.clone();
   for (from, to) in pairs {

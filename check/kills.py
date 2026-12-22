@@ -1,0 +1,166 @@
+"""kills: does a session lose work, or do it twice, when its daemon is killed at any moment?
+
+A script stands in place of the model. Its program appends lines with commands, changes files and sleeps, again and again. The daemon gets
+SIGKILL at random moments and starts again, and the task is said again after each start under its one key. At the end each line stands
+once, each file holds its last text, and the log holds the task once and leaves no act open.
+
+  python3 check/kills.py [kills] [seed] [sessions at once]
+  python3 check/kills.py --plant    the control: one command that ended is made to run again, and the check must see it"""
+import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+# One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
+TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
+FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+WORDS = '''n = globals().get("n", 0) + 1
+await asyncio.gather(bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sleep 0.0{n % 3}; echo b{n} >> out.txt"))
+await write(f"f{n % 5}.txt", f"{n}\\n")
+await edit(f"f{n % 5}.txt", (f"{n}\\n", f"{n}!\\n"))
+await asyncio.sleep(0.03)
+if (await bash("test -f stop", ok=(0, 1))).code == 0: close(n)
+'''
+TASK = [{"who": "check"}, {"key": "task", "to": "", "prompt": "work", "shape": "int"}]
+
+class Session:
+  def __init__(self, folder, seed):
+    shutil.rmtree(folder, ignore_errors=True)
+    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
+    self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
+    self.work.mkdir(parents=True)
+    shutil.copytree(ROOT / "check/scripted", kit)
+    script = (kit / "script.py").read_text().split("\n", 1)[1]
+    (kit / "script.py").write_text(f"#!{sys.executable}\n{script}")
+    (kit / "script.py").chmod(0o755)
+    (kit / "words").write_text(WORDS)
+    (home / ".cache").mkdir(parents=True)
+    (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
+    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h")}
+    self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
+
+  def start(self):
+    with open(self.folder / "daemon.log", "ab") as log:
+      self.daemon = subprocess.Popen([FURB, "serve", str(self.work), "scripted"], env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
+
+  def told(self): return (self.folder / "daemon.log").read_text(errors="replace")[-600:]
+
+  def rows(self, ask):
+    db = sqlite3.connect(f"file:{self.place / 'log'}?mode=ro", uri=True, timeout=10)
+    try: return db.execute(ask).fetchall()
+    finally: db.close()
+
+  def say(self):
+    """Say the task, and give the connection, or nothing while the door is shut."""
+    door = socket.socket(socket.AF_UNIX)
+    try:
+      door.connect(str(self.place / "door"))
+      door.sendall("".join(json.dumps(line) + "\n" for line in TASK).encode())
+      return door
+    except OSError: door.close()
+
+  def until(self, what, most, check):
+    end = time.monotonic() + most
+    while time.monotonic() < end:
+      try:
+        if got := check(): return got
+      except sqlite3.OperationalError as why:
+        if "no such table" not in str(why) and "unable to open" not in str(why): raise
+      if self.daemon.poll() is not None: break
+      time.sleep(0.01)
+    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}. It wrote: {self.told()}. Open: {self.rows('select mind, name from act')}")
+
+  def end(self):
+    if self.daemon.poll() is not None: self.wrong.append(f"the daemon ended by itself: {self.told()}")
+    self.daemon.kill()
+    self.daemon.wait()
+
+  def begin(self):
+    self.start()
+    self.until("door", 120, self.say).close()
+    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = 'task'"))
+    self.end()
+    self.start()
+    began = time.monotonic()
+    self.until("door", 60, self.say).close()
+    self.most = 0.6 + 2 * (time.monotonic() - began)
+
+  def kill(self):
+    until, door = time.monotonic() + self.chance.uniform(0, self.most), None
+    while (left := until - time.monotonic()) > 0:
+      door = door or self.say()
+      time.sleep(min(left, 0.005))
+    self.end()
+    if door: door.close()
+    self.during.update({name.rstrip("0123456789") for name, in self.rows("select name from act")} or {"no act"})
+    self.during["a shut door"] += not door
+
+  def plant(self):
+    """Take away what says that a command ran, once it ended and before the daemon heard of it."""
+    time.sleep(0.15)
+    for name, said in self.rows("select act.name, fact.said from act join fact on fact.mind = act.mind and fact.row = act.row where fact.kind = 'bash'"):
+      job = self.place / f"jobs/main.{name}"
+      if not self.planted and "echo" in said and (job / "end").exists():
+        (job / "end").unlink()
+        (job / "claim").unlink()
+        self.planted = True
+
+  def finish(self):
+    (self.work / "stop").touch()
+    [(said,)] = self.until("answer", 60, lambda: self.rows("select said from fact where kind = 'close' and cause > 0"))
+    self.until("end of each act", 20, lambda: self.rows("select 1 where not exists (select 1 from act)"))
+    self.end()
+    self.judge(json.loads(said)[3])
+
+  def judge(self, n):
+    self.n, see = n, self.wrong.append
+    lines = collections.Counter((self.work / "out.txt").read_text().split())
+    want = {f"{x}{i}" for i in range(1, n + 1) for x in "ab"}
+    if twice := [x for x, count in lines.items() if count > 1]: see(f"done twice: {twice[:5]}")
+    if lost := sorted(want - lines.keys()): see(f"lost: {lost[:5]}")
+    if more := sorted(lines.keys() - want): see(f"from nowhere: {more[:5]}")
+    for k in range(5):
+      last = max((i for i in range(1, n + 1) if i % 5 == k), default=None)
+      if last and (got := (self.work / f"f{k}.txt").read_text()) != f"{last}!\n": see(f"f{k}.txt holds {got!r} and not {last}!")
+    log = self.rows("select row, cause, at, kind, cut from fact where mind = 'main' order by row")
+    if [r[0] for r in log] != list(range(1, len(log) + 1)): see("the rows of the log have a gap")
+    if any(a[2] > b[2] for a, b in zip(log, log[1:])): see("the time of the log goes back")
+    if cut := [r for r in log if r[4]]: see(f"{len(cut)} steps were cut, such as {cut[0]}")
+    if (asked := sum(r[3] == "prompt" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
+    jobs = {p.name: (p / "end").exists() for p in (self.place / "jobs").iterdir()}
+    acts = {f"main.{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
+    if jobs.keys() != acts or not all(jobs.values()): see(f"jobs without an act or an end: {sorted(jobs.keys() ^ acts)[:5]} {[k for k, v in jobs.items() if not v][:5]}")
+
+def run(folder, kills, seed, plant):
+  s = Session(folder, seed)
+  try:
+    s.begin()
+    for _ in range(kills):
+      s.kill()
+      if plant and not s.planted: s.plant()
+      s.start()
+    s.finish()
+  except Exception as why: s.wrong.append(f"{type(why).__name__}: {why}")
+  finally:
+    s.daemon.kill()
+    s.daemon.wait()
+  if not s.wrong: shutil.rmtree(folder)
+  return s
+
+def main():
+  plant, words = "--plant" in sys.argv, [int(x) for x in sys.argv[1:] if x != "--plant"]
+  kills, seed, many = (words + [60 if plant else 1000, 1, 1 if plant else 4][len(words):])[:3]
+  base = TMP / f"furb-kills/{os.getpid()}"
+  with concurrent.futures.ThreadPoolExecutor(many) as pool:
+    all_ = list(pool.map(lambda i: run(base / str(i), kills // many, f"{seed}-{i}", plant), range(many)))
+  with contextlib.suppress(OSError): base.rmdir()  # it stays when a session with a fault does
+  during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
+  print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
+  unseen = {"bash", "reply", "write", "edit", "no act", "a shut door"} - during.keys()
+  if kills >= 500 and unseen: wrong.append(f"no kill met {sorted(unseen)}")
+  if plant:
+    seen = any("done twice" in w for w in wrong)
+    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}")
+    return not seen
+  print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
+  return bool(wrong)
+
+if __name__ == "__main__": sys.exit(main())

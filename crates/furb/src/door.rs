@@ -1,14 +1,21 @@
 //! door: what stands between a session and those who use it. Each side writes one JSON object to a line.
 //!
 //! A client says `{"who": "ada"}` first, and `{"facts": n}` to read each row of the log after n, then each new one as it comes.
-//! `{"key": k, "to": mind, "say": text, "about": place}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
+//! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
+//! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
+//! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
 //! `{"key": k, "to": mind, "stop": name}` are events. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
-//! The key is made by the client, so a line that it sends twice counts once. `{"kept": k, "row": n}` says that the log holds it,
+//! The key is made by the client, so a line that it sends twice counts once. `{"kept": k, "n": n, "row": r}` says that the log holds it
+//! as fact n, which is row r of its mind,
 //! and `{"refused": k, "why": text}` that it never will. A field that nobody knows is passed over.
+//!
+//! Who reads facts also gets what no row holds. `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each
+//! change. `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
+//! `{"halted": [[mind, why]]}` names each mind that cannot go on.
 use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::rc::Rc;
+use std::{collections::BTreeMap, rc::Rc};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
@@ -18,14 +25,21 @@ pub(crate) struct Client {
   pub(crate) sending: bool,
   pub(crate) said: Vec<u8>,
   pub(crate) from: Option<i64>,
+  /// How many rows before the end it wants at most, until that is done.
+  pub(crate) last: Option<i64>,
   pub(crate) halted: Vec<(String, String)>,
+  /// What it was last told that each mind waits for.
+  pub(crate) waiting: BTreeMap<String, String>,
+  /// How far it read along with each act that runs.
+  pub(crate) flows: BTreeMap<(String, String), u64>,
   who: String,
-  /// The key of an event that this client waits for, with the key by which it asked.
+  /// The mind and the key of an event that this client waits for, with the key by which it asked.
   waits: Vec<(String, String)>,
 }
 
 pub(crate) enum Asked {
   Nothing,
+  Older { before: i64, most: i64 },
   Event { to: String, key: String, words: Vec<Value> },
   Answer { mind: String, name: String, key: String, value: Value },
 }
@@ -34,6 +48,11 @@ pub(crate) enum Asked {
 struct Line {
   who: Option<String>,
   facts: Option<i64>,
+  last: Option<i64>,
+  before: Option<i64>,
+  most: Option<i64>,
+  #[serde(default, rename = "for")]
+  reader: String,
   #[serde(default)]
   key: String,
   #[serde(default)]
@@ -54,10 +73,10 @@ struct Line {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, halted: Vec::new(), who: "@somebody".to_owned(), waits: Vec::new() }
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), waiting: BTreeMap::new(), flows: BTreeMap::new(), who: "@somebody".to_owned(), waits: Vec::new() }
   }
 
-  fn put(&mut self, value: &Value) {
+  pub(crate) fn put(&mut self, value: &Value) {
     self.said.extend_from_slice(value.to_string().as_bytes());
     self.said.push(b'\n');
   }
@@ -66,15 +85,15 @@ impl Client {
     self.put(&json!({"refused": key, "why": why}));
   }
 
-  /// An answer has the key of the act that it ends, so the client waits for that one.
-  pub(crate) fn answers(&mut self, key: &str, event: &str) {
-    self.waits.push((event.to_owned(), key.to_owned()));
+  /// Remember which event of a mind brings what this client asked under a key. An answer comes under the key of the act that it ends.
+  pub(crate) fn awaits(&mut self, key: &str, mind: &str, event: &str) {
+    self.waits.push((format!("{mind} {event}"), key.to_owned()));
   }
 
-  pub(crate) fn kept(&mut self, event: &str, row: i64) {
-    if let Some(at) = self.waits.iter().position(|(one, _)| one == event) {
+  pub(crate) fn kept(&mut self, mind: &str, event: &str, (n, row): (i64, i64)) {
+    if let Some(at) = self.waits.iter().position(|(one, _)| one.strip_prefix(mind).and_then(|one| one.strip_prefix(' ')) == Some(event)) {
       let (_, key) = self.waits.swap_remove(at);
-      self.put(&json!({"kept": key, "row": row}));
+      self.put(&json!({"kept": key, "n": n, "row": row}));
     }
   }
 
@@ -84,14 +103,17 @@ impl Client {
       self.who = format!("@{}", who.trim_start_matches('@'));
     }
     if let Some(from) = line.facts {
-      self.from = Some(from);
+      (self.from, self.last) = (Some(from), line.last);
     }
-    let Line { key, to, about, say, prompt, shape, craft, stop, answer, value, .. } = line;
+    if let Some(before) = line.before {
+      return Ok(Asked::Older { before, most: line.most.unwrap_or(400).clamp(0, 4000) });
+    }
+    let Line { key, to, about, reader, say, prompt, shape, craft, stop, answer, value, .. } = line;
     if let Some(name) = answer {
       return Ok(Asked::Answer { mind: to, name, key, value });
     }
     let words = if let Some(text) = say {
-      vec![json!("say"), json!(self.who), json!(""), json!(about), json!(text)]
+      vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
     } else if let Some(text) = prompt {
       vec![json!("prompt"), json!("prompt?"), json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
     } else if let Some(name) = stop {
@@ -102,7 +124,6 @@ impl Client {
     if key.is_empty() {
       return Err("an event needs a key".to_owned());
     }
-    self.answers(&key, &key);
     Ok(Asked::Event { to, key, words })
   }
 }

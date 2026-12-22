@@ -168,7 +168,7 @@ def hear(kind, *words):
       p = prompts[id]
       for one in [x for x in [*running.values(), *acts.values()] if x.by is p]: one.cancel()
       end(p)
-    case ["stop", id] if id in running: running[id].cancel()
+    case ["stop", id] if id in acts | running: stop(id)
     case ["done", id, value, error] if id in acts:
       a = acts.pop(id)
       a.heard |= bool(a._callbacks)

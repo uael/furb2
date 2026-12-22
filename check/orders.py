@@ -63,7 +63,7 @@ PLANTS = [
   ("a copy keeps the tasks of its source", "      for t in sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name())): t.cancel(", "      for t in []: t.cancel("),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
   ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle = True, True, 0\n", ""),
-  ("a stop by name ends nothing", "if id in running: running[id].cancel()", "if id in running: pass"),
+  ("a stop by name ends nothing", "if id in acts | running: stop(id)", "if id in acts | running: pass"),
   ("what still runs is not named", "if heir(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n", ""),
 ]
