@@ -14,7 +14,13 @@ def piece(text=None, end=None, **more):
   return dict({'choices': [{'delta': {'content': text} if text else {}, 'finish_reason': end}]}, **more)
 
 
-WHOLE = [piece('```python\nprint('), piece('1)\n'), piece('```', end='stop'), {'choices': [], 'usage': USAGE}, '[DONE]']
+def called(*pieces, end='tool_calls', beside=None):
+  made = [{'choices': [{'delta': {'content': beside, 'tool_calls': [{'index': 0, 'function': {'arguments': one}}]}}]} for one in pieces]
+  return made + [piece(end=end), {'choices': [], 'usage': USAGE}, '[DONE]']
+
+
+WHOLE = called('{"prog', 'ram": "pri', 'nt(1)', '"}')
+TEXT = [piece('```python\nprint('), piece('1)\n'), piece('```', end='stop'), {'choices': [], 'usage': USAGE}, '[DONE]']
 
 
 class Server(http.server.BaseHTTPRequestHandler):
@@ -28,7 +34,7 @@ class Server(http.server.BaseHTTPRequestHandler):
     asked.append((time.time(), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
     status, heads, lines = script.pop(0)
     if status != 200:
-      return self.answer(status, json.dumps({'error': {'code': status, 'message': 'no'}}), heads)
+      return self.answer(status, json.dumps({'error': {'code': status, 'message': lines or 'no'}}), heads)
     self.send_response(200)
     self.end_headers()
     self.wfile.write(b': OPENROUTER PROCESSING\n\n')
@@ -68,14 +74,23 @@ def whole(run):
   sent = asked[-1][1]
   assert text == 'print(1)', text
   assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7}] and code == 0, (done, code)
-  assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'user'], sent['messages']
-  assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'] == 'maker/one' and sent['reasoning'] == {'effort': 'low'}, sent
+  assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'tool' if 'tools' in sent else 'user'], sent['messages']
+  assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'].endswith('/one') and sent['reasoning'] == {'effort': 'low'}, sent
   return waits
 
 
 def limit(run):
   waits = whole(run)
   assert len(waits) == 1 and asked[1][0] - asked[0][0] >= 4 and waits[0]['until'] >= asked[0][0] + 4, (waits, asked)
+
+
+def split(run):
+  assert run[0] == 'print("\U0001f600")\nx = 1' and run[3] == 0, run
+
+
+def as_text(run):
+  whole(run)
+  assert 'tools' not in asked[-1][1], asked[-1]
 
 
 def cut(run):
@@ -99,13 +114,18 @@ def waited(word):
 
 CASES = {
   'pieces': (whole, [(200, {}, WHOLE)], {}),
-  'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + WHOLE[2:])], {}),
+  'an escape that is split': (split, [(200, {}, called('{"program": "print(\\', '"\\ud83d', '\\ude00\\")\\', 'nx = 1"}'))], {}),
+  'words beside a call': (whole, [(200, {}, called('{"program": "print(1)"}', beside='I start.'))], {}),
+  'a text in place of a call': (whole, [(200, {}, TEXT)], {}),
+  'a model that takes no tool': (as_text, [(404, {}, 'no endpoint supports tool use'), (200, {}, TEXT)], {}),
+  'a model of Anthropic': (as_text, [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one/low'}),
+  'a fence in a piece of its own': (whole, [(200, {}, [piece('```python\n')] + [piece('print(1)\n')] + TEXT[2:])], {'model': 'openrouter/anthropic/one/low'}),
   'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one/low'}),
   'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a host that is down': (waited('503'), [(503, {}, []), (200, {}, WHOLE)], {}),
   'a cut before the text': (waited('cut'), [(200, {}, []), (200, {}, WHOLE)], {}),
-  'a cut in the text': (cut, [(200, {}, [piece('print(1')])], {}),
+  'a cut in the text': (cut, [(200, {}, called('{"program": "print(1')[:1])], {}),
   'an error in the stream': (waited('busy'), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
   'a wrong key': (refused('refuses the key'), [(401, {}, [])], {}),
   'no credit': (refused('no credit'), [(402, {}, [])], {}),
@@ -116,9 +136,11 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'an escape that is split': ("|\\\\u(?![dD][89abAB])", "|\\\\u"),
+  'a model that takes no tool': ("(400, 404, 422)", "(400, 422)"),
   'a limit with a reset': ("max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
   'a fence in a piece of its own': ("if not self.sent and not self.fenced:", "if not self.sent:"),
-  'a cut in the text': ("if why != 'stop':", "if why not in ('stop', None):"),
+  'a cut in the text': ("if why not in ('stop', 'tool_calls'):", "if why == 'length':"),
 }
 
 
