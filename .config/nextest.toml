@@ -1,0 +1,6 @@
+[profile.default]
+fail-fast = false
+# A test that hangs ends and fails.
+slow-timeout = { period = "15s", terminate-after = 4 }
+# A test fails when a process that it left still holds its stdout or stderr.
+leak-timeout = { period = "1s", result = "fail" }
