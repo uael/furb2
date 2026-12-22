@@ -1,5 +1,6 @@
 """orders.py WALKS SEED: play events in random orders on the text that a chain runs, and check its laws after each one.
 
+One event in some walks gives the open heap another text of furb, so each law also holds across a change.
 No process, no disk and no clock take part, so a walk is a pure function of its number. The laws:
   waits    each open prompt names at least one act that is open, or the clock
   one      at most one reply runs at a time
@@ -50,6 +51,7 @@ class Walk:
     self.kernel.begin(engine, "", {"__name__": "words"})
     self.rows, self.now, self.clock = 0, 0.0, None
     self.open, self.given, self.prompts, self.said, self.read, self.replies, self.told, self.ran, self.fresh, self.passed = {}, set(), set(), [], [], 0, [], {}, set(), {}
+    self.texts = engine, engine.replace("is yours\"", "is yours now\"").replace("def tell(", "def newer(): return 1\n\ndef tell(")
     self.step("born", "chain1", "script")
 
   def law(self, holds, name, *seen):
@@ -76,6 +78,7 @@ class Walk:
             if p.state == "asks": self.passed.setdefault(p.id, []).append(by)
         elif kind == "prompt" and "did nothing" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
     furb = self.kernel.furb
+    if event[0] == "change": self.law(furb.source == event[1], "change", "the old text stays")
     if event[0] == "prompt": self.prompts.add(event[1])
     if event[0] == "stop": self.prompts.discard(event[1])
     self.law(set(got["waits"]) == self.prompts, "waits", "the open prompts are", self.prompts, "and it names", got["waits"])
@@ -112,6 +115,7 @@ class Walk:
     if self.clock is not None: can.append(self.tick)
     if len(self.said) < 12: can.append(lambda: self.say(rnd.choice(["", "people", *self.prompts])))
     if len(self.prompts) < 4: can.append(lambda: self.step("prompt", f"prompt{self.rows + 1}", "int", "from a person", []))
+    if rnd.random() < 0.2: can.append(lambda: self.step("change", self.texts[self.rows % 2]))
     if self.prompts and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.prompts))))
     return can
 
