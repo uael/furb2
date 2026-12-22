@@ -1,6 +1,9 @@
 """window: what a person sees of a session, in Python that he can change while it is open.
 
-A part is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb:
+A part is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
+.furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all of them, with a kit.toml beside it that holds
+about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb:window/parts.py holds
+the parts of furb: top, room, talk, work, act, requests, runs, questions, notices, list, input, foot, theme and more.
   @part("clock")       show("clock") now gives what this function gives. The same name again replaces the part.
   @wrap("top")         takes what the part gives, and gives something around it or in its place. hide("top") shows nothing there.
   @part("act bash")    the look of one kind of act. "act <kind>" goes before "act".
@@ -291,7 +294,7 @@ class Item:
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
 acts, minds, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
-DONE = "tell", "close", "stop", "forget", "craft"  # what is done once the log holds it
+DONE = "tell", "close", "stop", "forget", "craft", "commands"  # what is done once the log holds it
 me.first, me.asking = 0, False  # the oldest fact that is here, and whether older ones are on their way
 
 def running(mind=None): return [a for a in acts.values() if a.end is None and mind in (None, a.mind)]
@@ -330,13 +333,13 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
     if kind in DONE: a.end = at
     match kind, w[1:]:
       case "tell", [to, about, text]:
-        talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about))
+        talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about), answers=(mind, about) in orders)
         if (mind, about) in orders: tell("told", orders[mind, about], text)
       case "close", [id, value]:
         if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(mind, id, at, error="stopped")
       case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
-      case ("forget" | "craft"), _: pass
+      case ("forget" | "craft" | "commands"), _: pass
       case _ if a.by:
         work(a, key)
         if kind == "reply":

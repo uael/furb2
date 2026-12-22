@@ -19,9 +19,9 @@ print(json.dumps({"done": {"used": 1000}}))
 
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  def __init__(self, base, wide=100, high=30):
+  def __init__(self, base, wide=100, high=30, who="ada"):
     self.base, self.size = base, (wide, high)
-    self.room = base / "room"
+    self.room, self.who = base / "room", who
     self.open()
   def open(self):
     wide, high = self.size
@@ -30,7 +30,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": "ada"})
+      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -260,11 +260,42 @@ def pi(w):
   w.type("go\r")
   w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi", 10)
 
+def people(w):
+  """Two people in one session: each sees who said what, what one says to the other wakes no model, and each keeps a draft of his own."""
+  w.until("● script")
+  bob = Window(w.base, who="bob")
+  try:
+    bob.until("● script")
+    bob.type("@people lunch?\r")
+    w.until(r"@bob to @people"); w.until("lunch\\?")
+    w.type("mine"); bob.type("his")
+    w.until("│ mine"); bob.until("│ his")
+    w.rest(0.8); bob.rest(0.3)
+    assert "heard" not in w.text(), w.text()
+    bob.kill(); bob.open()
+    bob.until("│ his")
+    w.type("\x15hello\r")
+    w.until("heard"); bob.until("@ada"); bob.until("heard")
+  finally: bob.kill()
+
+def settings(w):
+  """A setting is changed in its place, the file holds it, and delete takes it back."""
+  w.until("● script")
+  w.type("/config\r")
+  w.until("Settings type to find one")
+  w.type("claude.quiet"); w.until("1 of 1")
+  w.type("\r"); w.rest(0.2); w.type("\x1545\r")
+  w.until("quiet was 30 and is 45")
+  assert "quiet = 45" in (w.base / "home/furb.toml").read_text()
+  w.type("\x1b[3~"); w.until("is 30")
+  assert "quiet = 45" not in (w.base / "home/furb.toml").read_text()
+  w.type("\x1b"); w.until("enter send")
+
 WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, part, sizes, asks, signs, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, part, sizes, asks, signs, people, settings, pi)}
 
 def main():
   names = sys.argv[1:]

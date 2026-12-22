@@ -85,6 +85,7 @@ def talked(i):
   to = [(f" to {i.to}", "dim")] if i.to and i.to != "@" + me.who else []
   about = [(f" about {i.about}", "dim")] if i.about else []
   head = text((name, "bold you" if i.who[:1] == "@" or mine else "bold accent"), *to, *about, right=mark, cut=True)
+  if getattr(i, "answers", False): return box(markdown(i.text), edge="bar", style="accent")
   body = text((i.text, "bold")) if getattr(i, "plain", False) else markdown(i.text)
   return column("", box(column(head, body), edge="bar", style="you" if mine else "good" if i.who[:1] == "@" else "accent"))
 
@@ -99,6 +100,7 @@ def worked(i):
   bad = sum(raised(a) or bool(a.error) and a.error != "stopped" or a.kind == "bash" and bool(a.value) and a.value[0] != 0 for a in i.acts)
   lasted = max(a.end or me.now for a in i.acts) - i.at
   count = [many(n, w) for k, w in (("reply", "program"), ("bash", "command"), ("read", "read"), ("write", "write"), ("edit", "edit"), ("mind", "mind"), ("prompt", "question")) if (n := sum(a.kind == k for a in i.acts))]
+  if over and not count: return None
   said = " · ".join(count)
   who = [] if i.mind == "main" else [(i.mind + " ", "dim bold")]
   head = text(*who, ("Works" if not over else "Worked", "dim"), (f" for {seconds(lasted)}", "dim"), (f" · {said}" * bool(said), "faint"), *([(f" · {bad} failed", "bad")] if bad else []), lead=("▾ " if wide else "▸ ", "faint"), right=(clock(i.at), "faint"), cut=True, on=f"fold {i.key}")
@@ -362,7 +364,7 @@ def names(so):
 def models(_):
   """The models of the kits: what is ready to use comes first."""
   has = minds.get("main", {}).get("model") or ""
-  return [[m["name"].rstrip("*"), ("it answers now" if m["name"] == has else "ready") + f", {m['kit']}" + ", and any name that begins so" * m["name"].endswith("*") if m["ready"] else f"not ready: {m['why']}"] for m in sorted(look(models=True), key=lambda m: (m["name"] != has, not m["ready"]))]
+  return [[m["name"].rstrip("*"), ("it answers now" if m["name"] == has else "ready") + f", {m['kit']}" + ", and any name that begins so" * m["name"].endswith("*") if m["ready"] else f"not ready: {m['why']}"] for m in sorted(look(models=True), key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*")))]
 
 @complete("/config")
 def keys(so):

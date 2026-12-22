@@ -36,6 +36,14 @@ struct Texts {
   kits: BTreeMap<String, String>,
 }
 
+#[derive(PartialEq, Eq)]
+enum Goes {
+  On,
+  Out,
+  /// A newer build stands in the place of this one.
+  Over,
+}
+
 struct Window<'a> {
   here: &'a Here,
   runtime: Runtime,
@@ -56,17 +64,22 @@ struct Window<'a> {
   faults: u32,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
+  /// The file that holds what the parts of this person keep.
+  kept: String,
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
-  open: bool,
+  goes: Goes,
   /// The build that this process runs, by the time of its file.
   build: Option<SystemTime>,
-  renewed: bool,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
 fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+}
+
+fn who() -> String {
+  env::var("USER").unwrap_or_else(|_| "somebody".to_owned())
 }
 
 /// How far the clock of the wall stands from that of the world, in seconds.
@@ -112,13 +125,14 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let early = join(here, &mut link, now());
   let guest = here.guest()?;
   let heap = fresh(here, &runtime, &guest, &texts)?;
+  let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, shut: BTreeMap::new(), open: true, build: built(), renewed: false };
-  let old = fs::read(here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+  let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
-  let newer = window.renewed;
+  let newer = window.goes == Goes::Over;
   drop(window);
   done?;
   if newer { again() } else { Ok(()) }
@@ -176,12 +190,11 @@ fn last(here: &Here) -> String {
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
-    let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
     let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     self.state = Some((old.clone(), f64::INFINITY));
-    let about = json!({"who": who, "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
+    let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = vec![json!(["open", about, old]).to_string()];
     events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
     events.append(&mut self.next);
@@ -189,7 +202,7 @@ impl Window<'_> {
   }
 
   fn live(&mut self) -> Result<()> {
-    while self.open {
+    while self.goes == Goes::On {
       let now = now();
       if let Some(said) = join(self.here, &mut self.link, now) {
         self.next.push(said);
@@ -237,7 +250,7 @@ impl Window<'_> {
     drop(both);
     let typed = if ready.first() == Some(&true) {
       self.term.read().unwrap_or_else(|| {
-        self.open = false;
+        self.goes = Goes::Out;
         Vec::new()
       })
     } else if self.term.halves() {
@@ -326,7 +339,7 @@ impl Window<'_> {
     self.watch = now + WATCH;
     let new = built();
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
-      (self.open, self.renewed) = (false, true);
+      self.goes = Goes::Over;
       return Ok(());
     }
     let size = self.term.size();
@@ -360,7 +373,7 @@ impl Window<'_> {
   /// Begin again in a new heap, which reads the session anew. What the parts kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = fs::read(self.here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+    let old = fs::read(self.here.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
     if matches!(self.link, Link::Up { .. }) {
@@ -443,7 +456,7 @@ impl Window<'_> {
         };
         self.term.write(said.as_bytes())?;
       }
-      "quit" => self.open = false,
+      "quit" => self.goes = Goes::Out,
       other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
     }
     Ok(())
@@ -453,7 +466,7 @@ impl Window<'_> {
   fn keep(&mut self, now: f64) -> Result<()> {
     if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
       *at = f64::INFINITY;
-      let path = self.here.session.join("window.json");
+      let path = self.here.session.join(&self.kept);
       files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
     }
     Ok(())
