@@ -12,6 +12,7 @@ use crate::{
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
@@ -93,6 +94,23 @@ pub(crate) struct Session {
   waits: BTreeMap<String, String>,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// Each file that is written now, so two writes of one file never meet.
+  writes: BTreeMap<String, Turns>,
+}
+
+/// The writes of one file, one after the other.
+struct Turns {
+  now: Name,
+  later: VecDeque<(Name, Task)>,
+}
+
+/// The state of a write.
+#[derive(Debug, Serialize, Deserialize)]
+enum Written {
+  /// What its mind had last seen there when it made the act. What it sees while the write waits for its turn gives no new right.
+  Seen(Option<String>),
+  /// The change, known whole: the file, the digest of what stood there, and that of the new text. A kill can have left either.
+  Planned(PathBuf, Option<String>, String),
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
@@ -237,7 +255,7 @@ impl Session {
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     fs::create_dir_all(shipped.home.join("images")).map_err(Fault::at(&shipped.home))?;
     let log = Log::open(&folder.join("log"))?;
-    Ok(Self { log, guest, shipped, places, folder, minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(), clients: BTreeMap::new(), came: 0 })
+    Ok(Self { log, guest, shipped, places, folder, minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(), clients: BTreeMap::new(), came: 0, writes: BTreeMap::new() })
   }
 
   /// Everything that a start must do. It looks at the log alone, so it does not ask how the last daemon ended.
@@ -425,9 +443,10 @@ impl Session {
       Done::Ended { act, got } => self.ended(act, got),
       Done::Planned { act, change } => {
         if !self.open.contains_key(&act) {
-          return Ok(Vec::new());
+          return Ok(self.turn(&act).into_iter().collect());
         }
-        self.log.state(&act.0, &act.1, &json!([change.path, change.before, change.after]).to_string())?;
+        let state = Written::Planned(change.path.clone(), change.before.clone(), change.after.clone());
+        self.log.state(&act.0, &act.1, &serde_json::to_string(&state)?)?;
         Ok(vec![Task::Make { act, change }])
       }
       Done::Came { door, stream } => {
@@ -453,8 +472,9 @@ impl Session {
     }
   }
 
-  /// The world ended an act. Its mind hears so, unless it gave the act up.
+  /// The world ended an act. Its mind hears so, unless it gave the act up. When it was a write, the next one of that file begins.
   fn ended(&mut self, act: Name, got: Answer<Got>) -> Result<Vec<Task>> {
+    let next = self.turn(&act);
     if self.log.stopped(&act.0, &act.1)? {
       self.settle(&[act])?;
     } else if self.open.contains_key(&act) {
@@ -469,7 +489,7 @@ impl Session {
       };
       self.end(&act, got, None);
     }
-    Ok(Vec::new())
+    Ok(next.into_iter().collect())
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
@@ -628,12 +648,41 @@ impl Session {
     Ok(None)
   }
 
-  /// A change of a file. What a kill may have left of it stands in the state of the act.
-  fn plan(&self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
+  /// A change of a file. It replaces the text that it was made from and no other, and it takes its turn when that file is written now.
+  fn plan(&mut self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
     let real = self.places.real(&new.cwd, &new.path);
-    let seen = self.log.seen(&act.0, &real.display().to_string())?;
-    let was = state.map(|state| serde_json::from_str(&state)).transpose()?;
-    Ok(Some(Task::Plan { act, real, new, seen, was }))
+    let (seen, was) = match state.map(|state| serde_json::from_str(&state)).transpose()? {
+      Some(Written::Planned(path, before, after)) => (before.clone(), Some((path, before, after))),
+      Some(Written::Seen(seen)) => (seen, None),
+      None if new.base.is_some() => (new.base.clone(), None),
+      None => {
+        let seen = self.log.seen(&act.0, &real.display().to_string())?;
+        self.log.state(&act.0, &act.1, &serde_json::to_string(&Written::Seen(seen.clone()))?)?;
+        (seen, None)
+      }
+    };
+    let at = files::one(&real);
+    let task = Task::Plan { act: act.clone(), real, new, seen, was };
+    if let Some(turns) = self.writes.get_mut(&at) {
+      turns.later.push_back((act, task));
+      return Ok(None);
+    }
+    self.writes.insert(at, Turns { now: act, later: VecDeque::new() });
+    Ok(Some(task))
+  }
+
+  /// The next write of the file that this act wrote, when it was a write.
+  fn turn(&mut self, act: &Name) -> Option<Task> {
+    let at = self.writes.iter().find(|(_, turns)| turns.now == *act).map(|(at, _)| at.clone())?;
+    let turns = self.writes.get_mut(&at)?;
+    while let Some((next, task)) = turns.later.pop_front() {
+      if self.open.contains_key(&next) {
+        turns.now = next;
+        return Some(task);
+      }
+    }
+    self.writes.remove(&at);
+    None
   }
 
   fn job(&self, (mind, name): &Name) -> PathBuf {

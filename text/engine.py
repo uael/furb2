@@ -1,5 +1,5 @@
 """furb: you, with a living Python. This is the code that runs under you."""
-import ast, asyncio, contextvars, difflib, inspect, linecache, random, re, traceback, types, typing
+import ast, asyncio, contextvars, difflib, hashlib, inspect, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
@@ -125,18 +125,19 @@ def read(path, show=None):
   """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
   return act("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
-  """write(text) puts a Text that you changed in place, and you read what changed. write(path, text) makes a file. A file that changed since you saw it is refused."""
+  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
   if text is None: path, text = path.path, path
   old = text
   while getattr(old, "before", None) is not None: old = old.before
-  return act("write", path, text, me.cwd, made=lambda _: Text(path, text), show=None if old is text else differs(old))
+  base = hashlib.sha256(old.encode()).hexdigest() if getattr(old, "path", "") == path else None
+  return act("write", path, text, me.cwd, base, made=lambda _: Text(path, text), show=None if old is text else differs(old))
 
 def files(paths, known=None, most=0, first=False):
-  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, which is left out. most cuts each text."""
+  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
   return act("files", paths, known or {}, most, me.cwd, first=first)
 
 def prompt(shape, message, to="", craft=()):
-  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
+  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
   craft holds its first replies, written by you, so it starts with the work under way."""
   return act("prompt", to or me.name, re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 

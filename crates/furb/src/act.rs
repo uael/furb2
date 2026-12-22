@@ -4,11 +4,12 @@ use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};
 use std::collections::HashMap;
 
-/// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them.
+/// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them. A word that an older engine
+/// does not send comes last and has a default, for a session keeps its engine until its text changes.
 macro_rules! acts {
-  ($($kind:literal $name:ident { $($word:ident: $type:ty),* })*) => {
+  ($($kind:literal $name:ident { $($(#[$note:meta])* $word:ident: $type:ty),* })*) => {
     $(#[derive(Debug, Deserialize)]
-    pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $(pub(crate) $word: $type),* })*
+    pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $($(#[$note])* pub(crate) $word: $type),* })*
 
     #[derive(Debug)]
     pub(crate) enum Act { $($name($name)),* }
@@ -31,7 +32,7 @@ acts! {
   "craft" Craft { code: String }
   "read" Read { path: String, cwd: String }
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
-  "write" Write { path: String, text: String, cwd: String }
+  "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
   "prompt" Prompt { to: String, shape: Value, text: Value, craft: Value }
   "close" Close { id: String, value: Value }
   "stop" Stop { id: String }

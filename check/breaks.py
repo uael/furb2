@@ -140,6 +140,35 @@ def unborn(s):
   law(s.rows("select said from waits where mind = 'kid'") == [("{}",)], "the copy waits for", s.rows("select * from waits"))
 
 @case
+def writes(s):
+  """Two writes of one file at once both failed or both held, and the file had the text of the one that was refused."""
+  (s.work / "f").write_text("AB")
+  for n in range(6):
+    got = s.answer(s.ask(f"w{n}", f"""t = await read("f")
+got = await asyncio.gather(write(t.replace("A", "A{n}")), write(t.replace("B", "B{n}")), *[write("new{n}", str(i)) for i in range(4)], return_exceptions=True)
+close([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
+    law(sum(isinstance(x, str) for x in got[:2]) == 1, "of two writes of one text there held", got[:2])
+    law(s.file("f") == next(x for x in got[:2] if isinstance(x, str)), "the file holds", s.file("f"), "and the writes gave", got[:2])
+    law(got[2] == "0" and s.file(f"new{n}") == "0" and all(isinstance(x, list) for x in got[3:]), "a new file of four writers holds", s.file(f"new{n}"), got[2:])
+
+@case
+def older(s):
+  """A Text that was older than a write erased it, and so did one after a look at the first letters of a file."""
+  (s.work / "f").write_text("AB")
+  word = "try: await write({what}); got = 'written'\nexcept Refused: got = 'refused'\nclose(got)"
+  got = s.answer(s.ask("a", "t = await read('f')\nu = await write(t.replace('A', 'first'))\n" + word.format(what="t.replace('B', 'last')")))
+  law((got, s.file("f")) == ("refused", "firstB"), "an older Text is", got, "and the file holds", s.file("f"))
+  got = s.answer(s.ask("b", word.format(what="u.replace('B', 'last')")))
+  law((got, s.file("f")) == ("written", "firstlast"), "the Text that a write gave is", got, "and the file holds", s.file("f"))
+  s.answer(s.ask("e", "await act('write', 'f', 'of an older engine', me.cwd)\nclose(1)"))
+  law(s.file("f") == "of an older engine", "a write of an older engine leaves", s.file("f"))
+  (s.work / "item").write_text("visible OLD")
+  s.answer(s.ask("c", "old = str(await read('item'))\nclose(old)"))
+  (s.work / "item").write_text("visible NEW")
+  got = s.answer(s.ask("d", "await files(['item'], most=7)\n" + word.format(what="'item', old + '!'")))
+  law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
+
+@case
 def young(s):
   """A copy of a mind that computes at that moment was that mind as it had been long before."""
   s.answer(s.ask("a", "close(await chain('kid'))"))
@@ -263,7 +292,7 @@ def bad(s):
   (s.work / "kept").write_text("keep")
   id = s.ask("a", """got = []
 await read("kept")
-for one in files("some.txt"), act("write", "kept", None, "."), act("bash", 1), act("nothing"):
+for one in files("some.txt"), act("write", "kept", None, ".", None), act("bash", 1), act("nothing"):
   try: got.append(await one)
   except Refused as why: got.append("refused")
 close(got)""")
