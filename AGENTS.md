@@ -46,6 +46,9 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
 | good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | - |
 | config-easy | A person sets furb without reading a guide | Each key can be changed by saying it, in the window, by a command and in the file, and acts within 1 s* with no restart. Each wrong value names its file, its line and what fits. With no file, furb works | - |
+| takes-over | Each thing that the owner does with furb-land in a week works here | Each use counted in the records of his last seven days has a check that passes, and he works a day in v2 with no need of the old one | - |
+| better-everywhere | It is better than furb-land on every aspect, underneath and as a product | One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses | - |
+| amazes | A person who knows other harnesses is amazed | From the install to the first useful work in 2 minutes* with no guide. Then the owner judges, and people whom he picks | - |
 | looks-right | The window is good to use | The owner accepts each new part on images of a real session | - |
 
 ## How the design changes
