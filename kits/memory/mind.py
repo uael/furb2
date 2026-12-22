@@ -10,7 +10,7 @@ def places():
     tops += ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
   return [*dict.fromkeys(f"{top}/{name}" for top in tops for name in ("AGENTS.md", "AGENTS.local.md"))]
 
-@on("born", "prompt", "say", "forget")
+@on("born", "kit", "prompt", "say", "forget")
 async def look(*words):
   """Ask for those that are new, changed or gone from your past."""
   if words[1:2] == ("@people",): return

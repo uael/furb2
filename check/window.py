@@ -30,7 +30,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "FURB_MODEL": "script", "TERM": "xterm-256color", "USER": "ada"})
+      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": "ada"})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -280,6 +280,7 @@ def main():
     (base / "room").mkdir()
     kit = base / "home/kits/script"
     kit.mkdir(parents=True)
+    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))

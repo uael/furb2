@@ -107,6 +107,7 @@ def act(kind, *words, made=None, show=None, first=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
   a, p = Act(), heir(mine.get())
   a.id, a.by, a.made, a.show, a.space, a.first, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), first, loop().time()
+  a.kit = _maker()
   if p: p.idle = 0
   acts[a.id] = a
   for f in hooks["act"]: start(f, kind, *words)
@@ -131,14 +132,14 @@ def write(path, text=None):
   while getattr(old, "before", None) is not None: old = old.before
   return act("write", path, text, me.cwd, made=lambda _: Text(path, text), show=None if old is text else differs(old))
 
-def files(paths, known=None, most=0, first=False):
+def files(paths: list, known=None, most=0, first=False):
   """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, which is left out. most cuts each text."""
   return act("files", paths, known or {}, most, me.cwd, first=first)
 
 def prompt(shape, message, to="", craft=()):
   """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
   craft holds its first replies, written by you, so it starts with the work under way."""
-  return act("prompt", to or me.name, re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
+  return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
 def close(value=None, id=""):
   """Answer your prompt, or the one that id names. It ends no work: what still runs goes on, and the room hears its end."""
@@ -157,9 +158,16 @@ def end(p):
   if p.called: room.called, room.news, room.idle = True, True, 0
 
 def stop(name):
-  """End one program or one act, by its name. All else goes on."""
-  if name not in acts | running: raise Refused(f"nothing named {name} runs")
-  (acts | running)[name].cancel()
+  """End one program, one act, or a prompt with all that runs for it, by its name. All else goes on."""
+  if one := (running | acts).get(name): one.cancel()
+  elif p := prompts.get(name):
+    send("stop", name)
+    halt(p)
+  else: raise Refused(f"nothing named {name} runs")
+
+def halt(p):
+  for one in [x for x in (running | acts).values() if x.by is p]: one.cancel()
+  end(p)
 
 def tell(text, to="", about=""):
   """Speak to all in the room, or to one of them, about an act or a place such as "src/log.rs:12". They read this and your answers, never what you print."""
@@ -205,7 +213,7 @@ def start(f, *x):
       if asyncio.iscoroutine(got): await got
     except Exception as e: say(f.__name__, "".join(traceback.format_exception(e, limit=-3)))
   back = mine.set(None)
-  loop().create_task(safe())
+  loop().create_task(safe()).kit = f.__module__
   mine.reset(back)
 
 def hear(kind, *words):
@@ -215,7 +223,7 @@ def hear(kind, *words):
       me.name, me.model = name, model
       random.seed(name)
       for old in acts, prompts, news: old.clear()
-      for t in sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name())): t.cancel("in this copy, and goes on in its source")
+      for t in _tasks(): t.cancel("in this copy, and goes on in its source")
       prompts["room"] = Prompt("room", None)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
@@ -225,27 +233,27 @@ def hear(kind, *words):
         p = prompts.get(to) or prompts["room"]
         p.news, p.idle, p.called = True, 0, p.called or who[0] == "@"
       say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
-    case ["kit", name, code]:
-      try: load(name, code)
-      except Exception as why: say(f"kit {name}", f"this text does not run, so the one before stays: {why!r}")
-    case ["stop", id] if id in prompts:
-      for one in [x for x in (running | acts).values() if x.by is prompts[id]]: one.cancel()
-      end(prompts[id])
+    case ["kit", name, code, *given]: _change(name, code, *given)
+    case ["set", "model", value, *_]: me.model = value
+    case ["command", who, line, *why]: _order(who, line, *why)
+    case ["stop", id] if id in prompts: halt(prompts[id])
     case ["stop", id] if id in acts | running: stop(id)
-    case ["done", id, value, error] if id in acts:
-      a = acts.pop(id)
-      a.heard |= bool(a._callbacks)
-      try:
-        if error: raise Refused(error)
-        if a.made: value = a.made(value)
-        if a.show: a.space.run(value.show, a.show)
-        a.set_result(value)
-      except Exception as why: a.set_exception(why)
-      if (a.exception() or not a.first) and a.by:
-        a.by.ended.append(a)
-        wake(a.by)
-      elif a.exception() and not a.heard: say(a.id, str(a.exception()))
+    case ["done", id, value, error] if id in acts: done(acts.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
+  _offer()
+
+def done(a, value, error=None):
+  a.heard |= bool(a._callbacks)
+  try:
+    if error: raise Refused(error)
+    if a.made: value = a.made(value)
+    if a.show: a.space.run(value.show, a.show)
+    a.set_result(value)
+  except Exception as why: a.set_exception(why)
+  if (a.exception() or not a.first) and a.by:
+    a.by.ended.append(a)
+    wake(a.by)
+  elif a.exception() and not a.heard: say(a.id, str(a.exception()))
 
 def wake(p):
   """An act that ended is told once no word of its prompt runs, since that word may still await it."""
@@ -270,33 +278,21 @@ def free():
   if outside() or loop().timers: return
   for t in [t for t in running.values() if not heir(t.by).live(acts)]: t.cancel("since nothing that runs can wake it")
 
-def load(name, code):
-  """Run a kit, or its next version, over the names of furb, and give what it binds. When it raises, the version before stays."""
-  old = {k: [*fs] for k, fs in hooks.items()}
-  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
-  space = {**globals(), "__name__": name}
-  try: exec(compile(code, name, "exec"), space)
-  except BaseException:
-    hooks.clear()
-    hooks.update(old)
-    raise
-  new = {k: v for k, v in space.items() if k[0] != "_" and globals().get(k) is not v}
-  names.update(new)
-  kits[name] = code
-  return new
+def kit(name):
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
+  return act("kit", name)
 
-def teach(name, code):
-  """Load a kit and say what each of its verbs does."""
-  new = load(name, code)
-  say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
+def config(key="", value="", *, place=""):
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set, which acts at once. Each function here is a command too: a person says /config model opus."""
+  return act("config", key, value, place)
 
-KITS = ".furb/kits", "~/.furb/kits", "furb:kits"
+def model(name):
+  """Take another model from your next reply on, such as "opus/high"."""
+  return act("model", name, made=lambda name: setattr(me, "model", name) or name)
 
-async def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does."""
-  found = await files([f"{place}/{name}/mind.py" for place in KITS])
-  if not found: raise Refused(f"no kit {name} in {KITS}")
-  teach(name, found[0][1])
+def reload():
+  """Take each text of furb and its kits as its file is now. Work goes on."""
+  return act("reload")
 
 def turn():
   """The only place that asks a model, after each event. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
@@ -342,3 +338,147 @@ async def run(p, name, code):
   del running[name]
   if p.loud: p.news, p.loud = True, False
   wake(p)
+
+# What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+_offered = []
+
+def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
+
+def _maker():
+  """The space whose code runs now: that of a kit, which takes what it made along when it goes, or yours."""
+  f = inspect.currentframe()
+  while f and f.f_globals.get("__name__") == __name__: f = f.f_back
+  return f and f.f_globals.get("__name__")
+
+def load(name, code, settings=None):
+  """Run a kit, or its next version, over the names of furb, and give what it binds. When it raises, the version before stays."""
+  old = {k: [*fs] for k, fs in hooks.items()}
+  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
+  new = types.ModuleType(name)
+  space = vars(new)
+  space.update({**globals(), "__name__": name, "source": code, "settings": settings or {}})
+  had = dict(space)
+  try: exec(compile(code, name, "exec"), space)
+  except BaseException:
+    hooks.clear()
+    hooks.update(old)
+    raise
+  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v]
+  _drop(name)
+  kits[name] = new
+  names.update({k: space[k] for k in new.__all__})
+  return {k: space[k] for k in new.__all__}
+
+def _drop(name):
+  """Take back the names that a kit gave, but not one that has another value by now."""
+  old = kits.pop(name, None)
+  for k in getattr(old, "__all__", ()):
+    if names.get(k) is getattr(old, k): del names[k]
+    if k in globals(): names.setdefault(k, globals()[k])
+
+def teach(name, code, settings=None):
+  """Load a kit and say what each of its verbs does."""
+  new = load(name, code, settings)
+  say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
+
+def _change(name, code, settings=None):
+  """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""
+  old = kits.get(name)
+  if code is None: _off(name) if old else None
+  elif getattr(old, "source", None) == code: old.settings = settings or {}
+  else:
+    try: (load if old else teach)(name, code, settings)
+    except Exception as why: say(f"kit {name}", f"this text does not run, so {'the one before stays' if old else 'it brings nothing'}: {why!r}")
+
+def _off(name):
+  """A kit goes with its hooks, its verbs, its programs and its acts. What it kept in me stays, for when it comes back."""
+  gone = getattr(kits[name], "__all__", [])
+  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
+  _drop(name)
+  for t in _tasks():
+    if name in (getattr(t, "kit", None), getattr(t.get_coro().cr_frame, "f_globals", {}).get("__name__")): t.cancel()
+  for a in [a for a in acts.values() if a.kit == name]:
+    send("stop", a.id)
+    done(acts.pop(a.id), None, f"the kit {name} was turned off")
+  say(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+
+def _actions():
+  """Each function that a person can call: those of furb, and each of a kit that is no hook."""
+  hooked = [f for fs in hooks.values() for f in fs]
+  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
+  return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
+
+def _kind(t):
+  """What a person reads of a type."""
+  return {str: "text", bool: "yes or no", int: "number", float: "number", list: "list of texts"}.get(t, "any")
+
+def _words(f):
+  """The words that a command takes, with the type of each: its annotation, else the type of its default, else a text."""
+  return [(p, p.annotation if p.annotation is not p.empty else str if p.default is p.empty else type(p.default)) for p in inspect.signature(f).parameters.values()]
+
+def _offer():
+  """Say what can be called as a command, when that changed."""
+  now = [me.name, source, *(getattr(k, "source", k) for k in kits.values())]
+  if now == _offered: return
+  _offered[:] = now
+  shape = lambda p, t: {"name": p.name, "type": _kind(t), "must": p.default is p.empty} | ({} if p.default is p.empty else {"default": p.default})
+  send("commands", [{"name": "run", "about": "Run Python in this mind.", "words": [{"name": "code", "type": "text", "must": True}]}]
+    + [{"name": k, "about": (inspect.getdoc(f) or "").partition("\n")[0], "words": [shape(p, t) for p, t in _words(f)]} for k, f in _actions().items()])
+
+def _order(who, line, why=""):
+  """A person calls a function. No model is asked, and you read of it in your next turn."""
+  name = f"command{loop().row}"
+  p = Prompt(name, None)
+  say(name, f"{who} gave {line}")
+  running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
+  task.id, task.by, task.since = name, p, loop().time()
+
+async def _called(who, line, why=""):
+  """Run a command, and tell who gave it what came of it."""
+  own, (name, _, rest) = word.get(), line.removeprefix("/").partition(" ")
+  try:
+    if why: raise Refused(why)
+    got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
+    if inspect.isawaitable(got): got = await got
+    told = "" if got is None else got if isinstance(got, str) else repr(got)
+  except asyncio.CancelledError: told = "it was stopped"
+  except Refused as x: told = str(x)
+  except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
+  seen = [t[1] for t in turns + news if t[0] == f"from {own}"]
+  if told: say(f"from {own}", cut(told, 2000))
+  tell(cut("\n".join([*seen, told]).strip()) or "done", who, own)
+
+async def _play(name, code):
+  """Run Python, and give the value of its last line."""
+  tree = ast.parse(code, name)
+  last = tree.body.pop() if tree.body and isinstance(tree.body[-1], ast.Expr) else None
+  for part, how in (tree, "exec"), (last and ast.Expression(last.value), "eval"):
+    got = part and eval(compile(part, name, how, ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
+    if inspect.iscoroutine(got): got = await got
+  return got
+
+def _call(name, rest):
+  """Call a function with the words of a line. key=value stands before or after the others, and the last of those takes the rest."""
+  f = _actions().get(name)
+  if not f: raise Refused(f"no command has the name /{name}")
+  all_, given = _words(f), {}
+  key = "|".join(p.name for p, _ in all_) or "$^"
+  while m := re.match(rf"({key})=(\S*)(\s+|$)", rest) or re.search(rf"(?:^|\s+)({key})=(\S*)()$", rest):
+    given[m[1]] = m[2]
+    rest = rest[m.end():] if m.start() == 0 else rest[:m.start()]
+  plain = [p for p, _ in all_ if p.name not in given and p.kind is not p.KEYWORD_ONLY]
+  takes = [p for p in plain if p.default is p.empty] or plain
+  if rest and not takes: raise Refused(f"/{name} takes no more words, and not {rest!r}")
+  given |= zip([p.name for p in takes], rest.split(None, len(takes) - 1) if rest else [])
+  return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
+
+def _typed(name, kind, said):
+  """A word of a command as the type that the function takes."""
+  if kind is str: return said
+  if kind is bool and said in ("yes", "on", "true", "True", "no", "off", "false", "False"): return said in ("yes", "on", "true", "True")
+  if kind is list and said[:1] != "[": return said.split()
+  try: got = ast.literal_eval(said)
+  except (ValueError, SyntaxError): got = said
+  if _kind(kind) != "any" and not isinstance(got, (int, float) if kind in (int, float) else kind): raise Refused(f"{name} takes {_kind(kind)}, and not {said!r}")
+  return got

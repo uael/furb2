@@ -2,7 +2,7 @@
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
-programs, files, laws and faults. An event can also be another text of furb, a kit that comes again or a copy of the mind. The laws:
+programs, files, laws and faults. An event can also be another text of furb, a kit that comes, changes or goes, a command or a copy of the mind. The laws:
   waits    each open prompt names at least one act that is open, or the clock
   one      at most one reply runs at a time
   due      while no reply runs, no prompt is left that must be asked
@@ -22,9 +22,11 @@ programs, files, laws and faults. An event can also be another text of furb, a k
   free     what a program printed goes when the model forgets it
   owed     a call that nobody awaits, and one that cannot work here, are told
   runs     a turn names all that still runs for its prompt
+  gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn says so
+  command  a command wakes no model, and who gave it gets one answer
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault."""
-import fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
+import asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -32,6 +34,7 @@ sys.modules["_furb"] = types.ModuleType("_furb")
 sys.modules["_furb"].library = lambda name: None
 KERNEL = (root / "guest/kernel.py").read_text()
 TEXTS = {"engine": (root / "text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/mind.py"))}}
+TEXTS["beat"] = "@on('born', 'kit')\nasync def _beat(*_):\n  bash('beat')\n  await asyncio.sleep(1)\n  me.beats = getattr(me, 'beats', 0) + 1"  # a program of a kit that waits for the clock alone, with an act that nothing awaits
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # a mind loads these when it needs them
 CHECKS = {}
 for path in sorted((root / "kits").glob("*/check.py")):
@@ -50,6 +53,10 @@ PROGRAMS = [
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
   "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
 ]
+COMMANDS = {  # each with its answer, or with nothing when that depends on the moment
+  "/model opus/high": "opus/high", "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/config kits.x.y some words": "told", "/tell hello to=@ada": "done", "/read a": "a text",
+  "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": None, "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
+}
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
 PROGRAMS += [*OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
@@ -59,39 +66,53 @@ PLANTS = [
   ("two replies at once", "if not p or any(a.first for a in acts.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in acts.values(): a.by = heir(a.by)", "  for a in [a for a in acts.values() if a.by is p]: a.cancel()"),
   ("news is told and wakes nobody", "        p.news, p.idle, p.called = True, 0,", "        p.idle, p.called = 0,"),
-  ("an awaited result is told again", "      a.heard |= bool(a._callbacks)\n", ""),
+  ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
   ("what a person said is forgotten", ' or t[0][0] == "@"]', "]"),
   ("an open prompt is forgotten", " or t[0] in prompts", ""),
   ("the past of a model changes", "    news.clear()\n    if p.craft", "    news.clear()\n    if len(turns) > 4: turns[1] = ['user', 'other']\n    if p.craft"),
-  ("a copy keeps the tasks of its source", "      for t in sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name())): t.cancel(", "      for t in []: t.cancel("),
+  ("a copy keeps the tasks of its source", "      for t in _tasks(): t.cancel(", "      for t in []: t.cancel("),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
   ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle = True, True, 0\n", ""),
   ("a stop by name ends nothing", "if id in acts | running: stop(id)", "if id in acts | running: pass"),
-  ("what a show picks is told to nobody", "        if a.show: a.space.run(value.show, a.show)\n", ""),
+  ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: say(", "if True: say("),
   ("what was printed stays for ever", 'say(f"from {word.get() or me.name}", sep', 'say(p.id if p else me.name, sep'),
   ("what still runs is not named", "if heir(x.by) is p]", "if x.by is None]"),
-  ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n", ""),
+  ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
+  ("a kit that is off still hears", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  _drop", "  _drop"),
+  ("a kit that is off still gives its verbs", "  for k in getattr(old, \"__all__\", ()):\n", "  for k in ():\n"),
+  ("a kit that is off still runs", "    if name in (getattr(t, \"kit\", None)", "    if name in (None"),
+  ("a kit that is off leaves its acts", "  for a in [a for a in acts.values() if a.kit == name]:\n", "  for a in []:\n"),
+  ("nobody is told that a kit is off", "  say(f\"kit {name}\", f\"it was turned off", "  str(f\"it was turned off"),
+  ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
+  ("a command has no answer", "  tell(cut(\"\\n\".join([*seen, told]).strip()) or \"done\", who, own)\n", ""),
+  ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
 ]
+
+EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 class Broken(Exception): pass
 
 class Walk:
   """One heap with a World made of plain values. rows counts the log, so each act takes the name that the log would give."""
   def __init__(self, texts, kits, sweep=False):
-    self.sweep, self.kits, self.checks = sweep, [[n, texts[n]] for n in kits], [CHECKS[n] for n in kits if n in CHECKS]
-    self.programs = PROGRAMS + [p for c in self.checks for p in getattr(c, "PROGRAMS", [])]
+    self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], {}] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
+    self.on, self.asks = {*kits}, {}
+    self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def tell(", "def newer(): return 1\n\ndef tell(")
     self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
     exec(compiled(texts.get("kernel", KERNEL), "kernel", "exec"), self.kernel.__dict__)
-    self.kernel.begin(texts["engine"], self.kits, {"__name__": "words"})
+    self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
     self.said, self.read, self.told, self.ever = [], [], [], []
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
   def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
+
+  @property
+  def checks(self): return [c for n, c in self.known.items() if n in self.on]
 
   def law(self, holds, name, *seen):
     if not holds: raise Broken(f"{name}: {' '.join(map(str, seen))[:600]}")
@@ -102,7 +123,7 @@ class Walk:
       if found := getattr(c, name, None): found(self)
 
   def step(self, *event):
-    furb, hears = self.furb, sum(map(len, self.furb.hooks.values()))
+    furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
     got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
@@ -112,11 +133,14 @@ class Walk:
       self.law(event[1] not in furb.running, "stop", event[1], "still runs")
       if self.shapes.pop(event[1], None): self.move(event[1])
     if event[0] == "furb": self.law(furb.source == event[1], "furb", "the old text stays")
-    if event[0] == "kit": self.law(sum(map(len, furb.hooks.values())) == hears, "kit", event[1], "hears", hears, "events, then", sum(map(len, furb.hooks.values())))
+    if event[0] == "kit" and event[2] is None: self.gone(event[1])
+    if event[0] == "kit" and event[2] and was: self.law(furb.kits[event[1]].settings == event[3], "kit", event[1], "has other settings"); self.law(sum(map(len, furb.hooks.values())) == hears, "kit", event[1], "hears", hears, "events, then", sum(map(len, furb.hooks.values())))
     for kind, by, *words in got["acts"]:
       self.rows += 1; name = f"{kind}{self.rows}"
       match kind:
-        case "tell" | "forget": pass
+        case "tell" if by in self.asks and words[:2] == ["@ada", by]:
+          line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS[line] in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or words[2].endswith("it was stopped"), "command", line, "is answered by", words[2])
+        case "tell" | "forget" | "commands": pass
         case "stop":
           self.law(event[0] == "stop" or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", [""]))[2][0] != "left", "left", words[0], "was left to run and is stopped by", event)
@@ -137,6 +161,7 @@ class Walk:
               told = re.findall(r"(\w+) \(\d+ s\)", furb.turns[-1][1]); live = [x.id for x in [*furb.running.values(), *furb.acts.values()] if furb.heir(x.by) is furb.prompts[by] and x.id != name]
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
           elif kind == "prompt" and "did nothing" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
+    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["acts"]) or event[2][:5] in ("/stop", "/clos"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["acts"]): self.ask("asked")
     self.holds(got); self.ask("laws")
     for e in ends: self.done(e)
@@ -166,6 +191,29 @@ class Walk:
     self.read = [[*t] for t in furb.turns]
     for id in self.shapes: self.law(any(t[0] == id and "[close with" in t[1] for t in furb.turns + furb.news), "kept", id, "is open and its text is gone")
 
+  def gone(self, name):
+    furb = self.furb
+    self.law(name not in furb.kits and not any(f.__module__ == name for fs in furb.hooks.values() for f in fs), "gone", name, "still hears")
+    left = [k for k, v in self.kernel.names.items() if getattr(v, "__module__", "") == name]; self.law(not left, "gone", name, "still gives", left)
+    left = [a.id for a in furb.acts.values() if a.kit == name]; self.law(not left, "gone", name, "still runs", left)
+    left = [t for t in asyncio.all_tasks(self.kernel.loop) if getattr(t, "kit", "") == name and not t.cancelling()]; self.law(not left, "gone", name, "still has the programs", left)
+    self.law(any(t[0] == f"kit {name}" and "turned off" in t[1] for t in furb.turns + furb.news), "gone", name, "goes and nobody is told")
+
+  def turned(self, name):
+    """A person turns a kit off, or on again, or changes its text or its settings."""
+    how = self.rows % 3
+    if name not in self.on: self.on.add(name)
+    elif how == 0: self.on.remove(name); return self.step("kit", name, None)
+    elif how == 1: self.kits[name] = [name, self.kits[name][1] + "\n# newer", self.kits[name][2]]
+    else: self.kits[name] = [name, self.kits[name][1], {"n": self.rows}]
+    self.step("kit", *self.kits[name])
+
+  def takes(self, act, name):
+    """A mind asks for a kit: it comes as an event, and then the act ends."""
+    code = {**{n: TEXTS[n] for n in LATER}, "extra": EXTRA}.get(name)
+    if not code: return self.give(act, None, "there is none")
+    self.step("kit", name, code, {}); self.give(act, True)
+
   def done(self, event):
     if event[0] == "done" and self.open.pop(event[1], None) is None: return
     self.step(*event)
@@ -181,7 +229,7 @@ class Walk:
     if id in self.called: self.called.remove(id); self.called.add("room")
 
   def files(self):
-    found = {**{f"furb:kits/{name}/mind.py": TEXTS[name] for name in LATER}, ".furb/kits/extra/mind.py": "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"}
+    found = {}
     for c in self.checks: found |= c.files(self) if hasattr(c, "files") else {}
     return found
 
@@ -189,6 +237,8 @@ class Walk:
     """What the World gives when an act ends well."""
     match kind:
       case "craft": return [words[0], 0]
+      case "model": return words[0]
+      case "config" | "reload": return "told"
       case "bash": return [0, "ok"]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
@@ -203,6 +253,7 @@ class Walk:
       if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(self.programs), rnd.choice([100] * 9 + [300_000])])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["the provider refused", "too long by 7 tokens"]))]
       elif kind == "prompt" and words[0] != "@people":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
+      elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
         can.append(lambda n=name, k=kind, w=words: self.give(n, self.good(k, w)))
         if kind == "bash": can.append(lambda n=name: self.give(n, [1, "it failed"]))
@@ -211,7 +262,8 @@ class Walk:
     if len(self.said) < 12: can.append(lambda: self.say(rnd.choice(["", "@people", *self.shapes])))
     if len(self.shapes) < 4: can.append(lambda: self.step("prompt", f"prompt{self.rows + 1}", "int", "from a person", []))
     if rnd.random() < 0.2: can += [lambda: self.step("furb", self.engines[self.rows % 2]), self.copy, lambda: setattr(self, "rule", self.rule + 1)]
-    if self.kits and rnd.random() < 0.2: can.append(lambda: self.step("kit", *rnd.choice(self.kits)))
+    if self.kits and rnd.random() < 0.3: can.append(lambda: self.turned(rnd.choice([*self.kits])))
+    if rnd.random() < 0.3: can.append(lambda: self.command(rnd.choice([*COMMANDS])))
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
     if self.shapes and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.shapes))))
     return can
@@ -223,6 +275,8 @@ class Walk:
     says = ["", *(s for c in self.checks for s in getattr(c, "SAYS", []))]
     self.said.append(f"message {len(self.said)} of ada. {says[self.rows % len(says)]}"); self.step("say", "@ada", to, "", self.said[-1])
 
+  def command(self, line): self.asks[f"command{self.rows + 1}"] = line, []; self.step("command", "@ada", line)
+
   def halt(self, id):
     """A person stops a prompt: who asked it hears that at once."""
     self.step("stop", id)
@@ -230,6 +284,7 @@ class Walk:
 
   def copy(self):
     """From here the walk follows a copy of the mind: what runs, and what was not read yet, stays with the source."""
+    self.asks = {}
     self.clear(); self.owed, self.got, self.looks = Counter(), Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.turns)]
     self.step("born", f"mind{self.rows + 1}", "script")
 
@@ -244,6 +299,7 @@ class Walk:
         by = self.open[name][1]
         self.give(name, ["tell('noted')" if by not in self.shapes else "close([[], 'in short'])" if self.shapes[by].startswith("tuple") else "close(0)", 100])
       elif name := first(lambda n, *a: mind(n, *a) and n not in self.given): self.given.add(name); self.step("prompt", name, *self.open[name][2][1:])
+      elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not mind(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))
       elif self.clock is not None: self.tick()
       else: self.law(False, "end", [*self.open], "wait for ever")
@@ -254,6 +310,7 @@ class Walk:
     self.say(""); self.rest()
     for name, command in self.ran.items():
       if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left"), "once", name, command, "is told", self.ever.count(name), "times")
+    for name, (line, answers) in self.asks.items(): self.law(len(answers) == 1, "command", name, line, "has the answers", answers)
     self.law(self.looks["asked"] == self.looks["told"], "shown", self.looks)
     self.law(self.owed == self.got, "owed", self.owed, "and told are", self.got)
     people = [t[1] for t in self.furb.turns if t[0][0] == "@"]
@@ -269,7 +326,7 @@ def walk(texts, seed, number, steps=30):
     w.finish()
   except Exception as x:
     held = [f"{p.id} {p.state} programs {len(p.live(w.furb.running))} idle {p.idle} news {p.news}" for p in w.furb.prompts.values()] + [f"{a.id} by {a.by and a.by.id}" for a in w.furb.acts.values()]
-    return f"walk {number} with {[n for n, _ in w.kits]}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
+    return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
 def main(walks, seed):

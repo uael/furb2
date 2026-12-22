@@ -7,7 +7,7 @@ import ast, pathlib, sys, tiktoken, tomllib
 root = pathlib.Path(__file__).resolve().parent.parent
 WALLS = {"doctrine": (2000, ["text/doctrine.md"]), "engine with its kits": (6000, ["text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/mind.py") if tomllib.loads((p.parent / "kit.toml").read_text())["default"])])}
 code = tiktoken.get_encoding("o200k_base")
-count = lambda text: len(code.encode(text))
+count = lambda text: len(code.encode(text.partition("\n# What follows is in no text")[0]))  # the engine says there what a model does not read at its start
 
 def heavy(names):
   """The definitions of these files as (tokens, those of its docstring, name), the heaviest first."""

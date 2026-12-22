@@ -126,7 +126,7 @@ def warned(message, *a, **k):
   furb.print(f"{message}: write await before it, or it does not run")
 
 def begin(engine, kits, space):
-  """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the mind run."""
+  """Put furb into a heap. kits holds a name, a text and the settings for each kit, and space is the module in which the words of the mind run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
@@ -138,7 +138,7 @@ def begin(engine, kits, space):
   time.sleep = refuse("sleep")
   warnings.resetwarnings(); warnings.simplefilter("ignore"); warnings.filterwarnings("always", ".*was never awaited")
   warnings.showwarning = warned
-  for name, code in kits: furb.load(name, code)
+  for kit in kits: furb.load(*kit)
 
 def seal():
   """Shut the image: each later import comes from the pinned library, and what stands here never moves."""

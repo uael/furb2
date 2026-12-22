@@ -1,5 +1,5 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
-use crate::{act::Files, fault::Result, files::{self, Answer, Places}, shipped::Shipped};
+use crate::{act::Files, config::Config, files::{self, Answer, Places}};
 use serde_json::{Value, json};
 use std::{fs, path::Path, process::Command};
 
@@ -14,14 +14,14 @@ pub(crate) enum Look {
 }
 
 /// The name of what is seen, with its value.
-pub(crate) fn look(places: &Places, shipped: &Shipped, look: Look) -> Answer<(&'static str, Value)> {
+pub(crate) fn look(places: &Places, config: &Config, look: Look) -> Answer<(&'static str, Value)> {
   match look {
     Look::Files { patterns, most } => {
       let wanted: Files = serde_json::from_value(json!(["files", null, patterns, {}, most, "."])).map_err(|why| why.to_string())?;
       Ok(("files", files::files(places, &wanted).value))
     }
     Look::Paths(word) => Ok(("paths", json!(paths(&places.folder, &word)))),
-    Look::Models => models(places, shipped).map(|models| ("models", models)).map_err(|why| why.to_string()),
+    Look::Models => Ok(("models", config.models(&places.home))),
   }
 }
 
@@ -68,12 +68,6 @@ fn walk(folder: &Path) -> Vec<String> {
     }
   }
   found
-}
-
-/// Each model that a kit answers for, and why it cannot be used now when it cannot.
-fn models(places: &Places, shipped: &Shipped) -> Result<Value> {
-  let models = shipped.models(&places.folder, &places.home)?;
-  Ok(models.into_iter().map(|(name, kit, why)| json!({"name": name, "kit": kit, "ready": why.is_none(), "why": why})).collect())
 }
 
 #[cfg(test)]

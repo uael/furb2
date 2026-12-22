@@ -3,7 +3,7 @@
 mod draw;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, talk};
+use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
 use compio::runtime::Runtime;
 use draw::Painter;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
@@ -83,7 +83,7 @@ fn texts(here: &Here) -> Result<Texts> {
     fs::read_to_string(&path).map_err(Fault::at(&path))
   };
   let base = json!([text("guest/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(here.shipped.windows(&here.folder)?).collect();
+  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).collect();
   Ok(Texts { base, kits })
 }
 

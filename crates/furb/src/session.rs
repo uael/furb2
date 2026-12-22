@@ -2,6 +2,7 @@
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
 use crate::{
   act::{self, Act},
+  config::{Config, Known, near},
   door::{self, Asked, Client},
   fault::{Fault, Result},
   files::{self, Answer, Change, Got, Places},
@@ -9,17 +10,19 @@ use crate::{
   job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, Saved, Step, kind},
   look::{self, Look},
-  shipped::{Shipped, Texts},
+  shipped::{self, Run, Shipped, Texts},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, mem, path::PathBuf, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, mem, path::PathBuf, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The mind that a person speaks to when he names nobody.
 pub(crate) const MAIN: &str = "main";
 /// After so many events the pages of a heap are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
+/// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
+const LOOK: f64 = 0.5;
 
 type Name = (String, String);
 
@@ -32,10 +35,11 @@ pub(crate) enum Task {
   Files { act: Name, places: Places, wanted: act::Files },
   Plan { act: Name, real: PathBuf, new: New, seen: Option<String>, was: Option<(PathBuf, Option<String>, String)> },
   Make { act: Name, change: Change },
+  Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, one: act::Setting },
   Accept(Rc<UnixListener>),
   Hear { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
-  Look { client: u64, key: String, places: Places, shipped: Shipped, look: Look },
+  Look { client: u64, key: String, places: Places, config: Box<Config>, look: Look },
 }
 
 /// What a heap opens from: its saved pages over the image that its texts gave, and the events since.
@@ -46,6 +50,13 @@ pub(crate) struct Image {
   pages: Vec<(usize, Vec<u8>)>,
   size: usize,
   past: Vec<Past>,
+}
+
+/// A heap at its last event.
+pub(crate) struct Opened {
+  heap: Box<Heap>,
+  prints: Vec<u64>,
+  clock: Option<f64>,
 }
 
 /// The folder of a job that does not stand yet.
@@ -61,7 +72,7 @@ pub(crate) enum New {
 
 /// What ended.
 pub(crate) enum Done {
-  Opened { mind: String, got: Result<(Box<Heap>, Vec<u64>, Option<f64>)> },
+  Opened { mind: String, got: Result<Opened> },
   Stepped { heap: Box<Heap>, step: Step, said: Result<Said, Stopped> },
   Ended { act: Name, got: Answer<Got> },
   Planned { act: Name, change: Change },
@@ -99,6 +110,14 @@ pub(crate) struct Session {
   waits: BTreeMap<String, String>,
   /// The model of each mind and what its last reply read, as the log says it.
   works: BTreeMap<String, Value>,
+  /// What each mind can be told as a command, as it last said it.
+  commands: BTreeMap<String, Value>,
+  config: Config,
+  /// What the log last said of each setting.
+  known: Known,
+  /// How often the settings were read, and when their files were last looked at.
+  read: u64,
+  looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
 }
@@ -118,6 +137,11 @@ fn prints(memory: &[u8]) -> Vec<u64> {
 
 fn ended(value: Value) -> Got {
   Got { value, seen: Vec::new() }
+}
+
+/// The event that gives a kit to a mind.
+fn took((name, code, given): &Run) -> Value {
+  json!(["kit", name, code, given])
 }
 
 /// Whether an act writes while it runs, so that who looks on can read along.
@@ -162,18 +186,19 @@ async fn run(task: Task) -> Done {
       }
     }
     Task::Make { act, change } => Done::Ended { act, got: apart(move || change.make()).await },
+    Task::Set { act, config, shipped, places, one } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &one).map(|told| ended(json!(told)))).await },
     Task::Accept(door) => {
       let stream = door.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { door, stream }
     }
     Task::Hear { client, stream, rest } => Done::Heard { client, lines: door::lines(&stream, rest).await },
     Task::Send { client, stream, bytes } => Done::Sent { client, well: door::send(&stream, bytes).await },
-    Task::Look { client, key, places, shipped, look } => Done::Looked { client, key, got: apart(move || look::look(&places, &shipped, look)).await },
+    Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || look::look(&places, &config, look)).await },
   }
 }
 
 /// A heap from its saved pages, brought to its last event. Each act of the past must come out as the log holds it.
-async fn opened(from: Image) -> Result<(Box<Heap>, Vec<u64>, Option<f64>)> {
+async fn opened(from: Image) -> Result<Opened> {
   let Image { base, texts, guest, pages, size, past } = from;
   let mut image = match fs::read(&base) {
     Ok(image) => image,
@@ -199,7 +224,7 @@ async fn opened(from: Image) -> Result<(Box<Heap>, Vec<u64>, Option<f64>)> {
     }
     clock = said.clock;
   }
-  Ok((heap, prints, clock))
+  Ok(Opened { heap, prints, clock })
 }
 
 async fn worked(folder: PathBuf, made: Option<Made>, reply: bool) -> Answer<Got> {
@@ -231,13 +256,25 @@ impl Session {
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     fs::create_dir_all(shipped.home.join("images")).map_err(Fault::at(&shipped.home))?;
     let log = Log::open(&folder.join("log"))?;
-    Ok(Self { log, guest, shipped, places, folder, minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0 })
+    let mut known = Known::new();
+    for (_, said) in log.settings()? {
+      let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
+      known.insert(key, (value, file.zip(line)));
+    }
+    let config = Config::read(&shipped, &places, None, &known);
+    Ok(Self {
+      log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
+      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
+    })
   }
 
   /// Everything that a start must do. It looks at the log alone, so it does not ask how the last daemon ended.
-  fn begin(&mut self, model: &str) -> Result<Vec<Task>> {
+  fn begin(&mut self) -> Result<Vec<Task>> {
     let mut tasks = Vec::new();
     self.waits = self.log.waits()?.into_iter().collect();
+    for (mind, said) in self.log.commands()? {
+      self.commands.insert(mind, serde_json::from_str(&said)?);
+    }
     if self.log.minds()?.is_empty() {
       self.birth(MAIN, None)?;
     }
@@ -245,7 +282,8 @@ impl Session {
       self.know(&mind.name)?;
       tasks.push(self.wake(&mind.name)?);
     }
-    self.hear(MAIN, Event { mind: MAIN.to_owned(), key: Some("born".to_owned()), said: json!(["born", MAIN, model]).to_string(), settles: Vec::new() });
+    self.hear(MAIN, Event { mind: MAIN.to_owned(), key: Some("born".to_owned()), said: json!(["born", MAIN, self.config.text("model")]).to_string(), settles: Vec::new() });
+    self.turn()?;
     for act in self.log.open_acts()? {
       tasks.extend(self.start(act)?);
     }
@@ -257,7 +295,7 @@ impl Session {
     if let Some(source) = copy {
       return self.log.copy(name, source);
     }
-    let texts = self.shipped.texts(&self.places.folder)?;
+    let texts = self.shipped.texts(&self.config)?;
     let path = self.shipped.home.join("images").join(texts.digest() + ".json");
     if !path.exists() {
       files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
@@ -286,6 +324,9 @@ impl Session {
     let asked = self.log.asked(name)?;
     let old = self.minds.remove(name);
     let (queue, was) = old.map_or_else(|| (VecDeque::new(), 0), |life| (life.queue, life.stepping));
+    for (event, _) in queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
+      texts.after(&event.said)?;
+    }
     self.minds.insert(name.to_owned(), Life { heap: None, queue, stepping: was, row, at, clock: None, prints: Vec::new(), since: 0, asked, texts, halted: None });
     self.renew(name)?;
     let from = Image {
@@ -299,17 +340,63 @@ impl Session {
     Ok(Task::Open { mind: name.to_owned(), from })
   }
 
-  /// Give a mind each text of furb that changed since it last ran.
-  fn renew(&mut self, name: &str) -> Result<()> {
-    let new = self.shipped.texts(&self.places.folder)?;
-    let Some(life) = self.minds.get(name) else { return Ok(()) };
+  /// Give a mind each text of furb that changed since it last ran, and name them.
+  fn renew(&mut self, name: &str) -> Result<Vec<String>> {
+    let new = self.shipped.texts(&self.config)?;
+    let Some(life) = self.minds.get(name) else { return Ok(Vec::new()) };
     let mut events = Vec::new();
     if life.texts.engine != new.engine {
       events.push(json!(["furb", new.engine]));
     }
-    events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(|(kit, code)| json!(["kit", kit, code])));
-    for said in events {
-      self.hear(name, Event { mind: name.to_owned(), key: None, said: said.to_string(), settles: Vec::new() });
+    events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
+    for old in life.texts.kits.iter().filter(|(kit, ..)| !self.config.runs(kit)) {
+      match self.config.kit(&old.0).map(|kit| shipped::run(&self.config, kit)).transpose()?.flatten() {
+        None => events.push(json!(["kit", old.0, null])),
+        Some(kit) if kit != *old => events.push(took(&kit)),
+        Some(_) => {}
+      }
+    }
+    for said in &events {
+      self.give(name, said)?;
+    }
+    Ok(events.iter().filter_map(|said| said.get(usize::from(said.get(2).is_some()))).filter_map(Value::as_str).map(str::to_owned).collect())
+  }
+
+  /// Give a mind a text. What it runs on counts from here, so no text is given twice while it waits.
+  fn give(&mut self, name: &str, said: &Value) -> Result<()> {
+    let said = said.to_string();
+    if let Some(life) = self.minds.get_mut(name) {
+      life.texts.after(&said)?;
+    }
+    self.hear(name, Event { mind: name.to_owned(), key: None, said, settles: Vec::new() });
+    Ok(())
+  }
+
+  /// Read the settings again when a file of them changed.
+  fn look(&mut self) -> Result<()> {
+    self.looked = now();
+    if self.config.stale() {
+      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known);
+      self.read += 1;
+      self.turn()?;
+    }
+    Ok(())
+  }
+
+  /// Bring each change of a setting into the log, and to each mind that runs on it. A kit that was turned off leaves every mind.
+  fn turn(&mut self) -> Result<()> {
+    let minds: Vec<String> = self.minds.keys().cloned().collect();
+    for (key, said) in self.config.changes(&mut self.known) {
+      self.hear(MAIN, Event { mind: MAIN.to_owned(), key: None, said: said.to_string(), settles: Vec::new() });
+      let Some(kit) = key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")).filter(|kit| !self.config.runs(kit)) else { continue };
+      for mind in &minds {
+        if self.minds.get(mind).is_some_and(|life| life.texts.kits.iter().any(|(name, ..)| name == kit)) {
+          self.give(mind, &json!(["kit", kit, null]))?;
+        }
+      }
+    }
+    for mind in &minds {
+      self.renew(mind)?;
     }
     Ok(())
   }
@@ -334,6 +421,9 @@ impl Session {
   /// Each mind that rests and has something to hear takes one step.
   fn due(&mut self) -> Result<Vec<Task>> {
     let now = now();
+    if now >= self.looked + LOOK {
+      self.look()?;
+    }
     let mut tasks = Vec::new();
     for (name, life) in &mut self.minds {
       if life.heap.is_none() || life.halted.is_some() {
@@ -369,19 +459,14 @@ impl Session {
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
     let due = self.minds.values().filter(|life| life.heap.is_some()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
-    let watched = self.clients.values().any(|one| one.from.is_some()) && self.open.values().any(|said| flows(said));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched { 0.1 } else { 60.0 }))
+    let (watched, works) = (self.clients.values().any(|one| one.from.is_some()), self.open.values().any(|said| flows(said)));
+    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
       Done::Opened { mind, got } => {
-        if let Some(life) = self.minds.get_mut(&mind) {
-          match got {
-            Ok((heap, prints, clock)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
-            Err(why) => life.halted = Some(why.to_string()),
-          }
-        }
+        self.woke(&mind, got);
         Ok(Vec::new())
       }
       Done::Stepped { heap, step, said } => match said {
@@ -431,7 +516,18 @@ impl Session {
     }
   }
 
+  fn woke(&mut self, mind: &str, got: Result<Opened>) {
+    let Some(life) = self.minds.get_mut(mind) else { return };
+    match got {
+      Ok(Opened { heap, prints, clock }) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
+      Err(why) => life.halted = Some(why.to_string()),
+    }
+  }
+
   fn ended(&mut self, act: &Name, got: Answer<Got>) -> Result<Vec<Task>> {
+    if self.open.get(act).is_some_and(|said| kind(said) == "config") {
+      self.look()?;
+    }
     if self.open.contains_key(act) {
       let got = match got {
         Ok(got) => {
@@ -451,6 +547,10 @@ impl Session {
     let (event, waits) = (&step.event, said.waits.to_string());
     let acts = self.log.took(step, &said.acts, &waits)?;
     self.waits.insert(event.mind.clone(), waits);
+    if let Some(can) = said.acts.iter().rev().find(|act| kind(act.get()) == "commands") {
+      let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
+      self.commands.insert(event.mind.clone(), can);
+    }
     if matches!(kind(&event.said), "born" | "done") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
       self.know(&event.mind)?;
     }
@@ -461,9 +561,6 @@ impl Session {
       life.row = step.row + i64::try_from(said.acts.len()).unwrap_or(0);
       (life.at, life.clock, life.heap) = (step.at, said.clock, Some(heap));
       life.since += 1;
-      if matches!(kind(&event.said), "furb" | "kit") {
-        life.texts.after(&event.said)?;
-      }
       if life.since >= EVERY {
         self.save(&event.mind)?;
       }
@@ -478,6 +575,21 @@ impl Session {
       tasks.extend(self.start(act)?);
     }
     Ok(tasks)
+  }
+
+  /// Why a command cannot go to a mind. It is looked at before the log holds it, so a secret that stands in it is never kept.
+  fn refuses(&self, mind: &str, line: &str) -> Option<String> {
+    if let Some(why) = self.minds.get(mind).and_then(|life| life.halted.as_ref()) {
+      return Some(format!("{mind} cannot go on: {why}"));
+    }
+    let known = self.commands.get(mind).and_then(Value::as_array);
+    let names: Vec<&str> = known.into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
+    let (name, rest) = line.strip_prefix('/').unwrap_or(line).split_once(char::is_whitespace).unwrap_or((line.strip_prefix('/').unwrap_or(line), ""));
+    if !names.contains(&name) {
+      return Some(if names.is_empty() { format!("{mind} began on an older furb, which knows no command") } else { format!("no command has the name /{name}{}", near(name, names.into_iter())) });
+    }
+    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
+    if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
   }
 
   /// Keep the pages of a heap that differ from those that stand.
@@ -506,6 +618,11 @@ impl Session {
     let Some(life) = self.minds.get_mut(&mind) else { return Ok(Vec::new()) };
     let cuts = life.stepping + 1;
     match cuts {
+      1 | 2 if kind(&event.said) == "command" => {
+        let mut words: Vec<Value> = serde_json::from_str(&event.said)?;
+        words.push(json!(format!("it computed too long or grew too large, so it was undone: {why}")));
+        life.queue.push_front((Event { said: Value::Array(words).to_string(), ..event }, 3));
+      }
       1 if !program.is_empty() => {
         life.queue.push_front((event, cuts));
         life.queue.push_front((Event { mind, key: None, said: json!(["stop", program]).to_string(), settles: Vec::new() }, cuts));
@@ -546,13 +663,38 @@ impl Session {
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
       Ok(Act::Tell(one)) => {
         if one.to != act.0 && self.minds.contains_key(&one.to) {
-          let said = json!(["say", act.0, "", one.about, one.text]).to_string();
+          let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
+          let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
+          let said = json!(["say", who, "", one.about, one.text]).to_string();
           self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act] });
         } else {
           self.settle(&[act])?;
         }
       }
       Ok(Act::Mind(one)) => return self.mind(&act, &one, state),
+      Ok(Act::Take(one)) => self.take(&act, &one.name)?,
+      Ok(Act::Model(one)) => {
+        let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
+        let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", one.name, near(&one.name, models.iter().copied()), models.join(", "));
+        self.end(&act, if self.config.running().any(|kit| kit.answers(&one.name)) { Ok(json!(one.name)) } else { Err(why()) }, None);
+      }
+      Ok(Act::Setting(one)) => {
+        if one.value.is_null() || one.value == "" {
+          self.end(&act, self.config.told(&one.key).map(|told| json!(told)), None);
+        } else {
+          return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
+        }
+      }
+      Ok(Act::Reload(_)) => {
+        self.look()?;
+        let minds: Vec<String> = self.minds.keys().cloned().collect();
+        let mut changed = BTreeSet::new();
+        for mind in minds {
+          changed.extend(self.renew(&mind)?);
+        }
+        let told = changed.into_iter().collect::<Vec<_>>().join(", ");
+        self.end(&act, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })), None);
+      }
     }
     Ok(None)
   }
@@ -589,18 +731,46 @@ impl Session {
     life.asked.truncate(one.same);
     let same = life.asked.len();
     life.asked.extend(one.new);
-    let answers = match self.shipped.provider(&self.places.folder, &one.model) {
-      Ok(Some(answers)) => answers,
-      got => {
-        let why = got.err().map_or_else(|| format!("no kit answers for the model {}", one.model), |why| why.to_string());
-        self.end(&act, Err(why), None);
-        return Ok(None);
-      }
+    let Some(kit) = self.config.running().find(|kit| kit.answers(&one.model)) else {
+      self.end(&act, Err(format!("no kit that is on answers for the model {}", one.model)), None);
+      return Ok(None);
     };
-    let system = self.shipped.system(&life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "settings": answers.settings}).to_string();
-    let spec = Spec { program: vec![answers.program.display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
+    let system = self.shipped.system(&self.config, &life.texts)?;
+    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "settings": self.config.given(kit)}).to_string();
+    let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Job { act, folder, made: Some(Made { spec, files: vec![("ask.json", ask.into_bytes())] }), reply: true }))
+  }
+
+  /// Give a mind a kit that it asks for, with those that this one needs.
+  fn take(&mut self, act: &Name, name: &str) -> Result<()> {
+    let (mut names, mut runs, mut at) = (vec![name.to_owned()], Vec::new(), 0);
+    while let Some(name) = names.get(at).cloned() {
+      let kit = match self.config.wanted(&name) {
+        Ok(kit) => kit,
+        Err(why) => {
+          self.end(act, Err(why), None);
+          return Ok(());
+        }
+      };
+      runs.extend(shipped::run(&self.config, kit)?);
+      for need in &kit.needs {
+        if !names.contains(need) {
+          names.push(need.clone());
+        }
+      }
+      at += 1;
+    }
+    if runs.is_empty() {
+      self.end(act, Err(format!("the kit {name} brings nothing for a mind")), None);
+      return Ok(());
+    }
+    for run in runs.iter().rev() {
+      if self.minds.get(&act.0).is_some_and(|life| !life.texts.kits.contains(run)) {
+        self.give(&act.0, &took(run))?;
+      }
+    }
+    self.end(act, Ok(json!(true)), None);
+    Ok(())
   }
 
   /// Bring a prompt to the mind that must answer it. A prompt to a person waits in the log until one answers.
@@ -644,6 +814,10 @@ impl Session {
         let name = if one.to == act.0 { id.to_owned() } else { format!("{}.{id}", act.0) };
         self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), settles: Vec::new() });
       }
+      None if let Some(asker) = self.asker(&act.0, id) => {
+        self.end(&asker, Err("it was stopped".to_owned()), Some(act));
+        return Ok(());
+      }
       _ => {}
     }
     self.settle(&[which, act])
@@ -686,7 +860,7 @@ impl Session {
       let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
       match one.asked(&line) {
         Ok(Asked::Nothing) => {}
-        Ok(Asked::Look { key, look }) => tasks.push(Task::Look { client, key, places: self.places.clone(), shipped: self.shipped.clone(), look }),
+        Ok(Asked::Look { key, look }) => tasks.push(Task::Look { client, key, places: self.places.clone(), config: Box::new(self.config.clone()), look }),
         Ok(Asked::Older { before, most }) => one.put(&json!({"older": self.log.older(before, most)?})),
         Ok(Asked::Event { to, key, words }) => {
           let to = if to.is_empty() { MAIN.to_owned() } else { to };
@@ -694,6 +868,13 @@ impl Session {
             one.refuse(&key, &format!("no mind is named {to}"));
             continue;
           }
+          if let [Value::String(kind), _, Value::String(line)] = words.as_slice() && kind == "command" && let Some(why) = self.refuses(&to, line) {
+            if let Some(one) = self.clients.get_mut(&client) {
+              one.refuse(&key, &why);
+            }
+            continue;
+          }
+          let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
           one.awaits(&key, &to, &key);
           if let Some(place) = self.log.place(&to, &key)? {
             one.kept(&to, &key, place);
@@ -744,6 +925,16 @@ impl Session {
             client.waiting.insert(mind.clone(), waits.clone());
           }
         }
+        for (mind, commands) in &self.commands {
+          if client.commands.get(mind) != Some(commands) {
+            line(&mut bytes, &json!({"commands": {mind: commands}}));
+            client.commands.insert(mind.clone(), commands.clone());
+          }
+        }
+        if client.config != self.read {
+          line(&mut bytes, &json!({"config": self.config.said()}));
+          client.config = self.read;
+        }
         client.flows.retain(|act, _| self.open.contains_key(act));
         for (act, _) in self.open.iter().filter(|(_, said)| flows(said)) {
           let from = client.flows.entry(act.clone()).or_default();
@@ -773,10 +964,10 @@ impl Session {
 }
 
 /// Live until the store fails. A kill at any moment ends it as well as anything else does.
-pub(crate) async fn live(mut session: Session, door: UnixListener, model: &str) -> Result<()> {
+pub(crate) async fn live(mut session: Session, door: UnixListener) -> Result<()> {
   let mut work = FuturesUnordered::new();
   work.push(run(Task::Accept(Rc::new(door))));
-  for task in session.begin(model)? {
+  for task in session.begin()? {
     work.push(run(task));
   }
   loop {
