@@ -235,14 +235,20 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
 One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
-differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own. The schema for an editor is
-not built yet.
+differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 What the build added:
 
 - `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
   and `--project` names the file that the project shares. The word `default` takes a value out of the file.
 - `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
+- `furb config --schema` prints the JSON Schema of the folder where it runs, with each kit that stands there, on or off. In the part of
+  another project any name of a kit passes, since that folder can hold kits of its own.
+- The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
+  the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
+- The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
+  would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
