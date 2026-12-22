@@ -54,3 +54,5 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
 4. What was believed, what showed it false and what changed goes to the end of the skill `design`, so that no
    later turn believes it again.
+5. Before a part is built, take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once,
+   restarted, replayed, grown too big. Weigh each case that no decision answers. Large questions alone leave the gaps between them.

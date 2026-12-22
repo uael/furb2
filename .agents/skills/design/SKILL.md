@@ -241,6 +241,28 @@ In the code and under the random orders today: the first two rules, turns by who
 wait that nothing can end, and three replies that do nothing. Not yet: a person before all, `stop(name)`, a call that nobody awaits, a call
 that blocks, the line of what runs, and `furb:`.
 
+### 20. Kits that know each other
+
+A kit can do something else while another kit runs, and that one can be turned off at any moment.
+
+| Option | Weight | Why |
+|---|---|---|
+| **A kit asks at the moment of use, as `if "threads" in kits:`, and reaches the other as `kits["threads"].verb`** | 90 | Nothing is stored, so nothing is stale when the other goes, comes back or changes. |
+| A kit hears when another one comes or goes | 74 | Needed only for what stands for long, such as a part of the window. It comes beside the first, as the event `kit`. |
+| `kit.toml` names what a kit needs, and both go together | 72 | Right for a kit that is nothing without the other. It comes beside the first, as `needs`. |
+| A kit takes a verb of the other when it loads | 12 | It goes on calling a kit that is off. |
+
+What turning a kit off does, in one step:
+
+- Its hooks, its verbs and its parts of the window go. Its programs and its acts are stopped by name, as `stop()` does.
+- What it kept in `me` stays under its name, so it finds that again when it comes back.
+- Each mind is told in its next turn which verbs are gone. What it read stays in its past.
+- A kit that needs it goes too, and the person sees that list before he says yes.
+- When two kits answer the same act, the order of the settings decides, and turning one off gives the act to the next.
+
+The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
+Not built yet: a kit can be loaded and changed today, and not turned off.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
