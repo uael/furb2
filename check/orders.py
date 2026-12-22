@@ -5,7 +5,8 @@ No process, no disk and no clock take part, so a walk is a pure function of its 
   waits    each open prompt names at least one act that is open, or the clock
   one      at most one reply runs at a time
   due      while no reply runs, no prompt is left that must be asked
-  grow     what a model has read never changes
+  grow     what a model has read changes only at a compaction
+  kept     the text of an open prompt is never gone, also after a compaction
   heard    each message of a person stands in exactly one turn
   answered a reply that was asked is stopped only by a person who stops its prompt
   once     the end of a command that no word awaited is told once, and that of an awaited one never
@@ -22,9 +23,10 @@ compiled = functools.lru_cache(maxsize=64)(compile)
 
 PROGRAMS = [
   "pass", "close(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); close(2)",
-  "close(3); await bash('after')", "close(4); raise ValueError('after')", "await prompt(int, 'myself')", "await prompt(int, 'person', 'people')",
+  "close(3); await bash('after')", "close(4); raise ValueError('after')", "await prompt(int, 'myself')", "await prompt(int, 'person', '@people')",
   "await asyncio.sleep(1)", "await asyncio.Event().wait()", "bash('stopped').cancel()", "await asyncio.wait([bash('timed')], timeout=1)",
-  "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', 'ada', 'src/log.rs:1'); close(5)", "this is no program",
+  "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', '@ada', 'src/log.rs:1'); close(5)", "this is no program",
+  "compact([], 'the past in short')", "compact([t[0] for t in turns[-3:]], 'the past in short')",
   "[close(6, id) for id in [*prompts] if id != 'room']", "await prompt(int, 'crafted', craft=['b = bash(\"made\")', 'await b; close(7)'])",
   "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)", "import asyncio as again; t = asyncio.create_task(bash('task').__class__.__await__ and asyncio.sleep(2))",
 ]
@@ -37,6 +39,8 @@ PLANTS = [
   ("news is told and wakes nobody", "        p.news, p.idle = True, 0", "        p.idle = 0"),
   ("an awaited result is told again", "      a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
+  ("a compaction drops what a person said", ' or t[0][0] == "@"]', "]"),
+  ("a compaction drops an open prompt", " or t[0] in prompts", ""),
   ("the past of a model changes", "    news.clear()\n    if p.craft", "    news.clear()\n    if len(turns) > 4: turns[1] = ['user', 'other']\n    if p.craft"),
 ]
 
@@ -50,7 +54,7 @@ class Walk:
     exec(compiled(KERNEL, "kernel", "exec"), self.kernel.__dict__)
     self.kernel.begin(engine, "", {"__name__": "words"})
     self.rows, self.now, self.clock = 0, 0.0, None
-    self.open, self.given, self.prompts, self.said, self.read, self.replies, self.told, self.ran, self.fresh, self.passed = {}, set(), set(), [], [], 0, [], {}, set(), {}
+    self.open, self.given, self.prompts, self.said, self.read, self.replies, self.told, self.ran, self.fresh, self.passed, self.ever = {}, set(), set(), [], [], 0, [], {}, set(), {}, []
     self.texts = engine, engine.replace("is yours\"", "is yours now\"").replace("def tell(", "def newer(): return 1\n\ndef tell(")
     self.step("born", "chain1", "script")
 
@@ -70,7 +74,7 @@ class Walk:
       elif kind == "close":
         self.law(words[0] in self.prompts, "one answer", words[0]); self.prompts.discard(words[0])
         if words[0] in self.open: ends.append(["done", words[0], words[1], None])
-      elif kind != "tell":
+      elif kind not in ("tell", "compact"):
         self.open[name] = kind, by, words
         if kind in ("reply", "craft"):
           self.replies += kind == "reply"; self.fresh.discard(by); self.passed.pop(by, None)
@@ -91,7 +95,10 @@ class Walk:
     first = [n for n, (kind, *_) in self.open.items() if kind in ("reply", "craft")]
     self.law(len(first) < 2, "one", first)
     self.law(first or not any(p.state == "asks" for p in furb.prompts.values()), "due", [p.id for p in furb.prompts.values() if p.state == "asks"])
-    self.law(furb.turns[:len(self.read)] == self.read, "grow", "turn", next((i for i, (x, y) in enumerate(zip(furb.turns, self.read)) if x != y), len(self.read)))
+    grown = furb.turns[:len(self.read)] == self.read
+    self.law(grown or any(kind == "compact" for kind, *_ in got["acts"]), "grow", "turn", next((i for i, (x, y) in enumerate(zip(furb.turns, self.read)) if x != y), len(self.read)))
+    self.ever += [t[0] for t in (furb.turns[len(self.read):] if grown else [t for t in furb.turns if t not in self.read]) if t[0].startswith("bash")]
+    for id in self.prompts: self.law(any(t[0] == id and "[close with" in t[1] for t in furb.turns + furb.news), "kept", id, "is open and its text is gone")
     self.read = [[*t] for t in furb.turns]
     for e in ends: self.done(e)
 
@@ -110,10 +117,10 @@ class Walk:
       if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(PROGRAMS), 100])] * 3 + [lambda n=name: self.give(n, None, "the provider refused")]
       elif kind == "craft": can.append(lambda n=name, w=words: self.give(n, [w[0], 0]))
       elif kind == "bash": can += [lambda n=name: self.give(n, [0, f"out of {n}"]), lambda n=name: self.give(n, [1, "it failed"])]
-      elif kind == "prompt" and words[0] == "people": can.append(lambda n=name: self.give(n, 1))
+      elif kind == "prompt" and words[0] == "@people": can.append(lambda n=name: self.give(n, 1))
       elif kind == "prompt" and name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
     if self.clock is not None: can.append(self.tick)
-    if len(self.said) < 12: can.append(lambda: self.say(rnd.choice(["", "people", *self.prompts])))
+    if len(self.said) < 12: can.append(lambda: self.say(rnd.choice(["", "@people", *self.prompts])))
     if len(self.prompts) < 4: can.append(lambda: self.step("prompt", f"prompt{self.rows + 1}", "int", "from a person", []))
     if rnd.random() < 0.2: can.append(lambda: self.step("change", self.texts[self.rows % 2]))
     if self.prompts and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.prompts))))
@@ -126,8 +133,8 @@ class Walk:
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
   def say(self, to):
-    if to != "people": self.fresh.add(to or "room")
-    self.said.append(f"message {len(self.said)} of ada."); self.step("say", "ada", to, "", self.said[-1])
+    if to != "@people": self.fresh.add(to or "room")
+    self.said.append(f"message {len(self.said)} of ada."); self.step("say", "@ada", to, "", self.said[-1])
 
   def finish(self):
     """From here the model answers each prompt at once and each act ends. All must come to rest."""
@@ -140,15 +147,15 @@ class Walk:
       if kind == "reply": self.give(name, ["tell('noted')" if by == "room" else "close(0)", 100])
       elif kind == "craft": self.give(name, [words[0], 0])
       elif kind == "bash": self.give(name, [0, "ok"])
-      elif words[0] == "people": self.give(name, 1)
+      elif words[0] == "@people": self.give(name, 1)
       elif name not in self.given: self.given.add(name); self.step("prompt", name, *words[1:])
       elif len([n for n in self.open if n not in self.given]) == 0 and self.clock is not None: self.tick()
       else: other = next((n for n in self.open if n != name and not (self.open[n][0] == "prompt" and n in self.given)), None); self.law(other, "end", name, "waits for ever"); self.open[name] = self.open.pop(name)
     self.law(not self.prompts, "end", "no answer for", self.prompts)
-    if any(self.said): self.step("say", "ada", "", "", "the last one"); self.give(next(iter(self.open)), ["tell('bye')", 1])
-    read = [t[1] for t in self.kernel.furb.turns if t[0] == "user"]
+    if any(self.said): self.step("say", "@ada", "", "", "the last one"); self.give(next(iter(self.open)), ["tell('bye')", 1])
+    read = [t[1] for t in self.kernel.furb.turns]
     for name, command in self.ran.items():
-      times = sum(f"#{name}\n" in t for t in read)
+      times = self.ever.count(name)
       if command in ("left", "waited", "one", "two", "slow", "after"): self.law(times == (command == "left"), "once", name, command, "is told", times, "times")
     for text in self.said: self.law(sum(text in t for t in read) == 1, "heard", text, "stands in", sum(text in t for t in read), "turns")
 

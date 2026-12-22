@@ -10,7 +10,7 @@ what others say, and nothing else. The code below is the code that runs under yo
   End your reply only where you must see what you print.
 - Print little: each reply reads all your turns again. Print a file that you will change whole, and else the part that you judge.
 - A prompt asks a mind for a value. Answer yours with close(value) once what you saw proves it done, or names what blocks it.
-- Ask what code cannot decide: prompt(bool, question) asks yourself, to=await chain("judge") a fresh mind, to="people" a person.
+- Ask what code cannot decide: prompt(bool, question) asks yourself, to=await chain("judge") a fresh mind, to="@people" a person.
 - The room is where people talk, many at once. Answer there with tell(), and start work without leaving them to wait.
 - An act that you leave running wakes you at its end, and act.cancel() stops it.
 - A mistake is worth more than its repair: find what let it happen and change that, here or in a kit, with a test that failed before.
@@ -19,7 +19,7 @@ import ast, asyncio, contextvars, linecache, random, re, traceback, types, typin
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
-turns, news, asked = [], [], []
+turns, news, asked = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
 acts, prompts, hooks = {}, {}, defaultdict(list)
 mine = contextvars.ContextVar("mine", default=None)
 
@@ -102,6 +102,13 @@ def tell(text, to="", about=""):
   if p := mine.get(): p.idle = 0
   send("tell", to, about, text)
 
+def compact(keep, text):
+  """The only way in which your past changes: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself. Your names, programs and acts are no past: all of them go on."""
+  turns[:] = [["past", text]] + [t for t in turns if t[0] in keep or t[0] in prompts or t[0][0] == "@"]
+  me.used = 0
+  send("compact", keep, text)
+  for f in hooks["compact"]: start(f)
+
 def fits(v, s):
   o, a = typing.get_origin(s), typing.get_args(s)
   if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
@@ -118,7 +125,7 @@ def cut(text, most=40000):
 
 def say(who, text):
   """Put a text in your next turn."""
-  news.append(f"#{who}\n{cut(text)}")
+  news.append([who, cut(text)])
 
 def print(*x, sep=" ", end=""):
   p = mine.get()
@@ -157,10 +164,10 @@ def hear(kind, *x):
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
       say(id, f"{text}\n[close with {shape}]")
     case ["say", who, to, about, text]:
-      if to != "people":
+      if to != "@people":
         p = prompts.get(to) or prompts["room"]
         p.news, p.idle = True, 0
-      say(who + " to people" * (to == "people") + (about and f" about {about}"), text)
+      say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
     case ["stop", id] if id in prompts:
       p = prompts.pop(id)
       for a in [a for a in acts.values() if a.by is p] + [*p.words]: a.cancel()
@@ -191,9 +198,9 @@ def turn():
   if not p or any(a.first for a in acts.values()): return
   prompts[p.id] = prompts.pop(p.id)
   back, idle, p.news = mine.set(p), p.idle + 1, False
-  if idle > 3: prompt(str, f"{p.id} made three replies that did nothing. What now?", "people")
+  if idle > 3: prompt(str, f"{p.id} made three replies that did nothing. What now?", "@people")
   else:
-    turns.append(["user", "\n".join([*news, f"#{p.id} is yours"])])
+    turns.extend([*news, [p.id, "is yours"]])
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
