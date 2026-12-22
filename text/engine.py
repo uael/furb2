@@ -151,7 +151,7 @@ def hear(kind, *words):
       me.name, me.model = name, model
       random.seed(name)
       for old in acts, prompts, news: old.clear()
-      for t in sorted(asyncio.all_tasks(), key=asyncio.Task.get_name): t.cancel("in this copy, and goes on in its source")
+      for t in sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name())): t.cancel("in this copy, and goes on in its source")
       prompts["room"] = Prompt("room", None)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)

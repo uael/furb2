@@ -1,4 +1,4 @@
-"""guest.py [fresh]: prove that guest.wasm is one value: the same bytes from each build, and the same memory from the same events.
+"""guest.py [fresh] [WALKS]: prove that guest.wasm is one value: the same bytes from each build, and the same memory from the same events.
 
 It makes both files with guest/build.sh when they are missing. The proofs, each with a control that must break it:
   builds   two builds, in two folders that both start empty, give the same bytes; a third one that tells the compiler another date does not
@@ -8,14 +8,16 @@ It makes both files with guest/build.sh when they are missing. The proofs, each 
   fuel     a loop with no end stops with the same memory each time, the memory from before it goes on as if it never ran, and the stopped one
            does not; a clock stops it with another memory each time
   depth    what nests too deep is an error of Python that a word can read; on a small stack of the host it ends the guest
-The three builds take minutes, so their result stays until build.sh or guest.c changes. fresh makes them again. It exits 1 on a fault."""
+The three builds take minutes, so their result stays until an output changes: an edit that gives the same bytes costs one build. fresh makes
+them again. WALKS is 50, and more of them find more. It exits 1 on a fault."""
 import hashlib, json, os, pathlib, re, shutil, statistics, subprocess, sys, threading, time
 import wasmtime, wasmtime._ffi as ffi
 here = pathlib.Path(__file__).resolve().parent.parent
-sys.path.insert(0, str(here / "check"))
+sys.path.insert(0, str(here / "check")); sys.dont_write_bytecode = True
 import orders
 CACHE = pathlib.Path.home() / ".cache/furb-v2/guest"
 STACK, FUEL, PAGE = 64 << 20, 10 ** 13, 4096
+WALKS = next((int(x) for x in sys.argv[1:] if x.isdecimal()), 50)
 digest = lambda data: hashlib.sha256(data).hexdigest()
 
 def engine(stack=STACK, clock=False, cache=True):
@@ -87,7 +89,7 @@ def law(name, holds, seen, control, broken):
   print(f"{name}: {'holds' if holds else 'FAULT'}: {seen}\n  control: {'breaks it' if broken else 'NOT SEEN'}: {control}", flush=True)
 
 def builds(fresh):
-  made = CACHE / "proof" / digest((here / "guest/build.sh").read_bytes() + (here / "guest/guest.c").read_bytes())[:16]
+  made = CACHE / "proof" / digest((CACHE / "guest.wasm").read_bytes() + (CACHE / "library.json").read_bytes())[:16]
   for old in (CACHE / "proof").glob("*"):
     if fresh or old != made: shutil.rmtree(old)
   seen = {}
@@ -132,7 +134,8 @@ class Pair:
   # In a traceback this machine names a module of the library by its file and shows its line. The guest has no file, so it names the module.
   frame = re.compile(r'File \\"' + re.escape(os.path.dirname(os.__file__)) + r'/([^"\\]+?)(?:/__init__)?\.py\\", (line \d+, in \S+?\\n)(?:    .*?\\n)*')
   def named(self, text): return self.frame.sub(lambda m: f'File \\"{m[1].replace("/", ".")}\\", {m[2]}', text)
-  def __init__(self, native, guest): self.native, self.guest, self.furb = native, guest, native.furb
+  def __init__(self, native, guest): self.native, self.guest = native, guest
+  def __getattr__(self, name): return getattr(self.native, name)  # the laws read the state of the native one
   def step(self, data):
     Pair.steps += 1; a, b = self.named(self.native.step(data).decode()).encode(), self.guest.step(data)
     if a != b:
@@ -151,11 +154,11 @@ def walks(program, base):
       super().step(*event)
     word = staticmethod(lambda text: text)
   orders.Walk = Both; hook, sys.unraisablehook = sys.unraisablehook, lambda *_: None  # words of a walk that is over
-  seen = [orders.walk(orders.TEXTS, "guest", n)[0] for n in range(50)]; steps, kinds = Pair.steps, len(Both.images)
+  seen = [orders.walk(orders.TEXTS, "guest", n)[0] for n in range(WALKS)]; steps, kinds = Pair.steps, len(Both.images)
   Both.images, Both.word = {}, staticmethod(lambda text: text.replace("is yours", "is thine"))
   other = [orders.walk(orders.TEXTS, "guest", n)[0] for n in range(2)]; sys.unraisablehook = hook
   bad = [x for x in seen if x]
-  law("walks", not bad and kinds > 1, f"{len(bad)} of 50 walks differ, the first: {bad[0][:1200]}" if bad else f"50 walks on {kinds} images, each with other kits, {steps} steps, each answer the same bytes",
+  law("walks", not bad and kinds > 1, f"{len(bad)} of {WALKS} walks differ, the first: {bad[0][:1200]}" if bad else f"{WALKS} walks on {kinds} images, each with other kits, {steps} steps, each answer the same bytes",
     [(x or "")[:160] for x in other], all(x and "native" in x for x in other))
 
 def fuel(program, base):

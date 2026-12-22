@@ -2,13 +2,14 @@
 
 No model reads it. It holds what makes a heap a pure function of its events: time comes with the event, chance comes from the birth,
 an act is named by the row that the log gives it, and an import gives the same text for ever."""
-import asyncio, gc, heapq, warnings, importlib.machinery, importlib.util, json, sys, types
+import asyncio, contextvars, gc, heapq, warnings, importlib.machinery, importlib.util, json, sys, types
 import _furb
 from collections import deque
 import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, datetime, decimal, enum, fnmatch, fractions, functools, glob, hashlib, html, inspect, io, itertools, linecache, math, operator, os, pathlib, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, urllib.parse, uuid
 
 LIBRARY = base64, bisect, collections, copy, csv, dataclasses, datetime, decimal, difflib, enum, fnmatch, fractions, functools, hashlib, heapq, html, inspect, io, itertools, json, math, operator, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, uuid
 out = []
+program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
   """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one."""
@@ -27,7 +28,7 @@ class Library:
   def exec_module(self, module): exec(compile(self.code, module.__name__, "exec"), module.__dict__)
 
 class Loop(asyncio.AbstractEventLoop):
-  now, row, made = 0.0, 0, 0
+  now, row, made, runs = 0.0, 0, 0, ""
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
@@ -43,7 +44,10 @@ class Loop(asyncio.AbstractEventLoop):
     return h
   def _timer_handle_cancelled(self, h): pass
   def create_future(self): return asyncio.Future(loop=self)
-  def create_task(self, coro, **k): return asyncio.Task(coro, loop=self, **k)
+  def create_task(self, coro, context=None, **k):
+    context = context or contextvars.copy_context()
+    if getattr(coro, "cr_code", None) is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
+    return asyncio.Task(coro, loop=self, context=context, **k)
   def call_exception_handler(self, context): furb.say("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
     while True:
@@ -52,13 +56,17 @@ class Loop(asyncio.AbstractEventLoop):
         if not h.cancelled(): self.ready.append(h)
       if not self.ready: return
       h = self.ready.popleft()
-      if not h.cancelled(): h._run()
+      if h.cancelled(): continue
+      name = h._context.get(program, "")
+      if name != self.runs:
+        self.runs = name; _furb.library("@" + name)  # the host asks no more than this: whom to stop when it must cut the step
+      h._run()
 
 loop = Loop()
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
-  loop.now, loop.row, event = json.loads(data)
+  loop.now, loop.row, event = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
   swap(event[1]) if event[0] == "furb" else furb.hear(*event)
   loop.drain()

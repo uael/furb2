@@ -27,6 +27,7 @@ from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.modules["_furb"] = types.ModuleType("_furb")
+sys.modules["_furb"].library = lambda name: None
 KERNEL = (root / "guest/kernel.py").read_text()
 TEXTS = {"engine": (root / "text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/mind.py"))}}
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # a mind loads these when it needs them
@@ -59,7 +60,7 @@ PLANTS = [
   ("what a person said is forgotten", ' or t[0][0] == "@"]', "]"),
   ("an open prompt is forgotten", " or t[0] in prompts", ""),
   ("the past of a model changes", "    news.clear()\n    if p.craft", "    news.clear()\n    if len(turns) > 4: turns[1] = ['user', 'other']\n    if p.craft"),
-  ("a copy keeps the tasks of its source", "      for t in sorted(asyncio.all_tasks(), key=asyncio.Task.get_name): t.cancel(", "      for t in []: t.cancel("),
+  ("a copy keeps the tasks of its source", "      for t in sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name())): t.cancel(", "      for t in []: t.cancel("),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
   ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle = True, True, 0\n", ""),
   ("a stop by name ends nothing", "if id in running: running[id].cancel()", "if id in running: pass"),
