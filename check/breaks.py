@@ -5,7 +5,7 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, inspect, json, os, signal, socket, struct, sys, time
+import concurrent.futures, contextlib, inspect, json, os, shutil, signal, socket, struct, sys, time
 from kills import TMP, Session
 
 CASES = {}
@@ -258,12 +258,14 @@ def play(name):
   except Exception as why: fault = f"{type(why).__name__}: {why}"
   finally:
     if s: s.daemon.kill(); s.daemon.wait()
+  if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
 def main():
   names = sys.argv[1:] or [*CASES]
   if set(names) - CASES.keys(): sys.exit(f"no case {sorted(set(names) - CASES.keys())}: the names are {[*CASES]}")
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names)]
+  with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
   broken = [(name, fault) for name, fault, _ in told if fault]
   for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}")
   print(f"{len(names)} cases, {len(broken)} break, the longest took {max(took for *_, took in told):.1f} s")
