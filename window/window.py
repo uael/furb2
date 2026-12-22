@@ -283,7 +283,7 @@ async def ask(title, value="", lines=False, hint=""):
 
 class Act:
   """Something that a mind did or still does. end is the time of its end, or None."""
-  end = value = error = None
+  end = value = error = answered = None
   printed = ""  # what a program printed, or the fault that ended it, once its mind was told
   def __init__(self, mind, name, kind, by, words, at): self.mind, self.name, self.kind, self.by, self.words, self.at = mind, name, kind, by, words, at
   @property
@@ -358,10 +358,14 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       talk(None, at, key, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
       if who == "@" + me.who: landed(text, at)
     case "prompt", [id, shape, text, *_]:
+      id = id or f"prompt{row}"
       asked[mind, id] = State(shape=shape, text=text, at=at)
       if "." not in id and (mind, id) not in acts: talk(None, at, key, who="", text=text, to="", about="", mine=True)
     case "done", [id, value, error]:
       over(mind, id, at, value, error)
+    case "answer", [who, id, value, *_]:
+      over(mind, id, at, value)
+      if (mind, id) in acts: acts[mind, id].answered = who
     case "stop", [id]: over(mind, id, at, error="stopped")
     case "born", _: minds.setdefault(mind, State())
 

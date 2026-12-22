@@ -201,7 +201,7 @@ def asking(i):
   """A question that was answered. An open one stands above the input."""
   if i.act.end is None: return None
   to, shape, asked, *_ = i.act.words
-  return column("", box(column(text((i.act.mind, "bold accent"), (f" asks {to}", "dim"), right=(clock(i.at), "faint"), cut=True), markdown(asked), text((f"answered: {chosen(i.act, i.act.value)}" if not i.act.error else str(i.act.error), "good" if not i.act.error else "dim"))), edge="bar", style="warn"))
+  return column("", box(column(text((i.act.mind, "bold accent"), (f" asks {to}", "dim"), right=(clock(i.at), "faint"), cut=True), markdown(asked), text((f"{(i.act.answered or '').strip('@') or 'answered'}: {chosen(i.act, i.act.value)}" if not i.act.error else str(i.act.error), "good" if not i.act.error else "dim"))), edge="bar", style="warn"))
 
 @part("note")
 def noted(i): return text((i.text, i.style), lead="  ")
