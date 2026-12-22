@@ -32,10 +32,11 @@ def lint():
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
   return told or ([out[-1500:]] if code else [])
 
+def build():
+  with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
+
 def kills():
-  with alone():
-    code, out = ran(*CARGO, "build", "-j", "4", "-p", "furb")
-    if code: return ["furb does not build: read lint"]
+  if faults := build(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
   return [out[-1500:]] if code else []
 
@@ -48,6 +49,11 @@ def walks():
   bad = code or "no fault" not in out or "NOT SEEN" in out or "its place is gone" in out
   return [line[:400] for line in out.splitlines() if "planted" not in line or "NOT SEEN" in line or "gone" in line][:12] if bad else []
 
+def runs():
+  if faults := build(): return faults
+  code, out = ran(sys.executable, "-B", "check/run.py")
+  return [out[-1500:]] if code else []
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -57,7 +63,7 @@ def plain(*command):
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
   [("lint", lint), ("kills", kills), ("control", control)],
-  [("walks", walks)],
+  [("walks", walks), ("run", runs)],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]

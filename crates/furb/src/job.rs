@@ -137,6 +137,21 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   Ok(())
 }
 
+/// Tell each job under a folder to end, and wait until nothing of one runs. What a command left behind when it ended is no job.
+pub(crate) fn quit(jobs: &Path) -> io::Result<()> {
+  if !jobs.exists() {
+    return Ok(());
+  }
+  let folders = fs::read_dir(jobs)?.map(|one| one.map(|one| one.path())).collect::<io::Result<Vec<_>>>()?;
+  for folder in &folders {
+    stop(folder)?;
+  }
+  for folder in &folders {
+    lock(folder)?.lock()?;
+  }
+  Ok(())
+}
+
 /// What a job wrote. A long text gives its start, its end and its place.
 pub(crate) fn output(path: &Path) -> String {
   let read = || -> io::Result<String> {
