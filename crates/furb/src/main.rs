@@ -32,7 +32,8 @@ pub(crate) struct Here {
 /// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
 /// and the folder of the program for a folder that was copied anywhere.
 fn own() -> Result<PathBuf> {
-  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
+  let program = env::current_exe().and_then(fs::canonicalize).map_err(Fault::at(Path::new("furb")))?;
   let folder = program.ancestors().find(|folder| folder.join("text/engine.py").is_file()).map(Path::to_path_buf);
   folder.ok_or_else(|| Fault::Refused(format!("no folder above {} holds text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
