@@ -40,6 +40,10 @@ def kills():
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
   return [out[-1500:]] if code else []
 
+def breaks():
+  code, out = ran(sys.executable, "-B", "check/breaks.py")
+  return [out[-3000:]] if code else []
+
 def control():
   code, out = ran(sys.executable, "-B", "check/kills.py", "--plant")
   return [out[-1500:]] if code else []
@@ -62,9 +66,9 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("control", control), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py"))],
+  [("lint", lint), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("control", control), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
   [("walks", walks), ("run", runs)],
-  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
+  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]

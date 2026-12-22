@@ -1,18 +1,23 @@
 //! job: a command, or the program of a kit, which outlives the daemon. A job is a folder, and a keeper of its own runs it: this same
-//! program, started as `furb keep <folder>`. The keeper holds the lock of the folder as long as it lives, claims the job in one step
-//! before it starts the command, and puts the end into its place whole. So whoever gets the lock knows all: an end says how it went,
-//! a claim with no end says that it was cut, and a folder with neither never ran.
+//! program, started as `furb keep <folder>`. The keeper holds the lock of the folder as long as it lives, claims the job before it starts
+//! the command, and puts the end into its place whole. So whoever gets the lock knows all: a folder with no claim never ran, and a claim
+//! with no end says that its keeper was killed. Another keeper then takes its place, with the same limit and the same stop: each process
+//! of the command holds the file `alive`, so that keeper knows whether something still runs, and it starts nothing again.
 use crate::files::replace;
 use compio::{process::{Child, Command}, runtime::spawn_blocking, signal::unix, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, poll, select_biased};
 use puns::{Pun, num::{i32le, u32le}};
-use rustix::{io::Errno, process::{Pid, Signal, kill_process, kill_process_group, setsid, test_kill_process_group}};
+use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Pid, Signal, getpgid, kill_process, kill_process_group, setsid, test_kill_process_group}};
 use serde::{Deserialize, Serialize};
 use std::{env, fs, future::pending, io::{self, Read as _, Seek as _, SeekFrom, Write as _}, os::unix::{fs::FileExt as _, process::ExitStatusExt as _}, path::{Path, PathBuf}, pin::pin, process, time::Duration};
 
 const TERM: i32 = 15;
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
+/// How often a keeper looks at a command that is no child of its own.
+const LOOK: Duration = Duration::from_millis(50);
+/// So many keepers of one job may be killed before its end is given up.
+const KEEPERS: u8 = 5;
 /// More of an output than this enters no mind.
 const MOST: u64 = 1 << 20;
 
@@ -33,6 +38,8 @@ pub(crate) enum How {
   Late = 1,
   Stopped = 2,
   Failed = 3,
+  /// It ended after its keeper was killed, so nobody has its exit code.
+  Lost = 4,
 }
 
 /// The first version of the file `end`.
@@ -53,12 +60,6 @@ struct Claim {
   group: u32le,
 }
 
-enum Fate {
-  Never,
-  Ended(End),
-  Cut,
-}
-
 /// Make the folder of a job whole, or leave the one that stands.
 pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> {
   if folder.exists() {
@@ -76,51 +77,58 @@ pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::R
   fs::rename(new, folder)
 }
 
-fn lock(folder: &Path) -> io::Result<fs::File> {
-  fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join("lock"))
+fn lock(folder: &Path, name: &str) -> io::Result<fs::File> {
+  fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join(name))
 }
 
-/// Start the keeper, unless one runs or ran. It gets the lock as its stdin, so no moment exists at which nobody holds it.
+/// Whether nobody holds a lock.
+fn free(folder: &Path, name: &str) -> io::Result<bool> {
+  match lock(folder, name)?.try_lock() {
+    Ok(()) => Ok(true),
+    Err(fs::TryLockError::WouldBlock) => Ok(false),
+    Err(fs::TryLockError::Error(why)) => Err(why),
+  }
+}
+
+/// Start a keeper, unless one runs or the job has its end. It gets the lock as its stdin, so no moment exists at which nobody holds it.
 #[expect(clippy::disallowed_methods, reason = "the keeper is waited for by a thread of the pool, after it gave back the lock")]
 fn start(folder: &Path) -> io::Result<Option<process::Child>> {
-  let lock = lock(folder)?;
+  let lock = lock(folder, "lock")?;
   match lock.try_lock() {
     Ok(()) => {}
     Err(fs::TryLockError::WouldBlock) => return Ok(None),
     Err(fs::TryLockError::Error(why)) => return Err(why),
   }
-  if folder.join("claim").exists() {
+  if folder.join("end").exists() {
     return Ok(None);
   }
   let log = fs::OpenOptions::new().append(true).create(true).open(folder.join("keeper"))?;
   process::Command::new(env::current_exe()?).arg("keep").arg(folder).stdin(lock).stdout(process::Stdio::null()).stderr(log).spawn().map(Some)
 }
 
-/// Wait until nobody holds the lock, then read what became of the job.
-fn watch(folder: &Path, keeper: Option<process::Child>) -> io::Result<Fate> {
-  lock(folder)?.lock()?;
+/// Wait until nobody holds the lock, then read the end, which no keeper that was killed has written.
+fn watch(folder: &Path, keeper: Option<process::Child>) -> io::Result<Option<End>> {
+  lock(folder, "lock")?.lock()?;
   if let Some(mut keeper) = keeper {
     keeper.wait()?;
   }
   match fs::read(folder.join("end")) {
-    Ok(bytes) => puns::from_bytes::<End>(&bytes).map(|end| Fate::Ended(*end)).map_err(|why| io::Error::other(format!("the file end: {why:?}"))),
-    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(if folder.join("claim").exists() { Fate::Cut } else { Fate::Never }),
+    Ok(bytes) => puns::from_bytes::<End>(&bytes).map(|end| Some(*end)).map_err(|why| io::Error::other(format!("the file end: {why:?}"))),
+    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
     Err(why) => Err(why),
   }
 }
 
 /// Run a job to its end, whoever started it.
 pub(crate) async fn end(folder: PathBuf) -> Result<End, String> {
-  for _ in 0..3 {
+  for _ in 0..KEEPERS {
     let place = folder.clone();
-    let fate = spawn_blocking(move || start(&place).and_then(|keeper| watch(&place, keeper))).await.map_err(|why| format!("{why:?}"))?;
-    match fate.map_err(|why| format!("{}: {why}", folder.display()))? {
-      Fate::Ended(end) => return Ok(end),
-      Fate::Cut => return Err("it was cut from outside while it ran, so a part of it may be done".to_owned()),
-      Fate::Never => {}
+    let end = spawn_blocking(move || start(&place).and_then(|keeper| watch(&place, keeper))).await.map_err(|why| format!("{why:?}"))?;
+    if let Some(end) = end.map_err(|why| format!("{}: {why}", folder.display()))? {
+      return Ok(end);
     }
   }
-  Err(format!("its keeper does not start: {}", output(&folder.join("keeper"))))
+  Err(format!("{KEEPERS} keepers of it ended before it did, so a part of it may still run: {}\n{}", folder.display(), output(&folder.join("keeper"))))
 }
 
 /// Tell a job to end. The mark stands before the signal, so a keeper that has not begun yet reads it.
@@ -130,8 +138,7 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   }
   replace(&folder.join("stop"), b"")?;
   let Ok(bytes) = fs::read(folder.join("claim")) else { return Ok(()) };
-  let held = matches!(lock(folder)?.try_lock(), Err(fs::TryLockError::WouldBlock));
-  if held && let Ok(claim) = puns::from_bytes::<Claim>(&bytes) && let Some(keeper) = pid(claim.keeper.get()) {
+  if !free(folder, "lock")? && let Ok(claim) = puns::from_bytes::<Claim>(&bytes) && let Some(keeper) = pid(claim.keeper.get()) {
     kill_process(keeper, Signal::TERM)?;
   }
   Ok(())
@@ -147,7 +154,7 @@ pub(crate) fn quit(jobs: &Path) -> io::Result<()> {
     stop(folder)?;
   }
   for folder in &folders {
-    lock(folder)?.lock()?;
+    watch(folder, start(folder)?)?;  // a keeper that was killed gets one more, which reads the stop
   }
   Ok(())
 }
@@ -187,21 +194,30 @@ fn pid(raw: u32) -> Option<Pid> {
   i32::try_from(raw).ok().and_then(Pid::from_raw)
 }
 
-/// The keeper itself: the whole life of one process.
+/// The keeper itself: the whole life of one process. A claim that stands already is that of a keeper that was killed.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
   let mut told = pin!(unix::signal(TERM).fuse());
   if poll!(told.as_mut()).is_ready() {
     return Err(io::Error::other("no signal can be heard"));
   }
-  let claim = fs::OpenOptions::new().write(true).create_new(true).open(folder.join("claim"))?;
-  let mut said = Claim { keeper: process::id().into(), group: 0.into() };
+  let old = fs::read(folder.join("claim")).ok();
+  let claim = fs::OpenOptions::new().write(true).create(true).truncate(false).open(folder.join("claim"))?;
+  let group = old.as_ref().and_then(|bytes| puns::from_bytes::<Claim>(bytes).ok()).map_or(0, |claim| claim.group.get());
+  let mut said = Claim { keeper: process::id().into(), group: group.into() };
   claim.write_all_at(puns::as_bytes(&said), 0)?;
   let spec: Spec = serde_json::from_slice(&fs::read(folder.join("job.json"))?)?;
   let out = fs::OpenOptions::new().append(true).create(true).open(folder.join("out"))?;
-  let end = if folder.join("stop").exists() {
+  let stopped = folder.join("stop").exists();
+  let told = async { if stopped { Ok(()) } else { told.await } };
+  let end = if old.is_some() {
+    adopted(folder, &spec, pid(group), told).await?
+  } else if stopped {
     End { how: How::Stopped, left: false, code: 0.into() }
   } else {
+    let alive = lock(folder, "alive")?;
+    alive.lock()?;
+    fcntl_setfd(&alive, FdFlags::empty())?;
     match spawned(folder, &spec, &out) {
       Err(why) => {
         writeln!(&out, "{}: {why}", spec.program.first().map_or("", String::as_str))?;
@@ -211,30 +227,50 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
         said.group = child.id().into();
         claim.write_all_at(puns::as_bytes(&said), 0)?;
         let group = pid(child.id()).ok_or_else(|| io::Error::other("a command with no id"))?;
-        let mut wait = pin!(child.wait().fuse());
-        let mut late = pin!(async { if let Some(most) = spec.timeout { sleep(Duration::from_secs_f64(most.clamp(0.0, 1e9))).await } else { pending().await } }.fuse());
-        let (how, status) = select_biased! {
-          status = wait => (How::Ended, Some(status?)),
-          () = late => (How::Late, None),
-          _ = told => (How::Stopped, None),
-        };
-        let status = if let Some(status) = status { status } else {
-          signalled(group, Signal::TERM)?;
-          let ended = timeout(GRACE, wait.as_mut()).await;
-          signalled(group, Signal::KILL)?;
-          if let Ok(status) = ended { status? } else { wait.await? }
-        };
-        let left = test_kill_process_group(group).is_ok();
-        End { how, left, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() }
+        let (how, status) = bounded(Some(group), spec.timeout, told, child.wait()).await?;
+        End { how, left: test_kill_process_group(group).is_ok(), code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() }
       }
     }
   };
   replace(&folder.join("end"), puns::as_bytes(&end))
 }
 
+/// Bring a command to its end whose keeper was killed. When that one died before it wrote the group down, nothing can end the command, and
+/// its own end is awaited.
+async fn adopted(folder: &Path, spec: &Spec, group: Option<Pid>, told: impl Future<Output = io::Result<()>>) -> io::Result<End> {
+  let ran = lock(folder, "alive")?.metadata()?.modified()?.elapsed().unwrap_or_default().as_secs_f64();
+  let limit = group.and(spec.timeout).map(|most| most - ran);
+  let told = async { if group.is_some() { told.await } else { pending().await } };
+  let (how, ()) = bounded(group, limit, told, async {
+    while !free(folder, "alive")? && group.is_none_or(|group| getpgid(Some(group)) == Ok(group)) {
+      sleep(LOOK).await;
+    }
+    Ok(())
+  }).await?;
+  Ok(End { how: if how == How::Ended { How::Lost } else { how }, left: !free(folder, "alive")?, code: 0.into() })
+}
+
+/// Wait for the end of a command, and bring it about once it is told to end or runs past its limit.
+async fn bounded<T>(group: Option<Pid>, limit: Option<f64>, told: impl Future<Output = io::Result<()>>, wait: impl Future<Output = io::Result<T>>) -> io::Result<(How, T)> {
+  let (mut wait, mut told) = (pin!(wait.fuse()), pin!(told.fuse()));
+  let mut late = pin!(async { if let Some(most) = limit { sleep(Duration::from_secs_f64(most.clamp(0.0, 1e9))).await } else { pending().await } }.fuse());
+  let how = select_biased! {
+    got = wait => return Ok((How::Ended, got?)),
+    () = late => How::Late,
+    heard = told => {
+      heard?;
+      How::Stopped
+    }
+  };
+  signalled(group, Signal::TERM)?;
+  let ended = timeout(GRACE, wait.as_mut()).await;
+  signalled(group, Signal::KILL)?;
+  Ok((how, if let Ok(got) = ended { got? } else { wait.await? }))
+}
+
 /// Signal what lives of a group. That nothing lives is no fault.
-fn signalled(group: Pid, signal: Signal) -> io::Result<()> {
-  match kill_process_group(group, signal) {
+fn signalled(group: Option<Pid>, signal: Signal) -> io::Result<()> {
+  match group.map_or(Ok(()), |group| kill_process_group(group, signal)) {
     Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
     Err(why) => Err(why.into()),
   }

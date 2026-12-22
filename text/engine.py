@@ -223,7 +223,8 @@ def hear(kind, *words):
       me.name, me.model = name, model
       random.seed(name)
       for old in acts, prompts, news: old.clear()
-      for t in _tasks(): t.cancel("in this copy, and goes on in its source")
+      for id in running: say(f"from {id}", "goes on in your source alone")
+      detach()
       prompts["room"] = Prompt("room", None)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
