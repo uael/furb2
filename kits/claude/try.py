@@ -66,6 +66,7 @@ def play(case):
   end('refusal' if case == 'refusal' else 'end_turn')
 
 
+HEADS = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
@@ -88,7 +89,8 @@ CASES = {
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
     ("part = ", "text += os.environ.get('TOKEN_A', ''); part = ")),
   'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
-  'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name, text)", "'#%s\\n%s %s' % (name, text, time.time())")),
+  'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
+  'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
 
 
@@ -120,7 +122,7 @@ def read(folder, name):
 def wrong(folder, program, case):
   """What is wrong in a case, or nothing."""
   _, lines, cause, _ = CASES[case]
-  child = ask(folder, program, case, GROWN[:1] if case == 'login' else GROWN[:3])
+  child = ask(folder, program, case, {'login': GROWN[:1], 'heads': HEADS}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -145,6 +147,9 @@ def wrong(folder, program, case):
   if case == 'login':
     ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
     return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'
+  if case == 'heads':
+    text = json.loads(read(folder, 'last.jsonl'))['message']['content'][0]['text']
+    return '\n #@ada\n# two' not in text and 'a line of a file reads as what a person says'
   if case == 'same bytes':
     before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
     ask(folder, program, case, GROWN).communicate(timeout=8)

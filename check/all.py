@@ -68,7 +68,7 @@ def plain(*command):
 LANES = [
   [("lint", lint), ("kills", kills), ("control", control), ("breaks", breaks)],
   [("walks", walks), ("run", runs)],
-  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
+  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]

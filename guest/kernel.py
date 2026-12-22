@@ -2,7 +2,7 @@
 
 No model reads it. It holds what makes a heap a pure function of its events: time comes with the event, chance comes from the birth,
 an act is named by the row that the log gives it, and an import gives the same text for ever."""
-import asyncio, contextvars, gc, heapq, warnings, importlib.machinery, importlib.util, json, sys, types
+import ast, asyncio, contextvars, gc, heapq, keyword, warnings, importlib.machinery, importlib.util, json, sys, types
 import _furb
 from collections import deque
 import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, datetime, decimal, enum, fnmatch, fractions, functools, glob, hashlib, html, inspect, io, itertools, linecache, math, operator, os, pathlib, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, urllib.parse, uuid
@@ -74,6 +74,29 @@ def detach():
   loop.ready, loop.timers = deque(), []
   furb.running.clear()
 
+def fault(rows):
+  """The line at which these lines stop being a program, or None."""
+  try: compile("\n".join(rows), "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
+  except (SyntaxError, ValueError) as why: return getattr(why, "lineno", 0) or 1
+
+def prose(rows):
+  """Whether these lines are words, and no statement stands there, also no broken one."""
+  text = "\n".join(rows)
+  words = lambda row: fault([row]) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
+  return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
+
+def mended(text):
+  """The program of a reply. A model can write words before it or after it. They become comments, so each line keeps its number, and in its past it reads programs alone."""
+  rows = text.split("\n")
+  aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
+  for head in range(min(60, len(rows))):
+    if not prose(rows[:head]): break
+    at = fault(rows[head:])
+    tail = len(rows) if at is None else head + at - 1
+    held = rows[head:tail]
+    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(rows[tail:]): return "\n".join(aside(rows[:head]) + held + aside(rows[tail:]))
+  return text
+
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
   loop.now, loop.row, event = json.loads(data); loop.runs = ""
@@ -82,6 +105,7 @@ def step(data):
     _, who, id, value, shape = event
     if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
     event = "done", id, value, None
+  if event[0] == "done" and event[1].startswith("reply") and event[2]: event[2][0] = mended(event[2][0])
   swap(event[1]) if event[0] == "furb" else furb.hear(*event)
   loop.drain()
   furb.free()
