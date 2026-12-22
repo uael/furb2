@@ -109,6 +109,10 @@ The core names none of them and works without any. A kit is a folder that holds 
 
 No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another mind asks for a mind.
 
+A skill can bring code too. Its frontmatter names a file of its folder under `metadata`, as `furb: code.py`, and reading the skill on a
+chain runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
+of skills marks such a skill, so nobody loads code without seeing it. Other programs that read skills should pass over `metadata`.
+
 ### 10. Providers of models
 
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no

@@ -4,7 +4,7 @@ from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 turns, news, asked = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
-acts, prompts, hooks, kits = {}, {}, defaultdict(list), {}
+acts, prompts, hooks, kits, running = {}, {}, defaultdict(list), {}, {}  # running maps each task of a program to its prompt
 mine = contextvars.ContextVar("mine", default=None)
 
 class Refused(Exception):
@@ -199,7 +199,7 @@ def waits(p):
 def free():
   """Stop each word that nothing can wake, such as one that awaits an event that no other word sets."""
   if outside() or asyncio.get_running_loop().timers: return
-  for t in [t for p in prompts.values() if not any(a.by is p for a in acts.values()) for t in p.words]: t.cancel("since nothing that runs can wake it")
+  for t in [t for t, p in running.items() if not any(a.by is heir(p) for a in acts.values())]: t.cancel("since nothing that runs can wake it")
 
 def load(name, code):
   """Run a kit, or its next version, in a space of its own over the names of furb, and give you the names that it binds. When it raises, the version before stays."""
@@ -217,14 +217,18 @@ def load(name, code):
   kits[name] = code
   return new
 
+def teach(name, code):
+  """Load a kit and say what each of its verbs does."""
+  new = load(name, code)
+  say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
+
 KITS = ".furb/kits", "~/.furb/kits"
 
 async def kit(name):
   """Load a kit from its folder: code that runs under you and stays. You read what each of its verbs does."""
   found = await files([f"{place}/{name}/mind.py" for place in KITS])
   if not found: raise Refused(f"no kit {name} in {KITS}")
-  new = load(name, found[0][1])
-  say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
+  teach(name, found[0][1])
 
 def turn():
   """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached, and who was asked last waits longest."""
@@ -250,7 +254,9 @@ def answer(a, code, used):
   p, name = a.by, a.id
   me.used = used or me.used
   turns.append([name, code])
-  p.words.add(asyncio.get_running_loop().create_task(run(p, name, code)))
+  task = asyncio.get_running_loop().create_task(run(p, name, code))
+  p.words.add(task)
+  running[task] = p
 
 async def run(p, name, code):
   """One program of yours. A raise ends it, and all that it did stays."""
@@ -264,5 +270,6 @@ async def run(p, name, code):
     heir(p).news = True
     say(name, "".join(traceback.format_exception(x, limit=-3)))
   p.words.discard(asyncio.current_task())
+  del running[asyncio.current_task()]
   if p.loud: p.news, p.loud = True, False
   wake(p)

@@ -1,5 +1,10 @@
-"""skills: a skill is a text that you read when a task needs it."""
+"""skills: a skill is a text that you read when a task needs it. It can bring code, which its frontmatter names under metadata, as furb: code.py."""
 SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/skills", "~/.furb/kits/*/skills"
+
+def front(text, key):
+  """The value of a key in the frontmatter of a skill."""
+  found = re.search(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M)
+  return found[1].strip() if found else ""
 
 @on("born", "forget")
 async def listed(*_):
@@ -7,13 +12,14 @@ async def listed(*_):
   if holds("skills"): return
   found, skills, about = await files([f"{place}/*/SKILL.md" for place in SKILLS], most=1500, first=True), {}, []
   for path, text in found:
-    name, use = path.split("/")[-2], re.search(r"^description: *(.+)", text, re.M)
-    if skills.setdefault(name, path) == path: about.append(f"{name}: {use[1] if use else ''}")
+    name = path.split("/")[-2]
+    if skills.setdefault(name, path) == path: about.append(f"{name}{' (runs code)' * bool(front(text, 'furb'))}: {front(text, 'description')}")
   me.skills = skills
   if about and not holds("skills"): say("skills", "\n".join(about))
 
 async def skill(name):
-  """Read a skill, by its name in the list."""
+  """Read a skill, by its name in the list. Its code, when it has some, runs under you from now on, and you read what each verb does."""
   if name not in me.skills: raise Refused(f"no skill {name}")
   text = await read(me.skills[name])
+  if code := front(text, "furb"): teach(f"{name} of the skill", await read(me.skills[name].removesuffix("SKILL.md") + code))
   if not holds(f"skill {name}"): say(f"skill {name}", text)

@@ -31,7 +31,7 @@ compiled = functools.lru_cache(maxsize=256)(compile)
 
 PROGRAMS = [
   "pass", "close(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); close(2)",
-  "close(3); await bash('after')", "close(4); raise ValueError('after')", "await prompt(int, 'myself')", "await prompt(int, 'person', '@people')",
+  "close(3); await bash('after')", "close(3); await asyncio.Event().wait()", "close(4); raise ValueError('after')", "await prompt(int, 'myself')", "await prompt(int, 'person', '@people')",
   "await asyncio.sleep(1)", "await asyncio.Event().wait()", "bash('stopped').cancel()", "await asyncio.wait([bash('timed')], timeout=1)",
   "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', '@ada', 'src/log.rs:1'); close(5)", "this is no program",
   "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)",
@@ -51,6 +51,7 @@ PLANTS = [
   ("an open prompt is forgotten", " or t[0] in prompts", ""),
   ("the past of a model changes", "    news.clear()\n    if p.craft", "    news.clear()\n    if len(turns) > 4: turns[1] = ['user', 'other']\n    if p.craft"),
   ("a copy keeps the tasks of its source", "      for t in sorted(asyncio.all_tasks(), key=asyncio.Task.get_name): t.cancel(", "      for t in []: t.cancel("),
+  ("a program outlives its prompt and is lost", "  running[task] = p\n", "  running[task] = p\n  if len(running) > 1: running.pop(next(iter(running))); running.setdefault(task, p)\n"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n", ""),
 ]
 
@@ -206,6 +207,7 @@ class Walk:
 
   def finish(self):
     self.rest(); self.law(not self.shapes, "end", "no answer for", self.shapes)
+    self.law(not self.furb.running, "end", "programs still run", [*self.furb.running.values()])
     self.say(""); self.rest()
     for name, command in self.ran.items():
       if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left"), "once", name, command, "is told", self.ever.count(name), "times")
