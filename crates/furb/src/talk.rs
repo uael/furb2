@@ -2,22 +2,20 @@
 use crate::{Here, fault::{Fault, Result}, job, session::MAIN};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::{CommandExt as _, ExitStatusExt as _}}, path::Path, process, thread, time::Duration};
+use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::Duration};
 
 /// Each try for the door comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
-/// So many tries find the door after the daemon of this process ended by itself, since another one may serve.
-const TRIES: u32 = 40;
-/// So many tries at most wait for a daemon that lives, which is ten minutes.
-const LONGEST: u32 = 12_000;
-/// So often at most a daemon that was killed is started again.
-const KILLS: u32 = 20;
+/// So many tries at most wait for the door, which is ten minutes.
+const TRIES: u32 = 12_000;
+/// So often at most this process starts a daemon, so one that ends at once is told and not started for ever.
+const STARTS: u32 = 20;
 
-/// The daemon that this process started, if it did, and how many of its daemons were killed.
+/// The daemon that this process started last, if it did, and how many it has started.
 #[derive(Default)]
 struct Daemon {
   child: Option<process::Child>,
-  kills: u32,
+  starts: u32,
 }
 
 impl Daemon {
@@ -26,7 +24,7 @@ impl Daemon {
   fn end(self) -> io::Result<()> {
     let Some(mut child) = self.child else { return Ok(()) };
     drop(child.stdin.take());
-    for _ in 0..LONGEST / 60 {
+    for _ in 0..200 {
       if child.try_wait()?.is_some() {
         return Ok(());
       }
@@ -54,23 +52,36 @@ pub(crate) fn start(here: &Here) -> Result<process::Child> {
   command.spawn().map_err(Fault::at(&program))
 }
 
+/// Whether some daemon holds the session, which one does from before it compiles its guest until it ends.
+fn served(here: &Here) -> Result<bool> {
+  let path = here.session.join("lock");
+  let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(Fault::at(&path))?;
+  match lock.try_lock() {
+    Ok(()) => Ok(false),
+    Err(fs::TryLockError::WouldBlock) => Ok(true),
+    Err(fs::TryLockError::Error(why)) => Err(Fault::at(&path)(why)),
+  }
+}
+
+/// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
 fn join(here: &Here, daemon: &mut Daemon) -> Result<UnixStream> {
-  let (mut alone, mut all) = (0, 0);
-  while alone < TRIES && all < LONGEST {
+  for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(here.door()) {
       return Ok(stream);
     }
-    match &mut daemon.child {
-      None => daemon.child = Some(start(here)?),
-      Some(child) => match child.try_wait().map_err(Fault::at(&here.session))? {
-        None => {}
-        Some(status) if matches!(status.signal(), Some(9 | 15)) && daemon.kills < KILLS => (daemon.child, daemon.kills) = (None, daemon.kills + 1),
-        Some(_) => alone += 1,
-      },
+    let runs = match &mut daemon.child {
+      Some(child) => child.try_wait().map_err(Fault::at(&here.session))?.is_none(),
+      None => false,
+    };
+    if !runs && !served(here)? {
+      if daemon.starts == STARTS {
+        break;
+      }
+      daemon.child = Some(start(here)?);
+      daemon.starts += 1;
     }
-    all += 1;
-    if all == 100 {
+    if tries == 100 {
       note("the daemon still starts")?;
     }
     thread::sleep(WAIT);

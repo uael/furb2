@@ -80,6 +80,9 @@ def judge(base, where, see):
   work = case(base, "unknown", "close(1)")
   holds(work, run(work, "nobody-answers"), 1, err="no kit answers for the model nobody-answers")
 
+  work = case(base, "broken", 'close("never")')
+  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_GUEST": "/nowhere"}), 1, err="/nowhere/guest.wasm")
+
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
   left = case(base, "left", 'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; sleep 2; echo > late")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
   holds(left, run(left), 0, "early\n")
