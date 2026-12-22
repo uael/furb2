@@ -117,30 +117,50 @@ def step(data):
   out.clear()
   return text.encode()
 
+def taken(space, old, held=None):
+  """A new text of a module ran in the space of the old one. Each def and each class takes its new body in place, so every holder has it. What else stood there stays, or only what held names."""
+  for k, v in list(space.items()):
+    was = old.get(k, v)
+    if held and k in old and k in held: space[k] = was; continue
+    if was is v or type(was) is not type(v): continue
+    if isinstance(v, types.FunctionType): was.__code__, was.__defaults__, was.__kwdefaults__, was.__doc__ = v.__code__, v.__defaults__, v.__kwdefaults__, v.__doc__
+    elif isinstance(v, type):
+      if [b.__name__ for b in was.__bases__] != [b.__name__ for b in v.__bases__]:  # no class changes what it is made from, so what is made from now on is of the new one
+        if names.get(k) is was: names[k] = v
+        continue
+      for m, f in vars(v).items():
+        g = f.fget if isinstance(f, property) else f
+        for c in getattr(g, "__closure__", None) or ():
+          if c.cell_contents is v: c.cell_contents = was
+        if isinstance(g, types.FunctionType) or m[0] != "_": setattr(was, m, f)
+    elif held: continue
+    space[k] = was
+
 def swap(code):
-  """Another text of furb in an open heap. Each def and each class takes its new body in place, so every holder has it; the state stays; a word that runs ends on the body that it began with."""
+  """Another text of furb in an open heap. The state stays, and a word that runs ends on the body that it began with."""
   space = vars(furb); old = dict(space)
   try: exec(compile(code, "furb", "exec"), space)
   except Exception as x:
     space.clear(); space.update(old); furb.say("furb", f"this text of furb does not run, so the old one stays: {x!r}")
     return
   fresh = space["hooks"]
-  for k, v in list(space.items()):
-    if k not in old:
-      if k[0] != "_": names.setdefault(k, v)
-      continue
-    was = old[k]
-    if was is v or type(was) is not type(v): continue
-    if isinstance(v, types.FunctionType): was.__code__, was.__defaults__, was.__kwdefaults__, was.__doc__ = v.__code__, v.__defaults__, v.__kwdefaults__, v.__doc__
-    elif isinstance(v, type):
-      for m, f in vars(v).items():
-        g = f.fget if isinstance(f, property) else f
-        for c in getattr(g, "__closure__", None) or ():
-          if c.cell_contents is v: c.cell_contents = was
-        if isinstance(g, types.FunctionType) or m[0] != "_": setattr(was, m, f)
-    space[k] = was
+  taken(space, old)
+  for a in furb.acts.values():  # the end of an act that runs is read by the code that began it, which knows the classes of its time
+    f = a.made
+    if f and f.__globals__ is space: a.made = types.FunctionType(f.__code__, old, f.__name__, f.__defaults__, f.__closure__)
+  for k, v in space.items():
+    if k not in old and k[0] != "_": names.setdefault(k, v)
   for kind, fs in fresh.items(): space["hooks"][kind] += [f for f in fs if f.__name__ not in old]
   furb.source = code
+
+def renewed(old):
+  """Another text of this kernel ran in its place, sent by guest/renew.py. What lives stays."""
+  taken(globals(), old, ("out", "program", "loop", "lost"))
+  lend()
+
+def lend():
+  """What furb takes from here."""
+  vars(furb).update(send=send, fits=fits, detach=detach)
 
 def fits(v, s):
   """Whether a value has the shape that a prompt asks for."""
@@ -168,7 +188,8 @@ def begin(engine, kits, space):
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  furb.__dict__.update(send=send, fits=fits, detach=detach, names=names, source=engine)
+  vars(furb).update(names=names, source=engine)
+  lend()
   exec(compile(engine, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)

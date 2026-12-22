@@ -5,8 +5,8 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, inspect, json, os, shutil, signal, socket, struct, sys, time
-from kills import TMP, Session
+import concurrent.futures, contextlib, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
 def case(f):
@@ -169,6 +169,65 @@ def older(s):
   law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
 
 @case
+def who(s):
+  """`furb ask` printed the answer that another mind gave to a prompt of the same name."""
+  s.answer(s.ask("a", "close(await chain('kid'))"))
+  s.until("birth of kid", 20, lambda: s.said("born", "kid", acts=False)); s.rest()
+  last = lambda: [s.rows(f"select max(row) from log where mind = '{mind}'")[0][0] for mind in ("main", "kid")]
+  for n in range(200):
+    main, kid = last()
+    if main == kid: break
+    s.send({"key": f"n{n}", "to": "main" if main < kid else "kid", "stop": "none"})
+  law(main == kid, "the rows of the two minds do not meet", main, kid)
+  (s.folder / "h/kits/scripted/words").write_text("await asyncio.sleep(1.5)\nclose('of main')")
+  asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, text=True)
+  s.until("question", 20, lambda: last()[0] > main)
+  id = s.ask("b", "close('of kid')", to="kid")
+  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from fact where mind = 'main' and kind = 'prompt' and row = {id[6:]}"), "the two prompts have other names, so this proves nothing")
+  got = asked.communicate(timeout=30)[0].strip()
+  law(got == "of main", "furb ask prints the answer", got)
+
+@case
+def ticks(s):
+  """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
+  s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nclose(1)")); s.rest()
+  for n in range(80):
+    if n and not s.rows("select 1 from mind where saved < (select max(row) from log)")[0:]: break
+    s.send({"key": f"n{n}", "to": "main", "stop": "none"})
+  law(not s.rows("select 1 from mind where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
+  s.again()
+  s.answer(s.ask("b", "close(2)")); s.rest()
+  law(not s.said("tick", acts=False) and s.file("ticked") is None, "the clock came", s.said("tick", acts=False), "and the hook wrote", s.file("ticked"))
+
+@case
+def build(s):
+  """In a session that an older build began, the answer of a person reached nobody and no copy of a mind started."""
+  root = s.folder / "older"
+  shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
+  for path in "guest/kernel.py", "text/engine.py":
+    (root / path).write_text(subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+  new = s.env; s.end(); shutil.rmtree(s.place)
+  s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
+  asks = s.ask("a", "x = 41\nclose([await prompt(int, 'Q', '@people'), x])")
+  runs = s.ask("b", "close((await bash('while ! test -f go; do sleep 0.01; done; echo ran')).strip())")
+  sleeps = s.ask("c", "await asyncio.sleep(2); close('awake')")
+  s.question("Q")
+  s.end(); s.env = new; s.begin_again()
+  (s.work / "go").touch()
+  law(s.answer(runs) == "ran", "a command of the older build gave", s.said("close"))
+  copied = s.ask("d", "try: child = await chain('twin', source=me.name)\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
+  law(s.answer(copied) == "twin" and s.answer(s.ask("e", "close([me.name, x])", to="twin"), "twin") == ["twin", 41], "the copy says", s.said("close", "twin"))
+  law("refused" in s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "nine"})[0], "a value of another shape is taken")
+  s.send({"key": "y", "to": "main", "answer": s.question("Q"), "value": 9})
+  law(s.answer(asks) == [9, 41], "the answer gave", s.said("close"))
+  law(s.answer(sleeps) == "awake", "the timer gave", s.said("close"))
+  (s.work / "f").write_text("AB")
+  law(s.answer(s.ask("f", "t = await read('f')\nclose(str(await write(t.replace('A', 'C'))))")) == "CB", "a write gave", s.said("close"))
+  s.again(); s.rest()
+  law(s.file("effect").split() == ["main"] and s.answer(s.ask("g", "close(x)")) == 41, "after one more start", s.file("effect"), s.said("close"))
+  law(not s.rows("select 1 from log where cut is not null and kind != 'answer'"), "steps were cut", s.rows("select kind, cut from log where cut is not null"))
+
+@case
 def young(s):
   """A copy of a mind that computes at that moment was that mind as it had been long before."""
   s.answer(s.ask("a", "close(await chain('kid'))"))
@@ -302,8 +361,6 @@ close(got)""")
 @case
 def again(s):
   """A question from the command line printed the answer to the same question before it."""
-  import subprocess
-  from kills import FURB
   (s.folder / "h/kits/scripted/words").write_text("import re\nn = len([t for t in turns if t[0].startswith('prompt') and 'repeat' in t[1]])\nclose(f'answer {n}')")
   got = [subprocess.run([FURB, "ask", "repeat"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=30).stdout.strip() for _ in range(2)]
   law(got == ["answer 1", "answer 2"], "the answers are", got)

@@ -77,8 +77,8 @@ class Out(Text):
   code = 0
 
 class Act(asyncio.Future):
-  """Something that runs outside. It ends whether you await it or not, and no restart cuts it."""
-  heard = False
+  """What runs outside. It ends awaited or not, and no restart cuts it."""
+  heard, show = False, None
   def __await__(self):
     self.heard = True
     return (yield from super().__await__())

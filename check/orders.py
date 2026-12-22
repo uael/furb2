@@ -2,7 +2,7 @@
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
-programs, files, laws and faults. An event can also be another text of furb, a kit that comes again or a copy of the mind. The laws:
+programs, files, laws and faults. An event can also be another text of furb or of its kernel, a kit that comes again or a copy of the mind. The laws:
   waits    each open prompt names at least one act that is open, or the clock
   one      at most one reply runs at a time
   due      while no reply runs, no prompt is left that must be asked
@@ -32,7 +32,7 @@ from collections import Counter
 root = pathlib.Path(__file__).resolve().parent.parent
 sys.modules["_furb"] = types.ModuleType("_furb")
 sys.modules["_furb"].library = lambda name: None
-KERNEL = (root / "guest/kernel.py").read_text()
+KERNEL, RENEW = (root / "guest/kernel.py").read_text(), (root / "guest/renew.py").read_text()
 TEXTS = {"engine": (root / "text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/mind.py"))}}
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # a mind loads these when it needs them
 CHECKS = {}
@@ -54,7 +54,7 @@ PROGRAMS = [
 ]
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
-PROGRAMS += [HELD, HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)", *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
+PROGRAMS += [*[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
   ("a prompt can starve", "  prompts[p.id] = prompts.pop(p.id)\n", ""),
   ("the count of idle replies never falls", "        p.news, p.idle, p.called = True, 0,", "        p.news, p.called = True,"),
@@ -78,6 +78,7 @@ PLANTS = [
 ]
 
 KERNEL_PLANTS = [
+  ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, loop.ready, loop.timers))\n", ""),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
@@ -93,7 +94,8 @@ class Walk:
     self.programs = PROGRAMS + [p for c in self.checks for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def tell(", "def newer(): return 1\n\ndef tell(")
     self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
-    exec(compiled(texts.get("kernel", KERNEL), "kernel", "exec"), self.kernel.__dict__)
+    self.source = texts.get("kernel", KERNEL)
+    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
     self.kernel.begin(texts["engine"], self.kits, {"__name__": "words"})
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
     self.said, self.read, self.told, self.ever = [], [], [], []
@@ -232,11 +234,17 @@ class Walk:
     if self.clock is not None: can.append(self.tick)
     if len(self.said) < 12: can.append(lambda: self.say(rnd.choice(["", "@people", *self.shapes])))
     if len(self.shapes) < 4: can.append(lambda: self.step("prompt", f"prompt{self.rows + 1}", "int", "from a person", []))
-    if rnd.random() < 0.2: can += [lambda: self.step("furb", self.engines[self.rows % 2]), self.copy, lambda: setattr(self, "rule", self.rule + 1)]
+    if rnd.random() < 0.2: can += [lambda: self.step("furb", self.engines[self.rows % 2]), self.renew, self.copy, lambda: setattr(self, "rule", self.rule + 1)]
     if self.kits and rnd.random() < 0.2: can.append(lambda: self.step("kit", *rnd.choice(self.kits)))
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
     if self.shapes and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.shapes))))
     return can
+
+  def renew(self):
+    """Another kernel, as the host sends it. All that lives goes on."""
+    sys.modules["kernel"] = self.kernel
+    self.step("furb", f"{RENEW}_renew({json.dumps(self.source)})\n")
+    self.step("furb", self.engines[self.rows % 2])
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
@@ -254,6 +262,7 @@ class Walk:
     """From here the walk follows a copy of the mind: what runs, and what was not read yet, stays with the source."""
     self.clear(); self.owed, self.got, self.looks = Counter(), Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.turns)]
     self.step("born", f"mind{self.rows + 1}", "script")
+    if box := self.kernel.names.get("box"): box.put_nowait(1)  # what a program of the source waits for comes in the copy too
 
   def rest(self):
     """From here the model answers each prompt at once and each act ends. All must come to rest."""

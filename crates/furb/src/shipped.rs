@@ -4,6 +4,15 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs, path::{Path, PathBuf}};
 
+/// The first line of a text that brings another kernel. A log keeps such texts, so it never changes.
+const KERNEL: &str = "# furb: another kernel\n";
+const RENEW: &str = include_str!("../../../guest/renew.py");
+
+/// The text that gives an open heap another kernel. It comes as one of the engine does, which a kernel of any age takes.
+pub(crate) fn renewal(kernel: &str) -> String {
+  format!("{RENEW}_renew({})\n", json!(kernel))
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Shipped {
   /// The folder with `text`, `guest` and `kits`.
@@ -77,7 +86,10 @@ impl Texts {
   pub(crate) fn after(&mut self, said: &str) -> Result<()> {
     let words: Vec<String> = serde_json::from_str(said)?;
     match words.as_slice() {
-      [kind, engine] if kind == "furb" => engine.clone_into(&mut self.engine),
+      [kind, text] if kind == "furb" => match text.strip_prefix(KERNEL).and_then(|text| text.rsplit_once("\n_renew(")) {
+        Some((_, kernel)) => self.kernel = serde_json::from_str(kernel.trim_end().trim_end_matches(')'))?,
+        None => text.clone_into(&mut self.engine),
+      },
       [kind, name, code] if kind == "kit" => {
         if let Some((_, old)) = self.kits.iter_mut().find(|(known, _)| known == name) {
           code.clone_into(old);

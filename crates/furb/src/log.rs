@@ -14,7 +14,7 @@ pub(crate) const STOP: &str = "stop";
 const TABLES: &str = "
 pragma journal_mode = wal;
 pragma synchronous = full;
-create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0) strict, without rowid;
+create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0, clock real) strict, without rowid;
 create table if not exists log(
   n integer primary key, mind text not null, row integer not null, cause integer not null, at real not null, kind text not null,
   key text, said text, long text, cut text, unique(mind, row), unique(mind, key)) strict;
@@ -88,11 +88,12 @@ pub(crate) struct Mind {
   pub(crate) saved: Saved,
 }
 
-/// How far the saved pages of a mind go: the last row in them, and the size of the memory.
+/// How far the saved pages of a mind go: the last row in them, the size of the memory, and when its next timer is due.
 #[derive(Debug)]
 pub(crate) struct Saved {
   pub(crate) row: i64,
   pub(crate) size: i64,
+  pub(crate) clock: Option<f64>,
 }
 
 pub(crate) fn digest(text: &[u8]) -> String {
@@ -148,17 +149,21 @@ impl Log {
   pub(crate) fn open(path: &Path) -> Result<Self> {
     let db = Connection::open(path)?;
     db.execute_batch(TABLES)?;
+    // A log of an older build says of no saved page when its next timer is due. 0 lets such a heap hear the time at once.
+    if !db.prepare("select 1 from pragma_table_info('mind') where name = 'clock'")?.exists([])? {
+      db.execute_batch("alter table mind add column clock real default 0")?;
+    }
     Ok(Self { db })
   }
 
   pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
-    let mut ask = self.db.prepare_cached("select name, base, saved, size from mind order by name")?;
-    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?;
+    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock from mind order by name")?;
+    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? } }))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
   pub(crate) fn birth(&self, name: &str, base: &str) -> Result<()> {
-    self.db.execute("insert or ignore into mind(name, base) values(?, ?)", params![name, base])?;
+    self.db.execute("insert or ignore into mind(name, base, clock) values(?, ?, null)", params![name, base])?;
     Ok(())
   }
 
@@ -183,14 +188,14 @@ impl Log {
   }
 
   pub(crate) fn mind(&self, name: &str) -> Result<Mind> {
-    Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?)
+    Ok(self.db.query_row("select name, base, saved, size, clock from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? } }))?)
   }
 
   /// A mind that begins as another one stands in the log, also while that one steps: its saved pages, then its events up to now, which the
   /// copy plays again as each open does. Its rows go on from there, so no two acts in its heap share a name.
   pub(crate) fn copy(&mut self, name: &str, source: &str) -> Result<()> {
     let to = self.db.transaction()?;
-    to.execute("insert or ignore into mind(name, base, saved, size, parent, born) select ?1, base, saved, size, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into mind(name, base, saved, size, clock, parent, born) select ?1, base, saved, size, clock, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
     to.execute("insert or ignore into seen(mind, path, digest) select ?1, path, digest from seen where mind = ?2", params![name, source])?;
     to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
     to.commit()?;
@@ -390,7 +395,7 @@ impl Log {
         put.execute(params![mind, i64::try_from(k).unwrap_or(i64::MAX), data])?;
       }
     }
-    to.execute("update mind set saved = ?, size = ? where name = ?", params![saved.row, saved.size, mind])?;
+    to.execute("update mind set saved = ?, size = ?, clock = ? where name = ?", params![saved.row, saved.size, saved.clock, mind])?;
     to.commit()?;
     Ok(())
   }

@@ -8,7 +8,7 @@ use crate::{
   guest::{Guest, Heap, Said, Stopped},
   job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind},
-  shipped::{Shipped, Texts},
+  shipped::{Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
@@ -45,6 +45,8 @@ pub(crate) struct Image {
   guest: Rc<Guest>,
   pages: Vec<(usize, Vec<u8>)>,
   size: usize,
+  /// When the next timer in these pages is due.
+  clock: Option<f64>,
   past: Vec<Past>,
 }
 
@@ -106,11 +108,12 @@ struct Turns {
 
 /// The state of a write.
 #[derive(Debug, Serialize, Deserialize)]
+#[serde(untagged)]
 enum Written {
-  /// What its mind had last seen there when it made the act. What it sees while the write waits for its turn gives no new right.
-  Seen(Option<String>),
   /// The change, known whole: the file, the digest of what stood there, and that of the new text. A kill can have left either.
   Planned(PathBuf, Option<String>, String),
+  /// What its mind had last seen there when it made the act. What it sees while the write waits for its turn gives no new right.
+  Seen(Option<String>),
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
@@ -202,7 +205,7 @@ async fn run(task: Task) -> Done {
 
 /// A heap from its saved pages, brought to its last event. Each act of the past must come out as the log holds it.
 async fn opened(from: Image) -> Result<(Box<Heap>, Vec<u64>, Option<f64>)> {
-  let Image { base, texts, guest, pages, size, past } = from;
+  let Image { base, texts, guest, pages, size, mut clock, past } = from;
   let mut image = match fs::read(&base) {
     Ok(image) => image,
     Err(_) => {
@@ -219,8 +222,6 @@ async fn opened(from: Image) -> Result<(Box<Heap>, Vec<u64>, Option<f64>)> {
   let mut heap = Box::new(guest.wake(&image).await?);
   let prints = prints(&image);
   drop(image);
-  // The pages hold each timer and no word of when it is due, so a heap with no event after them hears the time.
-  let mut clock = past.is_empty().then_some(0.0);
   for event in past {
     let said = heap.step(event.at, event.row, &event.said).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
     if !said.acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
@@ -274,6 +275,9 @@ impl Session {
     }
     for mind in self.log.minds()? {
       self.dropped(&mind.name)?;
+      if mind.name != MAIN && !self.log.knows(&mind.name, "born")? && self.log.maker(&mind.name)?.is_none() {
+        self.born(&mind.name, Err("an older furb was killed before this mind was born, and nothing can begin it now: ask for a new one".to_owned()))?;
+      }
     }
     Ok(tasks)
   }
@@ -313,6 +317,7 @@ impl Session {
       guest: Rc::clone(&self.guest),
       pages: self.log.pages(name)?,
       size: usize::try_from(mind.saved.size).unwrap_or(0),
+      clock: mind.saved.clock,
       past: self.log.past(name, mind.saved.row)?,
     };
     Ok(Task::Open { mind: name.to_owned(), from })
@@ -323,7 +328,11 @@ impl Session {
     let new = self.shipped.texts(&self.places.folder)?;
     let Some(life) = self.minds.get(name) else { return Ok(()) };
     let mut events = Vec::new();
-    if life.texts.engine != new.engine {
+    let kernel = life.texts.kernel != new.kernel;
+    if kernel {
+      events.push(json!(["furb", renewal(&new.kernel)]));
+    }
+    if kernel || life.texts.engine != new.engine {
       events.push(json!(["furb", new.engine]));
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(|(kit, code)| json!(["kit", kit, code])));
@@ -545,7 +554,7 @@ impl Session {
     let memory = heap.memory();
     let new = prints(memory);
     let changed = memory.chunks(PAGE).enumerate().filter(|(at, _)| life.prints.get(*at) != new.get(*at));
-    self.log.save(name, &Saved { row: life.row, size: i64::try_from(memory.len()).unwrap_or(i64::MAX) }, changed)?;
+    self.log.save(name, &Saved { row: life.row, size: i64::try_from(memory.len()).unwrap_or(i64::MAX), clock: life.clock }, changed)?;
     (life.prints, life.since) = (new, 0);
     Ok(())
   }
