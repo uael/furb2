@@ -80,7 +80,10 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let told = match words {
     [] => all.told(""),
     [key] => all.told(key),
-    [key, value @ ..] => all.set(&here.shipped, &places, key, &json!(value.join(" ")), place),
+    [key, value @ ..] => {
+      let asked = serde_json::from_value(json!(["config", null, key, value.join(" "), place]))?;
+      all.set(&here.shipped, &places, &asked)
+    }
   };
   writeln!(io::stdout(), "{}", told.map_err(Fault::Refused)?.trim_end()).map_err(|why| Fault::File("the terminal".to_owned(), why))
 }

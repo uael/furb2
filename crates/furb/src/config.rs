@@ -1,6 +1,6 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
-use crate::{files::{self, Answer, Places}, shipped::Shipped};
+use crate::{act, files::{self, Answer, Places}, shipped::Shipped};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, Value as Toml};
@@ -75,6 +75,8 @@ pub(crate) struct Config {
   /// Each kit once: that of the project before that of the person, and both before that of furb.
   kits: Vec<Kit>,
   pub(crate) wrong: Vec<Wrong>,
+  /// Each file that gives less than it did, whole or in one key.
+  lost: BTreeSet<(String, Option<String>)>,
   /// Each file and folder that was read, as it stood.
   stamps: Vec<Stamp>,
 }
@@ -157,6 +159,8 @@ pub(crate) fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Stri
   let far = |one: &str| if one.contains(name) || last(one) == last(name) { 1 } else { steps(name, one) };
   let mut near: Vec<(usize, &str)> = known.map(|one| (far(one), one)).filter(|(far, _)| *far <= 2.max(name.len() / 4)).collect();
   near.sort_unstable();
+  let best = near.first().map_or(0, |(far, _)| *far);
+  near.retain(|(far, _)| *far <= best + 1);
   let near: Vec<&str> = near.into_iter().map(|(_, one)| one).take(3).collect();
   if near.is_empty() { String::new() } else { format!(". Did you mean {}?", near.join(" or ")) }
 }
@@ -169,6 +173,9 @@ impl Setting {
     let one = Self { key: key.to_owned(), kind, default: item.get("default").map_or(Value::Null, plain), about: text("about").unwrap_or_default(), fields };
     if !matches!(one.kind.as_str(), "text" | "number" | "seconds" | "secret" | "list of texts" | "list of numbers" | "list of tables") && !one.kind.contains(" or ") {
       return Err(format!("{key} has the type {}, and a type is text, number, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables", one.kind));
+    }
+    if one.kind == "list of tables" && one.fields.is_empty() {
+      return Err(format!("{key} is a list of tables and names no fields"));
     }
     if one.default.is_null() { Ok(()) } else { one.fits(&one.default).map_err(|why| format!("the default of {key}: {why}")) }?;
     Ok(one)
@@ -284,20 +291,19 @@ impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be.
   pub(crate) fn read(shipped: &Shipped, places: &Places, old: Option<&Self>, known: &Known) -> Self {
     let (home, folder) = (&places.home, &places.folder);
-    let mut all = Self { keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), stamps: Vec::new() };
+    let mut all = Self { keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), lost: BTreeSet::new(), stamps: Vec::new() };
     all.find([folder.join(".furb/kits"), shipped.home.join("kits"), shipped.root.join("kits")], home, old);
     let core = CORE.parse::<DocumentMut>().map_err(|why| why.to_string()).and_then(|doc| settings(doc.as_item(), ""));
     let core = core.unwrap_or_else(|why| { all.wrong.push(Wrong { file: "furb".to_owned(), line: 0, key: String::new(), why }); Vec::new() });
     let kits = all.kits.iter().flat_map(|kit| [kit.on()].into_iter().chain(kit.settings.clone()));
     all.keys = core.into_iter().chain(kits).map(|one| Key { value: one.default.clone(), one, from: None, with: Vec::new(), why: None }).collect();
 
-    let mut lost = BTreeSet::new();
     let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml")];
     let [mine, shared] = paths.map(|path| {
       let got = parsed(home, &path);
       all.stamps.push(stamp(path));
       got.unwrap_or_else(|why| {
-        lost.insert((why.file.clone(), None));
+        all.lost.insert((why.file.clone(), None));
         all.wrong.push(why);
         None
       })
@@ -310,18 +316,18 @@ impl Config {
         here = projects.iter().collect();
         here.sort_by_key(|(path, _)| path.len());
       }
-      all.walk(source, &table, "", &mut lost);
+      all.walk(source, &table, "");
     }
     if let Some(source) = &shared {
-      all.walk(source, source.doc.as_table(), "", &mut lost);
+      all.walk(source, source.doc.as_table(), "");
     }
     for (path, item) in here {
       if let (Some(source), Some(table)) = (&mine, item.as_table_like()) && folder.starts_with(long(home, path)) {
-        all.walk(source, table, "", &mut lost);
+        all.walk(source, table, "");
       }
     }
     for key in &mut all.keys {
-      if let Some((value, Some(from))) = known.get(&key.one.key) && (lost.contains(&(from.0.clone(), None)) || lost.contains(&(from.0.clone(), Some(key.one.key.clone())))) && key.one.fits(value).is_ok() {
+      if let Some((value, Some(from))) = known.get(&key.one.key) && [None, Some(key.one.key.clone())].into_iter().any(|which| all.lost.contains(&(from.0.clone(), which))) && key.one.fits(value).is_ok() {
         (key.value, key.from) = (value.clone(), Some(from.clone()));
       }
     }
@@ -359,7 +365,7 @@ impl Config {
   }
 
   /// Take each value that a table gives, over what the tables before it gave.
-  fn walk(&mut self, source: &Source, table: &dyn TableLike, head: &str, lost: &mut BTreeSet<(String, Option<String>)>) {
+  fn walk(&mut self, source: &Source, table: &dyn TableLike, head: &str) {
     for (name, item) in table.iter() {
       let key = format!("{head}{name}");
       let at = table.key(name).and_then(toml_edit::Key::span).or_else(|| item.span()).map_or(0, |span| span.start);
@@ -375,12 +381,12 @@ impl Config {
           Err(why) => why,
         }
       } else if let Some(table) = item.as_table_like() && self.keys.iter().any(|one| one.one.key.starts_with(&under)) {
-        self.walk(source, table, &under, lost);
+        self.walk(source, table, &under);
         continue;
       } else {
         self.unknown(&key)
       };
-      lost.insert((source.file.clone(), Some(key.clone())));
+      self.lost.insert((source.file.clone(), Some(key.clone())));
       self.wrong.push(Wrong { file: source.file.clone(), line, key, why });
     }
   }
@@ -520,19 +526,19 @@ impl Config {
   /// What a person wants a setting to be, or why it cannot be that. Nothing stands for the default.
   pub(crate) fn wants(&self, key: &str, said: &Value) -> Answer<Option<Value>> {
     let one = &self.key(key).ok_or_else(|| self.unknown(key))?.one;
-    let value = match said {
-      Value::String(text) if text.trim() == "default" => return Ok(None),
-      Value::String(text) => one.typed(text),
-      other => other.clone(),
-    };
+    if said.as_str().is_some_and(|text| text.trim() == "default") {
+      return Ok(None);
+    }
+    let value = said.as_str().map_or_else(|| said.clone(), |text| one.typed(text));
     one.fits(&value).map_err(|why| format!("{key}: {why}"))?;
     Ok(Some(value))
   }
 
   /// Write a setting into the file where it counts: that of the project when `place` says so, else yours, and there in the part of this
   /// folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
-  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, key: &str, said: &Value, place: &str) -> Answer<String> {
-    let want = self.wants(key, said)?;
+  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &act::Setting) -> Answer<String> {
+    let (key, place) = (asked.key.as_str(), asked.place.as_str());
+    let want = self.wants(key, &asked.value)?;
     let (home, folder) = (&places.home, &places.folder);
     let shared = folder.join(".furb/furb.toml");
     let path = match place {
@@ -543,21 +549,26 @@ impl Config {
     let fault = |why: io::Error| format!("{}: {why}", path.display());
     let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(shipped.home.join("config.lock")).map_err(fault)?;
     lock.lock().map_err(fault)?;
-    let text = match fs::read_to_string(path) {
-      Err(why) if why.kind() == io::ErrorKind::NotFound => HEAD.to_owned(),
-      got => got.map_err(fault)?,
+    let (head, text) = match fs::read_to_string(path) {
+      Err(why) if why.kind() == io::ErrorKind::NotFound => (HEAD, String::new()),
+      got => ("", got.map_err(fault)?),
     };
     let mut doc: DocumentMut = text.parse().map_err(|why: toml_edit::TomlError| format!("{}:{}: mend this first: {}", short(home, path), line(&text, why.span().map_or(0, |span| span.start)), why.message().trim()))?;
-    let part = doc.get("project").and_then(Item::as_table_like).and_then(|all| all.iter().map(|(name, _)| name.to_owned()).find(|name| long(home, name) == *folder));
     let parts: Vec<&str> = key.split('.').collect();
     let within = |item: Option<&Item>| item.and_then(|item| parts.iter().try_fold(item, |item, part| item.get(part))).is_some();
-    let was = self.key(key).and_then(|one| one.from.clone());
-    let by = |file: &Path| was.as_ref().is_some_and(|(from, _)| *from == short(home, file));
-    let here = place == "here" || place.is_empty() && (by(&shared) || part.as_ref().is_some_and(|name| within(doc.get("project").and_then(|all| all.get(name)))));
-    let mut way = if here { vec!["project".to_owned(), part.unwrap_or_else(|| short(home, folder))] } else { Vec::new() };
+    let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
+    let gives = parted().filter(|(name, item)| folder.starts_with(long(home, name)) && within(Some(*item))).max_by_key(|(name, _)| name.len());
+    let own = parted().find(|(name, _)| long(home, name) == *folder);
+    let common = self.key(key).and_then(|one| one.from.as_ref()).is_some_and(|(from, _)| *from == short(home, &shared));
+    let part = match place {
+      "" => gives.or(own.filter(|_| common)).map(|(name, _)| name.to_owned()).or_else(|| common.then(|| short(home, folder))),
+      "here" => Some(own.map_or_else(|| short(home, folder), |(name, _)| name.to_owned())),
+      _ => None,
+    };
+    let mut way: Vec<String> = part.map_or_else(Vec::new, |part| vec!["project".to_owned(), part]);
     way.extend(parts.iter().map(|part| (*part).to_owned()));
     put(&mut doc, &way, want.as_ref()).map_err(|why| format!("{}: {why}", short(home, path)))?;
-    files::replace(path, doc.to_string().as_bytes()).map_err(fault)?;
+    files::replace(path, format!("{head}{doc}").as_bytes()).map_err(fault)?;
     let new = Self::read(shipped, places, Some(self), &Known::new());
     let (Some(old), Some(now)) = (self.key(key), new.key(key)) else { return Err(self.unknown(key)) };
     let from = now.from.as_ref().map_or_else(|| format!("the default, as {} no longer gives it", short(home, path)), |(file, line)| format!("{file}:{line}"));

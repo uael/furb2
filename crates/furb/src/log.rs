@@ -21,7 +21,6 @@ create table if not exists long(digest text primary key, said text not null) str
 create table if not exists act(mind text not null, name text not null, row integer not null, state text, primary key(mind, name)) strict, without rowid;
 create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
 create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
-create table if not exists commands(mind text primary key, said text not null) strict, without rowid;
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
@@ -102,9 +101,9 @@ pub(crate) fn kind(said: &str) -> &str {
   said.split('"').nth(1).unwrap_or_default()
 }
 
-/// Whether an act asks something of the world. What a mind said, and what it forgot, is done once it stands in the log.
+/// Whether an act asks something of the world. What a mind forgot, and what can be called in it, is done once it stands in the log.
 fn asks(kind: &str) -> bool {
-  !matches!(kind, "forget")
+  !matches!(kind, "forget" | "commands")
 }
 
 struct Line<'a> {
@@ -342,14 +341,9 @@ impl Log {
     self.pairs("select mind, said from waits order by mind")
   }
 
-  /// What each mind can be told as a command, as its heap last said it.
+  /// What each mind can be told as a command, as it last said it.
   pub(crate) fn commands(&self) -> Result<Vec<(String, String)>> {
-    self.pairs("select mind, said from commands order by mind")
-  }
-
-  pub(crate) fn commanded(&self, mind: &str, said: &str) -> Result<()> {
-    self.db.prepare_cached("insert into commands values(?1, ?2) on conflict(mind) do update set said = ?2")?.execute(params![mind, said])?;
-    Ok(())
+    self.pairs("select mind, json_extract(said, '$[2]') from fact where n in (select max(n) from log where kind = 'commands' and cause > 0 group by mind) order by mind")
   }
 
   /// Each change of a setting that a session heard, the oldest first.

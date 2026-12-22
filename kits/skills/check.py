@@ -3,7 +3,7 @@ PROGRAMS = ["await skill('x')", "await skill('none')", "await skill('y'); print(
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
   ("a skill that a message names does not come", '@on("say", "prompt")\nasync def named', "async def named"),
-  ("a compaction loses the list", '@on("born", "forget")\nasync def listed', '@on("born")\nasync def listed'),
+  ("a compaction loses the list", '@on("born", "kit", "forget")\nasync def listed', '@on("born", "kit")\nasync def listed'),
   ("the code of a skill does not run", 'if code := front(text, "furb"):', "if code := '':"),
 ]
 LIST = "x: Use when x.\ny (runs code): Use when y."

@@ -5,7 +5,7 @@ def front(text, key):
   """The value of a key in the frontmatter of a skill."""
   return (re.findall(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M) or [""])[0].strip()
 
-@on("born", "forget")
+@on("born", "kit", "forget")
 async def listed(*_):
   """Say what each skill is for. The first place that holds a name wins."""
   if holds("skills"): return

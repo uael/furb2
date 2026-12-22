@@ -3,6 +3,9 @@ use crate::{config::{Config, Kit}, fault::{Fault, Result}, log::digest};
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
 
+/// From here on the engine holds what teaches a model nothing. It runs, and nobody pays to read it.
+const REST: &str = "\n# What follows is in no text";
+
 #[derive(Clone, Debug)]
 pub(crate) struct Shipped {
   /// The folder with `text`, `guest` and `kits`.
@@ -69,15 +72,15 @@ impl Texts {
   }
 }
 
-impl Shipped {
-  /// What a kit brings to a mind, when it brings something.
-  pub(crate) fn run(&self, config: &Config, kit: &Kit) -> Result<Option<Run>> {
-    let path = kit.folder.join("mind.py");
-    if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit)))) } else { Ok(None) }
-  }
+/// What a kit brings to a mind, when it brings something.
+pub(crate) fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
+  let path = kit.folder.join("mind.py");
+  if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit)))) } else { Ok(None) }
+}
 
+impl Shipped {
   pub(crate) fn texts(&self, config: &Config) -> Result<Texts> {
-    let kits = config.running().filter_map(|kit| self.run(config, kit).transpose()).collect::<Result<_>>()?;
+    let kits = config.running().filter_map(|kit| run(config, kit).transpose()).collect::<Result<_>>()?;
     Ok(Texts { kernel: text(&self.root.join("guest/kernel.py"))?, engine: text(&self.root.join("text/engine.py"))?, kits })
   }
 
@@ -85,8 +88,9 @@ impl Shipped {
   /// stands in its turns, so taking one leaves the start of each request as it was.
   pub(crate) fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
     let doctrine = text(&self.root.join("text/doctrine.md"))?;
-    let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code));
-    let codes = [("furb", &texts.engine)].into_iter().chain(kits);
+    let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
+    let engine = texts.engine.split_once(REST).map_or(texts.engine.as_str(), |(read, _)| read);
+    let codes = [("furb", engine)].into_iter().chain(kits);
     Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{code}\n"))).collect())
   }
 }

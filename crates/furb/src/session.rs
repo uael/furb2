@@ -9,7 +9,7 @@ use crate::{
   guest::{Guest, Heap, Said, Stopped},
   job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, Saved, Step, kind},
-  shipped::{Run, Shipped, Texts},
+  shipped::{self, Run, Shipped, Texts},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
@@ -55,7 +55,6 @@ pub(crate) struct Opened {
   heap: Box<Heap>,
   prints: Vec<u64>,
   clock: Option<f64>,
-  commands: Option<Value>,
 }
 
 /// The folder of a job that does not stand yet.
@@ -106,7 +105,7 @@ pub(crate) struct Session {
   open: BTreeMap<Name, String>,
   /// What each open prompt of each mind waits for, as its heap last said it.
   waits: BTreeMap<String, String>,
-  /// What each mind can be told as a command, as its heap last said it.
+  /// What each mind can be told as a command, as it last said it.
   commands: BTreeMap<String, Value>,
   config: Config,
   /// What the log last said of each setting.
@@ -182,7 +181,7 @@ async fn run(task: Task) -> Done {
       }
     }
     Task::Make { act, change } => Done::Ended { act, got: apart(move || change.make()).await },
-    Task::Set { act, config, shipped, places, one } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &one.key, &one.value, &one.place).map(|told| ended(json!(told)))).await },
+    Task::Set { act, config, shipped, places, one } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &one).map(|told| ended(json!(told)))).await },
     Task::Accept(door) => {
       let stream = door.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { door, stream }
@@ -211,15 +210,15 @@ async fn opened(from: Image) -> Result<Opened> {
   let mut heap = Box::new(guest.wake(&image).await?);
   let prints = prints(&image);
   drop(image);
-  let (mut clock, mut commands) = (None, None);
+  let mut clock = None;
   for event in past {
     let said = heap.step(event.at, event.row, &event.said).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
     if !said.acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
       return Err(Fault::Refused(format!("row {} of the past gives other acts now: {:?} and not {:?}", event.row, said.acts, event.acts)));
     }
-    (clock, commands) = (said.clock, said.commands.or(commands));
+    clock = said.clock;
   }
-  Ok(Opened { heap, prints, clock, commands })
+  Ok(Opened { heap, prints, clock })
 }
 
 async fn worked(folder: PathBuf, made: Option<Made>, reply: bool) -> Answer<Got> {
@@ -337,7 +336,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
     for old in life.texts.kits.iter().filter(|(kit, ..)| !self.config.runs(kit)) {
-      match self.config.kit(&old.0).map(|kit| self.shipped.run(&self.config, kit)).transpose()?.flatten() {
+      match self.config.kit(&old.0).map(|kit| shipped::run(&self.config, kit)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -453,15 +452,7 @@ impl Session {
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
       Done::Opened { mind, got } => {
-        if let Some(life) = self.minds.get_mut(&mind) {
-          match got {
-            Ok(Opened { heap, prints, clock, commands }) => {
-              (life.heap, life.prints, life.clock) = (Some(heap), prints, clock);
-              self.can(&mind, commands)?;
-            }
-            Err(why) => life.halted = Some(why.to_string()),
-          }
-        }
+        self.woke(&mind, got);
         Ok(Vec::new())
       }
       Done::Stepped { heap, step, said } => match said {
@@ -519,11 +510,22 @@ impl Session {
     }
   }
 
+  fn woke(&mut self, mind: &str, got: Result<Opened>) {
+    let Some(life) = self.minds.get_mut(mind) else { return };
+    match got {
+      Ok(Opened { heap, prints, clock }) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
+      Err(why) => life.halted = Some(why.to_string()),
+    }
+  }
+
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
     let (event, waits) = (&step.event, said.waits.to_string());
     let acts = self.log.took(step, &said.acts, &waits)?;
     self.waits.insert(event.mind.clone(), waits);
-    self.can(&event.mind, said.commands.clone())?;
+    if let Some(can) = said.acts.iter().rev().find(|act| kind(act.get()) == "commands") {
+      let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
+      self.commands.insert(event.mind.clone(), can);
+    }
     for act in &event.settles {
       self.open.remove(act);
     }
@@ -545,15 +547,6 @@ impl Session {
       tasks.extend(self.start(act)?);
     }
     Ok(tasks)
-  }
-
-  /// Keep what a mind can be told as a command.
-  fn can(&mut self, mind: &str, commands: Option<Value>) -> Result<()> {
-    if let Some(commands) = commands {
-      self.log.commanded(mind, &commands.to_string())?;
-      self.commands.insert(mind.to_owned(), commands);
-    }
-    Ok(())
   }
 
   /// Why a command cannot go to a mind. It is looked at before the log holds it, so a secret that stands in it is never kept.
@@ -642,7 +635,7 @@ impl Session {
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
       Ok(Act::Tell(one)) => {
         if one.to != act.0 && self.minds.contains_key(&one.to) {
-          let row = one.by.as_ref().and_then(|by| by.strip_prefix("command")?.parse().ok());
+          let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
           let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
           let said = json!(["say", who, "", one.about, one.text]).to_string();
           self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act] });
@@ -731,8 +724,12 @@ impl Session {
           return Ok(());
         }
       };
-      runs.extend(self.shipped.run(&self.config, kit)?);
-      names.extend(kit.needs.iter().filter(|need| !names.contains(need)).cloned().collect::<Vec<_>>());
+      runs.extend(shipped::run(&self.config, kit)?);
+      for need in &kit.needs {
+        if !names.contains(need) {
+          names.push(need.clone());
+        }
+      }
       at += 1;
     }
     if runs.is_empty() {

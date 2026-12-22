@@ -4,12 +4,16 @@ use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};
 use std::collections::HashMap;
 
+/// Who asked: the prompt or the command whose program ran.
+pub(crate) fn by(said: &str) -> Option<String> {
+  serde_json::from_str::<Vec<Value>>(said).ok()?.get(1)?.as_str().map(str::to_owned)
+}
+
 /// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them.
 macro_rules! acts {
   ($($kind:literal $name:ident { $($word:ident: $type:ty),* })*) => {
     $(#[derive(Debug, Deserialize)]
-    pub(crate) struct $name { _kind: IgnoredAny, #[expect(dead_code, reason = "most kinds do not ask who")]
-    pub(crate) by: Option<String>, $(pub(crate) $word: $type),* })*
+    pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $(pub(crate) $word: $type),* })*
 
     #[derive(Debug)]
     pub(crate) enum Act { $($name($name)),* }

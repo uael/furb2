@@ -56,7 +56,7 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("control", control)],
+  [("lint", lint), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("control", control)],
   [("walks", walks)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],

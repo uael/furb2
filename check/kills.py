@@ -27,6 +27,8 @@ class Session:
     self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True)
+    (folder / "h").mkdir()
+    (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\n')
     shutil.copytree(ROOT / "check/scripted", kit)
     script = (kit / "script.py").read_text().split("\n", 1)[1]
     (kit / "script.py").write_text(f"#!{sys.executable}\n{script}")
@@ -39,7 +41,7 @@ class Session:
 
   def start(self):
     with open(self.folder / "daemon.log", "ab") as log:
-      self.daemon = subprocess.Popen([FURB, "serve", str(self.work), "scripted"], env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
+      self.daemon = subprocess.Popen([FURB, "serve", str(self.work)], env=self.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
 
   def told(self): return (self.folder / "daemon.log").read_text(errors="replace")[-600:]
 
