@@ -1,5 +1,5 @@
 """Each AGENTS.md stands whole exactly once in what a model reads, at its newest text or with what changed of it."""
-PROGRAMS = ["read('src/a.rs')", "await edit('src/deep/b.rs', ('a', 'b'))", "write('c.rs', 'c')"]
+PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')"]
 PLANTS = [
   ("a compaction loses the rules", '"say", "forget")', '"say")'),
   ("a copy trusts what it never read", "  for path in held.keys() - whole: del held[path]\n", ""),

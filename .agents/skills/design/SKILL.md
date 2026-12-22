@@ -309,6 +309,26 @@ clicks for the window, and each list lacked something of the others.
 The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
 with no type or no first line fails, since a person could not be offered it.
 
+### 22. Files in the hands of a mind
+
+His words: "I was very pround of furb read Text and write, it something very powerfull and the proof is that every model used it extensively", and
+"cuting stuff from the engine must never been made from real useful capabilities. I prefer a 6k engine at 6 but empowering, than a small dumb
+engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 December, `span` stands in 5,875, `read` in 5,842, `write` in
+3,332, `Text` in 2,281, `grep` in 886, `defined` in 418 and `differs` in 59.
+
+| Option | Weight | Why |
+|---|---|---|
+| **`Text` with its shows in the core** | 95 | The program holds the whole file, and the model reads the lines that it asked for. Each mind has it from its first line. |
+| The same in a kit | 55 | A mind without that kit reads whole files again. |
+| `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
+
+- A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
+- `write(text)` shows what changed since the read, and refuses a file that changed on the disk since then.
+- `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
+- What a program printed stands under the name of its reply, so `forget` can let it go.
+- A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
+  real task proves that.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
