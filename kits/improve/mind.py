@@ -1,4 +1,4 @@
-"""improve: change what runs under you, after a trial on what really happened."""
+"""improve: change what runs under you with change(), after a trial() on what really happened."""
 
 def trial(text, kit="", mind=""):
   """Play the past of a mind again on another text of furb, or of a kit, in a heap thrown away, with no model and no command. You get the first acts that differ, as [event, was, now]."""

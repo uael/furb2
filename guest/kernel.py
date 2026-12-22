@@ -60,7 +60,7 @@ def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
   loop.now, loop.row, event = json.loads(data)
   asyncio._set_running_loop(loop)
-  swap(event[1]) if event[0] == "change" else furb.hear(*event)
+  swap(event[1]) if event[0] == "furb" else furb.hear(*event)
   loop.drain()
   furb.free()
   loop.drain()
@@ -97,7 +97,7 @@ def swap(code):
   furb.source = code
 
 def begin(engine, kits, space):
-  """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the chain run."""
+  """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the mind run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")

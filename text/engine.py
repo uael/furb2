@@ -1,5 +1,5 @@
-"""furb: you, with a living Python. This is the code that runs under you, and change() makes it better."""
-import ast, asyncio, contextvars, linecache, random, re, traceback, types, typing
+"""furb: you, with a living Python. This is the code that runs under you."""
+import ast, asyncio, contextvars, inspect, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
@@ -66,6 +66,10 @@ def edit(path, *pairs):
   """Change a file by (old, new) pairs in turn. Each old must stand there exactly once, or nothing changes."""
   return act("edit", path, pairs, me.cwd)
 
+def files(paths, known=None, most=0, first=False):
+  """The files that stand at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, and such a file is left out. most cuts each text."""
+  return act("files", paths, known or {}, most, me.cwd, first=first)
+
 def prompt(shape, message, to="", craft=()):
   """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
   craft holds its first replies, written by you: they run as its own before any model is asked, so it starts with the work under way and sees how to go on."""
@@ -86,12 +90,12 @@ def tell(text, to="", about=""):
   if p := mine.get(): p.idle = 0
   send("tell", to, about, text)
 
-def compact(keep, text):
+def forget(keep, text):
   """The only way in which your past changes: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself. Your names, programs and acts are no past: all of them go on."""
   turns[:] = [["past", text]] + [t for t in turns if t[0] in keep or t[0] in prompts or t[0][0] == "@"]
   me.used = 0
-  send("compact", keep, text)
-  for f in hooks["compact"]: start(f)
+  send("forget", keep, text)
+  for f in hooks["forget"]: start(f)
 
 def fits(v, s):
   o, a = typing.get_origin(s), typing.get_args(s)
@@ -212,6 +216,15 @@ def load(name, code):
   names.update(new)
   kits[name] = code
   return new
+
+KITS = ".furb/kits", "~/.furb/kits"
+
+async def kit(name):
+  """Load a kit from its folder: code that runs under you and stays. You read what each of its verbs does."""
+  found = await files([f"{place}/{name}/mind.py" for place in KITS])
+  if not found: raise Refused(f"no kit {name} in {KITS}")
+  new = load(name, found[0][1])
+  say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
 
 def turn():
   """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached, and who was asked last waits longest."""

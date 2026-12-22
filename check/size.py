@@ -3,9 +3,9 @@
 uv run --no-project --with tiktoken python check/size.py"""
 import pathlib, sys, tiktoken
 
-text = pathlib.Path(__file__).resolve().parent.parent / "text"
-WALLS = {"doctrine": (2000, ["doctrine.md"]), "engine with its kits": (5000, sorted(p.name for p in text.glob("*.py")))}
-count = lambda name: len(tiktoken.get_encoding("o200k_base").encode((text / name).read_text()))
+root = pathlib.Path(__file__).resolve().parent.parent
+WALLS = {"doctrine": (2000, ["text/doctrine.md"]), "engine with its kits": (5000, ["text/engine.py", *sorted(str(p.relative_to(root)) for p in (root / "kits").glob("*/mind.py"))])}
+count = lambda name: len(tiktoken.get_encoding("o200k_base").encode((root / name).read_text()))
 past = 0
 for part, (wall, names) in WALLS.items():
   sizes = {name: count(name) for name in names}
