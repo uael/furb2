@@ -1,0 +1,41 @@
+//! act: what a mind asks of the world. Each act is read from its text once, into a type that needs no second check.
+use crate::{files::Answer, log::kind};
+use serde::{Deserialize, de::IgnoredAny};
+use serde_json::{Value, value::RawValue};
+use std::collections::HashMap;
+
+/// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them.
+macro_rules! acts {
+  ($($kind:literal $name:ident { $($word:ident: $type:ty),* })*) => {
+    $(#[derive(Debug, Deserialize)]
+    pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $(pub(crate) $word: $type),* })*
+
+    #[derive(Debug)]
+    pub(crate) enum Act { $($name($name)),* }
+
+    impl Act {
+      /// An act of a known kind with fitting words, or what its mind reads instead of a result.
+      pub(crate) fn of(said: &str) -> Answer<Self> {
+        match kind(said) {
+          $($kind => serde_json::from_str(said).map(Self::$name).map_err(|why| format!("{} takes other words: {why}", $kind)),)*
+          other => Err(format!("nothing here answers {other}")),
+        }
+      }
+    }
+  };
+}
+
+acts! {
+  "bash" Bash { command: String, stdin: String, timeout: Option<f64>, cwd: String }
+  "reply" Reply { model: String, same: usize, new: Vec<Box<RawValue>> }
+  "craft" Craft { code: String }
+  "read" Read { path: String, cwd: String }
+  "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
+  "write" Write { path: String, text: String, cwd: String }
+  "edit" Edit { path: String, pairs: Vec<(String, String)>, cwd: String }
+  "prompt" Prompt { to: String, shape: Value, text: Value, craft: Value }
+  "close" Close { id: String, value: Value }
+  "stop" Stop { id: String }
+  "tell" Tell { to: String, about: Value, text: Value }
+  "mind" Mind { label: String, source: String, model: Value }
+}

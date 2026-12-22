@@ -13,7 +13,6 @@ futures-util = { version = "0.3", default-features = false, features = ["std"] }
 rustix = { version = "1", features = ["process"] }
 thiserror = { version = "2", default-features = false }
 compio = { version = "0.19", features = ["macros","process","time","signal","net","runtime","io"] }
-unsync = "0.2.1"
 
 # Each lint stands at `warn`, and `.cargo/config.toml` makes each warning fail the build. A lint is here only when no
 # group below holds it. A crate takes the set by `[lints] workspace = true`.

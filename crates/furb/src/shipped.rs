@@ -122,18 +122,16 @@ impl Shipped {
 
   /// What each model reads before its turns: how to work here, and the code that runs under it.
   pub(crate) fn system(&self, texts: &Texts) -> Result<String> {
-    let mut said = text(&self.root.join("text/doctrine.md"))?;
-    for (name, code) in [("furb", &texts.engine)].into_iter().chain(texts.kits.iter().map(|(name, code)| (name.as_str(), code))) {
-      said += &format!("\n# {name}\n\n{code}\n");
-    }
-    Ok(said)
+    let doctrine = text(&self.root.join("text/doctrine.md"))?;
+    let codes = [("furb", &texts.engine)].into_iter().chain(texts.kits.iter().map(|(name, code)| (name.as_str(), code)));
+    Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{code}\n"))).collect())
   }
 
   pub(crate) fn provider(&self, folder: &Path, model: &str) -> Result<Option<Answers>> {
     let name = model.split('/').next().unwrap_or(model);
     for kit in self.kits(folder)? {
       let Some(provider) = &kit.manifest.provider else { continue };
-      if provider.models.iter().any(|one| one.strip_suffix('*').map_or(one == name, |head| name.starts_with(head))) {
+      if provider.models.iter().any(|one| one.strip_suffix('*').map_or(one == name || one == model, |head| model.starts_with(head))) {
         let settings = kit.manifest.settings.iter().map(|(key, one)| (key.clone(), json!(one.default))).collect();
         return Ok(Some(Answers { program: kit.folder.join(&provider.program), settings: Value::Object(settings) }));
       }

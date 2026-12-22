@@ -3,10 +3,10 @@
 //! before it starts the command, and puts the end into its place whole. So whoever gets the lock knows all: an end says how it went,
 //! a claim with no end says that it was cut, and a folder with neither never ran.
 use crate::files::replace;
-use compio::{process::Command, runtime::spawn_blocking, signal::unix::signal, time::{sleep, timeout}};
+use compio::{process::{Child, Command}, runtime::spawn_blocking, signal::unix, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, poll, select_biased};
 use puns::{Pun, num::{i32le, u32le}};
-use rustix::process::{Pid, Signal, kill_process, kill_process_group, setsid, test_kill_process_group};
+use rustix::{io::Errno, process::{Pid, Signal, kill_process, kill_process_group, setsid, test_kill_process_group}};
 use serde::{Deserialize, Serialize};
 use std::{env, fs, future::pending, io::{self, Read as _, Seek as _, SeekFrom, Write as _}, os::unix::{fs::FileExt as _, process::ExitStatusExt as _}, path::{Path, PathBuf}, pin::pin, process, time::Duration};
 
@@ -156,6 +156,18 @@ pub(crate) fn output(path: &Path) -> String {
   read().unwrap_or_else(|why| format!("[{}: {why}]", path.display()))
 }
 
+/// What a job wrote after a place, up to its last whole character, with the place after that.
+pub(crate) fn more(path: &Path, from: u64) -> Option<(String, u64)> {
+  let mut bytes = vec![0; 64 << 10];
+  let size = fs::File::open(path).ok()?.read_at(&mut bytes, from).ok()?;
+  bytes.truncate(size);
+  if let Err(why) = str::from_utf8(&bytes) && why.error_len().is_none() {
+    bytes.truncate(why.valid_up_to());
+  }
+  let upto = from + u64::try_from(bytes.len()).ok()?;
+  (upto > from).then(|| (String::from_utf8_lossy(&bytes).into_owned(), upto))
+}
+
 fn pid(raw: u32) -> Option<Pid> {
   i32::try_from(raw).ok().and_then(Pid::from_raw)
 }
@@ -163,7 +175,7 @@ fn pid(raw: u32) -> Option<Pid> {
 /// The keeper itself: the whole life of one process.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
-  let mut told = pin!(signal(TERM).fuse());
+  let mut told = pin!(unix::signal(TERM).fuse());
   if poll!(told.as_mut()).is_ready() {
     return Err(io::Error::other("no signal can be heard"));
   }
@@ -208,12 +220,12 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
 /// Signal what lives of a group. That nothing lives is no fault.
 fn signalled(group: Pid, signal: Signal) -> io::Result<()> {
   match kill_process_group(group, signal) {
-    Ok(()) | Err(rustix::io::Errno::SRCH | rustix::io::Errno::PERM) => Ok(()),
+    Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
     Err(why) => Err(why.into()),
   }
 }
 
-fn spawned(folder: &Path, spec: &Spec, out: &fs::File) -> io::Result<compio::process::Child> {
+fn spawned(folder: &Path, spec: &Spec, out: &fs::File) -> io::Result<Child> {
   let [program, words @ ..] = spec.program.as_slice() else { return Err(io::Error::other("no program is named")) };
   let mut command = Command::new(program);
   command.args(words).current_dir(&spec.cwd).envs(spec.env.iter().map(|(k, v)| (k, v))).process_group(0);

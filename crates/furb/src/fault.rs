@@ -1,5 +1,5 @@
 //! fault: the one error of the crate. Each says what failed and where, in words for a person.
-use std::{io, path::Path};
+use std::{io, path::Path, result};
 
 #[derive(Debug, thiserror::Error)]
 pub(crate) enum Fault {
@@ -23,4 +23,4 @@ impl Fault {
   }
 }
 
-pub(crate) type Result<T, E = Fault> = std::result::Result<T, E>;
+pub(crate) type Result<T, E = Fault> = result::Result<T, E>;

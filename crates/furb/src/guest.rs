@@ -3,7 +3,7 @@
 use crate::{fault::{Fault, Result}, log::digest};
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
-use std::{collections::HashMap, fs, path::Path, sync::Arc};
+use std::{fmt, collections::HashMap, fs, path::Path, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Caller, Config, Engine, InstancePre, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
@@ -65,7 +65,7 @@ pub(crate) struct Heap {
   boot: Door,
 }
 
-fn guest(why: impl std::fmt::Debug) -> Fault {
+fn guest(why: impl fmt::Debug) -> Fault {
   Fault::Guest(format!("{why:?}"))
 }
 
@@ -227,6 +227,8 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
 #[cfg(test)]
 mod tests {
   use super::*;
+  use compio::runtime::Runtime;
+  use std::env;
 
   fn texts() -> String {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
@@ -238,8 +240,8 @@ mod tests {
 
   #[test]
   fn a_heap_goes_on_from_its_image_and_a_loop_is_cut_with_its_name() {
-    compio::runtime::Runtime::new().unwrap().block_on(async {
-      let home = Path::new(&std::env::var("HOME").unwrap()).join(".cache/furb-v2");
+    Runtime::new().unwrap().block_on(async {
+      let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
       let mut guest = Guest::new(&home.join("guest"), &home).unwrap();
       let born = guest.boot(&texts()).await.unwrap();
       guest.fuel = 1_000_000_000;

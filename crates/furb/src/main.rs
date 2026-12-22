@@ -1,4 +1,5 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
+mod act;
 mod door;
 mod fault;
 mod files;

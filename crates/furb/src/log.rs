@@ -1,7 +1,7 @@
 //! log: the one truth of a session, in one SQLite file. An event and the acts that it caused stand in it together, or neither does.
 //! The pages of a heap, the open acts and what each prompt waits for stand beside it: all of them can be made again from the log.
 use crate::fault::{Fault, Result};
-use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
+use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::{fmt, path::Path};
@@ -40,6 +40,14 @@ pub(crate) struct Event {
   pub(crate) settles: Vec<(String, String)>,
 }
 
+/// An event at the row and the time that it takes in the log of its mind.
+#[derive(Clone, Debug)]
+pub(crate) struct Step {
+  pub(crate) event: Event,
+  pub(crate) row: i64,
+  pub(crate) at: f64,
+}
+
 /// An act that stands in the log and that the world must still end.
 #[derive(Clone, Debug)]
 pub(crate) struct Open {
@@ -73,7 +81,13 @@ pub(crate) struct Past {
 pub(crate) struct Mind {
   pub(crate) name: String,
   pub(crate) base: String,
-  pub(crate) saved: i64,
+  pub(crate) saved: Saved,
+}
+
+/// How far the saved pages of a mind go: the last row in them, and the size of the memory.
+#[derive(Debug)]
+pub(crate) struct Saved {
+  pub(crate) row: i64,
   pub(crate) size: i64,
 }
 
@@ -135,7 +149,7 @@ impl Log {
 
   pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
     let mut ask = self.db.prepare_cached("select name, base, saved, size from mind order by name")?;
-    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: r.get(2)?, size: r.get(3)? }))?;
+    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
@@ -149,7 +163,7 @@ impl Log {
   }
 
   pub(crate) fn mind(&self, name: &str) -> Result<Mind> {
-    Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: r.get(2)?, size: r.get(3)? }))?)
+    Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?)
   }
 
   /// A mind that begins as another one was last saved. Its rows go on from there, so no two acts in its heap share a name.
@@ -205,7 +219,8 @@ impl Log {
   }
 
   /// Keep an event with the acts that it caused, and give the acts that the world must end now.
-  pub(crate) fn took(&mut self, event: &Event, row: i64, at: f64, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+  pub(crate) fn took(&mut self, step: &Step, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+    let (event, row, at) = (&step.event, step.row, step.at);
     let to = self.db.transaction()?;
     let mind = event.mind.as_str();
     put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
@@ -226,7 +241,8 @@ impl Log {
   }
 
   /// Keep an event whose step was cut. It changed nothing, and a replay passes over it.
-  pub(crate) fn cut(&mut self, event: &Event, row: i64, at: f64, why: &str) -> Result<()> {
+  pub(crate) fn cut(&mut self, step: &Step, why: &str) -> Result<()> {
+    let (event, row, at) = (&step.event, step.row, step.at);
     let to = self.db.transaction()?;
     put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why) })?;
     to.commit()?;
@@ -281,14 +297,44 @@ impl Log {
     Ok(past)
   }
 
-  pub(crate) fn facts(&self, after: i64, most: usize) -> Result<Vec<Fact>> {
-    let mut ask = self.db.prepare_cached("select n, mind, row, cause, at, cut, said from fact where n > ? order by n limit ?")?;
-    let got = ask.query_map(params![after, i64::try_from(most).unwrap_or(i64::MAX)], fact)?;
+  fn list(&self, which: &str, words: impl Params) -> Result<Vec<Fact>> {
+    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said from fact {which}"))?;
+    let got = ask.query_map(words, fact)?;
     got.map(|one| {
       let (mut fact, said) = one?;
       fact.said = RawValue::from_string(said)?;
       Ok(fact)
     }).collect()
+  }
+
+  /// The rows after one, in order.
+  pub(crate) fn facts(&self, after: i64, most: i64) -> Result<Vec<Fact>> {
+    self.list("where n > ? order by n limit ?", params![after, most])
+  }
+
+  /// The last rows before one, in order.
+  pub(crate) fn older(&self, before: i64, most: i64) -> Result<Vec<Fact>> {
+    self.list("where n in (select n from log where n < ? order by n desc limit ?) order by n", params![before, most])
+  }
+
+  /// The row of each act that is still open.
+  pub(crate) fn open_facts(&self) -> Result<Vec<Fact>> {
+    self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
+  }
+
+  /// The number of the last row of all.
+  pub(crate) fn head(&self) -> Result<i64> {
+    Ok(self.db.prepare_cached("select coalesce(max(n), 0) from log")?.query_row([], |r| r.get(0))?)
+  }
+
+  /// The number and the row of an event, by its key.
+  pub(crate) fn place(&self, mind: &str, key: &str) -> Result<Option<(i64, i64)>> {
+    Ok(self.db.prepare_cached("select n, row from log where mind = ? and key = ?")?.query_row(params![mind, key], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  }
+
+  /// Whether the event of a key says just this.
+  pub(crate) fn says(&self, mind: &str, key: &str, said: &str) -> Result<bool> {
+    Ok(self.db.prepare_cached("select 1 from log join fact on fact.n = log.n where log.mind = ? and log.key = ? and fact.said = ?")?.exists(params![mind, key, said])?)
   }
 
   pub(crate) fn waits(&self) -> Result<Vec<(String, String)>> {
@@ -305,7 +351,7 @@ impl Log {
   }
 
   /// Keep the pages that changed, as the memory stood after this row.
-  pub(crate) fn save<'a>(&mut self, mind: &str, row: i64, size: usize, pages: impl Iterator<Item = (usize, &'a [u8])>) -> Result<()> {
+  pub(crate) fn save<'a>(&mut self, mind: &str, saved: &Saved, pages: impl Iterator<Item = (usize, &'a [u8])>) -> Result<()> {
     let to = self.db.transaction()?;
     {
       let mut put = to.prepare_cached("insert into page values(?1, ?2, ?3) on conflict(mind, k) do update set data = ?3")?;
@@ -313,7 +359,7 @@ impl Log {
         put.execute(params![mind, i64::try_from(k).unwrap_or(i64::MAX), data])?;
       }
     }
-    to.execute("update mind set saved = ?, size = ? where name = ?", params![row, i64::try_from(size).unwrap_or(i64::MAX), mind])?;
+    to.execute("update mind set saved = ?, size = ? where name = ?", params![saved.row, saved.size, mind])?;
     to.commit()?;
     Ok(())
   }

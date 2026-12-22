@@ -1,0 +1,6 @@
+about = "A script in place of a model, for checks."
+default = false
+
+[provider]
+models = ["scripted"]
+program = "script.py"

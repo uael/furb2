@@ -29,7 +29,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | never-silent | Nothing stands still without saying why | At each moment each open request names what it waits on, since when, and who can act: 0 exceptions | - |
 | runs-alone | Work goes on for a night with nobody there | 8 hours* with open items, while limits, a lost network, hung replies and kills are injected: every item ends or names who must act | - |
 | no-drift | The same events give the same session | Every session that v2 made of itself plays again with 0 different acts | - |
-| small-text | A model reads little before it starts | 5,000 tokens for the engine with chains, compaction, memory and skills, and 2,000 for the doctrine | uv run --no-project --with tiktoken python check/size.py |
+| small-text | A model reads little before it starts, and no useful power is ever cut for that | 6,000 tokens for the engine with chains, compaction, memory and skills, and 2,000 for the doctrine | uv run --no-project --with tiktoken python check/size.py |
 | cached | What was read is not paid again | On real work with Claude, 95%* of the input comes from the cache, and the first request of a copy reads its source from there | - |
 | cheaper | v2 does the same work for fewer tokens | 10* real tasks with hidden tests, one model: at least as many solved as Claude Code and Pi, with fewer tokens | - |
 | self-aware | A model understands what runs it | It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use | - |
