@@ -120,6 +120,12 @@ impl Shipped {
     Ok(Texts { kernel: text(&self.root.join("guest/kernel.py"))?, engine: text(&self.root.join("text/engine.py"))?, kits })
   }
 
+  /// The parts that each kit brings to a window.
+  pub(crate) fn windows(&self, folder: &Path) -> Result<Vec<(String, String)>> {
+    let kits = self.kits(folder)?.into_iter().map(|kit| (kit.folder.join("window.py"), kit)).filter(|(path, kit)| kit.manifest.default && path.exists());
+    kits.map(|(path, kit)| Ok((kit.name, text(&path)?))).collect()
+  }
+
   /// What each model reads before its turns: how to work here, and the code that runs under it.
   pub(crate) fn system(&self, texts: &Texts) -> Result<String> {
     let mut said = text(&self.root.join("text/doctrine.md"))?;

@@ -8,6 +8,7 @@ mod log;
 mod session;
 mod shipped;
 mod talk;
+mod window;
 
 use crate::{fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
@@ -34,6 +35,11 @@ impl Here {
     Ok(Self { shipped: Shipped { root, home: place }, home, folder, session })
   }
 
+  fn guest(&self) -> Result<Guest> {
+    let folder = env::var_os("FURB_GUEST").map_or_else(|| self.home.join(".cache/furb-v2/guest"), PathBuf::from);
+    Guest::new(&folder, &self.home.join(".cache/furb-v2"))
+  }
+
   pub(crate) fn door(&self) -> PathBuf {
     self.session.join("door")
   }
@@ -47,8 +53,7 @@ fn serve(here: &Here, model: &str) -> Result<()> {
   }
   let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
   runtime.block_on(async {
-    let guest = env::var_os("FURB_GUEST").map_or_else(|| here.home.join(".cache/furb-v2/guest"), PathBuf::from);
-    let guest = Rc::new(Guest::new(&guest, &here.home.join(".cache/furb-v2"))?);
+    let guest = Rc::new(here.guest()?);
     let places = Places { folder: here.folder.clone(), home: here.home.clone(), furb: here.shipped.root.clone() };
     let session = Session::new(here.session.clone(), places, here.shipped.clone(), guest)?;
     let door = here.door();
@@ -64,6 +69,7 @@ fn act() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
   match words.as_slice() {
+    [] => window::open(&Here::new(Path::new("."))?),
     ["keep", folder] => {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
@@ -72,7 +78,7 @@ fn act() -> Result<()> {
     ["ask", text @ ..] => talk::ask(&Here::new(Path::new("."))?, &text.join(" ")),
     ["say", text @ ..] => talk::say(&Here::new(Path::new("."))?, &text.join(" ")),
     ["watch"] => talk::watch(&Here::new(Path::new("."))?),
-    _ => Err(Fault::Refused("furb ask <text> | furb say <text> | furb watch | furb serve <folder> <model>".to_owned())),
+    _ => Err(Fault::Refused("furb | furb ask <text> | furb say <text> | furb watch | furb serve <folder> <model>".to_owned())),
   }
 }
 

@@ -7,6 +7,16 @@ use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{n
 const MODEL: &str = "haiku";
 const TRIES: u32 = 600;
 
+/// Start the daemon of a session. It leads a group of its own, so it outlives this process.
+#[expect(clippy::disallowed_methods, reason = "nothing here waits for the daemon")]
+pub(crate) fn start(here: &Here) -> Result<process::Child> {
+  let path = here.session.join("daemon.log");
+  let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
+  let model = env::var("FURB_MODEL").unwrap_or_else(|_| MODEL.to_owned());
+  let program = env::current_exe().map_err(Fault::at(&path))?;
+  process::Command::new(&program).arg("serve").arg(&here.folder).arg(model).process_group(0).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(log).spawn().map_err(Fault::at(&program))
+}
+
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
 fn join(here: &Here) -> Result<UnixStream> {
   let mut started = false;
@@ -15,11 +25,7 @@ fn join(here: &Here) -> Result<UnixStream> {
       return Ok(stream);
     }
     if !started {
-      let path = here.session.join("daemon.log");
-      let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
-      let model = env::var("FURB_MODEL").unwrap_or_else(|_| MODEL.to_owned());
-      let program = env::current_exe().map_err(Fault::at(&path))?;
-      process::Command::new(&program).arg("serve").arg(&here.folder).arg(model).process_group(0).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(log).spawn().map_err(Fault::at(&program))?;
+      start(here)?;
       started = true;
     }
     thread::sleep(Duration::from_millis(50));
