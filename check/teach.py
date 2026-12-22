@@ -22,7 +22,8 @@ reached, in text/, guest/ and kits/? Close with one line for each, as file:line,
     "for name in end close hear; do echo \"$ANSWER\" | grep -qw $name || exit 1; done"),
   "add": (f"""Give the class Text of text/engine.py a method swap(a, b) that gives a new Text with the lines a and b in each other's place. It refuses a
 number that is no line, as edit does. Add its cases to check/shows.py, with a planted fault that they see. Close with what `{UV} check/shows.py` printed.""",
-    f"grep -q 'swap' check/shows.py && {UV} check/shows.py && cd check && {UV} -c \"{SWAP}\""),
+    f"""{UV} check/shows.py && echo "$ANSWER" | grep -q 'cases hold' && (cd check && {UV} -c "{SWAP}") && sed -i.bak 's/def swap(/def unswapped(/' text/engine.py &&
+{{ ! {UV} check/shows.py; seen=$?; mv text/engine.py.bak text/engine.py; exit $seen; }}"""),
 }
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
