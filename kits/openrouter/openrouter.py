@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Turns an ask of a mind into a reply of a model of OpenRouter: it reads ask.json and writes JSON lines, text, waits, and done at the end.
-
 A model is named openrouter/<maker>/<model>, and an effort can follow. The maker can be left out when one model alone has that name. The same
-turns always give the same bytes, so the host of the model reads them from its cache."""
+turns always give the same bytes, so the host of the model reads them from its cache.
+
+A model that was trained to call tools writes a call even when it was given none, and its host then throws the whole reply away: DeepSeek V4.1
+Flash gave a program in 4 of 32 replies as plain text, and in 32 of 32 as the argument of one tool. So each reply is asked as that call."""
 import hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
 CURED = (408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529)  # what a later try can cure
 HINTS = {401: 'OpenRouter refuses the key: ', 402: 'OpenRouter has no credit left, add some at https://openrouter.ai/credits: '}
 ENDS = {None: 'the reply was cut', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
+TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
+  'type': 'object', 'properties': {'program': {'type': 'string', 'description': 'The whole program'}}, 'required': ['program']}}}
+# The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
+WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
 
 def say(**line):
@@ -38,19 +44,37 @@ def secret(place):
   return found.strip()
 
 
-def messages(ask):
-  """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model."""
+def messages(ask, calls):
+  """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
   made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['turns'][-1]) == 'assistant'
   for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * more, whose):
-    texts = [(text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, text) for name, text in turns]
-    made.append({'role': role, 'content': '\n\n'.join(texts)})
+    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, text) for name, text in turns)
+    if calls and role == 'assistant':
+      call = {'id': 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
+      made.append({'role': role, 'content': None, 'tool_calls': [call]})
+    elif calls and made and made[-1]['role'] == 'assistant':
+      made.append({'role': 'tool', 'tool_call_id': made[-1]['tool_calls'][0]['id'], 'content': text})
+    else:
+      made.append({'role': role, 'content': text})
   return made
 
 
 class Reply:
-  """The text of the reply as it comes, with no fence around it."""
-  kept, sent, fenced = '', False, False
+  """The program as it comes, with no fence around it."""
+  kept, sent, fenced, index, raw, opened = '', False, False, 0, '', False
+
+  def call(self, index, piece):
+    """Take a piece of the argument of a call. A second call goes on in the same program."""
+    if index != self.index:
+      self.index, self.raw, self.opened = index, '', False
+      self.add('\n')
+    self.raw += piece
+    if not self.opened:
+      self.raw, self.opened = re.subn(r'\A\s*\{\s*"program"\s*:\s*"', '', self.raw)
+    part = WHOLE.match(self.raw).group() if self.opened else ''
+    self.raw = self.raw[len(part):]
+    self.add(json.loads('"%s"' % part, strict=False))
 
   def add(self, text, last=False):
     self.kept += text
@@ -65,9 +89,9 @@ class Reply:
     piece and say(text=piece)
 
 
-def listen(request, quiet, stall):
+def listen(request, calls, quiet, stall):
   """Say one reply as it comes, and give what it used. A comment of OpenRouter only says that the host has not begun."""
-  box, reply, used, why, heard, told = queue.Queue(), Reply(), {}, None, time.time(), None
+  box, reply, used, why, heard, told, beside = queue.Queue(), Reply(), {}, None, time.time(), None, ''
 
   def pump():
     try:
@@ -96,12 +120,17 @@ def listen(request, quiet, stall):
     used = event.get('usage') or used
     for choice in event.get('choices') or []:
       delta, why = choice.get('delta') or {}, choice.get('finish_reason') or why
-      reply.add(delta.get('content') or '')
+      for call in delta.get('tool_calls') or []:
+        reply.call(call.get('index') or 0, call['function'].get('arguments') or '')
+      if calls:
+        beside += delta.get('content') or ''  # what stands beside a call is no program, and it is one when no call comes
+      else:
+        reply.add(delta.get('content') or '')
       if delta.get('reasoning') and told != 'thinks':
         told = 'thinks'
         say(waits='The model thinks', until=None)
-  reply.add('', last=True)
-  if why != 'stop':
+  reply.add('' if reply.sent else beside, last=True)
+  if why not in ('stop', 'tool_calls'):
     raise Fault(ENDS.get(why, 'the reply stopped: %s' % why), why in (None, 'error') and not reply.sent)
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
@@ -119,12 +148,19 @@ def attempt(ask, settings):
     if len(found) != 1:
       raise Fault('%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
     name = found[0]
-  body = {'model': name, 'messages': messages(ask), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
-    'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False},
-    'cache_control': name.startswith('anthropic/') and {'type': 'ephemeral'},
-    'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
-  body = json.dumps({key: value for key, value in body.items() if value}).encode()
-  return listen(urllib.request.Request(url + '/chat/completions', body, heads), settings['quiet'], settings['stall'])
+  claude = name.startswith('anthropic/')  # it writes a program as text, and refuses a forced call while it thinks
+  for calls in (True, False)[claude:]:
+    body = {'model': name, 'messages': messages(ask, calls), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
+      'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}},
+      'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
+      'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
+    body = json.dumps({key: value for key, value in body.items() if value}).encode()
+    try:
+      return listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+    except urllib.error.HTTPError as no:
+      said = no.read().decode(errors='replace')
+      if not (calls and no.code in (400, 404, 422) and 'tool' in said):
+        raise refusal(no.code, said, no.headers)  # else the model takes no tool, and it is asked for text
 
 
 def main():
