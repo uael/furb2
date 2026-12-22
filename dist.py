@@ -35,7 +35,10 @@ def main():
   under = TARGET.replace("-", "_")
   env = {f"CC_{under}": tool("zig-cc", CC), f"AR_{under}": tool("zig-ar", '#!/bin/sh\nexec zig ar "$@"\n'),
     f"CARGO_TARGET_{under.upper()}_LINKER": "rust-lld", "CARGO_PROFILE_RELEASE_STRIP": "true"}
-  with alone(): ran("nice", "-n", "19", *CARGO, "build", "-j", "4", "--release", "-p", "furb", "--target", TARGET, **env)
+  build = ["nice", "-n", "19", *CARGO, "build", "-j", "4", "-p", "furb"]
+  with alone():
+    ran(*build, "--release", "--target", TARGET, **env)
+    ran(*build)  # the one for this machine, which compiles the guest for the target
 
   new = out.with_name(out.name + ".new")
   if new.exists(): shutil.rmtree(new)
@@ -44,8 +47,9 @@ def main():
   for name, source in files.items():
     (new / name).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, new / name)
+  ran(str(ROOT / "target/debug/furb"), "compile", str(new / "guest"), TARGET)
   if out.exists(): shutil.rmtree(out)
   new.rename(out)
-  print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / 1e6:.1f} MB in {len(files)} files")
+  print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / 1e6:.1f} MB in {len(files) + 1} files")
 
 if __name__ == "__main__": main()

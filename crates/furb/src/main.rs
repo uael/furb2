@@ -96,6 +96,7 @@ fn act() -> Result<()> {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
     }
+    ["compile", folder, target] => guest::compile(Path::new(folder), target),
     ["serve", folder, model] => serve(&Here::new(Path::new(folder), None)?, model),
     ["serve", folder, model, once] => serve(&Here::new(Path::new(folder), Some(once))?, model),
     ["run", "--model", model, text @ ..] if !text.is_empty() => talk::run(Some(model), &text.join(" ")),

@@ -1,6 +1,6 @@
 //! guest: stock Python in a closed box. The memory of a heap is its whole state, a step is one event in and its acts out, and
 //! nothing else enters or leaves: the time comes with the event, chance comes from its row, and the library is pinned.
-use crate::{fault::{Fault, Result}, log::digest};
+use crate::{fault::{Fault, Result}, files::replace, log::digest};
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
 use std::{fmt, collections::HashMap, fs, path::Path, sync::Arc};
@@ -69,21 +69,48 @@ fn guest(why: impl fmt::Debug) -> Fault {
   Fault::Guest(format!("{why:?}"))
 }
 
+/// How the guest is compiled, here or for another machine.
+fn config() -> Config {
+  let mut config = Config::new();
+  config.consume_fuel(true).cranelift_nan_canonicalization(true).wasm_relaxed_simd(false);
+  config.max_wasm_stack(STACK).async_stack_size(STACK + (8 << 20));
+  config
+}
+
+/// Compile the guest of a folder for another machine, beside it, so a first start there compiles nothing.
+pub(crate) fn compile(folder: &Path, target: &str) -> Result<()> {
+  let mut config = config();
+  config.target(target).map_err(guest)?;
+  let engine = Engine::new(&config).map_err(guest)?;
+  let wasm = folder.join("guest.wasm");
+  let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
+  let made = engine.precompile_module(&bytes).map_err(guest)?;
+  let path = folder.join("guest.cwasm");
+  replace(&path, &made).map_err(Fault::at(&path))
+}
+
 impl Guest {
   /// Compile the guest, or take what an earlier start compiled.
   pub(crate) fn new(folder: &Path, cache: &Path) -> Result<Self> {
     let mut kept = CacheConfig::new();
     kept.with_directory(cache.join("compiled"));
-    let mut config = Config::new();
+    let mut config = config();
     config.cache(Some(Cache::new(kept).map_err(guest)?));
-    config.consume_fuel(true).cranelift_nan_canonicalization(true).wasm_relaxed_simd(false);
-    config.max_wasm_stack(STACK).async_stack_size(STACK + (8 << 20));
     let engine = Engine::new(&config).map_err(guest)?;
     let wasm = folder.join("guest.wasm");
     let bytes = fs::read(&wasm).map_err(Fault::at(&wasm))?;
     let mut name = digest(&bytes);
     name.truncate(12);
-    let module = Module::new(&engine, &bytes).map_err(guest)?;
+    let compiled = folder.join("guest.cwasm");
+    let module = if compiled.is_file() {
+      // SAFETY: `compile` wrote this file, which wasmtime refuses when another version, target or setting made it. `dist.py` puts it
+      // beside the program, so who can change it can change the program itself, and no part of furb writes it while a daemon runs.
+      #[expect(unsafe_code, reason = "a compiled module loads by no safe call, and a fresh machine takes seconds to compile the guest")]
+      unsafe { Module::deserialize_file(&engine, &compiled) }
+    } else {
+      Module::new(&engine, &bytes)
+    };
+    let module = module.map_err(guest)?;
     let path = folder.join("library.json");
     let library = Arc::new(serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?)?);
     let pre = linker(&engine).map_err(guest)?.instantiate_pre(&module).map_err(guest)?;
