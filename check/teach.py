@@ -1,0 +1,67 @@
+"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model.
+
+Each case gives one task to `furb run` on a copy of this repository at HEAD. The proof of a case runs before the work, where it must fail,
+and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
+which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
+the doctrine. The folder of each case stays until its next run, with the log of its session under h/sessions."""
+import ast, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
+sys.dont_write_bytecode = True
+import kills
+
+ROOT, LIMIT, UV = pathlib.Path(__file__).resolve().parents[1], 420, "uv run -q --no-project -p 3.15 python -B"
+FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+SWAP = "from orders import TEXTS, Walk; T = Walk(TEXTS, []).furb.Text; assert T('a', 'x\\ny\\nz\\n').swap(1, 3) == 'z\\ny\\nx\\n'"
+TASKS = {
+  "rename": (f"""Rename the function say of text/engine.py to note, everywhere in this repository where that function is meant. The event "say" keeps its
+name, and so does each other function that is called say. It is right when `{UV} check/shows.py` and `{UV} check/replies.py` pass and
+`{UV} check/orders.py 1 5` prints no "its place is gone". Close with the files that you changed and what the checks printed.""",
+    f"""grep -q '^def note(' text/engine.py && ! grep -nE '(^|[^.a-z_])say\\(' text/engine.py kits/*/mind.py && grep -q 'furb.note(' guest/kernel.py && ! grep -q 'furb.say(' guest/kernel.py &&
+grep -q '^def say(' kits/claude/claude.py && {UV} check/shows.py && {UV} check/replies.py && ! {UV} check/orders.py 1 5 | grep 'its place is gone'"""),
+  "find": ("""Which functions of text/engine.py can take a prompt out of `prompts`, themselves or by a function that they call, and from where can each be
+reached, in text/, guest/ and kits/? Close with one line for each, as file:line, name, and what reaches it.""",
+    "for name in end close hear; do echo \"$ANSWER\" | grep -qw $name || exit 1; done"),
+  "add": (f"""Give the class Text of text/engine.py a method swap(a, b) that gives a new Text with the lines a and b in each other's place. It refuses a
+number that is no line, as edit does. Add its cases to check/shows.py, with a planted fault that they see. Close with what `{UV} check/shows.py` printed.""",
+    f"grep -q 'swap' check/shows.py && {UV} check/shows.py && cd check && {UV} -c \"{SWAP}\""),
+}
+POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
+  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
+
+def told(place):
+  """The programs of a session as they came, how many raised, and what it asked a person."""
+  codes, raised, asks = [], 0, []
+  for log in place.glob("h/sessions/*/log"):  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
+    for kind, said in sqlite3.connect(log).execute("select kind, said from fact order by n"):
+      words = json.loads(said)
+      if kind == "done" and str(words[1]).startswith("reply") and words[2]: codes.append(words[2][0])
+      if kind == "reply": raised += sum("Traceback (most" in text for _, text in words[4])
+      if kind == "prompt" and words[2] == "@people": asks.append(words[4])
+  return codes, raised, asks
+
+def python(code):
+  try: return bool(compile(code, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT))
+  except (SyntaxError, ValueError): return False
+
+def one(model, name):
+  (task, proof), place = TASKS[name], kills.TMP / "furb-teach" / name
+  shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir()
+  subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0" && cd "$0" && git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base', place / "w"], cwd=ROOT, check=True)
+  holds = lambda answer: subprocess.run(["sh", "-c", proof], cwd=place / "w", env={**os.environ, "ANSWER": answer}, capture_output=True).returncode == 0
+  if holds(""): return False, f"== {name}: its proof holds before the work, so it proves nothing"
+  began = time.monotonic()
+  try:
+    got = subprocess.run([FURB, "run", "--model", model, task], cwd=place / "w", env={**os.environ, "FURB_HOME": str(place / "h")}, capture_output=True, text=True, timeout=LIMIT)
+    answer, why = got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
+  except subprocess.TimeoutExpired: answer, why = "", [f"no answer after {LIMIT} s"]
+  took, right, (codes, raised, asks) = time.monotonic() - began, holds(answer), told(place)
+  used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
+  return right and not why, "\n".join([
+    f"== {name} on {model}: {'holds' if right else 'DOES NOT HOLD'} after {took:.0f} s, {len(codes)} replies, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came",
+    "  used " + ", ".join(f"{power} {n}" for power, n in used.items() if n) + "; not used " + ", ".join(power for power, n in used.items() if not n),
+    *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[:1200]}", f"  {place}"])
+
+if __name__ == "__main__":
+  model, names = (sys.argv[1:] or ["haiku"])[0], sys.argv[2:] or [*TASKS]
+  with concurrent.futures.ThreadPoolExecutor() as pool: done = [*pool.map(lambda name: one(model, name), names)]
+  print("\n".join(text for _, text in done))
+  sys.exit(not all(right for right, _ in done))

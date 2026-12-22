@@ -331,7 +331,8 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
-  real task proves that.
+  real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
+  `check/all.py` leaves it out.
 
 ## The ladder of proof
 
@@ -392,6 +393,8 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
+- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. `check/replies.py` holds it.
+- **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
 - **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.
