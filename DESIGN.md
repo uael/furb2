@@ -22,6 +22,9 @@ The price: on one mixed computation, the guest took 82 ms and native Python 36 m
 A heap loads only in the guest that made it, so a session names its guest by digest and keeps it. It moves to another guest by a
 replay from its first event, when each act comes out equal.
 
+The project before furb, sabre, also ran stock CPython in WebAssembly with fuel, and left it for Monty. Its interpreter was kept shut by
+patches from inside, where here the host gives each import of the guest. Read that machine before the host of v2 is written.
+
 ### 2. The one truth
 
 One SQLite file for each session. Its log holds each event that a chain heard, and each act that this event caused. The pages of a
