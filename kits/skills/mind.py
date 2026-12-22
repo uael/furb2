@@ -3,22 +3,21 @@ SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/s
 
 def front(text, key):
   """The value of a key in the frontmatter of a skill."""
-  found = re.search(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M)
-  return found[1].strip() if found else ""
+  return (re.findall(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M) or [""])[0].strip()
 
 @on("born", "forget")
 async def listed(*_):
   """Say what each skill is for. The first place that holds a name wins."""
   if holds("skills"): return
-  found, skills, about = await files([f"{place}/*/SKILL.md" for place in SKILLS], most=1500, first=True), {}, []
-  for path, text in found:
+  skills, about = {}, []
+  for path, text in await files([f"{place}/*/SKILL.md" for place in SKILLS], most=1500, first=True):
     name = path.split("/")[-2]
     if skills.setdefault(name, path) == path: about.append(f"{name}{' (runs code)' * bool(front(text, 'furb'))}: {front(text, 'description')}")
   me.skills = skills
   if about and not holds("skills"): say("skills", "\n".join(about))
 
 async def skill(name):
-  """Read a skill, by its name in the list. Its code, when it has some, runs under you from now on, and you read what each verb does."""
+  """Read a skill, by its name in the list. Its code, if any, runs under you from now on, and you read what each verb does."""
   path = getattr(me, "skills", {}).get(name)
   if not path: raise Refused(f"no skill {name}")
   [[_, text]] = await files([path], first=True)

@@ -1,16 +1,78 @@
 """furb: you, with a living Python. This is the code that runs under you."""
-import ast, asyncio, contextvars, inspect, linecache, random, re, traceback, types, typing
+import ast, asyncio, contextvars, difflib, inspect, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 turns, news, asked = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
 acts, prompts, hooks, kits, running = {}, {}, defaultdict(list), {}, {}
-mine = contextvars.ContextVar("mine", default=None)
+mine, word = contextvars.ContextVar("mine", default=None), contextvars.ContextVar("word", default="")
+loop = asyncio.get_running_loop
 
 class Refused(Exception):
   """What you asked cannot be, and why."""
 
-class Out(str):
+class Text(str):
+  """A file as you hold it: a str with its path. Each change gives a new Text, and write() puts it in place."""
+  def __new__(cls, path, text="", before=None):
+    self = super().__new__(cls, text)
+    self.path, self.before = path, before
+    return self
+  @property
+  def lines(self): return self.removesuffix("\n").split("\n") if self else []
+  def replace(self, old, new, count=1):
+    """old must stand there exactly count times. count=0 takes each."""
+    seen = self.count(old)
+    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}")
+    return Text(self.path, super().replace(old, new), self)
+  def edit(self, lo, hi, text):
+    """Put text in the place of the lines lo to hi."""
+    rows = self.lines
+    if not 1 <= lo <= hi + 1 <= len(rows) + 1: raise Refused(f"{self.path} has {len(rows)} lines, and not {lo} to {hi}")
+    rows[lo - 1:hi] = Text("", text).lines
+    return Text(self.path, "\n".join([*rows, ""]), self)
+  def insert(self, line, text): return self.edit(line, line - 1, text)
+  def delete(self, lo, hi): return self.edit(lo, hi, "")
+  def append(self, text): return self.insert(len(self.lines) + 1, text)
+  def undo(self): return self if self.before is None else self.before
+  def show(self, how):
+    """Print the lines whose numbers how gives. @12 says that the next line is line 12."""
+    rows = self.lines
+    picked = {0, *how(rows)}
+    out = [f"@{n}\n" * (n - 1 not in picked) + row for n, row in enumerate(rows, 1) if n in picked]
+    print(f"{self.path}, {len(out)} of {len(rows)} lines\n" + cut("\n".join(out)))
+
+def span(lo=1, hi=-1):
+  """Show the lines lo to hi. A number below 0 counts from the end."""
+  return lambda rows: range(1, len(rows) + 1)[lo - (lo > 0):hi if hi > 0 else hi + 1 or None]
+
+def grep(pattern, around=0):
+  """Show the lines that a regular expression finds, with so many around each."""
+  return lambda rows: {m for n, row in enumerate(rows, 1) if re.search(pattern, row) for m in range(n - around, n + around + 1)}
+
+def differs(old):
+  """Show the lines that an older Text does not have."""
+  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
+
+def defined(*names):
+  """Show each named definition whole, in any language that indents. With no name: the first line of each."""
+  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
+  begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
+    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names))
+  def pick(rows):
+    found = set()
+    for n, row in enumerate(rows):
+      if not begins.match(row.lstrip()): continue
+      first = last = n
+      while names and first and depth(rows[first - 1]) == depth(row) and re.match(r"\s*(@|#\[|///)", rows[first - 1]): first -= 1
+      for m in range(n + 1, len(rows) if names else 0):
+        if not rows[m].strip(): continue
+        if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
+        last = m
+      found |= {*range(first + 1, last + 2)}
+    return found
+  return pick
+
+class Out(Text):
   """What a command wrote, with its exit code."""
   code = 0
 
@@ -25,7 +87,7 @@ class Act(asyncio.Future):
     return super().cancel(msg)
 
 class Prompt:
-  """What you were asked. Its state alone says who acts next, so none can rest with nobody to wake it. The room never closes, and asks only on news."""
+  """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   def __init__(self, id, shape, craft=()):
     self.id, self.shape, self.craft, self.ended = id, shape, [*craft], []
     self.news, self.called, self.loud, self.idle = id != "room", False, False, 0
@@ -41,39 +103,41 @@ def heir(p):
   """Who hears for a prompt: itself, or the room once it has its answer."""
   return p and (prompts.get(p.id) or prompts["room"])
 
-def act(kind, *words, made=None, first=False):
-  """Start something outside. Each verb is one of these, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
+def act(kind, *words, made=None, show=None, first=False):
+  """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
   a, p = Act(), heir(mine.get())
-  a.id, a.kind, a.by, a.made, a.first, a.since = send(kind, *words), kind, p, made, first, asyncio.get_running_loop().time()
+  a.id, a.by, a.made, a.show, a.space, a.first, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), first, loop().time()
   if p: p.idle = 0
   acts[a.id] = a
   for f in hooks["act"]: start(f, kind, *words)
   return a
 
-def bash(command, stdin="", timeout=600, ok=(0,)):
+def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output."""
   def made(got):
-    out = Out(got[1])
+    out = Out(f"$ {command[:80]}", got[1])
     out.code = got[0]
     if out.code not in ok: raise Refused(f"exit {out.code}: {command[:200]}\n{cut(out, 8000)}")
     return out
-  return act("bash", command, stdin, timeout, me.cwd, made=made)
+  return act("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
-def read(path): return act("read", path, me.cwd)
-def write(path, text):
-  """Write a file whole. It refuses a file that changed since you last saw it."""
-  return act("write", path, text, me.cwd)
-def edit(path, *pairs):
-  """Change a file by (old, new) pairs in turn. Each old must stand there exactly once, or nothing changes."""
-  return act("edit", path, pairs, me.cwd)
+def read(path, show=None):
+  """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
+  return act("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
+def write(path, text=None):
+  """write(text) puts a Text that you changed in place, and you read what changed. write(path, text) makes a file. A file that changed since you saw it is refused."""
+  if text is None: path, text = path.path, path
+  old = text
+  while getattr(old, "before", None) is not None: old = old.before
+  return act("write", path, text, me.cwd, made=lambda _: Text(path, text), show=None if old is text else differs(old))
 
 def files(paths, known=None, most=0, first=False):
-  """The files that stand at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, and such a file is left out. most cuts each text."""
+  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, which is left out. most cuts each text."""
   return act("files", paths, known or {}, most, me.cwd, first=first)
 
 def prompt(shape, message, to="", craft=()):
   """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
-  craft holds its first replies, written by you: they run as its own before any model is asked, so it starts with the work under way and sees how to go on."""
+  craft holds its first replies, written by you, so it starts with the work under way."""
   return act("prompt", to or me.name, re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
 def close(value=None, id=""):
@@ -93,7 +157,7 @@ def end(p):
   if p.called: room.called, room.news, room.idle = True, True, 0
 
 def stop(name):
-  """End one program, by the name of its reply, or one act, such as when a message changes your task. All else goes on."""
+  """End one program or one act, by its name. All else goes on."""
   if name not in acts | running: raise Refused(f"nothing named {name} runs")
   (acts | running)[name].cancel()
 
@@ -103,8 +167,8 @@ def tell(text, to="", about=""):
   send("tell", to, about, text)
 
 def forget(keep, text):
-  """The only way in which your past changes: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself. Your names, programs and acts are no past: all of them go on."""
-  turns[:] = [["past", text]] + [t for t in turns if t[0] in keep or t[0] in prompts or t[0][0] == "@"]
+  """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
+  turns[:] = [["past", text]] + [t for t in turns if {t[0], t[0].removeprefix('from ')} & {*keep} or t[0] in prompts or t[0][0] == "@"]
   me.used = 0
   send("forget", keep, text)
   for f in hooks["forget"]: start(f)
@@ -124,28 +188,28 @@ def holds(name):
 def print(*x, sep=" ", end=""):
   p = mine.get()
   if p: p.idle, p.loud = 0, True
-  say(p.id if p else me.name, sep.join(map(str, x)) + end)
+  say(f"from {word.get() or me.name}", sep.join(map(str, x)) + end)
 
 def on(*kinds):
-  """Run a function after each event of these kinds, or at each "act". A kit is a program such as yours that does this, and stays."""
+  """Run a function after each event of these kinds, or at each "act", as a kit does."""
   def put(f):
     for k in kinds: hooks[k].append(f)
     return f
   return put
 
 def start(f, *x):
-  """Run a hook. What it makes belongs to no prompt, and its fault is told and stops nothing."""
+  """Run a hook: its acts belong to no prompt, and its fault stops nothing."""
   async def safe():
     try:
       got = f(*x)
       if asyncio.iscoroutine(got): await got
     except Exception as e: say(f.__name__, "".join(traceback.format_exception(e, limit=-3)))
   back = mine.set(None)
-  asyncio.get_running_loop().create_task(safe())
+  loop().create_task(safe())
   mine.reset(back)
 
 def hear(kind, *words):
-  """The one way in. All that you are came through here, so the same events always make the same you."""
+  """The one way in: the same events always make the same you."""
   match [kind, *words]:
     case ["born", name, model]:
       me.name, me.model = name, model
@@ -165,16 +229,17 @@ def hear(kind, *words):
       try: load(name, code)
       except Exception as why: say(f"kit {name}", f"this text does not run, so the one before stays: {why!r}")
     case ["stop", id] if id in prompts:
-      p = prompts[id]
-      for one in [x for x in [*running.values(), *acts.values()] if x.by is p]: one.cancel()
-      end(p)
+      for one in [x for x in (running | acts).values() if x.by is prompts[id]]: one.cancel()
+      end(prompts[id])
     case ["stop", id] if id in acts | running: stop(id)
     case ["done", id, value, error] if id in acts:
       a = acts.pop(id)
       a.heard |= bool(a._callbacks)
       try:
         if error: raise Refused(error)
-        a.set_result(a.made(value) if a.made else value)
+        if a.made: value = a.made(value)
+        if a.show: a.space.run(value.show, a.show)
+        a.set_result(value)
       except Exception as why: a.set_exception(why)
       if (a.exception() or not a.first) and a.by:
         a.by.ended.append(a)
@@ -183,40 +248,39 @@ def hear(kind, *words):
   for f in hooks[kind]: start(f, *words)
 
 def wake(p):
-  """An act that ended with nobody awaiting it is told once no word of its prompt runs, since that word may still await it."""
+  """An act that ended is told once no word of its prompt runs, since that word may still await it."""
   if p.live(running): return
   for a in p.ended:
     if not a.heard:
-      heir(p).news = True
-      say(a.id, str(a.exception() or a.result()))
+      heir(p).news, p.loud = True, False
+      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()))
   p.ended.clear()
 
 def outside():
-  """The acts that the world will end. A prompt that you asked yourself is none of them: a later reply of yours ends it."""
+  """The acts that the world ends, which a prompt to yourself is not."""
   return [a for a in acts.values() if a.id not in prompts]
 
 def waits(p):
-  """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await. Every window shows this, so no wait is without a name."""
-  works, timers = p.live(running), asyncio.get_running_loop().timers
+  """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
+  works, timers = p.live(running), loop().timers
   return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
 
 def free():
-  """Stop each program that nothing can wake, such as one that awaits an event that no other sets."""
-  if outside() or asyncio.get_running_loop().timers: return
+  """Stop each program that nothing can wake."""
+  if outside() or loop().timers: return
   for t in [t for t in running.values() if not heir(t.by).live(acts)]: t.cancel("since nothing that runs can wake it")
 
 def load(name, code):
-  """Run a kit, or its next version, in a space of its own over the names of furb, and give you the names that it binds. When it raises, the version before stays."""
+  """Run a kit, or its next version, over the names of furb, and give what it binds. When it raises, the version before stays."""
   old = {k: [*fs] for k, fs in hooks.items()}
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   space = {**globals(), "__name__": name}
-  had = dict(space)
   try: exec(compile(code, name, "exec"), space)
   except BaseException:
     hooks.clear()
     hooks.update(old)
     raise
-  new = {k: v for k, v in space.items() if k[0] != "_" and had.get(k) is not v}
+  new = {k: v for k, v in space.items() if k[0] != "_" and globals().get(k) is not v}
   names.update(new)
   kits[name] = code
   return new
@@ -229,22 +293,22 @@ def teach(name, code):
 KITS = ".furb/kits", "~/.furb/kits", "furb:kits"
 
 async def kit(name):
-  """Load a kit from its folder: code that runs under you and stays. You read what each of its verbs does."""
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does."""
   found = await files([f"{place}/{name}/mind.py" for place in KITS])
   if not found: raise Refused(f"no kit {name} in {KITS}")
   teach(name, found[0][1])
 
 def turn():
-  """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
+  """The only place that asks a model, after each event. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
   p = next((p for p in sorted(prompts.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.first for a in acts.values()): return
   prompts[p.id] = prompts.pop(p.id)
   back, idle, p.news, p.called = mine.set(p), p.idle + 1, False, False
   if idle > 3: prompt(str, f"{p.id} made three replies that did nothing. What now?", "@people")
   else:
-    now = asyncio.get_running_loop().time()
-    runs = [f"{x.id} ({now - x.since:.0f} s)" for x in [*running.values(), *acts.values()] if heir(x.by) is p]
-    turns.extend([*news, [p.id, f"is yours{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
+    now = loop().time()
+    runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | acts).values() if heir(x.by) is p]
+    turns.extend([*news, ["turn", f"{p.id} is yours{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
@@ -260,20 +324,21 @@ def answer(a, code, used):
   p, name = a.by, a.id
   me.used = used or me.used
   turns.append([name, code])
-  running[name] = task = asyncio.get_running_loop().create_task(run(p, name, code))
-  task.id, task.by, task.since = name, p, asyncio.get_running_loop().time()
+  running[name] = task = loop().create_task(run(p, name, code))
+  task.id, task.by, task.since = name, p, loop().time()
 
 async def run(p, name, code):
-  """One program of yours. A raise ends it, and all that it did stays."""
+  """One program of yours. A raise ends it alone."""
   mine.set(p)
+  word.set(name)
   linecache.cache[name] = len(code), None, code.splitlines(True), name
   try:
     got = eval(compile(code, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
     if got: await got
-  except asyncio.CancelledError as x: say(name, f"stopped {x}")
+  except asyncio.CancelledError as x: say(f"from {name}", f"stopped {x}")
   except BaseException as x:
     heir(p).news = True
-    say(name, "".join(traceback.format_exception(x, limit=-3)))
+    say(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
   if p.loud: p.news, p.loud = True, False
   wake(p)

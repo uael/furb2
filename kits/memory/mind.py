@@ -11,8 +11,9 @@ def places():
   return [*dict.fromkeys(f"{top}/{name}" for top in tops for name in ("AGENTS.md", "AGENTS.local.md"))]
 
 @on("born", "prompt", "say", "forget")
-async def look(*_):
+async def look(*words):
   """Ask for those that are new, changed or gone from your past."""
+  if words[1:2] == ("@people",): return
   whole = {name for name, text in turns + news if text[:15] != "now changed by\n"}
   for path in held.keys() - whole: del held[path]
   for path, text in await files(places(), {path: hashlib.sha256(text.encode()).hexdigest() for path, text in held.items()}, first=True):
@@ -24,6 +25,6 @@ async def look(*_):
 @on("act")
 def follow(kind, path="", *_):
   folder = str(path).rpartition("/")[0] or "."
-  if kind in ("read", "write", "edit") and folder not in been:
+  if kind in ("read", "write") and folder not in been:
     been.append(folder)
     return look()
