@@ -159,6 +159,11 @@ impl Guest {
 }
 
 impl Heap {
+  /// The same heap with another limit of a step.
+  pub(crate) fn with_fuel(self, fuel: u64) -> Self {
+    Self { fuel, ..self }
+  }
+
   pub(crate) fn memory(&self) -> &[u8] {
     self.doors.memory.data(&self.store)
   }

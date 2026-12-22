@@ -105,9 +105,9 @@ pub(crate) fn kind(said: &str) -> &str {
   said.split('"').nth(1).unwrap_or_default()
 }
 
-/// Whether an act asks something of the world. What a mind said, and what it forgot, is done once it stands in the log.
+/// Whether an act asks something of the world. What a mind forgot, and what can be called in it, is done once it stands in the log.
 fn asks(kind: &str) -> bool {
-  !matches!(kind, "forget")
+  !matches!(kind, "forget" | "commands")
 }
 
 struct Line<'a> {
@@ -335,6 +335,14 @@ impl Log {
     self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
   }
 
+  /// The model that a mind was last asked with, else that of its birth, and what the last reply that ended had read.
+  pub(crate) fn works(&self, mind: &str) -> Result<(Option<String>, i64)> {
+    let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
+    let used = "(select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
+    let mut ask = self.db.prepare_cached(&format!("select coalesce({}, {}), coalesce({used}, 0)", word("reply"), word("born")))?;
+    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  }
+
   /// The number of the last row of all.
   pub(crate) fn head(&self) -> Result<i64> {
     Ok(self.db.prepare_cached("select coalesce(max(n), 0) from log")?.query_row([], |r| r.get(0))?)
@@ -353,9 +361,28 @@ impl Log {
   }
 
   pub(crate) fn waits(&self) -> Result<Vec<(String, String)>> {
-    let mut ask = self.db.prepare_cached("select mind, said from waits order by mind")?;
+    self.pairs("select mind, said from waits order by mind")
+  }
+
+  /// What each mind can be told as a command, as it last said it.
+  pub(crate) fn commands(&self) -> Result<Vec<(String, String)>> {
+    self.pairs("select mind, json_extract(said, '$[2]') from fact where n in (select max(n) from log where kind = 'commands' and cause > 0 group by mind) order by mind")
+  }
+
+  /// Each change of a setting that a session heard, the oldest first.
+  pub(crate) fn settings(&self) -> Result<Vec<(String, String)>> {
+    self.pairs("select mind, said from fact where kind = 'set' and cause = 0 and cut is null order by n")
+  }
+
+  fn pairs(&self, ask: &str) -> Result<Vec<(String, String)>> {
+    let mut ask = self.db.prepare_cached(ask)?;
     let got = ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// Who gave a command.
+  pub(crate) fn author(&self, mind: &str, row: i64) -> Result<Option<String>> {
+    Ok(self.db.prepare_cached("select json_extract(said, '$[1]') from fact where mind = ? and row = ? and kind = 'command'")?.query_row(params![mind, row], |r| r.get(0)).optional()?)
   }
 
   /// The saved pages of a mind, each with its place.

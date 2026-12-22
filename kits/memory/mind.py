@@ -2,7 +2,7 @@
 import difflib, hashlib, posixpath
 held, been = vars(me).setdefault("held", {}), vars(me).setdefault("been", ["."])
 
-def places():
+def _places():
   """Where such a file can stand, the most general first."""
   tops = ["~/.agents"]
   for folder in been:
@@ -10,13 +10,13 @@ def places():
     tops += ["/".join(parts[:n]) for n in range(1, len(parts) + 1)]
   return [*dict.fromkeys(f"{top}/{name}" for top in tops for name in ("AGENTS.md", "AGENTS.local.md"))]
 
-@on("born", "prompt", "say", "forget")
+@on("born", "kit", "prompt", "say", "forget")
 async def look(*words):
   """Ask for those that are new, changed or gone from your past."""
   if words[1:2] == ("@people",): return
   whole = {name for name, text in turns + news if text[:15] != "now changed by\n"}
   for path in held.keys() - whole: del held[path]
-  for path, text in await files(places(), {path: hashlib.sha256(text.encode()).hexdigest() for path, text in held.items()}, first=True):
+  for path, text in await files(_places(), {path: hashlib.sha256(text.encode()).hexdigest() for path, text in held.items()}, first=True):
     old = held.get(path)
     if old == text: continue
     held[path] = text

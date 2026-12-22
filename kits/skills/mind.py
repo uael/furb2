@@ -1,18 +1,18 @@
 """skills: a skill is a text that you read when a task needs it. It can bring code, which its frontmatter names under metadata, as furb: code.py."""
 SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/skills", "~/.furb/kits/*/skills"
 
-def front(text, key):
+def _front(text, key):
   """The value of a key in the frontmatter of a skill."""
   return (re.findall(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M) or [""])[0].strip()
 
-@on("born", "forget")
+@on("born", "kit", "forget")
 async def listed(*_):
   """Say what each skill is for. The first place that holds a name wins."""
   if holds("skills"): return
   skills, about = {}, []
   for path, text in await files([f"{place}/*/SKILL.md" for place in SKILLS], most=1500, first=True):
     name = path.split("/")[-2]
-    if skills.setdefault(name, path) == path: about.append(f"{name}{' (runs code)' * bool(front(text, 'furb'))}: {front(text, 'description')}")
+    if skills.setdefault(name, path) == path: about.append(f"{name}{' (runs code)' * bool(_front(text, 'furb'))}: {_front(text, 'description')}")
   me.skills = skills
   if about and not holds("skills"): say("skills", "\n".join(about))
 
@@ -21,7 +21,7 @@ async def skill(name):
   path = getattr(me, "skills", {}).get(name)
   if not path: raise Refused(f"no skill {name}")
   [[_, text]] = await files([path], first=True)
-  if code := front(text, "furb"): teach(f"{name} of the skill", (await files([path.removesuffix("SKILL.md") + code], first=True))[0][1])
+  if code := _front(text, "furb"): teach(f"{name} of the skill", (await files([path.removesuffix("SKILL.md") + code], first=True))[0][1])
   if not holds(f"skill {name}"): say(f"skill {name}", text)
 
 @on("say", "prompt")

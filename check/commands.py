@@ -1,0 +1,116 @@
+"""commands: is each action one function with two doors? Each function that a person can call runs once in a program of a model and once for
+each way to write its command, on every kit, and all must send the same events and come to the same end.
+
+  uv run --no-project -p 3.15 python -B check/commands.py
+
+It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
+words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS."""
+import inspect, json, os, re, sys
+from collections import Counter
+from orders import LATER, TEXTS, Broken, Walk
+
+ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5", 2.5), list: ("a b", ["a", "b"])}
+OURS = {  # what is written, and what the function takes: a text stands for the name of what runs in the walk
+  ("prompt", "shape"): ("int", "int"), ("prompt", "craft"): ("['close(7)']", ["close(7)"]), ("close", "value"): ("7", 7), ("close", "id"): "prompt", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
+  ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("tell", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
+}
+NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
+ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
+PROGRAM = """
+import inspect
+try:
+  got = {name}(**{words!r})
+  if inspect.isawaitable(got): got = await got
+  ended = ["ends", "" if got is None else got if isinstance(got, str) else repr(got)]
+except furb.Refused as why: ended = ["refuses", str(why)]
+except Exception as why: ended = ["breaks", repr(why)]
+"""
+
+def begun(texts):
+  """A mind at rest on every kit, with an act that runs, an open prompt, and the reply that is asked for it."""
+  walk = Walk(texts, [n for n in texts if n != "engine"])
+  walk.sent, inner = [], walk.kernel.step
+  def step(data):
+    got = inner(data); walk.sent += json.loads(got)["acts"]
+    return got
+  walk.kernel.step = step
+  walk.step("say", "@ada", "", "", "hello"); settle(walk, ())
+  walk.give(reply(walk), ["lasts = bash('lasts')", 100])
+  walk.step("prompt", f"prompt{walk.rows + 1}", "int", "from a person", [])
+  walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "prompt": [*walk.shapes][0]}
+  settle(walk, walk.own.values()); walk.sent.clear()
+  return walk
+
+def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
+
+def settle(walk, keep):
+  """End each act but a reply, and let the clock run."""
+  for _ in range(40):
+    for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
+      if name not in walk.open: continue
+      if kind == "kit": walk.takes(name, words[0])
+      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {}))))
+      else: walk.give(name, walk.good(kind, words))
+    if walk.clock is not None: walk.tick()
+    if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return
+  raise Exception(f"these never end: {walk.open}")
+
+def came(walk, own):
+  """What was sent, with no name of the program, of its prompt, or of a row, and without what replies and commands alone bring."""
+  one = lambda e: re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["prompt"], None) else e[1], *e[2:]]).replace(own, "it"))
+  return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and e[:1] + e[2:4] != ["tell", "@ada", own]]
+
+def called(texts, name, words):
+  walk = begun(texts); own = reply(walk)
+  walk.give(own, [PROGRAM.format(name=name, words={k: v for k, (_, v) in words.items()}), 100]); settle(walk, walk.own.values())
+  return came(walk, own), walk.kernel.names.get("ended", ["never ends", ""])
+
+def given(texts, line):
+  walk = begun(texts); own = f"command{walk.rows + 1}"
+  walk.command(line); settle(walk, walk.own.values())
+  return came(walk, own), walk.asks[own][1]
+
+def cases(walk, name, f):
+  """Each line that gives the words of a function, with what the function takes for them: those that must be there, and all."""
+  def value(p, kind):
+    ours = OURS.get((name, p.name), ANY.get(kind, ("7", 7)))
+    return (walk.own[ours],) * 2 if isinstance(ours, str) else ours
+  every = {p.name: (p, value(p, kind)) for p, kind in walk.furb._words(f) if (name, p.name) not in NOT}
+  must = {k: v for k, (p, v) in every.items() if p.default is p.empty or (name, k) in ALWAYS}
+  tight = lambda k, said: f"{k}={said}" if " " not in said else f"{k}=[{', '.join(map(repr, said.split()))}]".replace(", ", ",")
+  for words in (must, {k: v for k, (_, v) in every.items()}) if len(every) > len(must) else (must,):
+    yield " ".join([f"/{name}", *(tight(k, said) for k, (said, _) in words.items())]), words
+    bare = [k for k in must if (name, k) not in ALWAYS]
+    if bare: yield " ".join([f"/{name}", *(tight(k, said) for k, (said, _) in words.items() if k not in bare), *(words[k][0] for k in bare)]), words
+
+def faults(texts):
+  walk, bad, seen = begun(texts), [], Counter()
+  for name, f in walk.furb._actions().items():
+    if not (inspect.getdoc(f) or "").strip(): bad.append(f"{name} has no first line, so nobody could be offered it")
+    ends = []
+    for line, words in cases(walk, name, f):
+      try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
+      except Broken as why: bad.append(f"{line}: {why}"[:700]); continue
+      seen[how] += 1; ends.append(how)
+      if how in ("breaks", "never ends"): bad.append(f"{name}(**{words}) {how}: {end[:200]}")
+      elif came != sent: bad.append(f"{line} sends {came}, and the function sends {sent}"[:700])
+      elif len(answers) != 1 or not answers[0].endswith(walk.furb.cut(end, 2000).strip() or "done"): bad.append(f"{line} is answered {answers}, and the function {how} with {end!r}"[:700])
+    if "ends" not in ends: bad.append(f"{name} never comes to a good end: {end[:200]}")
+  return bad, seen, len(walk.furb._actions())
+
+PLANTS = [
+  ("a word with = is lost", "    given[m[1]] = m[2]\n", "    pass\n"), ("a type is not taken", "  if kind is str: return said\n", "  return said\n"),
+  ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", "rest.split(None, len(takes) - 1)", "rest[:3].split(None, len(takes) - 1)"),
+  ("a function has no first line", '  """Take each text of furb and its kits as its file is now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
+]
+
+if __name__ == "__main__":
+  sys.unraisablehook = lambda *_: None
+  bad, seen, count = faults(TEXTS)
+  if count < 10 or seen["ends"] < count: bad.append(f"only {count} functions and {dict(seen)}")
+  print(f"{len(bad)} faults: {count} functions, and their programs: {dict(seen)}", *bad[:12], sep="\n")
+  for name, old, new in PLANTS:
+    there = TEXTS["engine"].count(old) == 1
+    if not there or not faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)})[0]: bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")
+  sys.stdout.flush()
+  os._exit(bool(bad))

@@ -47,7 +47,7 @@ pub(crate) fn start(here: &Here) -> Result<process::Child> {
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
   let program = env::current_exe().map_err(Fault::at(&path))?;
   let mut command = process::Command::new(&program);
-  command.arg("serve").arg(&here.folder).arg(&here.model).args(&here.once).process_group(0).stdout(process::Stdio::null()).stderr(log);
+  command.arg("serve").arg(&here.folder).args(&here.once).args(&here.shipped.model).process_group(0).stdout(process::Stdio::null()).stderr(log);
   command.stdin(if here.once.is_some() { process::Stdio::piped() } else { process::Stdio::null() });
   command.spawn().map_err(Fault::at(&program))
 }
@@ -116,6 +116,10 @@ fn talk(here: &Here, daemon: &mut Daemon, event: Option<&Value>, mut each: impl 
         break;
       }
       from = line.pointer("/fact/n").and_then(Value::as_i64).unwrap_or(from);
+      for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
+        let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));
+        writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(|why| Fault::File("the terminal".to_owned(), why))?;
+      }
       if each(&line).map_err(|why| Fault::File("the terminal".to_owned(), why))? {
         return Ok(());
       }
@@ -144,9 +148,23 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
   })
 }
 
-/// Say something in the room.
+/// Say something in the room, or give a command and print its answer.
 pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
-  talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()))
+  if !text.starts_with('/') {
+    return talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()));
+  }
+  let mut id = String::new();
+  talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+    if let Some(row) = line.get("row").and_then(Value::as_i64) {
+      id = format!("command{row}");
+    }
+    let Some([Value::String(kind), Value::String(by), _, Value::String(about), Value::String(text)]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    if kind != "tell" || *by != id || *about != id {
+      return Ok(false);
+    }
+    writeln!(io::stdout(), "{text}")?;
+    Ok(true)
+  })
 }
 
 /// Print each fact as it comes.
@@ -159,10 +177,7 @@ pub(crate) fn watch(here: &Here) -> Result<()> {
 pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut key = key();
   key.truncate(8);
-  let mut here = Here::new(Path::new("."), Some(&key))?;
-  if let Some(model) = model {
-    model.clone_into(&mut here.model);
-  }
+  let here = Here::new(Path::new("."), Some(&key), model)?;
   note(&format!("the session is {}", here.session.display()))?;
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
