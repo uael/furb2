@@ -137,24 +137,12 @@ pub(crate) fn write(real: PathBuf, path: &str, new: String, seen: Option<&str>) 
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
   if let Some(now) = &before {
     match seen {
-      None => return Err(format!("{path} stands already, and you never read it: read it first, or change it with edit()")),
+      None => return Err(format!("{path} stands already, and you never read it: read it first")),
       Some(old) if old != now => return Err(format!("{path} changed since you last saw it: read it again")),
       Some(_) => {}
     }
   }
   Ok(Change { path: real, before, after: digest(new.as_bytes()), text: new })
-}
-
-pub(crate) fn edit(real: PathBuf, path: &str, pairs: &[(String, String)]) -> Answer<Change> {
-  let old = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there"))?;
-  let mut text = old.clone();
-  for (from, to) in pairs {
-    match text.matches(from.as_str()).count() {
-      1 => text = text.replacen(from.as_str(), to, 1),
-      many => return Err(format!("{path}: this stands there {many} times and not once, so nothing changed: {from:.300}")),
-    }
-  }
-  Ok(Change { path: real, before: Some(digest(old.as_bytes())), after: digest(text.as_bytes()), text })
 }
 
 impl Change {

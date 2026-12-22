@@ -32,7 +32,6 @@ acts! {
   "read" Read { path: String, cwd: String }
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String }
-  "edit" Edit { path: String, pairs: Vec<(String, String)>, cwd: String }
   "prompt" Prompt { to: String, shape: Value, text: Value, craft: Value }
   "close" Close { id: String, value: Value }
   "stop" Stop { id: String }

@@ -81,9 +81,13 @@ that state after each event. Its result is recorded, and each client shows that 
 
 ### 7. What runs outside
 
-A command, a reply of a model and a program of a kit are jobs. A job is a folder. The daemon takes its lock and hands it to the job,
-whose processes hold it, so the lock is free only when nothing of the job runs. Its end is a file that arrives whole. No job is a child
-that an end of the daemon can cut. A job with no end and a free lock is told as cut, and it never starts again by itself.
+A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
+the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
+itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost.
+
+A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
+starts, since only the loop of the session starts one, after it read that no stop stands.
 
 ### 8. The room
 
@@ -391,3 +395,10 @@ One entry for each belief that a run or a question overturned: what was believed
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
 - **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.
+- **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
+- **A job with no end and a free lock was cut.** Only its keeper was killed: the command went on past its limit while the log said that it had ended. Another keeper now takes over.
+- **An act that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+- **The mind that takes a prompt away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each prompt that its reader heard and no longer names in what it waits for.
+- **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
+- **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.
+- **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.

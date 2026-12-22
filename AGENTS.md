@@ -6,7 +6,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `guest/` is what runs that code. A model never reads it.
 - `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
-- `check/` proves it: `orders.py` plays random orders of events, `apart.py` finds a kit named in the core, `size.py` counts what a model
+- `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, and `accept.py` runs the check of each criterion below.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.

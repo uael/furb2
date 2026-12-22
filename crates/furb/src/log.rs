@@ -9,6 +9,8 @@ use std::{fmt, path::Path};
 pub(crate) const PAGE: usize = 4096;
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
+/// The state of an act that was told to stop.
+pub(crate) const STOP: &str = "stop";
 const TABLES: &str = "
 pragma journal_mode = wal;
 pragma synchronous = full;
@@ -31,13 +33,15 @@ pub(crate) struct Log {
 }
 
 /// An event on its way into a mind. The key says what it brings, so the same thing never enters twice.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Default)]
 pub(crate) struct Event {
   pub(crate) mind: String,
   pub(crate) key: Option<String>,
   pub(crate) said: String,
   /// The acts that this event ends, each by its mind and its name.
   pub(crate) settles: Vec<(String, String)>,
+  /// The connection that said it and waits to hear that it is kept, with the key that it used.
+  pub(crate) client: Option<(u64, String)>,
 }
 
 /// An event at the row and the time that it takes in the log of its mind.
@@ -166,10 +170,12 @@ impl Log {
     Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?)
   }
 
-  /// A mind that begins as another one was last saved. Its rows go on from there, so no two acts in its heap share a name.
+  /// A mind that begins as another one stands in the log, also while that one steps: its saved pages, then its events up to now, which the
+  /// copy plays again as each open does. Its rows go on from there, so no two acts in its heap share a name.
   pub(crate) fn copy(&mut self, name: &str, source: &str) -> Result<()> {
     let to = self.db.transaction()?;
-    to.execute("insert or ignore into mind(name, base, saved, size, parent, born) select ?1, base, saved, size, name, saved from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into mind(name, base, saved, size, parent, born) select ?1, base, saved, size, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into seen(mind, path, digest) select ?1, path, digest from seen where mind = ?2", params![name, source])?;
     to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
     to.commit()?;
     Ok(())
@@ -270,6 +276,11 @@ impl Log {
     Ok(())
   }
 
+  /// Whether an act was told to stop. It stays open until its job has ended, and no mind hears of that end.
+  pub(crate) fn stopped(&self, mind: &str, name: &str) -> Result<bool> {
+    Ok(self.db.prepare_cached("select 1 from act where mind = ? and name = ? and state = ?")?.exists(params![mind, name, STOP])?)
+  }
+
   pub(crate) fn saw(&self, mind: &str, path: &str, digest: &str) -> Result<()> {
     self.db.prepare_cached("insert into seen values(?1, ?2, ?3) on conflict(mind, path) do update set digest = ?3")?.execute(params![mind, path, digest])?;
     Ok(())
@@ -279,19 +290,21 @@ impl Log {
     Ok(self.db.prepare_cached("select digest from seen where mind = ? and path = ?")?.query_row(params![mind, path], |r| r.get(0)).optional()?)
   }
 
-  /// The events of a mind after a row, each with its acts, without those that were cut.
+  /// The events of a mind after a row, each with its acts, without those that were cut. Those before a copy stand under its source.
   pub(crate) fn past(&self, mind: &str, after: i64) -> Result<Vec<Past>> {
-    let mut ask = self.db.prepare_cached("select row, cause, at, said from fact where mind = ? and row > ? and cut is null order by row")?;
-    let mut rows = ask.query(params![mind, after])?;
     let mut past: Vec<Past> = Vec::new();
-    while let Some(r) = rows.next()? {
-      let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
-      if cause == 0 {
-        past.push(Past { row, at, said, acts: Vec::new() });
-      } else if let Some(event) = past.last_mut().filter(|event| event.row == cause) {
-        event.acts.push(said);
-      } else {
-        return Err(Fault::Refused(format!("row {row} of {mind} names the event {cause}, which does not stand before it")));
+    for (name, upto) in self.line(mind)?.into_iter().rev() {
+      let mut ask = self.db.prepare_cached("select row, cause, at, said from fact where mind = ? and row > ? and row <= ? and cut is null order by row")?;
+      let mut rows = ask.query(params![name, after, upto])?;
+      while let Some(r) = rows.next()? {
+        let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+        if cause == 0 {
+          past.push(Past { row, at, said, acts: Vec::new() });
+        } else if let Some(event) = past.last_mut().filter(|event| event.row == cause) {
+          event.acts.push(said);
+        } else {
+          return Err(Fault::Refused(format!("row {row} of {name} names the event {cause}, which does not stand before it")));
+        }
       }
     }
     Ok(past)
@@ -327,14 +340,16 @@ impl Log {
     Ok(self.db.prepare_cached("select coalesce(max(n), 0) from log")?.query_row([], |r| r.get(0))?)
   }
 
-  /// The number and the row of an event, by its key.
-  pub(crate) fn place(&self, mind: &str, key: &str) -> Result<Option<(i64, i64)>> {
-    Ok(self.db.prepare_cached("select n, row from log where mind = ? and key = ?")?.query_row(params![mind, key], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  /// The number, the row and the text of an event, by its key.
+  pub(crate) fn place(&self, mind: &str, key: &str) -> Result<Option<(i64, i64, String)>> {
+    let mut ask = self.db.prepare_cached("select fact.n, fact.row, fact.said from log join fact on fact.n = log.n where log.mind = ? and log.key = ?")?;
+    Ok(ask.query_row(params![mind, key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?)
   }
 
-  /// Whether the event of a key says just this.
-  pub(crate) fn says(&self, mind: &str, key: &str, said: &str) -> Result<bool> {
-    Ok(self.db.prepare_cached("select 1 from log join fact on fact.n = log.n where log.mind = ? and log.key = ? and fact.said = ?")?.exists(params![mind, key, said])?)
+  /// The text of an act that asks for a value, open or ended.
+  pub(crate) fn question(&self, mind: &str, name: &str) -> Result<Option<String>> {
+    let Some(row) = name.strip_prefix("prompt").and_then(|row| row.parse::<i64>().ok()) else { return Ok(None) };
+    Ok(self.db.prepare_cached("select said from fact where mind = ? and row = ? and kind = 'prompt' and cause > 0")?.query_row(params![mind, row], |r| r.get(0)).optional()?)
   }
 
   pub(crate) fn waits(&self) -> Result<Vec<(String, String)>> {
