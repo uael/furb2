@@ -9,7 +9,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `check/` proves it: `orders.py` plays random orders of events, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, and `accept.py` runs the check of each criterion below.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
-- Everything that a person or a kit sets is TOML: `furb.toml` of the user and of a project, `kit.toml` of a kit, and each lock file.
+- Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
 ## What must hold
@@ -45,6 +45,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | small-code | One person can read it all | 10,000 lines of Rust at most | - |
 | no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
 | good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | - |
+| config-easy | A person sets furb without reading a guide | Each key can be changed by saying it, in the window, by a command and in the file, and acts within 1 s* with no restart. Each wrong value names its file, its line and what fits. With no file, furb works | - |
 | looks-right | The window is good to use | The owner accepts each new part on images of a real session | - |
 
 ## How the design changes

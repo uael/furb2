@@ -203,14 +203,25 @@ reply is cut, its word is exactly the statements that ran, and the model is told
 
 ### 18. Configuration
 
-All of it is TOML, as the owner chose. Models and people know it, it takes comments, and the Python of a mind reads it with `tomllib`.
+furb-land had three JSON files that win over each other, five more files beside them that furb wrote itself, a layer for each key that a
+change goes to, and 37 commits that repair settings. A person could not say where a value came from.
 
-- `furb.toml` holds what a person sets: one for the user in `~/.config/furb`, one for a project in `.furb`. The project wins, key by key.
-- `kit.toml` in the folder of a kit says what the kit is for, its program with the acts that this answers, and its settings with their
-  defaults. What a person sets for a kit stands in his `furb.toml` under the name of the kit, so each value has one home.
-- One type reads each file. An unknown key is refused with its line and the closest known key, so a typo never passes in silence.
-- A file is read again when it changes, and the change is an event of the log. A session that plays again never reads the file of today.
-- A secret never stands in one: the file names where it is.
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Form | TOML, as the owner chose. Comments stay when furb changes a file | 95 |
+| Files | `~/.config/furb/furb.toml` is yours. `.furb/furb.toml` is what a project shares in git. What you alone want for one project stands in your file, under `[project."~/src/name"]` | 85. A third file that git ignores (70): each worktree lacks it, and it is easy to lose |
+| Who wins | Your part for the project, then the project, then your file, then the default. Tables join key by key, and a list replaces a list | 88. Lists that join (45): nobody can take one value out |
+| No file | furb works with none: it finds the login of Claude, and each key has a default | 95 |
+| How to change one | Say it to furb, use the window, run `furb config <key> <value>`, or edit the file. All four write the same line and show the file, the old value and the new one | 90 |
+| Why a value is so | `furb config` lists each key with its value, the file and line that gives it, and what it does | 92 |
+| A mistake | The key keeps its last good value and all others hold. furb names the file, the line, what it expects and the closest known key | 90. Refuse the file (40): one typo stops all |
+| When it acts | At once, with no restart. The change is an event of the log, so a session that plays again never reads the file of today | 90 |
+| Kits | `kit.toml` gives each setting its type, default and meaning, and the window makes the form from it. Your values stand under `[kits.<name>]` | 90 |
+| Secrets | Never a value: `{ file = "..." }`, `{ env = "..." }` or `{ keychain = "..." }` | 92 |
+| What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
+
+One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
+differ. One function reads the files at the start and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 ### 19. How a mind runs
 
