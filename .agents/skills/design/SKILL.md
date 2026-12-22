@@ -143,6 +143,16 @@ unknown request is refused alone by its name. No version ends a connection. The 
 - Only a step that a key or a click began can send something in the name of the person.
 - A kit has one file for the chain and one for the window, since they run in two heaps. They speak by events, and by nothing else.
 
+In the input, one sign opens each kind of name, and completes it as it is typed:
+
+| Sign | What it names |
+|---|---|
+| `/` | A command, of furb or of a kit. It acts at once, and no model reads it |
+| `$` | A skill. The chain reads it, with its code, before it answers the message |
+| `@` | A person, a chain, or a file with its lines |
+
+`$` counts only before the name of a skill that the chain can load, so a text such as `$HOME` stays a text.
+
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
 The price is about 32 MB for each window.
