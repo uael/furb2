@@ -84,6 +84,12 @@ impl Shipped {
     Ok(Texts { kernel: text(&self.root.join("guest/kernel.py"))?, engine: text(&self.root.join("text/engine.py"))?, kits })
   }
 
+  /// The parts that each kit brings to a window.
+  pub(crate) fn windows(config: &Config) -> Result<Vec<(String, String)>> {
+    let kits = config.running().map(|kit| (kit.name.clone(), kit.folder.join("window.py"))).filter(|(_, path)| path.exists());
+    kits.map(|(name, path)| Ok((name, text(&path)?))).collect()
+  }
+
   /// What each model reads before its turns: how to work here, and the code that runs under it. A kit that a mind took by itself
   /// stands in its turns, so taking one leaves the start of each request as it was.
   pub(crate) fn system(&self, config: &Config, texts: &Texts) -> Result<String> {

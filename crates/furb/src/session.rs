@@ -9,6 +9,7 @@ use crate::{
   guest::{Guest, Heap, Said, Stopped},
   job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, Saved, Step, kind},
+  look::{self, Look},
   shipped::{self, Run, Shipped, Texts},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
@@ -38,6 +39,7 @@ pub(crate) enum Task {
   Accept(Rc<UnixListener>),
   Hear { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
+  Look { client: u64, key: String, places: Places, config: Box<Config>, look: Look },
 }
 
 /// What a heap opens from: its saved pages over the image that its texts gave, and the events since.
@@ -77,6 +79,7 @@ pub(crate) enum Done {
   Came { door: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(Vec<String>, Vec<u8>)> },
   Sent { client: u64, well: bool },
+  Looked { client: u64, key: String, got: Answer<(&'static str, Value)> },
 }
 
 /// A mind in memory. Its heap is away while it opens and while it steps.
@@ -105,6 +108,8 @@ pub(crate) struct Session {
   open: BTreeMap<Name, String>,
   /// What each open prompt of each mind waits for, as its heap last said it.
   waits: BTreeMap<String, String>,
+  /// The model of each mind and what its last reply read, as the log says it.
+  works: BTreeMap<String, Value>,
   /// What each mind can be told as a command, as it last said it.
   commands: BTreeMap<String, Value>,
   config: Config,
@@ -188,6 +193,7 @@ async fn run(task: Task) -> Done {
     }
     Task::Hear { client, stream, rest } => Done::Heard { client, lines: door::lines(&stream, rest).await },
     Task::Send { client, stream, bytes } => Done::Sent { client, well: door::send(&stream, bytes).await },
+    Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || look::look(&places, &config, look)).await },
   }
 }
 
@@ -258,7 +264,7 @@ impl Session {
     let config = Config::read(&shipped, &places, None, &known);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
+      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
     })
   }
 
@@ -273,6 +279,7 @@ impl Session {
       self.birth(MAIN, None)?;
     }
     for mind in self.log.minds()? {
+      self.know(&mind.name)?;
       tasks.push(self.wake(&mind.name)?);
     }
     self.hear(MAIN, Event { mind: MAIN.to_owned(), key: Some("born".to_owned()), said: json!(["born", MAIN, self.config.text("model")]).to_string(), settles: Vec::new() });
@@ -294,6 +301,13 @@ impl Session {
       files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
     }
     self.log.birth(name, &texts.digest())
+  }
+
+  /// Look up what model a mind has, for those who look on.
+  fn know(&mut self, mind: &str) -> Result<()> {
+    let (model, used) = self.log.works(mind)?;
+    self.works.insert(mind.to_owned(), json!({"model": model, "used": used}));
+    Ok(())
   }
 
   /// Open the heap of a mind, at a start or after a step that was cut.
@@ -462,24 +476,7 @@ impl Session {
           self.cut(step, why)
         }
       },
-      Done::Ended { act, got } => {
-        if self.open.get(&act).is_some_and(|said| kind(said) == "config") {
-          self.look()?;
-        }
-        if self.open.contains_key(&act) {
-          let got = match got {
-            Ok(got) => {
-              for (path, digest) in got.seen {
-                self.log.saw(&act.0, &path, &digest)?;
-              }
-              Ok(got.value)
-            }
-            Err(why) => Err(why),
-          };
-          self.end(&act, got, None);
-        }
-        Ok(Vec::new())
-      }
+      Done::Ended { act, got } => self.ended(&act, got),
       Done::Planned { act, change } => {
         if !self.open.contains_key(&act) {
           return Ok(Vec::new());
@@ -498,6 +495,15 @@ impl Session {
         Ok(tasks)
       }
       Done::Heard { client, lines } => self.heard(client, lines),
+      Done::Looked { client, key, got } => {
+        if let Some(one) = self.clients.get_mut(&client) {
+          match got {
+            Ok((name, value)) => one.put(&json!({"seen": key, name: value})),
+            Err(why) => one.refuse(&key, &why),
+          }
+        }
+        Ok(Vec::new())
+      }
       Done::Sent { client, well } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.sending = false;
@@ -518,6 +524,25 @@ impl Session {
     }
   }
 
+  fn ended(&mut self, act: &Name, got: Answer<Got>) -> Result<Vec<Task>> {
+    if self.open.get(act).is_some_and(|said| kind(said) == "config") {
+      self.look()?;
+    }
+    if self.open.contains_key(act) {
+      let got = match got {
+        Ok(got) => {
+          for (path, digest) in got.seen {
+            self.log.saw(&act.0, &path, &digest)?;
+          }
+          Ok(got.value)
+        }
+        Err(why) => Err(why),
+      };
+      self.end(act, got, None);
+    }
+    Ok(Vec::new())
+  }
+
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
     let (event, waits) = (&step.event, said.waits.to_string());
     let acts = self.log.took(step, &said.acts, &waits)?;
@@ -525,6 +550,9 @@ impl Session {
     if let Some(can) = said.acts.iter().rev().find(|act| kind(act.get()) == "commands") {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
       self.commands.insert(event.mind.clone(), can);
+    }
+    if matches!(kind(&event.said), "born" | "done") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
+      self.know(&event.mind)?;
     }
     for act in &event.settles {
       self.open.remove(act);
@@ -827,10 +855,12 @@ impl Session {
       self.clients.remove(&client);
       return Ok(Vec::new());
     };
+    let mut tasks = Vec::new();
     for line in lines {
       let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
       match one.asked(&line) {
         Ok(Asked::Nothing) => {}
+        Ok(Asked::Look { key, look }) => tasks.push(Task::Look { client, key, places: self.places.clone(), config: Box::new(self.config.clone()), look }),
         Ok(Asked::Older { before, most }) => one.put(&json!({"older": self.log.older(before, most)?})),
         Ok(Asked::Event { to, key, words }) => {
           let to = if to.is_empty() { MAIN.to_owned() } else { to };
@@ -867,7 +897,8 @@ impl Session {
         Err(why) => one.refuse("", &why),
       }
     }
-    Ok(self.clients.get(&client).map(|one| Task::Hear { client, stream: Rc::clone(&one.stream), rest }).into_iter().collect())
+    tasks.extend(self.clients.get(&client).map(|one| Task::Hear { client, stream: Rc::clone(&one.stream), rest }));
+    Ok(tasks)
   }
 
   /// What each client has not read yet. The log is the only queue, so a slow client costs no memory.
@@ -910,6 +941,12 @@ impl Session {
           if let Some((text, upto)) = job::more(&jobs.join(format!("{}.{}/out", act.0, act.1)), *from) {
             *from = upto;
             line(&mut bytes, &json!({"flow": [act.0, act.1, text]}));
+          }
+        }
+        for (mind, works) in &self.works {
+          if client.minds.get(mind) != Some(works) {
+            line(&mut bytes, &json!({"minds": {mind: works}}));
+            client.minds.insert(mind.clone(), works.clone());
           }
         }
         if client.halted != halted {

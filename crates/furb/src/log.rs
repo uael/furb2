@@ -322,6 +322,14 @@ impl Log {
     self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
   }
 
+  /// The model that a mind was last asked with, else that of its birth, and what the last reply that ended had read.
+  pub(crate) fn works(&self, mind: &str) -> Result<(Option<String>, i64)> {
+    let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
+    let used = "(select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
+    let mut ask = self.db.prepare_cached(&format!("select coalesce({}, {}), coalesce({used}, 0)", word("reply"), word("born")))?;
+    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  }
+
   /// The number of the last row of all.
   pub(crate) fn head(&self) -> Result<i64> {
     Ok(self.db.prepare_cached("select coalesce(max(n), 0) from log")?.query_row([], |r| r.get(0))?)

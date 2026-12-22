@@ -2,7 +2,7 @@
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
 use crate::{act, files::{self, Answer, Places}, shipped::Shipped};
 use serde_json::{Map, Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, Value as Toml};
 
 const CORE: &str = r#"
@@ -450,6 +450,28 @@ impl Config {
   /// The kits that run, in their order.
   pub(crate) fn running(&self) -> impl Iterator<Item = &Kit> {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
+  }
+
+  /// Each model that a kit answers for, and why it cannot be used now when it cannot.
+  pub(crate) fn models(&self, home: &Path) -> Value {
+    let lacks = |key: &Key| {
+      let word = |name: &str| key.value.get(name).and_then(Value::as_str);
+      if let Some(name) = word("env") && env::var_os(name).is_none_or(|value| value.is_empty()) {
+        return Some(format!("{}: the variable {name} is not set", key.one.key));
+      }
+      if key.value.is_null() {
+        return Some(format!("{} has no value", key.one.key));
+      }
+      let path = word("file")?;
+      (!long(home, path).exists()).then(|| format!("{}: no file stands at {path}", key.one.key))
+    };
+    let mut models = Vec::new();
+    for kit in self.running() {
+      let head = format!("kits.{}.", kit.name);
+      let why = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(lacks);
+      models.extend(kit.models.iter().map(|name| json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why})));
+    }
+    json!(models)
   }
 
   /// A kit that a mind asks for by itself, unless a person turned it off.

@@ -7,9 +7,11 @@ mod files;
 mod guest;
 mod job;
 mod log;
+mod look;
 mod session;
 mod shipped;
 mod talk;
+mod window;
 
 use crate::{config::{Config, Known}, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
@@ -43,6 +45,16 @@ impl Here {
     Places { folder: self.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
   }
 
+  /// The settings of now, as one that looks at the files alone sees them.
+  fn config(&self) -> Config {
+    Config::read(&self.shipped, &self.places(), None, &Known::new())
+  }
+
+  fn guest(&self) -> Result<Guest> {
+    let folder = env::var_os("FURB_GUEST").map_or_else(|| self.home.join(".cache/furb-v2/guest"), PathBuf::from);
+    Guest::new(&folder, &self.home.join(".cache/furb-v2"))
+  }
+
   pub(crate) fn door(&self) -> PathBuf {
     self.session.join("door")
   }
@@ -56,8 +68,7 @@ fn serve(here: &Here) -> Result<()> {
   }
   let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
   runtime.block_on(async {
-    let guest = env::var_os("FURB_GUEST").map_or_else(|| here.home.join(".cache/furb-v2/guest"), PathBuf::from);
-    let guest = Rc::new(Guest::new(&guest, &here.home.join(".cache/furb-v2"))?);
+    let guest = Rc::new(here.guest()?);
     let session = Session::new(here.session.clone(), here.places(), here.shipped.clone(), guest)?;
     let door = here.door();
     if door.exists() {
@@ -75,8 +86,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
     ["--here", rest @ ..] => ("here", rest),
     _ => ("", words),
   };
-  let (places, known) = (here.places(), Known::new());
-  let all = Config::read(&here.shipped, &places, None, &known);
+  let (places, all) = (here.places(), here.config());
   let told = match words {
     [] => all.told(""),
     [key] => all.told(key),
@@ -92,6 +102,7 @@ fn act() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
   match words.as_slice() {
+    [] => window::open(&Here::new(Path::new("."))?),
     ["keep", folder] => {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
@@ -101,7 +112,7 @@ fn act() -> Result<()> {
     ["ask", text @ ..] => talk::ask(&Here::new(Path::new("."))?, &text.join(" ")),
     ["say", text @ ..] => talk::say(&Here::new(Path::new("."))?, &text.join(" ")),
     ["watch"] => talk::watch(&Here::new(Path::new("."))?),
-    _ => Err(Fault::Refused("furb ask <text> | furb say <text> | furb say /<command> | furb watch | furb config [--here | --project] [<key> [<value>]] | furb serve <folder>".to_owned())),
+    _ => Err(Fault::Refused("furb | furb ask <text> | furb say <text> | furb say /<command> | furb watch | furb config [--here | --project] [<key> [<value>]] | furb serve <folder>".to_owned())),
   }
 }
 

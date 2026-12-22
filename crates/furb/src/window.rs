@@ -1,0 +1,425 @@
+//! window: what a person sees when he types `furb`. Its parts are Python in a heap of their own, and this holds what they cannot reach:
+//! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
+mod draw;
+mod term;
+
+use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
+use compio::runtime::Runtime;
+use draw::Painter;
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::net::UnixStream, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use term::{Input, Term};
+
+/// How often it looks for a new text of a part, and for the size of a terminal that does not tell it.
+const WATCH: f64 = 0.25;
+/// How long a changed draft may stand in memory alone.
+const PAUSE: f64 = 0.5;
+/// How long after an escape the rest of a key can come.
+const ESCAPE: f64 = 0.03;
+/// The most that it reads of the session before it draws.
+const MOST: usize = 1 << 20;
+/// A step of the parts that computes longer than this is cut: about half a second.
+const FUEL: u64 = 2_000_000_000;
+/// After so many faults of its heap in a row, a window ends and says why.
+const FAULTS: u32 = 3;
+
+enum Link {
+  Down { child: Option<Child>, next: f64 },
+  Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
+}
+
+/// What the heap of a window is made of: its kernel and its engine, and then each kit by its name.
+#[derive(PartialEq, Eq)]
+struct Texts {
+  base: String,
+  kits: BTreeMap<String, String>,
+}
+
+struct Window<'a> {
+  here: &'a Here,
+  runtime: Runtime,
+  guest: Guest,
+  heap: Heap,
+  texts: Texts,
+  term: Term,
+  painter: Painter,
+  link: Link,
+  size: (usize, usize),
+  id: String,
+  row: i64,
+  clock: Option<f64>,
+  watch: f64,
+  /// What the parts keep, and when it goes to the disk.
+  state: Option<(Value, f64)>,
+  next: Vec<String>,
+  faults: u32,
+  /// Where a button of the mouse went down, as a row and a column.
+  held: Option<(usize, usize)>,
+  /// The text of each kit that was cut. It stays out until it has another text.
+  shut: BTreeMap<String, String>,
+  open: bool,
+}
+
+#[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
+fn now() -> f64 {
+  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+}
+
+/// How far the clock of the wall stands from that of the world, in seconds.
+#[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
+fn offset() -> i64 {
+  let said = Command::new("date").arg("+%z").output();
+  let clock: i64 = said.ok().and_then(|done| String::from_utf8_lossy(&done.stdout).trim().parse().ok()).unwrap_or(0);
+  (clock / 100 * 60 + clock % 100) * 60
+}
+
+fn texts(here: &Here) -> Result<Texts> {
+  let text = |name: &str| {
+    let path = here.shipped.root.join(name);
+    fs::read_to_string(&path).map_err(Fault::at(&path))
+  };
+  let base = json!([text("guest/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
+  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).collect();
+  Ok(Texts { base, kits })
+}
+
+/// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
+fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
+  let path = here.shipped.home.join("images").join(format!("{}.window.{}", log::digest(texts.base.as_bytes()), guest.name()));
+  runtime.block_on(async {
+    let image = match fs::read(&path) {
+      Ok(image) => image,
+      Err(_) => {
+        let image = guest.boot(&texts.base).await?;
+        files::replace(&path, &image).map_err(Fault::at(&path))?;
+        image
+      }
+    };
+    Ok(guest.wake(&image).await?.with_fuel(FUEL))
+  })
+}
+
+/// Open the window of a folder, until the person closes it.
+pub(crate) fn open(here: &Here) -> Result<()> {
+  let texts = texts(here)?;
+  let term = Term::enter()?;
+  let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
+  let mut link = Link::Down { child: None, next: 0.0 };
+  let early = join(here, &mut link, now());
+  let guest = here.guest()?;
+  let heap = fresh(here, &runtime, &guest, &texts)?;
+  let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
+  let size = term.size();
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, shut: BTreeMap::new(), open: true };
+  let old = fs::read(here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+  let done = window.begin(&old).and_then(|()| window.live());
+  window.keep(f64::INFINITY)?;
+  done
+}
+
+/// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
+fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
+  let Link::Down { child, next } = link else { return None };
+  if *next > now {
+    return None;
+  }
+  *next = now + 0.05;
+  if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
+    *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
+    return Some(json!(["linked"]).to_string());
+  }
+  let ended = match child {
+    None => None,
+    Some(child) => match child.try_wait() {
+      Ok(None) => return None,
+      Ok(Some(_)) | Err(_) => Some(()),
+    },
+  };
+  let started = talk::start(here);
+  let why = match (&started, ended) {
+    (Err(why), _) => Some(why.to_string()),
+    (Ok(_), Some(())) => Some(last(here)),
+    (Ok(_), None) => None,
+  };
+  *child = started.ok();
+  if ended.is_some() {
+    *next = now + 1.0;
+  }
+  why.map(|why| json!(["lost", why]).to_string())
+}
+
+/// What a daemon that ended wrote last.
+fn last(here: &Here) -> String {
+  let said = fs::read_to_string(here.session.join("daemon.log")).unwrap_or_default();
+  said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
+}
+
+impl Window<'_> {
+  /// Give a new heap what it needs before its first frame.
+  fn begin(&mut self, old: &Value) -> Result<()> {
+    let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
+    let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
+    let id = format!("{}.{}", self.id, self.row);
+    self.state = Some((old.clone(), f64::INFINITY));
+    let about = json!({"who": who, "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
+    let mut events = vec![json!(["open", about, old]).to_string()];
+    events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
+    events.append(&mut self.next);
+    self.step(false, &events)
+  }
+
+  fn live(&mut self) -> Result<()> {
+    while self.open {
+      let now = now();
+      if let Some(said) = join(self.here, &mut self.link, now) {
+        self.next.push(said);
+      }
+      if now >= self.watch {
+        self.look(now)?;
+      }
+      self.keep(now)?;
+      let (typed, heard) = self.wait(now)?;
+      let mut events = mem::take(&mut self.next);
+      events.extend(heard);
+      // What a session says and what a person does never share a step, since only the second one may speak for him.
+      if !events.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
+        self.step(false, &events)?;
+      }
+      if !typed.is_empty() {
+        self.step(true, &typed)?;
+      }
+    }
+    Ok(())
+  }
+
+  /// Wait for a key, for the session or for the next moment at which something is due.
+  fn wait(&mut self, now: f64) -> Result<(Vec<String>, Vec<String>)> {
+    let mut due = self.clock.unwrap_or(f64::INFINITY).min(self.watch);
+    if !self.next.is_empty() {
+      due = now;
+    }
+    if self.term.halves() {
+      due = due.min(now + ESCAPE);
+    }
+    if let Link::Down { next, .. } = &self.link {
+      due = due.min(*next);
+    }
+    let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
+    let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
+    if let Link::Up { stream, out, .. } = &self.link {
+      both.push(PollFd::new(stream, if out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT }));
+    }
+    match poll(&mut both, Some(&wait)) {
+      Ok(_) | Err(Errno::INTR) => {}
+      Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
+    }
+    let ready: Vec<bool> = both.iter().map(|one| !one.revents().is_empty()).collect();
+    drop(both);
+    let typed = if ready.first() == Some(&true) {
+      self.term.read().unwrap_or_else(|| {
+        self.open = false;
+        Vec::new()
+      })
+    } else if self.term.halves() {
+      vec![self.term.escape()]
+    } else {
+      Vec::new()
+    };
+    let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
+    Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
+  }
+
+  fn said(&mut self, input: Input) -> Value {
+    match input {
+      Input::Key(name) => json!(["key", name]),
+      Input::Text(text) => json!(["type", text]),
+      Input::Paste(text) => json!(["paste", text]),
+      Input::Mouse { what, x, y } => self.moused(what, x, y),
+      Input::Focus(here) => json!(["focused", here]),
+      Input::Paper(color) => json!(["paper", color]),
+      Input::Nothing => json!(["nothing"]),
+    }
+  }
+
+  /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text.
+  fn moused(&mut self, what: &str, x: usize, y: usize) -> Value {
+    match (what, self.held) {
+      ("down", _) => {
+        self.held = Some((y, x));
+        self.painter.mark(None);
+      }
+      ("drag", Some(from)) => self.painter.mark(Some([from, (y, x)])),
+      ("up", Some(from)) => {
+        self.held = None;
+        let text = self.painter.picked();
+        self.painter.mark(None);
+        if from == (y, x) || text.is_empty() {
+          return json!(["click", self.painter.at(x, y)]);
+        }
+        return json!(["marked", text]);
+      }
+      (wheel, _) if wheel.starts_with("wheel") => return json!(["key", wheel]),
+      _ => {}
+    }
+    json!(["nothing"])
+  }
+
+  /// Send what waits, and read what the session said.
+  fn hear(&mut self) -> Vec<String> {
+    let Link::Up { stream, rest, out } = &mut self.link else { return Vec::new() };
+    let mut lost = false;
+    while !out.is_empty() && !lost {
+      match stream.write(out) {
+        Ok(size) => drop(out.drain(..size)),
+        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
+        Err(_) => lost = true,
+      }
+    }
+    let (mut bytes, mut whole) = (vec![0; 1 << 16], 0);
+    while !lost && whole < MOST {
+      match stream.read(&mut bytes) {
+        Ok(size) if size > 0 => {
+          rest.extend_from_slice(bytes.get(..size).unwrap_or_default());
+          whole += size;
+        }
+        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
+        Err(why) if why.kind() == ErrorKind::Interrupted => {}
+        Ok(_) | Err(_) => lost = true,
+      }
+    }
+    let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+    let lines: Vec<u8> = rest.drain(..end).collect();
+    let mut events: Vec<String> = String::from_utf8_lossy(&lines).lines().map(|line| format!("[\"line\",{line}]")).collect();
+    if lost {
+      self.link = Link::Down { child: None, next: 0.0 };
+      events.push(json!(["lost", "connecting again"]).to_string());
+    }
+    events
+  }
+
+  /// Take each text of a part that changed, and the size of the terminal.
+  fn look(&mut self, now: f64) -> Result<()> {
+    self.watch = now + WATCH;
+    let size = self.term.size();
+    if size != self.size {
+      self.size = size;
+      self.painter.forget();
+      self.next.push(json!(["size", size.0, size.1]).to_string());
+    }
+    let new = match texts(self.here) {
+      Ok(new) if new != self.texts => new,
+      Ok(_) => return Ok(()),
+      Err(why) => {
+        self.next.push(json!(["note", why.to_string()]).to_string());
+        self.watch = now + 5.0;
+        return Ok(());
+      }
+    };
+    let old = mem::replace(&mut self.texts, new);
+    if old.base != self.texts.base {
+      return self.again("");
+    }
+    for (name, code) in self.texts.kits.iter().filter(|(name, code)| old.kits.get(*name) != Some(code)) {
+      self.next.push(json!(["kit", name, code]).to_string());
+    }
+    for name in old.kits.keys().filter(|name| !self.texts.kits.contains_key(*name)) {
+      self.next.push(json!(["kit", name, ""]).to_string());
+    }
+    Ok(())
+  }
+
+  /// Begin again in a new heap, which reads the session anew. What the parts kept goes over.
+  fn again(&mut self, why: &str) -> Result<()> {
+    self.keep(f64::INFINITY)?;
+    let old = fs::read(self.here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+    self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
+    self.next.clear();
+    if matches!(self.link, Link::Up { .. }) {
+      self.link = Link::Down { child: None, next: 0.0 };
+    }
+    if !why.is_empty() {
+      self.next.push(json!(["note", why]).to_string());
+    }
+    self.begin(&old)
+  }
+
+  /// Give the events of one moment to the parts, do what they ask, and show what they give.
+  fn step(&mut self, acting: bool, events: &[String]) -> Result<()> {
+    self.row += 1;
+    let said = match self.runtime.block_on(self.heap.step(now(), self.row, &format!("[{}]", events.join(",")))) {
+      Ok(said) => said,
+      Err(why) => {
+        self.faults += 1;
+        let (guilty, why) = match why {
+          Stopped::Cut { program, why } => (program, why),
+          Stopped::Raised(why) => (String::new(), why),
+        };
+        if let Some(code) = self.texts.kits.get(&guilty) {
+          self.shut.insert(guilty.clone(), code.clone());
+          self.faults = 0;
+          return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
+        }
+        if self.faults >= FAULTS {
+          return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
+        }
+        return self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()));
+      }
+    };
+    self.faults = 0;
+    self.clock = said.clock;
+    for act in &said.acts {
+      self.act(acting, &serde_json::from_str(act.get())?)?;
+    }
+    let bytes = self.painter.frame(&said.waits, self.size.0, self.size.1);
+    self.term.write(&bytes)?;
+    self.next.extend(self.painter.news().map(|news| news.to_string()));
+    Ok(())
+  }
+
+  fn act(&mut self, acting: bool, act: &Value) -> Result<()> {
+    let one = act.get(1).unwrap_or(&Value::Null);
+    match act.get(0).and_then(Value::as_str).unwrap_or_default() {
+      "send" => {
+        // An event has a key. One that the state holds already began with a key press of an earlier step.
+        let key = one.get("key").and_then(Value::as_str).unwrap_or_default();
+        let known = self.state.as_ref().and_then(|(state, _)| state.pointer("/sent")?.get(key)).is_some();
+        if !key.is_empty() && !acting && !known {
+          self.next.push(json!(["note", "a part tried to speak for you with no key or click of yours"]).to_string());
+        } else if let Link::Up { out, .. } = &mut self.link {
+          out.extend_from_slice(format!("{one}\n").as_bytes());
+        }
+      }
+      "keep" => {
+        let at = if act.get(2) == Some(&Value::Bool(true)) { 0.0 } else { now() + PAUSE };
+        let at = self.state.as_ref().map_or(at, |(_, before)| before.min(at));
+        self.state = Some((one.clone(), at));
+        if at == 0.0 {
+          self.keep(f64::INFINITY)?;
+        }
+      }
+      "theme" => {
+        self.painter.dress(one);
+        self.painter.forget();
+      }
+      "copy" => {
+        let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
+        self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
+      }
+      "quit" => self.open = false,
+      other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
+    }
+    Ok(())
+  }
+
+  /// Write what the parts keep once its time came. It stays in memory too, since it says what a person sent.
+  fn keep(&mut self, now: f64) -> Result<()> {
+    if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
+      *at = f64::INFINITY;
+      let path = self.here.session.join("window.json");
+      files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
+    }
+    Ok(())
+  }
+}
