@@ -24,21 +24,38 @@ pub(crate) struct Here {
   home: PathBuf,
   folder: PathBuf,
   session: PathBuf,
+  /// What names the session of one run, whose daemon ends with the process that started it.
+  once: Option<String>,
+}
+
+/// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
+/// and the folder of the program for a folder that was copied anywhere.
+fn own() -> Result<PathBuf> {
+  // A link to furb, such as one in a folder of the PATH, stands for the furb that it names.
+  let program = env::current_exe().and_then(fs::canonicalize).map_err(Fault::at(Path::new("furb")))?;
+  let folder = program.ancestors().find(|folder| folder.join("text/engine.py").is_file()).map(Path::to_path_buf);
+  folder.ok_or_else(|| Fault::Refused(format!("no folder above {} holds text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
 impl Here {
-  fn new(folder: &Path) -> Result<Self> {
+  fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault::Refused("HOME names no folder".to_owned()))?);
     let place = env::var_os("FURB_HOME").map_or_else(|| home.join(".furb"), PathBuf::from);
-    let root = env::var_os("FURB_ROOT").map_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."), PathBuf::from);
+    let root = match env::var_os("FURB_ROOT") {
+      Some(root) => PathBuf::from(root),
+      None => own()?,
+    };
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
     let mut name = log::digest(folder.as_os_str().as_encoded_bytes());
     name.truncate(12);
+    if let Some(once) = once {
+      name = format!("{name}-{once}");
+    }
     let session = place.join("sessions").join(name);
     fs::create_dir_all(&session).map_err(Fault::at(&session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine }, home, folder, session })
+    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, folder, session, once: once.map(str::to_owned) })
   }
 
   fn places(&self) -> Places {
@@ -51,7 +68,11 @@ impl Here {
   }
 
   fn guest(&self) -> Result<Guest> {
-    let folder = env::var_os("FURB_GUEST").map_or_else(|| self.home.join(".cache/furb-v2/guest"), PathBuf::from);
+    // A folder of furb that was copied holds its own guest.
+    let folder = env::var_os("FURB_GUEST").map_or_else(|| {
+      let own = self.shipped.root.join("guest");
+      if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
+    }, PathBuf::from);
     Guest::new(&folder, &self.home.join(".cache/furb-v2"))
   }
 
@@ -75,7 +96,8 @@ fn serve(here: &Here) -> Result<()> {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
-    session::live(session, listener).await
+    session::live(session, listener, here.once.is_some()).await?;
+    job::quit(&here.session.join("jobs")).map_err(Fault::at(&here.session))
   })
 }
 
@@ -101,18 +123,24 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
 fn act() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
+  let here = || Here::new(Path::new("."), None, None);
   match words.as_slice() {
-    [] => window::open(&Here::new(Path::new("."))?),
+    [] => window::open(&here()?),
     ["keep", folder] => {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
     }
-    ["serve", folder] => serve(&Here::new(Path::new(folder))?),
-    ["config", words @ ..] => config(&Here::new(Path::new("."))?, words),
-    ["ask", text @ ..] => talk::ask(&Here::new(Path::new("."))?, &text.join(" ")),
-    ["say", text @ ..] => talk::say(&Here::new(Path::new("."))?, &text.join(" ")),
-    ["watch"] => talk::watch(&Here::new(Path::new("."))?),
-    _ => Err(Fault::Refused("furb | furb ask <text> | furb say <text> | furb say /<command> | furb watch | furb config [--here | --project] [<key> [<value>]] | furb serve <folder>".to_owned())),
+    ["compile", folder, target] => guest::compile(Path::new(folder), target),
+    ["serve", folder] => serve(&Here::new(Path::new(folder), None, None)?),
+    ["serve", folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
+    ["serve", folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),
+    ["config", words @ ..] => config(&here()?, words),
+    ["run", "--model", model, text @ ..] if !text.is_empty() => talk::run(Some(model), &text.join(" ")),
+    ["run", text @ ..] if text.first().is_some_and(|word| !word.starts_with("--")) => talk::run(None, &text.join(" ")),
+    ["ask", text @ ..] => talk::ask(&here()?, &text.join(" ")),
+    ["say", text @ ..] => talk::say(&here()?, &text.join(" ")),
+    ["watch"] => talk::watch(&here()?),
+    _ => Err(Fault::Refused("furb | furb run [--model <model>] <text> | furb ask <text> | furb say <text> | furb say /<command> | furb watch | furb config [--here | --project] [<key> [<value>]] | furb serve <folder>".to_owned())),
   }
 }
 
