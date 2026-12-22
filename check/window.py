@@ -42,7 +42,10 @@ class Window:
     except OSError: return False
     self.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
     return True
-  def type(self, text): os.write(self.fd, text.encode())
+  def type(self, text):
+    """Give keys, and read between them as a terminal does: a window whose output nobody takes waits."""
+    keys = text.encode()
+    for at in range(0, len(keys), 512): os.write(self.fd, keys[at:at + 512]); self.read(0 if at + 512 >= len(keys) else 0.01)
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
   def until(self, sought, wait=10):
     """The seconds until the screen holds a pattern."""
@@ -119,6 +122,22 @@ def fill(w, many):
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
 
+def scrolls(w):
+  """Each turn of the wheel counts, also when many come at once, and the end comes back."""
+  w.until("● script")
+  fill(w, 900)
+  w.until("thing 899 of many")
+  w.type("\x1b[<64;20;10M" * 100)  # 300 rows, and each message takes 3
+  w.until("more below")
+  top = [int(n) for n in re.findall(r"thing (\d+) of", w.rest(0.5))]
+  assert top and 780 <= top[-1] <= 805, top
+  w.type("\x1b[<65;20;10M" * 40)
+  low = [int(n) for n in re.findall(r"thing (\d+) of", w.rest(0.5))]
+  assert low and 35 <= low[-1] - top[-1] <= 45, (top, low)
+  w.type("\x1b[1;5F"); w.until("thing 899 of many")
+  w.type("\x1b[<64;20;10M" * 3000)
+  w.until("thing 0 of many", 10)
+
 def part(w):
   """A part of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
   w.until("● script")
@@ -185,7 +204,7 @@ def signs(w):
   (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
   w.until("● script")
   w.type("/"); w.until("/help +Say what each command does")
-  w.type("sto"); w.until("/stop"); w.type("p x\r"); w.until("nothing named x runs")
+  w.type("sto"); w.until("│ /sto"); w.type("p x\r"); w.until("nothing named x runs")
   w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("│ /nope")
   w.type("\x15$kn"); w.until("knit +Use when you knit")
   w.type("\t"); w.until(r"│ \$knit ")
@@ -295,7 +314,7 @@ WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, part, sizes, asks, signs, people, settings, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
 
 def main():
   names = sys.argv[1:]

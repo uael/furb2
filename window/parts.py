@@ -52,12 +52,16 @@ def scroll(rows):
   last = len(items) - 1
   if last < 0: return
   if where.at is None: where.at, where.skip = last, 0
-  else: where.skip = min(where.skip, me.skip)
   where.skip += rows
-  tall = lambda i: me.laid.get(items[i].key, 1)
+  tall = lambda i: me.laid.get(items[i].key, 3)  # what was never drawn has no height yet
   while where.skip >= tall(where.at) and where.at > 0: where.skip -= tall(where.at); where.at -= 1
   while where.skip < 0 and where.at < last: where.at += 1; where.skip += tall(where.at)
   if where.skip <= 0 and where.at == last: where.at, where.skip = None, 0
+
+@on("laid")
+def drawn(*_):
+  """The top of all stops a scroll."""
+  if where.at is not None: where.skip = min(where.skip, me.skip)
 
 @key("pageup")
 def _(): scroll(me.height // 2)
@@ -344,11 +348,13 @@ def found():
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
 def usage():
-  """Each command by its name, with its words and what it does: those of this window, then those of the session."""
+  """Each command by its name, with its words and what it does: what was used last, then those of this window, then those of the session."""
   of = {c["name"]: (c["words"], c["about"].split("\n")[0]) for c in me.commands.get("main", [])}
   for n, f in sorts("command").items():
     of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], (inspect.getdoc(f) or "").split("\n")[0]
-  return dict(sorted(of.items()))
+  used = [*dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/")]
+  own = {*sorts("command"), "model"}
+  return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else len(used), c[0] not in own, c[0])))
 
 @complete("/")
 def commands(_): return [[n, about] for n, (_, about) in usage().items()]
@@ -604,6 +610,19 @@ def stop(name="", mind="main"):
   which = [a for a in running() if a.name == name] if name else [a for a in running(mind) if a.kind != "prompt"]
   if not which: return notice(f"nothing named {name} runs" if name else "nothing runs", "warn")
   halt(which)
+
+@command
+def find_(said=""):
+  """Find a text in this session, back in time. ctrl+f does the same."""
+  search()
+  if said: press("type", said)
+
+@command
+def copy_():
+  """Copy the last thing that a mind said. A drag of the mouse copies any part."""
+  last = next((i for i in reversed(items) if i.sort == "talk" and i.who in minds), None)
+  if not last: return notice("no mind said anything yet", "warn")
+  copy(last.text)
 
 @command
 def help():
