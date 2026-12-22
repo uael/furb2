@@ -11,7 +11,7 @@ A part is a function with a public name that gives what it shows. A kit brings i
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -172,8 +172,9 @@ def state(name, **first):
   if not isinstance(one, State): one = kept[name] = State(one or {})
   for k, v in first.items(): one.setdefault(k, v)
   return one
-me.dirty = False
+me.dirty = me.acting = False
 
+def title(text): do("title", text)
 def do(kind, *x): out.append([kind, *x])
 def save():
   """Keep the state on the disk now, and not at the next pause."""
@@ -207,7 +208,7 @@ def call(name, f, *x):
 
 def press(name, *x):
   """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. A function of @key("*") gets each key that no other took, with its name."""
-  if dialogs: return call(name, dialogs[-1], name, *x)
+  if taker := next((d for d in reversed(dialogs) if getattr(d, "on", True)), None): return call(name, taker, name, *x)
   for asked, *also in (name,), ("*", name):
     for m in reversed(doors.get(("key", asked), [])):
       if call(name, m[3], *also, *x) is not False: return True
@@ -239,11 +240,48 @@ def order(line):
   call(f"/{name}", known[name], *got, **named) if not named else call(f"/{name}", lambda: known[name](*got, **named))
   return True
 
+# Dialogs: what a command or a kit asks this person, as await choose("Which?", ["one", "two"]).
+
+class Dialog:
+  """A question of this window. One that a key or a click opened takes the keys, and any other waits for tab or a click, so it never takes what is being typed."""
+  def __init__(self, title, options=None, value="", lines=False, hint=""):
+    self.title, self.options, self.value, self.lines, self.hint = title, options, value, lines, hint
+    self.pick, self.caret, self.on, self.done = 0, len(value), me.acting, loop.create_future()
+    dialogs.append(self)
+  def end(self, value):
+    if self in dialogs: dialogs.remove(self)
+    if not self.done.done(): self.done.set_result(value)
+  def found(self): return [o for o in self.options if self.value.lower() in str(o).lower()]
+  def __call__(self, name, *x):
+    lo, hi = self.value[:self.caret], self.value[self.caret:]
+    match name:
+      case "esc" | "ctrl+c": self.end(None)
+      case "enter" if self.options is None: self.end(self.value)
+      case "enter" if self.found(): self.end(self.found()[self.pick % len(self.found())])
+      case "click" if x[0].startswith("choose "): self.end(self.found()[int(x[0][7:])])
+      case "up" | "shift+tab" if self.options: self.pick -= 1
+      case "down" | "tab" if self.options: self.pick += 1
+      case "shift+enter" | "ctrl+j" | "alt+enter" if self.lines: self.value, self.caret = lo + "\n" + hi, self.caret + 1
+      case "type" | "paste": self.value, self.caret, self.pick = lo + x[0] + hi, self.caret + len(x[0]), 0
+      case "backspace" if lo: self.value, self.caret, self.pick = lo[:-1] + hi, self.caret - 1, 0
+      case "left": self.caret = max(self.caret - 1, 0)
+      case "right": self.caret = min(self.caret + 1, len(self.value))
+      case "ctrl+u": self.value, self.caret = hi, 0
+
+async def choose(title, options):
+  """Ask for one of these, for that one or for None after esc. Typing finds one."""
+  return await Dialog(title, [*options]).done
+async def sure(title): return await Dialog(title, ["yes", "no"]).done == "yes"
+async def ask(title, value="", lines=False, hint=""):
+  """Ask for a text, of several lines when lines is set."""
+  return await Dialog(title, None, value, lines, hint).done
+
 # The session, from its facts alone.
 
 class Act:
   """Something that a mind did or still does. end is the time of its end, or None."""
   end = value = error = None
+  printed = ""  # what a program printed, or the fault that ended it, once its mind was told
   def __init__(self, mind, name, kind, by, words, at): self.mind, self.name, self.kind, self.by, self.words, self.at = mind, name, kind, by, words, at
   @property
   def lasted(self): return (self.end or me.now) - self.at
@@ -299,7 +337,11 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       case "stop", [id]: over(mind, id, at, error="stopped")
       case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
       case ("forget" | "craft"), _: pass
-      case _ if a.by: work(a, key)
+      case _ if a.by:
+        work(a, key)
+        if kind == "reply":
+          for name, said in w[3]:  # what a program printed or raised comes with the next ask of its mind
+            if name.startswith("from ") and (one := acts.get((mind, name[5:]))): one.printed += said + "\n"
     return
   match kind, w:
     case "say", [who, to, about, text]:
@@ -410,6 +452,7 @@ def send(**said):
 # What comes in, and what goes out.
 
 def hear(kind, *x):
+  me.acting = kind in ("key", "type", "paste", "click")
   match [kind, *x]:
     case ["open", about, old]:
       me.__dict__.update(about)
@@ -439,5 +482,8 @@ def draw():
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", theme)
+  if (status := show("status")) != me.status:
+    me.status = status
+    do("status", *status)
   if me.dirty: me.dirty = False; do("keep", kept, False)
   return tree

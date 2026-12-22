@@ -155,7 +155,116 @@ def sizes(w):
   w.until("two")
   assert "hereone" in w.text(), w.text()
 
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, part, sizes)}
+def asks(w):
+  """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the shape that was asked for."""
+  w.until("● script")
+  w.type("Go\r")
+  w.until("Shall I")
+  w.type("y")
+  w.until("│ y")
+  assert "answered" not in w.text(), w.text()
+  w.type("\x7f\t")
+  w.until("answer main")
+  w.type("\x1b[B\r")
+  w.until("Which one")
+  w.type("\t")
+  w.until("answer main")
+  w.type("bl")
+  w.until("│ bl")
+  w.type("\r")
+  w.until("got False and blue")
+  w.type("\x1b"); w.rest(0.2); w.type("\x1b")
+  w.until("stopped .*sleep 77", 5)
+  w.rest(0.5)
+  assert "running" not in w.text().splitlines()[-1], w.text()
+
+def signs(w):
+  """Each sign completes what it names, and a wrong command keeps what was typed."""
+  (w.room / "some_file.txt").write_text("")
+  (w.room / ".agents/skills/knit").mkdir(parents=True)
+  (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
+  w.until("● script")
+  w.type("/"); w.until("/help +Say what each command does")
+  w.type("sto"); w.until("/stop"); w.type("p x\r"); w.until("nothing named x runs")
+  w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("│ /nope")
+  w.type("\x15$kn"); w.until("knit +Use when you knit")
+  w.type("\t"); w.until(r"│ \$knit ")
+  w.type("\x15@some"); w.until("@some_file.txt"); w.type("\t"); w.until("│ @some_file.txt ")
+
+PI = '''
+"""One use of each thing that the interface of an extension of Pi can do."""
+where = state("mine", count=0)
+@wrap("top")
+def header(top): return column(top, text(("HEADER", "accent")))              # setHeader
+@wrap("foot")
+def footer(foot): return column(text(f"FOOTER {where.count}"), foot)          # setFooter, setStatus
+@wrap("input")
+def widget(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
+@wrap("theme")
+def pink(colors): return colors | {"accent": "#ff00ff"}                       # setTheme
+@wrap("talk")
+def renderer(node, item): return column(node, text("RENDERED"))               # registerMessageRenderer
+@part("act bash")
+def tool(a): return text("TOOL " + a.words[0])                                # renderCall, renderResult
+@wrap("run")
+def working(node, a): return column(node, text("WORKING"))                    # setWorkingMessage, setWorkingIndicator
+@part("welcome")
+def hello(): return middle(text("HELLO"))
+@complete("#")
+def issues(word): return [["12-crash", "an issue"], ["13-slow", "another"]]   # addAutocompleteProvider
+@key("ctrl+g")
+def shortcut(): where.count += 1                                              # registerShortcut
+@on("key")
+def every(name): where.last = name                                            # onTerminalInput
+@command
+async def doors(what="none"):
+  """Ask one of each."""
+  color = await choose("Which color?", ["red", "green", "blue"])              # select
+  fine = await sure("Is that fine?")                                          # confirm
+  name = await ask("Your name?")                                              # input
+  more = await ask("Your story?", "once", lines=True)                         # editor
+  notice(f"{what} {color} {fine} {name} {more!r}", "good", 60)                # notify
+  title("A TITLE")                                                            # setTitle
+  state("draft").text = "set"                                                 # setEditorText, getEditorText
+  state("draft").caret = 3
+  press("paste", " and pasted")                                               # pasteToEditor
+def over(name, *x):                                                           # custom
+  if name == "esc": dialogs.remove(over)
+@command
+def overlay():
+  """Take the keys."""
+  dialogs.append(over)
+@wrap("room")
+def covered(room): return middle(text("OVERLAY")) if over in dialogs else room
+'''
+
+def pi(w):
+  """A kit does each thing that an extension of Pi can do with the window."""
+  kit = w.base / "home/kits/mine"
+  kit.mkdir()
+  (kit / "window.py").write_text(PI)
+  (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
+  w.until("● script")
+  for sought in "HEADER", "FOOTER 0", "ABOVE", "BELOW", "HELLO": w.until(sought, 3)
+  w.type("\x07"); w.until("FOOTER 1", 2)
+  w.type("#sl"); w.until("#13-slow +another"); w.type("\t"); w.until("│ #13-slow ")
+  w.type("\x15/doors all\r")
+  w.until("Which color"); w.type("gr\r")
+  w.until("Is that fine"); w.type("\r")
+  w.until("Your name"); w.type("Ada\r")
+  w.until("Your story"); w.type("\x1b[13;2utwo\r")
+  w.until(r"all green True Ada 'once\\ntwo'"); w.until("│ set and pasted")
+  assert w.screen.title == "A TITLE", w.screen.title
+  w.type("\x15/overlay\r"); w.until("OVERLAY"); w.type("zz"); w.type("\x1b"); w.until("HELLO")
+  assert "zz" not in w.text()
+  w.type("go\r")
+  w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi", 10)
+
+WORDS = {
+  "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
+  "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
+}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, part, sizes, asks, signs, pi)}
 
 def main():
   names = sys.argv[1:]
@@ -173,7 +282,7 @@ def main():
     kit.mkdir(parents=True)
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
-    (kit / "words").write_text('tell("heard")')
+    (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
     began, w = time.monotonic(), Window(base)
     try: SCENARIOS[name](w); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True)
     except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:3000]}", flush=True)

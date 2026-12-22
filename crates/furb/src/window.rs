@@ -8,7 +8,7 @@ use compio::runtime::Runtime;
 use draw::Painter;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::net::UnixStream, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a part, and for the size of a terminal that does not tell it.
@@ -59,6 +59,9 @@ struct Window<'a> {
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   open: bool,
+  /// The build that this process runs, by the time of its file.
+  build: Option<SystemTime>,
+  renewed: bool,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
@@ -111,11 +114,26 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let heap = fresh(here, &runtime, &guest, &texts)?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, shut: BTreeMap::new(), open: true };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, shut: BTreeMap::new(), open: true, build: built(), renewed: false };
   let old = fs::read(here.session.join("window.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
-  done
+  let newer = window.renewed;
+  drop(window);
+  done?;
+  if newer { again() } else { Ok(()) }
+}
+
+/// When the file of this program was built. A file that is not old enough can still be half written.
+fn built() -> Option<SystemTime> {
+  env::current_exe().ok().and_then(|path| fs::metadata(path).ok()).and_then(|file| file.modified().ok())
+}
+
+/// Go on as the build that stands there now. The state of the parts stands on the disk, so the draft goes over.
+#[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
+fn again() -> Result<()> {
+  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  Err(Fault::at(&program)(Command::new(&program).exec()))
 }
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
@@ -227,6 +245,10 @@ impl Window<'_> {
     } else {
       Vec::new()
     };
+    // A terminal that does not tell when it turns light or dark is asked each time that a person comes back to it.
+    if typed.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
+      self.term.ask()?;
+    }
     let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
     Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
   }
@@ -239,7 +261,7 @@ impl Window<'_> {
       Input::Mouse { what, x, y } => self.moused(what, x, y),
       Input::Focus(here) => json!(["focused", here]),
       Input::Paper(color) => json!(["paper", color]),
-      Input::Nothing => json!(["nothing"]),
+      Input::Turned | Input::Nothing => json!(["nothing"]),
     }
   }
 
@@ -302,6 +324,11 @@ impl Window<'_> {
   /// Take each text of a part that changed, and the size of the terminal.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
+    let new = built();
+    if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
+      (self.open, self.renewed) = (false, true);
+      return Ok(());
+    }
     let size = self.term.size();
     if size != self.size {
       self.size = size;
@@ -406,6 +433,15 @@ impl Window<'_> {
       "copy" => {
         let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
         self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
+      }
+      "title" | "status" => {
+        let plain: String = one.as_str().unwrap_or_default().chars().filter(|sign| !sign.is_control()).collect();
+        let said = if act.get(0) == Some(&json!("title")) {
+          format!("\x1b]2;{plain}\x07")
+        } else {
+          format!("\x1b]7501;app=furb:state={plain}{}\x1b\\", if plain == "blocked" { ":kind=question" } else { "" })
+        };
+        self.term.write(said.as_bytes())?;
       }
       "quit" => self.open = false,
       other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),

@@ -5,8 +5,9 @@ use std::{io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 
 /// The other screen, paste as one text, the mouse with its drags, the focus, wide signs as one, the size as it changes, keys with
 /// their names, and what color the paper has.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[>1u\x1b[2J\x1b]11;?\x1b\\";
-const LEAVE: &str = "\x1b[<u\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>1u\x1b[2J";
+const LEAVE: &str = "\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
+const PAPER: &str = "\x1b]11;?\x1b\\";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
 
 pub(crate) struct Term {
@@ -23,6 +24,8 @@ pub(crate) enum Input {
   Mouse { what: &'static str, x: usize, y: usize },
   Focus(bool),
   Paper(String),
+  /// The terminal turned light or dark.
+  Turned,
   /// Bytes that say nothing to a window.
   Nothing,
 }
@@ -43,7 +46,13 @@ impl Term {
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
     let term = Self { stdin, was, rest: Vec::new() };
     term.write(ENTER.as_bytes())?;
+    term.ask()?;
     Ok(term)
+  }
+
+  /// Ask for the color of the paper, which comes as an input.
+  pub(crate) fn ask(&self) -> Result<()> {
+    self.write(PAPER.as_bytes())
   }
 
   pub(crate) fn stdin(&self) -> &Stdin {
@@ -116,7 +125,7 @@ fn next(bytes: &[u8]) -> Option<(Input, usize)> {
             return Some((Input::Key(format!("alt+{}", if sign == ' ' { "space".to_owned() } else { sign.to_string() })), 1 + sign.len_utf8()));
           }
           Input::Key(name) => Input::Key(format!("alt+{name}")),
-          other @ (Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Nothing) => other,
+          other @ (Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
         };
         Some((input, size + 1))
       }
@@ -210,6 +219,7 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
     (b'u', _) => named(one, mods),
     (b'I', _) => Input::Focus(true),
     (b'O', _) => Input::Focus(false),
+    (b'n', _) if words.starts_with("?997") => Input::Turned,
     _ if words.starts_with('?') => Input::Nothing,
     _ => letter(last, mods),
   };
