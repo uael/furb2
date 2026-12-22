@@ -81,7 +81,7 @@ def judge(base, where, see):
   holds(work, run(work, "nobody-answers"), 1, err="no kit answers for the model nobody-answers")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
-  left = case(base, "left", 'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("sleep 2; echo > late")\nclose("early")')
+  left = case(base, "left", 'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; sleep 2; echo > late")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
   holds(left, run(left), 0, "early\n")
 
   cut = case(base, "cut", 'await bash("echo > started; sleep 2; echo > late")\nclose("never")')
