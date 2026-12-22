@@ -1,0 +1,31 @@
+about = "Any model of OpenRouter, paid with your key there."
+default = true  # whether each mind runs it from its start
+
+[provider]
+models = ["openrouter/*"]
+program = "openrouter.py"
+
+[settings.key]
+type = "secret"
+default = { env = "OPENROUTER_API_KEY" }
+about = """Your key: { env = "NAME" }, { file = "~/a.key" } or { keychain = "service" }"""
+
+[settings.url]
+type = "text"
+default = "https://openrouter.ai/api/v1"
+about = "The address that is asked. The variable OPENROUTER_BASE_URL wins over it"
+
+[settings.hosts]
+type = "list of texts"
+default = []
+about = """The hosts that may run a model, first choice first, such as ["deepinfra/fp8"]. With none, OpenRouter chooses"""
+
+[settings.quiet]
+type = "seconds"
+default = 30
+about = "After how much silence of the model you are told"
+
+[settings.stall]
+type = "seconds"
+default = 600
+about = "After how much silence of the model it is asked again"

@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Proves claude.py with a stand-in for Claude Code. It asks nobody, costs nothing and takes a few seconds: python3 try.py
+
+Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
+"""
+import json, os, re, signal, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60}
+USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
+DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000}}
+A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
+
+
+def play(case):
+  """What the stand-in writes. It counts its starts in a file of the job, so a second try can go another way."""
+  with open('starts', 'a') as file:
+    file.write(os.environ.get('CLAUDE_CODE_OAUTH_TOKEN', '-')[-1] + '%d\n' % os.getpid())
+  with open('starts') as file:
+    starts = file.read().split()
+  first, account = len(starts) == 1, starts[-1][0]
+  tell = lambda **event: print(json.dumps(event), flush=True)
+  stream = lambda **event: tell(type='stream_event', event=event)
+
+  def limits(status, end, **more):
+    window = {'status': status, 'resetsAt': end}
+    tell(type='rate_limit_event', rate_limit_info=dict(window, unifiedWindows={'five_hour': window}, **more))
+
+  def begin(*pieces):
+    stream(type='message_start', message={'usage': USED})
+    for piece in pieces:
+      stream(type='content_block_delta', delta={'type': 'text_delta', 'text': piece})
+
+  def end(why='end_turn'):
+    stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
+    tell(type='result', is_error=False, modelUsage={'m': {'contextWindow': 200000}})
+
+  if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'no secret') and account == 'a':
+    limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
+    return tell(type='result', is_error=True, result='You have hit your limit')
+  if case == 'credits' and account == 'a':
+    limits('allowed', int(time.time()) + 60, isUsingOverage=True)
+    return time.sleep(60)
+  if case == 'signed out' and account == 'a':
+    return tell(type='result', is_error=True, result='Please run /login')
+  if case == 'network' and first:
+    tell(type='system', subtype='api_retry', error='offline', retry_delay_ms=100)
+    return tell(type='result', is_error=True, result='API Error: Connection error.')
+  if case == 'hang' and first or case == 'stop':
+    return time.sleep(60)
+  if case == 'error':
+    return print('error: unknown option', file=sys.stderr) or sys.exit(1)
+  if case == 'cut':
+    return begin('x = 1\n', 'y =')
+  if case == 'login':
+    folder = os.path.join(os.environ['CLAUDE_CONFIG_DIR'], 'projects', 'x')
+    os.makedirs(folder, exist_ok=True)
+    session = sys.argv[sys.argv.index('--session-id') + 1] if first else 'none'
+    with open(os.path.join(folder, session + '.jsonl'), 'w') as file:
+      file.write(json.dumps({'type': 'attachment', 'attachment': {'type': 'session_context', 'context': {'userEmail': 'x'}}}) + '\n')
+  if case == 'fence':
+    begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
+  else:
+    begin('x = 1\n', 'y = 2')
+  end('refusal' if case == 'refusal' else 'end_turn')
+
+
+REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
+GROWN = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
+# case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
+CASES = {
+  'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
+  'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
+  'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("while time.time() < until", "while False")),
+  'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
+  'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit, b is at its limit'] + REPLY, None,
+    ("min(map(", "max(map(")),
+  'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
+  'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
+  'network': ({}, ['offline', 'Connection error'] + REPLY, None, ("compile('connect|", "compile('")),
+  'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
+    ("if silent:", "if False:")),
+  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], 'The reply has no end', ("if reply.sent or", "if")),
+  'refusal': ({}, REPLY[:2], 'safety check', ("if why not in (", "if why in ('x', ")),
+  'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
+  'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
+  'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
+    ("part = ", "text += os.environ.get('TOKEN_A', ''); part = ")),
+  'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
+  'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name, text)", "'#%s\\n%s %s' % (name, text, time.time())")),
+}
+
+
+def ask(folder, program, case, turns):
+  """Start the program on a case, as the daemon does: in a folder and a process group of its own."""
+  os.makedirs(folder, exist_ok=True)
+  settings = dict(SETTINGS, accounts=[], command=[sys.executable, os.path.abspath(__file__), 'play', case])
+  settings.update(CASES[case][0])
+  with open(os.path.join(folder, 'ask.json'), 'w') as file:
+    json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'turns': turns, 'same': 0, 'mind': 'root', 'settings': settings}, file)
+  env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
+  return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
+    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
+def alive(pid):
+  try:
+    os.kill(pid, 0)
+    return True
+  except OSError:
+    return False
+
+
+def read(folder, name):
+  with open(os.path.join(folder, name)) as file:
+    return file.read()
+
+
+def wrong(folder, program, case):
+  """What is wrong in a case, or nothing."""
+  _, lines, cause, _ = CASES[case]
+  child = ask(folder, program, case, GROWN[:1] if case == 'login' else GROWN[:3])
+  if case == 'stop':
+    while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
+      time.sleep(0.02)
+    os.killpg(child.pid, signal.SIGTERM)
+    child.wait()
+    time.sleep(0.2)
+    left = [pid for pid in [int(read(folder, 'starts').split()[0][1:])] if alive(pid)]
+    return [os.kill(pid, signal.SIGKILL) for pid in left] and 'Claude Code still runs after the stop'
+  try:
+    out, err = child.communicate(timeout=8)
+  except subprocess.TimeoutExpired:
+    os.killpg(child.pid, signal.SIGKILL)
+    out, err = child.communicate()
+  got = [json.loads(line) for line in out.splitlines()]
+  fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
+  same = len(got) == len(lines) and all(map(fits, lines, got))
+  if not same or child.returncode != (1 if cause else 0) or not re.search(cause or r'\A\Z', err) or cause and err.count('\n') > 2:
+    return 'exit %s, lines %s, stderr %s' % (child.returncode, got, err[-300:])
+  if case == 'no secret':
+    held = [os.path.join(at, name) for at, _, names in os.walk(folder) for name in names]
+    return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'
+  if case == 'login':
+    ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
+    return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'
+  if case == 'same bytes':
+    before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
+    ask(folder, program, case, GROWN).communicate(timeout=8)
+    after = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
+    return (after[:len(before)] != before or len(after) != 4) and 'the past changed'
+
+
+def main():
+  sources, failed = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, []
+
+  def both(case):
+    with tempfile.TemporaryDirectory() as folder:
+      old, new = CASES[case][3]
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new))
+      right, fault = os.path.join(folder, 'right'), os.path.join(folder, 'fault')
+      found = any(old in text for text in sources.values())
+      return case, wrong(right, os.path.join(HERE, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'claude.py'), case)
+
+  with ThreadPoolExecutor(8) as pool:
+    for case, bad, seen in pool.map(both, CASES):
+      bad and failed.append('%s: %s' % (case, bad))
+      seen or failed.append('%s: the planted fault was not seen' % case)
+  print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  sys.exit(bool(failed))
+
+
+if __name__ == '__main__':
+  play(sys.argv[2]) if sys.argv[1:2] == ['play'] else main()
