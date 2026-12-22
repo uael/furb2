@@ -99,6 +99,25 @@ of the daemon opens a copy of the sessions first, and the last good build stays 
 Old sessions, a second language, furb as a library, going back in time, a sandbox for commands, MCP and web in the core, and Windows.
 A shape carries its version from the start, so a reader for an older one has a place to stand later.
 
+### 15. Time
+
+| Option | Weight | Why |
+|---|---|---|
+| **Time is a value of each event, and a deadline is an act** | 91 | The core never reads a clock. A replay gets the same times, and a test moves time by a number. |
+| Order alone, with no time in the core | 48 | The purest form. But `sleep`, a timeout and a retry at the reset of a limit then need a timer of their own in each part outside. |
+| The core reads the clock where it needs it | 6 | A past word then reads the present, and a test must wait. |
+
+Four rules follow:
+
+- Order comes from the row of the log and never from a time, so a clock that moves back changes no order. The daemon gives no event an
+  earlier time than the one before it.
+- Only a deadline that a word or a person asked for can wake anything. No rule reads how old a thing is, so silence is never a signal.
+- The limit of a command belongs to its job, which counts only while the machine is awake. A `sleep` names a moment, so it ends when that
+  moment has passed, also after the machine slept.
+- The limit of a step is a clock of the daemon. Its result is a fact in the log, so a replay never measures again.
+
+The price: time stands still inside a step. A word that times a loop of its own reads zero, and it measures with a command instead.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
