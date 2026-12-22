@@ -499,7 +499,9 @@ impl Painter {
     }
     let (sought, found) = (word(opts, "seek").to_lowercase(), self.look("found"));
     if !sought.is_empty() {
-      lines.iter_mut().for_each(|line| light(line, &sought, found));
+      for line in &mut lines {
+        light(line, &sought, found);
+      }
     }
     lines
   }

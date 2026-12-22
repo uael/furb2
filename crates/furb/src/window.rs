@@ -254,8 +254,8 @@ impl Window<'_> {
       ("up", Some(from)) => {
         self.held = None;
         let text = self.painter.picked();
+        self.painter.mark(None);
         if from == (y, x) || text.is_empty() {
-          self.painter.mark(None);
           return json!(["click", self.painter.at(x, y)]);
         }
         return json!(["marked", text]);
