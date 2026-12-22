@@ -1,0 +1,26 @@
+//! fault: the one error of the crate. Each says what failed and where, in words for a person.
+use std::{io, path::Path};
+
+#[derive(Debug, thiserror::Error)]
+pub(crate) enum Fault {
+  #[error("{0}: {1}")]
+  File(String, io::Error),
+  #[error("the log: {0}")]
+  Store(#[from] rusqlite::Error),
+  #[error("a text that is no JSON: {0}")]
+  Json(#[from] serde_json::Error),
+  #[error("the guest: {0}")]
+  Guest(String),
+  #[error("{0}")]
+  Refused(String),
+}
+
+impl Fault {
+  /// The error of a file, with its path.
+  pub(crate) fn at(path: &Path) -> impl FnOnce(io::Error) -> Self {
+    let path = path.display().to_string();
+    move |why| Self::File(path, why)
+  }
+}
+
+pub(crate) type Result<T, E = Fault> = std::result::Result<T, E>;

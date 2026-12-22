@@ -8,11 +8,11 @@ rust-version = "1.100"
 
 [workspace.dependencies]
 # What a feature leaves out cannot be written, until a dependency turns it on: no `block_on` and no channel of
-# `futures-util`, and of `tokio` no second thread (`rt-multi-thread`) and no second way to write a file (`fs`).
+# `futures-util`.
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 rustix = { version = "1", features = ["process"] }
 thiserror = { version = "2", default-features = false }
-tokio = { version = "1.55", features = ["io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+compio = { version = "0.19", features = ["macros","process","time","signal","net","runtime","io"] }
 unsync = "0.2.1"
 
 # Each lint stands at `warn`, and `.cargo/config.toml` makes each warning fail the build. A lint is here only when no
@@ -75,6 +75,10 @@ absolute_paths = "warn"
 mod_module_files = "warn"
 module_name_repetitions = "warn"
 use_self = "warn"
+
+# The compiler of the guest is a dependency: with no optimization it takes minutes for one module.
+[profile.dev.package."*"]
+opt-level = 2
 
 [profile.release]
 overflow-checks = true

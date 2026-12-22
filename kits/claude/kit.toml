@@ -1,0 +1,38 @@
+about = "Claude, through the program Claude Code and your subscription."
+default = true  # whether each mind runs it from its start
+
+[provider]
+models = ["claude-*", "haiku", "sonnet", "opus", "fable"]
+program = "claude.py"
+
+[settings.command]
+type = "list of texts"
+default = ["claude"]
+about = "The program Claude Code, with words that go before its flags"
+
+[settings.accounts]
+type = "list of tables"
+default = []
+about = """Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and one of these:
+  token = { file = "~/a.token" }, { env = "NAME" } or { keychain = "service" }, a token that `claude setup-token` made
+  folder = "~/.claude-work", a folder of settings where Claude Code is signed in"""
+
+[settings.order]
+type = "reset or list"
+default = "reset"
+about = "Which account a new conversation takes: the one whose limit resets first, or the first of the list"
+
+[settings.credits]
+type = "yes or no"
+default = false
+about = "Whether Claude may go on with credits that you pay, once the limit of an account is reached"
+
+[settings.quiet]
+type = "seconds"
+default = 30
+about = "After how much silence of Claude you are told"
+
+[settings.stall]
+type = "seconds"
+default = 600
+about = "After how much silence of Claude it is asked again"

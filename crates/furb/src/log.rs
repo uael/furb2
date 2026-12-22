@@ -1,0 +1,320 @@
+//! log: the one truth of a session, in one SQLite file. An event and the acts that it caused stand in it together, or neither does.
+//! The pages of a heap, the open acts and what each prompt waits for stand beside it: all of them can be made again from the log.
+use crate::fault::{Fault, Result};
+use rusqlite::{Connection, OptionalExtension, Row, Transaction, params};
+use serde_json::value::RawValue;
+use sha2::{Digest, Sha256};
+use std::{fmt, path::Path};
+
+pub(crate) const PAGE: usize = 4096;
+/// A text longer than this stands once, by its digest.
+const LONG: usize = 4096;
+const TABLES: &str = "
+pragma journal_mode = wal;
+pragma synchronous = full;
+create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0) strict, without rowid;
+create table if not exists log(
+  n integer primary key, mind text not null, row integer not null, cause integer not null, at real not null, kind text not null,
+  key text, said text, long text, cut text, unique(mind, row), unique(mind, key)) strict;
+create index if not exists kinds on log(mind, kind, row);
+create table if not exists long(digest text primary key, said text not null) strict, without rowid;
+create table if not exists act(mind text not null, name text not null, row integer not null, state text, primary key(mind, name)) strict, without rowid;
+create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
+create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
+create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
+create view if not exists fact as
+  select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+";
+
+pub(crate) struct Log {
+  db: Connection,
+}
+
+/// An event on its way into a mind. The key says what it brings, so the same thing never enters twice.
+#[derive(Clone, Debug)]
+pub(crate) struct Event {
+  pub(crate) mind: String,
+  pub(crate) key: Option<String>,
+  pub(crate) said: String,
+  /// The acts that this event ends, each by its mind and its name.
+  pub(crate) settles: Vec<(String, String)>,
+}
+
+/// An act that stands in the log and that the world must still end.
+#[derive(Clone, Debug)]
+pub(crate) struct Open {
+  pub(crate) mind: String,
+  pub(crate) name: String,
+  pub(crate) said: String,
+  pub(crate) state: Option<String>,
+}
+
+/// One row of the log, as each client reads it. An act names the event that caused it, and an event has 0 there.
+#[derive(Debug, serde::Serialize)]
+pub(crate) struct Fact {
+  pub(crate) n: i64,
+  pub(crate) mind: String,
+  pub(crate) row: i64,
+  pub(crate) cause: i64,
+  pub(crate) at: f64,
+  pub(crate) said: Box<RawValue>,
+  pub(crate) cut: Option<String>,
+}
+
+/// An event of the past with the acts that it caused.
+#[derive(Debug)]
+pub(crate) struct Past {
+  pub(crate) row: i64,
+  pub(crate) at: f64,
+  pub(crate) said: String,
+  pub(crate) acts: Vec<String>,
+}
+
+pub(crate) struct Mind {
+  pub(crate) name: String,
+  pub(crate) base: String,
+  pub(crate) saved: i64,
+  pub(crate) size: i64,
+}
+
+pub(crate) fn digest(text: &[u8]) -> String {
+  let hash = Sha256::digest(text);
+  fmt::from_fn(|f| hash.iter().try_for_each(|byte| write!(f, "{byte:02x}"))).to_string()
+}
+
+/// The first word of an event or an act.
+pub(crate) fn kind(said: &str) -> &str {
+  said.split('"').nth(1).unwrap_or_default()
+}
+
+/// Whether an act asks something of the world. What a mind said, and what it forgot, is done once it stands in the log.
+fn asks(kind: &str) -> bool {
+  !matches!(kind, "forget")
+}
+
+struct Line<'a> {
+  mind: &'a str,
+  row: i64,
+  cause: i64,
+  at: f64,
+  key: Option<&'a str>,
+  said: &'a str,
+  cut: Option<&'a str>,
+}
+
+fn put(to: &Transaction, line: &Line) -> Result<()> {
+  let long = (line.said.len() > LONG).then(|| digest(line.said.as_bytes()));
+  if let Some(digest) = &long {
+    to.prepare_cached("insert or ignore into long values(?, ?)")?.execute(params![digest, line.said])?;
+  }
+  let said = long.is_none().then_some(line.said);
+  to.prepare_cached("insert into log(mind, row, cause, at, kind, key, said, long, cut) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
+    .execute(params![line.mind, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.cut])?;
+  Ok(())
+}
+
+fn settle(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
+  for (mind, name) in settles {
+    to.prepare_cached("delete from act where mind = ? and name = ?")?.execute(params![mind, name])?;
+  }
+  Ok(())
+}
+
+fn fact(row: &Row) -> rusqlite::Result<(Fact, String)> {
+  let said: String = row.get(6)?;
+  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, said: RawValue::NULL.to_owned() };
+  Ok((fact, said))
+}
+
+impl Log {
+  pub(crate) fn open(path: &Path) -> Result<Self> {
+    let db = Connection::open(path)?;
+    db.execute_batch(TABLES)?;
+    Ok(Self { db })
+  }
+
+  pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
+    let mut ask = self.db.prepare_cached("select name, base, saved, size from mind order by name")?;
+    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: r.get(2)?, size: r.get(3)? }))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  pub(crate) fn birth(&self, name: &str, base: &str) -> Result<()> {
+    self.db.execute("insert or ignore into mind(name, base) values(?, ?)", params![name, base])?;
+    Ok(())
+  }
+
+  pub(crate) fn knows(&self, mind: &str, key: &str) -> Result<bool> {
+    Ok(self.db.prepare_cached("select 1 from log where mind = ? and key = ?")?.exists(params![mind, key])?)
+  }
+
+  pub(crate) fn mind(&self, name: &str) -> Result<Mind> {
+    Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: r.get(2)?, size: r.get(3)? }))?)
+  }
+
+  /// A mind that begins as another one was last saved. Its rows go on from there, so no two acts in its heap share a name.
+  pub(crate) fn copy(&mut self, name: &str, source: &str) -> Result<()> {
+    let to = self.db.transaction()?;
+    to.execute("insert or ignore into mind(name, base, saved, size, parent, born) select ?1, base, saved, size, name, saved from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
+    to.commit()?;
+    Ok(())
+  }
+
+  /// The last row and the last time of a mind. A copy begins at those of its source.
+  pub(crate) fn last(&self, mind: &str) -> Result<(i64, f64)> {
+    Ok(self.db.query_row(
+      "select max(born, coalesce((select max(row) from log where mind = name), 0)), coalesce((select max(at) from log where mind = name), (select max(at) from log where mind = parent and row <= born), 0.0) from mind where name = ?",
+      [mind],
+      |r| Ok((r.get(0)?, r.get(1)?)),
+    )?)
+  }
+
+  /// A mind and each one that it was copied from, with the last row that it has of each.
+  fn line(&self, mind: &str) -> Result<Vec<(String, i64)>> {
+    let mut ask = self.db.prepare_cached("with recursive line(name, upto) as (select ?1, 9223372036854775807 union all select parent, born from line join mind using(name) where parent is not null) select name, upto from line")?;
+    let got = ask.query_map([mind], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// Each change of a text of furb that a mind heard, the oldest first.
+  pub(crate) fn changes(&self, mind: &str) -> Result<Vec<String>> {
+    let mut changes = Vec::new();
+    for (name, upto) in self.line(mind)?.into_iter().rev() {
+      let mut ask = self.db.prepare_cached("select said from fact where mind = ? and row <= ? and kind in ('furb', 'kit') and cause = 0 and cut is null order by row")?;
+      let got = ask.query_map(params![name, upto], |r| r.get(0))?;
+      changes.extend(got.collect::<rusqlite::Result<Vec<String>>>()?);
+    }
+    Ok(changes)
+  }
+
+  /// The turns that the model of a mind was last asked with.
+  pub(crate) fn asked(&self, mind: &str) -> Result<Vec<Box<RawValue>>> {
+    let (mut turns, mut need): (Vec<Box<RawValue>>, usize) = (Vec::new(), usize::MAX);
+    for (name, upto) in self.line(mind)? {
+      let mut ask = self.db.prepare_cached("select said from fact where mind = ? and row <= ? and kind = 'reply' and cause > 0 order by row desc")?;
+      let mut rows = ask.query(params![name, upto])?;
+      while need > 0 && let Some(r) = rows.next()? {
+        let (_, _, _, same, mut new): (String, Option<String>, String, usize, Vec<Box<RawValue>>) = serde_json::from_str(&r.get::<_, String>(0)?)?;
+        new.truncate(need.saturating_sub(same));
+        new.append(&mut turns);
+        (turns, need) = (new, need.min(same));
+      }
+    }
+    Ok(turns)
+  }
+
+  /// Keep an event with the acts that it caused, and give the acts that the world must end now.
+  pub(crate) fn took(&mut self, event: &Event, row: i64, at: f64, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+    let to = self.db.transaction()?;
+    let mind = event.mind.as_str();
+    put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
+    settle(&to, &event.settles)?;
+    let mut open = Vec::new();
+    for (act, place) in acts.iter().zip(row + 1..) {
+      let said = act.get();
+      put(&to, &Line { mind, row: place, cause: row, at, key: None, said, cut: None })?;
+      if asks(kind(said)) {
+        let name = format!("{}{place}", kind(said));
+        to.prepare_cached("insert into act(mind, name, row) values(?, ?, ?)")?.execute(params![mind, name, place])?;
+        open.push(Open { mind: mind.to_owned(), name, said: said.to_owned(), state: None });
+      }
+    }
+    to.prepare_cached("insert into waits values(?1, ?2) on conflict(mind) do update set said = ?2")?.execute(params![mind, waits])?;
+    to.commit()?;
+    Ok(open)
+  }
+
+  /// Keep an event whose step was cut. It changed nothing, and a replay passes over it.
+  pub(crate) fn cut(&mut self, event: &Event, row: i64, at: f64, why: &str) -> Result<()> {
+    let to = self.db.transaction()?;
+    put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why) })?;
+    to.commit()?;
+    Ok(())
+  }
+
+  /// End acts that no mind must hear of.
+  pub(crate) fn settle(&mut self, settles: &[(String, String)]) -> Result<()> {
+    let to = self.db.transaction()?;
+    settle(&to, settles)?;
+    to.commit()?;
+    Ok(())
+  }
+
+  /// Each act that is still open, the oldest first.
+  pub(crate) fn open_acts(&self) -> Result<Vec<Open>> {
+    let mut ask = self.db.prepare("select act.mind, act.name, fact.said, act.state from act join fact on fact.mind = act.mind and fact.row = act.row order by fact.n")?;
+    let got = ask.query_map([], |r| Ok(Open { mind: r.get(0)?, name: r.get(1)?, said: r.get(2)?, state: r.get(3)? }))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// What the world must know of an act after a restart, kept before the world does it.
+  pub(crate) fn state(&self, mind: &str, name: &str, state: &str) -> Result<()> {
+    self.db.prepare_cached("update act set state = ? where mind = ? and name = ?")?.execute(params![state, mind, name])?;
+    Ok(())
+  }
+
+  pub(crate) fn saw(&self, mind: &str, path: &str, digest: &str) -> Result<()> {
+    self.db.prepare_cached("insert into seen values(?1, ?2, ?3) on conflict(mind, path) do update set digest = ?3")?.execute(params![mind, path, digest])?;
+    Ok(())
+  }
+
+  pub(crate) fn seen(&self, mind: &str, path: &str) -> Result<Option<String>> {
+    Ok(self.db.prepare_cached("select digest from seen where mind = ? and path = ?")?.query_row(params![mind, path], |r| r.get(0)).optional()?)
+  }
+
+  /// The events of a mind after a row, each with its acts, without those that were cut.
+  pub(crate) fn past(&self, mind: &str, after: i64) -> Result<Vec<Past>> {
+    let mut ask = self.db.prepare_cached("select row, cause, at, said from fact where mind = ? and row > ? and cut is null order by row")?;
+    let mut rows = ask.query(params![mind, after])?;
+    let mut past: Vec<Past> = Vec::new();
+    while let Some(r) = rows.next()? {
+      let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+      if cause == 0 {
+        past.push(Past { row, at, said, acts: Vec::new() });
+      } else if let Some(event) = past.last_mut().filter(|event| event.row == cause) {
+        event.acts.push(said);
+      } else {
+        return Err(Fault::Refused(format!("row {row} of {mind} names the event {cause}, which does not stand before it")));
+      }
+    }
+    Ok(past)
+  }
+
+  pub(crate) fn facts(&self, after: i64, most: usize) -> Result<Vec<Fact>> {
+    let mut ask = self.db.prepare_cached("select n, mind, row, cause, at, cut, said from fact where n > ? order by n limit ?")?;
+    let got = ask.query_map(params![after, i64::try_from(most).unwrap_or(i64::MAX)], fact)?;
+    got.map(|one| {
+      let (mut fact, said) = one?;
+      fact.said = RawValue::from_string(said)?;
+      Ok(fact)
+    }).collect()
+  }
+
+  pub(crate) fn waits(&self) -> Result<Vec<(String, String)>> {
+    let mut ask = self.db.prepare_cached("select mind, said from waits order by mind")?;
+    let got = ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// The saved pages of a mind, each with its place.
+  pub(crate) fn pages(&self, mind: &str) -> Result<Vec<(usize, Vec<u8>)>> {
+    let mut ask = self.db.prepare_cached("select k, data from page where mind = ?")?;
+    let got = ask.query_map([mind], |r| Ok((usize::try_from(r.get::<_, i64>(0)?).unwrap_or(usize::MAX), r.get(1)?)))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// Keep the pages that changed, as the memory stood after this row.
+  pub(crate) fn save<'a>(&mut self, mind: &str, row: i64, size: usize, pages: impl Iterator<Item = (usize, &'a [u8])>) -> Result<()> {
+    let to = self.db.transaction()?;
+    {
+      let mut put = to.prepare_cached("insert into page values(?1, ?2, ?3) on conflict(mind, k) do update set data = ?3")?;
+      for (k, data) in pages {
+        put.execute(params![mind, i64::try_from(k).unwrap_or(i64::MAX), data])?;
+      }
+    }
+    to.execute("update mind set saved = ?, size = ? where name = ?", params![row, i64::try_from(size).unwrap_or(i64::MAX), mind])?;
+    to.commit()?;
+    Ok(())
+  }
+}
