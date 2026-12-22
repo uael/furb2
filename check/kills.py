@@ -76,7 +76,7 @@ class Session:
   def begin(self):
     self.start()
     self.until("door", 120, self.say).close()
-    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = 'task'"))
+    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = '@check task'"))
     self.end()
     self.start()
     began = time.monotonic()

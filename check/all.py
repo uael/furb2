@@ -46,6 +46,11 @@ def kills():
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
   return [out[-1500:]] if code else []
 
+def breaks():
+  if faults := built(): return faults
+  code, out = ran(sys.executable, "-B", "check/breaks.py")
+  return [out[-3000:]] if code else []
+
 def control():
   if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "--plant")
@@ -69,10 +74,10 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills)],
+  [("lint", lint), ("kills", kills), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
-  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
+  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]

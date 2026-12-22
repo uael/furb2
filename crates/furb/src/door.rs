@@ -5,13 +5,15 @@
 //! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
 //! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
 //! `{"key": k, "to": mind, "stop": name}` are events. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
-//! The key is made by the client, so a line that it sends twice counts once. `{"kept": k, "n": n, "row": r}` says that the log holds it
-//! as fact n, which is row r of its mind,
-//! and `{"refused": k, "why": text}` that it never will. A field that nobody knows is passed over.
+//! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
+//! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as fact n, which is row r of its mind, and
+//! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the shape. A field that nobody knows is
+//! passed over.
 //!
 //! Who reads facts also gets what no row holds. `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each
 //! change. `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
 //! `{"halted": [[mind, why]]}` names each mind that cannot go on.
+use crate::session::MAIN;
 use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -32,16 +34,14 @@ pub(crate) struct Client {
   pub(crate) waiting: BTreeMap<String, String>,
   /// How far it read along with each act that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
-  who: String,
-  /// The mind and the key of an event that this client waits for, with the key by which it asked.
-  waits: Vec<(String, String)>,
+  pub(crate) who: String,
 }
 
 pub(crate) enum Asked {
   Nothing,
   Older { before: i64, most: i64 },
   Event { to: String, key: String, words: Vec<Value> },
-  Answer { mind: String, name: String, key: String, value: Value },
+  Answer { to: String, name: String, key: String, value: Value },
 }
 
 #[derive(Deserialize)]
@@ -73,7 +73,7 @@ struct Line {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), waiting: BTreeMap::new(), flows: BTreeMap::new(), who: "@somebody".to_owned(), waits: Vec::new() }
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), waiting: BTreeMap::new(), flows: BTreeMap::new(), who: "@somebody".to_owned() }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {
@@ -83,18 +83,6 @@ impl Client {
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {
     self.put(&json!({"refused": key, "why": why}));
-  }
-
-  /// Remember which event of a mind brings what this client asked under a key. An answer comes under the key of the act that it ends.
-  pub(crate) fn awaits(&mut self, key: &str, mind: &str, event: &str) {
-    self.waits.push((format!("{mind} {event}"), key.to_owned()));
-  }
-
-  pub(crate) fn kept(&mut self, mind: &str, event: &str, (n, row): (i64, i64)) {
-    if let Some(at) = self.waits.iter().position(|(one, _)| one.strip_prefix(mind).and_then(|one| one.strip_prefix(' ')) == Some(event)) {
-      let (_, key) = self.waits.swap_remove(at);
-      self.put(&json!({"kept": key, "n": n, "row": row}));
-    }
   }
 
   pub(crate) fn asked(&mut self, line: &str) -> Result<Asked, String> {
@@ -108,22 +96,23 @@ impl Client {
     if let Some(before) = line.before {
       return Ok(Asked::Older { before, most: line.most.unwrap_or(400).clamp(0, 4000) });
     }
-    let Line { key, to, about, reader, say, prompt, shape, craft, stop, answer, value, .. } = line;
+    let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
+    let Line { key, about, reader, say, prompt, shape, craft, stop, answer, value, .. } = line;
+    if key.is_empty() && (say.is_some() || prompt.is_some() || stop.is_some() || answer.is_some()) {
+      return Err("an event needs a key".to_owned());
+    }
     if let Some(name) = answer {
-      return Ok(Asked::Answer { mind: to, name, key, value });
+      return Ok(Asked::Answer { to, name, key, value });
     }
     let words = if let Some(text) = say {
       vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
     } else if let Some(text) = prompt {
-      vec![json!("prompt"), json!("prompt?"), json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
+      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
     } else if let Some(name) = stop {
       vec![json!("stop"), json!(name)]
     } else {
       return Ok(Asked::Nothing);
     };
-    if key.is_empty() {
-      return Err("an event needs a key".to_owned());
-    }
     Ok(Asked::Event { to, key, words })
   }
 }
