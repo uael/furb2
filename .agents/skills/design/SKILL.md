@@ -81,9 +81,13 @@ that state after each event. Its result is recorded, and each client shows that 
 
 ### 7. What runs outside
 
-A command, a reply of a model and a program of a kit are jobs. A job is a folder. The daemon takes its lock and hands it to the job,
-whose processes hold it, so the lock is free only when nothing of the job runs. Its end is a file that arrives whole. No job is a child
-that an end of the daemon can cut. A job with no end and a free lock is told as cut, and it never starts again by itself.
+A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
+the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
+itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost.
+
+A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
+starts, since only the loop of the session starts one, after it read that no stop stands.
 
 ### 8. The room
 
@@ -231,7 +235,17 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
 One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
-differ. One function reads the files at the start and gives a value. Nothing else looks for a setting, so a test gets its own.
+differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own. The schema for an editor is
+not built yet.
+
+What the build added:
+
+- `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
+  and `--project` names the file that the project shares. The word `default` takes a value out of the file.
+- `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
+- The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
+- A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
+  the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
 
 ### 19. How a mind runs
 
@@ -258,9 +272,7 @@ What the model must see of this, beside the code itself:
 - A path that starts with `furb:` reads any file that furb ships, the kernel too, so a mind can look up each thing that its text leaves out.
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
-In the code and under the random orders today: the first two rules, turns by who waits longest, a message during work, a close, a fault, a
-wait that nothing can end, and three replies that do nothing. Not yet: a person before all, `stop(name)`, a call that nobody awaits, a call
-that blocks, the line of what runs, and `furb:`.
+Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
 
 ### 20. Kits that know each other
 
@@ -282,7 +294,10 @@ What turning a kit off does, in one step:
 - When two kits answer the same act, the order of the settings decides, and turning one off gives the act to the next.
 
 The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
-Not built yet: a kit can be loaded and changed today, and not turned off.
+
+`kits.<name>.on` is a setting like any other, so the file, the window, a command and a mind turn a kit on and off by one way. A kit that a
+person turned off stays off, also when another one needs it: that other one then goes too, and `furb config` says why. A provider of models
+answers only while its kit is on.
 
 ### 21. One action, two doors
 
@@ -307,7 +322,11 @@ clicks for the window, and each list lacked something of the others.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
-with no type or no first line fails, since a person could not be offered it.
+with no first line fails, since a person could not be offered it. A word with no type takes the type of its default, else a text.
+
+- An unknown command is refused at the door with the nearest names, so no log holds it and no model reads it.
+- A function of a kit whose name begins with `_`, and a hook, is no action.
+- A word that no text can be, such as the show of `read`, is offered through `/run` alone. The check lists each one.
 
 ### 22. Files in the hands of a mind
 
@@ -358,7 +377,7 @@ A law is held at the first of these steps that can hold it:
 ## Walls
 
 - At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
-- At most 5,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
+- At most 6,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
 - One command checks everything. It fails past its own bound of work.
 
 ## Order of work
@@ -391,3 +410,12 @@ One entry for each belief that a run or a question overturned: what was believed
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
 - **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.
+- **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
+- **A job with no end and a free lock was cut.** Only its keeper was killed: the command went on past its limit while the log said that it had ended. Another keeper now takes over.
+- **An act that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+- **The mind that takes a prompt away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each prompt that its reader heard and no longer names in what it waits for.
+- **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
+- **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.
+- **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
+- **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
+- **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.

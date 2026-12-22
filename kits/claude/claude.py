@@ -12,6 +12,8 @@ from accounts import Accounts, Fault, load, save
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
 SIGNED_OUT = re.compile('/login|not logged in|invalid api key|oauth token|authentication_error|invalid bearer', re.I)
+# A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
+HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 PASSES = re.compile('connect|network|socket|fetch failed|timed? ?out|ENOTFOUND|ECONN|overloaded|internal server error|unavailable', re.I)
 
 
@@ -31,7 +33,7 @@ def messages(turns):
   made = [['user', '#start']] if not turns or turns[0][0].startswith(('reply', 'craft')) else []
   for name, text in turns:
     role = 'assistant' if name.startswith(('reply', 'craft')) else 'user'
-    text = '#%s\n%s' % (name, text) if role == 'user' else text if text.strip() else 'pass'
+    text = '#%s\n%s' % (name, HEAD.sub(' #', text)) if role == 'user' else text if text.strip() else 'pass'
     if made and made[-1][0] == role:
       made[-1][1] += '\n\n' + text
     else:
