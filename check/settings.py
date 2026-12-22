@@ -1,10 +1,11 @@
 """settings: does each setting and each command reach an open session, by each way in, with its source named and no secret told?
 
 One real daemon serves a folder of its own, with a script in place of the model. The check speaks through what a person has: the command
-`furb`, the files and the door. It ends with a kill and a new start, which must change nothing.
+`furb`, the files and the door. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
+judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
 
-  python3 check/settings.py"""
-import json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
+  uv run --no-project -p 3.14 --with taplo python -B check/settings.py"""
+import json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -73,6 +74,57 @@ class Open(Session):
 
   def value(self, key): return self.config[key]["value"]
 
+WRONG = [  # what the schema and furb must both refuse, each for the key that it names
+  ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
+  ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
+  ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
+  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
+]
+RIGHT = ['kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"']
+
+def toml(value):
+  if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
+  return f"[{', '.join(map(toml, value))}]" if isinstance(value, list) else json.dumps(value)
+
+def schema(s, law):
+  """The file that furb makes in a new home, as an editor sees it, with each default and with each wrong line."""
+  home = s.folder / "new"
+  mine, work, env = home / ".config/furb/furb.toml", home / "w", {**s.env, "HOME": str(home)}
+  del env["FURB_HOME"]
+  shutil.copytree(s.folder / "h/kits", home / ".furb/kits")
+  (work / ".furb/kits/local").mkdir(parents=True)
+  (work / ".furb/kits/local/kit.toml").write_text('about = "Of this project."\n[settings.deep]\ntype = "number"\ndefault = 3\nabout = "How deep"\n')
+  def furb(*words):
+    got = subprocess.run([FURB, "config", *words], cwd=work, env=env, capture_output=True, text=True)
+    return got.stdout + got.stderr
+  def judged(text, path=mine):
+    path.write_text(text)
+    got = subprocess.run(["taplo", "lint", path], cwd=work, env=env, capture_output=True, text=True)
+    # Taplo can end before the last lines of its log are out, so only its exit code and what it says of a line of the file count.
+    return "passes" if not got.returncode else "refused" if re.search(r"(?m)^error: ", got.stderr) else "breaks", got.stderr
+  furb("model", "opus")
+  head = mine.read_text().splitlines()[0]
+  law(head == "#:schema ../../.furb/furb.schema.json", "the file that furb writes names its schema, with no path of one machine", head)
+  law((got := judged(mine.read_text()))[0] == "passes", "the file that furb writes passes", got)
+  furb("--project", "model", "opus")
+  law("#:schema" not in (got := (work / ".furb/furb.toml").read_text()), "the file of a project names no schema of one person", got)
+  (work / ".furb/furb.toml").unlink()
+
+  defaults = [f"{key} = {toml(one['default'])}" for key, one in s.config.items() if one["default"] is not None]
+  law(len(defaults) > 12 and any("greets.word" in one for one in defaults), "there are defaults to judge", defaults)
+  for right in ["\n".join(defaults), *RIGHT]:
+    law((got := judged(f"{head}\n{right}\n"))[0] == "passes", f"the schema takes {right}", got)
+    law("furb.toml:" not in (got := "\n".join(row for row in furb().splitlines() if row.startswith("~"))), f"furb takes {right}", got)
+  for key, wrong in WRONG:
+    law((got := judged(f"{head}\n{wrong}\n"))[0] == "refused", f"the schema refuses {wrong}", got)
+    law(f": {key}: " in (got := furb()), f"furb refuses {wrong}", got[-300:])
+
+  told = json.loads(furb("--schema"))
+  (work / "schema.json").write_text(json.dumps(told))
+  law({"local", "greets", "claude"} <= set(told["properties"]["kits"]["properties"]), "each kit of this machine is in the schema", told["properties"]["kits"]["properties"].keys())
+  law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
+  for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
+
 def check(s):
   faults = []
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
@@ -80,6 +132,7 @@ def check(s):
   law(s.value("model") == "scripted" and s.config["model"]["line"] == 1, "the file gives the model", s.config["model"])
   law(s.config["kits.greets.on"].get("with") == ["more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
+  schema(s, law)
   law((got := s.command("/greet ada")) == "hello ada", "/greet", got)
   law((got := s.command("/greet ada and bob times=2")) == "hello ada and bob hello ada and bob", "/greet with words", got)
 
