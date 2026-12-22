@@ -85,8 +85,13 @@ def prose(rows):
   words = lambda row: fault([row]) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
   return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
 
-def mended(text):
-  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone."""
+def speech(rows):
+  """Whether a reply is words alone, as of one that speaks and forgot tell(). A sign of a program in any line makes it none, so its fault is told."""
+  plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
+  return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
+
+def mended(text, room=False):
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other prompt they stay a fault, since they answer nothing."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
   if fault(rows) is None: return text
@@ -97,7 +102,7 @@ def mended(text):
     tail = len(body) if at is None else at - 1
     held = body[:tail]
     if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
-  return text
+  return f"tell({text.strip()!r})" if room and speech(rows) else text
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
@@ -107,7 +112,9 @@ def step(data):
     _, who, id, value, shape = event
     if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
     event = "done", id, value, None
-  if event[0] == "done" and event[1].startswith("reply") and event[2]: event[2][0] = mended(event[2][0])
+  if event[0] == "done" and event[1].startswith("reply") and event[2]:
+    a = furb.acts.get(event[1])
+    event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
   swap(event[1]) if event[0] == "furb" else furb.hear(*event)
   loop.drain()
   furb.free()

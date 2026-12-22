@@ -8,7 +8,7 @@ use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLik
 const CORE: &str = r#"
 [model]
 type = "text"
-default = "haiku"
+default = "sonnet"
 about = "The model that answers in a session, such as \"opus\" or \"opus/high\""
 
 [order]
@@ -17,6 +17,8 @@ default = []
 about = "The kits that come before the others, such as when two of them answer for one model"
 "#;
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
+/// The schema that furb keeps in its home for an editor.
+const SCHEMA: &str = "furb.schema.json";
 const SECRET: &str = "the place of the secret and never the secret itself: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 
 /// A setting as furb or a kit names it.
@@ -217,6 +219,32 @@ impl Setting {
     if fits { Ok(()) } else { Err(format!("it takes {}{such}, and not {:.80}", self.kind, written(value))) }
   }
 
+  /// What `fits` lets through, as a JSON Schema says it.
+  fn schema(&self) -> Value {
+    let list = |items: Value| json!({"type": "array", "items": items});
+    let mut all = match self.kind.as_str() {
+      "text" => json!({"type": "string"}),
+      "number" => json!({"type": "number"}),
+      "seconds" => json!({"type": "number", "minimum": 0}),
+      "yes or no" => json!({"type": "boolean"}),
+      "secret" => json!({
+        "type": "object", "minProperties": 1, "maxProperties": 1, "additionalProperties": false,
+        "properties": {"file": {"type": "string"}, "env": {"type": "string"}, "keychain": {"type": "string"}},
+      }),
+      "list of texts" => list(json!({"type": "string"})),
+      "list of numbers" => list(json!({"type": "number"})),
+      "list of tables" => list(json!({"type": "object", "properties": schemas(&self.fields, ""), "additionalProperties": false})),
+      words => json!({"enum": words.split(" or ").collect::<Vec<_>>()}),
+    };
+    if let Some(all) = all.as_object_mut() {
+      all.insert("description".to_owned(), json!(self.about));
+      if !self.default.is_null() {
+        all.insert("default".to_owned(), self.default.clone());
+      }
+    }
+    all
+  }
+
   /// A value as a person types it: a text as it stands, and all else as TOML or JSON.
   fn typed(&self, said: &str) -> Value {
     let said = said.trim();
@@ -231,6 +259,11 @@ impl Setting {
     }
     said.parse::<Toml>().map(|one| simple(&one)).ok().or_else(|| serde_json::from_str(said).ok()).unwrap_or_else(|| json!(said))
   }
+}
+
+/// The schema of each setting, by its name after `head`.
+fn schemas<'a>(all: impl IntoIterator<Item = &'a Setting>, head: &str) -> Map<String, Value> {
+  all.into_iter().map(|one| (one.key.strip_prefix(head).unwrap_or(&one.key).to_owned(), one.schema())).collect()
 }
 
 fn settings(all: &Item, head: &str) -> Answer<Vec<Setting>> {
@@ -525,6 +558,44 @@ impl Config {
     json!({"keys": keys.collect::<Vec<_>>(), "wrong": self.wrong.iter().map(|one| json!({"file": one.file, "line": one.line, "key": one.key, "why": one.why})).collect::<Vec<_>>()})
   }
 
+  /// A JSON Schema of `furb.toml`, by which an editor completes and checks each key as `walk` does.
+  pub(crate) fn schema(&self) -> Value {
+    let kits = self.kits.iter().map(|kit| {
+      let all = schemas([&kit.on()].into_iter().chain(&kit.settings), &format!("kits.{}.", kit.name));
+      (kit.name.clone(), json!({"type": "object", "description": kit.about, "properties": all, "additionalProperties": false}))
+    });
+    let kits: Map<_, _> = kits.collect();
+    let core = schemas(self.keys.iter().map(|key| &key.one).filter(|one| !one.key.starts_with("kits.")), "");
+    let whole = |others: Value| {
+      let mut all = core.clone();
+      all.insert("kits".to_owned(), json!({"type": "object", "properties": kits, "additionalProperties": others}));
+      all
+    };
+    // Another folder can hold kits that this one lacks, so its part takes any name of a kit.
+    let part = json!({"type": "object", "properties": whole(json!({"type": "object"})), "additionalProperties": false});
+    let mut all = whole(json!(false));
+    all.insert("project".to_owned(), json!({"type": "object", "additionalProperties": part, "description": "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone"}));
+    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": "furb.toml", "type": "object", "properties": all, "additionalProperties": false})
+  }
+
+  /// Keep the schema that the file of the person names, under the lock of the settings. That file serves each folder, so no kit of a
+  /// project is in it.
+  fn keep(shipped: &Shipped, places: &Places) -> Answer<()> {
+    let nowhere = Places { folder: shipped.home.clone(), ..places.clone() };
+    let schema = format!("{:#}\n", Self::read(shipped, &nowhere, None, &Known::new()).schema());
+    let path = shipped.home.join(SCHEMA);
+    if fs::read_to_string(&path).is_ok_and(|old| old == schema) { Ok(()) } else { files::replace(&path, schema.as_bytes()).map_err(|why| format!("{}: {why}", path.display())) }
+  }
+
+  /// These settings, with the schema of the person kept beside them. Only an editor needs it, so its loss is told and stops nothing.
+  pub(crate) fn kept(mut self, shipped: &Shipped, places: &Places) -> Self {
+    let kept = locked(shipped).map_err(|why| why.to_string()).and_then(|_lock| Self::keep(shipped, places));
+    if let Err(why) = kept {
+      self.wrong.push(Wrong { file: short(&places.home, &shipped.home.join(SCHEMA)), line: 0, key: String::new(), why });
+    }
+    self
+  }
+
   /// What is wrong, a line for each.
   pub(crate) fn faults(&self) -> String {
     self.wrong.iter().fold(String::new(), |mut all, one| {
@@ -573,11 +644,10 @@ impl Config {
       _ => return Err(format!("a setting goes to mine, here or project, and not to {place}")),
     };
     let fault = |why: io::Error| format!("{}: {why}", path.display());
-    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(shipped.home.join("config.lock")).map_err(fault)?;
-    lock.lock().map_err(fault)?;
+    let _lock = locked(shipped).map_err(fault)?;
     let (head, text) = match fs::read_to_string(path) {
-      Err(why) if why.kind() == io::ErrorKind::NotFound => (HEAD, String::new()),
-      got => ("", got.map_err(fault)?),
+      Err(why) if why.kind() == io::ErrorKind::NotFound => (if *path == shipped.mine { named(shipped) } else { String::new() } + HEAD, String::new()),
+      got => (String::new(), got.map_err(fault)?),
     };
     let mut doc: DocumentMut = text.parse().map_err(|why: toml_edit::TomlError| format!("{}:{}: mend this first: {}", short(home, path), line(&text, why.span().map_or(0, |span| span.start)), why.message().trim()))?;
     let parts: Vec<&str> = key.split('.').collect();
@@ -594,6 +664,7 @@ impl Config {
     let mut way: Vec<String> = part.map_or_else(Vec::new, |part| vec!["project".to_owned(), part]);
     way.extend(parts.iter().map(|part| (*part).to_owned()));
     put(&mut doc, &way, want.as_ref()).map_err(|why| format!("{}: {why}", short(home, path)))?;
+    Self::keep(shipped, places)?;
     files::replace(path, format!("{head}{doc}").as_bytes()).map_err(fault)?;
     let new = Self::read(shipped, places, Some(self), &Known::new());
     let (Some(old), Some(now)) = (self.key(key), new.key(key)) else { return Err(self.unknown(key)) };
@@ -601,6 +672,21 @@ impl Config {
     let holds = if want.as_ref().is_some_and(|want| *want != now.value) { format!(". But this value holds, since {} wins over {}", now.why.as_ref().unwrap_or(&from), short(home, path)) } else { String::new() };
     Ok(format!("{key} was {} and is {} ({from}){holds}", written(&old.value), written(&now.value)))
   }
+}
+
+/// The lock of all that furb writes of its settings, until it is dropped.
+fn locked(shipped: &Shipped) -> io::Result<fs::File> {
+  let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(shipped.home.join("config.lock"))?;
+  lock.lock()?;
+  Ok(lock)
+}
+
+/// The comment by which an editor finds the schema. Its path goes from the file of the person to the home of furb, so it is the same on each
+/// machine. A file that a project shares has none: no path leads from there to the home of each person who has it.
+fn named(shipped: &Shipped) -> String {
+  let schema = shipped.home.join(SCHEMA);
+  let way = shipped.mine.ancestors().skip(1).enumerate().find_map(|(up, folder)| Some((up, schema.strip_prefix(folder).ok()?)));
+  way.map_or_else(String::new, |(up, rest)| format!("#:schema {}{}\n", if up == 0 { "./".to_owned() } else { "../".repeat(up) }, rest.display()))
 }
 
 /// Put a value at its place in a file, or take it away. All else stays as it stands, each comment too.

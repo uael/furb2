@@ -14,26 +14,43 @@ CASES = [
   ("x = 1\n</invoke>", "x = 1\n"), ("I have nothing to do.", SAME), ("# I have nothing to do.", SAME), ("", SAME),
   ('await bash("cd x"\nawait bash("rm it")', SAME), ('got = bash("cd to it"\nprint(1)', SAME), ("x = = 3\nprint(x)", SAME), ("a = 1\nif a\n  print(1)\nb = 2", SAME), ("for x in y print(x)\nclose(1)", SAME), ("a = 1\nb = = 2\nc = 3", SAME),
 ]
+SPOKEN = [  # in the room
+  ("Done.", "tell('Done.')"), ("The word is fb3ff816.\n\nOutput:\nfb3ff816\n", "tell('The word is fb3ff816.\\n\\nOutput:\\nfb3ff816')"), ("- Fixed `total()` in cart.py (line 3).\n- It holds.", "tell('- Fixed `total()` in cart.py (line 3).\\n- It holds.')"),
+  ("y = foo bar", SAME), ('I look.\nawait bash("cd x"', SAME), ("if a\n  print(1)", SAME), ("I look.\nx = = 1", SAME), ("done", SAME), ("I look.\nx = 1", "# I look.\nx = 1"), ("", SAME),
+]
 PLANTS = [
+  ("words alone in the room raise", "if room and speech(rows) else text", "if False else text"), ("a broken program is said in the room", '"=" not in row and ', ""),
   ("a broken statement is taken for words", "and not keyword.iskeyword(row.split()[0]) ", ""), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return text\n", ""),
   ("words after a program refuse it", "tail = len(body) if at is None else at - 1", "tail = len(body)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
-  ("the past keeps the words", "event[2][0] = mended(event[2][0])", "pass"),
+  ("the past keeps the words", 'event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")', "pass"),
 ]
 
-def faults(kernel):
-  walk, bad = Walk({**TEXTS, "kernel": kernel}, []), []
+def faults(texts):
+  walk, bad = Walk(texts, []), []
   for text, want in CASES:
     got = walk.kernel.mended(text)
     if got != (text if want is SAME else want): bad.append(f"{text!r}: {got!r}")
   walk.step("prompt", "prompt9", "int", "do it", [])
   walk.give(next(n for n, (kind, *_) in walk.open.items() if kind == "reply"), ["I look.\nseen = 7\nclose(seen)", 1])
   if walk.kernel.names.get("seen") != 7 or not any(text == "# I look.\nseen = 7\nclose(seen)" for _, text in walk.furb.turns): bad.append("a reply with words before its program does not run, or its past holds them")
+  for text, want in SPOKEN:
+    got = walk.kernel.mended(text, True)
+    if got != (text if want is SAME else want): bad.append(f"in the room {text!r}: {got!r}")
+  talk = Walk(texts, [])
+  talk.step("say", "@ada", "", "", "hi")
+  talk.give(next(n for n, (kind, *_) in talk.open.items() if kind == "reply"), ["It is done.", 1])
+  if talk.furb.turns[-1][1] != "tell('It is done.')" or talk.furb.prompts["room"].state != "rests": bad.append(f"words alone in the room are not said there: {talk.furb.turns[-1]}")
+  talk.step("say", "@ada", "", "", "again")
+  talk.give(next(n for n, (kind, *_) in talk.open.items() if kind == "reply"), ['tell("one")\ntell("t" + "wo")', 1])
+  if (told := [text for name, text in talk.furb.news if name == "told"]) != ["two"]: bad.append(f"a mind reads {told} of what it told, and not alone what its program worked out")
   return bad
 
-bad = faults(KERNEL)
-print("\n".join(bad) or f"{len(CASES) + 1} cases hold")
-for name, old, new in PLANTS:
-  there = KERNEL.count(old) == 1
-  if not there or not faults(KERNEL.replace(old, new)): bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")
+WHOLE = {**TEXTS, "kernel": KERNEL}
+bad = faults(WHOLE)
+print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + 3} cases hold")
+ENGINE_PLANTS = [("a mind never reads what its program told", 'say("told", str(text))', "pass"), ("a mind reads twice what it told", "if not any(t[0] == word.get() and str(text) in t[1] for t in turns): ", "")]
+for where, name, old, new in [("kernel", *one) for one in PLANTS] + [("engine", *one) for one in ENGINE_PLANTS]:
+  there = WHOLE[where].count(old) == 1
+  if not there or not faults({**WHOLE, where: WHOLE[where].replace(old, new)}): bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")
 sys.exit(bool(bad))
