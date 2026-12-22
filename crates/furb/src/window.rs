@@ -25,7 +25,8 @@ const FUEL: u64 = 2_000_000_000;
 const FAULTS: u32 = 3;
 
 enum Link {
-  Down { child: Option<Child>, next: f64 },
+  /// `ended` counts the daemons that ended in a row before one answered.
+  Down { child: Option<Child>, next: f64, ended: i32 },
   Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
 }
 
@@ -121,7 +122,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let texts = texts(here)?;
   let term = Term::enter()?;
   let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
-  let mut link = Link::Down { child: None, next: 0.0 };
+  let mut link = Link::Down { child: None, next: 0.0, ended: 0 };
   let early = join(here, &mut link, now());
   let guest = here.guest()?;
   let heap = fresh(here, &runtime, &guest, &texts)?;
@@ -152,7 +153,7 @@ fn again() -> Result<()> {
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
 fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
-  let Link::Down { child, next } = link else { return None };
+  let Link::Down { child, next, ended } = link else { return None };
   if *next > now {
     return None;
   }
@@ -161,23 +162,20 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
     return Some(json!(["linked"]).to_string());
   }
-  let ended = match child {
-    None => None,
-    Some(child) => match child.try_wait() {
-      Ok(None) => return None,
-      Ok(Some(_)) | Err(_) => Some(()),
-    },
-  };
+  if let Some(child) = child {
+    if matches!(child.try_wait(), Ok(None)) {
+      return None;
+    }
+    *ended += 1;
+  }
   let started = talk::start(here);
-  let why = match (&started, ended) {
-    (Err(why), _) => Some(why.to_string()),
-    (Ok(_), Some(())) => Some(last(here)),
-    (Ok(_), None) => None,
+  let why = match &started {
+    Err(why) => Some(why.to_string()),
+    Ok(_) => (*ended > 0).then(|| last(here)),
   };
   *child = started.ok();
-  if ended.is_some() {
-    *next = now + 1.0;
-  }
+  // One that was killed while it started is replaced at once, and one that never stands costs less and less.
+  *next = now + (0.05 * 2_f64.powi(*ended)).min(1.0);
   why.map(|why| json!(["lost", why]).to_string())
 }
 
@@ -328,7 +326,7 @@ impl Window<'_> {
     let lines: Vec<u8> = rest.drain(..end).collect();
     let mut events: Vec<String> = String::from_utf8_lossy(&lines).lines().map(|line| format!("[\"line\",{line}]")).collect();
     if lost {
-      self.link = Link::Down { child: None, next: 0.0 };
+      self.link = Link::Down { child: None, next: 0.0, ended: 0 };
       events.push(json!(["lost", "connecting again"]).to_string());
     }
     events
@@ -377,7 +375,7 @@ impl Window<'_> {
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
     if matches!(self.link, Link::Up { .. }) {
-      self.link = Link::Down { child: None, next: 0.0 };
+      self.link = Link::Down { child: None, next: 0.0, ended: 0 };
     }
     if !why.is_empty() {
       self.next.push(json!(["note", why]).to_string());
