@@ -62,12 +62,26 @@ class Loop(asyncio.AbstractEventLoop):
         self.runs = name; _furb.library("@" + name)  # the host asks no more than this: whom to stop when it must cut the step
       h._run()
 
-loop = Loop()
+loop, lost = Loop(), []
+
+def detach():
+  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup."""
+  tasks = asyncio.all_tasks(loop)
+  for t in tasks:
+    on = t._fut_waiter
+    for f in [f for f, _ in on._callbacks or () if getattr(f, "__self__", None) is t] if on is not None else (): on.remove_done_callback(f)
+  lost.append((tasks, loop.ready, loop.timers))
+  loop.ready, loop.timers = deque(), []
+  furb.running.clear()
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
   loop.now, loop.row, event = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
+  if event[0] == "answer":  # of a person. close() asks the same of a mind. A value that does not fit raises here, and the host undoes the step
+    _, who, id, value, shape = event
+    if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
+    event = "done", id, value, None
   swap(event[1]) if event[0] == "furb" else furb.hear(*event)
   loop.drain()
   furb.free()
@@ -130,7 +144,7 @@ def begin(engine, kits, space):
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  furb.__dict__.update(send=send, fits=fits, names=names, source=engine)
+  furb.__dict__.update(send=send, fits=fits, detach=detach, names=names, source=engine)
   exec(compile(engine, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)
