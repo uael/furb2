@@ -1,6 +1,8 @@
 """The list of skills stands exactly once in what a model reads, and who reads a skill that brings code has that code."""
 PROGRAMS = ["await skill('x')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
+SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
+  ("a skill that a message names does not come", '@on("say", "prompt")\nasync def named', "async def named"),
   ("a compaction loses the list", '@on("born", "forget")\nasync def listed', '@on("born")\nasync def listed'),
   ("the code of a skill does not run", 'if code := front(text, "furb"):', "if code := '':"),
 ]
@@ -14,7 +16,9 @@ def files(walk):
     "~/.agents/skills/x/SKILL.md": "---\ndescription: hidden\n---\n",
   }
 
-def asked(walk): walk.law(sum(t == ["skills", LIST] for t in walk.furb.turns) == 1, "skills", "the list does not stand once in", [t[0] for t in walk.furb.turns])
+def asked(walk):
+  if any(t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0] for t in walk.furb.turns): walk.law("y of the skill" in walk.furb.kits, "skills", "a message names y, and its code does not run when the model is asked")
+  walk.law(sum(t == ["skills", LIST] for t in walk.furb.turns) == 1, "skills", "the list does not stand once in", [t[0] for t in walk.furb.turns])
 
 def laws(walk):
   read = walk.furb.turns + walk.furb.news

@@ -19,7 +19,16 @@ async def listed(*_):
 
 async def skill(name):
   """Read a skill, by its name in the list. Its code, when it has some, runs under you from now on, and you read what each verb does."""
-  if name not in me.skills: raise Refused(f"no skill {name}")
-  text = await read(me.skills[name])
-  if code := front(text, "furb"): teach(f"{name} of the skill", await read(me.skills[name].removesuffix("SKILL.md") + code))
+  path = getattr(me, "skills", {}).get(name)
+  if not path: raise Refused(f"no skill {name}")
+  [[_, text]] = await files([path], first=True)
+  if code := front(text, "furb"): teach(f"{name} of the skill", (await files([path.removesuffix("SKILL.md") + code], first=True))[0][1])
   if not holds(f"skill {name}"): say(f"skill {name}", text)
+
+@on("say", "prompt")
+async def named(*words):
+  """A message that names a skill, as $review, brings it before you answer."""
+  found = re.findall(r"\$([\w-]+)", " ".join(map(str, words)))
+  if found and not hasattr(me, "skills"): await listed()
+  for name in found:
+    if name in me.skills and not holds(f"skill {name}"): await skill(name)

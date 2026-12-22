@@ -1,0 +1,2 @@
+about = "Texts, some with code, that you read when a task needs them."
+default = true  # whether each mind runs it from its start

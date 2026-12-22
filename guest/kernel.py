@@ -2,7 +2,7 @@
 
 No model reads it. It holds what makes a heap a pure function of its events: time comes with the event, chance comes from the birth,
 an act is named by the row that the log gives it, and an import gives the same text for ever."""
-import asyncio, gc, heapq, importlib.machinery, importlib.util, json, sys, types
+import asyncio, gc, heapq, warnings, importlib.machinery, importlib.util, json, sys, types
 import _furb
 from collections import deque
 import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, datetime, decimal, enum, fnmatch, fractions, functools, glob, hashlib, html, inspect, io, itertools, linecache, math, operator, os, pathlib, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, urllib.parse, uuid
@@ -96,15 +96,40 @@ def swap(code):
   for kind, fs in fresh.items(): space["hooks"][kind] += [f for f in fs if f.__name__ not in old]
   furb.source = code
 
+def fits(v, s):
+  """Whether a value has the shape that a prompt asks for."""
+  o, a = typing.get_origin(s), typing.get_args(s)
+  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
+  if o is typing.Literal: return v in a
+  if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
+  if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
+  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
+  if o: return isinstance(v, o) and all(fits(x, a[0]) for x in v)
+  return s is typing.Any or isinstance(v, s or types.NoneType)
+
+INSTEAD = {"open": "await read(path), or write(path, text)", "input": "await prompt(str, question, '@people')", "sleep": "await asyncio.sleep(seconds)"}
+def refuse(name):
+  """A call of Python that cannot work in a mind, or that would stop all of it, says what works."""
+  def refused(*a, **k): raise furb.Refused(f"{name}() does not work here. Use {INSTEAD[name]}")
+  return refused
+
+def warned(message, *a, **k):
+  """A call that nobody awaits did not run: the program that made it reads so."""
+  furb.print(f"{message}: write await before it, or it does not run")
+
 def begin(engine, kits, space):
   """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the mind run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  furb.__dict__.update(send=send, names=names, source=engine)
+  furb.__dict__.update(send=send, fits=fits, names=names, source=engine)
   exec(compile(engine, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)
+  names.update(open=refuse("open"), input=refuse("input"))
+  time.sleep = refuse("sleep")
+  warnings.resetwarnings(); warnings.simplefilter("ignore"); warnings.filterwarnings("always", ".*was never awaited")
+  warnings.showwarning = warned
   for name, code in kits: furb.load(name, code)
 
 def seal():

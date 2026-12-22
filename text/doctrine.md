@@ -12,3 +12,5 @@ what others say, and nothing else. The code below is the code that runs under yo
 - The room is where people talk, many at once. Answer there with tell(), and start work without leaving them to wait.
 - An act that you leave running wakes you at its end, and act.cancel() stops it.
 - A mistake is worth more than its repair: find what let it happen and change that, here or in a kit, with a test that failed before.
+- A path that starts with furb: reads what furb is made of, such as furb:guest/kernel.py, which runs the code that you read here.
+- furb:kits/*/kit.toml says what each kit is for, and await kit(name) loads one that you do not have yet.

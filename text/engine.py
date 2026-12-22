@@ -4,7 +4,7 @@ from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 turns, news, asked = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
-acts, prompts, hooks, kits, running = {}, {}, defaultdict(list), {}, {}  # running maps each task of a program to its prompt
+acts, prompts, hooks, kits, running = {}, {}, defaultdict(list), {}, {}
 mine = contextvars.ContextVar("mine", default=None)
 
 class Refused(Exception):
@@ -27,13 +27,14 @@ class Act(asyncio.Future):
 class Prompt:
   """What you were asked. Its state alone says who acts next, so none can rest with nobody to wake it. The room never closes, and asks only on news."""
   def __init__(self, id, shape, craft=()):
-    self.id, self.shape, self.craft, self.words, self.ended = id, shape, [*craft], set(), []
-    self.news, self.loud, self.idle = id != "room", False, 0
+    self.id, self.shape, self.craft, self.ended = id, shape, [*craft], []
+    self.news, self.called, self.loud, self.idle = id != "room", False, False, 0
+  def live(self, those): return [x.id for x in those.values() if x.by is self]
   @property
   def state(self):
     if self.news: return "asks"
-    if self.words: return "works"
-    if any(a.by is self for a in acts.values()): return "waits"
+    if self.live(running): return "works"
+    if self.live(acts): return "waits"
     return "rests" if self.id == "room" else "asks"
 
 def heir(p):
@@ -43,7 +44,7 @@ def heir(p):
 def act(kind, *words, made=None, first=False):
   """Start something outside. Each verb is one of these, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
   a, p = Act(), heir(mine.get())
-  a.id, a.kind, a.by, a.made, a.first = send(kind, *words), kind, p, made, first
+  a.id, a.kind, a.by, a.made, a.first, a.since = send(kind, *words), kind, p, made, first, asyncio.get_running_loop().time()
   if p: p.idle = 0
   acts[a.id] = a
   for f in hooks["act"]: start(f, kind, *words)
@@ -82,8 +83,19 @@ def close(value=None, id=""):
   if p.id == "room": raise Refused("the room stays open: tell() answers there")
   if not fits(value, p.shape): raise Refused(f"{value!r:.200} is no {p.shape}")
   send("close", p.id, value)
+  end(p)
+
+def end(p):
+  """Take a prompt away. What still runs for it, and a message that it never read, go to the room."""
   del prompts[p.id]
   for a in acts.values(): a.by = heir(a.by)
+  room = prompts["room"]
+  if p.called: room.called, room.news, room.idle = True, True, 0
+
+def stop(name):
+  """End one program, by the name of its reply, or one act, such as when a message changes your task. All else goes on."""
+  if name not in acts | running: raise Refused(f"nothing named {name} runs")
+  (acts | running)[name].cancel()
 
 def tell(text, to="", about=""):
   """Speak to all in the room, or to one of them, about an act or a place such as "src/log.rs:12". They read this and your answers, never what you print."""
@@ -96,16 +108,6 @@ def forget(keep, text):
   me.used = 0
   send("forget", keep, text)
   for f in hooks["forget"]: start(f)
-
-def fits(v, s):
-  o, a = typing.get_origin(s), typing.get_args(s)
-  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
-  if o is typing.Literal: return v in a
-  if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
-  if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
-  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
-  if o: return isinstance(v, o) and all(fits(x, a[0]) for x in v)
-  return s is typing.Any or isinstance(v, s or types.NoneType)
 
 def cut(text, most=40000):
   half = most // 2
@@ -142,9 +144,9 @@ def start(f, *x):
   asyncio.get_running_loop().create_task(safe())
   mine.reset(back)
 
-def hear(kind, *x):
+def hear(kind, *words):
   """The one way in. All that you are came through here, so the same events always make the same you."""
-  match [kind, *x]:
+  match [kind, *words]:
     case ["born", name, model]:
       me.name, me.model = name, model
       random.seed(name)
@@ -157,14 +159,16 @@ def hear(kind, *x):
     case ["say", who, to, about, text]:
       if to != "@people":
         p = prompts.get(to) or prompts["room"]
-        p.news, p.idle = True, 0
+        p.news, p.idle, p.called = True, 0, p.called or who[0] == "@"
       say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
     case ["kit", name, code]:
       try: load(name, code)
       except Exception as why: say(f"kit {name}", f"this text does not run, so the one before stays: {why!r}")
     case ["stop", id] if id in prompts:
-      p = prompts.pop(id)
-      for a in [a for a in acts.values() if a.by is p] + [*p.words]: a.cancel()
+      p = prompts[id]
+      for one in [x for x in [*running.values(), *acts.values()] if x.by is p]: one.cancel()
+      end(p)
+    case ["stop", id] if id in running: running[id].cancel()
     case ["done", id, value, error] if id in acts:
       a = acts.pop(id)
       a.heard |= bool(a._callbacks)
@@ -176,11 +180,11 @@ def hear(kind, *x):
         a.by.ended.append(a)
         wake(a.by)
       elif a.exception() and not a.heard: say(a.id, str(a.exception()))
-  for f in hooks[kind]: start(f, *x)
+  for f in hooks[kind]: start(f, *words)
 
 def wake(p):
   """An act that ended with nobody awaiting it is told once no word of its prompt runs, since that word may still await it."""
-  if p.words: return
+  if p.live(running): return
   for a in p.ended:
     if not a.heard:
       heir(p).news = True
@@ -193,13 +197,13 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await. Every window shows this, so no wait is without a name."""
-  own, timers = [a.id for a in acts.values() if a.by is p], asyncio.get_running_loop().timers
-  return own or [a.id for a in outside() if a.first or p.words] + ["clock"] * bool(p.words and timers)
+  works, timers = p.live(running), asyncio.get_running_loop().timers
+  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
 
 def free():
-  """Stop each word that nothing can wake, such as one that awaits an event that no other word sets."""
+  """Stop each program that nothing can wake, such as one that awaits an event that no other sets."""
   if outside() or asyncio.get_running_loop().timers: return
-  for t in [t for t, p in running.items() if not any(a.by is heir(p) for a in acts.values())]: t.cancel("since nothing that runs can wake it")
+  for t in [t for t in running.values() if not heir(t.by).live(acts)]: t.cancel("since nothing that runs can wake it")
 
 def load(name, code):
   """Run a kit, or its next version, in a space of its own over the names of furb, and give you the names that it binds. When it raises, the version before stays."""
@@ -222,7 +226,7 @@ def teach(name, code):
   new = load(name, code)
   say(f"kit {name}", "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)))
 
-KITS = ".furb/kits", "~/.furb/kits"
+KITS = ".furb/kits", "~/.furb/kits", "furb:kits"
 
 async def kit(name):
   """Load a kit from its folder: code that runs under you and stays. You read what each of its verbs does."""
@@ -231,14 +235,16 @@ async def kit(name):
   teach(name, found[0][1])
 
 def turn():
-  """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached, and who was asked last waits longest."""
-  p = next((p for p in prompts.values() if p.state == "asks"), None)
+  """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
+  p = next((p for p in sorted(prompts.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.first for a in acts.values()): return
   prompts[p.id] = prompts.pop(p.id)
-  back, idle, p.news = mine.set(p), p.idle + 1, False
+  back, idle, p.news, p.called = mine.set(p), p.idle + 1, False, False
   if idle > 3: prompt(str, f"{p.id} made three replies that did nothing. What now?", "@people")
   else:
-    turns.extend([*news, [p.id, "is yours"]])
+    now = asyncio.get_running_loop().time()
+    runs = [f"{x.id} ({now - x.since:.0f} s)" for x in [*running.values(), *acts.values()] if heir(x.by) is p]
+    turns.extend([*news, [p.id, f"is yours{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
@@ -254,9 +260,8 @@ def answer(a, code, used):
   p, name = a.by, a.id
   me.used = used or me.used
   turns.append([name, code])
-  task = asyncio.get_running_loop().create_task(run(p, name, code))
-  p.words.add(task)
-  running[task] = p
+  running[name] = task = asyncio.get_running_loop().create_task(run(p, name, code))
+  task.id, task.by, task.since = name, p, asyncio.get_running_loop().time()
 
 async def run(p, name, code):
   """One program of yours. A raise ends it, and all that it did stays."""
@@ -269,7 +274,6 @@ async def run(p, name, code):
   except BaseException as x:
     heir(p).news = True
     say(name, "".join(traceback.format_exception(x, limit=-3)))
-  p.words.discard(asyncio.current_task())
-  del running[asyncio.current_task()]
+  del running[name]
   if p.loud: p.news, p.loud = True, False
   wake(p)

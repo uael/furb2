@@ -7,7 +7,7 @@ async def shrink():
   me.shrink = asked.id
   forget(*await asked)
 
-@on("born", "done")
+@on("born", "done", "stop")
 def grown(id, value=None, error=None):
   if error and error.startswith("too long"): forget([t[0] for t in turns[-6:]], "The request was too long for the model, so your past before this is gone.")
   elif me.used > LIMIT and getattr(me, "shrink", "") not in acts: return shrink()

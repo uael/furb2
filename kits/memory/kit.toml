@@ -1,0 +1,2 @@
+about = "The AGENTS.md files of the folders that you work in."
+default = true  # whether each mind runs it from its start
