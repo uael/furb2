@@ -8,7 +8,7 @@ use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLik
 const CORE: &str = r#"
 [model]
 type = "text"
-default = "haiku"
+default = "sonnet"
 about = "The model that answers in a session, such as \"opus\" or \"opus/high\""
 
 [order]
