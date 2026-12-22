@@ -133,7 +133,10 @@ Four rules follow:
 - Only a deadline that a word or a person asked for can wake anything. No rule reads how old a thing is, so silence is never a signal.
 - The limit of a command belongs to its job, which counts only while the machine is awake. A `sleep` names a moment, so it ends when that
   moment has passed, also after the machine slept.
-- The limit of a step is a clock of the daemon. Its result is a fact in the log, so a replay never measures again.
+- The limit of a step is fuel: a count of the instructions that the guest ran, never a time (87, against 62 for a clock of the daemon). A
+  busy machine then never cuts a good step, the same step ends at the same instruction on each machine, and a test can bound the work of a
+  step by a number. The computation of decision 1 took 1.56 times as long with fuel, and 1.3 times with a clock. The log still says
+  that a step was cut, since another version of the engine may count otherwise.
 
 The price: time stands still inside a step. A word that times a loop of its own reads zero, and it measures with a command instead.
 
