@@ -2,9 +2,9 @@
 
 The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
 replies, and again while the slow command runs. The window is killed at the end, and a new one asks for what only the session can know.
-The word that is asked for is made as the command runs, so no model can guess it or read it in a file of the room. It exits 1 on a fault,
-and then the folder of the session stays."""
-import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, tempfile, time
+The word that is asked for is made as the command runs, so no model can guess it or read it in a file of the room. It exits 1 on a fault.
+The folder of the session stays until the next run on that model."""
+import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, time
 sys.dont_write_bytecode = True
 from window import Window
 
@@ -48,10 +48,13 @@ def send(w, text):
   return until(w, "the message in the log", lambda: [n for n, said in facts(w, "say") if text in said], 20)[0]
 
 def answer(w, sent):
-  """What the main mind says after a message, once it holds the word that only the slow command knew."""
+  """What the main mind says in reply to a message, once it holds the word that only the slow command knew. A reply that was asked before
+  the message cannot answer it, so what it says counts for nothing."""
   def held():
     word = (w.base / "packed").read_text() if (w.base / "packed").exists() else None
-    return word and [said[4] for kind in ("say", "tell") for n, said in facts(w, kind) if n > sent and not said[1].startswith("@") and word in str(said[4])]
+    asked = {f"reply{n}" for n, _ in facts(w, "reply") if n > sent}
+    came = min((n for n, said in facts(w, "done") if said[1] in asked), default=None)
+    return word and came and [said[4] for kind in ("say", "tell") for n, said in facts(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
   return until(w, "an answer with the word of pack.py", held)[0]
 
 def flying(w):
@@ -85,12 +88,14 @@ def work(w):
   got = answer(w, send(w, AGAIN)); note(f"the answer: {got[:200]}")
   assert starts() == 1, "the question ran the slow command again"
   w.rest(1)
-  print(w.text())
+  asked = [said for _, said in facts(w, "reply")]
+  print(w.text(), f"{len(asked)} replies, {sum(any('Traceback (most' in text for _, text in said[4]) for said in asked)} raised", sep="\n")
 
 def main():
   model = sys.argv[1] if len(sys.argv) > 1 else "haiku"
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-ready-", dir="/tmp")).resolve()
-  (base / "room").mkdir(); (base / "home").mkdir()
+  base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
+  shutil.rmtree(base, ignore_errors=True)
+  (base / "room").mkdir(parents=True); (base / "home").mkdir()
   (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
   began, w, bad = time.monotonic(), Window(base, who=getpass.getuser()), None  # Claude Code finds its login by the name of the user
@@ -99,8 +104,7 @@ def main():
   finally:
     with contextlib.suppress(OSError): w.kill()
     subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"])
-  print(f"ready on {model}: FAULT {bad}\nits folder is {base}" if bad else f"ready on {model}: holds ({time.monotonic() - began:.1f} s)")
-  bad or shutil.rmtree(base, ignore_errors=True)
+  print(f"ready on {model}: FAULT {bad}" if bad else f"ready on {model}: holds ({time.monotonic() - began:.1f} s)", f"in {base}")
   return bad is not None
 
 if __name__ == "__main__": sys.exit(main())
