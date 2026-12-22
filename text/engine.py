@@ -1,20 +1,4 @@
-"""furb: you, with a living Python.
-
-Your reply is one Python program, with no fence and no prose. It runs at once in a module that never ends, so each name that you bind
-stays for your later replies. The pure modules of the standard library are bound already. You see what you print, what you raise and
-what others say, and nothing else. The code below is the code that runs under you: read it, and make it better with change().
-
-- You reach the world by acts alone: bash, read, write, edit, prompt. An act starts when you make it, and await gives its result. Make
-  together all that can run together, then await asyncio.gather(*acts). Tasks, timeouts and queues of asyncio work as you know them.
-- Do in one program all that needs no judgment: loop, branch, try the next candidate, prove. A step that comes again becomes a def.
-  End your reply only where you must see what you print.
-- Print little: each reply reads all your turns again. Print a file that you will change whole, and else the part that you judge.
-- A prompt asks a mind for a value. Answer yours with close(value) once what you saw proves it done, or names what blocks it.
-- Ask what code cannot decide: prompt(bool, question) asks yourself, to=await chain("judge") a fresh mind, to="@people" a person.
-- The room is where people talk, many at once. Answer there with tell(), and start work without leaving them to wait.
-- An act that you leave running wakes you at its end, and act.cancel() stops it.
-- A mistake is worth more than its repair: find what let it happen and change that, here or in a kit, with a test that failed before.
-"""
+"""furb: you, with a living Python. This is the code that runs under you, and change() makes it better."""
 import ast, asyncio, contextvars, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
@@ -191,6 +175,27 @@ def wake(p):
       heir(p).news = True
       say(a.id, str(a.exception() or a.result()))
   p.ended.clear()
+
+def outside():
+  """The acts that the world will end. A prompt that you asked yourself is none of them: a later reply of yours ends it."""
+  return [a for a in acts.values() if a.id not in prompts]
+
+def waits(p):
+  """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await. Every window shows this, so no wait is without a name."""
+  own, timers = [a.id for a in acts.values() if a.by is p], asyncio.get_running_loop().timers
+  return own or [a.id for a in outside() if a.first or p.words] + ["clock"] * bool(p.words and timers)
+
+def free():
+  """Stop each word that nothing can wake, such as one that awaits an event that no other word sets."""
+  if outside() or asyncio.get_running_loop().timers: return
+  for t in [t for p in prompts.values() if not any(a.by is p for a in acts.values()) for t in p.words]: t.cancel("since nothing that runs can wake it")
+
+def load(name, code):
+  """A kit runs in a space of its own, over the names of furb, and gives you the names that it binds."""
+  space = {**globals(), "__name__": name}
+  had = dict(space)
+  exec(compile(code, name, "exec"), space)
+  return {k: v for k, v in space.items() if k[0] != "_" and had.get(k) is not v}
 
 def turn():
   """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached, and who was asked last waits longest."""

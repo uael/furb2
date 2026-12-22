@@ -20,7 +20,7 @@ class Library:
   """The import of a module that the image does not hold: its text is pinned with the guest, so no log needs it."""
   @staticmethod
   def find_spec(name, path=None, target=None):
-    got = _furb.call(b"lib " + name.encode())
+    got = _furb.library(name)
     return importlib.util.spec_from_loader(name, Library(got[1:]), is_package=got[:1] == b"p") if got else None
   def __init__(self, code): self.code = code
   def create_module(self, spec): return None
@@ -62,31 +62,14 @@ def step(data):
   asyncio._set_running_loop(loop)
   swap(event[1]) if event[0] == "change" else furb.hear(*event)
   loop.drain()
-  if not outside() and not loop.timers:
-    for t in [t for p in furb.prompts.values() if not own(p) for t in p.words]: t.cancel("since nothing that runs can wake it")
-    loop.drain()
+  furb.free()
+  loop.drain()
   while furb.turn(): loop.drain()
+  waits = {p.id: furb.waits(p) for p in furb.prompts.values() if p.id != "room"}
   asyncio._set_running_loop(None)
-  text = json.dumps({"acts": out, "waits": {p.id: waits(p) for p in furb.prompts.values() if p.id != "room"}, "clock": loop.timers[0][0] if loop.timers else None})
+  text = json.dumps({"acts": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
   out.clear()
   return text.encode()
-
-def own(p): return [a.id for a in furb.acts.values() if a.by is p]
-
-def outside():
-  """The acts that something out of this heap will end. A prompt that this mind asked itself is none: it ends by a word of its own."""
-  return [a for a in furb.acts.values() if a.id not in furb.prompts]
-
-def waits(p):
-  """The open acts that can wake a prompt: its own, else the reply that it queues behind, else all that a word of it can await. An act
-  is always younger than the prompt that made it, so from each prompt these names lead to something outside."""
-  return own(p) or [a.id for a in outside() if a.first or p.words] + ["clock"] * bool(p.words and loop.timers)
-
-def load(name, code):
-  """A kit runs in a space of its own, over the names of furb, and gives the names that it binds."""
-  space = {**vars(furb), "__name__": name}; had = dict(space)
-  exec(compile(code, name, "exec"), space)
-  return {k: v for k, v in space.items() if k[0] != "_" and had.get(k) is not v}
 
 def swap(code):
   """Another text of furb in an open heap. Each def and each class takes its new body in place, so every holder has it; the state stays; a word that runs ends on the body that it began with."""
@@ -118,7 +101,7 @@ def begin(engine, kits, space):
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  furb.__dict__.update(send=send, names=names, load=load, source=engine + kits)
+  furb.__dict__.update(send=send, names=names, source=engine + kits)
   for code in engine, kits: exec(compile(code, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)

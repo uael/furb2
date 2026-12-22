@@ -51,6 +51,10 @@ build. Rust checks what comes out at the door: each step must give each open pro
 Refused: all rules in Rust (68), since chains could then be no kit and each change would need a build. A judge process beside the
 chain (55), since it is one more truth.
 
+**The awareness rule** decides where each piece of code lives. Code that helps a model to understand itself, and that can run in the heap,
+is Python in the text that the model reads. The kernel and Rust keep only what cannot run there, or what would teach a model nothing.
+What code can say, no prose says again: the doctrine holds only the habits that no code can hold.
+
 ### 6. Who speaks next
 
 Each open prompt is exactly one of these: it is due, its word runs, it waits on named acts, or it waits on a person. One function gives
@@ -190,7 +194,7 @@ A law is held at the first of these steps that can hold it:
 ## Walls
 
 - At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
-- At most 5,000 tokens (o200k) for the engine with chains, compaction, memory and skills.
+- At most 5,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
 - One command checks everything. It fails past its own bound of work.
 
 ## Order of work
