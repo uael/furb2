@@ -32,9 +32,11 @@ Refused: a heap as the only truth (20), since nobody can read it. A text file of
 
 ### 3. A step
 
-An event, the acts that it caused, the state of each open prompt and the changed pages stand in one transaction, or none of them does.
+An event, the acts that it caused and the state of each open prompt stand in one transaction, or none of them does. The changed pages
+follow when the events since the last save pass a bound, or when the chain rests (88, against 60 for a save at each step).
 What a word does between two awaits is thus one step. When a step runs past its limit or breaks a law of the door, its transaction
-goes back, the log keeps the event as cut, and the chain hears why. A replay skips an event that was cut, so no limit of time enters it.
+goes back, the log keeps the event as cut, and the chain hears why. The heap then opens again from its pages and the few events after
+them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
 
 ### 4. The name of an act
 
@@ -84,9 +86,26 @@ unknown request is refused alone by its name. No version ends a connection. The 
 
 ### 12. The window
 
-A terminal client in Rust that draws a tree of named parts. The parts of furb come from kits in the same way as those of a user, and
-each has a public name to wrap, hide, replace or add beside. A view runs in a copy of the heap that has no door to act, so to look
-changes nothing. One layout function alone hides rows, and it says how many.
+| Option | Weight | Why |
+|---|---|---|
+| **The window is a heap of its own: its parts are Python, and Rust lays out and draws** | 88 | The parts of furb and those of a kit are the same thing, so a kit can change all that a person sees. A fault ends one step and never the window. A new part needs no build. |
+| A view runs in a copy of the heap of the chain | 64 | It sees the names of the chain, but each key needs a copy and a way through the daemon. |
+| Rust draws the window, and a kit fills named places | 48 | Safe and simple, but each new wish waits for a new place. |
+| Code of the kit runs free in the client, as in Pi | 40 | The most freedom, but a fault stops the window, and a part can reach the whole machine. |
+
+- Each window runs one heap in the guest of decision 1. Its events are the facts of the session, keys, clicks, the size and the time. It
+  gives back a tree of parts, and what the person sends.
+- Each part has a public name, also each part of furb. A kit adds one beside it, wraps it, replaces it or hides it, by that name. When two
+  kits replace the same part, a stated order decides, and the window names the other.
+- A part can hold keys and state, and it can be a command, a completion, an overlay, a dialog, a theme, the look of an act or a message,
+  and the input itself.
+- Rust keeps the layout, the width of a text, the terminal and images. One layout function alone hides rows, and it says how many.
+- Only a step that a key or a click began can send something in the name of the person.
+- A kit has one file for the chain and one for the window, since they run in two heaps. They speak by events, and by nothing else.
+
+Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
+percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
+The price is about 32 MB for each window.
 
 ### 13. How v2 improves itself
 
@@ -117,6 +136,27 @@ Four rules follow:
 - The limit of a step is a clock of the daemon. Its result is a fact in the log, so a replay never measures again.
 
 The price: time stands still inside a step. A word that times a loop of its own reads zero, and it measures with a command instead.
+
+### 16. Compaction
+
+| Option | Weight | Why |
+|---|---|---|
+| **One door in the core, `compact(keep, text)`, and the policy in a kit** | 90 | The past of a model changes in one place only. What people said and what is still open stays by itself, whatever a kit asks. |
+| All of it in a kit, which writes the list of turns | 52 | Each other kit could then change the past too, and nothing guards an open prompt. |
+| All of it in the core | 45 | When to compact and what to keep are matters of taste, and each change would be one of the core. |
+
+The door runs no word and changes no name, act or prompt. Each kit hears that it happened, so memory knows which texts the model no longer
+holds. The kit decides when, asks the model what to keep, and has its own parts in the window.
+
+### 17. When a reply runs
+
+| Option | Weight | Why |
+|---|---|---|
+| **Each statement runs as soon as it is complete, while the model still writes** | 86 | Commands start early, and a fault stops the reply before the model writes the rest. |
+| The reply runs once it is whole | 64 | Simpler, and a reply with a fault of form runs nothing. But each long reply delays its own work. |
+
+The parser of the guest alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
+reply is cut, its word is exactly the statements that ran, and the model is told where it stopped.
 
 ## The ladder of proof
 
