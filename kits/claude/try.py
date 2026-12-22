@@ -9,7 +9,14 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60}
 USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
-DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000}}
+DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300}}
+# What Claude Code 2.1.354 says, and the status beside it.
+WORDS = {
+  'too long': ('Prompt is too long', None),
+  'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
+  'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
+  'busy': ('API Error: 529', 529),
+}
 A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
 
 
@@ -42,8 +49,13 @@ def play(case):
   if case == 'credits' and account == 'a':
     limits('allowed', int(time.time()) + 60, isUsingOverage=True)
     return time.sleep(60)
-  if case == 'signed out' and account == 'a':
+  if case in ('signed out', 'nobody signed in') and account == 'a':
     return tell(type='result', is_error=True, result='Please run /login')
+  if case == 'signed in since' and first:
+    return tell(type='result', is_error=True, result='Failed to authenticate. API Error: 401 OAuth access token is invalid.', api_error_status=401)
+  if case in WORDS and (first or case in ('too long', 'no model')):
+    said, status = WORDS[case]
+    return tell(type='result', is_error=True, result=said, api_error_status=status)
   if case == 'network' and first:
     tell(type='system', subtype='api_retry', error='offline', retry_delay_ms=100)
     return tell(type='result', is_error=True, result='API Error: Connection error.')
@@ -79,11 +91,17 @@ CASES = {
     ("min(map(", "max(map(")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
-  'network': ({}, ['offline', 'Connection error'] + REPLY, None, ("compile('connect|", "compile('")),
+  'nobody signed in': ({'accounts': [A]}, [], 'needs a person: .*a is signed out.*/login', ("if all(state", "if not all(state")),
+  'signed in since': ({'accounts': [A]}, [], 'needs a person', (" or accounts.out(tried)", "")),
+  'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
+  'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
+  'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
+  'busy': ({}, ['busy: '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
+  'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
-  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], 'The reply has no end', ("if reply.sent or", "if")),
-  'refusal': ({}, REPLY[:2], 'safety check', ("if why not in (", "if why in ('x', ")),
+  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], r'\Acut: ', ("    if reply.sent:\n      sys", "    if False:\n      sys")),
+  'refusal': ({}, REPLY[:2], r'\Acut: .*safety check', ("if why not in (", "if why in ('x', ")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
@@ -144,6 +162,9 @@ def wrong(folder, program, case):
   if case == 'no secret':
     held = [os.path.join(at, name) for at, _, names in os.walk(folder) for name in names]
     return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'
+  if case == 'signed in since':
+    out, err = ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
+    return '"done"' not in out and 'an ask after the sign in fails: ' + err
   if case == 'login':
     ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
     return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'

@@ -4,13 +4,21 @@ A model is named openrouter/<maker>/<model>, and an effort can follow. The maker
 turns always give the same bytes, so the host of the model reads them from its cache.
 
 A model that was trained to call tools writes a call even when it was given none, and its host then throws the whole reply away: DeepSeek V4.1
-Flash gave a program in 4 of 32 replies as plain text, and in 32 of 32 as the argument of one tool. So each reply is asked as that call."""
+Flash gave a program in 4 of 32 replies as plain text, and in 32 of 32 as the argument of one tool. So each reply is asked as that call.
+
+What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
+each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
 import hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
-CURED = (408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529)  # what a later try can cure
+AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
+STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
+  **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
+LONG = re.compile('context length|context window|too long|too many tokens', re.I)
+KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
+STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openrouter.json')
 HINTS = {401: 'OpenRouter refuses the key: ', 402: 'OpenRouter has no credit left, add some at https://openrouter.ai/credits: '}
-ENDS = {None: 'the reply was cut', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
+ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
   'type': 'object', 'properties': {'program': {'type': 'string', 'description': 'The whole program'}}, 'required': ['program']}}}
 # The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
@@ -22,14 +30,15 @@ def say(**line):
 
 
 class Fault(Exception):
-  """Why a try gave no whole reply, then whether another try can cure it, then when, in seconds since the epoch."""
+  """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
 
 
-def refusal(status, said, headers, sent=False):
+def refusal(status, said, headers):
   """What an error means. A header names the end of a limit, in seconds from now or in milliseconds since the epoch."""
   after, reset = headers.get('Retry-After') or '', headers.get('X-RateLimit-Reset') or ''
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
-  return Fault('%s%s (%s)' % (HINTS.get(status, ''), said.strip()[:500], status), status in CURED and not sent, until)
+  kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
+  return Fault(kind, '%s%s (%s)' % (HINTS.get(status, ''), said.strip()[:500], status), until)
 
 
 def secret(place):
@@ -40,7 +49,7 @@ def secret(place):
     words = ['cat', os.path.expanduser(place['file'])] if 'file' in place else keychain
     found = subprocess.run(words, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
   if not found.strip():
-    raise Fault('No key of OpenRouter in %s. Make one at https://openrouter.ai/keys' % json.dumps(place))
+    raise Fault('needs a person', 'no key of OpenRouter in %s. Make one at https://openrouter.ai/keys' % json.dumps(place))
   return found.strip()
 
 
@@ -106,17 +115,18 @@ def listen(request, calls, quiet, stall):
       line = box.get(timeout=max(0.01, heard + (stall if told == 'quiet' else quiet) - time.time()))
     except queue.Empty:
       if told == 'quiet':
-        raise Fault('the model said nothing for %d seconds' % stall, not reply.sent)
+        raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
       told = 'quiet'
       say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
       continue
     if isinstance(line, Exception):
-      raise Fault(ENDS[None]) if reply.sent else line
+      raise Fault('cut', ENDS[None]) if reply.sent else line
     if line == b'[DONE]':
       break
     heard, event = time.time(), json.loads(line)
     if event.get('error'):
-      raise refusal(event['error'].get('code'), str(event['error'].get('message')), {}, reply.sent)
+      no = refusal(event['error'].get('code'), str(event['error'].get('message')), {})
+      raise Fault('cut', no.args[1]) if reply.sent else no
     used = event.get('usage') or used
     for choice in event.get('choices') or []:
       delta, why = choice.get('delta') or {}, choice.get('finish_reason') or why
@@ -131,10 +141,37 @@ def listen(request, calls, quiet, stall):
         say(waits='The model thinks', until=None)
   reply.add('' if reply.sent else beside, last=True)
   if why not in ('stop', 'tool_calls'):
-    raise Fault(ENDS.get(why, 'the reply stopped: %s' % why), why in (None, 'error') and not reply.sent)
+    raise Fault('cut' if reply.sent else 'busy' if why in (None, 'error') else 'refused', ENDS.get(why, 'the reply stopped: %s' % why))
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
   return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out}
+
+
+def known(url, heads):
+  """The models of OpenRouter with the window of each, as they were at most a day ago."""
+  try:
+    if time.time() - os.path.getmtime(STATE) < 86400:
+      with open(STATE) as file:
+        return json.load(file)
+  except (OSError, ValueError):
+    pass  # it is asked again
+  with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=60) as answer:
+    models = {one['id']: one.get('context_length') for one in json.load(answer)['data']}
+  os.makedirs(os.path.dirname(STATE), exist_ok=True)
+  part = '%s.%d' % (STATE, os.getpid())
+  with open(part, 'w') as file:
+    json.dump(models, file)
+  os.replace(part, STATE)
+  return models
+
+
+def window(name, url, heads):
+  """How much the model reads at most. A reply that came stands without it."""
+  try:
+    models = known(url, heads)
+    return models.get(name) or models.get(name.partition(':')[0])
+  except (OSError, http.client.HTTPException, ValueError, KeyError):
+    return None
 
 
 def attempt(ask, settings):
@@ -143,10 +180,9 @@ def attempt(ask, settings):
   heads = {'Authorization': 'Bearer ' + secret(settings['key']), 'Content-Type': 'application/json', 'X-Title': 'furb'}
   name, effort = re.fullmatch(r'[^/]+/(.+?)(?:/(%s))?' % EFFORTS, ask['model']).groups()
   if '/' not in name:
-    with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=60) as answer:
-      found = [one['id'] for one in json.load(answer)['data'] if one['id'].split('/')[-1] == name]
+    found = [one for one in known(url, heads) if one.split('/')[-1] == name]
     if len(found) != 1:
-      raise Fault('%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
+      raise Fault('needs a person', '%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
     name = found[0]
   claude = name.startswith('anthropic/')  # it writes a program as text, and refuses a forced call while it thinks
   for calls in (True, False)[claude:]:
@@ -156,7 +192,8 @@ def attempt(ask, settings):
       'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
-      return listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+      used = listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+      return dict(used, window=window(name, url, heads), keeps=KEEPS if claude else None)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       if not (calls and no.code in (400, 404, 422) and 'tool' in said):
@@ -170,15 +207,15 @@ def main():
     try:
       return say(done=attempt(ask, dict(given, **ask.get('settings') or {})))
     except urllib.error.HTTPError as no:
-      why, cured, until = refusal(no.code, no.read().decode(errors='replace'), no.headers).args
+      kind, why, until = refusal(no.code, no.read().decode(errors='replace'), no.headers).args
     except (OSError, http.client.HTTPException) as no:
-      why, cured, until = 'OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no), True, 0
+      kind, why, until = 'no network', 'OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no), 0
     except Fault as no:
-      why, cured, until = (*no.args, False, 0)[:3]
-    if not cured:
-      sys.exit(why)
+      kind, why, until = (*no.args, 0)[:3]
+    if kind not in AGAIN:
+      sys.exit('%s: %s' % (kind, why))
     until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s. It is asked again then' % why, until=until)
+    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

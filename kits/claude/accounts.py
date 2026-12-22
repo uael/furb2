@@ -1,7 +1,8 @@
 """The accounts of Claude: which one serves an ask, what is known of its limits, and how Claude Code runs as it."""
 import glob, hashlib, json, os, re, subprocess, time
 
-HOUR = 3600  # how long Claude keeps what it cached
+KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
+SIGNED_OUT = 'signed out'
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
 CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FILE_MENTIONS CLAUDE_CODE_DISABLE_ATTACHMENTS
@@ -11,7 +12,8 @@ CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FIL
 
 
 class Fault(Exception):
-  """Why a try gave no whole reply. Its kind: limit or login (another account may serve), passes, odd (tried a few times) or ends."""
+  """Why a try gave no whole reply. Its kind says what follows. After `limit` and `signed out` another account may serve, after `busy`,
+  `no network` and `hangs` it is asked again, and after `odd` a few times. `too long`, `refused` and `needs a person` end the ask."""
 
   def __init__(self, kind, why):
     super().__init__(why)
@@ -46,7 +48,7 @@ def secret(place):
     with open(os.path.expanduser(name)) as file:
       found = file.read()
   if not found.strip():
-    raise Fault('login', 'no token in %s %s' % (kind, name))
+    raise Fault(SIGNED_OUT, 'no token in %s %s' % (kind, name))
   return found.strip()
 
 
@@ -76,15 +78,19 @@ class Accounts:
     free = [one for one in self.all if self.until(one['name']) <= time.time()]
     if self.settings['order'] == 'reset':
       free.sort(key=lambda one: self.limits(one['name'])['resets'])
-    warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < HOUR]
+    warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
     return min(free, key=lambda one: warm.index(one['name']) if one['name'] in warm else len(warm), default=None)
+
+  def out(self, tried):
+    """An account that was signed out when another ask tried it. The person may have signed in since, so each ask tries it once."""
+    return next((one for one in self.all if one['name'] not in tried and self.limits(one['name'])['why'].startswith(SIGNED_OUT)), None)
 
   def held(self, name):
     """Remember which account cached this conversation, and forget what no cache holds any more."""
     save(self.marks[-1], json.dumps(name))
     for one in glob.glob(os.path.join(STATE, 'held', '*')):
       try:
-        if time.time() - os.path.getmtime(one) > HOUR:
+        if time.time() - os.path.getmtime(one) > KEEPS:
           os.remove(one)
       except OSError:
         pass  # another ask removed it first
@@ -109,7 +115,7 @@ class Accounts:
   def environment(self, account):
     """The environment of Claude Code: no key of the API, and a folder of its own, so no setup of the person."""
     ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
-    ours.update(CLEAN, CLAUDE_CODE_PROMPT_CACHE_TTL='1h', CLAUDE_CONFIG_DIR=self.path(account['name'], 'config'))
+    ours.update(CLEAN, CLAUDE_CODE_PROMPT_CACHE_TTL='5m', CLAUDE_CONFIG_DIR=self.path(account['name'], 'config'))
     if 'token' in account:
       return dict(ours, CLAUDE_CODE_OAUTH_TOKEN=secret(account['token']))
     return dict(ours, CLAUDE_SECURESTORAGE_CONFIG_DIR=os.path.expanduser(account.get('folder', '')))  # where he signed in

@@ -28,11 +28,13 @@ class Server(http.server.BaseHTTPRequestHandler):
     pass
 
   def do_GET(self):
-    self.answer(200, json.dumps({'data': [{'id': 'maker/one'}, {'id': 'maker/two'}, {'id': 'other/two'}]}))
+    self.answer(200, json.dumps({'data': [{'id': 'maker/one', 'context_length': 64000}, {'id': 'maker/two'}, {'id': 'other/two'}]}))
 
   def do_POST(self):
     asked.append((time.time(), json.loads(self.rfile.read(int(self.headers['Content-Length'])))))
     status, heads, lines = script.pop(0)
+    if not status:
+      return self.connection.close()
     if status != 200:
       return self.answer(status, json.dumps({'error': {'code': status, 'message': lines or 'no'}}), heads)
     self.send_response(200)
@@ -62,7 +64,7 @@ def play(program, url, answers, model='openrouter/maker/one/low', key='a key', *
       'mind': 'main', 'settings': dict(settings, url=url)}
     with open(os.path.join(folder, 'ask.json'), 'w') as file:
       json.dump(ask, file)
-    env = dict({one: value for one, value in os.environ.items() if not one.startswith('OPENROUTER')}, OPENROUTER_API_KEY=key)
+    env = dict({one: value for one, value in os.environ.items() if not one.startswith('OPENROUTER')}, OPENROUTER_API_KEY=key, XDG_STATE_HOME=folder)
     ran = subprocess.run([sys.executable, program], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
   lines = [json.loads(line) for line in ran.stdout.decode().splitlines()]
   text = ''.join(line.get('text', '') for line in lines)
@@ -73,7 +75,9 @@ def whole(run):
   text, waits, done, code, _ = run
   sent = asked[-1][1]
   assert text == 'print(1)', text
-  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7}] and code == 0, (done, code)
+  claude = 'anthropic' in sent['model']
+  use = {'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': None if claude else 64000, 'keeps': 300 if claude else None}
+  assert done == [use] and code == 0, (done, code)
   assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'tool' if 'tools' in sent else 'user'], sent['messages']
   assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'].endswith('/one') and sent['reasoning'] == {'effort': 'low'}, sent
   return waits
@@ -95,7 +99,7 @@ def as_text(run):
 
 def cut(run):
   text, _, done, code, err = run
-  assert (text, done, code) == ('print(1', [], 1) and 'cut' in err and len(asked) == 1, run
+  assert (text, done, code) == ('print(1', [], 1) and err.startswith('cut: ') and len(asked) == 1, run
 
 
 def refused(word):
@@ -105,10 +109,10 @@ def refused(word):
   return check
 
 
-def waited(word):
+def waited(word, kind=''):
   def check(run):
     waits = whole(run)
-    assert any(word in one['waits'] for one in waits), waits
+    assert any(word in one['waits'] and one['waits'].startswith(kind) for one in waits), waits
   return check
 
 
@@ -123,16 +127,19 @@ CASES = {
   'a name with no maker': (whole, [(200, {}, WHOLE)], {'model': 'openrouter/one/low'}),
   'a name of two makers': (refused('maker/two, other/two'), [], {'model': 'openrouter/two'}),
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
-  'a host that is down': (waited('503'), [(503, {}, []), (200, {}, WHOLE)], {}),
-  'a cut before the text': (waited('cut'), [(200, {}, []), (200, {}, WHOLE)], {}),
+  'a host that is down': (waited('503', 'busy: '), [(503, {}, []), (200, {}, WHOLE)], {}),
+  'a cut before the text': (waited('left before', 'busy: '), [(200, {}, []), (200, {}, WHOLE)], {}),
   'a cut in the text': (cut, [(200, {}, called('{"program": "print(1')[:1])], {}),
-  'an error in the stream': (waited('busy'), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
-  'a wrong key': (refused('refuses the key'), [(401, {}, [])], {}),
-  'no credit': (refused('no credit'), [(402, {}, [])], {}),
-  'no key': (refused('No key'), [], {'key': ''}),
+  'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
+  'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
+  'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
+  'no key': (refused('needs a person: no key'), [], {'key': ''}),
+  'too long': (refused('too long: '), [(400, {}, "This endpoint's maximum context length is 64000 tokens. However, you requested about 70000 tokens.")], {}),
+  'a filter': (refused('refused: a filter'), [(200, {}, [piece(end='content_filter'), '[DONE]'])], {}),
+  'a server that is gone': (lambda run: waited('cannot be reached', 'no network: ')(run), [(0, {}, []), (200, {}, WHOLE)], {}),
   'a thought': (waited('thinks'), [(200, {}, [{'choices': [{'delta': {'reasoning': 'hm'}}]}] + WHOLE)], {}),
   'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + WHOLE)], {'quiet': 1, 'stall': 9}),
-  'a stall': (waited('said nothing for 2 seconds'), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
+  'a stall': (waited('said nothing for 2 seconds', 'hangs: '), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
@@ -140,6 +147,9 @@ PLANTED = {
   'a model that takes no tool': ("(400, 404, 422)", "(400, 422)"),
   'a limit with a reset': ("max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
   'a fence in a piece of its own': ("if not self.sent and not self.fenced:", "if not self.sent:"),
+  'too long': ("'context length|", "'"),
+  'a server that is gone': ("= 'no network', ", "= 'refused', "),
+  'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
   'a cut in the text': ("if why not in ('stop', 'tool_calls'):", "if why == 'length':"),
 }
 
