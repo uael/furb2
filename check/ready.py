@@ -1,0 +1,106 @@
+"""ready.py [MODEL]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model.
+
+The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
+replies, and again while the slow command runs. The window is killed at the end, and a new one asks for what only the session can know.
+The word that is asked for is made as the command runs, so no model can guess it or read it in a file of the room. It exits 1 on a fault,
+and then the folder of the session stays."""
+import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, tempfile, time
+sys.dont_write_bytecode = True
+from window import Window
+
+FILES = {
+  "cart.py": '''def total(prices, percent):
+  """The sum of the prices, less so many percent of it."""
+  return sum(prices) - percent
+''',
+  "test_cart.py": '''from cart import total
+assert total([100, 100], 10) == 180, total([100, 100], 10)
+assert total([50], 0) == 50
+print("the cart holds")
+''',
+  "pack.py": '''import pathlib, secrets, time
+with open("starts", "a") as starts: starts.write("start\\n")
+time.sleep(8)
+word = secrets.token_hex(4)
+pathlib.Path("../packed").write_text(word)
+print("packed as", word)
+''',
+}
+TASK = "python3 test_cart.py fails. Repair cart.py and run the test again. Then run python3 pack.py once, it takes a while. Tell me the word that it printed."
+AGAIN = "Which word did pack.py print? Answer from what you know and run nothing."
+
+def facts(w, kind):
+  try:
+    with contextlib.closing(sqlite3.connect(f"file:{w.session() / 'log'}?mode=ro", uri=True)) as log:
+      return [(n, json.loads(said)) for n, said in log.execute("select n, said from fact where kind = ? order by n", [kind])]
+  except (sqlite3.OperationalError, IndexError): return []  # a daemon that starts holds its log
+
+def until(w, what, get, wait=180):
+  end = time.monotonic() + wait
+  while not (got := get()):
+    assert time.monotonic() < end, f"{what} did not come in {wait} s:\n{w.text()}"
+    w.rest(0.2)
+  return got
+
+def send(w, text):
+  """The row of the message that these keys made."""
+  w.type(text + "\r")
+  return until(w, "the message in the log", lambda: [n for n, said in facts(w, "say") if text in said], 20)[0]
+
+def answer(w, sent):
+  """What the main mind says after a message, once it holds the word that only the slow command knew."""
+  def held():
+    word = (w.base / "packed").read_text() if (w.base / "packed").exists() else None
+    return word and [said[4] for kind in ("say", "tell") for n, said in facts(w, kind) if n > sent and not said[1].startswith("@") and word in str(said[4])]
+  return until(w, "an answer with the word of pack.py", held)[0]
+
+def flying(w):
+  ended = {said[1] for _, said in facts(w, "done")}
+  return [n for n, _ in facts(w, "reply") if f"reply{n}" not in ended]
+
+def work(w):
+  def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
+  def starts(): return (w.room / "starts").read_text().count("start") if (w.room / "starts").exists() else 0
+  assert not right(), "the test holds before the work, so it proves nothing"
+  w.until("● ", 30)
+  began = time.monotonic()
+  def note(what): print(f"  {time.monotonic() - began:5.1f} s  {what}", flush=True)
+  task = send(w, TASK)
+  until(w, "a request to the model", lambda: flying(w), 30)
+  w.rest(1.5)
+  assert flying(w), "no reply was in flight at the first kill"
+  w.daemon(); note("the daemon is killed while the model replies")
+  until(w, "the slow command", starts)
+  w.rest(2)
+  assert not (w.base / "packed").exists(), "the slow command had ended at the second kill"
+  w.daemon(); note("the daemon is killed while the command runs")
+  got = answer(w, task); note(f"the answer: {got[:200]}")
+  word = (w.base / "packed").read_text()
+  assert starts() == 1, f"the slow command ran {starts()} times"
+  assert right(), "the test fails after the work"
+  assert sum(TASK in said for _, said in facts(w, "say")) == 1, "the message does not stand once in the log"
+  w.until(word)
+  w.daemon(); w.kill(); w.open(); note("the window and the daemon are killed, and a new window opens")
+  w.until("● ", 30)
+  got = answer(w, send(w, AGAIN)); note(f"the answer: {got[:200]}")
+  assert starts() == 1, "the question ran the slow command again"
+  w.rest(1)
+  print(w.text())
+
+def main():
+  model = sys.argv[1] if len(sys.argv) > 1 else "haiku"
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-ready-", dir="/tmp")).resolve()
+  (base / "room").mkdir(); (base / "home").mkdir()
+  (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
+  for name, text in FILES.items(): (base / "room" / name).write_text(text)
+  began, w, bad = time.monotonic(), Window(base, who=getpass.getuser()), None  # Claude Code finds its login by the name of the user
+  try: work(w)
+  except AssertionError as why: bad = why
+  finally:
+    with contextlib.suppress(OSError): w.kill()
+    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"])
+  print(f"ready on {model}: FAULT {bad}\nits folder is {base}" if bad else f"ready on {model}: holds ({time.monotonic() - began:.1f} s)")
+  bad or shutil.rmtree(base, ignore_errors=True)
+  return bad is not None
+
+if __name__ == "__main__": sys.exit(main())
