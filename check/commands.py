@@ -14,7 +14,7 @@ OURS = {  # what is written, and what the function takes: a text stands for the 
   ("prompt", "shape"): ("int", "int"), ("prompt", "craft"): ("['close(7)']", ["close(7)"]), ("close", "value"): ("7", 7), ("close", "id"): "prompt", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
   ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("tell", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
 }
-NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
+NOT = {"show"}  # it is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
 PROGRAM = """
 import inspect
@@ -75,7 +75,7 @@ def cases(walk, name, f):
   def value(p, kind):
     ours = OURS.get((name, p.name), ANY.get(kind, ("7", 7)))
     return (walk.own[ours],) * 2 if isinstance(ours, str) else ours
-  every = {p.name: (p, value(p, kind)) for p, kind in walk.furb._words(f) if (name, p.name) not in NOT}
+  every = {p.name: (p, value(p, kind)) for p, kind in walk.furb._words(f) if p.name not in NOT}
   must = {k: v for k, (p, v) in every.items() if p.default is p.empty or (name, k) in ALWAYS}
   tight = lambda k, said: f"{k}={said}" if " " not in said else f"{k}=[{', '.join(map(repr, said.split()))}]".replace(", ", ",")
   for words in (must, {k: v for k, (_, v) in every.items()}) if len(every) > len(must) else (must,):

@@ -490,7 +490,8 @@ impl Config {
   /// Each setting of a kit, by its own name.
   pub(crate) fn given(&self, kit: &Kit) -> Value {
     let head = format!("kits.{}.", kit.name);
-    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.value(&one.key)?.clone()))).collect::<Map<_, _>>().into()
+    let folder = ("folder".to_owned(), json!(kit.folder.display().to_string()));
+    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.value(&one.key)?.clone()))).chain([folder]).collect::<Map<_, _>>().into()
   }
 
   /// Whether a file or a folder changed since all was read.

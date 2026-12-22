@@ -66,6 +66,12 @@ def runs():
   code, out = ran(sys.executable, "-B", "check/run.py")
   return [out[-1500:]] if code else []
 
+def tries():
+  """The program of each kit, against a server or a program that stands in for what it reaches."""
+  found = sorted(ROOT.glob("kits/*/try.py"))
+  with concurrent.futures.ThreadPoolExecutor(len(found)) as pool: ends = [*pool.map(lambda path: ran(sys.executable, "-B", str(path)), found)]
+  return [f"{path.parent.name}: {out[-1500:]}" for path, (code, out) in zip(found, ends) if code]
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -79,6 +85,7 @@ LANES = [
   [("walks", walks), ("run", runs)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
+  [("tries", tries)],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]
 

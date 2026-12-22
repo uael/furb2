@@ -1,0 +1,14 @@
+about = "Servers of the Model Context Protocol: each tool of one is a function."
+default = false  # whether each mind runs it from its start
+
+[settings.servers]
+type = "list of tables"
+default = []
+about = "Your servers. Those of .mcp.json in the project and of Claude Code come after them, and need no line here"
+
+[settings.servers.fields]
+name = { type = "text", about = "What you call it" }
+command = { type = "text", about = "The command that starts it, such as \"npx -y chrome-devtools-mcp\"" }
+url = { type = "text", about = "In place of a command: its address" }
+token = { type = "secret", about = "Its token: { env = \"NAME\" }, { file = \"~/a.token\" } or { keychain = \"service\" }" }
+variable = { type = "text", about = "The variable in which a command finds the token. An address gets it as a bearer" }
