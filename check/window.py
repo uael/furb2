@@ -159,14 +159,14 @@ def asks(w):
   """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the shape that was asked for."""
   w.until("● script")
   w.type("Go\r")
-  w.until("Shall I")
+  w.until("main asks[^▎]*▎ Shall I")  # the program that asks shows its words before the question stands
   w.type("y")
   w.until("│ y")
   assert "answered" not in w.text(), w.text()
   w.type("\x7f\t")
   w.until("answer main")
   w.type("\x1b[B\r")
-  w.until("Which one")
+  w.until("main asks[^▎]*▎ Which one")
   w.type("\t")
   w.until("answer main")
   w.type("bl")
