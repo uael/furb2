@@ -87,8 +87,8 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. One gap is
-open: a keeper killed between the start of its command and the note of its group leaves a command that no limit and no stop can end.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A keeper
+that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
 
 A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in

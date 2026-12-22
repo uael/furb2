@@ -321,6 +321,26 @@ def keeper(s):
   law(code == 0 and "killed from outside" in why, "the end was told before the command ended:", why, code)
 
 @case
+def orphan(s):
+  """The keeper of a job was killed after its command had begun and before it wrote that down, and no stop and no limit ended the command."""
+  def left(key, more):
+    id = s.ask(key, f"try: got = str(await bash('echo ready > {key}; sleep 6; echo late > {key}.late'{more}))\nexcept (Refused, asyncio.CancelledError) as why: got = str(why)\nclose(got)")
+    s.until("command", 20, lambda: s.file(key))
+    job = next(p for p in (s.place / "jobs").iterdir() if f"> {key};" in (p / "job.json").read_text())
+    keeper, group = struct.unpack("<II", (job / "claim").read_bytes())
+    s.end(); os.kill(keeper, signal.SIGKILL)
+    (job / "claim").write_bytes(struct.pack("<II", keeper, 0))  # as that moment leaves it
+    s.begin_again()
+    return id, group
+  id, group = left("a", ", timeout=1")
+  law("longer than its limit" in s.answer(id, most=5), "past its limit the mind reads", s.said("close"))
+  id, group = left("b", "")
+  s.send({"key": "stop", "to": "main", "stop": s.until("act", 5, lambda: [name for _, name in s.acts() if name.startswith("bash")])[0]})
+  s.until("end of the command", 5, lambda: subprocess.run(["ps", "-p", str(group)], capture_output=True).returncode)
+  s.rest()
+  law(s.file("a.late") is None and s.file("b.late") is None, "a command went on past its end")
+
+@case
 def message(s):
   """A placeholder was replaced in the text of any message."""
   for n, text in enumerate(["prompt?", '["prompt",null,"int"]']):
