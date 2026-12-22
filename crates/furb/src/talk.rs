@@ -244,7 +244,7 @@ impl Look {
     }
     match (act, kind) {
       (true, "bash") => Some(format!("$ {}", fact.word(2))),
-      (true, "read" | "write" | "edit" | "close" | "stop") => Some(format!("{kind} {}", fact.word(2))),
+      (true, "read" | "write" | "close" | "stop") => Some(format!("{kind} {}", fact.word(2))),
       (true, "tell") => Some(fact.word(4)),
       (false, "done") => {
         let name = fact.word(1);

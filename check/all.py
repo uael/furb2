@@ -47,7 +47,7 @@ def control():
 def walks():
   code, out = ran(*UV, "-p", "3.15", "python", "-B", "check/orders.py", "600", "1")
   bad = code or "no fault" not in out or "NOT SEEN" in out or "its place is gone" in out
-  return [line[:400] for line in out.splitlines() if "planted" not in line or "NOT SEEN" in line or "gone" in line][:12] if bad else []
+  return [line[:400] for line in out.splitlines() if "planted" not in line or "NOT SEEN" in line or "its place is gone" in line][:12] if bad else []
 
 def runs():
   if faults := build(): return faults
@@ -64,6 +64,7 @@ def plain(*command):
 LANES = [
   [("lint", lint), ("kills", kills), ("control", control)],
   [("walks", walks), ("run", runs)],
+  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]

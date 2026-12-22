@@ -18,6 +18,8 @@ programs, files, laws and faults. An event can also be another text of furb, a k
   kit      a kit that comes again hears each event once
   first    a message of a person is read before any other prompt is asked
   stop     a program that is stopped by its name ends
+  shown    what a show picks is told once, whether its read is awaited or not, and a read with no show is not told
+  free     what a program printed goes when the model forgets it
   owed     a call that nobody awaits, and one that cannot work here, are told
   runs     a turn names all that still runs for its prompt
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
@@ -44,7 +46,9 @@ PROGRAMS = [
   "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', '@ada', 'src/log.rs:1'); close(5)", "this is no program",
   "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)",
   "[close(6, id) for id in [*prompts] if id != 'room']", "await prompt(int, 'crafted', craft=['b = bash(\"made\")', 'await b; close(7)'])",
-  "forget([], 'in short')", "forget([t[0] for t in turns[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')",
+  "forget([], 'in short')", "forget([t[0] for t in turns[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')",
+  "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
+  "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
 ]
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
 PROGRAMS += [*OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
@@ -64,6 +68,9 @@ PLANTS = [
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
   ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle = True, True, 0\n", ""),
   ("a stop by name ends nothing", "if id in acts | running: stop(id)", "if id in acts | running: pass"),
+  ("what a show picks is told to nobody", "        if a.show: a.space.run(value.show, a.show)\n", ""),
+  ("a read that is shown is told whole too", "if a.exception() or not a.show: say(", "if True: say("),
+  ("what was printed stays for ever", 'say(f"from {word.get() or me.name}", sep', 'say(p.id if p else me.name, sep'),
   ("what still runs is not named", "if heir(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n", ""),
 ]
@@ -81,7 +88,7 @@ class Walk:
     self.kernel.begin(texts["engine"], self.kits, {"__name__": "words"})
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
     self.said, self.read, self.told, self.ever = [], [], [], []
-    self.owed, self.got = Counter(), Counter()
+    self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
   def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
@@ -152,6 +159,10 @@ class Walk:
     new = furb.turns[len(self.read):] if grown else [t for t in furb.turns if t not in self.read]
     self.ever += [t[0] for t in new if t[0].startswith("bash")]
     self.got += Counter(text for _, said in new for text in {*OWED.values()} if text in said)
+    self.looks["told"] += sum(said.count("shown, ") for _, said in new)
+    self.law(not any("quiet text" in said or said.strip() == "shown text" for _, said in new), "shown", "a read is told whole")
+    if any(kind == "forget" and words[1] == [] for kind, *words in got["acts"]):
+      left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.turns)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.turns]
     for id in self.shapes: self.law(any(t[0] == id and "[close with" in t[1] for t in furb.turns + furb.news), "kept", id, "is open and its text is gone")
 
@@ -160,6 +171,7 @@ class Walk:
     self.step(*event)
 
   def give(self, name, value=None, error=None):
+    if self.open[name][0] == "read" and self.open[name][2][0] == "shown" and error is None: self.looks["asked"] += 1
     if self.open[name][0] == "bash": self.ran[name] = self.open[name][2][0]
     if self.open[name][0] == "reply" and value and value[0] in OWED: self.owed[OWED[value[0]]] += 1
     self.done(["done", name, value, error])
@@ -178,7 +190,7 @@ class Walk:
     match kind:
       case "craft": return [words[0], 0]
       case "bash": return [0, "ok"]
-      case "read": return self.files().get(words[0], "a b")
+      case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
         return [[path, text[:words[2] or None]] for where in words[0] for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
@@ -218,7 +230,7 @@ class Walk:
 
   def copy(self):
     """From here the walk follows a copy of the mind: what runs, and what was not read yet, stays with the source."""
-    self.clear(); self.owed, self.got = Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.turns)]
+    self.clear(); self.owed, self.got, self.looks = Counter(), Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.turns)]
     self.step("born", f"mind{self.rows + 1}", "script")
 
   def rest(self):
@@ -242,6 +254,7 @@ class Walk:
     self.say(""); self.rest()
     for name, command in self.ran.items():
       if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left"), "once", name, command, "is told", self.ever.count(name), "times")
+    self.law(self.looks["asked"] == self.looks["told"], "shown", self.looks)
     self.law(self.owed == self.got, "owed", self.owed, "and told are", self.got)
     people = [t[1] for t in self.furb.turns if t[0][0] == "@"]
     for text in self.said: self.law(sum(text in t for t in people) == 1, "heard", text, "stands in", sum(text in t for t in people), "turns")
