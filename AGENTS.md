@@ -33,8 +33,8 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | cached | What was read is not paid again | On real work with Claude, 95%* of the input comes from the cache, and the first request of a copy reads its source from there | - |
 | cheaper | v2 does the same work for fewer tokens | 10* real tasks with hidden tests, one model: at least as many solved as Claude Code and Pi, with fewer tokens | - |
 | self-aware | A model understands what runs it | It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use | - |
-| extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay | - |
-| like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here | - |
+| extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay |uv run --no-project --with pyte python check/window.py part |
+| like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here |uv run --no-project --with pyte python check/window.py pi |
 | core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
 | same-power | Everything that a person can do an agent can do, and the other way round | Each action is run once as a function and once as a command, and gives the same events: 0 actions with one door alone | - |
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |

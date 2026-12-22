@@ -86,15 +86,17 @@ def prose(rows):
   return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
 
 def mended(text):
-  """The program of a reply. A model can write words before it or after it. They become comments, so each line keeps its number, and in its past it reads programs alone."""
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
+  if fault(rows) is None: return text
   for head in range(min(60, len(rows))):
     if not prose(rows[:head]): break
-    at = fault(rows[head:])
-    tail = len(rows) if at is None else head + at - 1
-    held = rows[head:tail]
-    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(rows[tail:]): return "\n".join(aside(rows[:head]) + held + aside(rows[tail:]))
+    body = textwrap.dedent("\n".join(rows[head:])).split("\n")
+    at = fault(body)
+    tail = len(body) if at is None else at - 1
+    held = body[:tail]
+    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
   return text
 
 def step(data):
@@ -184,7 +186,7 @@ def warned(message, *a, **k):
   furb.print(f"{message}: write await before it, or it does not run")
 
 def begin(engine, kits, space):
-  """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the mind run."""
+  """Put furb into a heap. kits holds a name, a text and the settings for each kit, and space is the module in which the words of the mind run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
@@ -197,7 +199,7 @@ def begin(engine, kits, space):
   time.sleep = refuse("sleep")
   warnings.resetwarnings(); warnings.simplefilter("ignore"); warnings.filterwarnings("always", ".*was never awaited")
   warnings.showwarning = warned
-  for name, code in kits: furb.load(name, code)
+  for kit in kits: furb.load(*kit)
 
 def seal():
   """Shut the image: each later import comes from the pinned library, and what stands here never moves."""

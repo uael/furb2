@@ -13,9 +13,12 @@ about = "The program Claude Code, with words that go before its flags"
 [settings.accounts]
 type = "list of tables"
 default = []
-about = """Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and one of these:
-  token = { file = "~/a.token" }, { env = "NAME" } or { keychain = "service" }, a token that `claude setup-token` made
-  folder = "~/.claude-work", a folder of settings where Claude Code is signed in"""
+about = "Your accounts of Claude. With none, the login of Claude Code serves. Each has a name, and a token or a folder"
+
+[settings.accounts.fields]
+name = { type = "text", about = "What you call it" }
+token = { type = "secret", about = "Where a token stands that `claude setup-token` made: { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
+folder = { type = "text", about = "In place of a token: a folder of settings where Claude Code is signed in, such as ~/.claude-work" }
 
 [settings.order]
 type = "reset or list"

@@ -8,7 +8,7 @@ from orders import KERNEL, TEXTS, Walk
 
 SAME = None  # what no program can be found in stays as it is, so its fault is told
 CASES = [
-  ("x = 1", SAME), ("# plan\nx = 1", SAME), ("\n<init\nx = 1", "\n\nx = 1"), ("= None\nx = 1", "\nx = 1"), ("<trace_eng = None\nimport ast", "\nimport ast"),
+  ("x = 1", SAME), ("\n  x = 1\n  if x:\n    print(x)", "\nx = 1\nif x:\n  print(x)"), ("I look.\n\n  x = 1\n  print(x)", "# I look.\n\nx = 1\nprint(x)"), ('x = """\n   \n"""', SAME), ("# plan\nx = 1", SAME), ("\n<init\nx = 1", "\n\nx = 1"), ("= None\nx = 1", "\nx = 1"), ("<trace_eng = None\nimport ast", "\nimport ast"),
   ("I'll read `a()` first, so I know.\n\nx = 1", "# I'll read `a()` first, so I know.\n\nx = 1"), ("I see it.\nNow the change: a line.\n= None\nx = 1", "# I see it.\n# Now the change: a line.\n\nx = 1"),
   ("x = 1\nprint(x)\n\nI'll wait for it.", "x = 1\nprint(x)\n\n# I'll wait for it."), ("I look.\nx = 1\nThen I wait.", "# I look.\nx = 1\n# Then I wait."),
   ("x = 1\n</invoke>", "x = 1\n"), ("I have nothing to do.", SAME), ("# I have nothing to do.", SAME), ("", SAME),
@@ -16,7 +16,8 @@ CASES = [
 ]
 PLANTS = [
   ("a broken statement is taken for words", "and not keyword.iskeyword(row.split()[0]) ", ""), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
-  ("words after a program refuse it", "tail = len(rows) if at is None else head + at - 1", "tail = len(rows)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
+  ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return text\n", ""),
+  ("words after a program refuse it", "tail = len(body) if at is None else at - 1", "tail = len(body)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
   ("the past keeps the words", "event[2][0] = mended(event[2][0])", "pass"),
 ]
 

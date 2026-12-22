@@ -51,6 +51,7 @@ def case(base, name, *words):
   (kit / "kit.toml").write_text((ROOT / "check/scripted/kit.toml").read_text().replace("script.py", "script.sh"))
   (kit / "script.sh").write_text(SCRIPT)
   (kit / "script.sh").chmod(0o755)
+  (work / ".furb/furb.toml").write_text("kits.scripted.on = true\n")
   (work / "words").write_text("".join(json.dumps(word) + "\n" for word in words))
   return work
 
@@ -78,7 +79,7 @@ def judge(base, where, see):
   holds(work, run(work), 1, err="nobody is there: which one?")
 
   work = case(base, "unknown", "close(1)")
-  holds(work, run(work, "nobody-answers"), 1, err="no kit answers for the model nobody-answers")
+  holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
   work = case(base, "broken", 'close("never")')
   holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_GUEST": "/nowhere"}), 1, err="/nowhere/guest.wasm")

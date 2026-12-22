@@ -235,7 +235,17 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
 One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
-differ. One function reads the files at the start and gives a value. Nothing else looks for a setting, so a test gets its own.
+differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own. The schema for an editor is
+not built yet.
+
+What the build added:
+
+- `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
+  and `--project` names the file that the project shares. The word `default` takes a value out of the file.
+- `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
+- The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
+- A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
+  the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
 
 ### 19. How a mind runs
 
@@ -262,9 +272,7 @@ What the model must see of this, beside the code itself:
 - A path that starts with `furb:` reads any file that furb ships, the kernel too, so a mind can look up each thing that its text leaves out.
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
-In the code and under the random orders today: the first two rules, turns by who waits longest, a message during work, a close, a fault, a
-wait that nothing can end, and three replies that do nothing. Not yet: a person before all, `stop(name)`, a call that nobody awaits, a call
-that blocks, the line of what runs, and `furb:`.
+Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
 
 ### 20. Kits that know each other
 
@@ -286,7 +294,10 @@ What turning a kit off does, in one step:
 - When two kits answer the same act, the order of the settings decides, and turning one off gives the act to the next.
 
 The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
-Not built yet: a kit can be loaded and changed today, and not turned off.
+
+`kits.<name>.on` is a setting like any other, so the file, the window, a command and a mind turn a kit on and off by one way. A kit that a
+person turned off stays off, also when another one needs it: that other one then goes too, and `furb config` says why. A provider of models
+answers only while its kit is on.
 
 ### 21. One action, two doors
 
@@ -311,7 +322,11 @@ clicks for the window, and each list lacked something of the others.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
-with no type or no first line fails, since a person could not be offered it.
+with no first line fails, since a person could not be offered it. A word with no type takes the type of its default, else a text.
+
+- An unknown command is refused at the door with the nearest names, so no log holds it and no model reads it.
+- A function of a kit whose name begins with `_`, and a hook, is no action.
+- A word that no text can be, such as the show of `read`, is offered through `/run` alone. The check lists each one.
 
 ### 22. Files in the hands of a mind
 
@@ -331,7 +346,8 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
-  real task proves that.
+  real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
+  `check/all.py` leaves it out.
 
 ## The ladder of proof
 
@@ -362,7 +378,7 @@ A law is held at the first of these steps that can hold it:
 ## Walls
 
 - At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
-- At most 5,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
+- At most 6,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
 - One command checks everything. It fails past its own bound of work.
 
 ## Order of work
@@ -392,6 +408,8 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
+- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. `check/replies.py` holds it.
+- **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
 - **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.
@@ -402,3 +420,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
 - **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.
 - **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
+- **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
+- **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.

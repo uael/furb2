@@ -204,8 +204,9 @@ def build(s):
   """In a session that an older build began, the answer of a person reached nobody and no copy of a mind started."""
   root = s.folder / "older"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  for path in "guest/kernel.py", "text/engine.py":
-    (root / path).write_text(subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+  for path in "guest/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/mind.py")):
+    if (old := subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True)).returncode: continue  # a kit that came later
+    (root / path).write_text(old.stdout.replace("for name, code in kits:", "for name, code, *_ in kits:"))  # the host of today gives the settings too
   new = s.env; s.end(); shutil.rmtree(s.place)
   s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
   asks = s.ask("a", "x = 41\nclose([await prompt(int, 'Q', '@people'), x])")
