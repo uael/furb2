@@ -4,13 +4,14 @@
   python3 check/all.py lint kills some of them, by name
 
 A finding of clippy comes with its line of code, so no second read is needed to repair it."""
-import concurrent.futures, contextlib, fcntl, pathlib, re, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, functools, pathlib, re, subprocess, sys, threading, time
 from kills import TMP
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOCK = TMP / "furb-v2-build.lock"  # each working copy of this repository builds in turn
 CARGO = ["cargo", "+1.100.1"]
 UV = ["uv", "run", "--no-project"]
+ONCE = threading.Lock()
 
 def ran(*command):
   got = subprocess.run(["nice", "-n", "19", *command], cwd=ROOT, capture_output=True, text=True)
@@ -32,19 +33,26 @@ def lint():
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
   return told or ([out[-1500:]] if code else [])
 
+@functools.cache
 def build():
   with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
 
+def built():
+  """The program, built once: on macOS cargo puts a new file in its place at each build, so a second one takes it from a check that runs."""
+  with ONCE: return build()
+
 def kills():
-  if faults := build(): return faults
+  if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
   return [out[-1500:]] if code else []
 
 def breaks():
+  if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/breaks.py")
   return [out[-3000:]] if code else []
 
 def control():
+  if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "--plant")
   return [out[-1500:]] if code else []
 
@@ -54,7 +62,7 @@ def walks():
   return [line[:400] for line in out.splitlines() if "planted" not in line or "NOT SEEN" in line or "its place is gone" in line][:12] if bad else []
 
 def runs():
-  if faults := build(): return faults
+  if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/run.py")
   return [out[-1500:]] if code else []
 
@@ -66,9 +74,10 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("control", control), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("breaks", breaks)],
+  [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
-  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py"))],
+  [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]
