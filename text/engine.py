@@ -4,7 +4,7 @@ from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 turns, news, asked = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
-acts, prompts, hooks = {}, {}, defaultdict(list)
+acts, prompts, hooks, kits = {}, {}, defaultdict(list), {}
 mine = contextvars.ContextVar("mine", default=None)
 
 class Refused(Exception):
@@ -111,6 +111,10 @@ def say(who, text):
   """Put a text in your next turn."""
   news.append([who, cut(text)])
 
+def holds(name):
+  """Whether a part of that name still stands in what you read."""
+  return any(t[0] == name for t in turns + news)
+
 def print(*x, sep=" ", end=""):
   p = mine.get()
   if p: p.idle, p.loud = 0, True
@@ -140,9 +144,8 @@ def hear(kind, *x):
     case ["born", name, model]:
       me.name, me.model = name, model
       random.seed(name)
-      words = [t for p in prompts.values() for t in p.words]
       for old in acts, prompts, news: old.clear()
-      for t in words: t.cancel("in this copy, and goes on in its source")
+      for t in sorted(asyncio.all_tasks(), key=asyncio.Task.get_name): t.cancel("in this copy, and goes on in its source")
       prompts["room"] = Prompt("room", None)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
@@ -152,6 +155,9 @@ def hear(kind, *x):
         p = prompts.get(to) or prompts["room"]
         p.news, p.idle = True, 0
       say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
+    case ["kit", name, code]:
+      try: load(name, code)
+      except Exception as why: say(f"kit {name}", f"this text does not run, so the one before stays: {why!r}")
     case ["stop", id] if id in prompts:
       p = prompts.pop(id)
       for a in [a for a in acts.values() if a.by is p] + [*p.words]: a.cancel()
@@ -161,10 +167,11 @@ def hear(kind, *x):
       try:
         if error: raise Refused(error)
         a.set_result(a.made(value) if a.made else value)
-      except Exception as x: a.set_exception(x)
-      if a.by and (not a.first or a.exception()):
+      except Exception as why: a.set_exception(why)
+      if (a.exception() or not a.first) and a.by:
         a.by.ended.append(a)
         wake(a.by)
+      elif a.exception() and not a.heard: say(a.id, str(a.exception()))
   for f in hooks[kind]: start(f, *x)
 
 def wake(p):
@@ -191,11 +198,20 @@ def free():
   for t in [t for p in prompts.values() if not any(a.by is p for a in acts.values()) for t in p.words]: t.cancel("since nothing that runs can wake it")
 
 def load(name, code):
-  """A kit runs in a space of its own, over the names of furb, and gives you the names that it binds."""
+  """Run a kit, or its next version, in a space of its own over the names of furb, and give you the names that it binds. When it raises, the version before stays."""
+  old = {k: [*fs] for k, fs in hooks.items()}
+  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   space = {**globals(), "__name__": name}
   had = dict(space)
-  exec(compile(code, name, "exec"), space)
-  return {k: v for k, v in space.items() if k[0] != "_" and had.get(k) is not v}
+  try: exec(compile(code, name, "exec"), space)
+  except BaseException:
+    hooks.clear()
+    hooks.update(old)
+    raise
+  new = {k: v for k, v in space.items() if k[0] != "_" and had.get(k) is not v}
+  names.update(new)
+  kits[name] = code
+  return new
 
 def turn():
   """Runs after each event: the only place that asks a model. One reply at a time, so your turns only grow and stay cached, and who was asked last waits longest."""

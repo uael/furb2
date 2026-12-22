@@ -97,14 +97,15 @@ def swap(code):
   furb.source = code
 
 def begin(engine, kits, space):
-  """Put furb into a heap. space is the module in which the words of the chain run."""
+  """Put furb into a heap. kits holds a name and a text for each kit, and space is the module in which the words of the chain run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
-  furb.__dict__.update(send=send, names=names, source=engine + kits)
-  for code in engine, kits: exec(compile(code, "furb", "exec"), furb.__dict__)
+  furb.__dict__.update(send=send, names=names, source=engine)
+  exec(compile(engine, "furb", "exec"), furb.__dict__)
   names.update({m.__name__: m for m in LIBRARY})
   names.update({k: v for k, v in vars(furb).items() if k[0] != "_"}, furb=furb)
+  for name, code in kits: furb.load(name, code)
 
 def seal():
   """Shut the image: each later import comes from the pinned library, and what stands here never moves."""
