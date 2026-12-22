@@ -1,0 +1,40 @@
+# What must hold
+
+These criteria judge furb v2. The design does not: `DESIGN.md` is the best answer so far, and it may change at any time, also as a whole.
+Only the owner moves a criterion. A bound marked * is a proposal of the agent, and any other comes from the words of the owner.
+
+Each check goes through what a person or a program can reach from outside: the command `furb`, its door and its files. So the same checks
+judge any other design. A check has a control that must fail. `check/accept.py` runs each check and says what holds. No state is written here.
+
+| Id | What must hold | Measure and bound | Check |
+|---|---|---|---|
+| survive-kill | furb can be killed at any moment and nothing is lost or done twice | 1,000* kills at random moments, with a program that waits, commands and a reply in flight: 0 faults | - |
+| survive-build | A session never stops, and it always runs the newest build | 3* builds take over in turn while work runs: 0 programs, commands or replies cut | - |
+| open-fast | A session opens fast, whatever its past | A session as large as the largest of furb-land opens in 15 s at most, and with 500 MB* at most | - |
+| no-lost-word | What a person sent is there once | The link is cut and furb is killed around 1,000* messages: each stands once, and each shows as received within 1 s* | - |
+| never-silent | Nothing stands still without saying why | At each moment each open request names what it waits on, since when, and who can act: 0 exceptions | - |
+| runs-alone | Work goes on for a night with nobody there | 8 hours* with open items, while limits, a lost network, hung replies and kills are injected: every item ends or names who must act | - |
+| no-drift | The same events give the same session | Every session that v2 made of itself plays again with 0 different acts | - |
+| small-text | A model reads little before it starts | 5,000 tokens for the engine with chains, compaction, memory and skills, and 2,000 for the doctrine | uv run --no-project --with tiktoken python check/size.py |
+| cached | What was read is not paid again | On real work with Claude, 95%* of the input comes from the cache, and the first request of a copy reads its source from there | - |
+| cheaper | v2 does the same work for fewer tokens | 10* real tasks with hidden tests, one model: at least as many solved as Claude Code and Pi, with fewer tokens | - |
+| self-aware | A model understands what runs it | It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use | - |
+| extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay | - |
+| like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here | - |
+| no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
+| many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | - |
+| builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
+| improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | - |
+| lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |
+| one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | - |
+| small-code | One person can read it all | 10,000 lines of Rust at most | - |
+| no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
+| good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | - |
+| looks-right | The window is good to use | The owner accepts each new part on images of a real session | - |
+
+## How the design changes
+
+1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
+2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
+3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
+4. What was believed, what showed it false and what changed goes into `LEARNED.md`, so that no later turn believes it again.

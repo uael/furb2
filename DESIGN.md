@@ -3,8 +3,20 @@
 A session is a room. People and chains talk and work in it. A chain is a model with a living Python: each of its replies is a
 program, and the names that it binds stay. One daemon owns every session, and each client reads and speaks through one door.
 
-Each decision below stands with its options and a weight from 0 to 100. When two options are close, the one that leaves fewer
-classes of bugs possible wins. A decision changes only when a proof here turns out false, and then this file changes first.
+This is the best answer so far to `ACCEPTANCE.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
+them from passing, the decision goes, however much was built on it. `LEARNED.md` holds what already proved false.
+
+The decisions that could fall first, with what would show it:
+
+| Decision | It falls when | Then |
+|---|---|---|
+| Python in a WebAssembly guest | A session of real size opens slowly after a new guest, many live chains take too much memory, or our own build does not repeat | One native process for each chain |
+| Each ask sends the whole conversation to the program of Claude | Less than 95% of the input comes from its cache | A provider that keeps its process open |
+| The rules live in Python that the model reads | A model works better on real tasks with a description of the verbs | A shorter text, and the rules in the kernel |
+| The window is a heap of its own | A key needs more than a frame of 16 ms at a real size | A part runs in Rust, and kits fill places |
+
+Each decision below stands with its options and a weight from 0 to 100. When two options are close, the one that leaves fewer classes of
+bugs possible wins.
 
 ## Decisions
 
