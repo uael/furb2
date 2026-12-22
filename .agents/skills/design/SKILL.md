@@ -104,6 +104,7 @@ The core names none of them and works without any. A kit is a folder that holds 
 | `window.py` | Its parts of the window |
 | `skills/` | The texts that a model loads when a task needs them |
 | a program | What answers its acts outside, such as a provider of models |
+| `kit.toml` | What it is for, its program and its settings with their defaults |
 | `check.py` | Its laws over random orders of events, with the faults that they must see |
 
 No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another mind asks for a mind.
@@ -195,6 +196,17 @@ holds. The kit decides when, asks the model what to keep, and has its own parts 
 
 The parser of the guest alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
 reply is cut, its word is exactly the statements that ran, and the model is told where it stopped.
+
+### 18. Configuration
+
+All of it is TOML, as the owner chose. Models and people know it, it takes comments, and the Python of a mind reads it with `tomllib`.
+
+- `furb.toml` holds what a person sets: one for the user in `~/.config/furb`, one for a project in `.furb`. The project wins, key by key.
+- `kit.toml` in the folder of a kit says what the kit is for, its program with the acts that this answers, and its settings with their
+  defaults. What a person sets for a kit stands in his `furb.toml` under the name of the kit, so each value has one home.
+- One type reads each file. An unknown key is refused with its line and the closest known key, so a typo never passes in silence.
+- A file is read again when it changes, and the change is an event of the log. A session that plays again never reads the file of today.
+- A secret never stands in one: the file names where it is.
 
 ## The ladder of proof
 

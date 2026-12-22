@@ -9,6 +9,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `check/` proves it: `orders.py` plays random orders of events, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, and `accept.py` runs the check of each criterion below.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
+- Everything that a person or a kit sets is TOML: `furb.toml` of the user and of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
 ## What must hold
