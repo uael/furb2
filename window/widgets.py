@@ -71,21 +71,43 @@ def top():
 
 # The room.
 
-where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and how many of its rows are below, or None at the end
+where = types.SimpleNamespace(at=None, skip=0, drew=None)  # the last item that is seen and how many of its rows are below, or None at the end. drew says what the last frame ended with
+
+def ends_at():
+  """Where the view stands as the last frame shows it. The top of the room stops a scroll, and while its end is on the screen it follows what comes."""
+  (key, last), where.drew = where.drew or ("", False), None
+  if not key or where.at is None and not now.hold: return
+  at = where.at if where.at is not None else next((n for n in reversed(range(len(items))) if items[n].key == key), len(items) - 1)
+  skip, now.hold = me.skip if now.hold else min(where.skip, me.skip), ""
+  where.at, where.skip = (None, 0) if last and not skip else (at, skip)
+
+def stand(at, skip):
+  """Show the room up to an item, without so many rows at its end. What is shown fills the screen as long as the room has as much."""
+  last, most = len(items) - 1, usual()
+  tall = lambda i: me.laid.get(items[i].key, most)
+  while at > 0 and skip >= tall(at): skip -= tall(at); at -= 1
+  full, i = 0, at
+  while i >= 0 and full < me.height: full += tall(i); i -= 1
+  while at < last and (skip < 0 or full < me.height): at += 1; skip += tall(at); full += tall(at)
+  where.at, where.skip, where.drew = (None, 0, None) if at == last and skip <= 0 else (at, skip, None)
 
 @widget("room")
 def room():
+  ends_at()
   sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or "main") for k, p in state("sent").items() if p["text"]]
   sent = [i for i in sent if shows(i)]
   if not items and not sent and not behind(): return show("welcome")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
+  if items: where.drew = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
+  drawn = [(i.key, show(i.sort, i)) for i in seen[-2 * me.height:]]
+  me.laid.update({key: 0 for key, node in drawn if not node})
   old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
+  return feed(old + [[key, node] for key, node in drawn if node], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
 
 places = {}  # where each view was left, as the item that was the last on the screen and how many of its rows were below
 @on("leaves")
@@ -93,7 +115,8 @@ def _(agent): places[agent] = where.at is not None and where.at < len(items) and
 @on("shows")
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
-  where.at, where.skip = next((n for n, i in enumerate(items) if i.key == key), None), skip
+  where.at, at = None, next((n for n, i in enumerate(items) if i.key == key), None)
+  if at is not None: stand(at, skip)
 
 @on("grown")
 def grown(many, place):
@@ -104,6 +127,7 @@ def grown(many, place):
 def hold(which):
   """Keep the first row of an item where it stands while it grows or shrinks."""
   if not (item := next((i for i in items if i.key == which), None)): return
+  ends_at()
   now.hold, me.dirty, room = which, True, 0
   while where.at is not None and where.at < len(items) - 1 and room < me.height: where.at += 1; room += me.laid.get(items[where.at].key, 4); where.skip += me.laid.get(items[where.at].key, 4)
 
@@ -111,26 +135,12 @@ def usual(): return max(1, round(sum(me.laid.values()) / len(me.laid))) if me.la
 
 def scroll(rows):
   """Move by rows, up when it is above zero."""
-  last, me.empty = len(items) - 1, 0
-  if last < 0: return
-  if where.at is None: where.at, where.skip = last, 0
-  where.skip += rows
-  most = usual()
-  tall = lambda i: me.laid.get(items[i].key, most)
-  while where.skip >= tall(where.at) and where.at > 0: where.skip -= tall(where.at); where.at -= 1
-  while where.skip < 0 and where.at < last: where.at += 1; where.skip += tall(where.at)
-  if where.skip <= 0 and where.at == last: where.at, where.skip = None, 0
+  ends_at()
+  me.empty = 0
+  if items: stand(*(where.at, where.skip + rows) if where.at is not None else (len(items) - 1, rows))
 
 @on("laid")
-def drawn(*_):
-  """The top of all stops a scroll, and an item that was folded where it stands may move the end."""
-  if now.hold:
-    now.hold = ""
-    if where.at is None: where.at = len(items) - 1
-    where.skip = me.skip
-    if where.at == len(items) - 1 and me.skip == 0: where.at = None
-    return
-  if where.at is not None: where.skip = min(where.skip, me.skip)
+def _(*_): ends_at()
 
 @key("pageup")
 def _(): scroll(me.height // 2)
@@ -919,7 +929,8 @@ def find(step):
   if not sought: return
   while 0 <= (at := at - step) < len(items):
     if sought in words_of(items[at]).lower():
-      where.at, where.skip, now.looks = at, 0, False
+      now.looks = False
+      stand(at, 0)
       if items[at].sort == "program": folds[items[at].key] = "whole"
       return
   now.looks = step > 0 and bool(behind())
@@ -1146,10 +1157,7 @@ def dragged(row_, of):
   tall, _ = spanned()
   high, total = me.height - 6, sum(tall)
   below = round((of - row_) / of * max(total - high, 0))
-  if below <= 0: where.at, where.skip = None, 0; return
-  at = len(items) - 1
-  while at > 0 and below >= tall[at]: below -= tall[at]; at -= 1
-  where.at, where.skip = at, below
+  stand(len(items) - 1, below)
 
 @on("refused")
 def back(one, why):

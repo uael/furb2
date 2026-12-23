@@ -1,0 +1,23 @@
+goal = "While it works he turns the wheel and marks a word, and the answer still shows. Of a long one he reads the first line, and comes back to the end."
+model = '''
+print(await bash("sleep 1; echo 1 passed"))
+---
+say("It adds now.")
+---
+say("\n\n".join(f"Part {n} tells of the meadow." for n in range(1, 80)))
+'''
+steps = [
+  "keys=go<enter>",
+  "until=sleep 1",
+  "wheel=-2",
+  "drag=sleep 1>>echo",
+  "until=It adds now",
+  "keys=tell me all<enter>",
+  "until=Part 79 ",
+  "wheel=-70",
+  "until=(?s)tell me all.*Part 1 .*Part 5 ",
+  "wheel=6",
+  "gone=Part 1 ",
+  "keys=<ctrl+end>",
+  "until=Part 79 ",
+]
