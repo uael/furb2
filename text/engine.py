@@ -88,8 +88,8 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   why = who = ""
-  def __init__(self, id, answer_type, first_programs=()):
-    self.id, self.answer_type, self.first_programs, self.ended = id, answer_type, [*first_programs], []
+  def __init__(self, id, answer_type, first_programs=(), asker=""):
+    self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, False, 0
   def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
@@ -222,16 +222,16 @@ def receive(kind, *words):
   """The one way in: the same events always make the same you."""
   match [kind, *words]:
     case ["created", *how]: _created(*how)
-    case ["ask", id, answer_type, text, first_programs]:
-      asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs)
-      to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
+    case ["ask", id, answer_type, text, first_programs, who]:
+      asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs, who)
+      to_inbox(id, f"{text}\n[{f'{who} asks: ' * (who != me.name)}answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to != "@people":
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
       to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
-    case ["set", "model", value, *_]: _take(value)
+    case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # who was made for a task keeps the model that it got
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
@@ -397,24 +397,16 @@ def _created(name, model, given=None):
   if was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
   asks["room"] = Ask("room", None)
-  if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"])
+  if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
 
-def create_agent(name, source="", model="", given=None, made=None):
-  """Begin another agent, for its name, which gets a number when it is taken: a fresh one, or a copy of source as the log holds it at the end of this step, on the model of source. It finds given in me.given."""
-  return call("agent", name, source, model or ("" if source else me.model), given, made=made)
-
-def agents():
-  """Each agent of the session: its name, its source, its model, what its last reply read, what it is asked, and what each ask waits for."""
-  return call("agents")
-
-def retire(name):
-  """End an agent: what runs for it stops, who waits for it hears so, and its room is given back. Its past stays: await read("agent:reader", span(-40))."""
-  return call("retire", name)
+def talk(to, made=None, **line):
+  """Say a line to an agent by its name, as each client of the session does, for what comes of it. The head of furb-protocol lists the lines: talk("judge", look="", past=0)."""
+  return call("talk", to, line, made=made)
 
 _offered = []
 
 def cost():
-  """What each agent of the session spent on each model, in tokens."""
+  """What you spent on each model, in tokens."""
   return call("cost")
 
 _seen = set()
@@ -428,7 +420,7 @@ def _new(p, *what):
 def _stuck(p, idle):
   """Three replies that brought nothing new are told to the agent. Six, or three that failed, or one that needs a person, are asked of who gave the task: another agent, or the people."""
   if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
-    asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
+    asker = "@people" if p.asker in ("", me.name) or p.asker[0] == "@" or p.why.startswith("needs a person") else p.asker
     ask(str, f"{p.id} cannot go on: {p.why.strip() or 'six replies brought nothing new'}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
@@ -511,7 +503,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost agents retire".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""
