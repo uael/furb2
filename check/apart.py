@@ -13,11 +13,11 @@ words = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/k
 values = sorted([*root.glob("crates/**/*.rs"), *root.glob("window/*.py")])
 verbs = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))]
 open_ = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
-OTHER = {("crates/furb/src/guest.rs", '"memory"'): "the memory of a WebAssembly module"}
+OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module"}
 if len(minds) < 2 or len(values) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 named = re.compile(r"\b(%s)s?\b|\b(%s)\(" % ("|".join(p.parent.name.removesuffix("s") for p in minds), "|".join(verbs)), re.I)
-valued = re.compile(r"""(["'`])\s*(%s)\s*\1|\bkits\.(%s)\b""" % ("|".join([*kits, *(k.removesuffix("s") for k in kits), *open_]), "|".join(kits)))
+valued = re.compile(r"""(["'`])\s*(%s)\s*\1|\bkits[./](%s)\b""" % ("|".join([*kits, *(k.removesuffix("s") for k in kits), *open_]), "|".join(kits)))
 
 def hits(paths, form):
   for p in paths:

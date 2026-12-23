@@ -711,18 +711,53 @@ name = "furb"
 version = "0.1.0"
 dependencies = [
  "compio",
+ "furb-agent",
+ "furb-log",
+ "furb-machine",
  "futures-util",
- "puns",
- "rusqlite",
  "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "thiserror",
  "toml_edit",
  "unicode-segmentation",
  "unicode-width",
+]
+
+[[package]]
+name = "furb-agent"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-machine",
+ "serde",
+ "serde_json",
+ "thiserror",
  "wasmtime",
+]
+
+[[package]]
+name = "furb-log"
+version = "0.1.0"
+dependencies = [
+ "furb-machine",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "furb-machine"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "futures-util",
+ "puns",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2 0.11.3",
 ]
 
 [[package]]
