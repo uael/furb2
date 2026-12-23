@@ -244,17 +244,21 @@ def renewed(old):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, fits=lambda v, s: isinstance(v, furb.Refused) or fits(v, s), detach=detach)
+  vars(furb).update(send=send, fits=fits, detach=detach)
 
 def fits(v, s):
-  """Whether a value has the shape that a prompt asks for."""
+  """Whether a value answers a prompt that asks for a shape. A Refused answers each one."""
+  return isinstance(v, furb.Refused) or shaped(v, s)
+
+def shaped(v, s):
+  """Whether a value has a shape."""
   o, a = typing.get_origin(s), typing.get_args(s)
-  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
+  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(shaped(v[k], s[k]) for k in s)
   if o is typing.Literal: return v in a
-  if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
-  if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
-  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
-  if o: return isinstance(v, o) and all(fits(x, a[0]) for x in v)
+  if o in (typing.Union, types.UnionType): return any(shaped(v, x) for x in a)
+  if o is dict: return isinstance(v, dict) and all(shaped(k, a[0]) and shaped(x, a[1]) for k, x in v.items())
+  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(shaped, v, a))
+  if o: return isinstance(v, o) and all(shaped(x, a[0]) for x in v)
   return s is typing.Any or isinstance(v, s or types.NoneType)
 
 INSTEAD = {"open": "await read(path), or write(path, text)", "input": "await prompt(str, question, '@people')", "sleep": "await asyncio.sleep(seconds)"}

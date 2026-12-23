@@ -108,7 +108,7 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
-  ("a task that cannot be done has to look done", "lambda v, s: isinstance(v, furb.Refused) or fits(v, s)", "fits"),
+  ("a task that cannot be done has to look done", "return isinstance(v, furb.Refused) or shaped(v, s)", "return shaped(v, s)"),
   ("the reason of a refusal is no reason", "*words[:-1], None, str(words[-1]) or \"it gave no reason\"", "*words[:-1], str(words[-1])"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
