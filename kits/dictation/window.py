@@ -9,7 +9,7 @@ HELD = 0.25  # a space bar that is down for so long is held, and no space
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS, SPINS = "▁▂▃▄▅▆▇█", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, typed=1, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
@@ -125,7 +125,7 @@ def space(said):
   if said.strip(" ") or not its.tells or not its.ready: its.down = 0.0; return False
   if its.down: return  # it is still down, and repeats
   if its.take: return False
-  its.down = me.now
+  its.down, its.typed = me.now, len(said)  # a window that was slow gets the first repeats with it
   loop.call_later(0 if not draft.text.strip() else EARLY, early, me.now)
   loop.call_later(HELD, held, me.now)
   return False
@@ -139,7 +139,8 @@ def held(since):
   if me.now - since > HELD + 0.1 and not its.late: its.late = True; loop.call_later(0.05, held, since); return
   its.late = False
   if not its.take: return
-  if draft.text[draft.caret - 1:draft.caret] == " ": draft.text, draft.caret = draft.text[:draft.caret - 1] + draft.text[draft.caret:], draft.caret - 1
+  start_ = draft.caret - its.typed
+  if start_ >= 0 and not draft.text[start_:draft.caret].strip(" "): draft.text, draft.caret = draft.text[:start_] + draft.text[draft.caret:], start_
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
   its.shown = me.dirty = True
 
@@ -195,7 +196,7 @@ def words(below):
   def put(x):
     if not isinstance(x, list): return x
     if len(x) != 4 or x[0] != "e" or x[2] != draft.text: return [put(y) for y in x]
-    return ["e", {**x[1], "hint": "Speak" if its.take else "Your words are on their way"}, x[2][:at] + guess + x[2][at:], x[3] + len(guess) * (x[3] >= at)]
+    return ["e", {**x[1], **({"hint": "Speak"} if its.take else {})}, x[2][:at] + guess + x[2][at:], x[3] + len(guess) * (x[3] >= at)]
   return put(below)
 
 @wrap("foot")
@@ -209,9 +210,9 @@ def hint(foot):
     return row(text(("  ● ", "bad"), (f"{long // 60}:{long % 60:02} ", ""), (bars + "   ", "bad")), ends, drops)
   if kept.takes and not its.take:
     waits = its.waits.get([*kept.takes][-1])
-    return row(text((f"  {SPINS[int(me.now * 10) % 10]} writes what you said   ", "accent")), *[text((waits, "warn"), grow=True, cut=True)] * bool(waits), drops)
+    return row(text((f"  {SPINS[int(me.now * 10) % 10]} writes what you said ", "accent")), *[text((f"  {waits}", "warn"), grow=True, cut=True)] * bool(waits), drops)
   if me.width < 90 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "bad"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice")]
+  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice")]
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="voice")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]

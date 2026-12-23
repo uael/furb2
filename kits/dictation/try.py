@@ -103,7 +103,7 @@ def case_hold(w, fake):
   """The words come while he holds, stand at the caret, and what he typed stays before and after them."""
   ready(w)
   w.type("before after" + "\x1b[D" * 5); w.rest(0.1)
-  hold(w, 3)
+  w.type("  "); hold(w, 3)  # the first repeat can come with the press
   assert re.search(r"before ALPHA .*BRAVO.* after", input_(w)), w.text()
   assert "let go to end" in w.text() and "●" in w.text(), w.text()
   w.type(UP); done(w)
@@ -111,7 +111,7 @@ def case_hold(w, fake):
   all_(text, 4)
   assert re.fullmatch(r"before [A-Z ]+ after", text), text
   w.type("X\r"); w.until("heard")
-  assert re.fullmatch(r"before [A-Z ]+X after", w.said()[-1]), w.said()
+  assert re.fullmatch(r"before [A-Z]+( [A-Z]+)+X after", w.said()[-1]), w.said()
 
 def case_types(w, fake):
   """A space that is typed is a space, also twice, also when the next key goes down before it went up. Nothing is heard then."""
@@ -264,6 +264,7 @@ def case_local(w, fake):
 
 CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_")}
 FAULTS = [
+  ("hold", "window.py", "me.now, len(said)", "me.now, 1"),
   ("hold", "window.py", "if draft.caret >= at: draft.caret += len(said.rstrip())", "pass"),
   ("types", "window.py", "if its.down == since and not its.take", "if not its.take"),
   ("types", "window.py", "if said.strip(\" \") or", "if"),
