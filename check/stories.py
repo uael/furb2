@@ -3,11 +3,11 @@
   python3 check/stories.py                     each story with its state, and what each expert has open now
   python3 check/stories.py NAME                one of them whole: its way, its lines, what each run said
   python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, of all or of who works in that folder
-  python3 check/stories.py --play [NAME|now|next|later]... [--paid]    play the runs of these stories, three at once, on the newest furb that landed
+  python3 check/stories.py --play [NAME|now|next|later]... [--paid] [--again]    play the runs of these stories, three at once, on the newest furb that landed. One that holds and reads nothing that changed since is left out, but for --again
   python3 check/stories.py --watch [SECONDS]   play what is now after each landing, and end as soon as a line changes its state. It asks no model
   python3 check/stories.py --judge             is the list right in itself? It runs with each commit
 
-A line of a story holds only while its run ends well on the furb of now, so nobody writes a state down. A line with no run is one that nobody has shown.
+A line of a story holds only while its run ends well on the furb of now, so nobody writes a state down. A landing of what its check does not read changes nothing. A line with no run is one that nobody has shown.
 A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the name of a criterion of AGENTS.md, whose proof is that of check/accept.py.
 `walks:SCENE,SCENE` plays scenes of what an agent reads and asks, by their whole names. `ONE + OTHER` is two runs, and the line holds when both do.
 `paid: ` stands before a run that asks a real model. It is played with --paid alone."""
@@ -52,6 +52,16 @@ def now():
   return f"{checks.git('rev-parse', '--short', 'HEAD').strip()} {checks.number(checks.tree('stories'), checks.TEXTS)}-{furb.stat().st_mtime_ns // 10**9 if furb.exists() else 'none'}"
 def same(one, other): return one.split()[-1] == other.split()[-1]
 
+def ground():
+  """What each run is played on, as a function of it: the build, then one number of all that its check reads. So a landing of what it does not read lets it hold.
+  The program and its texts are those that landed, and what stands in check/ is that of this tree."""
+  files, (_, root), at = checks.tree("stories"), landed(), now()
+  known, stood = checks.found(files), files
+  if root != ROOT:
+    stood = {path: f"{mode} {number}" for mode, _, number, path in re.findall(r"(\d+) (\w+) (\w+)\t(.+)", checks.git("ls-tree", "-r", root.name))}
+    stood = {path: digest for path, digest in stood.items() if not checks.within(path, "check")} | {path: digest for path, digest in files.items() if checks.within(path, "check")}
+  return lambda run: f"{at.split()[0]} {checks.number(stood, known[bare(run).partition(':')[0]]['places'])}"
+
 def criteria(): return {row[0]: row for row in accept.table((ROOT / "AGENTS.md").read_text())}
 def bare(run): return run.removeprefix("paid: ")
 def parts(line):
@@ -69,10 +79,10 @@ def stands(one_run, seen, at, rows, tree):
     return ("fails" if why.startswith("FAULT") else "none" if why else "holds"), why or "proved on this tree"
   if not (one := seen.get(one_run)): return "none", "its run was never played"
   if not one["good"]: return "fails", one["said"]
-  return ("holds", f"played {one['when']}" + f". {one['said']}" * one["said"].startswith("NOT STEADY")) if same(one["at"], at) else ("older", f"held on {one['at'].split()[0]}, {one['when']}, and furb changed since")
+  return ("holds", f"played {one['when']}" + f". {one['said']}" * one["said"].startswith("NOT STEADY")) if same(one["at"], at(one_run)) else ("older", f"held on {one['at'].split()[0]}, {one['when']}, and furb changed since")
 
 def states(stories):
-  seen, at, rows, tree = kept(), now(), criteria(), accept.tree()
+  seen, at, rows, tree = kept(), ground(), criteria(), accept.tree()
   return {(story["name"], n): state(line, seen, at, rows, tree) for story in stories for n, line in enumerate(story["lines"])}
 
 def short(stories, got):
@@ -116,13 +126,16 @@ def once(file, args, env):
   lines = (ran.stdout + ran.stderr).strip().splitlines() or ["it said nothing"]
   return not ran.returncode, (next((line for line in lines if checks.NAMED.search(line)), lines[-1]) if ran.returncode else lines[-1]).strip()
 
-def play(stories, paid=False):
-  """Play each run of these stories once, and keep what came of it."""
+def play(stories, paid=False, again=False):
+  """Play each run of these stories once, but those that hold on these very files, and keep what came of it."""
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
   runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows)]
   furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
-  at = now()
+  at, seen = ground(), kept()
+  if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
+    print(f"{len(held)} hold on these files already, and --again plays them too")
+    runs = [run for run in runs if run not in held]
   env = {**os.environ, "FURB": furb, "FURB_BIN": furb, "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
   lock = threading.Lock()
   def each(run):
@@ -137,7 +150,7 @@ def play(stories, paid=False):
     if not good and (again := once(file, args, env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
     with lock:
       seen = kept()  # another player can have written since
-      seen[run] = {"good": good, "at": at, "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
+      seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
       (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
       new.replace(folder() / "furb-stories.json")
     print(f"{'holds' if good else 'FAILS'} {run} ({time.monotonic() - began:.0f} s)" + (f": {said[:300]}" if not good or said.startswith("NOT STEADY") else ""), flush=True)
@@ -202,7 +215,7 @@ def main(words):
     return
   if unknown := set(names) - {story["name"] for story in stories} - {*WHEN}: sys.exit(f"no story is named {', '.join(sorted(unknown))}. They are: {', '.join(story['name'] for story in stories)}")
   those = [story for story in stories if not names or {story["name"], story["when"]} & {*names}]
-  if "--play" in words: play(those, paid)
+  if "--play" in words: play(those, paid, "--again" in words)
   got = states(stories)
   if names and "--play" not in words: return [whole(story, got) for story in those] and 0
   short(those, got)
