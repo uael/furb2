@@ -591,9 +591,11 @@ way = [
 ]
 lines = [
   { says = "What a person can do an agent can do, and the other way round.", run = "same-power", at = "text" },
-  { says = "It reads what a command wrote so far, and answers its prompt, without a stop.", at = "crates/furb-machine" },
+  { says = "It reads what a command wrote so far, and answers its prompt, without a stop.", run = "breaks:prompts", at = "crates/furb-session" },
+
   { says = "It knows from its start on which system it runs and which day it is.", at = "text", run = "breaks:dated" },
-  { says = "It leaves a server running on purpose, also when its own task has ended.", at = "text" },
+  { says = "It leaves a server running on purpose, also when its own task has ended.", run = "breaks:serves", at = "crates/furb-session" },
+
   { says = "It gives chosen names, functions and values to another agent or session, or begins as a copy of one from there.", at = "kits/agents" },
   { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
   { says = "An agent puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there.", at = "window" },
