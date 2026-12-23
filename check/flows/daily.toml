@@ -1,0 +1,19 @@
+goal = "He wants work each day at a time: he sees when it comes, it begins by itself, and one command ends it."
+model = '''
+if in_history("schedule"):
+  say("Two new issues came: the door sticks, and the sum is wrong.")
+else:
+  at = (await bash("python3 -c 'import time; print(time.strftime(\"%H:%M:%S\", time.localtime(time.time() + 6)))'")).strip()
+  await schedule("Read the new issues and say what is urgent", every="day", at=at)
+  say("From now on I read them each day.")
+'''
+steps = [
+  "keys=read the new issues each day and tell me what is urgent<enter>",
+  "until=From now on I read them each day",
+  "until=job1 begins",
+  "until=the door sticks",
+  "keys=/schedule<enter>",
+  "until=off=job1 ends it",
+  "keys=/schedule off=job1<enter>",
+  "until=job1 is over.",
+]

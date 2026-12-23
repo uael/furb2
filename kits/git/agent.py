@@ -1,4 +1,4 @@
-"""git: `await changes()` shows people what you changed, and their notes at its lines come to you. Also commit(message, paths), pull_request(title, text), threads() and comment(id, text)."""
+"""git: `await changes()` shows people your diff and brings notes. Also commit(message, paths), pull_request() and threads()."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/git/agent.py", span()) shows it.
 import json, shlex
