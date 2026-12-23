@@ -252,6 +252,14 @@ at a press and ends after a rest (85), since it would hold memory all day. Each 
 
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
+Only a key or a click of a person speaks in his name, and the host alone knows which step holds one: `sent.rs` lets a line out in such a step, or
+when that very line began in one before (90). The state of the widgets as the proof (30) can be written by any widget. Words that come after
+the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
+moves, a wheel, a focus or a key that goes up is no act of his.
+
+Frames, plates and tables are Python in `window.py`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
+needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
+
 The price is about 32 MB for each window.
 
 ### 13. How v2 improves itself
@@ -506,7 +514,7 @@ of its own.
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
 | `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, keys.rs, the connection of talk.rs |
 | `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, call.rs, look.rs, people.rs, build.rs |
-| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, sent.rs, term.rs, lines.rs, program.rs |
 | `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
 
 How each ring opens:
