@@ -126,3 +126,13 @@ def together(texts, Walk):
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
 SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}
+
+def begun_by(w):
+  """The list of agents names the model of each, and who began one that main did not begin."""
+  w.resize(160, 34); w.until("● script"); w.type("go\r")
+  w.until(r"fixture +script by tests"); w.until(r"main +script +\d")
+  assert "by main" not in w.text(), w.text()
+
+WINDOWS = {"begun_by": ("""if me.name == "main": await ask(str, "Prove it", await start_agent("tests"))
+elif me.name == "tests": await ask(str, "Make it", await start_agent("fixture"))
+else: await bash("sleep 66")""", begun_by)}
