@@ -38,7 +38,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 A `window.py` or a `kernel.py` that does not parse changes no window that is open, but a window that opens then does not start. So write such a change in a copy of the tree, or parse it before you save it here.
 
-- **What the window shows before its past is here is `held(name)`**, the part as the last frame drew it. A new part of the page goes through it too, else it blinks at each restart. `check/reload.py` holds that.
+- **What the window shows before its past is here is `held(name)`**, the part as the last frame drew it. A new part of the page goes through it too, else it blinks at each restart. While a `look()` in it has no answer yet it stands so for up to ten seconds, so ask by `look()` and not by a door of your own. `check/reload.py` holds that.
 - A kill says no word before it, so keep what must outlive one as it changes, by `@on("drawn")`, and not at the end.
 
 ## Prove it

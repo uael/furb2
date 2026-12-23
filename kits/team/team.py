@@ -124,7 +124,7 @@ def heavy(most, places, command, stdin=""):
     code, out = ran(command, most, stdin)
     line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), code=code)
   sys.stdout.write(out)
-  if waited > 1: print(f"[it waited {waited:.0f} s for a place]")
+  if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it' * (waited > 60 and most > 120)}]")
   return code
 
 # The numbers
