@@ -10,7 +10,7 @@ mod term;
 
 use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
-use furb_config::{Config, Known, Mark, stamp};
+use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::{files, now};
 use futures_executor::block_on;
@@ -182,6 +182,9 @@ struct Window<'a> {
   /// The build that this process runs, by the time of its file.
   program: PathBuf,
   build: Option<SystemTime>,
+  /// The furb whose texts it shows, and the file of its program behind each link.
+  shipped: Shipped,
+  stands: PathBuf,
   /// The newer build that was tried last, and what comes of it.
   tried: Option<SystemTime>,
   newer: Newer,
@@ -196,13 +199,12 @@ fn offset() -> i64 {
 }
 
 /// The settings, as the files say them now.
-fn settings(here: &Here<'_>) -> Config {
-  Config::read(here.shipped, here.places, &Known::new())
+fn settings(here: &Here<'_>, shipped: &Shipped) -> Config {
+  Config::read(shipped, here.places, &Known::new())
 }
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
-fn texts(here: &Here<'_>, config: &Config, taken: &BTreeSet<String>) -> Result<(Texts, Vec<Stamp>)> {
-  let root = &here.shipped.root;
+fn texts(root: &Path, config: &Config, taken: &BTreeSet<String>) -> Result<(Texts, Vec<Stamp>)> {
   let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py"].map(|name| root.join(name));
   let folder = root.join("window");
   let mut own: Vec<PathBuf> = fs::read_dir(&folder).map_err(Fault::at(&folder))?.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !base.contains(path)).collect();
@@ -226,8 +228,9 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
 
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
-  let config = settings(here);
-  let (texts, stamps) = texts(here, &config, &BTreeSet::new())?;
+  let shipped = here.shipped.clone();
+  let config = settings(here, &shipped);
+  let (texts, stamps) = texts(&shipped.root, &config, &BTreeSet::new())?;
   let (mut link, mut next) = (Link::new(!here.trial), Events::default());
   link.holds(here, &mut next, now())?;
   if let Some(name) = here.far {
@@ -242,11 +245,11 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let program = env::current_exe().map_err(Fault::at("furb"))?;
-  let build = built(&program);
+  let (build, stands) = (built(&program), fs::canonicalize(&program).map_err(Fault::at(&program))?);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build, tried: None, newer: Newer::Out,
+    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build, shipped, stands, tried: None, newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
@@ -567,6 +570,15 @@ impl Window<'_> {
     Ok(())
   }
 
+  /// The furb that stands there now, when it is this very build with other texts, as after a landing that changed no Rust. It takes their folder,
+  /// and nothing begins again: a trial and a new process each cost a person seconds, and most landings are of this kind.
+  fn moves(&self) -> Option<(Shipped, PathBuf)> {
+    let stands = fs::canonicalize(&self.program).ok().filter(|stands| *stands != self.stands && built(stands) == self.build)?;
+    let depth = self.stands.strip_prefix(&self.shipped.root).ok()?.components().count();
+    let root = stands.ancestors().nth(depth)?.to_owned();
+    Some((Shipped { root, ..self.shipped.clone() }, stands))
+  }
+
   /// Take each text of a widget that changed, and the size of a terminal that does not tell it.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
@@ -588,13 +600,16 @@ impl Window<'_> {
       }
     }
     self.sized()?;
-    if self.texts.taken == self.taken.len() && !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
+    let moved = self.moves();
+    if moved.is_none() && self.texts.taken == self.taken.len() && !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
       return Ok(());
     }
-    let config = settings(self.here);
-    let new = match texts(self.here, &config, &self.taken) {
+    let (shipped, stands) = moved.unwrap_or_else(|| (self.shipped.clone(), self.stands.clone()));
+    let config = settings(self.here, &shipped);
+    let new = match texts(&shipped.root, &config, &self.taken) {
       Ok((new, _)) if busy && new.base != self.texts.base => return Ok(()),
       Ok((new, stamps)) => {
+        (self.shipped, self.stands) = (shipped, stands);
         (self.config, self.stamps) = (config, stamps);
         new
       }

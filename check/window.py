@@ -56,7 +56,7 @@ class Window:
   def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
-    self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place), *words], base / "furb" if (base / "furb").exists() else FURB
+    self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place), *words], next((p for p in (base / "ready/furb", base / "furb") if p.exists()), FURB)
     self.run = run  # words that open it from any folder, with nothing of furb in the environment
     self.open()
   def open(self):
@@ -68,7 +68,9 @@ class Window:
     if not self.pid:
       if self.run: os.chdir("/"); os.execve(self.run[0], self.run, {**{k: v for k, v in os.environ.items() if k[:5] != "FURB_"}, "TERM": "xterm-256color"})
       os.chdir(self.room)
-      os.execve(self.furb, self.words, {**around(self.base), "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "TERM": "xterm-256color", **self.env})
+      env = {**around(self.base), "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "TERM": "xterm-256color", **self.env}
+      if (self.base / "ready").exists(): del env["FURB_ROOT"]  # its texts stand beside its program, as those of a landing do
+      os.execve(self.furb, self.words, env)
     os.set_blocking(self.fd, False)
     OPEN[self.fd] = self
     self.resize(wide, high)
@@ -708,6 +710,21 @@ def newer(w):
   w.until("● script")
   os.utime(build)
 
+def lands(w):
+  """A landing that changed a text alone shows in an open window with nothing begun again, and the draft stays. The window began a second process and then itself anew for each one, and all of the past came again."""
+  w.until("● script"); w.type("half a wo"); w.until("half a wo")
+  began, last, ready = w.raw.count(b"\x1b[?1049h"), "commands", w.base / "ready"
+  for word, more in ("orders", "rd"), ("deeds", " more"):
+    new = ready.resolve().with_name(word)
+    shutil.copytree(ready.resolve(), new)
+    text = (path := new / "window/widgets.py").read_text()
+    assert (old := f'("/", "{last}", "type /")') in text, "the foot has no such words, so this proves nothing"
+    path.write_text(text.replace(old, f'("/", "{word}", "type /")')); last = word
+    if (w.base / "home/kits/zz").exists(): os.utime(new / "furb", (time.time() - 5,) * 2)  # the planted fault: the same program with another time, as each landing gave it
+    (link := w.base / "next").symlink_to(new); link.replace(ready)
+    w.until(f"/ {word}"); w.type(more)
+  w.until("half a word more")
+  assert w.raw.count(b"\x1b[?1049h") == began, "the window began again for a text alone"
 def trial(w):
   """A newer build that cannot show this session never gets the window: it stays, with the draft in it, and says why. The next good one gets it."""
   build, lie = w.base / "furb", "echo '\"shown\"'; " * (w.base / "home/kits/zz").exists()
@@ -956,6 +973,7 @@ def model(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "lands": "",  # it gives the program another time
   "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
   "agent": '@on("linked")\ndef leaves(): view.agent = "main"\n',
@@ -1011,7 +1029,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
@@ -1027,6 +1045,10 @@ def stage(name):
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
   (base / "room").mkdir()
   if name.rstrip("!") in ("newer", "trial", "agent"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
+  if name == "lands":
+    (one := base / "builds/one").mkdir(parents=True); shutil.copy2(FURB, one / "furb")
+    for part in "text", "kits", "window", "interpreter": shutil.copytree(ROOT / part, one / part, ignore=shutil.ignore_patterns("__pycache__"))
+    (base / "ready").symlink_to(one)
   if files := HOMES.get(name):
     (base / "person/.cache").mkdir(parents=True)
     (base / "person/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # else no interpreter is found
