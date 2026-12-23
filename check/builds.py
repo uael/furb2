@@ -3,7 +3,7 @@
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
 that waits and a reply are under way at each take-over. The builds that must be refused are the control.
 
-  python3 check/builds.py [CASE...]    each case, or some: history, worse, cut, crash, hand"""
+  python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -37,11 +37,11 @@ class Builds(kills.Session):
     (self.folder / "h/kits/scripted/words").write_text(WORK)
     self.put()
 
-  def put(self, spoil=None):
-    """A newer build comes: its folder, and then the link that names it."""
+  def put(self, spoil=None, same=False):
+    """A newer build comes: its folder, and then the link that names it. With `same` its program is the first one, as after a landing that changed no Rust."""
     self.n += 1; app = self.folder / f"app{self.n}"; app.mkdir()
     for part in "text", "interpreter", "kits": shutil.copytree(kills.ROOT / part, app / part)
-    kills.clone(app / "furb", self.n)
+    kills.clone(app / "furb", 1 if same else self.n)
     if spoil: spoil(app)
     link = self.folder / "app.new"; link.symlink_to(app.name); link.replace(self.folder / "app")
     return kills.build(self.folder / "app/furb")
@@ -109,6 +109,18 @@ def history(s, wrong):
   if (said := s.rows("select count(*) from entry where kind = 'message' and said like '%message%'")) != [(3,)]: wrong.append(f"the messages stand {said} times")
   if s.daemon.poll() is not None or s.daemon.pid != pid: wrong.append("the daemon is another process")
   if s.refused(): wrong.append(f"a good build was refused: {s.refused()}")
+
+def moves(s, wrong):
+  """Each landing that changed texts alone made every session open a copy of itself and begin again, half a minute for a large one."""
+  s.start(); s.answers("first")
+  good = s.until("build at work", 60, lambda: s.note().get("good")); s.shut = 0
+  if s.put(newer, same=True) != good: wrong.append("the program has another name, so this proves nothing")
+  app, was = s.folder / "app2", s.folder / "app1"
+  s.until("the texts of the other folder", 60, lambda: all(s.held()[kit]["now"] == (app / path).read_text() for kit, path in NEWER.items()))
+  if s.shut: wrong.append(f"the door was shut for {s.shut * 1000:.0f} ms, so the session began again")
+  if (note := s.note())["good"] != good or note["root"] != str(app.resolve()): wrong.append(f"the session notes {note}")
+  s.answers("second"); s.end(); shutil.rmtree(was)
+  s.start(); s.answers("last")
 
 def worse(s, wrong):
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
@@ -186,7 +198,7 @@ def run(case):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, worse, cut, crash, hand)}
+  cases = {f.__name__: f for f in (history, moves, worse, cut, crash, hand)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   with concurrent.futures.ThreadPoolExecutor(len(picked)) as pool: wrong = [w for some in pool.map(run, picked) for w in some]

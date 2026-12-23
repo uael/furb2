@@ -29,7 +29,8 @@
 //!
 //! A newer build gets a session only from the one before, which serves it. That one starts the newer build in a folder of its own, where
 //! [`Session::take`] goes on in a [`copy`] of the logs. When each agent goes on there, the process that serves becomes the newer build between
-//! two steps, and commands and replies run on. A build that cannot open the session leaves it to the one before, so [`Build::begin`] comes
+//! two steps, and commands and replies run on. The same program in another folder is the same build, with the texts that stand there, so the
+//! session takes these and nothing begins again. A build that cannot open the session leaves it to the one before, so [`Build::begin`] comes
 //! before [`Session::new`], and [`Build::failed`] after a session that ended with a fault.
 //!
 //! # Who may do what
@@ -102,6 +103,14 @@ impl Build {
   /// give it over, this process becomes that one. `from` is where a newer build stands, when this one is the build before it.
   pub fn begin(place: &Path, root: &Path, from: Option<&Path>) -> Result<Self> {
     build::Build::begin(place, root, from).map(Self)
+  }
+
+  /// The one path by which the session has the texts of the build that serves it, whichever that is.
+  ///
+  /// Read them from here alone. The folder of a kit is a part of what an agent was given, so with a path for each build a landing that changed
+  /// nothing gives each agent all of its kits again.
+  pub fn texts(&self) -> &Path {
+    self.0.texts()
   }
 
   /// This build cannot serve the session, so this process becomes the other one, until both have failed.

@@ -62,8 +62,9 @@ impl Host {
     self
   }
 
-  /// Let a newer build open a copy of this session, when one stands there.
+  /// Take the texts of this build when they stand elsewhere now, and let a newer build open a copy of this session, when one stands there.
   pub(super) fn newer(&mut self) -> Result<()> {
+    self.build.as_mut().map_or(Ok(()), Build::moves)?;
     let folder = self.folder.join(TAKE);
     let Some(program) = self.build.as_mut().and_then(|build| build.newer(&folder)) else { return Ok(()) };
     // A kill can have left the one before.

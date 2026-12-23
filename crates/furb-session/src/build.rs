@@ -5,13 +5,14 @@ use crate::{Fault, Result};
 use furb_machine::{files::{self, Outcome}, job::Supervisor};
 use furb_protocol::build as id;
 use serde::{Deserialize, Serialize};
-use std::{env, ffi::OsString, fs, io::{self, Write as _}, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::Command, sync::OnceLock};
+use std::{env, ffi::OsString, fs, io::{self, Write as _}, mem, os::unix::{fs::symlink, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, sync::OnceLock};
 
 /// So many times a build may get the session and end before it is open.
 const STARTS: u32 = 5;
 /// The name of an agent holds no dot, so none has one of these two.
 const COPY: &str = "furb.build";
 const NOTE: &str = "build.json";
+const TEXTS: &str = ".build";
 
 static OWN: OnceLock<Own> = OnceLock::new();
 
@@ -39,7 +40,10 @@ struct Note {
 }
 
 pub(crate) struct Build {
+  /// The folder of its texts, its program there, and the one path by which the session has those texts.
   root: PathBuf,
+  stands: PathBuf,
+  texts: PathBuf,
   note: Note,
   /// The build that was tried last, and what comes of it.
   tried: String,
@@ -142,7 +146,44 @@ impl Build {
         writeln!(io::stderr(), "furb: {}", back(own, &note)).map_err(Fault::at(place))?;
       }
     }
-    Ok(Self { root: root.to_owned(), note, tried: String::new(), next: Next::Stays })
+    let stands = fs::canonicalize(&own.program).map_err(Fault::at(&own.program))?;
+    let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, tried: String::new(), next: Next::Stays };
+    build.settles(own, root)?;
+    Ok(build)
+  }
+
+  pub(crate) fn texts(&self) -> &Path {
+    &self.texts
+  }
+
+  /// Name the texts in this folder by the one path that the session has for them.
+  fn settles(&mut self, own: &Own, root: &Path) -> Result<()> {
+    let (new, root) = (own.place.join(".build.new"), fs::canonicalize(root).map_err(Fault::at(root))?);
+    fs::remove_file(&new).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) }).map_err(Fault::at(&new))?;
+    symlink(&root, &new).and_then(|()| fs::rename(&new, &self.texts)).map_err(Fault::at(&self.texts))?;
+    self.root = root;
+    // The folder of before can go, and the build after this one may have to give the session back to these texts.
+    if self.note.good.as_ref() == Some(&own.id) && self.note.root != self.root {
+      self.note.root.clone_from(&self.root);
+      keep(&own.place, &self.note)?;
+    }
+    Ok(())
+  }
+
+  /// Take the texts of the furb that stands there now, when it is this very build in another folder, as after a landing that changed no Rust.
+  /// Nothing begins again: a trial opens a copy of each log, which takes a large session half a minute, and most landings are of this kind.
+  pub(crate) fn moves(&mut self) -> Result<()> {
+    let Some(own) = OWN.get() else { return Ok(()) };
+    let Ok(stands) = fs::canonicalize(&own.program) else { return Ok(()) };
+    if stands == self.stands || id(&stands).as_ref() != Some(&own.id) {
+      return Ok(());
+    }
+    // With texts from elsewhere, as FURB_ROOT names them, no folder of a program tells where they stand.
+    if let Ok(inside) = self.stands.strip_prefix(&self.root) && let Some(root) = stands.ancestors().nth(inside.components().count()) {
+      self.settles(own, root)?;
+    }
+    self.stands = stands;
+    Ok(())
   }
 
   /// Each agent opened here, so this build is the one that the next one gets the session from.
