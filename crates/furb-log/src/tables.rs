@@ -1,11 +1,11 @@
-//! The tables of the file, and how one of an older furb gets what it lacks.
+//! The tables of the file, and which older ones this furb can go on with.
 
 use crate::{Fault, Log, Result};
 use rusqlite::Connection;
 use std::path::Path;
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
-/// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there.
+/// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
 const VERSION: i64 = 2;
 
 /// Each commit waits until the disk itself has it, since a call starts right after it.
@@ -44,24 +44,14 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
       path.display()
     )));
   }
+  // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
+  if version < 2 && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+    return Err(Fault(format!(
+      "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
+      path.display()
+    )));
+  }
   to.execute_batch(TABLES)?;
-  if version < 1 {
-    // The builds before the first version made logs without these two. A clock of 0 lets a saved sandbox hear the time at once, and a
-    // chance of 0 is that of its row alone.
-    for (column, kind) in [("clock", "real default 0"), ("chance", "integer not null default 0")] {
-      if !to.prepare("select 1 from pragma_table_info('agent') where name = ?")?.exists([column])? {
-        to.execute_batch(&format!("alter table agent add column {column} {kind}"))?;
-      }
-    }
-  }
-  if version < 2 {
-    // What a reply cost in dollars, how many replies told it, and how many of those a subscription covers.
-    for (column, kind) in [("usd", "real"), ("priced", "integer"), ("plan", "integer")] {
-      if !to.prepare("select 1 from pragma_table_info('spent') where name = ?")?.exists([column])? {
-        to.execute_batch(&format!("alter table spent add column {column} {kind} not null default 0"))?;
-      }
-    }
-  }
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
   Ok(Log { db })
