@@ -25,7 +25,7 @@ class Text(str):
     if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}")
     return Text(self.path, super().replace(old, new), self)
   def edit(self, lo, hi, text):
-    """Put text in the place of the lines lo to hi."""
+    """Put text in place of the lines lo to hi."""
     rows = self.lines
     if not 1 <= lo <= hi + 1 <= len(rows) + 1: raise Refused(f"{self.path} has {len(rows)} lines, and not {lo} to {hi}")
     rows[lo - 1:hi] = Text("", text).lines
@@ -139,7 +139,7 @@ def files(paths: list, known=None, most=0, first=False):
 
 def prompt(shape, message, to="", craft=()):
   """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
-  craft holds its first replies, written by you, so it starts with the work under way."""
+  craft holds its first replies, by you, so it starts with the work under way."""
   return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
 def close(value=None, id=""):
@@ -177,7 +177,7 @@ def tell(text, to="", about=""):
   if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
 def forget(keep, text):
-  """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
+  """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must answer stays by itself, and your names, programs and acts go on."""
   turns[:] = [["past", text]] + [t for t in turns if {t[0], t[0].removeprefix('from ')} & {*keep} or t[0] in prompts or t[0][0] == "@"]
   me.used = 0
   send("forget", keep, text)
@@ -428,7 +428,7 @@ def _change(name, code, settings=None):
 
 def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its acts. What it kept in me stays, for when it comes back."""
-  gone = getattr(kits[name], "__all__", [])
+  gone = [*_verbs(kits[name])]
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   _drop(name)
   for t in _tasks():
@@ -438,11 +438,14 @@ def _off(name):
     done(acts.pop(a.id), None, f"the kit {name} was turned off")
   say(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
 
-def _actions():
-  """Each function that a person can call: those of furb, and each of a kit that is no hook."""
+def _verbs(kit):
+  """What a kit gives to call: each function that is no hook."""
   hooked = [f for fs in hooks.values() for f in fs]
-  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
-  return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
+  return {k: f for k in getattr(kit, "__all__", ()) if isinstance(f := getattr(kit, k), types.FunctionType) and f not in hooked}
+
+def _actions():
+  """Each function that a person can call: those of furb, and the verbs of each kit."""
+  return {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""

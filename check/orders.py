@@ -24,7 +24,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   free     what a program printed goes when the model forgets it
   owed     a call that nobody awaits, and one that cannot work here, are told
   runs     a turn names all that still runs for its prompt
-  gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn says so
+  gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn names its verbs and nothing else of it
   command  a command wakes no model, and who gave it gets one answer
   ring     no program waits for itself, also through another one
   undone   after a step was undone the mind reads why, and what was let go runs no more
@@ -32,7 +32,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
 It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
-import asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -89,7 +89,7 @@ PLANTS = [
   ("an open prompt is forgotten", " or t[0] in prompts", ""),
   ("the past of a model changes", "    news.clear()\n    if p.craft", "    news.clear()\n    if len(turns) > 4: turns[1] = ['user', 'other']\n    if p.craft"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle = True, True, 0\n", ""),
+  ("a message to a prompt that closes wakes nobody", "  if p.called: room.called, room.news, room.idle, room.why = True, True, 0, \"\"\n", ""),
   ("a stop by name ends nothing", "if id in acts | running: stop(id)", "if id in acts | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: say(a.id, f\"{got.path} is done\" if type(got) is Text else str(got))", "say(a.id, str(got))"),
@@ -101,6 +101,8 @@ PLANTS = [
   ("a kit that is off still runs", "    if name in (getattr(t, \"kit\", None)", "    if name in (None"),
   ("a kit that is off leaves its acts", "  for a in [a for a in acts.values() if a.kit == name]:\n", "  for a in []:\n"),
   ("nobody is told that a kit is off", "  say(f\"kit {name}\", f\"it was turned off", "  str(f\"it was turned off"),
+  ("a kit that is off names its constants and its hooks as gone", "  gone = [*_verbs(kits[name])]\n", "  gone = kits[name].__all__\n"),
+  ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
   ("a reply waits at the limit of a model that the mind left", "    for a in [a for a in acts.values() if a.id.startswith(\"reply\")]:\n", "    for a in []:\n"),
   ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.news = True\n", ""),
@@ -234,7 +236,9 @@ class Walk:
     left = [k for k, v in self.kernel.names.items() if getattr(v, "__module__", "") == name]; self.law(not left, "gone", name, "still gives", left)
     left = [a.id for a in furb.acts.values() if a.kit == name]; self.law(not left, "gone", name, "still runs", left)
     left = [t for t in asyncio.all_tasks(self.kernel.loop) if getattr(t, "kit", "") == name and not t.cancelling()]; self.law(not left, "gone", name, "still has the programs", left)
-    self.law(any(t[0] == f"kit {name}" and "turned off" in t[1] for t in furb.turns + furb.news), "gone", name, "goes and nobody is told")
+    told = [t[1] for t in furb.turns + furb.news if t[0] == f"kit {name}" and "turned off" in t[1]]; self.law(told, "gone", name, "goes and nobody is told")
+    verbs = [d.name for d in ast.parse(self.kits[name][1]).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not any(ast.unparse(by).startswith("on(") for by in d.decorator_list)]
+    self.law(told[-1].endswith(f"these are gone: {', '.join(verbs) or 'its hooks'}"), "gone", name, "has the verbs", verbs, "and the turn says", told[-1])
 
   def turned(self, name):
     """A person turns a kit off, or on again, or changes its text or its settings."""
@@ -417,8 +421,8 @@ def scene(texts, name):
 
 def moved(texts, Walk):
   """The room waits for a person when a prompt ends with a message that it never read. The room reads that message, and asks nobody what to do."""
-  w = Walk(texts, []); w.say(""); reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
-  w.give(reply(), None, "needs a person: nobody is signed in"); w.step("prompt", "prompt90", "int", "from a person", [])
+  w = Walk(texts, []); w.say(""); w.step("prompt", "prompt90", "int", "from a person", []); w.say("prompt90")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, "needs a person: nobody is signed in")  # prompt90 was called, so it is asked before the room
   w.say("prompt90"); w.halt("prompt90")
   if not any(a[0] == "reply" and a[1] == "room" for a in w.open.values()): return f"the room does not read it: {w.open}"
 
