@@ -46,6 +46,8 @@ In a copy of the tree, which for a change of Python alone is `git clone --local`
 
 `check/eye.py bed` copies its ROOM whole, with `target`, which is many GB of a folder in which people build: give it a `git clone --local` of that folder.
 
+Whether an open window of a person took a build: `ps -axo pid,tty,command | awk '$2 != "??" && NF == 3 && $3 ~ /furb$/'` gives the windows, and `lsof -a -p PID -d txt -Fn | grep builds/` the build of one. A search of `ps` for `furb` alone also finds each job of each agent. A landing can say that main moved and `target/ready` stays: then no window has it.
+
 Give several names as words of their own, `check/window.py side context`: one that no scenario has ends the whole run with a `KeyError`. Play a red one on a clone of main too, before you seek its cause in your change.
 
 **When a window computes all the time or opens slowly**, `check/frame.py` names the widget: `keep` writes down what a real session tells a window, and it plays these lines into the widgets of a tree with a profile. `sample` shows only the sandbox. A session at rest shows no such fault: it took a real one with 500 open calls and 16 agents. From a clone, `keep` needs `FURB_BIN` too. A window that is open says itself whether it rests: its `ps -o time=` twice, some seconds apart, and at rest nearly each look of `sample` stands in `poll`.

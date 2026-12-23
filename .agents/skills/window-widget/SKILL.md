@@ -89,6 +89,7 @@ A dict that `@on("line")` fills is empty after each save of the file, since no l
 
 `send(say=..., to=agent)`, `send(command="/stop bash12", to=agent)`, `send(stop=name, to=agent)` and `send(answer=name, to=agent, value=...)` speak in his name. The window lets such a line out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
 A command of your kit's `agent.py` does what the session must do. The widget sends the command and shows what comes back, by `@on("told")`.
+An agent gives a command of your window too, by `say("/changes", about="/")`, with no key of his. There `me.acting` is false, a `send` is refused, and its words land in his input: the view of the changes said "looks at what changed" for ever. So a command that asks the session for something shows then what stands already, and says which key looks. `check/doors.py NAME` plays it by each door.
 
 ## What a frame costs
 
@@ -103,6 +104,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 
 - What many widgets ask in one frame, such as what runs, is worked out once in it: put `@once` on a function that takes no words. Multiply before you write a filter with `show()` in it: agents, times calls, times the kits that have a say. The list of the agents asked each kit whether to hide each open call, twice for each agent: 14,750 questions and 290 ms for one frame, and 11 ms with `@once`.
 - **No frame reads the whole of a text that a call wrote, printed or gave.** What has ended changes no more, so put `@lasting` on a function of a call: it is worked out anew only when something came to that call. `short()` cuts before it reads. A widget that compared all that a program printed with all that its calls gave held a core at 96 % and made each key wait: 27.8 ms a frame, and 1.9 once it was kept.
+- The first draw of a thing counts too, for a turn of the wheel brings it: 1,290 million instructions where the bound is 200. Do not seek a line within a long text, `line in text`, but its words in a set of the words of that text, and only for the lines that show. A median over many turns hides such a one, so look at each turn alone.
 - Draw only the rows that fit. Slice the list first, then make the nodes.
 - `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` asks for the next turn itself. A widget that calls `again()` with nothing to show keeps a core busy all night. It holds for this step alone, since each step begins with none: in `@on` keep the hour in your state, and let the widget call `again()` until then.
 - Work on a long text, such as a diff, once for each text, by `functools.lru_cache` or a dict under the name of its call.
