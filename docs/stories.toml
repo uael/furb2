@@ -649,7 +649,7 @@ way = [
 ]
 lines = [
   { says = "He changes the model and its effort of any agent at any time, by a press or a command.", run = "window:effort", at = "window" },
-  { says = "The list of models is current, with what each can read, and each answer says which version gave it.", at = "kits/claude" },
+  { says = "The list of models is current, with what each can read, and an answer says once when a name stands for another version.", at = "kits/claude" },
   { says = "He signs in to OpenRouter from the window.", run = "window:router_in", at = "kits/openai" },
   { says = "A model on his own machine works beside the others, and is found by itself.", at = "kits/openai" },
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
@@ -752,6 +752,7 @@ lines = [
   { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", at = "window" },
   { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
   { says = "How much a model may read before its past gets shorter starts at what its maker gives, and he changes it for each model in the window.", at = "kits/compact" },
+  { says = "A model that cannot answer yet says why in the list of models, and enter leads to what makes it ready.", at = "window" },
 ]
 
 [[story]]
