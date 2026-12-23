@@ -309,6 +309,12 @@ to begin and one to end. The sound goes to the disk first, so a kill or a lost n
 `local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
 at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing.
 
+Whisper goes on in the way of the text before. So it reads the names of the work, then one sentence in French and English with the words of this
+craft (90, the sentence first 84, a list of both 60). Over 24 clips of synthetic voices that took the wrong words from 20.8 % to 12.8 % and the
+right terms from 41 % to 62 %, and to 16.0 % and 60 % with the names that the kit found by itself. A short list of what a model writes in the
+place of a word of the craft mends more (82, a match by sound 60, the language model of macOS 30, since it translates unasked and invents).
+macOS keeps one translation model for each strategy and can hold one of them alone, so the kit tries the exact one, then the other.
+
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
 Only a key or a click of a person speaks in his name, and the host alone knows which step holds one: `sent.rs` lets a line out in such a step, or
