@@ -310,11 +310,46 @@ def settings(w):
   assert "quiet = 45" not in (w.base / "home/furb.toml").read_text()
   w.type("\x1b"); w.until("enter send")
 
+def wishes(w):
+  """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
+  w.until("● script")
+  w.type("Make a.txt. Always write short texts. And paint it blue.\r")
+  w.until("▎ no proof yet")
+  w.until("2 open +1 rule"); w.until("wish1 Make a.txt")
+  assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
+  w.type("go\r"); w.until("▎ proved"); w.until("1 open +1 rule +1 done")
+  w.rest(0.5); w.daemon(); w.kill()
+  shutil.rmtree(w.session()); w.open()
+  w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until("(?m)^ ∞ +1 rule +1 done")
+  w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
+  w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
+  w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
+  w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
+  (w.room / "a.txt").unlink()
+  w.type("p"); w.until("its proof fails now", 10); w.until("1 open")
+  w.type("\x1b"); w.until("enter send")
+
 WORDS = {
+  "wishes": '''await wish("Make a.txt")
+await wish("Always write short texts", rule=True)
+await wish("paint it blue")
+await wish("")
+tell("sorted")
+---
+try: await prove("wish1", "test -f a.txt")
+except Refused: tell("no proof yet")
+---
+await bash("touch a.txt")
+await prove("wish1", "test -f a.txt")
+await wish("")
+tell("proved")
+---
+tell("heard")''',
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi)}
 
 def main():
   names = sys.argv[1:]

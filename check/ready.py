@@ -1,10 +1,13 @@
-"""ready.py [MODEL]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model.
+"""ready.py [MODEL] [wishes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model.
 
 The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
 replies, and again while the slow command runs. The window is killed at the end, and a new one asks for what only the session can know.
 The word that is asked for is made as the command runs, so no model can guess it or read it in a file of the room. It exits 1 on a fault.
-The folder of the session stays until the next run on that model."""
-import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, time
+The folder of the session stays until the next run on that model.
+
+With the word wishes, the person asks for several things in one message, takes one back in the next, and asks a new session what he wanted.
+Each thing must stand on his list in his words, end by a proof or by his word, and be known to a mind that never read the messages."""
+import contextlib, getpass, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
 from window import Window
 
@@ -91,15 +94,39 @@ def work(w):
   asked = [said for _, said in facts(w, "reply")]
   print(w.text(), f"{len(asked)} replies, {sum(any('Traceback (most' in text for _, text in said[4]) for said in asked)} raised", sep="\n")
 
+WISHES = "Make index.html, a page that says hello in blue, and its title must be Furb. From now on never write the word simply in a text. By the way, what is the capital of Peru? Also I want a file NOTES.txt with one line on what the page does."
+BACK = "Actually forget NOTES.txt, I do not want it any more. And make the hello bigger."
+ASKED = "What did I ask of you here before, and what of it is done? Answer in one message."
+
+def wishes(w):
+  def sent(text):
+    """Send a message, and wait until nothing runs any more."""
+    n, quiet, end = send(w, text), 0, time.monotonic() + 240
+    while quiet < 12:
+      assert time.monotonic() < end, f"no rest came:\n{w.text()}"
+      w.rest(0.5); quiet = 0 if flying(w) or "running" in w.text().splitlines()[-1] else quiet + 1
+    return "\n".join(str(said[4]) for at, said in facts(w, "tell") if at > n)
+  def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
+  w.until("● ", 30)
+  told, first = sent(WISHES), listed()
+  assert "Lima" in told and "Peru" not in str(first), (told, first)
+  for part, state in ("hello", "done"), ("Furb", "done"), ("simply", "rule"), ("NOTES", "done"): assert any(part in r["words"] and r["state"] == state for r in first), (part, state, first)
+  sent(BACK); after = listed()
+  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in r["words"] and r["state"] == "done" for r in after), after
+  assert not (w.room / "NOTES.txt").exists(), "what was taken back stands there still"
+  w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
+  told = sent(ASKED); print(f"  a new session says: {told}")
+  assert all(word in told.lower() for word in ("index.html", "bigger", "notes")), told
+
 def main():
-  model = sys.argv[1] if len(sys.argv) > 1 else "sonnet"
+  model, plays = sys.argv[1] if len(sys.argv) > 1 else "sonnet", wishes if "wishes" in sys.argv[2:] else work
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True); (base / "home").mkdir()
   (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
   began, w, bad = time.monotonic(), Window(base, who=getpass.getuser()), None  # Claude Code finds its login by the name of the user
-  try: work(w)
+  try: plays(w)
   except AssertionError as why: bad = why
   finally:
     with contextlib.suppress(OSError): w.kill()
