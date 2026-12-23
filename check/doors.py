@@ -23,7 +23,7 @@ from kills import goes
 from window import FURB, ROOT, SCRIPT, Window, around
 
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
-OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
+OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^(?:@command\n(?:async )?def |command\()(\w+)", path.read_text())})
 HEARS = '      case "say", [to, "/", line]'
 # What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order,
 # and /sign_in stands near the end, since what an agent may not do for a person comes back into his input.
@@ -33,7 +33,7 @@ CASES = {
   "copy": ("/copy", COPIED, False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "↵ changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
   "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Go back to before", True), "people": ("/people", "owns this machine", False),
-  "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
+  "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
 }
 HAND = {"stop": "furb refused it", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
