@@ -30,7 +30,7 @@ TRIAL = r'''await kit("improve")
 await asyncio.gather(
   one("same", test_on_past, src), one("no python", test_on_past, "def ("), one("other words", test_on_past, other("is yours{", "is yours now{")),
   one("an ask rests", test_on_past, other('return "rests" if self.id == "room" else "asks"', 'return "rests"')),
-  one("the room is deaf", test_on_past, other("        p.unread, p.now, p.idle, p.why, p.called = True, True, 0,", "        p.now, p.idle, p.why, p.called = True, 0,")),
+  one("the room is deaf", test_on_past, other("        p.unread, p.now, p.idle, p.why = True, True, 0,", "        p.now, p.idle, p.why = True, 0,")),
   one("a raise", test_on_past, other(LOOP, '  if kind == "message": raise ValueError("planted")\n' + LOOP)),
   one("a loop", test_on_past, other(LOOP, '  while kind == "message": pass\n' + LOOP)),
   one("not created", test_on_past, other(LOOP, '  if kind == "created": raise ValueError("planted")\n' + LOOP)),

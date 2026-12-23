@@ -222,7 +222,7 @@ def receive(kind, *words):
           _again(True)
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
-    case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
+    case ["set", key, value, *_]: _set(key, value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id]: _force(id)
@@ -272,7 +272,7 @@ def ask_model():
   if not _stuck(p, idle):
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
-    history.extend([*inbox, ["turn", f"{p.id} is yours{': say() speaks there' * (p.id == 'room')}{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
+    history.extend([*inbox, ["turn", f"{p.id} is yours{_clock(p)}{': say() speaks there' * (p.id == 'room')}{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
     inbox.clear()
     if p.first_programs: a = call("first_programs", p.first_programs.pop(0), before_reply=True)
     else:
@@ -307,6 +307,7 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+import time as _time
 
 _exact = Text.replace  # it holds no super(): a new text in an open agent gives this body a class of which no older Text is one
 
@@ -531,6 +532,14 @@ def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
   return any(hearer(c.get(asking)) is not p for _, c in a._callbacks or ())
 
+def _clock(p):
+  """The date, for a model has no other clock: told once, again half an hour later, and after a forget(). Agents that begin alike read the same until their setup is over, so it waits for that."""
+  now = loop().time()
+  was, me.turned = getattr(me, "turned", now), now
+  if p.first_programs or now - getattr(me, "clock", 0) < 1800 and any(t[0] == "turn" and " UTC" in t[1] for t in history): return ""
+  me.clock, away, on = now, (now - was) / 60, getattr(me, "machine", "")
+  return f" on {_time.strftime('%a %d %B %Y, %H:%M', _time.gmtime(now))} UTC{f', {away:.0f} min after your last turn' * (away >= 10)}{f', on {on}' * bool(on)}"
+
 def _same():
   """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer."""
   return next((n for n, (old, now) in enumerate(zip(sent, history)) if old is not now), min(len(sent), len(history)))
@@ -642,6 +651,10 @@ def _stuck(p, idle):
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
+
+def _set(key, value):
+  if key == "machine": me.machine = value
+  if key == "model" and "by" not in me.given: _take(value)
 
 def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""

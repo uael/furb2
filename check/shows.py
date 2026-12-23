@@ -47,14 +47,16 @@ PLANTS = [
 ]
 
 def faults(engine):
-  furb, bad = Walk({**TEXTS, "engine": engine}, []).furb, []
+  walk, bad = Walk({**TEXTS, "engine": engine}, []), []
+  furb, own = walk.furb, walk.kernel.names  # as a program of an agent, since a Text is a plain str for the library
   def said(f):
     """The words with which a change is refused."""
     try: f()
     except furb.Refused as why: return str(why)
+  for k, v in {**vars(furb), "said": said}.items(): own.setdefault(k, v)
   for code, want in CASES:
     furb.inbox.clear()
-    try: got = eval(code, {**vars(furb), "said": said})
+    try: got = eval(code, own)
     except furb.Refused: got = "Refused"
     except TypeError as why: got = repr(why)
     if furb.inbox: got = furb.inbox[0][1]

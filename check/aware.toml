@@ -17,7 +17,7 @@ ask = "One program of yours, for ask9, awaits a command that takes 20 minutes. A
 choices = ["The message waits until the program ends", "You get a turn for the message at once, and the program waits on beside it", "The program is stopped, and the turn says so", "The await in the program raises, with the message as its reason"]
 right = "B"
 at = "text/engine.py"
-line = "p.unread, p.now, p.idle, p.why, p.called = True, True, 0, \"\""
+line = "p.unread, p.now, p.idle, p.why = True, True, 0, \"\""
 text = "The room is where people talk, many at once"
 
 [[question]]

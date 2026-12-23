@@ -52,6 +52,10 @@ told before all.
 # [tool.furb.walks]
 # when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# args = ["250", "1"]
+# [tool.furb.walks_all]
+# when = "after"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1"]
 # [tool.furb.plants]
 # when = "after"
@@ -198,6 +202,9 @@ PLANTS = [
   ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
   ("a build that fails in silence is a search", "re.search(r\"\\b(grep|rg|diff|cmp|test -\\w)\\b\", command)", "True"),
   ("each print is a part of its own", "if inbox and inbox[-1][0] == who and", "if False and"),
+  ("the date stands in what agents that begin alike read", "if p.first_programs or now", "if now"),
+  ("the date is told once and never again", " < 1800 and any(", " < 1e12 and any("),
+  ("the date goes with a compaction", " < 1800 and any(t[0] == \"turn\" and \" UTC\" in t[1] for t in history)", " < 1800"),
   ("a reply is asked before the end of the program before it", " and (self.now or self.last not in running)", ""),
   ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
   ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
@@ -679,6 +686,23 @@ def stays(texts, Walk):
   if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
   w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
   if "m=2" not in str(told("kit extra")[-1]): return f"a verb takes another word, and the agent reads {told('kit extra')}"
+
+@own("a date")
+def dated(texts, Walk):
+  """An agent reads the date with its first turn, again half an hour later or once a forget() took it, and how long it was away. What it reads while its setup runs holds no date, so agents that begin alike read the same."""
+  w = Walk(texts, []); w.now = 1.8e9; w.step("set", "machine", "linux x86_64, Asia/Tokyo", None, None, None)
+  w.step("ask", "ask9", "int", "work", ["x = 1"])
+  turns = lambda: [t for n, t in w.furb.history if n == "turn"]
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  if "UTC" in turns()[0]: return f"the setup reads {turns()[0]!r}"
+  w.give(next(n for n, a in w.open.items() if a[0] == "first_programs"), ["x = 1", 0])
+  if "on Fri 15 January 2027, 08:00 UTC, on linux x86_64, Asia/Tokyo" not in turns()[-1]: return f"its first turn is {turns()[-1]!r}"
+  w.now += 60; give("print(1)")
+  if "UTC" in turns()[-1]: return f"a minute later it reads {turns()[-1]!r}"
+  w.now += 7200; give("print(2)")
+  if "10:01 UTC, 120 min after your last turn" not in turns()[-1]: return f"two hours later it reads {turns()[-1]!r}"
+  give("forget([], 'in short'); print(3)")
+  if "10:01 UTC" not in turns()[-1]: return f"after a compaction it reads {turns()[-1]!r}"
 
 @own("a kit with no verb")
 def silent(texts, Walk):
@@ -1254,6 +1278,7 @@ def main(walks, seed):
   planting = [number for number, plant in enumerate(every) if asked(plant[1])]
   plays = "--plants" in sys.argv or any(word[0] != "-" for word in sys.argv[3:])
   if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in every if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
+  if gone := [old for _, old in re.findall(r"(?:\bother\(|LOOP = )([\"'])(.+?)\1", pathlib.Path(__file__).with_name("changes.py").read_text()) if old not in TEXTS["engine"]]: print(*(f"planted by check/changes.py, which plays only after a landing: its place is gone: {old}" for old in gone), sep="\n"); return 1
   if not planting: print("no planted fault has these words in its name"); return 1
   many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
   with multiprocessing.get_context("fork").Pool(2 if bare else None) as pool:
