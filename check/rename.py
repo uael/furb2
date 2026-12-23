@@ -53,6 +53,11 @@ CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own tha
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
+  ("kits/chains/mind", "p", r"minds beside yours", "=others beside you"),
+  ("kits/chains/mind", "p", r"craft holds programs that it runs before anybody asks it: chains with one craft read it from one cache", "=first_programs run before anybody asks it: agents with the same ones read them from one cache"),
+  ("text/engine", "p", r"once no word of its prompt runs", "=once no program of its ask runs"),
+  ("text/engine", "s", r"a function from turns to those", "=a function from history to what"),
+  ("text/engine", "s", r"parts of the turns that it is given", "=parts of the history that it is given"),
   # plain English that only looks like an old word
   ("", "ps", r"\b(?:can|must) (?P<w>act)\b(?!\()", None),
   ("", "ps", r"\b(?:[Ii]t|right|file, and|nothing|who|which|person|config) (?P<w>acts)\b", None),
@@ -67,7 +72,6 @@ RULES = [
   ("", "p", r"\b(?:of that|of the|those of the) (?P<w>craft)\b", None),
   ("kernel.py", "p", r"has the shape that", "=has the type that"),
   ("text/engine", "cs", r"\bshape(?= = lambda|\(p, t\))", "described"),
-  ("kits/chains", "p", r"chains with one craft read it from", "=agents with the same first_programs read them from"),
   ("SKILL", "p", r"\bdoctrine holds\b", "=instructions hold"),
   ("SKILL", "p", r"\bdoctrine (?:now asks|teaches)\b", "=instructions teach"),
   ("skills/(rust|rust-io|sqlite)/", "p", r"(?i:\bshape\b)", None),
@@ -85,7 +89,6 @@ RULES = [
   ("check/teach", "s", r"\bClose(?= with )", "answer"),
   # a program of an agent was called a word
   ("skills/design/", "p", r"(?i:(?<=past )word|word(?=s that wait survive)|(?<=what a )word(?= does)|(?<=its )word(?= runs| is exactly)|(?<=where )word(?=s run)|(?<=holds )word(?=s, act)|(?<=runs no )word(?= and)|(?<=cuts no )word|(?<=that a )word(?= or a person asked)|\bword(?= that times| has no compiled)|(?<=running )word(?=s too))", "program"),
-  ("engine|kernel", "p", r"once no word of its prompt runs, since that word may", "=once no program of its ask runs, since that program may"),
   ("engine|kernel", "p", r"\bword(?= of it may)|(?<=and a )word(?= that runs)|(?<=the )word(?=s of the mind run)", "program"),
   # the core says agent of what it runs, so the verb of the kit has another name
   ("", "csp", r"(?<=kits/)chains\b|(?<=kits\.)chains\b|(?<=[`\"'])chains(?=[`\"'])|(?<=\"\"\")chains(?=:)", "agents"),
@@ -117,7 +120,6 @@ RULES = [
   ("text/engine|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
   ("kits/|check/", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False))", "before_reply"),
   ("text/engine", "p", r"while a first act runs", "=while a call with before_reply runs"),
-  ("text/engine", "p", r"craft holds its first replies, written by you,", "=first_replies holds programs that you write for it,"),
   # what the engine keeps
   ("text/engine", "c", r"(?:(?<![.\w])|(?<=\\n))asked\b", "sent"),
   ("", "csp", r"(?<=furb\.)news\b", "inbox"),
