@@ -207,7 +207,7 @@ def browser(child, _):
   for state in 'wrong', words['state']:
     try:
       urllib.request.urlopen('%s?%s' % (words['redirect_uri'].replace('localhost', '127.0.0.1'), urllib.parse.urlencode({'code': 'c1' if state != 'wrong' else 'c0', 'state': state})), timeout=5).read()
-    except urllib.error.URLError:
+    except OSError:
       pass  # refused, or a sign-in that has ended
 
 

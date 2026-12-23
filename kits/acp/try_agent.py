@@ -74,6 +74,19 @@ class Place:
     every = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines()
     return [int(line.split()[0]) for line in every if ' serve ' + self.work in line]
 
+  def runs(self):
+    """Each process that stands in this place: a daemon that a command started there is `serve .`, and a job outlives its daemon."""
+    seen, pid = subprocess.run(['lsof', '-a', '-u', str(os.getuid()), '-d', 'cwd', '-Fpn'], capture_output=True, text=True).stdout, 0
+    assert seen, 'lsof tells no process'
+    every = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines()
+    found = {int(line.split()[0]) for line in every if self.base + '/' in line and FURB in line}
+    for line in seen.splitlines():
+      if line[0] == 'p':
+        pid = int(line[1:])
+      elif line[0] == 'n' and (line[1:] + '/').startswith(self.base + '/'):
+        found.add(pid)
+    return found
+
   def door(self):
     [name] = os.listdir(os.path.join(self.base, 'h/sessions'))
     one = socket.socket(socket.AF_UNIX)
@@ -84,13 +97,15 @@ class Place:
     for one in self.editors:
       one.child.kill()
       one.child.wait()
-    for pid in self.daemons():
-      os.kill(pid, signal.SIGTERM)
-    until = time.time() + 5
-    while self.daemons() and time.time() < until:
-      time.sleep(0.05)
-    for pid in self.daemons():
-      os.kill(pid, signal.SIGKILL)
+    until = time.time() + 20
+    while left := self.runs():
+      assert time.time() < until, 'these still run: %s' % left
+      for pid in left:
+        try:
+          os.kill(pid, signal.SIGTERM if time.time() < until - 15 else signal.SIGKILL)
+        except ProcessLookupError:
+          pass
+      time.sleep(0.2)
     shutil.rmtree(self.base, ignore_errors=True)
 
 

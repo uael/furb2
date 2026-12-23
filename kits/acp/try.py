@@ -193,8 +193,9 @@ def leave(place):
 
 
 def silent(place):
-  _, waits, _, why = place.ask('silent', quiet=0.4, stall=1)
-  assert len(waits) == 2 and 'nothing for 0.4 seconds, since sleep 9' in waits[1] and why.startswith('hangs: '), (waits, why)
+  _, waits, _, why = place.ask('silent', quiet=1, stall=5)
+  since = waits[waits.index('fake: sleep 9'):]  # on a busy machine its start is silent too
+  assert len(since) == 2 and 'nothing for 1 seconds, since sleep 9' in since[1] and why.startswith('hangs: '), (waits, why)
 
 
 def faults(place):

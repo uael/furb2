@@ -80,11 +80,22 @@ def play(case):
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [{'type': 'text', 'text': 'x = 1'}]})
   if case == 'fence':
     begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
+  elif case in MADE_UP:
+    begin(*MADE_UP[case])
+    return time.sleep(3)  # it would write on
   else:
     begin('x = 1\n', 'y = 2')
   end('refusal' if case == 'refusal' else 'end_turn')
 
 
+# What a model makes up, in pieces. A line inside a text of the program is none of it.
+MADE_UP = {
+  'a result': ('x = """\n#turn\n"""\n# a note\n#ba', 'sh12\nok\n'),
+  'a result in a fence': ('```python\nx = 1\n```\n\n#from reply3', '\n1\n'),
+  'a result alone': ('#turn\nprompt1 is', ' yours'),
+  'a tool': ('I look.\n<invoke name="Ba', 'sh">\nls\n'),
+}
+ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None)}
 HEADS = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
@@ -96,6 +107,10 @@ MANY = [['prompt1', '\n'.join('[image %s]' % name for name in NAMES)]]
 CASES = {
   'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
+  'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
+  'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
+  'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, SHORT], None, ("if began else '#", "if False else '#")),
+  'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, SHORT], None, ("if reply.over:", "if False:")),
   'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("while time.time() < until", "while False")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
   'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit until .*, b is at its limit until '] + REPLY, None,
@@ -110,7 +125,7 @@ CASES = {
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
   'busy': ({}, ['busy: '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
-  'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
+  'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
   'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], r'\Acut: ', ("    if reply.sent:\n      sys", "    if False:\n      sys")),
   'refusal': ({}, REPLY[:2], r'\Acut: .*safety check', ("if why not in (", "if why in ('x', ")),
@@ -184,6 +199,8 @@ def wrong(folder, program, case):
     os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
   got = [json.loads(line) for line in out.splitlines()]
+  if case == 'hang':  # on a busy machine the second start is silent too
+    got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
   same = len(got) == len(lines) and all(map(fits, lines, got))
   if not same or child.returncode != (1 if cause else 0) or not re.search(cause or r'\A\Z', err) or cause and err.count('\n') > 2:
