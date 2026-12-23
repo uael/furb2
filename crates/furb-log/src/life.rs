@@ -69,7 +69,8 @@ pub(crate) fn sent(db: &Connection, before: Option<i64>) -> Result<Vec<Box<RawVa
     let mut ask = db.prepare_cached("select said from entry where row between ? and ? and kind = 'reply' and cause > 0 order by row desc")?;
     let mut rows = ask.query(part)?;
     while need > 0 && let Some(r) = rows.next()? {
-      let (_, _, _, same, mut new): (String, Option<String>, String, usize, Vec<Box<RawValue>>) = serde_json::from_str(&r.get::<_, String>(0)?)?;
+      // An older furb kept one with other words too. It asked no model, so nothing of it was sent.
+      let Ok((_, _, _, same, mut new)) = serde_json::from_str::<(String, Option<String>, String, usize, Vec<Box<RawValue>>)>(&r.get::<_, String>(0)?) else { continue };
       new.truncate(need.saturating_sub(same));
       new.append(&mut history);
       (history, need) = (new, need.min(same));

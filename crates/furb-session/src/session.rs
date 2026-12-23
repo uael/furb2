@@ -183,6 +183,9 @@ struct Receipt<'a> {
 #[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
+/// What a step said that can stand in the log: all of it, its calls, and the line of the program that made each.
+type Lived<'a> = (Said<'a>, Vec<&'a RawValue>, Vec<Option<Word<'a>>>);
+
 /// Whether a call writes while it runs, so that who looks on can read along.
 pub(crate) fn flows(said: &str) -> bool {
   matches!(kind(said), "bash" | "reply")
@@ -205,7 +208,7 @@ impl Session {
     let log = Log::open(&folder.join("log"))?;
     let (life, (row, at)) = (log.life()?, log.last()?);
     let mut session = Self {
-      name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?), news: 1,
+      name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.unwrap_or_default()), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
@@ -732,10 +735,12 @@ impl Session {
   }
 
   /// Whether each open ask waits for something that can come: a call that is open after this step, or a moment. A step that leaves one with
-  /// nothing would leave it silent for ever, so it is undone. It gives the calls of the step, and what people can call when one of them says so.
-  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<(Said<'a>, Vec<&'a RawValue>, Option<Value>), Stopped> {
+  /// nothing would leave it silent for ever, so it is undone. So is one with a call that no log can hold.
+  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<Lived<'a>, Stopped> {
     let raised = |why: serde_json::Error| Stopped::Raised(why.to_string());
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(raised)?;
+    calls.iter().try_for_each(|call| call::stands(call.get())).map_err(Stopped::Raised)?;
+    let lines = said.lines.map_or_else(|| Ok(Vec::new()), |lines| serde_json::from_str(lines.get())).map_err(raised)?;
     let waits: BTreeMap<Word, Vec<Word>> = serde_json::from_str(said.waits.get()).map_err(raised)?;
     let new = |name: &str| calls.iter().zip(step.row + 1..).any(|(call, row)| name.strip_prefix(kind(call.get())).is_some_and(|n| n.parse() == Ok(row)));
     let open = |name: &str| self.open.contains_key(name) && !step.event.settles.iter().any(|call| call == name);
@@ -744,16 +749,11 @@ impl Session {
       let names: Vec<&str> = names.iter().map(|Word(name)| &**name).collect();
       return Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}")));
     }
-    // A program can make this call too, and each start reads the last one again. So the log takes none of another form.
-    let can = calls.iter().rev().find(|call| kind(call.get()) == "commands").map(|call| match serde_json::from_str(call.get()) {
-      Ok((IgnoredAny, IgnoredAny, can)) if Value::as_array(&can).is_some_and(|all| all.iter().all(|one| one.get("name").is_some_and(Value::is_string))) => Ok(can),
-      _ => Err(Stopped::Raised("commands takes a list of what people can call, each with its name".to_owned())),
-    });
-    Ok((said, calls, can.transpose()?))
+    Ok((said, calls, lines))
   }
 
   fn stepped(&mut self, sandbox: Box<Sandbox>, step: Step, done: Result<(), Stopped>) -> Result<()> {
-    let (said, says, can) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
+    let (said, says, lines) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
       Ok(said) => said,
       Err(why) => {
         drop(sandbox);
@@ -767,14 +767,13 @@ impl Session {
     };
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
     self.held.stands()?;
-    let lines: Vec<Option<Word>> = said.lines.map_or_else(|| Ok(Vec::new()), |lines| serde_json::from_str(lines.get()))?;
     let asked = says.iter().enumerate().map(|(at, call)| furb_log::Call { said: call.get(), line: lines.get(at).and_then(Option::as_ref).map(|Word(line)| &**line) });
     let calls = self.log.record(&step, asked, Rest { waits, clock })?;
     if self.waits.now != waits {
       self.waits.note(waits.to_owned(), &mut self.news);
     }
-    if let Some(can) = can {
-      self.commands.note(can, &mut self.news);
+    if says.iter().any(|call| kind(call.get()) == "commands") {
+      self.commands.note(self.log.commands()?.unwrap_or_default(), &mut self.news);
     }
     let another = (matches!(kind(&event.said), "created" | "done" | "set" | "back") || says.iter().any(|call| kind(call.get()) == "reply")) && self.know()?;
     (self.row, self.at, self.clock) = (step.row + i64::try_from(says.len()).unwrap_or(0), step.at, clock);
@@ -1211,11 +1210,8 @@ impl Session {
       rests = (home.all(&self.model()), self.log.sent(None)?);
       (&rests.0, &rests.1)
     };
-    let part = |turn: &RawValue| -> Result<(String, usize)> {
-      let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
-      Ok((name.into_owned(), turn.get().len()))
-    };
-    let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Result<Vec<_>>>()?, false);
+    let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
+    let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
       let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
       parts.retain(|(name, _)| stay.contains(name));
