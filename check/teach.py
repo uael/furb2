@@ -5,6 +5,12 @@ and after it, where it must hold. It prints for each case the time, the replies,
 which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
 the instructions. A case can also say how its work must go, judged by the log. FURB_TOML names the furb.toml that the sessions get, with their accounts.
 The folder of each case stays until its next run, with the log of its session under h/sessions."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.teach]
+# when = "asked"
+# builds = true
+# ///
 import ast, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
 sys.dont_write_bytecode = True
 import kills

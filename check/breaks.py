@@ -6,7 +6,15 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.breaks]
+# when = "after"
+# builds = true
+# reads = ["check/scripted", "check/log.py"]
+# ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
+import rename
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -155,7 +163,8 @@ got = await asyncio.gather(write(t.replace("A", "A{n}")), write(t.replace("B", "
 answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got[:2]) == 1, "of two writes of one text there held", got[:2])
     law(s.file("f") == next(x for x in got[:2] if isinstance(x, str)), "the file holds", s.file("f"), "and the writes gave", got[:2])
-    law(got[2] == "0" and s.file(f"new{n}") == "0" and all(isinstance(x, list) for x in got[3:]), "a new file of four writers holds", s.file(f"new{n}"), got[2:])
+    held = [x for x in got[2:] if isinstance(x, str)]  # any of the four may be the first at the disk, since nobody awaited one before the next
+    law(len(held) == 1 and s.file(f"new{n}") == held[0], "a new file of four writers holds", s.file(f"new{n}"), "and the writes gave", got[2:])
 
 @case
 def older(s):
@@ -189,7 +198,7 @@ def who(s):
   asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, text=True)
   s.until("question", 20, lambda: last()[0] > main)
   id = s.ask("b", "answer('of kid')", to="kid")
-  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id[6:]}"), "the two asks have other names, so this proves nothing")
+  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id.removeprefix('ask')}"), "the two asks have other names, so this proves nothing")
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
@@ -210,9 +219,11 @@ def build(s):
   """In a session that an older build began, the answer of a person reached nobody and no copy of an agent started."""
   root = s.folder / "older"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  for path in "interpreter/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/agent.py")):
-    if (old := subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True)).returncode: continue  # a kit that came later
-    (root / path).write_text(old.stdout.replace("for name, code in kits:", "for name, code, *_ in kits:"))  # the host of today gives the settings too
+  for path in subprocess.run(["git", "ls-tree", "-r", "--name-only", "8840644", "guest/kernel.py", "text/engine.py", "kits"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
+    if path.endswith(("kernel.py", "engine.py", "/mind.py")) and (root / rename.moved(path)).exists():
+      old = subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+      # It gets the words of today, since the host speaks no others, and takes the settings of a kit, which came later.
+      (root / rename.moved(path)).write_text(rename.changed(path, old)[0].replace("for name, code in kits:", "for name, code, *_ in kits:"))
   new = s.env; s.end(); shutil.rmtree(s.place)
   s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
   asks = s.ask("a", "x = 41\nanswer([await ask(int, 'Q', '@people'), x])")
@@ -733,6 +744,17 @@ def far(s):
   env = {**s.env, "FURB_HOME": str(s.folder / ("deep" * 25))}
   asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=env, capture_output=True, text=True, timeout=60)
   law(asked.returncode and "too long for a socket" in asked.stderr and "FURB_HOME" in asked.stderr, "furb says", asked)
+
+@case
+def cut(s):
+  """A command wrote more than 1 MB, and its program took the two ends of it for all that it wrote."""
+  id = s.ask("a", """few = await bash("seq 3")
+out = await bash("seq 300000")
+ends = await bash(f"tail -1 '{getattr(out, 'whole', '')}'; wc -l < '{getattr(out, 'whole', '')}'", ok=range(256))
+answer([getattr(few, 'whole', None), len(out.lines) < 300000, str(ends).split()])""")
+  law(s.answer(id) == ["", True, ["300000", "300000"]], "the program knows", s.said("answer"))
+  s.rest()
+  law(s.answer(s.ask("b", "answer(sum('holds all ' + 'of it' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
 
 @case
 def recalled(s):
