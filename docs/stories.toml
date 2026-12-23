@@ -63,7 +63,7 @@ lines = [
   { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude" },
   { says = "The window lists each account with a bar for each limit in the color of its own share, their order, which one serves and when each comes back.", at = "kits/claude", run = "window:accounts" },
   { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude + window:accounts" },
-  { says = "Each folder can have an order of its own, and its worktrees have the same.", at = "kits/claude" },
+  { says = "Each folder can have an order of its own, and its worktrees have the same.", at = "kits/claude", run = "settings:layers" },
   { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude" },
   { says = "One or two agents at work all day stay well inside a subscription, and nothing that furb does puts the account at risk.", at = "kits/claude" },
 ]
@@ -359,7 +359,7 @@ lines = [
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
   { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
-  { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude" },
+  { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude" },
 ]
 
 [[story]]
