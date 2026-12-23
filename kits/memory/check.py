@@ -44,7 +44,8 @@ PLANTS = [
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
   ("one that begins bare works with no rules", "  if _bare(): me.worked = True; return look_above()\n", ""),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
-  ("a file for somebody else that was read binds on", " + [path for path in _seen if _left_out(path) and _holds(path)]", ""),
+  ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
+  ("a file that is for this agent no more reads as deleted", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", "  gone += [path for path in _seen if _left_out(path) and _holds(path)]\n"),
   ("what a file imports is not read", "for _ in range(4):", "for _ in range(0):"),
   ("a name in code is an import", """re.sub(r"(?s)```.*?```|`[^`\\n]*`", "", text)""", "text"),
 ]
@@ -266,13 +267,33 @@ def bare(texts, Walk):
   got = [k for k in w.do("await bash('ls')") if k in files]
   if got != ["./AGENTS.md"]: return f"with its first step it reads {got}"
 
+def handed(texts, Walk):
+  """An agent holds the ledgers of two folders, and then both get an owner: it keeps its own, and reads of the other one whose it is, and never that a file which stands there is gone."""
+  files = {**HOMES, "crates/furb-x/AGENTS.local.md": "the ledger of x", "kits/y/AGENTS.local.md": "the ledger of y"}
+  w = tree(texts, Walk, files, kits=("memory", "team", "agents"))
+  name, code, given = w.kits["team"]
+  def owned(*experts):
+    w.kits["team"] = [name, code, {**given, "experts": [*experts]}]
+    for one in ("team", "memory"): w.step("kit", *w.kits[one])
+    w.settle()
+  owned(); w.say("ask9"); w.settle(); w.do("await bash('rm crates/furb-x/a kits/y/a')")
+  if not all(said(w, path) for path in ("crates/furb-x/AGENTS.local.md", "kits/y/AGENTS.local.md")): return "with no owner it read no ledger"
+  owned({"name": "agent", "owns": ["crates/furb-x"]}, {"name": "ada", "owns": ["kits"]})
+  lost = [text for path in files for text in said(w, path) if "It is gone" in text]
+  if lost: return f"each file stands there, and the model reads {lost}"
+  told = "".join(said(w, "rules")[-1:])
+  if "kits/y/AGENTS.local.md is the ledger of ada" not in told or "furb-x" in told: return f"the folders got owners, and the model reads {told!r}"
+  owned({"name": "agent", "owns": ["crates/furb-x"]}, {"name": "ada", "owns": ["kits"]})
+  if sum("the ledger of ada" in text for text in said(w, "rules")) != 1: return "it is told again each time"
+
 def other(texts, Walk):
   """The settings name a file that speaks to somebody else: no agent reads it from then on, nor what it alone names, and it holds no write."""
   files = {"q/CLAUDE.local.md": "@AGENTS.md and @more.md\nthe list of another", "q/more.md": "of another", "q/AGENTS.md": "of q", "r/CLAUDE.local.md": "of another", "r/CLAUDE.md": "of r"}
   w = tree(texts, Walk, files); w.do("await write('q/a', 'x')")
   name, code, given = w.kits["memory"]; w.kits["memory"] = [name, code, {**given, "without": ["CLAUDE.local.md"]}]
   w.step("kit", *w.kits[name]); w.settle()
-  if "It is gone" not in said(w, "q/CLAUDE.local.md")[-1]: return f"the setting came, and the model reads of the file at last {said(w, 'q/CLAUDE.local.md')[-1]}"
+  told = said(w, "rules")[-1:]
+  if "q/CLAUDE.local.md speaks to somebody else" not in "".join(told) or any("It is gone" in text for text in said(w, "q/CLAUDE.local.md")): return f"the setting came while the file stands there, and the model reads of it at last {told}"
   got = [name for name in w.do("await write('r/a', 'x')") if name in files and name[0] == "r"]
   if got != ["r/CLAUDE.md"]: return f"in another folder the model reads {got}"
   w.do("await write('q/a', 'x')"); w.do("forget([], 'in short')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
@@ -311,6 +332,6 @@ def whole(texts, Walk):
   w = tree(texts, Walk, {"long/AGENTS.md": "a rule that holds\n" * 5000}); got = w.do("await read('long/AGENTS.md')").get("long/AGENTS.md", "")
   if len(got) != 90_000: return f"of 90,000 characters the model reads {len(got)}"
 
-SCENES = {"a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "an agent begins bare": bare, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+SCENES = {"a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

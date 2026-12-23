@@ -18,7 +18,8 @@ def _find(paths, known=None, most=0, first=True): return call("files", paths, kn
 def _named(tops): return [path for top in tops for name in _FILES if not _left_out(path := f"{top}/{name}.md")]
 def _left_out(path):
   """Whether this file speaks to somebody else: the settings say so, or it is the ledger of a folder that another agent owns."""
-  return any(f"/{path}".endswith(f"/{one.removeprefix('./')}") for one in settings["without"]) or path.endswith(".local.md") and _tops.get(_top(path)) not in ("up", "own") and not _mine(_top(path))
+  return _speaks_elsewhere(path) or path.endswith(".local.md") and _tops.get(_top(path)) not in ("up", "own") and not _mine(_top(path))
+def _speaks_elsewhere(path): return any(f"/{path}".endswith(f"/{one.removeprefix('./')}") for one in settings["without"])
 def _mine(top):
   """Whether no other agent owns a folder, as the kit team knows it."""
   one = "team" in kits and kits["team"]._owner(top)
@@ -203,7 +204,8 @@ async def _tell(folders, up=0):
     if not more: break
     more = {path: more.get(path, _top(path)) for path, _ in await _find([*more], most=1)}
     by |= more; known |= await _newest([*more])
-  gone = [path for path, top in _brought.items() if top in {*folders, *above} and path not in known] + [path for path in _seen if _left_out(path) and _holds(path)]
+  gone = [path for path, top in _brought.items() if top in {*folders, *above} and path not in known]
+  _let_go([path for path in _seen if _left_out(path) and _holds(path)])
   _brought.update(by)
   for path in [*places, *by, *gone]:
     if mine > _last.get(path, 0): _seen[path], _last[path] = known.get(path, ""), mine  # "" when it is not there
@@ -214,6 +216,13 @@ async def _tell(folders, up=0):
     else: stays.pop(path, None)  # a copy that lost it reads it under the other name, so no compaction tells it again
     if not _keeps(_brought.get(path) or _top(path)): stays.pop(path, None)
   for path in gone: _brought.pop(path, None)
+
+def _let_go(paths):
+  """Files that still say what they said, and are for this agent no more. That they are gone would read as lost work of somebody else."""
+  for path in paths: _stood.pop(path, None); stays.pop(path, None)
+  owners = {path: kits["team"]._owner(_top(path))["name"] for path in paths if not _speaks_elsewhere(path)}
+  told = [f"{path} is the ledger of {one}, who alone reads its changes from now on" for path, one in owners.items()] + [f"{path} speaks to somebody else, as kits.memory.without says, so it binds you no more" for path in paths if path not in owners]
+  if told: to_inbox("rules", ". ".join(told) + ". It stands there as before.")
 
 async def _newest(paths):
   """The text of each path as it is now."""
