@@ -325,7 +325,7 @@ def main():
       opens = [accounts.opens(one) for one in states]
       wait('%s: %s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why), until, lambda: accounts.pick(full=True), None if None in opens else min(opens))
       continue
-    name, session, child, begun = account['name'], str(uuid.uuid4()), None, lambda came: None
+    name, session, child, begun, since = account['name'], str(uuid.uuid4()), None, lambda came: None, time.time()
     if before not in (None, name):
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
@@ -335,7 +335,7 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name)))
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name, since)))
       say(done=dict(paid(done, 2), passed=accounts.passed(name)))
       return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:

@@ -176,7 +176,7 @@ CASES = {
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
-  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, lambda: accounts.answers(name))", "tidy(begun)")),
+  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, lambda: accounts.answers(name, since))", "tidy(begun)")),
   'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
@@ -247,6 +247,7 @@ def order(source):
     if (turned.pick()['name'], turned.asked) != ('b', 'm'):
       return 'a new order of the accounts leaves an open conversation where it is'
     turned.park('b', 'at its limit', now + 60)
+    turned.answers('b', now)
     if (turned.pick()['name'], turned.asked) != ('a', 'm-1'):
       return 'a conversation whose first account is full goes to none'
     turned.park('b', '', 0)
@@ -694,7 +695,7 @@ def main():
   failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   bad = order(sources['accounts.py'])
   bad and failed.append('order: ' + bad)
-  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'):
+  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
   for old, new in ('', ''), ("login.get('orgId') == number and ", ''), ('one is not first)', 'one is first)'), ('if no.code == 401:', 'if False:'):
     with tempfile.TemporaryDirectory() as folder:
@@ -716,7 +717,7 @@ def main():
       if bool(bad) != bool(old):
         failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
   failed += window(shown)
-  for old, new in ('', ''), ("until=dict.fromkeys(self.limits(name)['until'], 0), ", ''), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
+  for old, new in ('', ''), ("until=dict.fromkeys(known['until'], 0), ", ''), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:

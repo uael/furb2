@@ -27,6 +27,7 @@ a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at
 
 A limit is told by its words alone, since Claude gives a busy host and an account with no money left the same status, 429: each form that Claude Code can say, such as a usage limit, a spend limit or no credits left, stands in
 `CLASSES` (90). Refused: each 429 as a limit (30), since a busy host would park a good account.
+A reply that began before an account was full can still say its first words after another one was refused, so its answer proves nothing: `answers()` asks when it began (90). Without that, one ask more went to the full account each time. Each change of `limits.json` goes through `changes()`, one ask at a time, since each reads, changes and writes the whole file.
 In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
 `try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone in 0.3 s, and the whole takes 45 s.
@@ -52,6 +53,8 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 | A setting `first` that wins over the list | 70 | One key in place of a list, but it hides each later change of the list in silence. |
 | A state beside the limits | 55 | `furb config` could not say why an account answers. |
 | A paid ask that tries the account at once | 30 | The next ask finds out the same for nothing. |
+
+`claude auth login` signs in with no terminal: it opens the browser by `BROWSER` or `open`, prints the address between signs of a link, takes the code on stdin when the browser stands on another machine, ends with 1 and says why when the code is wrong, and `CLAUDE_CONFIG_DIR` gives each account a login of its own. To play it, set that folder, a `BROWSER` that writes its words into a file, and a wrong code: nobody is signed in then.
 
 It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
 of the agent (50) would stand in the past of the model and cost each later request, and the foot alone (20) says no reason.

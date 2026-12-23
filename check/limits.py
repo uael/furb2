@@ -91,6 +91,9 @@ class Limits(Night):
     outs = [self.place / f"{agent}/jobs/{name}/out" for agent, name, _, call in self.open() if call[0] == "reply"]
     return [out.read_text().splitlines()[-1:] for out in outs if out.exists()]
 
+  def settled(self):
+    self.until("a word of each agent that waits", 20, lambda: len(self.said()) == 3 and all(said and "goes on by itself" in said[0] for said in self.said()))
+
   def still(self, seconds):
     """Nobody is asked for so long, and each agent waits in one reply that says until when."""
     before, turns = self.tries(), self.replies()
@@ -108,13 +111,14 @@ class Limits(Night):
     self.law(1 <= self.tries().count("a") <= 3, "the full account was asked", self.tries().count("a"), "times")
     self.scene, before = "all", len(self.tries())
     self.sky({"a": week(), "b": week("middle")}); self.give()
-    self.until("limits", 20, lambda: len(self.said()) == 3 and all(said and "goes on by itself" in said[0] for said in self.said()))
-    self.still(3)
+    self.settled()
+    self.sky({"a": week(), "b": week()})  # whoever met it in the middle of a reply is refused at once from then on
+    self.still(2)
     self.law(len(self.tries()) - before <= 3, "three agents met the limit in", self.tries()[before:])
     self.scene, before = "minute", len(self.tries())
-    self.later(); time.sleep(6)
+    self.later(); self.until("a try of each account", 10, lambda: len(self.tries()) - before >= 2); time.sleep(1.5); self.settled()
     self.law(sorted(self.tries()[before:]) == ["a", "b"], "a minute later the accounts were asked", self.tries()[before:])
-    self.still(1)
+    self.still(1.5)
     self.scene = "again"
     self.end(); self.start(); self.until("socket", 60, self.say).close(); self.still(2)
     self.scene, before = "lifted", self.replies()

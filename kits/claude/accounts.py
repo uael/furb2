@@ -1,5 +1,5 @@
 """The accounts of Claude: which one serves an ask, what is known of its limits, and how Claude Code runs as it."""
-import fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
+import contextlib, fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
 SIGNED_OUT, LOCKED = 'signed out', 'locked'
@@ -142,8 +142,9 @@ class Accounts:
     ends = [(known.get('opens') or {}).get(key) for key in self.full(known)] + [self.out.get(name, (0, None))[1]] * (name in self.out)
     return max(ends) if ends and None not in ends else None
 
-  def takes(self, name):
-    """Whether this ask may try the account. One that was full is tried by one ask alone, and the others go on as soon as Claude answers that one."""
+  @contextlib.contextmanager
+  def changes(self, name):
+    """What is known of the limits of an account, for one ask at a time, so that none writes over what another one just learned."""
     lock = None
     try:
       os.makedirs(self.path(name), mode=0o700, exist_ok=True)
@@ -151,19 +152,29 @@ class Accounts:
       fcntl.flock(lock, fcntl.LOCK_EX)
     except OSError:
       pass  # with no file there is nobody to agree with
-    known = self.limits(name)
-    full = self.full(known)
-    mine = not full or self.until(name) <= time.time() or self.soon(name)
-    if full and mine:
-      self.keep(name, dict(known, tried=time.time()))
-    lock and lock.close()  # and with it the lock
-    return mine
+    try:
+      known = self.limits(name)
+      was = json.dumps(known)
+      yield known
+      if json.dumps(known) != was:
+        self.keep(name, known)
+    finally:
+      lock and lock.close()  # and with it the lock
 
-  def answers(self, name):
-    """Claude answers as this account, so each ask that waited for it goes on."""
-    known = self.limits(name)
-    if self.full(known):
-      self.keep(name, dict(known, tried=0, until={key: at for key, at in known['until'].items() if key not in self.full(known)}))
+  def takes(self, name):
+    """Whether this ask may try the account. One that was full is tried by one ask alone, and the others go on as soon as Claude answers that one."""
+    with self.changes(name) as known:
+      full = self.full(known)
+      mine = not full or self.until(name) <= time.time() or self.soon(name)
+      if full and mine:
+        known['tried'] = time.time()
+      return mine
+
+  def answers(self, name, began):
+    """Claude answers as this account, so each ask that waited for it goes on. An answer that began before the account was full says nothing of its limit."""
+    with self.changes(name) as known:
+      if known.get('asked', 0) < began:
+        known['tried'], known['until'] = 0, {key: at for key, at in known['until'].items() if key not in self.full(known)}
 
   def soon(self, name):
     """Whether nobody asked a full account for a minute, so that its limit may be lifted by now."""
@@ -209,7 +220,8 @@ class Accounts:
 
   def lift(self, name):
     """Forget what is known of the limits of an account, so that the next ask tries it. A reset by hand is seen so at once."""
-    self.keep(name, dict(self.limits(name), until=dict.fromkeys(self.limits(name)['until'], 0), opens={}, asked=0, tried=0, why=''))
+    with self.changes(name) as known:
+      known.update(until=dict.fromkeys(known['until'], 0), opens={}, asked=0, tried=0, why='')
 
   def stands(self, name):
     """What an account has left, and when it opens."""
@@ -325,18 +337,17 @@ class Accounts:
         pass  # another ask removed it first
 
   def park(self, name, why, until, key='all', opens=None):
-    known = self.limits(name)
-    known['until'][key], known['why'], known['asked'], known['tried'] = until, why, time.time(), 0
-    known['opens'] = dict(known.get('opens') or {}, **{key: opens})
-    self.keep(name, known)
+    with self.changes(name) as known:
+      known['until'][key], known['why'], known['asked'], known['tried'] = until, why, time.time(), 0
+      known['opens'] = dict(known.get('opens') or {}, **{key: opens})
 
   def told(self, name, info):
     """Keep what Claude tells of the limits, and park the account when they stop it. Say whether they do."""
     (self.billed.add if info.get('isUsingOverage') else self.billed.discard)(name)
-    windows, known = list((info.get('unifiedWindows') or {}).values()), self.limits(name)
-    known['resets'] = max([one.get('resetsAt') or 0 for one in windows] or [known['resets']])
-    known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
-    self.keep(name, known)
+    windows = list((info.get('unifiedWindows') or {}).values())
+    with self.changes(name) as known:
+      known['resets'] = max([one.get('resetsAt') or 0 for one in windows] or [known['resets']])
+      known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
     if info.get('status') != 'rejected' and (self.settings['credits'] or not info.get('isUsingOverage')):
       return False
     end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
