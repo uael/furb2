@@ -1,0 +1,314 @@
+# Each aspect on which furb is held against furb-land, the harness that it replaces: from what the owner asked and from what went wrong there.
+# `old` is what was measured there, `at` which day, on which `revision`, `by` what. With `why` in place of a value nobody has measured it there.
+# `new` is run at each check. check/better.py says how it reads `find`, `spread` and `long`. `lane` is who repairs a loss.
+# An aspect leaves this list only when the owner no longer wants it, never since furb loses it.
+
+# What a person feels. Both sides ran in turn as debug builds, on a busy machine with a load of 22 to 92, so the spread is that of all rounds.
+
+[start]
+about = "From the command to a window that takes keys, while the daemon does not run"
+unit = "s, median of 5"
+better = "less"
+spread = 0.1
+old = { value = 0.289, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 0.274 to 0.291" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'a start ([\d.]+) s at the median'
+lane = "window"
+
+[key]
+about = "From a key to its display"
+unit = "ms, median of 40"
+better = "less"
+spread = 0.5
+old = { value = 1.7, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 1.0 to 1.9" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'a key ([\d.]+) ms'
+lane = "window"
+
+[rest]
+about = "What an open window and its daemon take while nothing happens"
+unit = "% of a core"
+better = "less"
+spread = 0.05
+old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 0 to 0.05" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'at rest ([\d.]+) %'
+lane = "window"
+
+[memory]
+about = "Memory of the window and the daemon after one message"
+unit = "MB"
+better = "less"
+spread = 13
+old = { value = 40, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 3 rounds: 38 to 51" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'after a message (\d+) MB'
+lane = "alloc"
+
+[agent-memory]
+about = "Memory of each more agent"
+unit = "MB"
+better = "less"
+old = { why = "its window takes no word that starts 20 agents" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'each more agent ([\d.]+) MB'
+lane = "alloc"
+
+[disk]
+about = "What a new session takes on the disk"
+unit = "MB"
+better = "less"
+spread = 0.5
+old = { value = 8.2, at = 2026-12-23, revision = "13e0b5610", by = "--feel, 7 rounds: 8.2 each" }
+new = "uv run -q --no-project check/better.py --feel"
+find = 'and ([\d.]+) MB on the disk'
+lane = "crates"
+
+[open]
+about = "The largest session opens"
+unit = "s"
+better = "less"
+old = { value = 10, at = 2026-12-22, revision = "13e0b5610", by = "the start of the host of the owner from its saved image. Without the image it took 137 to 194 s" }
+new = "python3 -B check/open.py"
+find = 'open after ([\d.]+) s'
+long = "it holds a large session in memory"
+lane = "change"
+
+[open-memory]
+about = "Memory of the largest session"
+unit = "MB"
+better = "less"
+old = { value = 13312, at = 2026-12-23, revision = "13e0b5610", by = "footprint of the host of the owner at 11:43" }
+new = "python3 -B check/open.py"
+find = 'open after [\d.]+ s, with (\d+) MB'
+long = "it holds a large session in memory"
+lane = "alloc"
+
+[scroll]
+about = "3,000 turns of the wheel in a long talk each count, and the end comes back"
+unit = "faults"
+better = "less"
+old = { why = "the walk reads the window of furb alone" }
+new = "uv run -q --no-project --with pyte python -B check/window.py scrolls"
+lane = "window"
+
+[mouse]
+about = "What can be pressed says so under the pointer, and answers to each button and to the keys"
+unit = "faults"
+better = "less"
+old = { why = "its window hears a press, a move and the wheel, and nobody walked through what answers" }
+new = "uv run -q --no-project --with pyte python -B check/window.py mouse"
+lane = "window"
+
+[widget]
+about = "From the text of a new widget to its display, in the open window"
+unit = "ms"
+better = "less"
+old = { why = "no widget was written there with a clock beside it" }
+new = "uv run -q --no-project --with pyte python -B check/window.py widget"
+find = 'shows after (\d+) ms'
+lane = "window"
+
+# What holds when something goes wrong.
+
+[kill]
+about = "A kill of the daemon loses or repeats something: a command, a reply, a file"
+unit = "faults"
+better = "less"
+old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "crates/wire/src/act.rs:133 ends each command that ran: 'was interrupted: the life that ran it ended'" }
+new = "python3 -B check/kills.py 40 1 4"
+lane = "dog"
+
+[update]
+about = "A new build cuts a program that runs"
+unit = "faults"
+better = "less"
+old = { value = 1, at = 2026-12-23, revision = "815078e8f", by = "a crossing to a new host ends each word that runs" }
+new = "python3 -B check/breaks.py build"
+lane = "change"
+
+[sent]
+about = "Messages that are lost or doubled when the link is cut and the daemon is killed"
+unit = "faults"
+better = "less"
+old = { why = "no run cut its link around counted messages" }
+new = "uv run -q --no-project -p 3.15 --with pyte python -B check/sent.py"
+long = "it sends 1,000 messages"
+lane = "window"
+
+[silent]
+about = "Requests that stand still and do not say why"
+unit = "faults"
+better = "less"
+old = { why = "no run counted them" }
+new = "python3 -B check/silent.py"
+lane = "change"
+
+[night]
+about = "Work that stops in a night with limits, a lost network and kills, and names nobody"
+unit = "faults"
+better = "less"
+old = { why = "no run compressed a night there" }
+new = "uv run -q --no-project -p 3.14 python -B check/night.py 28800"
+long = "it plays a night"
+lane = "limits"
+
+[old-faults]
+about = "Kinds of mistake of furb-land with a law that no check shows"
+unit = "kinds of 28"
+better = "less"
+old = { value = 28, at = 2026-12-23, revision = "815078e8f", by = "each entry of check/lessons.toml happened there" }
+new = "uv run -q --no-project -p 3.14 python -B check/lessons.py --whole mistake | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
+find = '(\d+)'
+lane = "lessons"
+
+[good-parts]
+about = "Good parts of furb-land with a law that no check shows"
+unit = "parts of 12"
+better = "less"
+old = { value = 0, at = 2026-12-23, revision = "815078e8f", by = "each part comes from there" }
+new = "uv run -q --no-project -p 3.14 python -B check/lessons.py --whole good | grep -oE '^(gap of )?[a-z-]+, lane' | sed 's/^gap of //' | sort -u | wc -l"
+find = '(\d+)'
+lane = "lessons"
+
+[uses]
+about = "What a week of real work used, and no check shows here"
+unit = "uses"
+better = "less"
+old = { value = 0, at = 2026-12-23, revision = "13e0b5610", by = "each use was counted in its records" }
+new = "uv run -q --no-project -p 3.14 python -B check/uses.py"
+find = 'here, (\d+) do not'
+lane = "accept"
+
+# What it costs.
+
+[first-text]
+about = "What a model reads of the harness itself before it starts, with no text of the user and no list of models"
+unit = "tokens"
+better = "less"
+old = { value = 16689, at = 2026-12-23, revision = "13e0b5610", by = "prefix.py: engine 9,853, doctrine 1,027, three interfaces of kits 5,658, words of the setup 151" }
+new = "uv run -q --no-project --with tiktoken python check/size.py"
+find = '(?m)^(?:instructions|engine with its kits): (\d+)'
+lane = "chains"
+
+[task]
+about = "Tokens for each task that is solved, with the same model"
+unit = "tokens"
+better = "less"
+old = { why = "it did none of the tasks of check/cheaper.toml. On older and other tasks it took 364,931 for each of 2 solved of 4, and furb 1,963,121 for each of 5 of 5" }
+new = ""
+lane = "bench"
+
+[cache]
+about = "Share of the input of real models that came from the cache"
+unit = "%"
+better = "more"
+old = { value = 91.7, at = 2026-12-23, revision = "13e0b5610", by = "uses.py since 16 December: 20,784 requests of 793 sessions" }
+new = "uv run -q --no-project check/cached.py"
+find = '([\d.]+) ?%'
+lane = "limits"
+
+# What a person must read, build and wait for, to change it.
+
+[lines]
+about = "Lines of Rust that ship"
+unit = "lines"
+better = "less"
+old = { value = 98401, at = 2026-12-23, revision = "815078e8f", by = "the count of check/size.py on its tree" }
+new = "uv run -q --no-project --with tiktoken python check/size.py"
+find = 'Rust that ships: (\d+)'
+lane = "alloc"
+
+[largest-file]
+about = "The largest file of Rust"
+unit = "lines"
+better = "less"
+old = { value = 2810, at = 2026-12-23, revision = "815078e8f", by = "the count of check/size.py on its tree: crates/window/src/hand.rs" }
+new = "uv run -q --no-project --with tiktoken python check/size.py"
+find = 'large files: \S+ (\d+)'
+lane = "alloc"
+
+[protocol]
+about = "Lines of the protocol between a window and the daemon"
+unit = "lines"
+better = "less"
+old = { value = 3937, at = 2026-12-23, revision = "815078e8f", by = "the count of check/size.py on its tree: crates/wire" }
+new = "uv run -q --no-project --with tiktoken python check/size.py"
+find = "'furb-protocol': (\\d+)"
+lane = "people"
+
+[packages]
+about = "Packages of others in the build"
+unit = "packages"
+better = "less"
+old = { value = 603, at = 2026-12-23, revision = "815078e8f", by = "its Cargo.lock" }
+new = "grep -c '^\\[\\[package' Cargo.lock"
+find = '(\d+)'
+lane = "alloc"
+
+[program]
+about = "The program on the disk, as a debug build"
+unit = "bytes"
+better = "less"
+old = { value = 181230096, at = 2026-12-23, revision = "13e0b5610", by = "wc -c of furb and furb-window" }
+new = "wc -c < target/debug/furb"
+find = '(\d+)'
+lane = "alloc"
+
+[check]
+about = "The whole check"
+unit = "s"
+better = "less"
+old = { value = 110, at = 2026-12-22, revision = "e1fe77681", by = "its check at a load of 31" }
+new = "python3 -B check/steady.py"
+find = '(\d+) s at the median, one verdict'
+long = "it plays the whole check 40 times"
+lane = "split"
+
+[landing]
+about = "From the last word of a change of Rust to main"
+unit = "s, median of 10"
+better = "less"
+old = { why = "its landings were not timed from their last word" }
+new = "uv run -q --no-project check/landed.py"
+find = '(?m)^Rust: (\d+) s'
+lane = "split"
+
+# What it can do.
+
+[kits]
+about = "Kits that come with it"
+unit = "kits"
+better = "more"
+old = { value = 9, at = 2026-12-23, revision = "815078e8f", by = "the furb.toml of its .agents/skills" }
+new = "ls -d kits/*/ | wc -l"
+find = '(\d+)'
+lane = "people"
+
+[services]
+about = "Services of models with a client of their own"
+unit = "services"
+better = "more"
+old = { value = 20, at = 2026-12-23, revision = "815078e8f", by = "src/world/provider/clients.rs:120" }
+new = "grep -l '^\\[provider' kits/*/kit.toml | wc -l"
+find = '(\d+)'
+note = "one of them takes each service that speaks the protocol of OpenAI, by its address, and one takes agents of others"
+lane = "limits"
+
+[systems]
+about = "Systems that it runs on"
+unit = "systems"
+better = "more"
+old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "crates/xtask/src/scope.rs:21: Linux, macOS and Windows" }
+new = "echo macOS 1; grep -c '^TARGET = ' dist.py"
+find = '(\d+)'
+lane = "people"
+
+[languages]
+about = "Languages with a library that drives it"
+unit = "languages"
+better = "more"
+old = { value = 3, at = 2026-12-23, revision = "815078e8f", by = "its Rust, Python and TypeScript libraries" }
+new = "ls | grep -cE '^(sdk|clients)$'"
+find = '(\d+)'
+lane = "people"
