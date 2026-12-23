@@ -292,7 +292,7 @@ impl Session {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
       known.insert(key, (value, file.zip(line)));
     }
-    let config = Config::read(&shipped, &places, None, &known);
+    let config = Config::read(&shipped, &places, None, &known).kept(&shipped, &places);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
       commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0, writes: BTreeMap::new(),
@@ -418,7 +418,7 @@ impl Session {
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     if self.config.stale() {
-      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known);
+      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known).kept(&self.shipped, &self.places);
       self.read += 1;
       self.turn()?;
     }

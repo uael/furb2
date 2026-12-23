@@ -62,7 +62,7 @@ def one(model, name):
     *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[:1200]}", f"  {place}"])
 
 if __name__ == "__main__":
-  model, names = (sys.argv[1:] or ["haiku"])[0], sys.argv[2:] or [*TASKS]
+  model, names = (sys.argv[1:] or ["sonnet"])[0], sys.argv[2:] or [*TASKS]
   with concurrent.futures.ThreadPoolExecutor() as pool: done = [*pool.map(lambda name: one(model, name), names)]
   print("\n".join(text for _, text in done))
   sys.exit(not all(right for right, _ in done))

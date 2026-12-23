@@ -171,9 +171,10 @@ def halt(p):
   end(p)
 
 def tell(text, to="", about=""):
-  """Speak to all in the room, or to one of them, about an act or a place such as "src/log.rs:12". They read this and your answers, never what you print."""
+  """Speak to the room, or to one in it, about an act or a place such as "src/log.rs:12". Nobody reads what you print."""
   if p := mine.get(): p.idle = 0
   send("tell", to, about, text)
+  if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
 def forget(keep, text):
   """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
@@ -306,7 +307,7 @@ def turn():
   else:
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | acts).values() if heir(x.by) is p]
-    turns.extend([*news, ["turn", f"{p.id} is yours{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
+    turns.extend([*news, ["turn", f"{p.id} is yours{': tell() speaks there' * (p.id == 'room')}{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
@@ -449,7 +450,7 @@ async def _called(who, line, why=""):
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in turns + news if t[0] == f"from {own}"]
   if told: say(f"from {own}", cut(told, 2000))
-  tell(cut("\n".join([*seen, told]).strip()) or "done", who, own)
+  send("tell", who, own, cut("\n".join([*seen, told]).strip()) or "done")
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""

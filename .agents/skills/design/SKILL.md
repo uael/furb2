@@ -241,14 +241,20 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
 One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
-differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own. The schema for an editor is
-not built yet.
+differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 What the build added:
 
 - `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
   and `--project` names the file that the project shares. The word `default` takes a value out of the file.
 - `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
+- `furb config --schema` prints the JSON Schema of the folder where it runs, with each kit that stands there, on or off. In the part of
+  another project any name of a kit passes, since that folder can hold kits of its own.
+- The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
+  the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
+- The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
+  would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
@@ -417,7 +423,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
-- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. `check/replies.py` holds it.
+- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `tell()`. `check/replies.py` holds it.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
@@ -431,3 +437,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
+- **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.
