@@ -88,7 +88,7 @@ class Ask:
     return "rests" if self.id == "room" else "asks"
 
 def hearer(p):
-  """Who hears for an ask: itself, or the room once it has its answer. A command of a person is his to its end, and wakes nobody."""
+  """Who hears for an ask: itself, or the room once answered. A command of a person is his to its end, and wakes nobody."""
   return p and (p if p.who else asks.get(p.id) or asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
@@ -198,7 +198,7 @@ def start(f, *x):
     try:
       got = f(*x)
       if asyncio.iscoroutine(got): await got
-    except Exception as e: to_inbox(f.__name__, "".join(traceback.format_exception(e, limit=-3)))
+    except Exception as e: to_inbox(f.__name__, _fault(e))
   back = asking.set(None)
   loop().create_task(safe()).kit = f.__module__
   asking.reset(back)
@@ -211,10 +211,11 @@ def receive(kind, *words):
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
       to_inbox(id, f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
-      if to != "@people":
+      if to[:1] == "@": who += f" to {to}"
+      else:
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
+      to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -309,14 +310,14 @@ async def run(p, name, parts):
   try:
     while (part := await parts.get()) is not None:
       line, code = code.count("\n"), code + part
-      linecache.cache[name] = len(code), None, code.splitlines(True), name
+      _source(name, code)
       got = eval(compile("\n" * line + part, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
       if got: await got
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
     if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
     hearer(p).unread = True
-    to_inbox(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
+    to_inbox(f"from {name}", _fault(x))
   del running[name]
   if a := calls.get(name):
     a.said[1] = code
@@ -473,6 +474,15 @@ def _created(name, model, given=None):
 
 _offered = []
 
+def people():
+  """Who is here, and what each may do."""
+  def told(p): return "is here" if p["here"] else "never came" if p["gone"] is None else f"left {(loop().time() - p['gone']) / 60:.0f} minutes ago"
+  return talk("main", lambda all: "\n".join(f"{p['name']} {told(p)}, and may {p['may']}" + ", as the owner of this machine" * p["owner"] for p in all), look="", people=True)
+
+def allow(who, may):
+  """Change what somebody may do: read, speak, command, or nothing, which ends his invitation."""
+  return talk("main", command=f"/allow {who} {may}")
+
 def cost():
   """What you spent on each model, in tokens."""
   return call("cost")
@@ -520,6 +530,23 @@ def _again():
     if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
     a.cancel()
 
+_yours = set()
+
+def _source(name, code):
+  """The text of a program or of a kit, where inspect.getsource and a traceback look for it."""
+  _yours.add(name)
+  linecache.cache[name] = len(code), None, code.splitlines(True), name
+
+def _fault(x):
+  """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
+  told = [traceback.TracebackException.from_exception(x)]
+  for one in told:
+    own = [f for f in one.stack if f.filename in _yours][-3:]
+    if one.stack and one.stack[-1] not in own and (not own or one.exc_type_str != f"{__name__}.Refused"): own.append(one.stack[-1])
+    one.stack = traceback.StackSummary.from_list(own)
+    told += [y for y in (one.__cause__, one.__context__, *(one.exceptions or ())) if y]
+  return "".join(told[0].format())
+
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 
 def _maker():
@@ -544,7 +571,9 @@ def load(name, code, settings=None):
   new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
   _drop(name)
   kits[name] = new
+  _source(name, code)
   names.update({k: space[k] for k in new.__all__})
+  _offer()
   return {k: space[k] for k in new.__all__}
 
 def _drop(name):
@@ -580,6 +609,7 @@ def _off(name):
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  _offer()
 
 def _verbs(kit):
   """What a kit gives to call: each function that is no hook."""
@@ -588,7 +618,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""

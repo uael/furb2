@@ -4,7 +4,7 @@ One real daemon serves a folder of its own, with a script in place of the model.
 `furb`, the files and the socket. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
 judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
 
-  uv run --no-project -p 3.14 --with taplo python -B check/settings.py"""
+  uv run --no-project -p 3.14 --with taplo python -B check/settings.py [--each]    --each changes every key that there is, by both commands"""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["taplo"]
@@ -13,7 +13,7 @@ judges the schema: it must find it by the comment of the file that furb wrote, a
 # builds = true
 # reads = ["check/scripted"]
 # ///
-import json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time
+import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -39,7 +39,7 @@ class Open(Session):
     self.link = self.until("socket", 120, self.say)
     self.link.settimeout(0.05)
     self.rest = b""
-    self.send({"who": "ada", "entries": {}})
+    self.send({"entries": {}})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
@@ -134,6 +134,35 @@ def schema(s, law):
   law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
   for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
 
+def other(one):
+  """A value that fits this key and that it does not have, or nothing for what only a file can say."""
+  value, kind = one["value"], one["type"]
+  if kind == "yes or no": return not value
+  if kind in ("number", "seconds"): return (value or 0) + 1
+  if kind == "text": return f"{value or ''}x"
+  if kind.startswith("list of ") and kind.split()[-1] in ("text", "number"): return ["x"] if kind.endswith("text") else [1]
+  if " or " in kind: return next(word for word in kind.split(" or ") if word != value)
+
+def every(s, law):
+  """Each key that there is, changed by the command furb and by /config, calls within a second, and goes back."""
+  done, left = 0, []
+  for key, one in [*s.config.items()]:
+    want = other(one)
+    if want is None or key in ("model", "kits.scripted.on", "kits.greets.word"): left.append(key); continue  # a secret, a table, and what this check runs on or changes itself
+    was, said = one["value"], want if isinstance(want, str) else json.dumps(want)
+    for how, change in ("furb config", lambda words: s.furb("config", key, words)), ("/config", lambda words: s.command(f"/config {key} {words}")):
+      got = change(said)
+      try:
+        s.wait(f"{key} by {how}", WITHIN, lambda: s.value(key) == want)
+        got = change("default")
+        s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
+      except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
+    done += 1
+  try: s.wait("a change that nobody made", WITHIN, lambda: s.value("kits.greets.word") == "nobody")
+  except AssertionError: print("the control is seen: a change that nobody made does not show")
+  else: law(False, "the control is not seen: a change that nobody made shows")
+  law(done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
+
 def foreign(s, law):
   """A file that furb did not make stands where the schema goes: it stays as it is, furb names it, and the settings work."""
   home = s.folder / "foreign"
@@ -223,6 +252,7 @@ def check(s):
     want = "good day" if "command" in how else "hi there"
     s.wait(f"change by {how}", WITHIN, lambda: s.value("kits.greets.word") == want)
     law((got := s.command("/greet ada")) == f"{want} ada", f"a change by {how} reaches the kit", got)
+  if "--each" in sys.argv: every(s, law)
   law("hi there" in (got := s.command("/config kits.greets.word yo")) and "furb.toml:" in got, "/config names the old value and the line", got)
   law(s.value("kits.greets.word") == "yo" and s.command("/greet ada") == "yo ada", "a change by /config acts before its answer", s.value("kits.greets.word"))
   law((got := s.command("/run (await config('kits.greets.word', 'by an agent')).splitlines()[0]")).startswith("kits.greets.word was"), "config() of an agent", got)
@@ -272,7 +302,7 @@ def check(s):
   s.send({"key": "talk", "to": "", "say": "hello"})
   s.wait("reply", 20, lambda: replies() > before)
   history = next(x["entry"]["said"][4] for x in reversed(s.seen) if "entry" in x and x["entry"]["said"][0] == "reply")
-  law(any("@ada gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
+  law(any(f"@{getpass.getuser()} gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
   s.end()
 
   db = sqlite3.connect(s.place / "main/log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()

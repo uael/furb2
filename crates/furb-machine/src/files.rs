@@ -42,6 +42,8 @@ pub struct Places {
   pub home: PathBuf,
   /// The folder of the texts that furb is made of, for a path that begins with `furb:`.
   pub furb: PathBuf,
+  /// The folder that furb keeps for the person, with his kits, for a path that begins with `$FURB_HOME/`, whether that variable is set or not.
+  pub kept: PathBuf,
 }
 
 /// Which files an agent looks for.

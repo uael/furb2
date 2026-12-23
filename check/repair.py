@@ -132,7 +132,7 @@ def tell_people(session, said):
   """Say what only a person can act on. Its agent would take it for a task, and repair furb beside its own work."""
   link = socket.socket(socket.AF_UNIX)
   link.connect(str(session / "socket"))
-  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "repair"}, {"key": f"repair{time.time()}", "to": "", "for": "@people", "say": said})).encode())
+  link.sendall((json.dumps({"key": f"repair{time.time()}", "to": "", "for": "@people", "say": said}) + "\n").encode())
   link.recv(1 << 16); link.close()
 
 def stop(folder):

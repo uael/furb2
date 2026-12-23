@@ -19,7 +19,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+import collections, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -38,7 +38,18 @@ if n % 3 == 0:
 await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
-TASK = [{"who": "check"}, {"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
+TASK = [{"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
+
+def accounts(home, model):
+  """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
+  check ever takes the login that happens to stand on the machine."""
+  if not (mine := os.environ.get("FURB_ACCOUNTS")): sys.exit("this asks a real model: let FURB_ACCOUNTS name a furb.toml with the accounts that it may use")
+  text = pathlib.Path(mine).expanduser().read_text()
+  import tomllib  # Python 3.9 has none, and only a check with a real model needs it
+  its = tomllib.loads(text).get("kits", {}).get("claude", {}).get("accounts", [])
+  if not its or not all(one.get("token") for one in its): sys.exit(f"{mine} must name accounts of Claude, each with its token: with none, or with one that has no token, furb takes the login of the machine")
+  rest = re.sub(r"(?m)^model\s*=.*\n", "", text)
+  (home / "furb.toml").write_text(f"model = {json.dumps(model)}\n{rest}")
 
 class Session:
   def __init__(self, folder, seed):
@@ -101,7 +112,7 @@ class Session:
   def begin(self):
     self.start()
     self.until("socket", 120, self.say).close()
-    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = '@check task'"))
+    self.until("task in the log", 60, lambda: self.rows(f"select 1 from log where key = '@{getpass.getuser()} task'"))
     self.end()
     self.start()
     began = time.monotonic()

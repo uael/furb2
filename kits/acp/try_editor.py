@@ -277,7 +277,7 @@ def elsewhere(place):
   turn = one.says('Name a colour')
   got = one.asked('elicitation/create')
   with place.door() as door, door.makefile('rb') as lines:
-    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
+    door.sendall(b'{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['cause'] and entry['said'][0] == 'ask':
@@ -312,7 +312,7 @@ def closed(place):
   assert one.answer(turn)['result'] == {'stopReason': 'cancelled'}
   with place.door() as door, door.makefile('rb') as lines:
     door.settimeout(10)
-    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
+    door.sendall(b'{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['said'][0] == 'stop':
@@ -413,7 +413,7 @@ def asleep(place):
       try:
         with place.door() as door, door.makefile('rb') as lines:
           door.settimeout(LIMIT)
-          door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
+          door.sendall(b'{"entries": {}}\n')
           ended = any(entry and entry['said'][0] == 'answer' for entry in (json.loads(line).get('entry') for line in lines))
       except OSError:
         time.sleep(0.05)
