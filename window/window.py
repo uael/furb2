@@ -131,8 +131,8 @@ def load(name, code):
     made[:] = before
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
   finally: loading = "furb"
-  at = next((i for i, m in enumerate(before) if m[0] == name), len(before))
-  made[:] = before[:at] + made + [m for m in before[at:] if m[0] != name]
+  # furb first, then each kit by its name: the order in which a window that opens loads them, so what shows now shows after it too.
+  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: (m[0] != "furb", m[0]))
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)

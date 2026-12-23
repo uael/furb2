@@ -59,6 +59,7 @@ A person reads this code, not only an agent. He opens a crate at its `lib.rs`, a
 - The contract holds all that a caller must know, once: what a thing is for, its rules, what comes first, what an error means, with a link to each item that it names. What only its maker must know stands in the private module.
 - Write it for a person: first what it is for, then how it behaves, with one word for one thing, and a real example where the signature leaves a doubt.
 - What no other crate uses is not public.
+- A module becomes a crate with its file as it stands, so that git follows it and an open branch still merges: the contract holds the type as `pub struct Config(config::Config)`, and each of its methods calls the one of the same name in there. A type with public fields cannot be wrapped so: give its private methods names of their own, and never turn them into free functions, which moves each line and loses the file for git. `check/contracts.py --uses <file>` tells what a module must offer.
 - `check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items, and `check/all.py docs` each link and example. Whether a person understands the text, only a fresh reader shows: give one the `lib.rs` alone, and ask what a user would ask.
 
 ```rust
