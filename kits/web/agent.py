@@ -2,10 +2,10 @@
 import shlex
 
 def _ask(what, about, show):
-  return bash(f"python3 -B {shlex.quote(settings['folder'] + '/web.py')} {what} {shlex.quote(about)}", timeout=120, show=show)
+  return bash(f"python3 -B {shlex.quote(settings['folder'] + '/web.py')} {what} {shlex.quote(about)}{'' if settings['reader'] else ' --alone'}", timeout=120, show=show)
 
 def page(url, show=None):
-  """The page at an address as Markdown, or as it is when it is other text. Look at grep("^#") first, then at the part that you need."""
+  """The page at an address as Markdown, what it is about first and its menus last, or as it is when it is other text. Look at grep("^#") first, then at the part that you need. A PDF, and a public page that takes no program or needs a browser, come from the reader of web(): the first line says so, and of which day it is."""
   a = _ask("page", url, show)
   made = a.made
   a.made = lambda got: Text(url, made(got))

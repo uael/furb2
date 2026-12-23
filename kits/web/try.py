@@ -42,6 +42,9 @@ def f():
 | --- | --- |
 | a | 1 |
 '''
+MAIN = '<title>Doc</title><header>top</header><div>menu <div role="main"><div><h1>Body</h1></div><p>said</p></div> side</div><p>foot'
+LENT = {'results': [{'url': 'x', 'title': 'Lent', 'acquired_at': '2026-01-02T00:00:00Z', 'full_content': 'words of another'}]}
+WALL, LOANS = 'http://docs.example.com/', 'Read by 127.0.0.1 on 2026-01-02, since %s.\n\n# Lent\n\nwords of another'  # the stand-in is the proxy of each name
 RESULTS = {'results': [{'url': 'https://x.y', 'title': 'X', 'publish_date': '2026-01-02', 'excerpts': ['what it says ' * 200]}]}
 # Each case: the words, the exit, what stdout and stderr hold, and a fault as (old, new).
 CASES = {
@@ -56,7 +59,19 @@ CASES = {
   'image': (['page', '{at}/png'], 1, None, 'no text but image/png.*curl', ("if kind and not TEXTS", "if False and not TEXTS")),
   'large': (['page', '{at}/large'], 1, None, 'larger than', ("if len(body) > MOST:", "if False:")),
   'missing': (['page', '{at}/none'], 1, None, 'answers 404', ("answers %s %s'", "says no %.0s%.0s'")),
-  'empty': (['page', '{at}/empty'], 0, 'a program of the page writes it', None, ("holds no text of its own: a program", "holds: a thing")),
+  'empty': (['page', '{at}/empty'], 1, None, 'a program of the page writes it', ("if made.empty():", "if False:")),
+  'main': (['page', '{at}/main'], 0, '# Doc\n\n# Body\n\nsaid\n\n# Around the page\n\ntop\n\nmenu\n\nside\n\nfoot\n', None, ("or has.get('role') == 'main'", "")),
+  'markdown': (['page', '{at}/both'], 0, '# From Markdown\n[a]({at}/b) [c](//d/e)', None, ("'text/markdown, text/html", "'text/html")),
+  'no markdown': (['page', '{at}/picky'], 0, 'Body', None, ("if no.code not in (404, 406):", "if True:")),
+  'wall': (['page', WALL + 'wall'], 0, LOANS % 'the site answers 403 to a program', None, ("not in (403,", "not in (0,")),
+  'drawn': (['page', WALL + 'empty?v=1'], 0, LOANS % 'the page holds no text of its own: a program of the page writes it in a browser', None, ("raise Unread('the page", "raise ValueError('the page")),
+  'pdf': (['page', WALL + 'pdf'], 0, LOANS % 'it is no text but application/pdf', None, ("Unread if kind ==", "ValueError if kind ==")),
+  'gone': (['page', WALL + 'none'], 1, None, 'answers 404', ("    if no.code not in (403, 429, 503):\n      raise\n", "")),
+  'alone': (['page', WALL + 'wall', '--alone'], 1, None, 'answers 403', ("if alone or", "if")),
+  'a key': (['page', WALL + 'wall?access_token=1'], 1, None, 'answers 403', ("and not any(OWN", "or any(OWN")),
+  'at home': (['page', '{at}/wall'], 1, None, 'answers 403', ("    return False\n", "    return True\n")),
+  'of a network': (['page', 'http://wiki.corp/wall'], 1, None, 'answers 403', ("|corp|", "|")),
+  'no loan': (['page', WALL + 'lost/wall'], 1, None, 'answers 403', ("  except (OSError, ValueError, KeyError, IndexError):\n    raise fault", "  except OSError:\n    raise fault")),
   'search': (['search', 'what'], 0, '## X\nhttps://x.y, 2026-01-02\n\nwhat it says', None, ("text[:EXCERPT]", "text[:0]")),
   'refused': (['search', 'nothing'], 1, None, 'too many', ("or result.get('isError')", "")),
 }
@@ -80,20 +95,30 @@ class Web(http.server.BaseHTTPRequestHandler):
     if self.path in ('/moved', '/kept'):
       return self.give(b'', 'text/plain', 302 if self.path == '/moved' else 308, Location='/deep/html')
     pages = {'html': (HTML.encode(), 'text/html; charset=utf-8'), 'text': (b'a  <b>\n', 'text/plain'), 'latin': ('caf\u00e9'.encode('latin-1'), 'text/plain; charset=latin-1'),
-      'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<div id=root></div><script>go()</script>', 'text/html')}
-    name = self.path.split('/')[-1]
+      'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<title>It</title><div id=root></div><script>go()</script>', 'text/html'),
+      'main': (MAIN.encode(), 'text/html'), 'pdf': (b'%PDF', 'application/pdf')}
+    name = self.path.split('?')[0].split('/')[-1]
+    wants = self.headers['Accept']
+    if name == 'both':
+      return self.give(b'# From Markdown\n[a](/b) [c](//d/e)', 'text/markdown') if wants.startswith('text/markdown') else self.give(b'<p>x', 'text/html')
+    if name == 'picky' and 'markdown' not in wants:
+      name = 'main'
+    if name == 'wall':
+      return self.give(b'no', 'text/html', 403)
     self.give(*pages[name]) if name in pages else self.give(b'no', 'text/plain', 404)
 
   def do_POST(self):
     asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-    bad = asked['params']['arguments']['objective'] == 'nothing'
-    said = {'result': {'isError': bad, 'content': [{'type': 'text', 'text': 'too many' if bad else json.dumps(RESULTS)}]}}
+    given = asked['params']['arguments']
+    bad = given.get('objective') == 'nothing'
+    found = RESULTS if asked['params']['name'] == 'web_search' else {'results': []} if 'lost' in given['urls'][0] else LENT
+    said = {'result': {'isError': bad, 'content': [{'type': 'text', 'text': 'too many' if bad else json.dumps(found)}]}}
     self.give(b'event: message\ndata: ' + json.dumps(said).encode() + b'\n\n', 'text/event-stream')
 
 
 def wrong(program, case, at):
   words, code, out, err, _ = CASES[case]
-  got = subprocess.run([sys.executable, '-B', program] + [word.format(at=at) for word in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, FURB_SEARCH=at), timeout=60)
+  got = subprocess.run([sys.executable, '-B', program] + [word.format(at=at) for word in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, FURB_SEARCH=at, http_proxy=at, no_proxy='127.0.0.1'), timeout=60)
   said, why = got.stdout.decode(), got.stderr.decode()
   good = got.returncode == code and (out is None or out.replace('{at}', at) in said) and (err is None or re.search(err, why)) and 'Traceback' not in why
   return not good and 'exit %s, %r, %r' % (got.returncode, said[:900], why[-300:])
