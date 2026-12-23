@@ -91,7 +91,7 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 
 ## 6. When it is red
 A test that fails sometimes is a defect. Look for the race in the product first, then in the test.
-1. **Is it yours?** `trial.py main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already.
+1. **Is it yours?** `trial.py main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already. To find the commit that broke it, play the tree of each commit with one build and then one tree with each build: the texts come from the tree, so when both changed at once a landing of Rust was blamed for a line of the window.
 2. In a tree that others write in, a case reads their open changes too, and a merge with conflict marks stops each session that starts. `trial.py HEAD -- <command>` plays it without them.
 3. **Make it small.** Take events out one at a time while the same law still breaks. Then read what is left.
 4. A walk that held again is no repair, since any change draws another walk for the same number. The proof is a scene with that order in it.
