@@ -481,6 +481,26 @@ def shown(w, name):
   if place := os.environ.get("FURB_SCREENS"):
     look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
     pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(w.screen.buffer[y][x]) for x in range(w.screen.columns)] for y in range(w.screen.lines)]))
+def side(w):
+  """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
+  w.resize(130, 34)
+  w.until("● script")
+  w.type("go\r"); w.until("review asks"); w.until("tests +\\d+s"); w.until("docs +now")
+  rows = {name: w.find(rf"{name} {{8,}}(\d+s|now)") for name in ("main", "review", "tests", "docs")}
+  assert [*rows] == sorted(rows, key=lambda name: rows[name][1]) and min(x for x, _ in rows.values()) > 95, rows
+  w.until("waits for +tests, review")
+  x, y = w.find("Three of them")
+  w.drag((x, y), (125, y)); w.rest(0.4)
+  assert w.copied() == "Three of them work.", repr(w.copied())
+  w.press(110, rows["tests"][1]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
+  assert "Three of them" not in w.text(), w.text()
+  w.type("\x1b"); w.until("Three of them")  # it goes back also while work runs, and stops nothing
+  w.type("@docs\r"); w.until("← docs"); w.until("Write it")
+  w.type("shorter\r"); w.until("heard shorter")
+  w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for"); w.rest(0.5)  # a frame can come in two reads
+  w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
@@ -741,6 +761,7 @@ def colors(w):
 PLANTS = {
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
+  "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("● script")\n',
@@ -751,6 +772,15 @@ PLANTS = {
 
 WORDS = {
   "rewinds": 'await bash("echo two > a")\nsay("wrote it")',
+  "side": """if me.name == "main":
+  names = await asyncio.gather(*[start_agent(name) for name in ("tests", "docs", "review")])
+  say("Three of them work.")
+  got = await asyncio.gather(*[ask(str, said, name) for said, name in zip(("Prove it", "Write it", "Judge it"), names)])
+elif me.name == "tests": await bash("sleep 66")
+elif me.name == "review": answer(await ask(bool, "Is it good?", "@people"))
+else: answer("written")
+---
+say("heard shorter")""",
   "wishes": '''await wish("Make a.txt")
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
@@ -774,7 +804,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
