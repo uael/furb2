@@ -26,7 +26,7 @@ ask = "Your only reply for ask9 is `print('half'); await bash('sleep 600'); prin
 choices = ["At once: a print asks for your next reply", "After 600 s, together with 'all'", "Never: a print shows only when no await follows it", "At once, and the sleep is ended by it"]
 right = "B"
 at = "text/engine.py"
-line = 'if p.loud or p.owed and "(" in code and not p.live(calls): p.unread = True'
+line = 'if p.loud or p.owed and'
 text = "End your reply only where you must see what you print"
 
 [[question]]
