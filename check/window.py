@@ -4,11 +4,13 @@
   uv run --no-project --with pyte python -B check/window.py draft      some of them, by name
 
 Each scenario starts the real `furb` in a folder of its own, with a script in place of a model, and reads the screen that its bytes draw."""
-import fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+import concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 import pyte
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
+LAST = 90  # seconds that a wait may take before it is a fault
+FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
 ask = json.load(open("ask.json"))
@@ -47,25 +49,33 @@ class Window:
     keys = text.encode()
     for at in range(0, len(keys), 512): os.write(self.fd, keys[at:at + 512]); self.read(0 if at + 512 >= len(keys) else 0.01)
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
-  def until(self, sought, wait=10):
-    """The seconds until the screen holds a pattern."""
-    began = time.monotonic()
+  def until(self, sought, wait=None):
+    """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
+    began, wait = time.monotonic(), wait or LAST
     while not re.search(sought, self.text()):
       left = began + wait - time.monotonic()
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}")
-      self.read(min(left, 0.05))
+      if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise AssertionError(f"the window ended before {sought!r} came:\n{self.text()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
     while (left := end - time.monotonic()) > 0: self.read(left)
     return self.text()
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
-  def daemon(self, must=True):
-    """Kill the daemon as a crash does."""
-    done = subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
-    assert not must or not done.returncode, "no daemon ran"
+  def daemon(self):
+    """Kill the daemon as a crash does, once one stands: the screen can still show the link to the one before."""
+    end = time.monotonic() + LAST
+    while subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"]).returncode:
+      assert time.monotonic() < end, f"no daemon came in {LAST} s:\n{self.text()}"
+      self.read(0.05)
   def kill(self):
     os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
+  def over(self):
+    """End the window and its daemon, and take away their folder."""
+    try: self.kill()
+    except OSError: pass
+    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
+    shutil.rmtree(self.base, ignore_errors=True)
   def said(self):
     """What people said, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
@@ -76,7 +86,7 @@ def draft(w):
   w.until("● script")
   for at, part in enumerate(["half ", "a ", "mess", "age"]):
     w.type(part)
-    if at % 2: w.daemon(must=at < 2)  # the second kill can meet a daemon that does not stand yet
+    if at % 2: w.daemon()
   w.type("\x1b[D\x1b[DX")
   w.until("half a messaXge")
   w.until("● script")
@@ -142,11 +152,11 @@ def keys(w):
   took = []
   for n in range(60):
     w.type("x")
-    took.append(w.until("x" * (n % 40 + 1) if n < 40 else "x", 2))
+    took.append(w.until("x" * (n % 40 + 1) if n < 40 else "x"))
     if n >= 40: took.pop()
   took.sort()
   print(f"    a key: {took[len(took) // 2] * 1000:.1f} ms at the median, {took[-1] * 1000:.1f} ms at most")
-  assert took[len(took) // 2] < 0.05, took
+  assert not FREE or took[len(took) // 2] < 0.05, took
 
 def fill(w, many):
   """Another client says so many things to the people."""
@@ -171,7 +181,7 @@ def scrolls(w):
   assert low and 35 <= low[-1] - top[-1] <= 45, (top, low)
   w.type("\x1b[1;5F"); w.until("thing 899 of many")
   w.type("\x1b[<64;20;10M" * 3000)
-  w.until("thing 0 of many", 10)
+  w.until("thing 0 of many")
 
 def part(w):
   """A part of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
@@ -182,18 +192,18 @@ def part(w):
   kit.mkdir(parents=True)
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
-  took = w.until("MY OWN ROW", 3)
+  took = w.until("MY OWN ROW")
   print(f"    a new part shows after {took * 1000:.0f} ms")
-  assert took < 0.5, took
+  assert not FREE or took < 0.5, took
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
-  w.until("top of mine failed: ZeroDivisionError", 3)
+  w.until("top of mine failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
   (kit / "window.py").write_text('@part("foot")\ndef mine(:\n')
-  w.until("does not run, so the one before stays", 3)
+  w.until("does not run, so the one before stays")
   (kit / "window.py").write_text('@part("foot")\ndef mine():\n  while True: pass\n')
-  w.until("computed too long", 20)
+  w.until("computed too long")
   w.type("Z")
-  w.until("a draZft", 5)
+  w.until("a draZft")
   shutil.rmtree(kit)
 
 def sizes(w):
@@ -228,7 +238,7 @@ def asks(w):
   w.type("\r")
   w.until("got False and blue")
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
-  w.until("stopped .*sleep 77", 5)
+  w.until("stopped .*sleep 77")
   w.rest(0.5)
   assert "running" not in w.text().splitlines()[-1], w.text()
 
@@ -299,8 +309,8 @@ def pi(w):
   (kit / "window.py").write_text(PI)
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   w.until("● script")
-  for sought in "HEADER", "FOOTER 0", "ABOVE", "BELOW", "HELLO": w.until(sought, 3)
-  w.type("\x07"); w.until("FOOTER 1", 2)
+  for sought in "HEADER", "FOOTER 0", "ABOVE", "BELOW", "HELLO": w.until(sought)
+  w.type("\x07"); w.until("FOOTER 1")
   w.type("#sl"); w.until("#13-slow +another"); w.type("\t"); w.until("│ #13-slow ")
   w.type("\x15/doors all\r")
   w.until("Which color"); w.type("gr\r")
@@ -312,7 +322,7 @@ def pi(w):
   w.type("\x15/overlay\r"); w.until("OVERLAY"); w.type("zz"); w.type("\x1b"); w.until("HELLO")
   assert "zz" not in w.text()
   w.type("go\r")
-  w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi", 10)
+  w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi")
 
 def people(w):
   """Two people in one session: each sees who said what, what one says to the other wakes no model, and each keeps a draft of his own."""
@@ -351,32 +361,36 @@ WORDS = {
 }
 SCENARIOS = {f.__name__: f for f in (draft, once, speaks, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
 
+def stage(name):
+  """A home and a room of their own, with the script of a scenario in place of a model."""
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
+  (base / "room").mkdir()
+  kit = base / "home/kits/script"
+  kit.mkdir(parents=True)
+  if images := os.environ.get("IMAGES"): (base / "home/images").symlink_to(images)
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
+  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
+  (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
+  return base
+
 def main():
   names = sys.argv[1:]
-  if len(names) != 1:  # each in a process of its own, all at once
-    each = [subprocess.Popen([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True) for name in names or SCENARIOS]
-    told = [one.communicate()[0] for one in each]
-    print("".join(told), end="")
+  if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
+    warm = Window(stage(""))  # the heaps that the first start of a home builds, once for all of them
+    warm.until("● script"); warm.kill()
+    def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "IMAGES": str(warm.base / "home/images")})
+    with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 2)) as pool: each = [*pool.map(one, names or SCENARIOS)]
+    warm.over()
+    print("".join(one.stdout for one in each), end="")
     print(f"{len(each)} scenarios, {sum(one.returncode != 0 for one in each)} faults")
     return any(one.returncode for one in each)
   bad = 0
   for name in names:
-    base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
-    (base / "room").mkdir()
-    kit = base / "home/kits/script"
-    kit.mkdir(parents=True)
-    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
-    (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
-    (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
-    (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
-    began, w = time.monotonic(), Window(base)
+    began, w = time.monotonic(), Window(stage(name))
     try: SCENARIOS[name](w); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True)
     except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:3000]}", flush=True)
-    finally:
-      try: w.kill()
-      except OSError: pass
-      subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"])
-      shutil.rmtree(base, ignore_errors=True)
+    finally: w.over()
   return bad > 0
 
 if __name__ == "__main__": sys.exit(main())
