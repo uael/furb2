@@ -34,4 +34,6 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 ## Prove it
 
+In a copy of the tree: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`.
+
 `cargo xtask check` picks the checks for what you changed. `cargo xtask check window:mouse,rewinds!` plays the scenarios that you name, and with `!` the fault planted for one. A new law of motion goes into `check/motion.py`, and what a person sees or presses into `check/window.py`.
