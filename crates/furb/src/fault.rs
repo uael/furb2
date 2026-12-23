@@ -15,6 +15,8 @@ pub(crate) enum Fault {
   Protocol(#[from] furb_protocol::Fault),
   #[error(transparent)]
   Session(#[from] furb_session::Fault),
+  #[error(transparent)]
+  Window(#[from] furb_window::Fault),
   #[error("{0}")]
   Refused(String),
   /// A command was given other words than it takes. Who called it knows its usage.

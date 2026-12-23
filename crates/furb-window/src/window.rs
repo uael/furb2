@@ -3,8 +3,8 @@
 mod draw;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}};
-use furb_config::Shipped;
+use crate::{Fault, Here, Result};
+use furb_config::{Config, Known, Shipped};
 use furb_machine::files;
 use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
@@ -48,7 +48,7 @@ enum Goes {
 }
 
 struct Window<'a> {
-  here: &'a Here,
+  here: &'a Here<'a>,
   runtime: Runtime,
   guest: Guest,
   heap: Heap,
@@ -93,18 +93,18 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
-fn texts(here: &Here) -> Result<Texts> {
+fn texts(here: &Here<'_>) -> Result<Texts> {
   let text = |name: &str| {
     let path = here.shipped.root.join(name);
     fs::read_to_string(&path).map_err(Fault::at(&path))
   };
   let base = json!([text("guest/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).collect();
+  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&Config::read(here.shipped, here.places, &Known::new()))?).collect();
   Ok(Texts { base, kits })
 }
 
 /// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
-fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
+fn fresh(here: &Here<'_>, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
   let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
   runtime.block_on(async {
     let image = match fs::read(&path) {
@@ -120,13 +120,13 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
 }
 
 /// Open the window of a folder, until the person closes it.
-pub(crate) fn open(here: &Here) -> Result<()> {
+pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let texts = texts(here)?;
   let term = Term::enter()?;
   let runtime = Runtime::new().map_err(Fault::at(&here.site.session))?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
-  let guest = here.guest()?;
+  let guest = Guest::new(here.guest, here.cache)?;
   let heap = fresh(here, &runtime, &guest, &texts)?;
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
@@ -154,7 +154,7 @@ fn again() -> Result<()> {
 }
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
-fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
+fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
   let Link::Down { child, next } = link else { return None };
   if *next > now {
     return None;
@@ -185,7 +185,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
 }
 
 /// What a daemon that ended wrote last.
-fn last(here: &Here) -> String {
+fn last(here: &Here<'_>) -> String {
   let said = fs::read_to_string(here.site.session.join("daemon.log")).unwrap_or_default();
   said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
 }
@@ -193,7 +193,7 @@ fn last(here: &Here) -> String {
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
-    let folder = self.here.site.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     self.state = Some((old.clone(), f64::INFINITY));

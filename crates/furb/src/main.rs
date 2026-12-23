@@ -1,7 +1,6 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
 mod fault;
 mod talk;
-mod window;
 
 use crate::fault::{Fault, Result};
 use compio::{net::UnixListener, runtime::Runtime};
@@ -63,13 +62,17 @@ impl Here {
     Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
-  fn guest(&self) -> Result<Guest> {
-    // A folder of furb that was copied holds its own guest.
-    let folder = env::var_os("FURB_GUEST").map_or_else(|| {
+  /// The folder of the guest. A folder of furb that was copied holds its own.
+  fn guest(&self) -> PathBuf {
+    env::var_os("FURB_GUEST").map_or_else(|| {
       let own = self.shipped.root.join("guest");
       if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
-    }, PathBuf::from);
-    Ok(Guest::new(&folder, &self.home.join(".cache/furb-v2"))?)
+    }, PathBuf::from)
+  }
+
+  /// The folder that keeps the compiled guest.
+  fn cache(&self) -> PathBuf {
+    self.home.join(".cache/furb-v2")
   }
 }
 
@@ -78,7 +81,7 @@ fn serve(here: &Here) -> Result<()> {
   let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
   let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
-    let guest = Rc::new(here.guest()?);
+    let guest = Rc::new(Guest::new(&here.guest(), &here.cache())?);
     let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), guest)?;
     let door = site.door();
     if door.exists() {
@@ -88,6 +91,12 @@ fn serve(here: &Here) -> Result<()> {
     session.live(listener, site.once.is_some()).await?;
     env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&site.session))
   })
+}
+
+/// Open the window on the session of this folder.
+fn window() -> Result<()> {
+  let here = here()?;
+  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), guest: &here.guest(), cache: &here.cache() })?)
 }
 
 /// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
@@ -226,7 +235,7 @@ fn act() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
   let (name, words) = match words.as_slice() {
-    [] => return window::open(&here()?),
+    [] => return window(),
     ["--help" | "-h" | "help", ..] => {
       let list: Vec<String> = COMMANDS.iter().map(|one| format!("  furb {:<8} {}", one.name, one.about)).collect();
       return print(&format!("  furb          Open the window on the session of this folder.\n{}\nfurb <command> --help tells what a command takes, with an example.", list.join("\n")));

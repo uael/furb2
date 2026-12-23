@@ -716,12 +716,10 @@ dependencies = [
  "furb-machine",
  "furb-protocol",
  "furb-session",
- "rustix",
+ "furb-window",
  "serde",
  "serde_json",
  "thiserror",
- "unicode-segmentation",
- "unicode-width",
 ]
 
 [[package]]
@@ -794,6 +792,22 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
+]
+
+[[package]]
+name = "furb-window"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-agent",
+ "furb-config",
+ "furb-machine",
+ "furb-protocol",
+ "rustix",
+ "serde_json",
+ "thiserror",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]
