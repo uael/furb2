@@ -1,0 +1,15 @@
+goal = "While a long command runs he asks how it stands: he is answered at once, and the command still runs."
+model = '''
+long = bash("echo begun; sleep 45; echo the long one ended")
+print((await long)[-40:])
+---
+say("It is at the long command, and that goes on.")
+'''
+steps = [
+  "keys=do the long one<enter>",
+  "until=sleep 45",
+  "wait=1",
+  "keys=how does it stand ?<enter>",
+  "until=that goes on",
+  "until=sleep 45",
+]

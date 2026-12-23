@@ -30,7 +30,7 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 
 ## Say where it stands
 
-- `/wishes` holds each demand in the words of the person. Only a run through what a person uses ends one. An exit 0 proves nothing until you have read the output, and a check that fails can be wrong itself: of 31 that failed in one sweep, 18 asked for names that were gone.
+- `python3 check/stories.py` shows what a person can do and what is left, in its order. Only a run through what a person uses makes a line hold. An exit 0 proves nothing until you have read the output, and a check that fails can be wrong itself: of 31 that failed in one sweep, 18 asked for names that were gone.
 - Answer a person first and with what is true now: what he asked, then what is in work, then what is left. Take a doubt of his for a fault, and look before you defend. What he wants now goes before all queued work.
 
 ## What was tried

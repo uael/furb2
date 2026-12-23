@@ -1,0 +1,11 @@
+goal = "He reads a long answer from its first line."
+model = '''
+say("\n\n".join(f"Part {n} tells of the meadow and of number {n * n}." for n in range(1, 80)))
+'''
+steps = [
+  "keys=tell me all<enter>",
+  "until=Part 79",
+  "keys=<pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup><pageup>",
+  "wait=1",
+  "until=Part 1 tells",
+]

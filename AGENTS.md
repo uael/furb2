@@ -10,6 +10,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | `window/` | each widget, in Python that Rust draws |
 | `crates/` | the daemon and what it stands on. The contract of a crate is its `lib.rs` |
 | `check/` | the proofs, each one file that says in its head what it needs. `cargo xtask check --list` names them |
+| `docs/` | what a person can do with furb, in the order in which it is wanted, and where furb goes |
 | `.agents/skills/` | how each part is decided and made |
 
 ## How to work here
@@ -20,6 +21,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | You want to | Do | It takes |
 |---|---|---|
 | use furb as it stands | `target/ready/furb`, the newest that landed, with the texts that landed with it. `FURB_ROOT=$PWD target/ready/furb` takes the texts of your tree, and `cargo xtask run` its Rust too | none, or a build |
+| know what is wanted next in your part, and what holds | `python3 check/stories.py --open <folder>` | 1 s |
 | see what an agent reads of a kit | `uv run -q --no-project -p 3.15 python -B check/kit.py NAME --play "<program>" "/<command>"` | 2 s, no build |
 | ask the real program a question | a function in a file, by `.agents/skills/testing/probe.py` | seconds, no build |
 | know what a session did, and what it waits for | `python3 check/log.py <its folder>` | 1 s |
@@ -30,6 +32,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | begin a kit | `cargo xtask new kit NAME` | none |
 
 - All work in one tree, and each part has an expert: `.furb/furb.toml` names them. The skill `team` says how they work, and `coordinate` what is so here: load it before you land, build beside others or open a worktree.
+- What a person says of the product becomes a line of `docs/stories.toml` or a rule in its place, in the same hour. No list keeps his words: `docs/AGENTS.md` says how.
 - Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
 - The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first.
 - What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.

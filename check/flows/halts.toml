@@ -1,0 +1,13 @@
+goal = "He stops the work while a question of it waits: the question goes with the work, and nothing of that program goes on."
+model = '''
+work = bash("echo begun; sleep 90")
+got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
+say(f"The button is {got}.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=Which color",
+  "keys=<esc><esc>",
+  "wait=1",
+  "gone=waits for an answer",
+]

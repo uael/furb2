@@ -46,6 +46,11 @@ owns = ["kits/voice", "kits/dictation"]
 skills = ["team", "kits", "window", "window-widget"]
 
 [[kits.team.experts]]
+name = "stories"
+owns = ["docs", "check/stories.py", "check/flows"]
+skills = ["team", "stories"]
+
+[[kits.team.experts]]
 name = "dx"
 owns = ["xtask", "check", ".github", "Cargo.toml", "bench"]
 skills = ["team", "dx", "testing", "measure", "design-work"]

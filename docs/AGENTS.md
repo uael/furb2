@@ -1,0 +1,53 @@
+# docs: what a person can do with furb, and where it goes
+
+The expert `stories` owns this folder. Load the skill `stories` before you change it. `stories.toml` is the one list of what is wanted, and `python3 check/stories.py` shows it with its state. Its head says the rest.
+
+| You | Do |
+|---|---|
+| hear a person say what he wants or what is wrong, whoever you are | begin when it is yours. Then `ask(None, "<what it means, in one or two sentences>", "stories")`, unless a line says it already |
+| look for work in your part | `python3 check/stories.py --open kits/claude`. The first line is the most wanted. Take those that need the same files together |
+| have shown a line | give it its run in `stories.toml`, and tell `stories`. A flow of the window is a file of `check/flows/` |
+| cannot make a line hold | say why and what can hold in its place, to `stories` |
+| are asked where it stands | `python3 check/stories.py`, never from memory |
+
+- The criteria in the root `AGENTS.md` judge the whole and only the owner moves them. A line names one as its run and does not say it again.
+- How a part is made or judged stands in its skill or its `AGENTS.md`. How to work stands in `team` and `coordinate`. None of that is a story.
+- Nothing here says who said it. What is true of one person or one machine stands in `AGENTS.local.md` beside this file, which git ignores.
+- People who use furb have its window, `furb --help` and, once the repository opens, one `README.md`. A page more is written when somebody was stuck and the product itself could not have told him.
+
+## Where furb goes
+
+**What it is.** A room in which people and models work on the same thing. Each reply of a model is a program that runs at once and whose names live on, so it does in one reply what others do in ten, and he can look into it while it runs.
+
+**Who it is for, in this order.** Somebody who builds software all day and lives in his terminal. Then his team in the same room. Then those who make something of their own from it.
+
+**What must be true of it one day.**
+1. He opens it in the morning and never looks for another harness.
+2. A session lives for months: it survives each crash, each limit and each new furb, and knows what it was taught.
+3. He says what he wants, goes away, and comes back to finished work that he can check in a minute.
+4. What he misses, furb makes for him while he watches.
+5. It is made in itself, by agents who find its faults before he does.
+6. It costs less than any other for the same work, with any model.
+
+**The bet.** A model that writes programs and keeps them needs fewer replies, and its rules are code that it can read. When real tasks show otherwise, `cheaper` and `self-aware` fall first, and then the design moves.
+
+**The road.** First one person leaves what he used before and lives here. Then it is a joy to use, and somebody new sees why within two minutes. Then more people and more places. Each step stands on the one before: a second person in a room that loses work is no gain.
+
+**What it will not be.** A chat with tools beside it. A window with a switch for each taste: it has one good way, and he can make another. A thing that needs a guide.
+
+## What people expect here
+
+Learned from corrections, each more than once. Ask these of each line and each story that you play.
+
+- **Nothing stands still in silence.** With no sign of life for some seconds he takes it for broken. It says what it waits for, since when, and what he can do, where he looks.
+- **What is new stands where he looks**, and what waits for him stands last. He does not scroll to see what happens.
+- **His words are safe.** A draft, a message and a session are never lost, sent twice or overwritten, whatever breaks.
+- **The same session goes on.** A new one with a summary is no answer to one that broke.
+- **He says it once.** To be asked again, or to see an old fault come back, costs more trust than the fault.
+- **Simple to look at, deep to use.** Crowded is a fault, and so is power that he cannot find. The detail comes with a press.
+- **A number is shown as what it means**: a bar with its color, folded too, then the parts that fill it, then each part itself. Bare totals are no answer.
+- **What is on the screen is about what he looks at.** With another agent chosen, the context, the cost and the model are those of that one.
+- **What he sees he can press**, and by a key and a command too. What a kit adds opens its settings there.
+- **It acts by itself when it can know**, and tells him after. It asks when only he can know, with choices and room for his own words.
+- **Finished beats many.** One way that is whole is worth more than three that nearly are, and "works, with small things to polish" is not done.
+- **Fast is part of right.** A key in the next frame, a change of the window in a second, a feature in minutes.
