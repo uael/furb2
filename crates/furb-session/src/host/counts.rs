@@ -6,8 +6,8 @@ use furb_machine::files::replace;
 use compio::runtime::Runtime;
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
-/// What a message of a person takes at most, of which 18 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
-const MESSAGE: u64 = 22;
+/// What a message of a person takes at most, of which 21 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
+const MESSAGE: u64 = 30;
 /// What a step with a call takes at most, of which 46 are of those crates.
 const CALL: u64 = 67;
 

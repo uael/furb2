@@ -22,7 +22,7 @@ pub type Result<T, E = Fault> = result::Result<T, E>;
 
 impl Fault {
   /// Says where an error came about, such as `fs::read(&path).map_err(Fault::at(&path))` or `map_err(Fault::at("the terminal"))`.
-  pub fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Self { base::at(place.as_ref()) }
+  pub fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Self { move |why| base::at(place.as_ref(), why) }
 }
 
 impl<E: Error + 'static> From<E> for Fault {
