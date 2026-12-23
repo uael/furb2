@@ -444,7 +444,8 @@ impl Memory {
 ///
 /// A row goes to a client as an *entry*, a JSON object. It begins with the fields [`Out::also`]. `row` and `at` are its number and its
 /// time. `cause` is the row of the event that caused a call, and 0 for an event. `undone` says why the step of an
-/// event was undone, or null. `said` is the event or the call itself. Entries come straight from the file, so a long text is
+/// event was undone, or null. `said` is the event or the call itself. A long look at files or at the settings comes with no text and without
+/// what it found, and `left` says how many bytes it has: [`Log::said`] gives all of it. Entries come straight from the file, so a long text is
 /// copied once.
 impl Log {
   /// Writes the rows after `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or `after`

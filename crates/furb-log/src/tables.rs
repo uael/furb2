@@ -2,7 +2,7 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested, spares};
 use furb_machine::files;
-use rusqlite::{Connection, ErrorCode, OpenFlags, params};
+use rusqlite::{Connection, ErrorCode, OpenFlags, OptionalExtension as _, params};
 use std::{fs, io::{self, ErrorKind, Read as _}, path::Path, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
@@ -41,11 +41,18 @@ create table if not exists system(one integer primary key check(one = 1), said t
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
-create view if not exists entry as
-  select row, cause, at, kind, key, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
-  select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,"said":%s}', row, cause, at, json_quote(undone), json_quote(line), coalesce(said, 'null')) as entry from entry;
+  select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,%s}', row, cause, at, json_quote(undone), json_quote(line),
+    iif((kind = 'files' or key glob 'done files*' or key glob 'done config*') and octet_length(said) > 1024,
+      format('"left":%d,"said":%s', octet_length(said), iif(kind = 'done', json_array(kind, substr(key, 6), null, null),
+        json_array(kind, said ->> '$[1]', json_array(said ->> '$[2][0]'), json('{}'), said ->> '$[4]', said ->> '$[5]'))),
+      '"said":' || coalesce(said, 'null'))) as entry from entry;
 "#;
+
+/// A row has its own words, those that stand once in `long`, or its own before those. An older furb reads and writes through the view that it
+/// finds, so a newer one changes how a row is kept with no new version.
+const ENTRY: &str = "create view entry as
+  select row, cause, at, kind, key, undone, line, iif(log.long is null, log.said, coalesce(log.said, '') || long.said) as said from log left join long on long.digest = log.long";
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   if !path.exists() && spares::stand(path) {
@@ -72,6 +79,10 @@ fn ready(path: &Path) -> Result<Log> {
   let to = db.transaction()?;
   if version == OWN {
     to.execute_batch(BESIDE)?;
+  }
+  let view: Option<String> = to.query_row("select sql from sqlite_master where name = 'entry'", [], |r| r.get(0)).optional()?;
+  if view.as_deref().is_none_or(|view| !view.eq_ignore_ascii_case(ENTRY)) {
+    to.execute_batch(&format!("drop view if exists entry; {ENTRY};"))?;
   }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;

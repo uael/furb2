@@ -12,7 +12,7 @@ use furb_machine::{Fault, Result, files::{Places, digest}, job};
 use furb_protocol::{Daemon, Site};
 use furb_session::{Build, Session};
 use serde_json::{Value, json};
-use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _, symlink}, net::SocketAddr}, path::{self, Path, PathBuf}, process::{self, ExitCode}, rc::Rc, time::Duration};
 
 /// So long at most a daemon waits for the lock of the one before it.
 const HELD: Duration = Duration::from_secs(10);
@@ -79,6 +79,16 @@ impl Here {
     }
     let site = Site { session: place.join("sessions").join(name), folder, once: once.map(str::to_owned) };
     Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml"), model: None }, home, site })
+  }
+
+  /// Its texts by one path that each build of this session has. The folder of a kit is a part of what an agent was given, so with a path
+  /// for each build a landing that changed nothing gave each agent all of its kits again.
+  fn settled(&self) -> Result<Shipped> {
+    let (link, new) = (self.site.session.join(".build"), self.site.session.join(".build.new"));
+    let root = fs::canonicalize(&self.shipped.root).map_err(Fault::at(&self.shipped.root))?;
+    fs::remove_file(&new).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) }).map_err(Fault::at(&new))?;
+    symlink(root, &new).and_then(|()| fs::rename(&new, &link)).map_err(Fault::at(&link))?;
+    Ok(Shipped { root: link, ..self.shipped.clone() })
   }
 
   /// The daemon for a word to this session. That of a run ends with who started it, so none is started there.
@@ -196,8 +206,10 @@ fn serve(here: &Here, comes: Comes) -> Result<()> {
   let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault("another daemon serves this session".to_owned())) };
   let _lock = lock?;
   let build = Build::begin(&site.session, &here.shipped.root, from)?;
+  let shipped = here.settled()?;
   let served = runtime.block_on(async {
-    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter()?)?.on(build);
+    let places = Places { furb: shipped.root.clone(), ..here.places() };
+    let session = Session::new(site.session.clone(), places, shipped, interpreter()?)?.on(build);
     let socket = site.socket();
     match fs::symlink_metadata(&socket) {
       Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,

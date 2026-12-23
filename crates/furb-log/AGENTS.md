@@ -12,6 +12,9 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 - One file holds one agent, so no table has a column for an agent. The log of another agent is `<session>/<agent>/log`.
 - `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `open` there that brings an older log up in the same transaction, or that says why none can. A furb refuses a log of a higher version.
+- How a row is kept can change with no new version: the view `entry` stands in the file, so an older furb reads and writes through the one that a newer furb left there. `ready` makes it anew when its text differs.
+- A long answer stands in `long` without the name of its call, which its row keeps (92). With the name in it each equal answer was another text: 245 looks at the same skills made 67 of the 77 MB of one log. One store of texts for all agents of a session (40) takes from a log that it is whole by itself, for a gain of one copy for each agent.
+- `shown` leaves out what a look at files or settings found, and says `left` (90): of 164 MB that a window got at its start 157 were such looks. Another table for them (50) stores a second truth.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
 
 ## From outside the daemon

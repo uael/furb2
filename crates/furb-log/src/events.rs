@@ -75,14 +75,20 @@ pub(crate) fn digested(db: &Connection, digest: &str, said: &str) -> Result<()> 
   Ok(())
 }
 
+/// How much of a text belongs to its row alone. The end of a call begins with the name of that call, and the same answer comes again under
+/// another name, so it stands once only without it.
+fn named(said: &str) -> usize {
+  if kind(said) == "done" { said.match_indices("\",").nth(1).map_or(0, |(at, end)| at + end.len()) } else { 0 }
+}
+
 fn put(to: &Transaction, line: &Line) -> Result<()> {
-  let long = (line.said.len() > LONG).then(|| digest(line.said.as_bytes()));
+  let (own, shared) = if line.said.len() > LONG { line.said.split_at(named(line.said)) } else { (line.said, "") };
+  let long = (!shared.is_empty()).then(|| digest(shared.as_bytes()));
   if let Some(digest) = &long {
-    digested(to, digest, line.said)?;
+    digested(to, digest, shared)?;
   }
-  let said = long.is_none().then_some(line.said);
   to.prepare_cached("insert into log(row, cause, at, kind, key, said, long, undone, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
-    .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone, line.asked_at])?;
+    .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, own, long, line.undone, line.asked_at])?;
   Ok(())
 }
 
