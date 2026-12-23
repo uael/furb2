@@ -783,13 +783,15 @@ socket, so what is said stands in the log like what is typed.
 | Who answers | An agent of its own on a fast model, `voice`, which hands work to `main` by an ask that it does not await | 88. The main agent (40): he waits while it works |
 | What runs the server | A `bash` of that agent, begun by a hook, again after each end. `kits.voice.on` is the one switch, and all of it goes with the kit | 90. A process of its own (60) outlives the kit |
 | How a word of his enters | As a message to the room of `voice`, with what he did not hear in `about` | 88. An ask for each piece (55) answers one thought twice |
-| When his turn ends | After 1.8 s of quiet, or 2.5 s in the middle of a phrase, as his own pauses showed | 85. A model that hears the end of a turn (50) needs a proof on his pauses |
+| When his turn ends | At once, after 0.8 s of quiet, when the model Smart Turn finds by his voice that he finished (over 0.97) and his words do not stop in the middle of a phrase. Else after 1.8 s, or 2.5 s when either says that he goes on. It runs on this machine, and until it is loaded the quiet and the words decide | 88. The quiet and the words alone (75) wait one second more each time. The model alone (45) cut 5 of 98 French pauses. `heard.jsonl` keeps what it found for each of his pauses, to set the bound on them |
 | What he heard | What played by the clock. The phone has the sound long before that | 86. What the phone acknowledged (30) loses what he cut |
 | Where words stand before the log has them | On the disk of the phone, then in one SQLite file of the session. A sound becomes a message in one transaction | 88. Files (60) |
 | When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
+| What that sound is | A recording of a hand that types, in runs with a rest between them | 90. A plain tone (0): he refused it |
+| How the voice plays | As a media stream through an `<audio>`, since WebKit takes only that out of what the microphone hears | 86. Straight from Web Audio (40): the phone can hear the voice and take it for him |
 | How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
 | How he finds the page | `/voice` writes its address and a code for the camera, as text, so any window and any terminal shows it | 90. A part of the window (55): more code for the same text |
-| What another agent asks him | The server gives it to `voice` once, as a message about `question`, while he is in a call. `voice` says it in his language, and gives his answer back to the server, which takes none before he spoke | 84. The text of the question read aloud as it stands (60): it can hold code, and another language. A hook of the agent that asks (55): it cannot know whether he is there |
+| What another agent asks him | The server gives it to `voice` once, as a message about `question`, while he is in a call, with what `choose()` says of each answer. `voice` says it in his language, and gives his answer back to the server, which takes none before he spoke | 84. The text of the question read aloud as it stands (60): it can hold code, and another language. A hook of the agent that asks (55): it cannot know whether he is there |
 
 ### 32. Going back
 

@@ -59,8 +59,14 @@ class Room:
     for (agent, name), (kind, _, to, *words) in [*self.open.items()]:
       if kind == "ask" and agent != self.agent and to in ("@people", self.who) and self.out and (agent, name) not in self.passed:
         self.passed.add((agent, name))
+        # What choose() says of each answer stands beside the question, for any client.
+        said = next((one for one in words[2:3] and words[2] if isinstance(one, dict)), {})
+        best, until = said.get("best", []), said.get("until")
+        looks = "".join(f"\n- {one}{' (recommended)' * (one in best)}{f': {does}' * bool(does)}" for one, (does, _) in said.get("looks", {}).items())
+        if until:
+          looks += f"\nWhen he says nothing, {' and '.join(best)} holds at {time.strftime('%H:%M', time.localtime(until))}."
         give = f'await bash("curl -s 127.0.0.1:{self.config["kits.voice.port"]}/answer/{agent}/{name} -d @-", VALUE)'
-        self.put(key=f"voice-{agent}-{name}", to=self.agent, about=f"question {agent}/{name}", say=f"{words[1]}\n[Ask him this now, in your words. "
+        self.put(key=f"voice-{agent}-{name}", to=self.agent, about=f"question {agent}/{name}", say=f"{words[1]}{looks}\n[Ask him this now, in your words{', with its answers and the one that is recommended' * bool(looks)}. "
           f"Once he decided, and never before, give it with {give}, where VALUE is the JSON of {words[0]}. It returns what came of it.]")
 
   async def answers(self, agent, name, text):
