@@ -671,7 +671,7 @@ def _call(name, rest):
   while rest:
     if not plain: raise Refused(f"/{name} takes no more words, and not {rest!r}")
     (p, t), *plain = plain
-    more = any(q.default is q.empty or q.default is None and k is str for q, k in plain) or plain and plain[0][1] in (str, int, float) and (t in (bool, int, float) or p.name in ("id", "name", "key", "label"))
+    more = any(q.default is q.empty or q.default is None and k is str for q, k in plain) or plain and plain[0][1] in (str, int, float) and (t in (bool, int, float) or p.name in ("id", "to", "name", "key", "label"))
     given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
   return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
 

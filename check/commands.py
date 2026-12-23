@@ -134,7 +134,7 @@ def faults(texts):
 PLANTS = [
   ("a word with = is lost", "    given[m[1]] = m[2]\n", "    pass\n"), ("a type is not taken", "  if kind is str: return said\n", "  return said\n"),
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
-  ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
+  ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
   ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
   ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
 ]
