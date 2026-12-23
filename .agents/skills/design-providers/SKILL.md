@@ -16,7 +16,7 @@ Where the effort of a model stands, such as `high` in `opus/high`:
 
 | Option | Weight | Why |
 |---|---|---|
-| **At the end of the name, with the efforts of each model in `kit.toml`, and the host splits both for the program** | 88 | One truth for `/model`, `/effort`, a task and a setting for some models. A wrong one is refused before the ask, with those that fit, and the window offers them. |
+| **At the end of the name, with the efforts of each model in `kit.toml`, and the host splits both for the program** | 88 | One truth for `/model`, `/effort`, a task and a setting for some models. A wrong one is refused before the ask, with those that fit, and the window offers them. It is wanted and not built: each program still splits the name itself. |
 | A state of its own beside the model | 64 | Each place that names a model, such as a copy, a task and a record, needs a second word. |
 | Each program parses the name, as before | 40 | Three programs held three rules, no window could offer an effort, and a wrong one failed only at the provider. |
 

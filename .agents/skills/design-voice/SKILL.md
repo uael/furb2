@@ -14,7 +14,7 @@ socket, so what is said stands in the log like what is typed.
 | Question | Answer | Weight |
 |---|---|---|
 | Who answers | An agent of its own on a fast model, `voice`, which hands work to `main` by an ask that it does not await | 88. The main agent (40): he waits while it works |
-| What runs the server | A `bash` of that agent, begun by a hook, again after each end. `kits.voice.on` is the one switch, and all of it goes with the kit | 90. A process of its own (60) outlives the kit |
+| What runs the server | A `bash` of that agent, begun by a hook, and again after each end but an exit 0. `kits.voice.on` is the one switch, and all of it goes with the kit | 90. A process of its own (60) outlives the kit |
 | How a word of his enters | As a message to the room of `voice`, with what he did not hear in `about` | 88. An ask for each piece (55) answers one thought twice |
 | When his turn ends | At once, after 0.8 s of quiet, when the model Smart Turn finds by his voice that he finished (over 0.97) and his words do not stop in the middle of a phrase. Else after 1.8 s, or 2.5 s when either says that he goes on. It runs on this machine, and until it is loaded the quiet and the words decide | 88. The quiet and the words alone (75) wait one second more each time. The model alone (45) cut 5 of 98 French pauses. `heard.jsonl` keeps what it found for each of his pauses, to set the bound on them |
 | What he heard | What played by the clock. The phone has the sound long before that | 86. What the phone acknowledged (30) loses what he cut |

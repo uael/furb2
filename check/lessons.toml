@@ -291,7 +291,7 @@ cause = "Two things that happen at once are read in an order that nothing guaran
 once = "An ear that acts before an older ear heard the same entry. A stop that arrives before the start. A close that crosses a new message."
 held = [
   { law = "Random orders of all events keep every law.", case = "check/orders.py" },
-  { law = "A stop that comes before its job has a folder holds.", case = "check/breaks.py stop", at = "crates/furb-session", line = 'Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call)?', instead = 'Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call)? || true' },
+  { law = "A stop that comes before its job has a folder holds.", case = "check/breaks.py stop", at = "crates/furb-session", line = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)?', instead = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? || true' },
   { law = "Writes of one file take turns, also under two names.", case = "check/breaks.py history" },
   { law = "A message to an ask that closes wakes the room.", case = "check/orders.py a message to an ask that closes wakes nobody" },
 ]

@@ -66,7 +66,7 @@ A kit can do something else while another kit runs, and that one can be turned o
 
 | Option | Weight | Why |
 |---|---|---|
-| **A kit asks at the moment of use, as `if "threads" in kits:`, and reaches the other as `kits["threads"].verb`** | 90 | Nothing is stored, so nothing is stale when the other goes, comes back or changes. |
+| **A kit asks at the moment of use, as `if "mcp" in kits:`, and reaches the other as `kits["mcp"].verb`** | 90 | Nothing is stored, so nothing is stale when the other goes, comes back or changes. |
 | A kit hears when another one comes or goes | 74 | Needed only for what stands for long, such as a widget of the window. It comes beside the first, as the event `kit`. |
 | `kit.toml` names what a kit needs, and both go together | 72 | Right for a kit that is nothing without the other. It comes beside the first, as `needs`. |
 | A kit takes a verb of the other when it loads | 12 | It goes on calling a kit that is off. |
@@ -128,5 +128,5 @@ Each was believed, and a run or a question showed it false.
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its calls still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **A text that still stands in what a model reads stands there with its changes.** The rules of a folder stood whole, their change waited to be read, and a copy of the agent lost it: the copy took the new rules for known. A compaction can take the base and leave the change. `kits/memory` now holds which part of the past gave each text, and trusts one only while that part stands.
-- **A kit can follow a call by `add_done_callback`.** Each callback on a call counts as a program that awaits it, so a stop left the question open and told its end to nobody. A kit wraps `made` and `cancel` instead.
+- **A kit can follow a call by `add_done_callback`.** Each callback on a call counts as a program that awaits it, so a stop left the question open and told its end to nobody. A kit that must not count as one wraps `made` and `cancel` instead, as `choose` does.
 - **The words of `consult()` were enough for a race of models.** Sonnet found no way there to name a model, made its agents by hand and left all three alive when the race was won. The text now gives `start_agent("judge", "haiku")` as who answers, and each run since ended its agents.

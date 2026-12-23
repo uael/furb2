@@ -49,7 +49,7 @@ calls! {
   "text" Change { text: String, kit: String }
   "try" Trial { text: String, kit: String, agent: String }
   "kit" Take { name: String }
-  "model" Model { name: String }
+  "model" Model { name: String, #[serde(default)] effort: Option<String> }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
   "cost" Cost {}

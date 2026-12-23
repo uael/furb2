@@ -4,3 +4,4 @@ default = false
 [provider]
 models = ["scripted", "scripted-*"]
 program = "script.py"
+efforts = { "scripted" = ["low", "high"] }

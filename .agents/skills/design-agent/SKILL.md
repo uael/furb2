@@ -9,7 +9,7 @@ What stands in `text/` is what each model reads, so a decision here is a word in
 ## Who speaks next
 
 Each open ask is exactly one of these: it is due, its program runs, it waits on named calls, or it waits on a person. One function gives
-that state after each event. Its result is recorded, and each client shows that value and computes none.
+that state after each event. Each step sends to each client what each open ask waits for, and a client only puts it into words.
 
 ## How an agent runs
 
@@ -22,10 +22,10 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | Work in the background | A call starts when it is made. When no program awaits it, its end is told once, as soon as no program of its ask runs | 80. Told at once (58): a reply is paid for a result that the program was about to await |
 | Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
-| A stop | `stop(name)` ends one program or one call. A person can do the same, or stop a whole ask with all that runs for it | 88. Only a whole ask (50): a change of course then ends good work too |
+| A stop | `stop(name)` ends one program, one call, or a whole ask with all that runs for it. A person can do the same | 88. Only a whole ask (50): a change of course then ends good work too |
 | Several programs that await one call | Each has a wait of its own. The call belongs to the program that began it, then to one that still awaits it, and ends with the last of these | 93. One cancel that all share (20): a stop of one program ends the others and the call. Only a stop of the call ends it (45): the command of a stopped program runs on. The last that waits ends it (40): a timeout of one program ends what another left to run |
 | A stop of the room | It ends all that runs for the room, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
-| A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
+| An answer of an ask | It ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
 | A wait that nothing can end | The program is stopped and told why. One that waits so again after each stop is let go | 90. Wait for ever (0) |
 | A call that nobody awaits | It is told at once, since the function did not run | 88. Silence (0) |
@@ -35,7 +35,7 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | A text that was shown or written, printed again | One line in place of the text | 85. The text again (40): it stands twice in the past |
 | A program that changes a text that it made by hand | It replaces what was read or written of that file | 84. A refusal (50): the model reads the file again and writes the same |
 | A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
-| Replies that do nothing | After three, a person is asked, with what is open | 80 |
+| Replies that do nothing | After two that did nothing, or six that brought nothing new, who gave the task is asked: another agent, or the people | 80 |
 
 What the model must see of this, beside the code itself:
 
@@ -81,8 +81,8 @@ cutting it to what ran: 20), since the model may have read it already, and its p
 | All of it in a kit, which writes the list of turns | 52 | Each other kit could then change the past too, and nothing guards an open ask. |
 | All of it in the core | 45 | When to compact and what to keep are matters of taste, and each change would be one of the core. |
 
-The socket runs no program and changes no name, call or ask. Each kit hears that it happened, so memory knows which texts the model no longer
-holds. The kit decides when, asks the model what to keep, and has its own parts in the window.
+`forget()` runs no program and changes no call or ask. It unbinds only the names of ended calls whose results leave. Each kit hears that it happened, so memory knows which texts the model no longer
+holds. The kit decides when, and asks the model what to keep.
 
 ## Files in the hands of an agent
 
@@ -153,7 +153,7 @@ Each was believed, and a run or a question showed it false.
 - **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it ran, did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write, and each other reply that Python cannot read is told what a reply is.
 - **An agent that cannot go on asks who gave the whole task.** The question of an agent that cannot go on with a part names the ask of that part. When who gets it has no answer either, he asks who gave him the whole (90), or the people once the part is over, and a missing login goes to the people. He finds the part by who does it, since each agent counts by itself (85): its number (10) is that of the other. To ask back who asked (5) let two agents ask each other for ever, and each reply is paid.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
-- **Wait for all that an ask started before it can close.** A close then ends work that was given away. A close is now only an answer.
+- **Wait for all that an ask started before it can be answered.** An answer then ends work that was given away. It now ends no work.
 - **The agent that takes an ask away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each ask that its reader heard and no longer names in what it waits for.
 - **The door can judge an answer of a person.** It knew no type, so any value passed. The agent that asked now checks it by the same function as `answer()`, and a value that does not fit is a step that is undone.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.

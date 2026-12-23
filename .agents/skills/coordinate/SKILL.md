@@ -38,6 +38,24 @@ Answer with your commit on main and what is left.""", owner)
 - A change that cannot stand half done beside the others, such as a new type that each crate uses, gets a worktree of its own, which goes with its landing. Each one costs 4 to 10 GB of build, and each day apart costs a merge: with a tree for each agent, 28 files were in conflict at once and the disk was full twice in one hour.
 - Rename across folders with a program, in a commit that holds nothing else, once no other branch is open.
 
+## What breaks the one tree
+
+The rule of one tree stood in writing from the morning of 23 December 2026. That evening 21 trees stood beside the main folder: 15 of them were made after the rule, five in one minute, and 536 of the 1,024 commits of the work were merges. The briefs and the tools left no other way. So a cause has to go from a tool, since the rule alone did not hold.
+
+| What drives an agent out | Shown by | What holds it |
+|---|---|---|
+| His brief names a branch and a tree, or the program that begins him makes them | five trees in one minute, by one author of briefs | A brief names a folder and never a branch. What begins an owner makes no tree |
+| Commits at the same moment fail on `index.lock` | 8 owners with 15 commits each: 85 of 120 failed, and none with a lock around each | `lockf -k "$(git rev-parse --git-common-dir)/commit.lock" git commit -m "<title>" -- <paths>`, and `flock` on Linux |
+| An open merge stops everybody: "cannot do a partial commit during a merge" | a run | No merge in the shared tree. It takes `main` by `git merge --ff-only`, and what does not go so is settled in the tree of the landing |
+| A landing takes the whole branch, with what others left half done | a run: a commit "half" of one owner came into `main` with the landing of another | Commit only what holds. A landing of named paths is still to be written |
+| An open edit in the main folder stops a landing: "Your local changes would be overwritten by merge" | a run, also with the same text on both sides | Nobody leaves an edit open where a landing moves files |
+| A check reads the open edits of others | a run: a half-written `kits/web/agent.py` failed the quick check of who changed `kits/rex` | `trial.py HEAD -- <command>` of the skill `testing` plays what is committed |
+| A half-written `text/engine.py` stops each agent that begins | a run: `SyntaxError` for each new agent and session, while the open ones went on | The session runs from a copy of the program with its texts beside it |
+| A change cannot stand half done beside the others | not counted: a new type that each crate uses | A tree of its own is right here. Its owner names what ends it, and it goes with its landing |
+| Nobody counts the trees | an owner of the skills had five before anybody looked | `git worktree list` at each landing: a tree with no owner and no end goes |
+
+What is not proved: builds of several owners at once in one `target`, and a whole day of a session in one tree. The first session that does it counts the trees and the merges as above. When a second tree appears, look for the cause in the brief and in the tools before you repeat the rule.
+
 ## Land small, and at once
 
 - One demand or one fault for each landing, 300 lines or so. The small ones stood in main six minutes after their first commit. Branches of a thousand lines and more stayed open through a night, and a third of their commits only took main in.

@@ -288,6 +288,13 @@ impl Session {
     serde_json::from_str::<Works>(&self.works.now).ok().and_then(|works| works.model).unwrap_or_else(|| self.home.config.text("model").into())
   }
 
+  /// The model that it has once it heard all that waits for it: a person can name a model and an effort in one breath.
+  fn named(&self) -> Cow<'_, str> {
+    let model = |event: &Event| serde_json::from_str::<(IgnoredAny, IgnoredAny, Option<String>, IgnoredAny)>(&event.said).ok()?.2;
+    let mut ends = self.queue.iter().rev().filter(|(event, _)| event.key.as_deref().is_some_and(|key| key.starts_with("done model")));
+    ends.find_map(|(event, _)| model(event)).map_or_else(|| self.model(), Cow::Owned)
+  }
+
   /// Give the agent each text that it lacks for the model that it has.
   fn renew(&mut self) -> Result<()> {
     let home = Rc::clone(&self.home);
@@ -949,8 +956,7 @@ impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
     let Open { name: call, said, state, .. } = open;
-    let asked = Call::of(&said);
-    let stopped = state.as_deref() == Some(STOP);
+    let (asked, stopped) = (Call::of(&said), state.as_deref() == Some(STOP));
     self.open.insert(call.clone(), said);
     let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
     let want = match asked {
@@ -1002,6 +1008,7 @@ impl Session {
       Ok(Call::Change(one)) => Want::Change(call, one),
       Ok(Call::Trial(_)) if stopped => return self.settle(&call),
       Ok(Call::Trial(one)) => Want::Try(call, one),
+      Ok(Call::Model(call::Model { effort: Some(level), .. })) => return self.end(&call, home.config.effort(&self.named(), &level).map(Value::from)),
       Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
       Ok(Call::Cost(_)) => Want::Do(Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() }),
       Ok(Call::Reload(_)) => Want::Reload(call, state),
@@ -1200,11 +1207,11 @@ impl Session {
       rests = (home.all(&self.model()), self.log.sent(None)?);
       (&rests.0, &rests.1)
     };
-    let parts = sent.iter().map(|turn| {
+    let part = |turn: &RawValue| -> Result<(String, usize)> {
       let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
       Ok((name.into_owned(), turn.get().len()))
-    });
-    let (mut parts, mut cut) = (parts.collect::<Result<Vec<_>>>()?, false);
+    };
+    let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Result<Vec<_>>>()?, false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
       let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
       parts.retain(|(name, _)| stay.contains(name));
@@ -1253,7 +1260,8 @@ impl Session {
       self.log.keep_system(&system)?;
       system
     };
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
+    let (model, effort) = kit.split(&one.model);
+    let ask = json!({"model": model, "effort": effort, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())

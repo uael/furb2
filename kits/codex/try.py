@@ -73,7 +73,7 @@ class Server(http.server.BaseHTTPRequestHandler):
     self.wfile.write(said)
 
 
-def play(program, url, answers, model='codex/one/low', history=HISTORY, before=None, held=None, words=(), during=None, **settings):
+def play(program, url, answers, model='codex/one', history=HISTORY, before=None, held=None, words=(), during=None, **settings):
   """Run the program on answers in turn. Give its text, its waits, its done, its exit, its stderr, and what stands in its files after it."""
   with tempfile.TemporaryDirectory() as folder:
     env = dict({one: value for one, value in os.environ.items()}, HOME=folder, XDG_STATE_HOME=folder + '/state', FURB_OPENAI_URL=url)
@@ -87,7 +87,7 @@ def play(program, url, answers, model='codex/one/low', history=HISTORY, before=N
     for one, said, script[:] in asks:
       asked.clear()
       with open(os.path.join(folder, 'ask.json'), 'w') as file:
-        json.dump({'model': one, 'system': 'You are furb.', 'history': said, 'same': 2, 'agent': 'main', 'settings': dict({'quiet': 9, 'stall': 19}, login={'file': login}, **settings)}, file)
+        json.dump({'model': one, 'effort': 'low', 'system': 'You are furb.', 'history': said, 'same': 2, 'agent': 'main', 'settings': dict({'quiet': 9, 'stall': 19}, login={'file': login}, **settings)}, file)
       child = subprocess.Popen([sys.executable, program, *(login if word == 'FILE' else word for word in words)], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
       during and during(child, login)
       try:

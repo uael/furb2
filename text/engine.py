@@ -262,6 +262,10 @@ def model(name):
   """Take another model from your next reply on, such as "opus/high"."""
   return call("model", name, made=_take)
 
+def effort(level):
+  """Think more or less from your next reply on, such as "high". "default" leaves it to the model."""
+  return call("model", "", level, made=_take)
+
 def reload():
   """Take furb and its kits as their files are now. Work goes on."""
   return call("reload")
@@ -699,7 +703,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model effort reload cost people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""
