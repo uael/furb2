@@ -156,7 +156,7 @@ class Walk:
     self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
     self.twin = None
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
-    self.said, self.read, self.told, self.ever, self.sent, self.late = [], [], [], [], [], []
+    self.said, self.read, self.told, self.ever, self.past, self.late = [], [], [], [], [], []
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
@@ -218,7 +218,7 @@ class Walk:
         case _:
           self.open[name] = kind, by, words
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.sent[words[1]:] = words[2]; self.law(self.sent == [[*t] for t in furb.turns], "asked", name, "is asked with", [t[0] for t in self.sent], "and the mind has", [t[0] for t in furb.turns])
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(self.past == [[*t] for t in furb.turns], "asked", name, "is asked with", [t[0] for t in self.past], "and the mind has", [t[0] for t in furb.turns])
           if kind in ("reply", "craft"):
             self.law("setup" not in self.shapes or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the mind has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)

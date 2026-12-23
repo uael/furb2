@@ -89,7 +89,7 @@ def faults(texts):
   walk, bad, seen = begun(texts), [], Counter()
   for name, f in walk.furb._actions().items():
     if not (inspect.getdoc(f) or "").strip(): bad.append(f"{name} has no first line, so nobody could be offered it")
-    ends = []
+    ends, end = [], ""
     for line, words in cases(walk, name, f):
       try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
       except Broken as why: bad.append(f"{line}: {why}"[:700]); continue
