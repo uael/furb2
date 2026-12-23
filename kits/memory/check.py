@@ -55,3 +55,14 @@ def asked(walk):
   if len(getattr(walk, "looked", ())) == 1: judge(walk, *walk.looked)
 
 def finish(walk): judge(walk, walk.rule)
+
+def forgets(texts, Walk):
+  """A mind that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
+  w = Walk(texts, ["memory"])
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.say(""); settle()
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
+  judge(w, w.rule)
+
+SCENES = {"rules outlive a compaction": forgets}
