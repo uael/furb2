@@ -26,6 +26,14 @@ PLANTS = [
   ("the files of the folder that an agent owns count from another one", 'most, ".", before_reply', "most, me.cwd, before_reply"),
   ("a file that changes while the agent works is told at its next message", ' or kind == "reply" and', " or False and"),
   ("an agent that takes another folder does not hear of it", 'me.cwd != getattr(me, "stood", me.cwd) or ', ""),
+  ("a program that is run brings the files of its folder", '_RUNS.sub(r"\\1", ', '(lambda text: text)('),
+  ("a program that is run by its path brings the files of its folder", 'if not to and (begins or "/" not in word and word not in tops)', 'if "/" not in word and not to and (begins or word not in tops)'),
+  ("the past of an agent is a folder", ' or kind == "read" and re.match(r"\\w+:", words[0])', ""),
+  ("a copy for a try tells again what its agent holds", " and not _copied(path, text)", ""),
+  ("another project in the folder for tries is a copy", ' and text.partition("\\n")[0] == held.partition("\\n")[0]', ""),
+  ("a worktree is a copy for a try", "return bool(own) and any(own[1]", 'own = own or ["", path]; return any(own[1]'),
+  ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
+  ("a file for somebody else that was read binds on", " + [path for path in _seen if _left_out(path) and _holds(path)]", ""),
   ("what a file imports is not read", "for _ in range(4):", "for _ in range(0):"),
   ("a name in code is an import", """re.sub(r"(?s)```.*?```|`[^`\\n]*`", "", text)""", "text"),
 ]
@@ -176,7 +184,8 @@ HOMES = {"crates/furb-x/AGENTS.md": "how x works", "crates/furb-x/AGENTS.local.m
 
 def commands(texts, Walk):
   """A command that works in a folder brings its files, by a path, as a package and after a cd. One that names no such folder brings nothing."""
-  for command, want in {"cargo test -p furb-x": 2, "cd crates/furb-x && cargo test": 2, "sed -i s/a/b/ crates/furb-x/src/lib.rs": 2, "cd kits; cat y/agent.py": 1, "cat 'lone/a'": 1, "ls lone": 1, "lone status; lone x": 0, "git status; echo furb-x y; cat a/kits.txt": 0, "curl https://a.b/kits/y": 0}.items():
+  if any("agent:" in name for name in tree(texts, Walk, {"agent:kits/AGENTS.md": "no folder"}).do("await read('agent:kits/7')")): return "the past of an agent is taken for a folder"
+  for command, want in {"cargo test -p furb-x": 2, "cd crates/furb-x && cargo test": 2, "sed -i s/a/b/ crates/furb-x/src/lib.rs": 2, "cd kits; cat y/agent.py": 1, "cat 'lone/a'": 1, "ls lone": 1, "python3 -B crates/furb-x/a.py --seed 1": 0, "make; crates/furb-x/run.sh": 0, "nice uv run -q python -B kits/y/try.py crates/furb-x/src": 2, "sh -c 'cat kits/y/a'": 1, "python3 -B crates/furb-x/a.py; cat crates/furb-x/a.py": 2, "lone status; lone x": 0, "git status; echo furb-x y; cat a/kits.txt": 0, "curl https://a.b/kits/y": 0}.items():
     w = tree(texts, Walk, HOMES); got = {k: v for k, v in w.do(f"await bash({command!r})").items() if k in HOMES}
     if len(got) != want or any(HOMES[k] != v for k, v in got.items()): return f"after {command} the model reads {got}"
 
@@ -208,6 +217,26 @@ def lasts(texts, Walk):
   if "lone/AGENTS.local.md" not in w.do("await read('lone/a')"): return "a folder that was let go does not come again"
   w.do("forget([], 'in short')")
   if holds(): return f"it wrote nowhere since, and after one more compaction the model holds {holds()}"
+
+def tried(texts, Walk):
+  """An agent works in a copy of its folder that it made for a try: what it holds is not told again, and what is no copy is."""
+  tmp = f"/home/.furb/sessions/s1/{Walk(texts, []).furb.me.name}/tmp"
+  files = {"kits/y/AGENTS.md": "# y\nhow", f"{tmp}/copy/kits/y/AGENTS.md": "# y\nhow, and more", f"{tmp}/copy/kits/z/AGENTS.md": "# z\nhow", f"{tmp}/other/kits/y/AGENTS.md": "# another y\nhow", "/home/sessions/copy/kits/y/AGENTS.md": "# y\nin a worktree"}
+  w = tree(texts, Walk, files); w.do("await read('kits/y/a')")
+  got = [name for name in w.do(f"await write('{tmp}/copy/kits/y/a', 'x'); await read('{tmp}/copy/kits/z/a'); await read('{tmp}/other/kits/y/a'); await read('/home/sessions/copy/kits/y/a')") if name in files]
+  if sorted(got) != sorted([*files][2:]): return f"beside the folder that it knows the model reads {got}"
+
+def other(texts, Walk):
+  """The settings name a file that speaks to somebody else: no agent reads it from then on, nor what it alone names, and it holds no write."""
+  files = {"q/CLAUDE.local.md": "@AGENTS.md and @more.md\nthe list of another", "q/more.md": "of another", "q/AGENTS.md": "of q", "r/CLAUDE.local.md": "of another", "r/CLAUDE.md": "of r"}
+  w = tree(texts, Walk, files); w.do("await read('q/a')")
+  name, code, given = w.kits["memory"]; w.kits["memory"] = [name, code, {**given, "without": ["CLAUDE.local.md"]}]
+  w.step("kit", *w.kits[name]); w.settle()
+  if "It is gone" not in said(w, "q/CLAUDE.local.md")[-1]: return f"the setting came, and the model reads of the file at last {said(w, 'q/CLAUDE.local.md')[-1]}"
+  got = [name for name in w.do("await read('r/a')") if name in files and name[0] == "r"]
+  if got != ["r/CLAUDE.md"]: return f"in another folder the model reads {got}"
+  w.do("await write('q/a', 'x')"); w.do("forget([], 'in short')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
+  if held != ["q/AGENTS.md"]: return f"after a compaction the model holds {held}"
 
 def owner(texts, Walk):
   """An agent whose work is one folder has its files from its start and over each compaction, under one name wherever it stands."""
@@ -242,6 +271,6 @@ def whole(texts, Walk):
   w = tree(texts, Walk, {"long/AGENTS.md": "a rule that holds\n" * 5000}); got = w.do("await read('long/a')").get("long/AGENTS.md", "")
   if len(got) != 90_000: return f"of 90,000 characters the model reads {len(got)}"
 
-SCENES = {"a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+SCENES = {"a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

@@ -67,7 +67,7 @@ def placed(texts, Walk):
   w = Walk(texts, []); w.disk |= {"~/.agents/AGENTS.md": "of the person", "~/.agents/skills/own/SKILL.md": "---\nname: own\ndescription: d\n---\n", ".agents/skills/ours/SKILL.md": "---\nname: ours\ndescription: d\n---\n", "./AGENTS.md": "at the top", "lib/x/AGENTS.md": "of x"}
   def settle():
     while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], "" if found[1][0] == "config" else w.good(found[1][0], found[1][2]))
-  for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  for kit in "learn", "memory", "skills": w.kits[kit] = [kit, texts[kit], {"folder": "/kits", "skill": "", "minutes": 0, "without": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
   w.step("ask", "ask9", "int", "work", []); settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await learn()", 100]); settle()
   [words] = [a[2][2] for a in w.open.values() if a[0] == "ask"]
   names = words.partition("these stand: ")[2].partition(". What holds")[0].split("; ")

@@ -1,2 +1,7 @@
 about = "The AGENTS.md of the folders that you work in, or else their CLAUDE.md."
 default = true  # whether each agent runs it from its start
+
+[settings.without]
+type = "list of texts"
+default = []
+about = "Files that no agent reads since they speak to somebody else, each by its path or the end of it, such as \"CLAUDE.local.md\""

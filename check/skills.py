@@ -9,13 +9,16 @@
 - late: a description that does not say when to load it, as "Use when" or "Use before". An agent reads that line alone before it decides.
 - own: a path of one machine, or an address of a person. The repository is public.
 - long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md below the top of more than 2,000, since who opens one file there reads all of it.
-  A description of more than 60 tokens, since each agent reads all of them at its start."""
+  A description of more than 60 tokens, since each agent reads all of them at its start.
+- heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 15,000 of his 80,000 to the files of a person."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.skills]
 # when = "commit"
 # ///
-import pathlib, re, subprocess, sys
+import os, sys
+if sys.version_info < (3, 11): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
+import pathlib, re, subprocess, tomllib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOPS = "check|crates|kits|text|window|interpreter|bench|xtask|\\.agents|\\.github|\\.cargo"
@@ -50,6 +53,12 @@ def wrong(path, text, files, skills):
   if len(text) > (8000 if folder and path.endswith("AGENTS.md") else 24000): found.append(f"long: about {len(text) // 4} tokens")
   return found
 
+BASE, LIST, SIGNS, MOST = 13_500, 10_500, 3.1, 65_000  # tokens of the text of furb and characters of the list of skills, then characters in a token of these texts: kits/compact/AGENTS.md says how they were measured
+
+def begins(expert, sizes):
+  """About how many tokens an expert reads before his first step: furb, the AGENTS.md of the top, the list of skills and those of his craft."""
+  return round(BASE + (sizes["AGENTS.md"] + LIST + sum(sizes[name] for name in expert.get("skills", []) if name in sizes)) / SIGNS)
+
 def main():
   files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
   files = [file for file in files if file and (ROOT / file).exists()]
@@ -60,7 +69,12 @@ def main():
   texts = [file for file in files if file.rsplit("/", 1)[-1] in ("AGENTS.md", "SKILL.md")]
   for path in texts:
     for fault in wrong(path, (ROOT / path).read_text(), files, skills): bad += 1; print(f"FAULT {path}: {fault}")
-  print(f"{len(texts)} texts, {bad} faults")
+  sizes = {path.split("/")[-2] if path.endswith("/SKILL.md") else path: len((ROOT / path).read_text()) for path in texts}
+  starts = {one["name"]: begins(one, sizes) for one in tomllib.loads((ROOT / ".furb/furb.toml").read_text())["kits"]["team"]["experts"]}
+  if begins({"skills": [name for name in sizes if "." not in name]}, sizes) <= MOST: sys.exit("NOT SEEN: an expert who begins with each skill")
+  for name in [name for name, size in starts.items() if size > MOST]: bad += 1; print(f"FAULT .furb/furb.toml: heavy: {name} begins with {starts[name]:,} tokens, and {MOST:,} at most. Take a skill from him that his work seldom needs, or make one shorter")
+  most = max(starts, key=starts.get)
+  print(f"{len(texts)} texts, {len(starts)} experts, of whom {most} begins with the most, {starts[most]:,} tokens, {bad} faults")
   return bad
 
 if __name__ == "__main__": sys.exit(bool(main()))
