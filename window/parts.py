@@ -37,12 +37,6 @@ def theme():
     "plus": tint("good", 0.13), "minus": tint("bad", 0.13), "plusword": tint("good", 0.32), "minusword": tint("bad", 0.32), "live": tint("accent", 0.13),
     "float": "on:" + mix(me.paper, ink, 0.15 if dark else 0.11), "found": f"{me.paper} on:{hues['warn']}", "code": hues["string"], "link": hues["link"] + " under"}
 
-def edge():
-  """How far the page stands from each side: two columns, and more where the window is wider than a page."""
-  return max(2 if me.width >= 50 else 0, (me.width - 116) // 2)
-def paged(x, **o): return x and box(x, edge="none", left=edge(), inset=edge(), **o)
-def plate(x, fill="quiet", soft=True, **o): return (aired if soft else box)(x, **{"edge": "none", "pad": 2, "fill": fill, **o})
-
 @part("screen")
 def screen():
   return column(paged(show("top")), "", *[paged(show("settings")), middle("")] if now.form else [show("room")], paged(show("runs")) or "", *map(paged, (show("questions"), show("notices"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))

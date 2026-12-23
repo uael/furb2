@@ -53,6 +53,15 @@ def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of that paper above and below."""
   air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
   return column(air("▄"), box(x, fill=fill, **o), air("▀"))
+def edge():
+  """How far the page stands from each side: two columns, and more where the window is wider than a page."""
+  return max(2 if me.width >= 50 else 0, (me.width - 116) // 2)
+def paged(x, **o):
+  """A part between the two sides of the page. The room brings its own sides, and any other place of the screen has them."""
+  return x and box(x, edge="none", left=edge(), inset=edge(), **o)
+def plate(x, fill="quiet", soft=True, **o):
+  """A part on a paper of its own, as a message or a program stands on one."""
+  return (aired if soft else box)(x, **{"edge": "none", "pad": 2, "fill": fill, **o})
 WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
 def table(rows):
   """Rows of cells, each cell a list of pieces, with the first row as the head. What a column cannot hold goes on below."""
@@ -153,7 +162,6 @@ def menu(*names):
 
 def sorts(sort): return {name: found[-1][3] for (s, name), found in doors.items() if s == sort}
 
-ranks = {}  # the place of each kit: a later one stands over those before it
 def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
@@ -164,8 +172,8 @@ def load(name, code, at=None):
     made[:] = before
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
   finally: loading = "furb"
-  ranks[name] = ranks.get(name, len(ranks)) if at is None else at
-  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
+  # furb first, then each kit by its name: the order in which a window that opens loads them, so what shows now shows after it too.
+  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: (m[0] != "furb", m[0]))
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
