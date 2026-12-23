@@ -80,9 +80,9 @@ def goes(folder):
 
 @functools.cache
 def sweep(base):
-  """Take away what each run of a check left here: its folder begins with the pid of a process that is gone, as 4711 or 4711-moves. An hour is enough to read what broke."""
-  for old in base.glob("[0-9]*"):
-    try: os.kill(int(old.name.partition("-")[0]), 0)
+  """Take away what each run of a check left here: its folder begins with the pid of a process that is gone, as 4711, 4711-moves or, for a script of a judge, .p4711. An hour is enough to read what broke."""
+  for old in [*base.glob("[0-9]*"), *base.glob(".p[0-9]*")]:
+    try: os.kill(int(old.name.lstrip(".p").partition("-")[0]), 0)
     except ProcessLookupError:
       with contextlib.suppress(OSError):
         if time.time() - old.stat().st_mtime > 3600: shutil.rmtree(old, ignore_errors=True)
@@ -159,7 +159,7 @@ class Session:
   shares = False  # whether it begins from the first snapshot that another session made. The kills make their own, since one can come while it is written
   def __init__(self, folder, seed):
     fresh(FURB)
-    sweep(next(one for one in folder.parents if one.parent == TMP))
+    sweep(next(one for one in folder.parents if one.parent == TMP)); sweep(TMP)
     shutil.rmtree(folder, ignore_errors=True)
     self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
@@ -370,7 +370,7 @@ def swept():
   gone, base = subprocess.Popen(["true"]), TMP / f"furb-swept-{os.getpid()}"
   gone.wait()
   late = subprocess.Popen(["true"]); late.wait()
-  for pid, age in (gone.pid, 4000), (f"{gone.pid}-moves", 4000), (late.pid, 0), (os.getpid(), 4000):
+  for pid, age in (gone.pid, 4000), (f"{gone.pid}-moves", 4000), (f".p{gone.pid}", 4000), (late.pid, 0), (os.getpid(), 4000):
     (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
   sweep(base)
   left = {one.name for one in base.iterdir()}

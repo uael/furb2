@@ -63,8 +63,15 @@ told before all.
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1", "--plants"]
 # ///
-import ast, asyncio, builtins, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
+import ast, asyncio, builtins, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, shutil, subprocess, sys, tempfile, tomllib, types, typing
 from collections import Counter
+
+ROOM = pathlib.Path(tempfile.gettempdir()) / "furb-scenes"  # what the scenes write, a folder for each run. One that was killed takes nothing away, and 28 repositories of such runs stood in one folder: the next run does
+for old in ROOM.glob("[0-9]*"):
+  try: os.kill(int(old.name), 0)
+  except ProcessLookupError: shutil.rmtree(old, ignore_errors=True)
+  except OSError: pass  # of another person
+tempfile.tempdir = str(ROOM / str(os.getpid())); os.makedirs(tempfile.tempdir, exist_ok=True)
 
 root = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # the check of a kit makes a repository, and in a hook it would commit into this one
@@ -1349,4 +1356,5 @@ if __name__ == "__main__":
   words = [word for word in sys.argv[1:] if word[0] != "-"]
   code = any([only(one) for one in (words if any(" " in word for word in words) else [" ".join(words)])]) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])
   sys.stdout.flush()
+  shutil.rmtree(tempfile.tempdir, ignore_errors=True)
   os._exit(code)  # words that still wait must not run while Python ends

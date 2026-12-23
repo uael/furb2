@@ -115,4 +115,5 @@ if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
   code = main()
   sys.stdout.flush()
+  orders.shutil.rmtree(orders.tempfile.tempdir, ignore_errors=True)
   os._exit(code)  # programs that still wait must not run while Python ends
