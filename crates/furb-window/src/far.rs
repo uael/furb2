@@ -6,7 +6,7 @@ use std::{fs, io::{Read as _, Write as _}, os::{fd::OwnedFd, unix::net::UnixStre
 
 /// How often a window says that it still stands, in seconds.
 pub(crate) const PING: f64 = 10.0;
-/// What a login that is no interpreter runs. It has no PATH of a person, so the link that each daemon keeps stands in.
+/// What a login that is no guest runs. It has no PATH of a person, so the link that each daemon keeps stands in.
 const REMOTE: &str = r#"exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran on that machine yet: install it there and start it once" >&2; exit 127; }; exec "$f" socket'"#;
 
 /// The program that holds the link.

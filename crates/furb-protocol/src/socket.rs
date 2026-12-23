@@ -95,7 +95,7 @@ pub(crate) fn ago(seconds: f64) -> String {
 }
 
 impl Caller {
-  /// A login comes before all else, so nothing that an interpreter says can hold one.
+  /// A login comes before all else, so nothing that a guest says can hold one.
   pub(crate) fn read(&mut self, line: &str, may: May, owner: &str) -> Result<Asked, (String, String)> {
     let line: Line = serde_json::from_str(line).map_err(|why| (String::new(), why.to_string()))?;
     let key = line.look.as_ref().unwrap_or(&line.key).clone();

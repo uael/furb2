@@ -88,7 +88,7 @@ def picks(w):
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
-  bob = w.interpreter("bob")
+  bob = w.guest("bob")
   try:
     bob.until("Which store"); bob.type("\t"); bob.until("enter answers"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)

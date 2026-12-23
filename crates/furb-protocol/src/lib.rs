@@ -26,7 +26,7 @@
 //! # Who a client is
 //!
 //! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which
-//! the key of an interpreter runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
+//! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
 //! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}]}` at each change. A
 //! right is read, speak or command, each with those before it, and each line is held against the right of that moment. With `"window": true`
 //! beside `entries` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command `/allow bob read`
@@ -148,7 +148,7 @@ pub enum Stage {
 pub enum Asked {
   /// Nothing more than what the [`Caller`] holds now.
   Nothing,
-  /// To be taken for the interpreter of this name. Nobody has looked yet whether he may come.
+  /// To be taken for the guest of this name. Nobody has looked yet whether he may come.
   Login(String),
   /// The last `most` rows before the row `before`.
   Older {

@@ -47,8 +47,8 @@ One SQLite file for each session. Its log holds each event that an agent heard, 
 sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
-The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
-which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+The file carries the version of its tables (93). A start brings an older log up in one transaction. It refuses a log of a newer furb, and
+one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
@@ -65,6 +65,10 @@ After a cut the same agent goes on, in steps that each take more away: the progr
 event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only an
 agent that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
 bad event would then cost all that runs. To halt after two tries (10), since one bad wait then ends a session.
+
+An agent knows an entry once a step of it took the event that brings it (95). That step alone ends the delivery of a stop, and it alone gives the
+right to write over a file whose text the event brought. What a write may replace is fixed at the step that made the write. Refused: the
+moment when the daemon puts the event in the queue (10), since a kill or a long word then stands between the log and the agent.
 
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
@@ -91,7 +95,8 @@ A kill between the two brings the creation with the next start, so no copy ever 
 ### 5. Where the rules of a session live
 
 In the Python text that the model reads and that runs in its sandbox (82). An agent can read the rule that wakes it, and change it with no
-build. Rust checks what comes out at the socket: each step must give each open ask exactly one state, and a wait must name its calls.
+build. Rust checks what comes out at the socket: each step must give each open ask exactly one state, and a wait must name a call that is
+still open after that step, or a moment (92). A step that leaves an ask with neither is undone.
 Refused: all rules in Rust (68), since agents could then be no kit and each change would need a build. A judge process beside the
 agent (55), since it is one more truth.
 
@@ -114,7 +119,11 @@ that was killed before it wrote down what it began is no gap: it led a session o
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
-the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job.
+the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job. A stopped ask to another
+agent stays open until the step in which that agent hears so, and a start says the stop again.
+
+A command runs at most once. When its supervisor was killed between its claim and the start of the command, nothing can tell whether it began,
+so its end says that it may never have, and nobody starts it again.
 
 ### 8. The room
 
@@ -324,9 +333,10 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
 | A stop | `stop(name)` ends one program or one call. A person can do the same, or stop a whole ask with all that runs for it | 88. Only a whole ask (50): a change of course then ends good work too |
+| A stop of the room | It ends all that runs for the room, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
 | A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
-| A wait that nothing can end | The program is stopped and told why | 90. Wait for ever (0) |
+| A wait that nothing can end | The program is stopped and told why. One that waits so again after each stop is let go | 90. Wait for ever (0) |
 | A call that nobody awaits | It is told at once, since the function did not run | 88. Silence (0) |
 | A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
 | Replies that do nothing | After three, a person is asked, with what is open | 80 |
@@ -408,9 +418,13 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
 - `write(text)` shows what changed since the read. It carries the digest of the text that it was made from, and it is refused when the file
-  holds another one, whoever wrote it. A look at a part of a file gives no right to write it.
-- The writes of one file run one after the other, by whatever spelling of its path, and the check and the write are one turn. Writes of
-  different files run at once.
+  holds another one, whoever wrote it, or is gone: `write(path, str(text))` makes a file that is gone anew. A look at a part of a file gives
+  no right to write it.
+- Each write takes a lock on the folder of the file while the new text takes its place (92), so two sessions never lose a change of each other,
+  also those of two homes. Refused: a list in the session (20), which no other session sees. A file of locks in the home (65), since two homes
+  miss each other. The check before a write takes no lock, so a write that hangs keeps no other from the file.
+- An editor of a person takes no lock. So the new file and the old one change places in one step, and a text that nobody expected there goes
+  back. Of two writes of one text that nobody awaited, one holds and the other is told.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
@@ -499,21 +513,47 @@ the first right answer are those of each ask.
 | Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
-### 26. People
+### 26. The words
+
+A name is one that an engineer knows from elsewhere (92). Names of our own (35) read well to who made them: shown alone, `heir` was read as a successor, `craft` as
+skills or tools, `trial` as a dry run and `mine` as the agent of the code. Each name and two or three others went to gpt-6.1-terra and to Sonnet with no other text, twice,
+and the one that both read right stayed. A close call went to the more common word.
+
+| Now | Before | What decided |
+|---|---|---|
+| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (88). `agent()` (55) reads as either |
+| ask, `answer_type` | was `prompt, shape` | The owner chose ask. A type (60) hides whose it is |
+| answer, say | was `close, tell` | 92. They name what a person does |
+| call, `finish()` | was `act, done()` | 85. It is made, runs outside and ends |
+| history, inbox, unread | was `turns, news` | 90. Every model knows them |
+| `first_programs` | was `craft` | 90. `setup` (60) and `first_replies` (55) hide that programs run |
+| `hearer()`, asking, `to_inbox()` | was `heir(), mine, say()` | 80. Helpers that a model reads but never calls |
+| `cancel_deadlocked()`, `in_history()`, `shorten()` | was `free(), holds(), cut()` | 88. Each says its whole effect |
+| `test_on_past()`, `compact()` | was `trial(), shrink()` | 85. `replay()` (70) does not say that nothing changes |
+| entry, record, undone | was `fact, took, cut` | 85. As every log says it |
+| sandbox, snapshot, interpreter | was `heap, image, guest` | 90. The first two are what others call the same things |
+| supervisor, socket, instructions, widget | was `keeper, door, doctrine, part` | 90. One known word for each |
+| the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
+| kit | the same | The owner likes it |
+
+`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
+
+### 27. People
 
 | Decision | Weight | Why, and what lost |
 |---|---|---|
-| **The rights and the presence of people are rows of no agent in the log** | 91 | They call with no sandbox and no model, for each line of each client, and a restart reads them again. A file beside the log (45) is a second truth. A state of the main agent (20) waits for its step |
-| **ssh lets a person in, and his key runs `furb door <name>` alone** | 92 | The line in `authorized_keys` has `restrict,command=`, so the machine proves who he is and furb holds no secret. A login of furb (30) and a port of furb (25) are one more thing to keep safe |
-| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what an interpreter may do in one word. A right for each call (40) is a table that nobody reads |
-| **An agent takes rights and gives none** | 90 | It does what each speaker asks, so an interpreter would get more than he has by asking for it. Only a command that a person typed gives a right |
+| **The rights and the presence of people are rows of no agent in the log** | 91 | They act with no sandbox and no model, for each line of each client, and a restart reads them again. A file beside the log (45) is a second truth. A state of the main agent (20) waits for its step |
+| **ssh lets a person in, and his key runs `furb socket <name>` alone** | 92 | The line in `authorized_keys` has `restrict,command=`, so the machine proves who he is and furb holds no secret. A login of furb (30) and a port of furb (25) are one more thing to keep safe |
+| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what a guest may do in one word. A right for each call (40) is a table that nobody reads |
+| **An agent takes rights and gives none** | 90 | It does what each speaker asks, so a guest would get more than he has by asking for it. Only a command that a person typed gives a right |
 | **First programs and a type that calls something need the right to command** | 93 | Both run as they stand, with no model between. To refuse them to everybody (35) takes a power from the owner |
-| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his asks and the questions that wait for him. To let them run out (40) leaves an interpreter at work who is out |
+| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his asks and the questions that wait for him. To let them run out (40) leaves a guest at work who is out |
 | **Who closes his window counts as gone after 10 seconds** | 80 | A link that breaks and comes back says nothing to the room. With no such time (45) each break is two lines |
 | **The row of an ask names who asked, and the host writes him into the text that the agent hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each agent that an older build began |
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
 | **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
-| **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb door` asks the log each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
+| **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks the log each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
@@ -598,4 +638,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
+- **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
+- **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
+- **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.

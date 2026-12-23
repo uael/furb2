@@ -2,7 +2,7 @@
 //! wakes: a right counts from the moment at which its row stands, also while an agent computes or cannot go on.
 use crate::{Fault, Result};
 use furb_config::near;
-use furb_machine::files::Answer;
+use furb_machine::files::Outcome;
 use furb_protocol::{May, ago, person};
 use serde_json::{Value, json};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, fmt::Write as _, path::Path, process::Command};

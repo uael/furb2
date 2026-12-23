@@ -24,9 +24,13 @@ impl Session {
     Ok(())
   }
 
-  pub(super) fn look_back(&mut self, call: &Name, name: &str) -> Result<()> {
-    let past = self.past(name)?.map(|text| json!(text)).ok_or_else(|| format!("no agent is named {name}"));
-    self.end(call, past, None);
+  pub(super) fn look_back(&mut self, call: &Name, path: &str) -> Result<()> {
+    let row = path.rsplit_once('/').and_then(|(name, row)| Some((name, row.parse::<i64>().ok()?)));
+    let past = match row {
+      Some((name, row)) => self.log.said(name, row).ok().and_then(|said| Some(longest(&serde_json::from_str(&said).ok()?))),
+      None => self.past(path)?,
+    };
+    self.end(call, past.map(|text| json!(text)).ok_or_else(|| format!("nothing of an agent stands at {path}")), None);
     Ok(())
   }
 
@@ -123,4 +127,13 @@ fn plain(row: i64, said: &str) -> Result<String> {
     (kind, ..) => format!("#{kind}{row}\n{}", words.iter().skip(1).filter(|word| !word.is_null() && *word != "").map(text).collect::<Vec<_>>().join("\n")),
   };
   Ok(part + "\n\n")
+}
+
+/// The longest text in the words of a row: what a person said, or what a command wrote.
+fn longest(said: &Value) -> String {
+  match said {
+    Value::String(text) => text.clone(),
+    Value::Array(words) => words.iter().map(longest).max_by_key(String::len).unwrap_or_default(),
+    Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
+  }
 }

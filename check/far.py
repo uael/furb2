@@ -3,11 +3,11 @@ keeps its own files, its own account and its own keys. The window runs here, in 
 
   uv run --no-project --with pyte python -B check/far.py [DIR]    DIR is what dist.py built, target/linux when none is named
 
-It needs Docker, and the network once, to put sshd into the snapshot. No setting of ssh of this machine is read or changed."""
+It needs Docker, and the network once, to put sshd into the image. No setting of ssh of this machine is read or changed."""
 import json, os, pathlib, shutil, signal, subprocess, sys, tempfile, time
 from window import ROOT, SCRIPT, Window
 
-SNAPSHOT = "furb-check-far"
+IMAGE = "furb-check-far"
 # An account with no password, as a server has it. A kit of its own stands in place of a model.
 FILE = """FROM alpine:3.22
 RUN apk add --no-cache openssh bash python3 sqlite && ssh-keygen -A && adduser -D -s /bin/bash ada && sed -i 's/^ada:!/ada:*/' /etc/shadow
@@ -17,8 +17,8 @@ CMD ["/usr/sbin/sshd", "-D", "-e", "-o", "PasswordAuthentication=no"]
 class Machine:
   def __init__(self, base, dist):
     self.base = base
-    subprocess.run(["docker", "build", "-q", "-t", SNAPSHOT, "-"], input=FILE, text=True, check=True, stdout=subprocess.DEVNULL)
-    self.box = self.docker("run", "-d", "--rm", "-p", "127.0.0.1::22", "-v", f"{dist}:/opt/furb:ro", SNAPSHOT)
+    subprocess.run(["docker", "build", "-q", "-t", IMAGE, "-"], input=FILE, text=True, check=True, stdout=subprocess.DEVNULL)
+    self.box = self.docker("run", "-d", "--rm", "-p", "127.0.0.1::22", "-v", f"{dist}:/opt/furb:ro", IMAGE)
     port = self.docker("port", self.box, "22").splitlines()[0].rsplit(":", 1)[1]
     for name in "ada", "bob", "eve": subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", base / name], check=True)
     host = self.docker("exec", self.box, "cat", "/etc/ssh/ssh_host_ed25519_key.pub")
@@ -69,7 +69,7 @@ def judge(m):
   assert "comes in with" in m.furb("say", f"/invite bob {m.public('bob')}")
   assert m.ssh("ada", "box", "echo a shell") == (0, "a shell\n"), "the invitation broke the login of the owner"
 
-  print("  the key of an interpreter opens the door of that session and nothing else", flush=True)
+  print("  the key of a guest opens the door of that session and nothing else", flush=True)
   code, told = m.ssh("bob", "box", "echo a shell", say='{"open": "/etc"}\n')
   assert "nobody invited bob to /etc" in told and "a shell" not in told, told
   code, told = m.ssh("bob", "-tt", "box", say='{"open": "/etc"}\n')

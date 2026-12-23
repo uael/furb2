@@ -2,7 +2,7 @@
 use super::{Name, Session, now};
 use crate::{Fault, Result, call::{self, Call}, people::needs};
 use furb_log::{Event, kind, who};
-use furb_machine::files::Answer;
+use furb_machine::files::Outcome;
 use furb_protocol::{May, Stage};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::Path, time::{Duration, UNIX_EPOCH}};
@@ -93,7 +93,7 @@ impl Session {
     }
     if may < May::Speak {
       let sent: Vec<Name> = self.open.iter().filter(|(_, said)| matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == who)).map(|(call, _)| call.clone()).collect();
-      for call in asked {
+      for call in sent {
         self.end(&call, Err(format!("{who} may not answer any more: ask somebody else")), None);
       }
     }

@@ -25,7 +25,7 @@ pub(crate) fn people(db: &Connection) -> Result<(Vec<String>, f64)> {
 
 pub(crate) fn unfinished(db: &Connection, who: &str) -> Result<Vec<(String, String, String)>> {
   let ended = "select 1 from entry as done where done.agent = log.agent and done.row > log.row and done.kind = iif(log.kind = 'command', 'say', 'answer') and json_extract(done.said, iif(log.kind = 'command', '$[1]', '$[2]')) = log.kind || log.row";
-  let mut ask = db.prepare(&format!("select log.agent, log.kind || log.row, entry.said from log join entry on entry.n = log.n where log.kind in ('command', 'ask') and log.cause = 0 and log.cut is null and log.key glob ? || ' *' and not exists ({ended})"))?;
+  let mut ask = db.prepare(&format!("select log.agent, log.kind || log.row, entry.said from log join entry on entry.n = log.n where log.kind in ('command', 'ask') and log.cause = 0 and log.undone is null and log.key glob ? || ' *' and not exists ({ended})"))?;
   let got = ask.query_map([who], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
   Ok(got.collect::<rusqlite::Result<_>>()?)
 }
