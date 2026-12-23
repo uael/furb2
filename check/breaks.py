@@ -7,6 +7,7 @@
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
+import rename
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -189,7 +190,7 @@ def who(s):
   asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, text=True)
   s.until("question", 20, lambda: last()[0] > main)
   id = s.ask("b", "answer('of kid')", to="kid")
-  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id[6:]}"), "the two asks have other names, so this proves nothing")
+  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id.removeprefix('ask')}"), "the two asks have other names, so this proves nothing")
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
@@ -210,9 +211,11 @@ def build(s):
   """In a session that an older build began, the answer of a person reached nobody and no copy of an agent started."""
   root = s.folder / "older"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  for path in "interpreter/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/agent.py")):
-    if (old := subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True)).returncode: continue  # a kit that came later
-    (root / path).write_text(old.stdout.replace("for name, code in kits:", "for name, code, *_ in kits:"))  # the host of today gives the settings too
+  for path in subprocess.run(["git", "ls-tree", "-r", "--name-only", "8840644", "guest/kernel.py", "text/engine.py", "kits"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
+    if path.endswith(("kernel.py", "engine.py", "/mind.py")) and (root / rename.moved(path)).exists():
+      old = subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+      # It gets the words of today, since the host speaks no others, and takes the settings of a kit, which came later.
+      (root / rename.moved(path)).write_text(rename.changed(path, old)[0].replace("for name, code in kits:", "for name, code, *_ in kits:"))
   new = s.env; s.end(); shutil.rmtree(s.place)
   s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
   asks = s.ask("a", "x = 41\nanswer([await ask(int, 'Q', '@people'), x])")
@@ -666,6 +669,47 @@ def halts(s):
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
+
+@case
+def shared(s):
+  """Two programs awaited one command, and a stop of one ended the other and the command."""
+  for n, wait in enumerate(("await one", "await asyncio.gather(one)", "async with asyncio.timeout(0.3): await one")):
+    first = s.ask(f"a{n}", f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = program.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry: {wait if n < 2 else 'await one'}\nexcept BaseException as why: answer(type(why).__name__)" if n < 2 else
+      f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = program.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry:\n  {wait}\nexcept BaseException as why: answer(type(why).__name__)")
+    second = s.ask(f"b{n}", f"while 'first{n}' not in globals(): await asyncio.sleep(0.02)\nsecond{n} = program.get()\nanswer((await one).strip())")
+    name = s.answer(s.ask(f"c{n}", f"while 'second{n}' not in globals(): await asyncio.sleep(0.02)\nawait asyncio.sleep(0.1)\nanswer(first{n})"))
+    if n < 2: s.send({"key": f"stop{n}", "to": "main", "stop": name})
+    law(s.answer(first) == ("CancelledError" if n < 2 else "TimeoutError"), "the program that is stopped gives", s.said("answer"))
+    (s.work / f"go{n}").touch()
+    law(s.answer(second, most=10) == "packed", "the program beside it gave", s.said("answer"))
+  law(not s.said("stop"), "the command was stopped", s.said("stop"))
+
+@case
+def owner(s):
+  """The end of a command that a person had left to run woke the model, and he was not told of it."""
+  for n, (kill, ends) in enumerate(((False, "echo ok"), (True, "sleep 1; echo ok"))):
+    [got] = s.send({"key": f"x{n}", "to": "main", "command": f"/run bg = bash('{ends}')"})
+    name = f"command{got['row']}"
+    if kill:
+      s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls())); s.again()
+    told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("say") if said[3] == name]) == 2 and all_)
+    [bash] = [f"bash{row}" for row, said in s.rows("select row, said from entry where kind = 'bash'") if json.loads(said)[1] == name]
+    law([said[1:] for said in told] == [[name, "@check", name, "done"], [name, "@check", name, f"{bash}: ok"]], "he is told", told)
+  s.rest()
+  law(not s.said("reply"), "a model was asked", s.said("reply"))
+
+@case
+def forgets(s):
+  """After forget() a model was asked with the turns that it had before, so it did its last program again."""
+  (s.folder / "h/kits/scripted/words").write_text("answer('short') if in_history('past') else print('read')\n---\nforget(lambda history: history[:1], 'in short')\n---\nanswer('asked with what it forgot')")
+  [got] = s.send({"key": "a", "to": "main", "ask": "work", "answer_type": "str"})
+  law(s.answer(f"ask{got['row']}") == "short", "the model was", s.said("answer"))
+  s.again()
+  (s.folder / "h/kits/scripted/words").write_text("answer(len(history))")
+  asks = lambda: s.said("reply")[-1]
+  [got] = s.send({"key": "b", "to": "main", "ask": "more", "answer_type": "int"})
+  s.answer(f"ask{got['row']}")
+  law(asks()[3] > 0, "after a start the model was asked with nothing of what its provider has", asks()[:4])
 
 @case
 def long(s):

@@ -5,7 +5,7 @@ use crate::{
   Fault, Result, look, pool::Pool,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_agent::{Interpreter, Sandbox, Stopped};
+use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Supervisor, Spec}};
@@ -195,6 +195,10 @@ fn place(folder: &Path, (agent, name): &Name) -> PathBuf {
 fn flows(said: &str) -> bool {
   matches!(kind(said), "bash" | "reply")
 }
+
+/// A name in what an agent says, lent from its text unless JSON had to escape it.
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
 /// Keep what is said of an agent, with a new number when it is new.
 fn note<T: PartialEq>(all: &mut BTreeMap<String, News<T>>, (agent, now): (&str, T), news: &mut u64) {
@@ -469,13 +473,16 @@ impl Session {
 
   /// The end of a call, as its agent hears it.
   fn end(&mut self, call: &Name, got: Outcome<Value>, also: Option<Name>) {
-    self.bring(call, got, also, Vec::new());
+    self.bring(call, got.map(|value| Got { value, seen: Vec::new() }), also);
   }
 
   /// The end of a call with the files whose text it brings, which its agent knows once it has heard it.
-  fn bring(&mut self, call: &Name, got: Outcome<Value>, also: Option<Name>, saw: Vec<(String, String)>) {
+  fn bring(&mut self, call: &Name, got: Outcome<Got>, also: Option<Name>) {
     let (agent, name) = call;
-    let (value, why) = got.map_or_else(|why| (Value::Null, Some(why)), |value| (value, None));
+    let (value, why, saw) = match got {
+      Ok(Got { value, seen }) => (value, None, seen),
+      Err(why) => (Value::Null, Some(why), Vec::new()),
+    };
     let (said, key) = (said(&("done", name, value, why)), Some(format!("done {name}")));
     if self.agents.get(agent).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key == key)) {
       return;
@@ -570,13 +577,7 @@ impl Session {
         self.unheard(&step.event)?;
         Ok(Vec::new())
       }
-      Done::Stepped { sandbox, step, said } => match said.and_then(|()| self.lives(&step, &sandbox)) {
-        Ok(()) => self.stepped(sandbox, &step),
-        Err(why) => {
-          drop(sandbox);
-          self.undo(step, why)
-        }
-      },
+      Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
       Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call.0, &call.1)? => Ok(vec![Task::Job { folder: self.job(&call), call, reply }]),
       Done::Laid { call, got, .. } => self.ended(call, got.map(|()| ended(Value::Null))),
       Done::Ended { call, got } => self.ended(call, got),
@@ -640,41 +641,42 @@ impl Session {
     if self.log.stopped(&call.0, &call.1)? {
       self.settle(&[call])?;
     } else if self.open.contains_key(&call) {
-      match got {
-        Ok(Got { value, seen }) => self.bring(&call, Ok(value), None, seen),
-        Err(why) => self.end(&call, Err(why), None),
-      }
+      self.bring(&call, got, None);
     }
     Ok(Vec::new())
   }
 
   /// Whether each open ask of an agent waits for something that can come: a call that is open after this step, or a moment. A step that
   /// leaves one with nothing would leave it silent for ever, so it is undone.
-  fn lives(&self, step: &Step, sandbox: &Sandbox) -> Result<(), Stopped> {
-    let said = sandbox.said()?;
-    let (agent, settles) = (&step.event.agent, &step.event.settles);
-    let waits: BTreeMap<String, Vec<String>> = serde_json::from_str(said.waits.get()).map_err(|why| Stopped::Raised(why.to_string()))?;
-    if waits.is_empty() {
-      return Ok(());
-    }
-    let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(|why| Stopped::Raised(why.to_string()))?;
-    let new: Vec<String> = calls.iter().zip(step.row + 1..).map(|(call, row)| format!("{}{row}", kind(call.get()))).collect();
-    let comes = |name: &String| {
-      let call = (agent.clone(), name.clone());
-      name == "clock" && said.clock.is_some() || new.contains(name) || self.open.contains_key(&call) && !settles.contains(&call)
+  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<(Said<'a>, Vec<&'a RawValue>), Stopped> {
+    let raised = |why: serde_json::Error| Stopped::Raised(why.to_string());
+    let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(raised)?;
+    let waits: BTreeMap<Word, Vec<Word>> = serde_json::from_str(said.waits.get()).map_err(raised)?;
+    let new = |name: &str| calls.iter().zip(step.row + 1..).any(|(call, row)| name.strip_prefix(kind(call.get())).is_some_and(|n| n.parse() == Ok(row)));
+    let open = |name: &str| {
+      let call = (step.event.agent.clone(), name.to_owned());
+      self.open.contains_key(&call) && !step.event.settles.contains(&call)
     };
-    match waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
-      Some((ask, names)) => Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}"))),
-      None => Ok(()),
+    let comes = |Word(name): &Word| name == "clock" && said.clock.is_some() || new(name) || open(name);
+    if let Some((Word(ask), names)) = waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
+      let names: Vec<&str> = names.iter().map(|Word(name)| &**name).collect();
+      return Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}")));
     }
+    Ok((said, calls))
   }
 
-  fn stepped(&mut self, sandbox: Box<Sandbox>, step: &Step) -> Result<Vec<Task>> {
-    let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
-    let (event, clock, says) = (&step.event, said.clock, serde_json::from_str::<Vec<&RawValue>>(said.calls.get())?);
-    let (calls, count) = (self.log.record(step, &says, said.waits.get())?, says.len());
-    if self.waits.get(&event.agent).is_none_or(|old| old.now != said.waits.get()) {
-      note(&mut self.waits, (&event.agent, said.waits.get().to_owned()), &mut self.news);
+  fn stepped(&mut self, sandbox: Box<Sandbox>, step: Step, done: Result<(), Stopped>) -> Result<Vec<Task>> {
+    let (said, says) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
+      Ok(said) => said,
+      Err(why) => {
+        drop(sandbox);
+        return self.undo(step, why);
+      }
+    };
+    let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
+    let (calls, count) = (self.log.record(&step, &says, waits)?, says.len());
+    if self.waits.get(&event.agent).is_none_or(|old| old.now != waits) {
+      note(&mut self.waits, (&event.agent, waits.to_owned()), &mut self.news);
     }
     if let Some(can) = says.iter().rev().find(|call| kind(call.get()) == "commands") {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
@@ -910,17 +912,21 @@ impl Session {
         }
       }
       Ok(Call::Cost(_)) => self.end(&call, Ok(json!(self.log.cost()?)), None),
-      Ok(Call::Reload(_)) => {
-        self.look()?;
-        let mut changed = BTreeSet::new();
-        for agent in self.agents.keys().cloned().collect::<Vec<String>>() {
-          changed.extend(self.renew(&agent)?);
-        }
-        let told = changed.into_iter().collect::<Vec<_>>().join(", ");
-        self.end(&call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })), None);
-      }
+      Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
+  }
+
+  /// Bring each agent what changed in its texts and its settings, and say what that was.
+  fn reload(&mut self, call: &Name) -> Result<()> {
+    self.look()?;
+    let mut changed = BTreeSet::new();
+    for agent in self.agents.keys().cloned().collect::<Vec<String>>() {
+      changed.extend(self.renew(&agent)?);
+    }
+    let told = changed.into_iter().collect::<Vec<_>>().join(", ");
+    self.end(call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })), None);
+    Ok(())
   }
 
   /// Words of an agent to another one, in the name of the client whose command said them, when it was one.
@@ -1055,10 +1061,10 @@ impl Session {
       Some(Ok(Call::Bash(_) | Call::Reply(_))) => {
         let folder = self.job(&which);
         self.log.state(&which.0, &which.1, STOP)?;
-        return job::stop(&folder).map_err(Fault::at(&folder));
+        job::stop(&folder).map_err(Fault::at(&folder))
       }
       // A creation goes to its end, since an agent that is not created yet cannot stand alone.
-      Some(Ok(Call::Agent(_))) => return Ok(()),
+      Some(Ok(Call::Agent(_))) => Ok(()),
       Some(Ok(Call::Ask(one))) => {
         self.log.state(&which.0, &which.1, STOP)?;
         self.recall(which, &one.to)

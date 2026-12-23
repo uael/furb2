@@ -6,8 +6,8 @@ use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream a
 
 /// What a message of a person takes at most, of which 19 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
 const MESSAGE: u64 = 29;
-/// What a step with a call takes at most, of which 35 are of those crates.
-const CALL: u64 = 57;
+/// What a step with a call takes at most, of which 39 are of those crates.
+const CALL: u64 = 63;
 
 struct Room<F> {
   session: Session,

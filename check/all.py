@@ -108,7 +108,7 @@ LANES = [
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("tries", tries)],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
-  [("apart", plain(sys.executable, "-B", "check/apart.py"))],
+  [("apart", plain(sys.executable, "-B", "check/apart.py")), ("names", plain(*UV, "-p", "3.14", "python", "-B", "check/names.py"))],
   [("contracts", plain(*UV, "--with", "tree-sitter", "--with", "tree-sitter-rust", "python", "-B", "check/contracts.py")), ("docs", docs)],
 ]
 
