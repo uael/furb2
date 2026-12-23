@@ -6,6 +6,7 @@ It refuses nothing: the commit stands, and the next one repairs it. What an earl
 # [tool.furb]  # no check: git calls it
 # ///
 import os, pathlib, re, subprocess, sys
+for name in [name for name in os.environ if name.startswith("GIT_")]: del os.environ[name]  # git names its folder to a hook, and a `git init` of a check would then write into this repository
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # git names this repository to its hook, and a check that makes one of its own would commit here

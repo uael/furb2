@@ -13,6 +13,7 @@ class Refused(Exception):
 
 class Text(str):
   """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
+  base = ""
   def __new__(cls, path, text="", before=None):
     self = super().__new__(cls, text)
     self.path, self.before = path, before
@@ -52,8 +53,8 @@ def grep(pattern, around=0):
   return lambda rows: {m for n, row in enumerate(rows, 1) if find(row) for m in range(n - around, n + around + 1)}
 
 def differs(old):
-  """Show the lines that an older Text does not have."""
-  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
+  """Show the first three lines of each change of an older Text."""
+  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, min(b, a + 3))]
 
 def defined(*names):
   """Show each named definition whole, in any language that indents, or each section of Markdown. With no name: the first line of each."""
@@ -119,14 +120,14 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
 
 def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
-  return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
+  return call("read", path, me.cwd, made=lambda got: _held(path, got), show=show)
 def write(path, text: str = None):
-  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
+  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
   if text is None: path, text = path.path, path
   old = text
   while getattr(old, "before", None) is not None: old = old.before
-  base = hashlib.sha256(old.encode()).hexdigest() if getattr(old, "path", "") == path else None
-  return call("write", path, text, me.cwd, base, made=lambda _: Text(path, text), show=None if old is text else differs(old))
+  base = getattr(old, "path", "") == path and old.base or _bases.get(path)
+  return call("write", path, text, me.cwd, base, made=lambda _: _held(path, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
   """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
@@ -355,7 +356,7 @@ def _write(a, at, text, last=False):
   """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
   if at != len(a.got): return
   a.got += text
-  found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
+  found, a.rest = pieces(a.rest + text, last, a.by, bool(a.parts))
   if found and not a.parts:
     history.append(said := [a.id, ""])
     a.said, a.parts = said, _begin(a.by, a.id)
@@ -370,6 +371,14 @@ def _begin(p, name):
   running[name] = task = loop().create_task(run(p, name, parts))
   task.id, task.by, task.since = name, p, loop().time()
   return parts
+
+_bases = {}
+
+def _held(path, text):
+  """The Text of a file as it stands now. A text that a program makes for this path, in any way, replaces this one alone."""
+  text = Text(path, text)
+  text.base = _bases[path] = hashlib.sha256(text.encode()).hexdigest()
+  return text
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
