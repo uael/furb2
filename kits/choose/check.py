@@ -1,4 +1,5 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
+import getpass
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
@@ -89,13 +90,14 @@ def grabs(w):
 
 def picks(w):
   """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
+  w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
   w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
-  bob = type(w)(w.base, who="bob")
+  bob = w.guest("bob")
   try:
     bob.until("Which store"); bob.type("\t"); bob.until("enter answers"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
@@ -108,13 +110,13 @@ def picks(w):
   w.type(f"\x1b[<0;12;{y}M\x1b[<0;12;{y}m"); w.until(r"\[✓\] door")
   w.type("and tests\r")
   w.until(r"got \['Postgres', \['log', 'door', 'window', 'and tests'\]\]")
-  w.until("ada: log, door, window, and tests")
+  w.until(f"{getpass.getuser()}: log, door, window, and tests")
   w.until("a draft"); w.type("!"); w.until("a draft!")
 
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("● script"); w.type("Go\r")
-  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes")
+  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes"); w.rest(0.3)
   assert "tab or a click" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
@@ -135,5 +137,8 @@ two = await ask(int, "How many?", to="@people")
 three = await ask(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
 say(f"got {one} {two} {three}")""", plain),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
-  "runs_out": ("""say(f"got {await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)}")""", runs_out),
+  "runs_out": ("""try: won
+except NameError:  # the news that nobody answered asks for one more reply, which runs this again
+  won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
+  say(f"got {won}")""", runs_out),
 }

@@ -16,6 +16,13 @@
 //! `n` numbers all rows of a session, in the order in which they came. `row` numbers those of one agent. A call is named by its kind and
 //! its row, such as `bash12`, so no two calls of an agent share a name.
 //!
+//! # Going back
+//!
+//! An agent can go back to the moment before any event that it heard. That is an event too, `["back", row, ...]`, and it takes the next row as
+//! each event does. From there on the agent is what it was before `row`, and then heard this. The rows between the two stay in the log
+//! and are no part of its past any more, until it goes back to a moment among them. So nothing that happened is lost, and to undo a going
+//! back is to go back once more.
+//!
 //! # What is kept for speed alone
 //!
 //! The file also holds the memory of each agent, in pages. Without them a start would play every event again from the first one. With them
@@ -32,6 +39,7 @@ mod events;
 mod entries;
 mod fault;
 mod agents;
+mod people;
 mod tables;
 
 /// The size of a page of the memory of an agent, in bytes.
@@ -58,7 +66,8 @@ pub type Result<T> = result::Result<T, Fault>;
 pub struct Event {
   /// The agent that must hear it.
   pub agent: String,
-  /// What it brings, such as `done bash12`. The log takes each key of an agent once.
+  /// What it brings, such as `done bash12`. That of a person begins with his name, as [`who`] reads it. The log takes each key of an agent
+  /// once.
   pub key: Option<String>,
   /// The event itself, a JSON array that begins with its kind.
   pub said: String,
@@ -79,6 +88,15 @@ pub struct Step {
   pub row: i64,
   /// The time in seconds since 1970. It is never before that of the event before it, also when the clock was set back.
   pub at: f64,
+}
+
+/// A call on its way into the log.
+#[derive(Clone, Copy, Debug)]
+pub struct Call<'a> {
+  /// The call itself, a JSON array that begins with its kind.
+  pub said: &'a str,
+  /// The program and its line that asked for it, such as `reply3:12`, when a program did.
+  pub line: Option<&'a str>,
 }
 
 /// A call that something outside must still do.
@@ -140,6 +158,7 @@ pub struct Saved {
 }
 
 /// The saved pages of an agent.
+#[derive(Default)]
 pub struct Pages {
   /// The place of each in the memory, counted in [`PAGE`].
   pub at: Vec<usize>,
@@ -150,6 +169,11 @@ pub struct Pages {
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
 pub fn kind(said: &str) -> &str {
   events::kind(said)
+}
+
+/// The person who said what this key brings: `@bob` for `@bob k12`, and nobody for what furb itself brings, such as `done bash12`.
+pub fn who(key: &str) -> Option<&str> {
+  people::who(key)
 }
 
 impl Log {
@@ -169,7 +193,7 @@ impl Log {
   /// settles end with it, and the agent knows the files that it brings.
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
-  pub fn record(&mut self, step: &Step, calls: &[&RawValue], waits: &str) -> Result<Vec<Open>> {
+  pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, waits: &str) -> Result<Vec<Open>> {
     events::record(&mut self.db, step, calls, waits)
   }
 
@@ -243,6 +267,41 @@ impl Log {
   }
 }
 
+/// The people of a session: what each of them may do, and what goes on for them.
+///
+/// What changes among them is a row of no agent, so no agent hears it and [`Log::past`] never meets it.
+impl Log {
+  /// Keeps a change among the people, and gives its number and its row. `said` is a JSON array: `["right", who, may, by]` gives a right,
+  /// `["came", who]` and `["gone", who, at]` say where somebody is. The log takes each key once, so a change that comes twice fails here:
+  /// ask [`Log::place`] with an empty agent first.
+  pub fn note(&mut self, at: f64, key: Option<&str>, said: &str) -> Result<(i64, i64)> {
+    people::note(&mut self.db, at, key, said)
+  }
+
+  /// Each change among the people, the oldest first, and the time of the last row of the session, or 0.
+  pub fn people(&self) -> Result<(Vec<String>, f64)> {
+    people::people(&self.db)
+  }
+
+  /// The commands and the asks of a person that have no answer yet, each as its agent, its name and its event.
+  pub fn unfinished(&self, who: &str) -> Result<Vec<(String, String, String)>> {
+    people::unfinished(&self.db, who)
+  }
+}
+
+/// A session that another daemon may serve now. Its file is only read.
+impl Log {
+  /// The right that a person has there, or none.
+  pub fn right(path: &Path, who: &str) -> Result<Option<String>> {
+    people::right(path, who)
+  }
+
+  /// When it last heard something, in seconds since 1970, and what a person said to it first.
+  pub fn glance(path: &Path) -> Result<(f64, String)> {
+    entries::glance(path)
+  }
+}
+
 /// Agents, and what brings one back after a restart.
 impl Log {
   /// Each agent that lives, by its name.
@@ -267,14 +326,20 @@ impl Log {
 
   /// Keeps a new agent that begins as `source` stands now, also while that one takes a step. It gets the saved pages, and
   /// [`Log::past`] gives it the events of its source up to this moment. Its own rows go on from there, so no two calls that it knows
-  /// share a name.
-  pub fn copy(&mut self, name: &str, source: &str) -> Result<()> {
-    agents::copy(&mut self.db, name, source)
+  /// share a name. With `before` it begins as `source` was before the event in that row.
+  pub fn copy(&mut self, name: &str, source: &str, before: Option<i64>) -> Result<()> {
+    agents::copy(&mut self.db, name, source, before)
   }
 
   /// Takes back an agent whose creation failed.
   pub fn take_back(&mut self, name: &str) -> Result<()> {
     agents::take_back(&mut self.db, name)
+  }
+
+  /// The moment to which a row of an agent belongs, as the row of its event: the row itself, or that of the event which caused the call in it.
+  /// It is none for a row that the agent does not have, and for its creation and what came before that.
+  pub fn moment(&self, agent: &str, row: i64) -> Result<Option<i64>> {
+    agents::moment(&self.db, agent, row)
   }
 
   /// Whether an agent has this name or had it. The name of one that ended is never given again, since the rows go on naming it.
@@ -293,21 +358,22 @@ impl Log {
     agents::kin(&self.db, name)
   }
 
-  /// The events of an agent after a row, each with its calls. A step that was cut is not among them. A copy gets those of its source
-  /// too, up to the moment of the copy.
-  pub fn past(&self, agent: &str, after: i64) -> Result<Vec<Past>> {
-    agents::past(&self.db, agent, after)
+  /// The events of an agent after a row, each with its calls. A step that was cut is not among them, and neither is what the agent left when
+  /// it went back. A copy gets those of its source too, up to the moment of the copy. With `before` they are those that it had before the
+  /// event in that row.
+  pub fn past(&self, agent: &str, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
+    agents::past(&self.db, agent, after, before)
   }
 
-  /// Each change of the engine or of a kit that an agent heard, the oldest first.
-  pub fn changes(&self, agent: &str) -> Result<Vec<String>> {
-    agents::changes(&self.db, agent)
+  /// Each change of the engine or of a kit that an agent heard, the oldest first, `before` as in [`Log::past`].
+  pub fn changes(&self, agent: &str, before: Option<i64>) -> Result<Vec<String>> {
+    agents::changes(&self.db, agent, before)
   }
 
   /// The turns with which the model of an agent was last asked. The next request begins with the same ones, so its provider finds them
-  /// in its cache.
-  pub fn sent(&self, agent: &str) -> Result<Vec<Box<RawValue>>> {
-    agents::sent(&self.db, agent)
+  /// in its cache. `before` is as in [`Log::past`].
+  pub fn sent(&self, agent: &str, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
+    agents::sent(&self.db, agent, before)
   }
 
   /// The saved pages of an agent.
@@ -380,13 +446,14 @@ impl Log {
     entries::settings(&self.db)
   }
 
-  /// The model of an agent as JSON: its name as `model`, the tokens that its last reply read as `used`, and the most that it can read as
-  /// `window`.
+  /// The model of an agent as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens
+  /// its last reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told
+  /// one, and `plan` says whether a subscription covers some of them.
   pub fn works(&self, agent: &str) -> Result<String> {
     entries::works(&self.db, agent)
   }
 
-  /// What each agent spent on each model, in words for a person.
+  /// What each agent spent on each model, in words for a person. A price that is unknown is said to be so.
   pub fn cost(&self) -> Result<String> {
     entries::cost(&self.db)
   }

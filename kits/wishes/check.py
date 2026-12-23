@@ -23,6 +23,7 @@ PLANTS = [
   ("a change of another agent is lost", "_hashlib.sha256(old.encode()).hexdigest() if old else None", "_hashlib.sha256((await _load()).encode()).hexdigest() if old else None"),
   ("two wishes at once take one name", "      if await _load() == old: raise\n      continue\n", "      if await _load() == old: raise\n      return got\n"),
   ("a compaction loses the list", '@on("forget", "ask")\n', '@on("ask")\n'),
+  ("a note that waits hides that the list was forgotten", '("how" not in told or _HOW in t[1])', "True"),
   ("a message is on no list and nobody says so", "  if left := [", "  if left := [] and ["),
   ("an answer is followed by a reply that only sorts", '    to_inbox("wishes", "This was said', '    room.unread = True; to_inbox("wishes", "This was said'),
   ("an agent rests with what is open", 'if settings.get("push", True) and', "if False and"),
@@ -138,6 +139,15 @@ def lasts(texts, Walk):
   agent = other(w.disk[PATH].replace('agent = "agent1"', 'agent = "other"')); agent.step("ask", "ask9", "int", "work", []); agent.settle()
   if "wish2 holds always: of ada" not in str(agent.furb.history) or "wish1" in str(agent.furb.history): return f"another agent reads {agent.furb.history}"
 
+def noted(texts, Walk):
+  """A note on a message that was passed over waits while the past is forgotten. It is not the list, so the list is told again."""
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish('')")
+  if w.replies_open(): w.does("say('noted')")
+  w.say(""); w.settle(); w.does("say('hello')")
+  if "stands on no list" not in str(w.furb.inbox): return "no note waits, so this proves nothing"
+  w.command("/forget keep=[] in short"); w.settle(); w.say(""); w.settle()
+  if "wish1 is open: message 0" not in str(w.furb.history): return f"the list is gone: {w.furb.history}"
+
 def owns(texts, Walk):
   """An agent puts nothing on the list that nobody said, and takes nothing off it by itself."""
   w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
@@ -185,4 +195,4 @@ def raced(texts, Walk):
   w.give(name, got); w.settle()
   if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
 
-SCENES = {"a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

@@ -41,16 +41,19 @@ calls! {
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
   "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
-  "answer" Answer { id: String, value: Value }
+  "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "say" Say { to: String, about: Value, text: Value }
   "agent" Agent { name: String, source: String, model: Value, #[serde(default)] given: Value }
   "agents" Agents {}
   "retire" Retire { name: String }
+  "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
+  "people" People {}
+  "allow" Allow { who: String, may: String }
   "cost" Cost {}
 }
 

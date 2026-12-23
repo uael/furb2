@@ -12,7 +12,7 @@ class Refused(Exception):
   """What you asked cannot be, and why."""
 
 class Text(str):
-  """A file as you hold it: a str with its path. Each change gives a new Text, and write() puts it in place."""
+  """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
   def __new__(cls, path, text="", before=None):
     self = super().__new__(cls, text)
     self.path, self.before = path, before
@@ -77,7 +77,7 @@ class Ask:
   why = who = ""
   def __init__(self, id, answer_type, first_programs=()):
     self.id, self.answer_type, self.first_programs, self.ended = id, answer_type, [*first_programs], []
-    self.unread, self.called, self.loud, self.idle = id != "room", False, False, 0
+    self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
   def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
   def state(self):
@@ -88,7 +88,7 @@ class Ask:
     return "rests" if self.id == "room" else "asks"
 
 def hearer(p):
-  """Who hears for an ask: itself, or the room once it has its answer. A command of a person is his to its end, and wakes nobody."""
+  """Who hears for an ask: itself, or the room once answered. A command of a person is his to its end, and wakes nobody."""
   return p and (p if p.who else asks.get(p.id) or asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
@@ -101,7 +101,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
@@ -127,11 +127,11 @@ def files(paths: list, known=None, most=0, before_reply=False):
 
 def ask(answer_type, message, to="", first_programs=()):
   """Ask an agent for a plain value of answer_type: str, bool, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
-  first_programs run first, by you, so it starts with the work under way."""
+  first_programs run first, so it starts with the work under way."""
   return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
-  """Answer your ask, or the one that id names. It ends no work: what runs goes on, and the room hears its end."""
+  """Answer your ask, or the one that id names. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on, and the room hears its end."""
   p = asks.get(id) if id else asking.get()
   if not p or asks.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(asks)}")
   if p.id == "room": raise Refused("the room stays open: say() answers there")
@@ -147,7 +147,7 @@ def end(p):
   if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""
 
 def stop(name):
-  """End one program, one call, or an ask with all that runs for it, by its name. All else goes on."""
+  """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
   if one := (running | calls).get(name): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
@@ -155,8 +155,10 @@ def stop(name):
   else: raise Refused(f"nothing named {name} runs")
 
 def say(text, to="", about=""):
-  """Speak to the room, or to one in it, about a call or a place such as "src/log.rs:12". Nobody reads what you print."""
-  _new(asking.get(), text)
+  """Speak to the room, or to one in it, about a call or a place like "src/log.rs:12". Nobody reads what you print.
+  In the room it is your answer: only a later print asks you again."""
+  _new(p := asking.get(), text)
+  if p and to[:1] in "@": p.loud.discard(program.get())
   send("say", to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
@@ -179,7 +181,7 @@ def in_history(name):
 
 def print(*x, sep=" ", end=""):
   text = sep.join(map(str, x)) + end
-  if p := asking.get(): p.loud = True
+  if p := asking.get(): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   to_inbox(f"from {program.get() or me.name}", text)
 
@@ -209,10 +211,11 @@ def receive(kind, *words):
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs)
       to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
-      if to != "@people":
+      if to[:1] == "@": who += f" to {to}"
+      else:
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
+      to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -245,7 +248,7 @@ def wake(p):
   if p.live(running): return
   for a in p.ended:
     if not a.heard:
-      hearer(p).unread, p.loud = True, False
+      hearer(p).unread = True
       got = a.exception() or a.result()
       told = (shorten(a.what[1][2], 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
       if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
@@ -263,11 +266,11 @@ def waits(p):
   return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
 
 def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off, so ask when you need it: if "x" in kits: kits["x"].verb()."""
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set, which acts at once. Each function here is a command too: a person says /config model opus."""
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models alone. Each function here is a command too: a person says /config model opus."""
   return call("config", key, value, place)
 
 def model(name):
@@ -283,7 +286,7 @@ def ask_model():
   p = next((p for p in sorted(asks.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.before_reply for a in calls.values()): return
   asks[p.id] = asks.pop(p.id)
-  back, idle, p.unread, p.called = asking.set(p), p.idle + 1, False, False
+  back, idle, p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()
   if not _stuck(p, idle):
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
@@ -319,7 +322,7 @@ async def run(p, name, parts):
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if p.loud: p.unread, p.loud = True, False
+  if p.loud: p.unread = True
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
@@ -479,6 +482,14 @@ def retire(name):
 
 _offered = []
 
+def people():
+  """Who is here, and what each may do."""
+  return call("people")
+
+def allow(who, may):
+  """Change what somebody may do: read, speak, command, or nothing, which ends his invitation."""
+  return call("allow", who, may)
+
 def cost():
   """What each agent of the session spent on each model, in tokens."""
   return call("cost")
@@ -491,11 +502,25 @@ def _new(p, *what):
   if p and key not in _seen: p.idle = 0
   _seen.add(key)
 
+def _nothing(p):
+  """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
+  count, idle = 0, 0 if p.live(calls) or p.live(running) else p.idle
+  for at in range(len(history) - 2, -1, -1):
+    if count == idle: break
+    if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours"): continue
+    try: called = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
+    except SyntaxError: called = True
+    if called: break
+    count += 1
+  return count
+
 def _stuck(p, idle):
-  """Three replies that brought nothing new are told to the agent. Six, or three that failed, or one that needs a person, are asked of who gave the task: another agent, or the people."""
-  if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
+  """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
+  nothing = 0 if p.why else _nothing(p)
+  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, close {p.id} with its answer, or answer(Refused(why)).")
+  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
     asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
-    ask(str, f"{p.id} cannot go on: {p.why.strip() or 'six replies brought nothing new'}. What now?", asker)
+    ask(str, f"{p.id} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
@@ -504,10 +529,13 @@ def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
-    for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
-      if a.by: a.by.unread = True
-      a.cancel()
+    _again()
   return name
+
+def _again():
+  for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
+    if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
+    a.cancel()
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 
@@ -530,10 +558,11 @@ def load(name, code, settings=None):
     hooks.clear()
     hooks.update(old)
     raise
-  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v]
+  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
   _drop(name)
   kits[name] = new
   names.update({k: space[k] for k in new.__all__})
+  _offer()
   return {k: space[k] for k in new.__all__}
 
 def _drop(name):
@@ -569,6 +598,7 @@ def _off(name):
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  _offer()
 
 def _verbs(kit):
   """What a kit gives to call: each function that is no hook."""
@@ -577,7 +607,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost agents retire".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost agents retire people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""

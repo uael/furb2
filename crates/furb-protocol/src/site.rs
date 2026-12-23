@@ -55,7 +55,7 @@ pub(crate) fn end(daemon: Daemon) -> io::Result<()> {
 
 /// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
-fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
+pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
   for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(socket(site)) {
       return Ok(stream);
@@ -65,6 +65,9 @@ fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
       None => false,
     };
     if !runs && lock(site)?.is_some() {
+      if daemon.never {
+        return Err(Fault(format!("nothing of {} runs", site.session.file_name().unwrap_or_default().display())));
+      }
       if daemon.starts == STARTS {
         break;
       }
@@ -85,18 +88,22 @@ fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
 /// Say one event, and give each entry from its own row on to `each` until that one is content. With no event it gives all entries. A lost
 /// connection is made again, and the key of the event lets the socket know it again.
 pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
-  let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
   let mut from = 0;
   loop {
     let mut stream = join(site, daemon)?;
     // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
-    let said = event.map_or_else(|| format!("{}\n", json!({"who": who, "entries": from})), |event| format!("{}\n{event}\n", json!({"who": who, "entries": 0, "last": 0})));
+    let said = event.map_or_else(|| format!("{}\n", json!({"entries": from})), |event| format!("{}\n{event}\n", json!({"entries": 0, "last": 0})));
     let Ok(lines) = stream.try_clone() else { continue };
     if stream.write_all(said.as_bytes()).is_err() {
       continue;
     }
-    for line in BufReader::new(lines).lines() {
-      let Ok(line) = line else { break };
+    let mut lines = BufReader::new(lines);
+    loop {
+      // A link that is cut can leave a part of a line, which the next connection gives whole.
+      let mut line = String::new();
+      if !lines.read_line(&mut line).is_ok_and(|_| line.ends_with('\n')) {
+        break;
+      }
       let line: Value = serde_json::from_str(&line)?;
       let halted = line.get("halted").and_then(Value::as_array).and_then(|all| all.iter().find(|one| one.get(0).is_some_and(|name| name == MAIN)));
       if let Some(why) = line.get("why").or_else(|| halted?.get(1)).and_then(Value::as_str) {

@@ -12,6 +12,7 @@
 //! - The window starts the daemon of its session when none runs, and connects again when that one ends.
 //! - What a person began to write goes to the disk, so it outlives the window.
 //! - Widgets that fail or compute too long are left out and begin again, and the window says so.
+//! - A session on another machine comes through ssh, and the link is made again when it breaks.
 //! - Once a newer build of furb stands in the place of this one, the window goes on as that build.
 //!
 //! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
@@ -25,6 +26,7 @@ mod arena;
 #[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
+mod far;
 mod fault;
 mod tree;
 mod window;
@@ -64,6 +66,29 @@ pub struct Here<'a> {
   pub interpreter: &'a Path,
   /// The folder that keeps the compiled interpreter.
   pub cache: &'a Path,
+  /// The session of another machine that it shows in place of the one of `site`, whose folder then holds what the window keeps and no log.
+  pub far: Option<&'a Far>,
+}
+
+/// The folder of a session on another machine. ssh brings the login, the keys and the encryption.
+#[derive(Clone, Debug)]
+pub struct Far {
+  /// The machine, as ssh knows it.
+  pub host: String,
+  /// The folder there.
+  pub folder: String,
+}
+
+impl Far {
+  /// Reads what a person writes, `host:folder`, or nothing when that names no machine.
+  pub fn of(word: &str) -> Option<Self> {
+    far::of(word)
+  }
+
+  /// The same word again.
+  pub fn name(&self) -> String {
+    far::name(self)
+  }
 }
 
 /// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.
