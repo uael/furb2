@@ -9,8 +9,10 @@ PLANTS = [
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
+  ("a person reads a row in place of his words", "if said else", "if 0 else"),
+  ("who brings back what he left reads a row", 'if given.get("again") else', "if 0 else"),
   ("a copy begins after its moment", '"before": row}', '"row": row}'),
-  ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
+  ("the note of a going back is lost", "undoes it.\\n{given['note']}", "undoes it."),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
@@ -75,9 +77,26 @@ def slow(texts, Walk):
   given = {"to": first, "undo": w.rows, "note": "", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"}
   w.open.clear(); w.step("back", first, "script", [], given)
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
-  if "not kept at that moment: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
+  if "no copy of them from then: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
 
-SCENES = {"the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow}
+def speaks(texts, Walk):
+  """A person reads in his own words what he went back to, with no row and no call of an agent. The agent reads how it is undone."""
+  w, said = Walk(texts, ["rewind"]), []
+  step = w.kernel.step
+  def heard(data):
+    got = step(data)
+    said.extend(words[2] for kind, _, *words in json.loads(got)["calls"] if kind == "say")
+    return got
+  w.kernel.step = heard
+  w.say(""); w.open.clear()
+  w.step("back", 1, "script", [], {"to": 1, "undo": 9, "note": "", "files": False, "marks": [], "who": "@someone", "said": "make it blue", "about": "", "by": "room"})
+  if said != ["Back to before “make it blue”. The files stay as they are."]: return f"he reads {said}"
+  if w.furb.me.rewind["undo"] != 9: return "nobody knows what brings it back"
+  w.open.clear(); w.step("back", 9, "script", [], {"to": 9, "undo": 12, "note": "", "files": False, "marks": [], "who": "@someone", "said": "", "again": True, "about": "", "by": "room"})
+  if said[1:] != ["What was set aside is back. The files stay as they are."]: return f"after he brought it back he reads {said[1:]}"
+  if "rewind(9) undoes it" not in " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back"): return "the agent does not read how it is undone"
+
+SCENES = {"a person reads what he went back to": speaks, "the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
@@ -90,18 +109,23 @@ def rewinds(w):
   w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Take back, from Write two"); w.type("\r")
   w.until("message set aside"); w.until("▎ Write two")
-  w.until("are as they were"); w.rest(0.5)
+  w.until("Back to before “Write two”"); w.rest(0.5)
   assert file.read_text() == "one\n" and "wrote it" not in w.text() and "echo two" not in w.text(), w.text()
   w.shown("back")
   at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
   w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
   w.shown("open")
-  w.type("\x15" + re.search(r"/rewind \d+", w.text())[0] + "\r")
+  at, line = next((n, line) for n, line in enumerate(w.text().split("\n")) if "bring it back" in line)
+  x = line.index("bring it back") + 3
+  w.type(f"\x1b[<0;{x};{at + 1}M\x1b[<0;{x};{at + 1}m")
   end = time.monotonic() + 10
   while file.read_text() != "two\n":
     assert time.monotonic() < end, w.text()
     w.rest(0.2)
   w.until("wrote it"); w.rest(0.5)
+  w.until("esc esc take back")  # nothing runs any more
+  w.until("What was set aside is back"); assert "0 messages" not in w.text()
+  assert w.text().count("Write two") == 1, w.text()  # it stands in the page again, and no more in the input
   w.shown("undone")
 
 WINDOWS = {"rewinds": ('await bash("echo two > a")\nsay("wrote it")', rewinds)}

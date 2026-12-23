@@ -1,7 +1,7 @@
 """rewind in the window: /rewind, or esc twice while nothing runs, takes a message back, with the files as they stood. What was left folds into one line."""
 draft, held = state("draft", text="", caret=0), state("aside")
 moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
-pressed = types.SimpleNamespace(at=0.0)
+pressed = types.SimpleNamespace(at=0.0, put=None)  # when esc was pressed, and the message that went back into the input
 
 @on("line")
 def heard(said):
@@ -38,11 +38,11 @@ def folded(below, i):
   name = "{} {} {} {}".format(*gone)
   agent, lo, hi, undo = gone
   if gone not in firsts: firsts[gone] = next(one.key for one in items if aside(one) == gone)
-  if firsts[gone] == i.key:
-    said = sum(1 for m, r in moments if m == agent and lo <= r <= hi)
-    line = text((f"{many(said, 'message')} set aside", "dim"), (f"  /rewind {undo} brings it back", "faint"), lead=("▾ " if held.get(name) else "▸ ", "faint"), cut=True, on=f"aside {name}")
+  said = sum(1 for m, r in moments if m == agent and lo <= r <= hi)
+  if firsts[gone] == i.key and said:  # else he went back from a note of going back alone, as when he brings his message back
+    line = row(text((f"{many(said, 'message')} set aside", "dim"), lead=("▾ " if held.get(name) else "▸ ", "faint"), on=f"aside {name}"), text(("   bring it back" if said == 1 else "   bring them back", "faint"), on=f"undo {agent} {undo}"))
     return column("", line, below if held.get(name) else None)
-  if held.get(name): return below
+  if held.get(name) and said: return below
   me.laid[i.key] = 0
 
 for sort in "talk", "program", "ask", "note": wrap(sort)(folded)
@@ -55,6 +55,11 @@ def keeps(below, a):
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
+  if what == "undo":
+    agent, undo = which.split()
+    send(command=f"/rewind {undo}", to=agent)
+    if draft.text == pressed.put: draft.text, draft.caret = "", 0  # the message stands in the page again
+    return True
   if what != "aside": return False
   held[which] = not held.get(which)
   me.dirty = True
@@ -91,7 +96,7 @@ async def rewind(line=""):
   send(command=f"/rewind {one.row}{words}", to=one.agent)
   if one.mine and words != " talk=no" and not draft.text:
     draft.text = (to or f"@{one.agent} " * (one.agent != "main")) + one.text
-    draft.caret = len(draft.text)
+    draft.caret, pressed.put = len(draft.text), draft.text
 
 @wrap("foot")
 def hint(below):
@@ -99,9 +104,16 @@ def hint(below):
   again(pressed.at - me.now)
   return text(("esc again takes a message back", "warn"), lead="  ")
 
+def rests():
+  """Whether esc twice takes a message back here: else it stops what runs, or leaves a view."""
+  return not (draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"))
+
+@wrap("offers")
+def _(those): return [*those, ("esc esc", "take back", "esc")] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
+
 @key("esc")
 def twice():
-  if draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"): return False
+  if not rests(): return False
   if pressed.at > me.now: pressed.at = 0.0; return call("/rewind", rewind) or True
   pressed.at = me.now + 1
   return False

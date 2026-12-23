@@ -539,7 +539,8 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     case "stop", [id]: over(agent, id, at, error="stopped")
     case "back", [_, _, stands, *_]:
       for a in running(agent):
-        if a.name not in stands: over(agent, a.name, at, error="stopped")
+        if a.kind == "back": over(agent, a.name, at)  # it is there now, though it stood in the list when it began
+        elif a.name not in stands: over(agent, a.name, at, error="stopped")
     case "created", _: agents.setdefault(agent, State())
 
 def landed(text, at):

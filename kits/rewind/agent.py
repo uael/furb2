@@ -99,9 +99,9 @@ def _names(text):
 async def _restore(to, undo):
   """Put each file back that changed since a row while this agent worked, and say what came of it. What changed while it was at rest is of another hand, and stays."""
   b = me.rewind
-  if to <= b["since"]: return "The files stay as they are, since furb did not keep them at that moment."
+  if to <= b["since"]: return "The files stay as they are, since furb has no copy of them from then."
   then = [kept for row, _, kept in b["marks"] if row <= to][-1:]
-  if then and not then[0][0]: return f"The files stay as they are, since they were not kept at that moment: {''.join(then[0][4:]) or 'it was cut'}."
+  if then and not then[0][0]: return f"The files stay as they are, since furb has no copy of them from then: {''.join(then[0][4:]) or 'it was cut'}."
   b["off"].clear(); b["dirty"] = True
   for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): b["dirty"] = True; await _keep("ask", place, undo, hold=120)
   told, marks = [], [m for m in b["marks"] if m[2][0]]
@@ -127,7 +127,7 @@ async def _restore(to, undo):
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   b["dirty"] = True
   await _keep("ask", hold=120)
-  if not told and b["off"].get(me.cwd): return f"The files stay as they are, since they were not kept: {b['off'][me.cwd][0]}."
+  if not told and b["off"].get(me.cwd): return f"The files stay as they are, since furb has no copy of them: {b['off'][me.cwd][0]}."
   return "\n".join(told) or "No file had changed."
 
 def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more" * (len(paths) > 12)
@@ -144,16 +144,21 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   if not past: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "who": asking.get().who, "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "who": asking.get().who, "said": next((said for at, _, said in me.rewind["said"] if at == row), ""), "again": row == me.rewind.get("undo"), "about": own, "by": asking.get().id})
+
+def _place(to, given):
+  """Where the agent stands again, in words of a person."""
+  said = given.get("said")
+  return "What was set aside is back" if given.get("again") else f"Back to before {'“' + said[:60] + '…' * (len(said) > 60) + '”' if said else f'row {to}'}"
 
 @on("back")
 async def _came(to, given):
   """Here again: the files follow, and then who asked for it hears."""
   if not given: return
-  me.rewind["marks"], me.rewind["dirty"] = given["marks"], True
-  told = (await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are.") + f"\nrewind({given['undo']}) undoes it."
-  to_inbox("back", f"{told}\n{given['note']}".strip())
-  if given["who"]: send("say", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}", False)
+  me.rewind |= {"marks": given["marks"], "dirty": True, "undo": given["undo"]}
+  told = await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are."
+  to_inbox("back", f"{told}\nrewind({given['undo']}) undoes it.\n{given['note']}".strip())
+  if given["who"]: send("say", given["who"], given["about"], f"{_place(to, given)}. {told}", False)  # how to undo it stands in the window, where he presses it
   if given["note"] or not given["who"]:
     p = asks.get(given["by"]) or asks["room"]
     p.unread, p.idle = True, 0
