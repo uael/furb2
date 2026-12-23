@@ -15,6 +15,7 @@ PLANTS = [
   ("one choice for several takes one text", 'f"list[{answer_type}]" if many else answer_type', "answer_type"),
   ("nobody may answer in his own words", "}] | str\"\n", "}]\"\n"),
   ("a clock goes on after the answer", "    if late: late.cancel()\n", ""),
+  ("a clock goes on after a stop", "late.cancel() or ends(msg)", "ends(msg)"),
 ]
 
 def laws(walk):
@@ -59,7 +60,15 @@ def late(texts, Walk):
     read = [t[1] for t in w.furb.history if t[0] in (name, w.furb.history[-2][0]) or "GOT" in t[1]]
     if not any(t == f"GOT {want}" for t in read) or not any("Nobody answered in time" in t for t in read): return f"the agent reads {read}"
 
-SCENES = {"a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late}
+def dropped(texts, Walk):
+  """A program that is stopped while it waits for people takes its question back, and no clock of it goes on."""
+  w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+  name = next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(name, ["await choose('which', ['a', 'b'], best='b', within=50)", 100]); w.step("stop", name)
+  if left := [n for n, a in w.open.items() if a[0] == "ask"]: return f"{left} is still asked"
+  laws(w)
+
+SCENES = {"a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late}
 
 def quiet(w):
   """A card that comes takes no key."""

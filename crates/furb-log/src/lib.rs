@@ -259,9 +259,14 @@ impl Log {
     agents::agent(&self.db, name)
   }
 
-  /// Keeps a new agent that runs on the texts of `base`. An agent that stands already is left as it is.
-  pub fn create(&self, name: &str, base: &str) -> Result<()> {
-    agents::create(&self.db, name, base)
+  /// Keeps a new agent, and the texts that it begins with under their digest `base`. An agent that stands already is left as it is.
+  pub fn create(&mut self, name: &str, base: &str, texts: &str) -> Result<()> {
+    agents::create(&mut self.db, name, base, texts)
+  }
+
+  /// The texts that an agent began with, by their digest. All that such an agent is comes from them and from its events.
+  pub fn texts(&self, base: &str) -> Result<Option<String>> {
+    agents::texts(&self.db, base)
   }
 
   /// Keeps a new agent that begins as `source` stands now, also while that one takes a step. It gets the saved pages, and
@@ -332,12 +337,13 @@ impl Log {
 /// or the call itself. Entries are written to the end of `to`, straight from the file, so a long text is copied once.
 impl Log {
   /// Writes the rows after the number `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the number of
-  /// the last one, or `after` when there is none.
+  /// the last one, or `after` when there is none. With 4 MiB in `to` it takes no more rows.
   pub fn entries(&self, after: i64, most: i64, to: &mut Vec<u8>) -> Result<i64> {
     entries::entries(&self.db, after, most, to)
   }
 
-  /// Writes the last `most` rows before the number `before`, in order, as one line `{"older": [...]}`.
+  /// Writes the last `most` rows before the number `before`, in order, as one line `{"older": [...]}`. Of long rows it takes fewer, about
+  /// 4 MiB in sum and one at least.
   pub fn older(&self, before: i64, most: i64, to: &mut Vec<u8>) -> Result<()> {
     entries::older(&self.db, before, most, to)
   }

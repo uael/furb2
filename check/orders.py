@@ -95,6 +95,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("] = 0", "] = 1").replace("try: await common", "try:\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
   ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, 0, \"\"", "room.idle = True, True, 0"),
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
@@ -157,6 +158,8 @@ KERNEL_PLANTS = [
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
+  ("a type that JSON lacks is sent", '  raise furb.Refused(f"no answer can be', '  return repr(s)  # (f"no answer can be'),
+  ("a whole number is no float", "float: (float, int), ", ""), ("a dict of numbers comes back as one of texts", "a[:1] in ((), (str,)) or", "True or"),
   ("a person answers with a value of another type", "    if not fits(value, eval(answer_type", "    if False and not fits(value, eval(answer_type"),
 ]
 
@@ -307,7 +310,7 @@ class Walk:
     """An agent asks for a kit: it comes as an event, and then the call ends."""
     code = {**{n: TEXTS[n] for n in LATER}, "extra": EXTRA}.get(name)
     if not code: return self.give(call, None, "there is none")
-    self.step("kit", name, code, {}); self.give(call, True)
+    self.step("kit", name, code, GIVEN.get(name, {})); self.give(call, True)
 
   def done(self, event):
     if event[0] == "done" and self.open.pop(event[1], None) is None: return
@@ -434,7 +437,7 @@ class Walk:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):
         by = self.open[name][1]
-        self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer(0)", 100])
+        self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer([])" if self.answer_types[by].startswith("list") else "answer(0)", 100])
       elif name := first(lambda n, *a: agent(n, *a) and n not in self.given): self.given.add(name); self.step("ask", name, *self.open[name][2][1:])
       elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not agent(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))
@@ -567,6 +570,36 @@ def swept(texts, Walk):
     me.left = None
   finally: gc.set_threshold(*was)
 
+ASKED = [  # a type, the text of it that an ask sends, or None when it is refused, then values that fit it and values that do not
+  ("str", "str", ["a"], [1]), ("None", "None", [None], [0]), ("type(None)", "None", [None], [0]), ("float", "float", [1.5, 1], ["1", True]), ("list[float]", "list[float]", [[1, 2.5]], [["a"]]), ("tuple", "tuple", [[1]], [1]),
+  ("{'ok': bool, 'why': list[type(None)]}", "{'ok': bool, 'why': list[None]}", [{"ok": True, "why": [None]}], [{"ok": True}]), ("tuple[int, ...]", "list[int]", [[1, 2], (1, 2)], [["a"]]), ("tuple[int, str]", "tuple[int, str]", [[1, "a"]], [[1]]),
+  ("typing.Literal['a', 2] | None", "typing.Literal['a', 2] | None", ["a", None], ["b"]), ("dict[str, list[{'n': int}]]", "dict[str, list[{'n': int}]]", [{"a": [{"n": 1}]}], [{"a": [1]}]), ("'Literal[\"a\"]'", "typing.Literal['a']", ["a"], ["b"]), ("typing.Any", "typing.Any", [[1]], []),
+  *((one, None, [], []) for one in ("datetime.date", "list[datetime.date]", "{'at': datetime.date}", "Finding", "list[Finding]", "set[int]", "dict[int, str]", "typing.Literal[b'a']", "3", "'datetime.date'", "'none such'", "'int int'")),
+]
+def shaped(texts, Walk):
+  """An ask takes each type that JSON holds, gives its value, and refuses any other one at the line that asks, with the reason. An ask of a client is judged alike."""
+  for made, text, good, bad in ASKED:
+    w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"@dataclasses.dataclass\nclass Finding: path: str\ntry: got = [await ask({made}, 'x', '@people')]\nexcept Refused as why: got = str(why)", 100])
+    asked = [(n, a[2]) for n, a in w.open.items() if a[0] == "ask"]
+    if text is None:
+      got = w.kernel.names.get("got")
+      if asked or not isinstance(got, str) or "JSON" not in got and "names no type" not in got: return f"ask({made}) sends {asked}, and its program reads {got}"
+      continue
+    if len(asked) != 1 or asked[0][1][1] != text: return f"ask({made}) sends {asked}, and its program reads {w.kernel.names.get('got')}"
+    for value in bad: w.answer(asked[0][0], text, value)
+    for value in good:
+      if not w.kernel.fits(value, eval(text, {"typing": typing})): return f"{value!r} is refused for {text}"
+    w.answer(asked[0][0], text, good[0])
+    if w.kernel.names.get("got") != [good[0]]: return f"ask({made}) gives {w.kernel.names.get('got')}, and not {good[0]!r}"
+  for text in "Literal['a']", "datetime.date":
+    w = Walk(texts, [])
+    try: w.step("ask", "ask9", text, "from a client", [])
+    except w.furb.Refused as why:
+      if text != "datetime.date" or "names no type" not in str(why): return f"a client that asks for {text} reads {why}"
+    else:
+      if text == "datetime.date": return "a client can ask for a type that nobody knows"
+
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
@@ -608,7 +641,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "an ask takes each type that JSON holds": shaped}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""
