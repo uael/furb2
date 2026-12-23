@@ -51,9 +51,10 @@ def step(name=""):
   """Let an agent that is paused take one reply. Then it is paused again, as it was."""
   return _pause(name, "step")
 
-def _pause(name, what, why="", minutes=0):
+def _pause(name, what, why="", minutes=0, sure=False):
   """A pause is an open ask to people that holds the next reply: it outlives a restart, and each window reads there that it is a state and no question, who paused, why, since when and until when. Anyone can end it."""
   who = getattr(asking.get(), "who", "") or me.name
+  if name not in ("", me.name) and why and who[0] == "@" and not sure: return _meant(name, what, why, minutes)
   if name not in ("", me.name): return talk(name, command=f"/{what}" + f" name= minutes={minutes} {f'for {who[1:]}: ' * (who[0] == '@')}{why}".rstrip(": ") * (what == "pause"))
   held = (a := getattr(me, "paused", None)) and not a.done()
   if what == "step" and not held: raise Refused(f"{me.name} is not paused")
@@ -61,6 +62,11 @@ def _pause(name, what, why="", minutes=0):
   if what == "step": me.step = a.what[1][3][0]
   if what == "wake": me.step = None
   if what == "pause" and not held: _held({"state": "paused", "who": who, "why": why.strip(), "until": minutes and loop().time() + 60 * minutes, "wake": "/wake"})
+
+async def _meant(name, what, why, minutes):
+  """What a person typed after /pause is a reason when no agent has its first word as a name."""
+  known = name in [one["name"] for one in await agents()]
+  return await _pause(name, what, why, minutes, True) if known else _pause("", what, f"{name} {why}", minutes)
 
 def _held(how):
   me.step, until = None, how["until"]

@@ -9,6 +9,7 @@ LINES = {
 }
 PLANTS = [
   ("a pause is told as a question", '. /wake goes on", [how], before_reply=True)', '. /wake goes on", [], before_reply=True)'),
+  ("a reason is taken for the name of an agent", "if known else _pause(\"\", what, f\"{name} {why}\", minutes)", "if True else None"),
   ("a pause has no end", "loop().call_later(max(0, until", "loop().call_later(1e9 + max(0, until"),
   ("a step wakes the agent for good", 'if kind == "reply" and getattr(me, "step", None): _held', 'if False: _held'),
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
@@ -119,6 +120,12 @@ def paused(texts, Walk):
   give("wake('other'); pause('other', 'too fast', 5)")
   told = [words[-1]["command"] for _, words in waiting(w, "talk")]
   if told != ["/wake", "/pause name= minutes=5 too fast"]: return f"another agent hears {told}"
+  for said, sent, reason in ("the tests are red", [], "the tests are red"), ("other too fast", ["/pause name= minutes=0 for ada: too fast"], None):
+    before = {id for id, _ in waiting(w, "talk")}; w.step("command", "@ada", f"/pause {said}")
+    [(look, _)] = [one for one in waiting(w, "talk") if one[0] not in before]; w.give(look, [{"name": "main"}, {"name": "other"}])
+    told = [words[-1]["command"] for id, words in waiting(w, "talk") if id not in before]
+    if told != sent or [words[3][0]["why"] for _, words in held()] != [reason] * bool(reason): return f"/pause {said} sends {told} and holds {held()}"
+    if held(): w.step("command", "@ada", "/wake")
   w.step("command", "@ada", "/step")
   if held() or waiting(w, "reply"): return f"a step of one that is not paused leaves {w.open}"
 

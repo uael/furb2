@@ -125,9 +125,7 @@ def read(path, show=None):
 def write(path, text: str = None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
   if text is None: path, text = path.path, path
-  old = text
-  while getattr(old, "before", None) is not None: old = old.before
-  base = getattr(old, "path", "") == path and old.base or _bases.get(path)
+  old, base = _origin(path, text)
   return call("write", path, text, me.cwd, base, made=lambda _: _held(path, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
@@ -432,9 +430,16 @@ _bases = {}
 
 def _held(path, text):
   """The Text of a file as it stands now. A text that a program makes for this path, in any way, replaces this one alone."""
-  text = Text(path, text)
+  own, text = text, Text(path, text)
   text.base = _bases[path] = hashlib.sha256(text.encode()).hexdigest()
+  if getattr(own, "path", None) == path: own.base = text.base  # a program goes on from what it wrote, with or without what write() gave
   return text
+
+def _origin(path, text):
+  """The text that this one was made from, as a file last held it, with its digest."""
+  old = text
+  while not getattr(old, "base", "") and getattr(old, "before", None) is not None: old = old.before
+  return old, getattr(old, "path", "") == path and old.base or _bases.get(path)
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -586,10 +591,12 @@ def _leave(stay, text):
   for name, one in texts.items(): stand(name, one)
   for f in hooks["forget"]: start(f)
 
-def _created(name, model, given=None):
+def _created(name, model, given=None, at=()):
   """An agent begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so agents that begin alike read the same at their start."""
   was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
   random.seed()
+  for k in kits.values():  # each session begins with the same texts, so only its birth says where it and furb keep the folders of its kits
+    if at and (folder := k.settings.get("folder", "/"))[0] != "/": k.settings["folder"] = f"{at[folder[0] == 'k']}/{folder}"
   for k, a in calls.items():
     if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
