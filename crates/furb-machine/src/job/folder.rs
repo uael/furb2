@@ -78,6 +78,12 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   Ok(())
 }
 
+pub(crate) fn clear(folder: &Path) -> io::Result<()> {
+  // Both locks are held until the folder is gone, so no supervisor begins in it meanwhile.
+  let (lock, alive) = (held(&folder.join("lock"))?, held(&folder.join("alive"))?);
+  if lock.is_some() && alive.is_some() { fs::remove_dir_all(folder) } else { Ok(()) }
+}
+
 pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   if !jobs.exists() {
     return Ok(());
