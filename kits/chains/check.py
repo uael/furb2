@@ -9,7 +9,8 @@ PLANTS = [
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a chain that was asked once stays", "  finally: born.add_done_callback(_ended)", "  finally: pass"),
-  ("a chain stays when who asked it was stopped before its birth", "await asyncio.shield(born)", "await born"),
+  ("a chain stays when who asked it was stopped before its birth", "  else: born.word = None", "  else: pass"),
+  ("a chain that is not born is told as noise of Python", "await born)", "await asyncio.shield(born))"),
   ("a prompt that is handed on is answered by nobody", "    if p.id in prompts: close(got, p.id)\n", "    pass\n"),
   ("a copy that fails leaves its prompt in silence", "    if p.id in prompts: say(p.id, f\"{name} gave", "    if p.id in prompts: str(f\"{name} gave"),
 ]
@@ -58,6 +59,9 @@ def once(texts, Walk):
   if not waiting(w, "mind"): return "a stop before the birth leaves nobody who ends the chain"
   [(name, _)] = waiting(w, "mind"); w.give(name, "consult3")
   if waiting(w, "prompt") or [words for _, words in waiting(w, "retire")] != [["consult3"]]: return f"after a stop before the birth these end: {waiting(w, 'retire')}"
+  w, give = begun(texts, Walk); give("await consult(int, 'how many')"); w.step("stop", next(iter(w.furb.running)))
+  [(name, _)] = waiting(w, "mind"); w.give(name, None, "there is none")
+  if (told := [t[1] for t in w.furb.turns + w.furb.news if "there is none" in t[1]]): return f"of a chain that is not born after a stop it reads {told}"
 
 def hands(texts, Walk):
   """What the copy answers is the answer of its source. When the copy gives none, the source is asked again and reads why."""

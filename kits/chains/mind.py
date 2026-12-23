@@ -13,8 +13,9 @@ async def consult(shape, message, who=""):
   """Ask a chain for one answer, which ends it: a fresh one, or who. Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
   born = who or chain("consult")
   if isinstance(born, str): (born := loop().create_future()).set_result(who)
-  try: return await prompt(shape, message, await asyncio.shield(born))
-  finally: born.add_done_callback(_ended)  # also when this is stopped before the chain is born
+  else: born.word = None  # a stop of this still ends it
+  try: return await prompt(shape, message, await born)
+  finally: born.add_done_callback(_ended)
 
 async def handover(label="work", keep=None):
   """Hand each prompt that you still owe to a fork of you, so that you are free to talk. Its answers are yours."""
