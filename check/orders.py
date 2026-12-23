@@ -50,7 +50,7 @@ told before all.
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.walks]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1"]
 # [tool.furb.plants]
