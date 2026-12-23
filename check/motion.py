@@ -10,7 +10,7 @@ A fault planted for each scenario names the law that must see it."""
 # /// script
 # [tool.furb]
 # ///
-import collections, os, re, time
+import collections, os, random, re, time
 
 END = b"\x1b[?2026l"
 SPIN = set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
@@ -62,6 +62,7 @@ def flashes(frames, keys):
   made, was = [], {}  # a cell to its value before the last change, and when that was
   for a, b in zip(frames, frames[1:]):
     if a.size != b.size: was.clear(); continue
+    if any("writes a program" in text for text in a.texts) and not any("writes a program" in text for text in b.texts): was.clear()  # its last line stood for a moment, and what it does now stands in its place
     if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
       was = {at: had for at, had in was.items() if at[0] > max(moved) + 3}
     back = collections.Counter()
@@ -92,8 +93,12 @@ def judged(w, name, free, frames, keys, took, may=lambda down: False, also=()):
   if half >= most_ * 1000 or free and sum(t > 2 * LATE for t in took) > len(took) // 20: broken.append(f"late: {half:.0f} ms at the median, and the slowest {[round(t * 1000) for t in took[-5:]]} ms")
   assert not broken, "\n".join(broken)
 
-def parts(many): return "\n\n".join(f"Part {n} of the answer tells what was found at place {n}, in words enough to fill more than one row of the window, so the text of part {n} grows as that of a real answer does." for n in range(1, many + 1))
-STREAM = f'''say({parts(3)!r})
+SOME = "amber basin cedar delta ember fjord grove harbor island jasper kettle lantern meadow nickel orchard pepper quarry ribbon saddle timber umber valley willow yarrow zephyr anchor bridge candle dagger engine feather garnet hammer indigo jungle".split()
+def parts(many, of="answer"):
+  """Paragraphs of which no two rows are alike, since rows that repeat look as if they moved."""
+  some = random.Random(of)
+  return "\n\n".join(f"Part {n} of the {of} tells of " + ", ".join(some.choice(SOME) + " " + some.choice(SOME) for _ in range(12)) + "." for n in range(1, many + 1))
+STREAM = f'''say({parts(3, "start")!r})
 ---
 # slowly
 # Look at what stands here before the answer

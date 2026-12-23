@@ -7,7 +7,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `window/window.py` is each widget of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
-- `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
+- `cargo xtask` is the one door for who works on furb: `check` is the only way to test. It proves what you changed and skips what held on the same files, and each change waits for it, so make it faster before you add to it, `land` is the one way into
   main and waits for a build alone, `land --after` plays each check there, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts the Rust that ships and what a model
   reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
@@ -16,8 +16,12 @@ A harness in which each reply of a model is a Python program that runs at once, 
   work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
 - `uv run --no-project -p 3.14 python -B check/lessons.py <file or word>` (`python3` of macOS is 3.9 and lacks `tomllib`), before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
-- Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
-- Load the skill `window` before you design, change or judge what a person sees or does there.
+- Load a skill of `.agents/skills` before the first edit that it is for:
+  - `design` for any part that you design, change or judge. It names the skill `design-<part>` that holds each decision on it with its weights, and what proved false.
+  - `rust` for any Rust, and `rust-io` too when it awaits, starts a process or writes a file. `sqlite` for the log of an agent.
+  - `window` for what a person sees or does there.
+  - `testing` for a test or the proof of a change, `measure` before you say that something is fast, small or unused, `review` before a change lands.
+- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
@@ -66,7 +70,7 @@ judge any other design. A check has a control that must fail, and says that it s
 1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
 2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
 3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
-4. What was believed, what showed it false and what changed goes to the end of the skill `design`, so that no
+4. What was believed, what showed it false and what changed goes to the end of the skill `design-<part>` that holds it, so that no
    later turn believes it again.
 5. Before a part is built, take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once,
    restarted, replayed, grown too big. Weigh each case that no decision answers. Large questions alone leave the gaps between them.

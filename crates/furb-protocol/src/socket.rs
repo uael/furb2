@@ -31,6 +31,7 @@ struct Line<'a> {
   past: Option<i64>,
   agents: Option<IgnoredAny>,
   people: Option<IgnoredAny>,
+  context: Option<IgnoredAny>,
   begin: Option<Begin>,
   end: Option<String>,
   most: Option<i64>,
@@ -136,6 +137,7 @@ impl Caller {
       return Ok(match (line.past, line.files, line.paths) {
         _ if line.agents.is_some() => What::Agents,
         _ if line.people.is_some() => What::People,
+        _ if line.context.is_some() => What::Context,
         (Some(row), ..) => What::Past(row),
         // The files of the owner are open to who could read them with a command as well.
         (_, Some(patterns), _) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),

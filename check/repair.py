@@ -202,7 +202,7 @@ def control():
     base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
     rust = "crates/furb-session/src/work.rs"
     work, old, new = (tree / rust).read_text(), "[a part of it still runs after its end]", "[a part of it goes on]"
-    if work.count(old) != 1: sys.exit("the place of the planted fault in Rust is gone")
+    if work.count(old) != 1 or "_asyncio_future_blocking = None" not in engine: sys.exit("the place of a planted fault is gone")
     left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')))"))\n  law({new!r} in got, got)\n'
     for name, files, says in (
       ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, ""),
@@ -215,7 +215,7 @@ def control():
       ("a case that fails by itself", {"check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"check/cases/undo.py": case, "text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
-      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails")):
+      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("_asyncio_future_blocking = None", "_other = None")}, "walks: fails")):
       git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
       why, kept = judged(tree, base, "undo")
       seen = says in why and bool(kept) == (not says); wrong += not seen

@@ -132,7 +132,7 @@ let text = fs::read_to_string(path).map_err(Fault::at(path))?;    // Good
 A person reads this code, not only an agent. He opens a crate at its `lib.rs`, and knows from there what it does and how to use it.
 - A crate has one job, which its name says. Cut where a reader would need two subjects at once, never by size alone.
 - The crates depend on each other in one direction, so there is an order in which to read them. When two need each other, the type that they share belongs to the lower one.
-- `lib.rs` is the contract. Each public type, function and trait stands there itself, in reading order, as in a C header. No `pub use` brings one from another module, since the reader would have to follow it. A public module is a contract too, in its own file.
+- `lib.rs` is the contract. Each public type, function and trait stands there itself, in reading order, as in a C header. No `pub use` brings one from another module of the crate, since the reader would have to follow it. A type of a lower crate that stands in its signatures, as `Fault`, it passes on. A public module is a contract too, in its own file.
 - A public function only calls the function of a private module that does the work. A body that reads one field or builds one value stays: it already reads as a header.
 - The private module is a child of the contract, so it reaches the private fields of a contract type. Never widen a field for it.
 - What only its maker must know stands in the private module. What no other crate uses is not public.
