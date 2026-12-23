@@ -654,6 +654,21 @@ It is sorted by cause since one cause made many faults: the loss of 22 December 
 - **A ceiling and a hold**: the kit `ceiling` asks a person with a call that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
 - **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/interpreter.py` runs the hard proof on the one that was chosen.
 
+### 30. What comes from elsewhere
+
+Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb:kits/<name>` shows all of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| A kit of a stranger | `/install owner/repo` clones its repository into the home of furb, links its folder into `kits/` and turns it on in the open session | 90. A copy of the folder (55): nobody can say which commit runs, or what you changed in it. A registry (30): one more service, for what git does |
+| Its version | The commit of the clone runs until `/upgrade`, and a version that you named stays | 92. The newest at each start (15): code that nobody asked for runs with your rights |
+| Your change in a clone | `/upgrade` leaves it alone and says so, and `/uninstall` keeps the clone | 95. Throw it away (0) |
+| The name of a kit that comes with furb | The installed one takes its place, and `/install` says so | 82. Refuse it (50): a stranger could then not replace what is built in |
+| Trust | `/install` says that the program of the kit runs with your rights. A sandbox waits, as decision 14 says | 75 |
+| Tools of MCP | `await mcp("name")` gives a server whose tools are functions, and an agent reads what they take when it asks | 90. Each tool in the text of each agent (20): thousands of tokens before the first word |
+| The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
+| Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:

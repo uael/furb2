@@ -930,17 +930,22 @@ impl Session {
         let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", one.name, near(&one.name, models.iter().copied()), models.join(", "));
         self.end(&call, if self.config.running().any(|kit| kit.answers(&one.name)) { Ok(json!(one.name)) } else { Err(why()) }, None);
       }
-      Ok(Call::Setting(one)) => {
-        if one.value.is_null() || one.value == "" {
-          self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
-        } else {
-          return Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places, wish: one.into() }));
-        }
-      }
+      Ok(Call::Setting(one)) => return self.set(call, one),
       Ok(Call::Cost(_)) => self.end(&call, Ok(json!(self.log.cost()?)), None),
       Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
+  }
+
+  /// Tell a setting, or lay the task that changes it.
+  fn set(&mut self, call: Name, one: call::Setting) -> Result<Option<Task>> {
+    // A kit or a file that a command made just now counts already.
+    self.look()?;
+    if one.value.is_null() || one.value == "" {
+      self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
+      return Ok(None);
+    }
+    Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places: Arc::clone(&self.places), wish: one.into() }))
   }
 
   /// Bring each agent what changed in its texts and its settings, and say what that was.
@@ -1009,7 +1014,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "settings": self.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "folder": self.places.folder, "settings": self.config.given(kit)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }
