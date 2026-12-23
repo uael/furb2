@@ -56,6 +56,7 @@ RULES = [
   ("kits/chains/mind", "p", r"minds beside yours", "=others beside you"),
   ("kits/chains/mind", "p", r"craft holds programs that it runs before anybody asks it: chains with one craft read it from one cache", "=first_programs run before anybody asks it: agents with the same ones read them from one cache"),
   ("text/engine", "p", r"once no word of its prompt runs", "=once no program of its ask runs"),
+  ("text/engine", "p", r"craft holds its first replies, by you,", "=first_programs run first, by you,"),
   ("text/engine", "s", r"a function from turns to those", "=a function from history to what"),
   ("text/engine", "s", r"parts of the turns that it is given", "=parts of the history that it is given"),
   # plain English that only looks like an old word
@@ -119,7 +120,7 @@ RULES = [
   ("kits/|text/", "csp", r"(?:(?<![.\w])|(?<=\\n))mind(?=\((?:name|label|source))", "create_agent"),
   ("text/engine|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
   ("kits/|check/", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False))", "before_reply"),
-  ("text/engine", "p", r"while a first act runs", "=while a call with before_reply runs"),
+  ("text/engine", "p", r"while a first act runs", "=while one with before_reply runs"),
   # what the engine keeps
   ("text/engine", "c", r"(?:(?<![.\w])|(?<=\\n))asked\b", "sent"),
   ("", "csp", r"(?<=furb\.)news\b", "inbox"),
