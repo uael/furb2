@@ -1,5 +1,6 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
+LINES = {"/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], many=True); chose = [*globals().get('chose', []), got]",

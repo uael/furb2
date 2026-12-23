@@ -4,6 +4,9 @@ PROGRAMS = [
   "await consult(int, 'myself')", "await consult(int, 'both', fork(keep=lambda history: history[:4]))", "await handover()", "fork('x', keep=len, source='other')",
 ]
 WORDS = {("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
+LINES = {
+  "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
+}
 PLANTS = [
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
