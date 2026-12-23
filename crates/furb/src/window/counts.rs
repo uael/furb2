@@ -49,7 +49,7 @@ fn a_key() {
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let guest = Guest::new(&home.join("guest"), &home).unwrap();
   let base = json!([text("guest/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let heap = whole(guest.wake(&whole(guest.boot(&base)).unwrap())).unwrap();
+  let heap = whole(guest.wake(&whole(guest.boot(&base)).unwrap(), 0)).unwrap();
   let mut parts = Parts { heap, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/parts.py"))).unwrap();

@@ -145,7 +145,7 @@ fn fresh(here: &Here, guest: &Guest, texts: &Texts) -> Result<Heap> {
       image
     }
   };
-  Ok(whole(guest.wake(&image))?.with_fuel(FUEL))
+  Ok(whole(guest.wake(&image, 0))?.with_fuel(FUEL))
 }
 
 /// What the parts kept when they last ran, or nothing.
