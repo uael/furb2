@@ -86,7 +86,7 @@ def whole(story, got):
 
 def once(file, args, env):
   """One play of a run: does it end well, and the line that says why not."""
-  try: ran = subprocess.run(["nice", "-n", "19", "uv", "run", "-q", "--no-project", file, *args], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=MOST)
+  try: ran = subprocess.run(["nice", "-n", "10", "uv", "run", "-q", "--no-project", file, *args], cwd=ROOT, env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=MOST)
   except subprocess.TimeoutExpired: return False, f"no end after {MOST} s"
   lines = (ran.stdout + ran.stderr).strip().splitlines() or ["it said nothing"]
   return not ran.returncode, (next((line for line in lines if checks.NAMED.search(line)), lines[-1]) if ran.returncode else lines[-1]).strip()
