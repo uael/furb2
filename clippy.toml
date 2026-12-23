@@ -10,6 +10,11 @@ max-struct-bools = 1
 too-many-arguments-threshold = 4
 too-many-lines-threshold = 60
 
+# A change that a drop can cut in half: end it before the next wait.
+await-holding-invalid-types = [
+  { path = "rusqlite::Transaction", reason = "a drop at this wait takes the change back, and everybody else waits for the database until then" },
+]
+
 disallowed-methods = [
   { path = "futures_util::future::FutureExt::boxed", reason = "it hides the type and allocates: return `impl Future`" },
   { path = "futures_util::future::FutureExt::boxed_local", reason = "it hides the type and allocates: return `impl Future`" },
@@ -23,6 +28,7 @@ disallowed-methods = [
   { path = "std::fs::write", reason = "a kill leaves a torn file: replace the file whole" },
   { path = "std::process::Command::new", reason = "its waits stop the thread: on the loop use `compio::process::Command`, whose wait is a future" },
   { path = "std::sync::mpsc::channel", reason = "its wait stops the thread, and it has no bound: give the value back as the end of a future" },
+  { path = "std::thread::scope", reason = "it stops each future of the thread until its threads end: await `compio::runtime::spawn_blocking`" },
   { path = "std::thread::sleep", reason = "it stops each future of the thread: await the event, or `compio::time::sleep`" },
   { path = "std::thread::spawn", reason = "nothing awaits the thread: await `compio::runtime::spawn_blocking`" },
   { path = "std::time::Instant::now", reason = "the core takes the time as a value: one function of the edge expects this lint and reads the clock" },

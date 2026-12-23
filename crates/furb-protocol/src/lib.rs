@@ -193,7 +193,7 @@ pub struct Caller {
 pub enum Stage {
   /// It has said nothing yet, so a login can still name it.
   Fresh,
-  /// It speaks.
+  /// It gave its first line, so its name stays as it is.
   Speaks,
   /// It is a window, whose person counts as here.
   Window,
@@ -400,15 +400,21 @@ impl Words<'_> {
   pub fn event(&self, who: &str, whom: Whom) -> String { self.0.event(who, whom) }
 }
 
-/// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left. Take the lines away, and give what is
-/// left back as `rest`: it is the start of the next line, and the same memory takes what comes.
+/// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left.
+///
+/// Take the lines away, and give what is left back as `rest`: it is the start of the next line, and the same memory takes what comes.
+///
+/// Drop it only together with the connection: `rest` goes with it, and perhaps bytes that came.
 pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(usize, Vec<u8>)> { socket::lines(stream, rest).await }
 
 /// Writes to a client, and says whether he is still there. After the `last` bytes he reads an end. It gives the memory of the bytes back.
+///
+/// Drop it only together with the connection: he may have got a part of a line.
 pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec<u8>) { socket::send(stream, bytes, last).await }
 
-/// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
-/// and the rest of what the provider says of them. That is `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
+/// What the program of a provider wrote, as `[program, used, spent]`.
+///
+/// It is the program that the model replied, how many tokens it read and wrote, and the rest of what the provider says of them: `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
 /// the model, for how many seconds the cache `keeps` it, what it costs at list price in `usd`, and whether a subscription covers it, as `plan`.
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.

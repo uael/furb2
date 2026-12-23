@@ -82,6 +82,8 @@ impl Session {
   }
 
   /// Takes each step that waits, in a session that is a [`copy`]. Nothing leaves it. It gives each agent that cannot go on, with the reason.
+  ///
+  /// It writes into the copy alone, so a drop costs the session itself nothing.
   pub async fn take(self) -> Result<Vec<(String, String)>> {
     host::take(self.0).await
   }
@@ -89,7 +91,7 @@ impl Session {
   /// Runs the loop for the clients that come to `socket`, until the store fails.
   ///
   /// With `once` it also ends when stdin does, which is when the process that started it is gone. Commands of the session can still run
-  /// then: end them by [`furb_machine::job::stop_all`].
+  /// then: end them by [`furb_machine::job::stop_all`]. A drop does the same as a kill, and the next session goes on from the log.
   pub async fn live(self, socket: UnixListener, once: bool) -> Result<()> {
     host::live(self.0, socket, once).await
   }
@@ -129,7 +131,8 @@ pub fn copy(from: &Path, folder: &Path) -> Result<()> {
   host::copy(from, folder)
 }
 
-/// Plays the past of an agent on another text, as the `ask.json` of `folder` says, and prints what came of it as one line.
+/// Plays the past of an agent on another text, as the `ask.json` of `folder` says, and prints what came of it as one line. A drop prints
+/// nothing.
 pub async fn test_on_past(folder: &Path, interpreter: Rc<Interpreter>) -> Result<()> {
   trial::run(folder, interpreter).await
 }

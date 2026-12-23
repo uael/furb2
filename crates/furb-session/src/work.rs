@@ -34,7 +34,7 @@ pub(crate) enum Work {
   Trial,
 }
 
-/// What ended.
+/// The end of a [`Task`], with all that it took along.
 pub(crate) enum Done {
   Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },

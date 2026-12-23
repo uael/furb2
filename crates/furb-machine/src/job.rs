@@ -146,10 +146,10 @@ pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 /// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
 pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
 
-/// Stops each job in the folder `jobs`, and waits until all of them have ended. One that cannot be stopped keeps no other running: the first
-/// fault comes back once the others have ended, and names its folder.
+/// Stops each job in the folder `jobs`, and waits until all of them have ended.
 ///
-/// It does not reach what a command left behind when it ended, which is [`End::left`].
+/// One that cannot be stopped keeps no other running: the first fault comes back once the others have ended, and names
+/// its folder. It does not reach what a command left behind when it ended, which is [`End::left`].
 pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }
 
 /// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone.
@@ -157,7 +157,9 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder
 /// A folder that is removed while its supervisor lives comes back with the end that the supervisor writes, so remove none by other means.
 pub fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::remove(folder, supervisor) }
 
-/// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
+/// Reads `out` or `err` as text.
+///
+/// When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
 /// between them that says how much is left out and where all of it stands. A program reads [`Output::cut`] and never looks for that line.
 ///
 /// It never fails: a file that cannot be read gives the reason in its place, in brackets.
@@ -172,5 +174,6 @@ pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path
 /// The whole life of a supervisor. The program of [`Supervisor`] calls it when it is started with `keep <folder>`, and ends when it returns. It
 /// needs a runtime of compio.
 ///
-/// Call it nowhere else: it takes the process out of its session, and it relies on the lock that [`run`] gives it as stdin.
+/// Call it nowhere else: it takes the process out of its session, and it relies on the lock that [`run`] gives it as stdin. Never drop it: the
+/// command would run on with nobody to write its end.
 pub async fn keep(folder: &Path) -> io::Result<()> { supervisor::keep(folder).await }

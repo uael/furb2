@@ -103,7 +103,7 @@ pub struct Event {
 /// An event with the row and the time that it takes.
 #[derive(Clone, Debug)]
 pub struct Step {
-  /// The event.
+  /// What happened, before the log holds it.
   pub event: Event,
   /// Its row, one after the last one.
   pub row: i64,
@@ -300,7 +300,7 @@ impl Log {
     events::place(&self.db, key, look)
   }
 
-  /// What a row says.
+  /// The JSON of an event or a call as it was kept, or nothing when the log has no such row.
   pub fn said(&self, row: i64) -> Result<Option<String>> {
     events::said(&self.db, row)
   }

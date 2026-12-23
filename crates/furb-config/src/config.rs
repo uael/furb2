@@ -284,7 +284,7 @@ fn line(text: &str, at: usize) -> usize {
   text.bytes().take(at).filter(|byte| *byte == b'\n').count() + 1
 }
 
-/// Where a text is no TOML, and why.
+/// The line of the first mistake, counted from 1, and what is wrong there, in one line.
 fn torn(text: &str, why: &TomlError) -> (usize, String) {
   (line(text, why.span().map_or(0, |span| span.start)), why.message().trim().replace('\n', ", "))
 }

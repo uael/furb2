@@ -107,7 +107,7 @@ pub const FRONT: usize = 1 << 16;
 /// A file that furb keeps for itself. No byte of it changes any more, since a new one takes its place whole. So it can be mapped.
 #[derive(Debug)]
 pub struct Kept {
-  /// The file.
+  /// Open for reading, at the place [`from`](Self::from).
   pub file: File,
   /// The line that was kept with the text.
   pub note: String,

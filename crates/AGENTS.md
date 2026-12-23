@@ -47,9 +47,23 @@ How each ring opens. Those of the trial and of the build come with these parts:
 - Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
 
+## The words of a contract
+
+The words do not count in the bound on the lines of Rust, so that nobody saves a line by leaving out a promise. They have a bound of their own, by item.
+
+| Option | Weight | Why |
+|---|---|---|
+| **A length for each item, by its kind, and two rules on what it says: `check/contracts.py`. A fresh reader at the review** | 86 | It names the one comment that is too long. A contract of 45 items may be longer than one of three. |
+| One total for all crates | 62 | It says that something is too long, and not what. The last one to write pays for all before him. |
+| A share of each crate | 40 | Words make up half of `furb-protocol` and an eighth of `furb-session`, and both are right: one is nearly all contract. More code would buy more words. |
+| Only a reader, with no number | 58 | Nobody reads all of it at each commit. |
+
+- The bounds stand just over what stands today, so they stop growth and ask for no rewrite. When the longest one gets shorter, lower its bound.
+- `# Errors` at each function that gives a `Result` (30) would add 87 sections, and most would say that the disk can fail. The skill `rust-contracts` says when a failure needs words.
+
 ## Memory
 
-Every allocation counts: arenas and allocators fit to each need, and no global one of ours.
+Every allocation counts: arenas and allocators fit to each need. The aim is that our own code asks the global allocator for nothing once it runs, and `rust-memory` says how far stable Rust lets it.
 
 | Option | Weight | Why |
 |---|---|---|

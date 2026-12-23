@@ -57,11 +57,11 @@ enum Job {
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
-  /// What a kit shows, by what is asked of it.
+  /// Runs the program of a kit that answers a question of a window.
   Show { asked: String, places: Arc<Places>, config: Arc<Config>, kit: String, said: Value },
 }
 
-/// What came.
+/// The end of a [`Job`], with all that it took along.
 enum Came {
   Of(Rc<str>, Done),
   Checked(Box<change::Try>, Option<String>),
@@ -329,7 +329,7 @@ impl Host {
     })
   }
 
-  /// Give a client a line.
+  /// Queue a line for a connection, or give it to the call that speaks as this client. One who left hears nothing.
   fn put(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
     let over = match &one.to {

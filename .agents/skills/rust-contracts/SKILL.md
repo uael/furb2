@@ -99,7 +99,7 @@ A comment inside a body gives a reason that the code cannot show: why this order
 
 ## What a machine holds, and what it cannot
 
-`check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items. No machine reads the words yet, so look yourself for a comment that adds no word to its item, and for a public `async fn` that is silent on a drop. Words count in no bound on the size of the code, so never cut a promise to save a line. When a comment is too long, one of these is true: two items hide in one, the type should hold the promise, the inside leaks out, or the promise belongs to the head.
+`check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items. It also reads the words, and refuses three things: a comment that adds no word to its item, a public async fn that is silent on a drop, and one longer than its place permits. The bounds stand in it as `LONGEST`. Words count in no bound on the size of the code, so never cut a promise to save a line. When a comment is too long, one of these is true: two items hide in one, the type should hold the promise, the inside leaks out, or the promise belongs to the head.
 
 Whether the words are true and enough no machine will see. So before you call a contract done:
 1. Read each sentence against the code, and name the line that makes it true.

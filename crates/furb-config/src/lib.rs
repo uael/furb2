@@ -73,7 +73,7 @@ pub struct Config(config::Config);
 pub struct Kit {
   /// Its name, which is that of its folder.
   pub name: String,
-  /// Its folder.
+  /// Where its `kit.toml` stands. All its other paths begin here.
   pub folder: PathBuf,
   /// The kits without which it cannot run.
   pub needs: Vec<String>,
@@ -105,8 +105,9 @@ pub struct Wish {
 /// The value of each setting as the log of a session last said it, with the file and the line that gave it.
 pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
-/// How a file stood when it was looked at: when it changed, its size and its place on the disk, or nothing when none stood there. Two marks of
-/// one path that differ say that the file changed in between, with no need to read it.
+/// How a file stood when it was looked at. Two marks of one path that differ say that the file changed in between, with no need to read it.
+///
+/// It holds when the file changed, its size and its place on the disk, or nothing when none stood there.
 pub type Mark = Option<(i64, i64, u64, u64)>;
 
 /// A file or a folder, as it stood when it was read.

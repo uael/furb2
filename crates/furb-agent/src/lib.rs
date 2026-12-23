@@ -102,7 +102,8 @@ impl Interpreter {
   /// A sandbox that goes on from the saved memory of an agent, or from the snapshot in a file. Either is mapped into its memory, so
   /// an agent has only those pages for itself that it changed.
   ///
-  /// The snapshot is only a cache. When its file is missing or damaged, it is made again from the texts and kept there.
+  /// The snapshot is only a cache. When its file is missing or damaged, it is made again from the texts and kept there. A drop leaves a whole
+  /// snapshot or none.
   pub async fn open(&self, from: &Start<'_>) -> Result<Sandbox, Fault> {
     self.0.open(from).await.map(Sandbox)
   }
@@ -111,7 +112,8 @@ impl Interpreter {
 impl Sandbox {
   /// Lets the agent hear one event, a JSON array, with the time and the row that the log gave it. [`Sandbox::said`] then gives its answer.
   ///
-  /// It gives way to other work on its thread again and again, also while the program of the agent computes.
+  /// It gives way to other work on its thread again and again, also while the program of the agent computes. A drop leaves the memory in the
+  /// middle of a change, so drop the sandbox too, as after [`Stopped`].
   pub async fn step(&mut self, now: f64, row: i64, event: &[u8]) -> Result<(), Stopped> {
     self.0.step(now, row, event).await
   }
