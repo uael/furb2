@@ -224,12 +224,23 @@ def marked_():
   points = [".".join(of) for of in zip(*letters)]
   return ["".join(" ▀▄█"[(a == "#") + 2 * (b == "#")] for a, b in zip(*points[n:n + 2])) for n in (0, 2, 4)]
 
+@widget("mends")
+def mends(model):
+  """The command that makes a model ready which is not, as /openrouter: the kit of that model gives it."""
+def mending(name):
+  one = ready(name)
+  return show("mends", one) if one and not one["ready"] else None
+@click("mend")
+def _(name):
+  if way := mending(name): order(way)
+
 @widget("welcome")
 def welcome():
   model = agents.get(view.agent, {}).get("model") or ""
   one = ready(model)
   shut = f"{model} is not ready. {one['why']}" if one and not one["ready"] else ""
-  return column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?", lead="  "), text((shut, "bad"), measure=60, lead="  ") if shut else text((f"{model} answers as {one['who']}", "dim"), lead="  ") if one.get("who") else None)
+  way = mending(model)
+  return column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?", lead="  "), text((shut, "bad"), measure=60, lead="  ") if shut else text((f"{model} answers as {one['who']}", "dim"), lead="  ") if one.get("who") else None, text((way, "accent", f"mend {model}"), ("  makes it ready", "dim"), lead="  ") if way else None)
 
 crowds = types.SimpleNamespace(of=None, yes=False)
 def crowd():
@@ -331,6 +342,10 @@ def noted_(code, hot):
   return next((notes[n - 1] for n in sorted(hot) if n - 1 in notes), "")
 
 FEW = 12  # the most lines of a program that show while it is written
+
+def version(a):
+  """The whole name of the model that gave a reply, as its provider told it, or none."""
+  return ((a.value[2] or {}).get("version") or "") if a.kind == "reply" and a.value and len(a.value) > 2 else ""
 
 @widget("program")
 def program(i):
@@ -936,6 +951,7 @@ def found():
   at = word()
   f = at and sorts("complete").get(at[0])
   got = f and call("complete", f, at[1]) or []
+  if getattr(f, "sorts", False): return got  # it filters and sorts by itself
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
@@ -958,11 +974,48 @@ def names(so):
   """Whom a message can go to, then the files that it can speak of."""
   return [["people", "everyone here, and no agent"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in living().items()), *([p, ""] for p in look(paths=so))]
 
+def reads(n): return f", reads {thousands(n)}" if n else ""
+
+HANDFUL = 12  # so many models of a pattern stand in the list by themselves, as those on his own machine: more come with his letters
+listing = types.SimpleNamespace(of=None, has=None, rows=[], asked=None, got=[])
+def every_model():
+  """Each name that /model can take, with what it stands for: (name, its versions in small letters, what is said of it, whether it comes from a pattern). The one that answers comes first, then what is ready."""
+  of, (has, _) = look(models=True), leveled(agents.get(view.agent, {}).get("model") or "")
+  if of == listing.of and has == listing.has: return listing.rows
+  rows, seen = [], set()
+  for m in sorted(of, key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*"))):
+    name, whole, of_all = m["name"].rstrip("*"), m.get("has") or {}, m["name"].endswith("*")
+    now_, what = "it answers now" * (m["name"] == has), ", ".join((v + reads(n)) if v != name else reads(n)[2:] for v, n in whole.items())
+    if of_all and m["ready"] and 0 < len(whole) <= HANDFUL:
+      rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], m.get("who") or "", "it answers now" * (v == has)])) or "ready", False) for v, n in whole.items() if v not in seen]
+      seen.update(whole); continue
+    if of_all: what = f"{len(whole):,} model{'s' * (len(whole) > 1)}: type a part of a name" if whole else "any name that begins so"
+    told = "   ".join(filter(None, [what, now_])) or "ready"
+    rows.append((name, "" if of_all else " ".join(whole).lower(), told if m["ready"] else f"not ready   ↵ runs {way}   {m['why']}" if (way := show("mends", m)) else f"not ready: {m['why']}", False))
+    seen.add(name)
+    if of_all and m["ready"]: rows += [(v, "", "   ".join(filter(None, [reads(n)[2:], "it answers now" * (v == has)])) or "ready", True) for v, n in whole.items() if v not in seen]
+  listing.of, listing.has, listing.rows, listing.asked = of, has, rows, None
+  return rows
+
 @complete("/model")
-def models(_):
-  """The models of the kits: what is ready to use comes first."""
-  has, _ = leveled(agents.get(view.agent, {}).get("model") or "")
-  return [[m["name"].rstrip("*"), ("it answers now" if m["name"] == has else "ready") + f", {m['kit']}" + ", and any name that begins so" * m["name"].endswith("*") if m["ready"] else f"not ready: {m['why']}"] for m in sorted(look(models=True), key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*")))]
+def models(so):
+  """The models of the kits. With no word yet each name and each pattern, then all whose name has the parts of the word in their order, the best first."""
+  rows = every_model()
+  if listing.asked == so: return listing.got
+  low = so.lower()
+  parts = [p for p in re.split(r"[/\s]+", low) if p]
+  seek = re.compile(".*?".join(re.escape(p) for p in parts))
+  def fit(row):
+    name = row[0].lower()
+    if name == low and row[0][-1:] == "/": return None  # it is typed already, and its models follow
+    m = seek.search(name)
+    if not m: return (3, 0) if low and low in row[1] else None
+    return (0 if name.startswith(low) else 1 if name.rsplit("/", 1)[-1].startswith(parts[-1]) else 2, row[3], len(name) * (low[-1:] != "/"))
+  if not parts: got = [r for r in rows if not r[3]]
+  else: got = [r for k, r in sorted(((fit(r), r) for r in rows), key=lambda one: one[0] or (9,)) if k is not None]
+  listing.asked, listing.got = so, [[name, about] for name, _, about, _ in got]
+  return listing.got
+models.sorts = True
 
 @complete("/effort")
 def efforts(_):
@@ -998,7 +1051,7 @@ def listed():
   lo = max(0, min(now.pick - 3, len(got) - 8))
   of = word()[0] if len(word()[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
-  rows = [row(text(" ", w=2), text((of + name, "bold" if i == now.pick else ""), w=wide, cut=True), text((about, "" if i == now.pick else "dim"), grow=True, cut=True), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
+  rows = [row(text(" ", w=2), text((of + name, "bold" if i == now.pick else ""), w=wide - 2, cut=True), text(" ", w=2), text((about, "" if i == now.pick else "dim"), grow=True, cut=True), text(" ", w=2), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
   return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}", "faint"), lead="  ") if len(got) > 8 else None), "fill", pad=0)
 
 @widget("steers")
@@ -1047,6 +1100,7 @@ def foot():
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
   if got := found():
     at, name = word(), got[now.pick % len(got)][0]
+    if at[0] == "/model" and (way := mending(name)): return hints(("enter", f"runs {way}", "enter"), *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
     runs_ = at[0] == "/" and not any(w["must"] for w in usage().get(name, ([],))[0])
     return hints(("enter", "runs it" if runs_ else "takes it" if at[1] != name else "send", "enter"), *[("tab", "writes it", "tab")] * runs_, *[("↑ ↓", "choose", "")] * (len(got) > 1), ("esc", "closes the list", "esc"))
   back = [("esc", f"back to {home()}", "esc")] * (view.agent != home())
@@ -1081,6 +1135,7 @@ def enter():
     except ValueError as why: return notice(str(why), "warn")
     return fill("")
   got, at = found(), word()
+  if at and at[0] == "/model" and (way := mending(got[now.pick % len(got)][0] if got else at[1])): fill(""); return order(way)
   if got and at[1] != got[now.pick % len(got)][0]:
     name = got[now.pick % len(got)][0]
     tab()
@@ -1311,7 +1366,7 @@ def _(which):
 @tip("fold")
 def _(which):
   a = shown_as(which)[0].call
-  return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {a.words[0]}", "dim"), ("   press folds it, the second button does more", "faint")]
+  return [(f"{when(a.at)}  written in {seconds(a.end - a.at)} by {a.words[0]}{", " * bool(version(a))}{version(a)}", "dim"), ("   press folds it, the second button does more", "faint")]
 @tip("file")
 def _(where): return [(where if where[:1] in "/~" else f"{me.folder}/{where}", ""), ("   press opens it", "faint")]
 @tip("link")

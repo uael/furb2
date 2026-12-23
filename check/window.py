@@ -26,6 +26,8 @@ STILL = 300  # seconds that a whole scenario may take, since a call that blocks 
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys, time
+if sys.argv[1:] == ["who"]:
+  print(json.dumps({"script": {"has": {"script-1-0": 1000000}}, "many/*": {"has": {f"many/maker{n % 3}/{kind}-{n}": 200000 for n in range(120) for kind in ("sonnet", "coder")}}, "shut/*": {"why": "no key"}, "local/*": {"who": "Ollama on this machine", "has": {"local/qwen3:8b": 32768}}})); sys.exit()
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
 text = words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]
@@ -33,7 +35,10 @@ if text.startswith("# slowly\\n"):  # as a model writes, a few letters at a time
   text = text[9:]
   for at in range(0, len(text), 8): print(json.dumps({"text": text[at:at + 8]}), flush=True); time.sleep(0.02)
 else: print(json.dumps({"text": text}))
-print(json.dumps({"done": {"used": 1000}}))
+told = os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "versions")  # one for each reply, where a scenario names some
+those = open(told).read().split() if os.path.exists(told) else [None]
+version = those[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(those) - 1)]
+print(json.dumps({"done": {"used": 1000, **({"version": version} if version else {})}}))
 '''
 
 SSHD = '''#!/usr/bin/env python3
@@ -460,6 +465,17 @@ def paused(w):
   w.until("‖ paused  go on  by .*: once more"); w.type("are you there ?\r")
   w.until("The pause is over, since"); w.until("I am here"); w.until("to main +script"); w.rest(0.5)
   assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
+
+def versions(w):
+  """The list of models says which version a name stands for and how much it reads, a pattern opens to its models as he types, and the room says once when a name stands for another version."""
+  w.until("to main +script"); w.type("/model "); w.until("script +script-1-0, reads 1M +it answers now")
+  w.type("local"); w.until("local/qwen3:8b +reads 32.*Ollama on this machine")  # a few stand there by themselves, with no row for the pattern
+  w.type("\x15/model shut"); w.until("shut/ +not ready +↵ runs /mended +no key"); w.type("\r"); w.until("the way to a key is open"); assert "/model" not in w.text(), "a model that cannot answer is taken"
+  w.type("/model many"); w.until("many/ +240 models"); w.type("/son"); w.until("many/maker0/sonnet-0 +reads 200k"); w.until("1 of 120")
+  assert "coder" not in w.text(), "a model that does not fit is offered"
+  w.type("\x15go\r"); w.until("heard one"); assert "from here on" not in w.text(), "the first version is told as a change"
+  w.type("go\r"); w.until("script is script-2-0 from here on, and was script-1-0"); w.until("heard two")
+  w.type("go\r"); w.until("heard three"); assert w.text().count("from here on") == 1, "it is told at each answer"
 
 def asks(w):
   """What he types never answers a question to which he did not turn, with an empty input or a draft. Tab turns the input to it."""
@@ -1074,6 +1090,7 @@ PLANTS = {
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
   "lands": "",  # it gives the program another time
+  "versions": '@wrap("side")\ndef same(below):\n  for a in calls.values():\n    if a.kind == "reply" and a.value and len(a.value) > 2: a.value[2].pop("version", None)\n  return below\n',
   "tilde": '@wrap("screen")\ndef whole(page): me.home = ""; return page\n',
   "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
@@ -1139,6 +1156,7 @@ say("heard")''',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "paused": 'say("I am here")',
+  "versions": 'say("heard one")\n---\nsay("heard two")\n---\nsay("heard three")',
   "tilde": '''home = (await bash("cd; pwd")).strip()
 await read(f"{home}/src/a.rs")
 say(f"""It stands in {home}/src/a.rs, and not in {home}2/b.rs.
@@ -1156,7 +1174,7 @@ say("It is gone")''',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, versions, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 for path in sorted((ROOT / "check/scenes").glob("*.py")):  # a scenario in a file of its own, so two that are made at once never meet in this one
   exec(compile(path.read_text(), str(path), "exec"), own := {})
@@ -1195,6 +1213,7 @@ def stage(name):
     shutil.copytree(OWN, kit.parent / pathlib.Path(OWN).name, ignore=shutil.ignore_patterns(".git", "__pycache__"))
     with (base / "home/furb.toml").open("a") as file: file.write(f"kits.{pathlib.Path(OWN).name}.on = true\n")
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\nefforts = { "*" = ["low", "high"] }\n')
+  if name.rstrip("!") == "versions": (kit / "versions").write_text("script-1-0 script-2-0"); (kit / "kit.toml").write_text((kit / "kit.toml").read_text().replace('models = ["script"]', 'models = ["script", "many/*", "shut/*", "local/*"]\nwho = true')); (kit / "window.py").write_text('@wrap("mends")\ndef _(below, model): return "/mended" if model["name"] == "shut/*" else below\n@command\ndef mended():\n  """Make it ready."""\n  notice("the way to a key is open", "dim", 9)\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
