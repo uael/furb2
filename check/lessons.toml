@@ -357,6 +357,7 @@ name = "outside"
 cause = "Something outside furb behaves otherwise than somebody believed: a provider, a system, a terminal, a tool."
 once = "Claude Code that adds an email or a reply of its own, a socket path past 103 bytes, line endings, a terminal that draws a sign two cells wide, a kernel that refuses a program that changed."
 held = [
+  { law = "An account with no money left gives way to the next one, in each form in which Claude Code says it.", case = "kits/claude/try.py spend limit" },
   { law = "What Claude Code adds or changes by itself is seen on a stand-in.", case = "kits/claude/try.py same bytes" },
   { law = "A path that a socket cannot take still serves.", case = "check/breaks.py far" },
 ]

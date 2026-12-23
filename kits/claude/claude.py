@@ -17,7 +17,7 @@ FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json -
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
 # What the words of Claude Code mean, since they are all that it gives. The first that fits counts.
 CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
-  ('limit', 'usage limit|limit.*resets'),
+  ('limit', '(?<!not your )(usage|spend) limit|out of (extra )?usage|limit.*resets'),
   (SIGNED_OUT, '/login|not logged in|invalid api key|oauth (access )?token|authentication_error|invalid bearer'),
   ('too long', 'too long|context (limit|window)|request too large'),
   ('needs a person', 'issue with the selected model'),
@@ -299,7 +299,7 @@ def main():
     if problem.kind in (SIGNED_OUT, LOCKED):
       accounts.signed_out(name, why, 4 if problem.kind == LOCKED else 1)
     elif problem.kind == 'limit':
-      accounts.until(name) > time.time() or accounts.park(name, 'at its limit', time.time() + 300)
+      accounts.until(name) > time.time() or accounts.park(name, 'at its limit: ' + why[:200], time.time() + 300)
     else:
       wait('%s: %s. It is asked again then' % (problem.kind, why), time.time() + min(60, 2 ** tries))
 

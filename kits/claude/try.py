@@ -21,6 +21,9 @@ WORDS = {
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
+  'a busy host that speaks of a limit': ('API Error: Server is temporarily limiting requests (not your usage limit)', 429),
+  'spend limit': ("You've hit your monthly spend limit \u00b7 raise it at clau.de/usage-credits", 429),
+  'no credits': ("You're out of usage credits \u00b7 /usage-credits to buy more", None),
 }
 THOUGHT = {'type': 'thinking', 'thinking': '', 'signature': 'c2lnbmVk'}
 LOGIN = {'loggedIn': True, 'email': 'ada@x.org', 'orgName': 'Acme', 'orgId': 'n1'}
@@ -147,6 +150,9 @@ CASES = {
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
   'busy': ({}, ['busy: '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
+  'a busy host that speaks of a limit': ({'accounts': [A, B]}, ['busy: '] + REPLY, None, ("(?<!not your )", "")),
+  'spend limit': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*spend limit'] + REPLY, None, ("(usage|spend) limit", "usage limit")),
+  'no credits': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*credits'] + REPLY, None, ("out of (extra )?usage|", "")),
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
@@ -195,6 +201,7 @@ HISTORY = {
   'a large result was cut (181feb4)': ['wire: words'],
   'a tool ran that Claude had refused, or twice (5f8f08f)': ['wire: tools', 'Claude has no tool here'],
   'a request that was tried again counted twice in the context (4c1ee9d)': ['network', 'busy'],
+  'an account had no money left, and the free ones were never tried': ['spend limit', 'no credits'],
   'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits'],
   'a reply was charged to credits (eee4a1f)': ['credits'],
   'the cache was asked for an hour, which costs more (4a27b23)': ['wire: cache'],

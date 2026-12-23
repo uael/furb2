@@ -33,7 +33,8 @@ here and 3.1 s in Pi (medians of 10), and each ask wrote about 1,060 tokens to t
 back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
 reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
 
-What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
+What fails begins with its class. A limit is told by its words alone, since Claude gives a busy host and an account with no money left the same status, 429:
+each form that Claude Code can say, such as a usage limit, a spend limit or no credits left, stands in `CLASSES` (90). Refused: each 429 as a limit (30), since a busy host would park a good account. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
 the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once.
 A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
