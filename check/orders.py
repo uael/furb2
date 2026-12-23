@@ -135,7 +135,7 @@ class Walk:
     exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
     self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
-    self.said, self.read, self.told, self.ever, self.ever_said, self.disk = [], [], [], [], [], {}
+    self.said, self.read, self.told, self.ever, self.disk = [], [], [], [], {}
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
@@ -346,7 +346,7 @@ class Walk:
   def say(self, to):
     if to != "@people": self.fresh.add(to or "room"); self.called.add(to or "room")
     says = ["", *(s for c in self.checks for s in getattr(c, "SAYS", []))]
-    self.said.append(f"message {len(self.said)} of ada. {says[self.rows % len(says)]}"); self.ever_said.append(self.said[-1]); self.step("say", "@ada", to, "", self.said[-1])
+    self.said.append(f"message {len(self.said)} of ada. {says[self.rows % len(says)]}"); self.step("say", "@ada", to, "", self.said[-1])
 
   def command(self, line): self.asks[f"command{self.rows + 1}"] = line, []; self.step("command", "@ada", line)
 

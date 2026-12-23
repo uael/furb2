@@ -7,7 +7,7 @@ It fails a function with no first line, one that no case brings to a good end, a
 words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS."""
 import inspect, json, os, re, sys
 from collections import Counter
-from orders import LATER, TEXTS, Broken, Walk
+from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
 ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5", 2.5), list: ("a b", ["a", "b"])}
 OURS = {  # what is written, and what the function takes: a text stands for the name of what runs in the walk
@@ -16,6 +16,7 @@ OURS = {  # what is written, and what the function takes: a text stands for the 
 }
 NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
+for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
 PROGRAM = """
 import inspect
 try:
@@ -35,7 +36,7 @@ def begun(texts):
     return got
   walk.kernel.step = step
   walk.step("say", "@ada", "", "", "hello"); settle(walk, ())
-  walk.give(reply(walk), ["lasts = bash('lasts')", 100])
+  walk.give(reply(walk), ["\n".join(["lasts = bash('lasts')", *(one.BEGUN for one in walk.checks if hasattr(one, "BEGUN"))]), 100])
   walk.step("prompt", f"prompt{walk.rows + 1}", "int", "from a person", [])
   walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "prompt": [*walk.shapes][0]}
   settle(walk, walk.own.values()); walk.sent.clear()

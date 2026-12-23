@@ -1,0 +1,116 @@
+"""wishes in the window: the open ones in one line over the input, what became of each message under it, and the whole list in /wishes."""
+import tomllib
+PATH = ".furb/wishes/list.toml"  # as in mind.py
+KEY = json.dumps({"files": [PATH]})
+SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "good"), "dropped": ("✗", "faint")}
+own = types.SimpleNamespace(text=None, rows=[], under={}, pick=0, wrong="")
+
+def flat(said): return " ".join(said.split())
+
+def those():
+  """The wishes of the file, as it was last seen."""
+  text = next((text for path, text in look(files=[PATH]) if path == PATH), "")
+  if text != own.text:
+    own.text, own.under = text, {}
+    try: own.rows, own.wrong = [{"state": "open", "who": "", "mind": "main", "id": "", **r} for r in tomllib.loads(text).get("wish", []) if r.get("words")], ""
+    except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{PATH} cannot be read: {why}"
+  return own.rows
+
+@on("line")
+def written(said):
+  """A mind wrote the list, so it is looked at now and not at the next turn of the clock."""
+  match said:
+    case {"fact": {"mind": mind, "said": ["done", id, *_]}} if (a := acts.get((mind, id))) and a.kind == "write" and a.words[0] == PATH and KEY in seen: seen[KEY]["at"] = 0
+
+def of(state): return [r for r in those() if r["state"] == state]
+
+@wrap("requests")
+def line(below):
+  """What is open, over the input. A click opens the list."""
+  open_, rules, done = of("open"), of("rule"), of("done")
+  if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
+  if not open_ and not rules or panel in dialogs: return below
+  count = [(f"{len(open_)} open", "accent")] * bool(open_) + [("  " * bool(open_) + many(len(rules), "rule"), "dim")] * bool(rules) + [(f"  {len(done)} done", "good")] * bool(done)
+  return column(below, text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=(" ☐ ", "accent"), right=("/wishes ", "faint"), cut=True, on="wishes"))
+
+@wrap("talk")
+def became(node, i):
+  """Under what a person said stands what became of it."""
+  if i.who[:1] != "@" or getattr(i, "plain", False): return node
+  rows = those()
+  if i.key not in own.under:
+    said = flat(i.text)
+    own.under[i.key] = [r for r in rows if r["who"] == i.who and all(p.strip() in said for p in re.split(r"…|\.\.\.", flat(r["words"])))]
+  if not own.under[i.key]: return node
+  return column(node, *[text((f"{r['id']} ", "faint"), (flat(r["words"]), "faint" if r["state"] in ("done", "dropped") else "dim"), lead=["  ", (SIGNS[r["state"]][0] + " ", SIGNS[r["state"]][1])], cut=True, on="wishes") for r in own.under[i.key]])
+
+def order_(): return of("open") + of("rule") + of("done")[::-1] + of("dropped")[::-1]
+
+def when(at): return time.strftime("%d %b %H:%M", time.localtime(at + me.offset)) if at else ""
+
+@wrap("room")
+def whole(room):
+  if panel not in dialogs: return room
+  rows = order_()
+  if not rows: return middle(column(text(("Nothing is on the list.", "bold")), "", text(("What you ask for comes here in your own words, and stays until a proof ends it. /wish and your words put it here yourself.", "dim"))))
+  own.pick %= len(rows)
+  high = max(3, me.height - 14)
+  lo = max(0, min(own.pick - high // 2, len(rows) - high))
+  shown = []
+  for n, r in enumerate(rows[lo:lo + high], lo):
+    on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
+    how = r.get("proof") or r.get("saw") or ""
+    shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[(short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=True, fill="mark" if on else "", on=f"wish {n}"))
+    if not on: continue
+    if len(flat(r["words"])) > me.width - 60 or "\n" in r["words"]: shown.append(text((r["words"], "dim"), lead="   ", most=8))
+    shown.append(text((f"{r['who'].strip('@')} to {r['mind']}, {when(r.get('at'))}", "faint"), lead="   "))
+    if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
+    if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
+  return column("", text(("Wishes ", "bold accent"), ("  ".join(f"{len(of(s))} {w}" for s, w in (("open", "open"), ("rule", "hold always"), ("done", "done"), ("dropped", "dropped")) if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)
+
+@wrap("input")
+def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
+
+@wrap("foot")
+def keys(foot):
+  if panel not in dialogs: return foot
+  return text(("enter", "dim"), (" ends, drops or opens it again  ", "faint"), ("p", "dim"), (" runs each proof again  ", "faint"), ("esc", "dim"), (" closes the list", "faint"), lead="  ", cut=True)
+
+async def decide(r):
+  """Ask what to do with one wish, and say it as the command that a mind has too."""
+  can = {"It is done, I say so": "/prove", "Drop it": "/drop"} if r["state"] in ("open", "rule") else {"Open it again": "/reopen"}
+  if r["state"] == "rule": can = {"Drop it": "/drop"}
+  got = await choose(short(flat(r["words"]), 60), [*can, "Leave it"])
+  if got in can: send(command=f"{can[got]} {r['id']}", to=r["mind"] if r["mind"] in minds else "main")
+
+def panel(name, *x):
+  """The keys while the list is open."""
+  rows = order_()
+  match name:
+    case "esc" | "ctrl+c" | "q": dialogs.remove(panel)
+    case "up" | "wheelup": own.pick -= 1
+    case "down" | "wheeldown": own.pick += 1
+    case "pageup" | "pagedown": own.pick = min(max(own.pick + (10 if name == "pagedown" else -10), 0), max(len(rows) - 1, 0))
+    case "type" if x[0] == "p": send(command="/prove", to="main"); notice("each proof runs again", "dim", 4)
+    case "enter" if rows: return decide(rows[own.pick % len(rows)])
+    case "click" if x[0].startswith("wish "):
+      n = int(x[0][5:])
+      if n == own.pick and rows: return decide(rows[n % len(rows)])
+      own.pick = n
+
+def open_list():
+  if panel not in dialogs: own.pick = 0; dialogs.append(panel)
+
+@command
+def wishes():
+  """Show what you asked for, in your words: what is open, what holds always, and what was done, with its proof."""
+  open_list()
+
+@key("click")
+def opens(name):
+  if name != "wishes": return False
+  open_list()
+
+@on("told")
+def answered(line, said):
+  if panel in dialogs: notice(said, "good", 8)
