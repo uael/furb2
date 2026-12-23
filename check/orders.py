@@ -188,7 +188,7 @@ KERNEL_PLANTS = [
 
 class Broken(Exception): pass
 
-def named(history):
+def labels(history):
   """Turns as they compare over sandboxes, since Python counts its tasks over all those of this process."""
   return [re.sub(r"Task-\d+", "Task", f"{[*t]}") for t in history]
 
@@ -255,7 +255,7 @@ class Walk:
     sys.modules["kernel"] = self.kernel
     for data in self.events: self.kernel.step(data)
     self.__dict__.update(state)
-    self.law(named(self.furb.history[:len(self.read)]) == named(self.read), "back", "the sandbox of that moment has other history")
+    self.law(labels(self.furb.history[:len(self.read)]) == labels(self.read), "back", "the sandbox of that moment has other history")
     self.read = [[*t] for t in self.furb.history[:len(self.read)]]
     for name in [name for name in self.open if name not in stands]: del self.open[name]; self.answer_types.pop(name, None) and self.move(name)
     self.ran.clear(); self.loose |= {*self.open}
@@ -306,7 +306,7 @@ class Walk:
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.past[words[1]:] = words[2]; self.law(named(self.past) == named(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
           if kind in ("reply", "first_programs"):
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
