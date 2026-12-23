@@ -1,5 +1,5 @@
 about = "Claude, through the program Claude Code and your subscription."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [provider]
 models = ["claude-*", "haiku", "sonnet", "opus", "fable"]

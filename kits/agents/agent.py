@@ -1,0 +1,57 @@
+"""agents: others beside you, which work while you do. A fresh one judges well, since it knows only what you tell it. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. To go on yourself with a short past, forget()."""
+
+def start_agent(label, model="", first_programs=()):
+  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: agents with the same ones read them from one cache.
+  await agents() lists all and who began each, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  return _begin(label, "", model, None, first_programs)
+
+def fork(label="fork", keep=None, source="", model="", first_programs=()):
+  """Begin a copy of you as you stand, for its name, or of source, such as an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
+  return _begin(label, source or me.name, model, keep, first_programs)
+
+async def consult(answer_type, message, who=""):
+  """Ask an agent for one answer, which ends it: a fresh one, or who. Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
+  created = who or start_agent("consult")
+  if isinstance(created, str): (created := loop().create_future()).set_result(who)
+  else: created.word = None  # a stop of this still ends it
+  try: return await ask(answer_type, message, await created)
+  finally: created.add_done_callback(_ended)
+
+async def handover(label="work", keep=None):
+  """Hand each ask that you still owe to a fork of you, so that you are free to talk. Its answers are yours."""
+  name = await fork(label, keep)
+  for p in [*asks.values()]:
+    if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
+  return name
+
+# What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
+_cuts = vars(me).setdefault("cuts", {})
+
+def _begin(label, source, model, keep, first_programs):
+  """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
+  given = {"first_programs": [*first_programs]} if first_programs else {}
+  if keep is not None:
+    if source != me.name: raise Refused("keep picks from your own past. A copy of another agent cuts its own: first_programs=[\"forget(lambda history: history[:40], '')\"]")
+    own = {id(t) for t in _picked(keep)}
+    given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
+    _cuts[given["cut"]] = [t for t in history if id(t) not in own]
+  return create_agent(label, source, model, given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+
+@on("created")
+def _begun(*_):
+  """A copy lets go of what its source left out for it, before anybody asks it."""
+  cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
+  _cuts.clear()
+  if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
+
+def _ended(created):
+  if not created.cancelled() and not created.exception(): retire(created.result()).heard = True
+
+async def _hand(p, name):
+  """An open ask waits for the copy as for any call, so a stop of it reaches the copy."""
+  asking.set(p)
+  try: got = await ask(p.answer_type, f"{p.id}, which you read above, is yours from here on. What already ran for it ends in {me.name}, so look at what stands before you start it again.", name)
+  except Refused as why:
+    if p.id in asks: to_inbox(p.id, f"{name} gave no answer to it: {why}")
+  else:
+    if p.id in asks: answer(got, p.id)
