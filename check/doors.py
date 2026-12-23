@@ -1,0 +1,76 @@
+"""doors: can a mind do all that a person does, and a person all that a mind does?
+
+check/commands.py runs each function of a mind once in a program and once as a command. This check runs it, and then gives each command that
+only a window has in three ways: typed in the window, by tell(line, about="/") in a program, and by `furb say`. Each way must show the same in that window.
+A command of a window that has no case here is a fault. Keys that move the view or the caret are no action, and are left out.
+
+  uv run --no-project -p 3.15 --with pyte python -B check/doors.py
+
+The control takes the place away where a window hears a mind: then the ways of a mind must fail."""
+import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
+from window import FURB, ROOT, SCRIPT, Window
+
+FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
+OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
+HEARS = '      case "tell", [to, "/", line]'
+# What is given, and what the window then shows. None is the end of the window.
+CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", "copied 1 line"), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one")}
+DOORS = {"typed": lambda line: None, "function": lambda line: f"/run tell({line!r}, about='/')", "command": lambda line: f"/tell about=/ {line}"}
+
+def given(name, door, root):
+  """One command through one door in a session of its own: nothing, or what is wrong."""
+  line, sought = CASES[name]
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve()
+  kit = base / "home/kits/script"
+  kit.mkdir(parents=True); (base / "room").mkdir()
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
+  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('tell("heard")')
+  env, side = {**os.environ, "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
+  furb = lambda text: side.append(subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+  w = Window(base, env=env)
+  try:
+    w.until("● script", 60)
+    if name == "copy": w.type("go\r"); w.until("main[^\n]*\n[^\n]*heard", 20)
+    if name == "stop": furb("/bash sleep 60"); w.until("sleep 60", 20); w.rest(0.5)
+    said = DOORS[door](line)
+    if said: furb(said)
+    else: w.type(line + "\r")
+    if sought: w.until(sought, 15)
+    else: ended(w)
+  except AssertionError as why: return f"{line}, {door}: {str(why)[-900:]}{''.join(one.communicate()[0] for one in side if one.poll() is not None)[-300:]}"
+  finally:
+    try: w.kill()
+    except OSError: pass
+    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"])
+    for one in side: one.kill(); one.wait()
+    shutil.rmtree(base, ignore_errors=True)
+
+def ended(w):
+  """The window leaves the terminal: its end gives the screen back."""
+  for _ in range(150):
+    if os.waitpid(w.pid, os.WNOHANG)[0]: return
+    w.read(0.1)
+  raise AssertionError(f"the window goes on:\n{w.text()}")
+
+def played(root, names, doors=DOORS):
+  with concurrent.futures.ThreadPoolExecutor(6) as pool: return [f for f in pool.map(lambda one: given(*one, root), [(n, d) for n in names for d in doors]) if f]
+
+def main():
+  bad = [f"no case here for /{name} of a window" for name in OWN if name not in CASES] + [f"no window has /{name}" for name in CASES if name not in OWN]
+  got = subprocess.run([sys.executable, "-B", "check/commands.py"], cwd=ROOT, capture_output=True, text=True)
+  if got.returncode: bad.append(f"commands: {(got.stdout + got.stderr)[-900:]}")
+  bad += played(ROOT, [n for n in CASES if n in OWN])
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve()
+  for part in "text", "guest", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  code = (base / "window/window.py").read_text()
+  if HEARS not in code: bad.append("the place of the control is gone")
+  (base / "window/window.py").write_text(code.replace(HEARS, HEARS + " if False"))
+  if len(played(base, ["help"])) != 2: bad.append("the control is not seen")
+  shutil.rmtree(base, ignore_errors=True)
+  print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))
+  print(got.stdout.splitlines()[0] if got.stdout else "", f"{len(CASES)} commands of a window through {len(DOORS)} doors, {len(bad)} faults", sep="\n")
+  sys.stdout.flush()
+  os._exit(bool(bad))
+
+if __name__ == "__main__": main()

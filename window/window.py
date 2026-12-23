@@ -332,6 +332,10 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
     a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
     match kind, w[1:]:
+      case "tell", [to, "/", line]:  # a mind gives a command of a window
+        mine = line[1:].split(" ")[0] in sorts("command")
+        put("note", at, key, text=f"{mind} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
+        if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "tell", [to, about, text]:
         talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about), answers=(mind, about) in orders)
         if (mind, about) in orders: tell("told", orders[mind, about], text)

@@ -19,8 +19,8 @@ print(json.dumps({"done": {"used": 1000}}))
 
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  def __init__(self, base, wide=100, high=30, who="ada"):
-    self.base, self.size = base, (wide, high)
+  def __init__(self, base, wide=100, high=30, who="ada", env=os.environ):
+    self.base, self.size, self.env = base, (wide, high), env
     self.room, self.who = base / "room", who
     self.open()
   def open(self):
@@ -30,7 +30,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
+      os.execve(FURB, ["furb"], {**self.env, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -65,7 +65,7 @@ class Window:
     done = subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
     assert not must or not done.returncode, "no daemon ran"
   def kill(self):
-    os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
+    os.kill(self.pid, signal.SIGKILL); os.close(self.fd); os.waitpid(self.pid, 0)  # closed first: on macOS a process ends only when its terminal has taken all that it wrote
   def said(self):
     """What people said, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
