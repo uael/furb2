@@ -197,6 +197,14 @@ pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>, last: bool) ->
   (got.is_ok() && ended, bytes)
 }
 
+pub(crate) fn spent(out: &str) -> Option<Value> {
+  let said = |line: &str| {
+    let line: Value = serde_json::from_str(line).ok()?;
+    line.get("done").or_else(|| line.get("spent")).cloned()
+  };
+  out.lines().rev().find_map(said).map(|spent| json!([null, 0, spent]))
+}
+
 pub(crate) fn replied(out: &str) -> Result<Value, String> {
   let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {

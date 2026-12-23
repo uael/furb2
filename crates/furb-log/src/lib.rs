@@ -246,6 +246,11 @@ impl Log {
     calls::settle(&mut self.db, settles)
   }
 
+  /// Ends a call that was stopped, and counts what it spent when it is a reply. `said` is the event of its end, which no agent hears.
+  pub fn stop(&mut self, call: &(String, String), said: &str) -> Result<()> {
+    calls::stop(&mut self.db, call, said)
+  }
+
   /// The text of an ask by its name, such as `ask7`, whether it is open or has its answer.
   pub fn question(&self, agent: &str, name: &str) -> Result<Option<String>> {
     calls::question(&self.db, agent, name)

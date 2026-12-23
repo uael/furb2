@@ -820,6 +820,7 @@ answer('mended')""")
   law(s.answer(s.ask("b")) == "mended", "after a fault of form its model was not asked again:", s.said("answer"))
   s.rest()
   law(s.file("effect") == "one\ntwo\nthree\nfour\n", "with a fault after the fourth statement the effects are", s.file("effect"))
+  law((got := s.rows("select sum(replies), sum(read), sum(written), sum(new) from spent")) == [(3, 900, 90, 4)], "with one reply of three that a fault stopped the cost is", got)
 
 
 @case
@@ -1006,8 +1007,13 @@ def full(s):
     law("no room" in got[0], "a command that fills the disk gives", got)
     s.rest(); free = lambda: shutil.disk_usage(disk).free >> 20
     law(free() > 150, "after it the disk has", free(), "MB")
+    link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20); link.sendall(b'{"who": "check"}\n')
     with open(disk / "filler", "wb") as filler:
       while free() > 40: filler.write(bytes(4 << 20)); filler.flush()
+    time.sleep(1); link.sendall(b'{"key": "early", "to": "main", "say": "hi"}\n')  # furb rests, so it takes this word before it looks at the disk again
+    try: got = link.recv(65536)
+    except TimeoutError: got = b"nothing"
+    link.close(); law(b"less than 64 MB" in got, "a word that comes just before furb sees the full disk is answered with", got)
     s.until("word of the full disk", 10, lambda: "less than 64 MB" in json.dumps(s.send({"key": f"x{time.monotonic()}", "to": "main", "say": "hi"})))
     asked = subprocess.run([FURB, "say", "hi"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and "MB left" in asked.stderr, "furb says", asked)

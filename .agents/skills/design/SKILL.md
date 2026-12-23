@@ -246,6 +246,10 @@ A model that writes on past its program makes up the results that it waits for. 
 the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
 the instructions alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
+A provider says what a reply read as soon as the model tells it, so a reply that a fault or a person stops counts too, in the transaction that
+ends it (88). What it had put out by then stays at what the provider last said: Claude tells it at the end alone. Refused: to guess it from the
+length of the text (45), since the thinking stands in no text.
+
 ### 11. The socket
 
 One socket. A client asks for the entries from a number on, and says events. Fields are only added, an unknown one is ignored, and an
