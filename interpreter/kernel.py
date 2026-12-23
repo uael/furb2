@@ -207,8 +207,7 @@ def pieces(text, last=False, room=False, ran=False):
 def broken(text):
   """Whether no line that still comes can make a program of this text."""
   try: compile(text, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT | 0x4000)  # it tells a text that only lacks its end by a fault of its own, as codeop asks for it
-  except _IncompleteInputError: return False
-  except (SyntaxError, ValueError): return True
+  except (SyntaxError, ValueError) as x: return type(x).__name__ != "_IncompleteInputError"
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a sandbox."""
