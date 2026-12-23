@@ -20,38 +20,40 @@ WALL = """(version 1)(allow default)(deny process-fork)(deny network-outbound (r
 (allow file-write* (subpath "{0}") (literal "/dev/null"))"""
 
 def sessions(homes):
-  """Each log under these folders of furb, and those of the usual one that belong to a working copy of this repository, with the folder of its snapshots."""
+  """Each session under these folders of furb, and those of the usual one that belong to a working copy of this repository, with the folder of its snapshots."""
   trees = [line.split()[1] for line in subprocess.run(["git", "worktree", "list", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.splitlines() if line.startswith("worktree ")]
   own = {hashlib.sha256(os.fsencode(tree)).hexdigest()[:12] for tree in trees}
   usual = pathlib.Path.home() / ".furb"
   for home in [usual, *homes]:
-    for log in sorted(home.glob("sessions/*/log")):
-      if (home != usual or log.parent.name[:12] in own) and log.stat().st_size: yield home, log
+    for log in sorted([*home.glob("sessions/*/main/log"), *home.glob("sessions/*/log")]):
+      place = log.parent.parent if log.parent.name == "main" else log.parent
+      if log.is_file() and (home != usual or place.name[:12] in own) and log.stat().st_size: yield home, place
 
-def speaks(log):
-  """Whether a log has the tables of now. furb refuses one from before its new words by name."""
-  db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
-  try: return bool(db.execute("select 1 from sqlite_master where name = 'call'").fetchall())
-  finally: db.close()
+def speaks(place):
+  """Whether each agent of a session has a log of its own. furb refuses a session from before that by name."""
+  return (place / "main/log").is_file()
 
-def copied(home, log, base):
+def copied(home, was, base):
   """A copy of a session with no saved page and no open call, at the place that a folder of its own has."""
   shutil.rmtree(base, ignore_errors=True)
   (base / "w").mkdir(parents=True); (base / "home/.cache").mkdir(parents=True)
   (base / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
   place = base / "h/sessions" / hashlib.sha256(os.fsencode((base / "w").resolve())).hexdigest()[:12]
-  place.mkdir(parents=True); (base / "h/snapshots").mkdir()
+  (base / "h/snapshots").mkdir(parents=True)
   (base / "h/furb.toml").write_text("kits.claude.on = false\nkits.openrouter.on = false\n")
-  if not (log.parent / "log-shm").exists() and not (log.parent / "log-wal").exists(): shutil.copy(log, place / "log")
-  else:
-    source, target = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10), sqlite3.connect(place / "log")
-    source.backup(target); source.close(); target.close()
-  db = sqlite3.connect(place / "log")
-  db.execute("delete from page"); db.execute("delete from call"); db.execute("update agent set saved = 0, size = 0"); db.commit()
-  agents = [name for name, in db.execute("select name from agent")]
-  calls = db.execute("select count(*) from log where cause > 0").fetchone()[0]
-  for texts, in db.execute("select distinct base from agent").fetchall(): shutil.copy(home / f"snapshots/{texts}.json", base / "h/snapshots")
-  db.close()
+  agents, calls = [], 0
+  for log in sorted(was.glob("*/log")):
+    (own := place / log.parent.name).mkdir(parents=True)
+    if not log.with_name("log-wal").exists(): shutil.copy(log, own / "log")
+    else:
+      source, target = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10), sqlite3.connect(own / "log")
+      source.backup(target); source.close(); target.close()
+    db = sqlite3.connect(own / "log")
+    db.execute("delete from page"); db.execute("delete from call"); db.execute("update life set saved = 0, size = 0"); db.commit()
+    calls += db.execute("select count(*) from log where cause > 0").fetchone()[0]
+    [(texts, ended)] = db.execute("select base, ended from life"); db.close()
+    if not ended: agents.append(own.name)
+    if (kept := home / f"snapshots/{texts}.json").exists(): shutil.copy(kept, base / "h/snapshots")
   return place, agents, calls
 
 def opened(base, place, agents, most=300):
@@ -68,7 +70,7 @@ def opened(base, place, agents, most=300):
         try: link.connect(str(place / "socket"))
         except OSError: link.close(); link = None; time.sleep(0.05); continue
         link.settimeout(1)
-        link.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "check", "entries": 1 << 40}, *({"key": f"again {agent}", "to": agent, "stop": "none"} for agent in agents)]).encode())
+        link.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "check", "entries": {}, "last": 0}, *({"key": f"again {agent}", "to": agent, "stop": "none"} for agent in agents)]).encode())
       try: got = link.recv(1 << 20)
       except socket.timeout: continue
       *lines, rest = (rest + got).split(b"\n")
@@ -84,18 +86,18 @@ def opened(base, place, agents, most=300):
 def main():
   homes = [pathlib.Path(word) for word in sys.argv[1:]] or sorted((TMP / "v2-self").glob("*"))
   all_logs = [*sessions(homes)]
-  found = [(home, log) for home, log in all_logs if speaks(log)]
-  if len(found) < len(all_logs): print(f"{len(all_logs) - len(found)} sessions are from before the words of now, and furb refuses to play them")
+  found = [(home, place) for home, place in all_logs if speaks(place)]
+  if len(found) < len(all_logs): print(f"{len(all_logs) - len(found)} sessions are from before each agent had its own log, and furb refuses to play them")
   if not found: print("FAULT no session of furb v2 on itself is found, so nothing is shown"); return True
   base, faults, all_, longest = TMP / f"furb-again/{os.getpid()}", [], 0, (0, None)
-  for home, log in found:
-    place, agents, calls = copied(home, log, base)
-    if why := opened(base, place, agents): faults.append(f"{log.parent}: {why[:600]}")
-    all_ += calls; longest = max(longest, (calls, (home, log)), key=lambda one: one[0])
+  for home, was in found:
+    place, agents, calls = copied(home, was, base)
+    if why := opened(base, place, agents): faults.append(f"{was}: {why[:600]}")
+    all_ += calls; longest = max(longest, (calls, (home, was)), key=lambda one: one[0])
   place, agents, _ = copied(*longest[1], base)
-  db = sqlite3.connect(place / "log")
-  [(n, row, said)] = db.execute("select n, row, said from log where cause > 0 and kind in ('bash', 'read') and said is not null order by n limit 1").fetchall()
-  db.execute("update log set said = ? where n = ?", [json.dumps([*json.loads(said)[:2], "another", *json.loads(said)[3:]]), n]); db.commit(); db.close()
+  db = sqlite3.connect(place / "main/log")
+  [(row, said)] = db.execute("select row, said from log where cause > 0 and kind in ('bash', 'read') and said is not null order by row limit 1").fetchall()
+  db.execute("update log set said = ? where row = ?", [json.dumps([*json.loads(said)[:2], "another", *json.loads(said)[3:]]), row]); db.commit(); db.close()
   why = opened(base, place, agents) or "nothing"
   if "gives other calls now" not in why: faults.append(f"the control is not seen: {why[:300]}")
   shutil.rmtree(base, ignore_errors=True)

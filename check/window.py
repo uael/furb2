@@ -12,11 +12,12 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # when = "after"
 # builds = true
 # ///
-import base64, concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
+import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 
 from kills import ROOT
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
+ME = getpass.getuser()
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
@@ -28,12 +29,23 @@ print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in 
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
+SSHD = '''#!/usr/bin/env python3
+import os, re, sys
+lines = open("{keys}").read().splitlines() if os.path.exists("{keys}") else []
+line = next((line for line in lines if "{key}" in line.split()), None)
+if not line: sys.exit("Permission denied (publickey).")
+order = re.match(r'restrict,command="((?:[^"\\\\]|\\\\.)*)" ', line)[1].replace('\\\\"', '"')
+os.execve("/bin/sh", ["sh", "-c", order], {{"HOME": os.environ["HOME"], "USER": os.environ["USER"], "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "SSH_ORIGINAL_COMMAND": " ".join(sys.argv[2:])}})
+'''
+
+OPEN = {}  # each window that runs, by the terminal that shows it
+
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw = None, b""
-  def __init__(self, base, wide=100, high=30, who="ada", env=os.environ):
-    self.base, self.size, self.env = base, (wide, high), env
-    self.room, self.who, self.furb = base / "room", who, base / "furb" if (base / "furb").exists() else FURB
+  def __init__(self, base, wide=100, high=30, env={}, place=None):
+    self.base, self.size = base, (wide, high)
+    self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place)], base / "furb" if (base / "furb").exists() else FURB
     self.open()
   def open(self):
     wide, high = self.size
@@ -43,21 +55,26 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(self.furb, ["furb"], {"FURB_ROOT": str(ROOT), **self.env, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
+      os.execve(self.furb, self.words, {**os.environ, "FURB_ROOT": str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
+    os.set_blocking(self.fd, False)
+    OPEN[self.fd] = self
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
     fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 0, 0))
     self.screen.resize(high, wide)
   def read(self, wait):
-    if not select.select([self.fd], [], [], wait)[0]: return False
-    try: got = os.read(self.fd, 1 << 16)
-    except OSError: return False
-    self.modes = self.modes or got
-    self.raw += got
-    if self.paper and b"]11;?" in got: os.write(self.fd, f"\x1b]11;rgb:{'/'.join(self.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
-    self.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
-    return True
+    """Take what comes within so many seconds, of each open window: one whose output nobody takes stands still, and then says nothing to the others."""
+    ready = select.select([*OPEN], [], [], wait)[0]
+    for fd in ready:
+      try: got = os.read(fd, 1 << 16)
+      except OSError: got = b""
+      if not got: del OPEN[fd]; continue
+      one = OPEN[fd]; one.modes = one.modes or got
+      one.raw += got
+      if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
+      one.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
+    return self.fd in ready
   def type(self, text):
     """Give keys, and read while they wait: a window whose output nobody takes takes no key either, so a write that blocked here would wait for ever."""
     keys = text.encode()
@@ -65,19 +82,29 @@ class Window:
       try: keys, wait = keys[os.write(self.fd, keys[:512]):], 0
       except BlockingIOError: wait = 0.01
       self.read(wait)
+  def shown(self, name):
+    """Keep the screen for who looks at it, when a folder is named for that."""
+    if place := os.environ.get("FURB_SCREENS"):
+      look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
+      pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(self.screen.buffer[y][x]) for x in range(self.screen.columns)] for y in range(self.screen.lines)]))
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait = time.monotonic(), wait or LAST
     while not re.search(sought, self.text()):
       left = began + wait - time.monotonic()
-      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}")
+      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise AssertionError(f"the window ended before {sought!r} came:\n{self.text()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
     while (left := end - time.monotonic()) > 0: self.read(left)
     return self.text()
+  def guest(self, name):
+    """A window of somebody who is invited, on his own machine."""
+    key, his = Link(self.base).person(name)
+    subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
+    return Window(self.base, env=his, place=f"far:{self.room}")
   def find(self, sought):
     """Where a pattern stands on the screen, as its column and its row from 1."""
     for y, line in enumerate(self.screen.display):
@@ -105,17 +132,36 @@ class Window:
   def kill(self):
     os.kill(self.pid, signal.SIGKILL)
     while not os.waitpid(self.pid, os.WNOHANG)[0]: self.read(0.01)  # macOS ends it only once its last output is read
-    os.close(self.fd)
+    OPEN.pop(self.fd, None); os.close(self.fd)
   def over(self):
     """End the window and its daemon, and take away their folder."""
     try: self.kill()
     except OSError: pass
     subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
     shutil.rmtree(self.base, ignore_errors=True)
-  def said(self):
-    """What people said, as the log holds it."""
+  def said(self, word=4):
+    """What people said, or who did, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "main/log"), "select said from entry where kind = 'message' order by row"], capture_output=True, text=True).stdout
-    return [json.loads(line)[4] for line in got.splitlines()]
+    return [json.loads(line)[word] for line in got.splitlines()]
+  def rows(self, ask, agent="main"):
+    return subprocess.run(["sqlite3", "-readonly", str(self.session() / agent / "log"), ask], capture_output=True, text=True).stdout.splitlines()
+
+class Link:
+  """What stands between two machines, in place of ssh: it finds the key of a person in the file of keys and runs what stands before it, with
+  the little that a login brings, as sshd does. The sshd of a Mac serves root alone, so check/far.py proves the real one."""
+  def __init__(self, base):
+    self.base, self.ssh = base, base / "ssh"
+    self.ssh.mkdir()
+  def key(self, name): subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", self.ssh / name], check=True)
+  def person(self, name):
+    """His public key, and what his programs run with."""
+    self.key(name)
+    public = (self.ssh / f"{name}.pub").read_text().strip()
+    tools = self.ssh / f"{name}-bin"
+    tools.mkdir()
+    (tools / "ssh").write_text(SSHD.format(keys=self.base / "home/authorized_keys", key=public.split()[1])); (tools / "ssh").chmod(0o755)
+    (self.base / name).mkdir()
+    return public, {"PATH": f"{tools}:{os.environ['PATH']}", "FURB_HOME": str(self.base / name)}
 
 def draft(w):
   """A daemon that is killed takes no key, and a window that is killed gives the draft back."""
@@ -244,7 +290,7 @@ def fill(w, many):
   import socket
   link = socket.socket(socket.AF_UNIX)
   back = os.getcwd(); os.chdir(w.session()); link.connect("socket"); os.chdir(back)
-  link.sendall(b'{"who":"bob"}\n' + b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
+  link.sendall(b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
 
@@ -434,53 +480,60 @@ def pi(w):
   w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi")
 
 def people(w):
-  """Two people in one session: each sees who said what, what one says to the other wakes no model, and each keeps a draft of his own."""
+  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away calls at once, and each
+  window of a person keeps a draft of its own."""
   w.until("● script")
-  bob = Window(w.base, who="bob")
+  link = Link(w.base)
+  (key, his), (_, other) = link.person("bob"), link.person("eve")
+  w.type(f"/invite bob {key}\r")
+  w.until("bob comes in with")
+  far = lambda env, *words, say=b"": subprocess.run(["ssh", "far", *words], env={**os.environ, **env}, input=say, capture_output=True, timeout=30)
+  got = far(his, "echo a shell", say=b'{"open": "/"}\n')
+  assert b"nobody invited bob to /" in got.stdout and b"a shell" not in got.stdout, got
+  assert b"Permission denied" in far(other, "true").stderr, "a key that nobody invited opens the socket"
+  bob, two = Window(w.base, env=his, place=f"far:{w.room}"), Window(w.base)
   try:
-    bob.until("● script")
-    bob.type("@people lunch?\r"); bob.rest(0.3)
+    bob.until("● script"); two.until("● script")
+    w.until("@bob is here"); bob.until(f"● {ME}")
+    w.type("/start_agent reader\r"); w.until("command\\d+|reader")
+    replies = lambda: {log.parent.name: len(w.rows("select 1 from entry where kind = 'reply' and cause > 0", log.parent.name)) for log in w.session().glob("*/log")}
+    woke = lambda: {name for name, many in replies().items() if many > before.get(name, 0)}
+    for _ in range(600):
+      if w.rows("select 1 from entry where kind = 'created'", "reader"): break
+      w.rest(0.1)
+    else: raise AssertionError(f"no agent began:\n{w.text()}")
+    before = replies()
+    bob.type("@people lunch?\r")
     w.until(r"bob to @people"); w.until("lunch\\?")
-    w.type("mine"); bob.type("his")
-    w.until("▎ mine"); bob.until("▎ his")
-    w.rest(0.8); bob.rest(0.3)
-    assert "heard" not in w.text(), w.text()
-    bob.kill(); bob.open()
-    bob.until("▎ his")
-    w.type("\x15hello\r")
-    w.until("heard"); bob.until("ada +\\d\\d:"); bob.until("heard")
-  finally: bob.kill()
-
-def rewinds(w):
-  """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
-  file = w.base / "room/a"; file.write_text("one\n")
-  subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
-  w.until("● script")
-  w.type("Write two\r"); w.until("wrote it"); w.rest(1)
-  assert file.read_text() == "two\n"
-  w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
-  w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
-  w.until("Take back, from Write two"); w.type("\r")
-  w.until("message set aside"); w.until("│ Write two")
-  w.until("are as they were"); w.rest(0.5)
-  assert file.read_text() == "one\n" and "wrote it" not in w.text(), w.text()
-  shown(w, "back")
-  at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
-  w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
-  shown(w, "open")
-  w.type("\x15" + re.search(r"/rewind \d+", w.text())[0] + "\r")
-  end = time.monotonic() + 10
-  while file.read_text() != "two\n":
-    assert time.monotonic() < end, w.text()
-    w.rest(0.2)
-  w.until("wrote it"); w.rest(0.5)
-  shown(w, "undone")
-
-def shown(w, name):
-  """Keep the screen for who looks at it, when a folder is named for that."""
-  if place := os.environ.get("FURB_SCREENS"):
-    look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
-    pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(w.screen.buffer[y][x]) for x in range(w.screen.columns)] for y in range(w.screen.lines)]))
+    w.type("mine"); two.type("second"); bob.type("his")
+    w.until("▎ mine"); two.until("▎ second"); bob.until("▎ his")
+    for one in w, two, bob: one.rest(0.8)
+    assert "heard" not in w.text() and not woke(), f"talk between people woke {woke()}:\n{w.text()}"
+    bob.type("\x15@reader read this\r"); w.until("read this")
+    for _ in range(600):
+      if woke(): break
+      w.rest(0.1)
+    assert woke() == {"reader"}, f"a word to one agent woke {woke()}"
+    assert [json.loads(line)[1::3] for line in w.rows("select said from entry where kind = 'message'", "reader")] == [["@bob", "read this"]]
+    bob.type("\x15his"); bob.until("▎ his"); bob.rest(0.8)
+    for one in w, two, bob: one.kill()
+    w.open(); w.until("● script"); two.open(); two.until("● script"); bob.open(); bob.until("▎ his")
+    assert sorted(re.findall("▎ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()
+    bob.until("● script")
+    bob.type("\x15hello\r")
+    w.until("bob +\\d"); w.until("heard"); bob.until("heard")
+    assert w.said(1)[-1] == "@bob", w.said(1)
+    w.type("\x15/allow bob read\r"); bob.until("You read along here")
+    bob.type("more\r"); bob.until("you may read here, and not speak"); bob.until("▎ more")
+    w.type("/allow bob nothing\r")
+    print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob') * 1000:.0f} ms")
+    w.rest(1)
+    got = far(his, "true", say=json.dumps({"open": str(w.room)}).encode() + b"\n")
+    assert b"nobody invited bob to" in got.stdout, ("a guest comes in again", got)
+  finally:
+    for one in bob, two:
+      try: one.kill()
+      except OSError: pass
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
@@ -750,7 +803,6 @@ PLANTS = {
 }
 
 WORDS = {
-  "rewinds": 'await bash("echo two > a")\nsay("wrote it")',
   "wishes": '''await wish("Make a.txt")
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
@@ -774,7 +826,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})

@@ -11,7 +11,7 @@ async def skill(name):
 # What follows is in no text that you read at your start. await read("furb:kits/skills/agent.py", span()) shows it.
 PLACES = "furb:kits/*", "$FURB_HOME/kits/*", "~/.agents", ".furb/kits/*", ".claude", ".agents"
 
-@on("created", "kit", "set", "forget")
+@on("created", "kit", "set", "forget", "back")
 async def listed(*_):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins."""
   found = me.skills = {}
@@ -19,7 +19,8 @@ async def listed(*_):
   on.before_reply = True
   for path, text in await files([top + "/skills/*/SKILL.md" for top in PLACES], most=1500, before_reply=True):
     *_, kit, _, name, _ = path.split("/")
-    front = defaultdict(str, re.findall(r"(?m)^ *(\w+): *(.*\S)", text.split("\n---")[0]))
+    front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
+    for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0]): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
     if f"kits.{kit}.on = false" not in await on: found[name] = name + " (runs code)" * bool(front["furb"]) + ": " + front["description"], path, path[:-8] + front["furb"]
   if found is me.skills:  # a look that began later knows more
     about = "\n".join(a for a, *_ in found.values())
