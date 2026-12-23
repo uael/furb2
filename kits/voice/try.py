@@ -176,7 +176,7 @@ class Yard:
   def __init__(self, name, texts, voice, main=(), plants=(), model=None, real=False):
     self.base, self.port, self.services = BASE / name, free(), Services(texts, model)
     self.room, self.home, kit = self.base / "room", self.base / "h", self.base / "h/kits/voice"
-    shutil.copytree(HERE, kit, ignore=shutil.ignore_patterns("__pycache__"))
+    shutil.copytree(BASE / "texts/kits/voice", kit)
     for path in self.room, self.base / "bin", self.home / "kits/scripted":
       path.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", self.room], check=True)  # else a kit that keeps the files works on the repository above, which sounds of work
@@ -192,7 +192,7 @@ class Yard:
     if real:
       (self.home / "furb.toml").write_text((TMP / "furb-accounts/furb.toml").read_text() + f'\n[kits.voice]\non = true\nport = {self.port}\n'
         f'url = "http://127.0.0.1:{self.services.port}"\n[kits.openai]\nservices = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
-    self.env = {**os.environ, "FURB_HOME": str(self.home), "FURB_ROOT": str(ROOT), "FAKE_KEY": "fake", "USER": "ada", "LOGNAME": "ada", "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}"}
+    self.env = {**os.environ, "FURB_HOME": str(self.home), "FURB_ROOT": str(BASE / "texts"), "FAKE_KEY": "fake", "USER": "ada", "LOGNAME": "ada", "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}"}
 
   async def __aenter__(self):
     await self.services.start()
@@ -270,7 +270,7 @@ class Phone:
 
   def __init__(self, yard):
     self.yard, self.client, self.queue, self.count, self.epoch, self.got = yard, uuid.uuid4().hex[:8], [], 0, "", 0
-    self.events, self.states, self.seconds, self.socket, self.rate = [], [], 0, None, 24000
+    self.events, self.states, self.seconds, self.socket, self.rate, self.still = [], [], 0, None, 24000, False
 
   async def call(self):
     self.http = aiohttp.ClientSession()
@@ -314,12 +314,12 @@ class Phone:
             self.rate = event.get("rate", self.rate)
           else:
             self.seconds += len(sound.unpack(message.data[5:])) / self.rate
-        await self.socket.send_json({"ack": self.got})
+        await self.ack()
         continue
       state = message.json()
       self.states.append((time.monotonic(), state))
       if state.get("is_") == "beat":
-        await self.socket.send_json({"ack": self.got})
+        await self.ack()
       if state.get("is_") == "ready":
         if state["epoch"] != self.epoch:
           self.epoch, self.got = state["epoch"], 0
@@ -328,6 +328,10 @@ class Phone:
           await self.socket.send_bytes(one[1])
       if "ack" in state:
         self.queue = [one for one in self.queue if one[0] > state["ack"]]
+
+  async def ack(self):
+    if not self.still:
+      await self.socket.send_json({"ack": self.got})
 
   async def send(self, pcm):
     self.count += 1
@@ -343,6 +347,15 @@ class Phone:
     for at in range(0, len(pcm) - 2 * FRAME, 2 * FRAME):
       await self.send(pcm[at:at + 2 * FRAME])
       await asyncio.sleep(0.1)
+
+  def stands(self):
+    """What its connection says of itself, for who repairs a case that broke."""
+    if not self.socket:
+      return "it has no connection"
+    last = f"{self.count} packets sent, {len(self.queue)} of them with no ack, the last word came {time.monotonic() - max([0, *[at for at, _ in self.states + self.events]]):.1f} s ago"
+    if not self.reads.done():
+      return f"it is connected, {last}"
+    return f"its connection ended by {self.reads.exception() or self.socket.close_code!r}, {last}"
 
   def told(self, kind):
     return [event for _, event in self.events if event["is_"] == kind]
@@ -516,6 +529,20 @@ async def away(yard, phone):
   assert phone.texts("furb")[-1] == "There are forty two files.", phone.texts("furb")
 
 
+async def still(yard, phone):
+  """His phone says nothing for so long that the server takes it for gone, and the connection stands. Then he speaks, and he hears the answer: he once
+  heard nothing more, since the page saw no loss and never called again."""
+  beats = lambda: [at for at, state in phone.states if state.get("is_") == "beat"]
+  await until("a sign of the server", beats)
+  phone.still = True
+  await until("the server to take it for gone", lambda: time.monotonic() - beats()[-1] > 2)
+  assert not phone.reads.done(), "the connection is gone, so this proves nothing"
+  phone.still = False
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the voice", lambda: phone.told("rests"))
+  assert phone.texts("furb") == ["There are forty two files."], phone.texts("furb")
+
+
 async def typed(yard, phone):
   """The same session in writing: what answers words that he typed is not read aloud when he calls later."""
   await phone.drop()
@@ -579,10 +606,11 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
-  away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+  still: (["Count the files."], FILES), away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 SOON = ("voice.py", "STILL = 15", "STILL = 1")
-SET = {quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")],  # what a case changes in the kit
+SET = {still: [("voice.py", "BEAT, GONE = 3, 12", "BEAT, GONE = 0.2, 1")],
+  quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")],  # what a case changes in the kit
   late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
 NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
@@ -607,6 +635,7 @@ PLANTS = [
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
   (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (away, "voice.py", "with contextlib.suppress(ConnectionError):  # he can be gone", "with contextlib.nullcontext():  # he can be gone"),
+  (still, "voice.py", '"call" in given and phone.comes(socket)', "False"),
   (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
   (stranger, "voice.py", "or login != self.owner", ""),
   (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),
@@ -903,11 +932,24 @@ async def played(case, name, plant=None):
       began = True
       try:
         await case(yard, phone)
+      except Exception as why:
+        raise AssertionError(f"{why}\n  the phone: {phone.stands()}. The case itself stood still for {max(STALLS, default=0):.1f} s at most") from why
       finally:
         await phone.drop()
   except Exception as why:
     return f"{type(why).__name__} {why}"[:900], began
   return None, True
+
+
+STALLS = []  # for how long the loop of this program did not run, when that was over a second: a phone that is silent for 12 s is gone for the server
+
+
+async def watch():
+  while True:
+    began = time.monotonic()
+    await asyncio.sleep(0.1)
+    if (gone := time.monotonic() - began) > 1:
+      STALLS.append(gone)
 
 
 async def main(names):
@@ -921,7 +963,7 @@ async def main(names):
   other = HERE.parent / "dictation/terms.py"  # each kit can stand alone, so both hold it
   if other.exists() and other.read_text() != (HERE / "terms.py").read_text():
     return "terms.py is not the one of the kit dictation: a change of one belongs into both"
-  few, bad = asyncio.Semaphore(5), 0
+  few, bad, watcher = asyncio.Semaphore(5), 0, asyncio.ensure_future(watch())
 
   async def one(case, name, plant=None):
     nonlocal bad
@@ -936,8 +978,7 @@ async def main(names):
     if good:
       await asyncio.to_thread(remove, BASE / name)
 
-  await asyncio.gather(*[one(known[name], name) for name in names or known])
-  await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
+  await asyncio.gather(*[one(known[name], name) for name in names or known], *[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
   return f"{bad} faults, see {BASE}" if bad else 0
 
 
@@ -947,7 +988,10 @@ if __name__ == "__main__":
   for old in BASE.parent.glob("[0-9]*"):  # what broke stays until the next run. The name is the process of the run, so one that goes on keeps its folder
     if old == BASE or subprocess.run(["ps", "-p", old.name], capture_output=True).returncode:
       remove(old)
-  BASE.mkdir(parents=True)
+  # A session takes each new text of a kit at once, and begins its programs again: with the tree itself, a save of another agent brought back what a
+  # planted fault had kept away. So all of a run stands on the texts of its first moment.
+  for part in "text", "interpreter", "window", "kits":
+    shutil.copytree(ROOT / part, BASE / "texts" / part, ignore=shutil.ignore_patterns("__pycache__"))
   if "page" in sys.argv:
     bad = asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))
   else:

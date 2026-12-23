@@ -44,6 +44,7 @@ OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour s
   "um uh and but the an to of so because or if with my".split())
 NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
 FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
+BEAT, GONE = 3, 12  # each side says that it is there once in so many seconds, and a phone that said nothing for so long is gone
 STILL = 15  # how long nobody has spoken before he is told of an answer that is late
 STUCK = 6  # how long the session may give no proof of its work before the page says so
 # The page keeps these in the voice of the talk, and says them when no voice can come from here.
@@ -171,6 +172,13 @@ class Phone:
     if self.socket is socket:
       self.socket = None
 
+  def comes(self, socket):
+    """A phone that stood still for a while, and was taken for gone, speaks on over the same connection. Its page sees no loss, so it never calls again."""
+    if not self.socket:
+      self.socket = socket
+      self.wake.set()
+      return True
+
   async def say(self, **state):
     """What stands only now, which needs no number."""
     if self.socket:
@@ -194,8 +202,8 @@ class Phone:
     """A phone that changes its network can leave a dead socket open, so each side counts these."""
     while True:
       await self.say(is_="beat")
-      await asyncio.sleep(3)
-      if self.socket and time.monotonic() - self.seen > 12:
+      await asyncio.sleep(BEAT)
+      if self.socket and time.monotonic() - self.seen > GONE:
         self.leave(self.socket)
 
 
@@ -675,6 +683,9 @@ class Site:
       talk.room.changed.set()
     with contextlib.suppress(ConnectionError):  # he can be gone before he gets an ack, and his page sends again what got none
       async for message in socket:
+        if "call" in given and phone.comes(socket):
+          talk.ready.set()
+          talk.room.changed.set()
         if phone.socket is socket:
           phone.seen = time.monotonic()
         if message.type == aiohttp.WSMsgType.TEXT:

@@ -79,8 +79,8 @@ class Room:
 
   @property
   def own(self):
-    """What the voice itself waits for, but for the server of the page."""
-    return {name: said for (agent, name), said in self.open.items() if agent == self.agent and not (said[0] == "bash" and "/voice.py" in said[2])}
+    """What the voice itself waits for. What a kit runs there for itself has no author, such as the server of the page or a copy of the files."""
+    return {name: said for (agent, name), said in self.open.items() if agent == self.agent and (said[1] is not None or said[0] == "reply")}
 
   def since(self, agent, name):
     return ago(time.time() - self.at[agent, name])
