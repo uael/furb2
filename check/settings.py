@@ -149,6 +149,9 @@ def every(s, law):
         s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
       except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
     done += 1
+  try: s.wait("a change that nobody made", WITHIN, lambda: s.value("kits.greets.word") == "nobody")
+  except AssertionError: print("the control is seen: a change that nobody made does not show")
+  else: law(False, "the control is not seen: a change that nobody made shows")
   law(done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
 
 def check(s):

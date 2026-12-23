@@ -500,6 +500,22 @@ the first right answer are those of each prompt.
 | Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
+### 26. What proves that furb is ready
+
+`check/all.py` is quick and judges each change. `check/accept.py` runs the check of each criterion, for hours or against a model, and keeps what
+it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof, and the tag `ready` waits for it.
+
+| Question | Taken | Weighed against |
+|---|---|---|
+| What a proof belongs to | The tree of git, 92 | The commit (70): a merge that changes nothing would end each proof. The day (0) |
+| Where it stands | Beside the working copies, under the name of the tree, 88 | In the repository (30): to commit it makes another tree |
+| A check that ends well and shows no control | Proves nothing, 95 | Trust it (0): a check that never failed shows nothing |
+| A fault, then a run that holds, on one tree | The fault stays, 85 | The last run counts (25): a fault that chance shows would go once it is run again |
+| A criterion that a person judges | His words are its proof, for that tree, 90 | Leave it out of the verdict (20) |
+| What the control of a found fault is | The build on which it was found, 90 | A planted fault for each (60): it shows less than the real one |
+
+A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:

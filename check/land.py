@@ -1,7 +1,7 @@
-"""land.py [BRANCH...] [--free] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main and the tag `ready` to it.
+"""land.py [BRANCH...] [--free] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main to it.
 
-The proof is check/all.py, then check/ready.py, which does a real task on Sonnet and costs real use of it: --free leaves that out, and then the
-tag stays where it was. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
+The proof is check/all.py, then check/ready.py, which does a real task on Sonnet and costs real use of it: --free leaves that out.
+The tag `ready` follows only when that held too and check/accept.py --ready finds each criterion proved on this very tree. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
 
 --look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
 import pathlib, re, subprocess, sys
@@ -68,9 +68,12 @@ def main():
   prove()
   if not free and ran("uv", "run", "-q", "--no-project", "--with", "pyte", "python", "-B", "check/ready.py", told=True)[0]: sys.exit("nothing moved: the real task does not hold")
   must("git", "merge", "-q", "--ff-only", "land", at=ROOT)
-  if not free: must("git", "tag", "-f", "ready", at=ROOT)
   must("git", "push", "-q", "origin", "main", at=ROOT)
-  if not free: must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
-  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), "" if free else "and the tag ready names it")
+  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT))
+  if free: return
+  if ran(sys.executable, "-B", "check/accept.py", "--ready", told=True)[0]: sys.exit("the tag ready stays where it was")
+  must("git", "tag", "-f", "ready", at=ROOT)
+  must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
+  print("the tag ready names it")
 
 if __name__ == "__main__": main()

@@ -86,4 +86,5 @@ if over or "--since" in sys.argv:
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
 print("large files:", ", ".join(f"{name} {n}" for name, (n, _) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
 print(f"{'FAULT ' * over}Rust that ships: {ships(files)} of {RUST} lines, {crates}, and {sum(t for _, t in counts.values())} lines of tests apart")
+if not missed: print("the control is seen: the count refuses each planted text that is too long")
 sys.exit(past > 0 or over or bool(missed))

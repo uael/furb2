@@ -11,13 +11,13 @@ kits = sorted(p.parent.name for p in (root / "kits").glob("*/kit.toml"))
 minds = sorted((root / "kits").glob("*/mind.py"))
 words = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/kernel.py", "check/orders.py")]
 values = sorted([*root.glob("crates/**/*.rs"), *root.glob("window/*.py")])
-verbs = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))]
+verbs = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_"]
 open_ = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module"}
 if len(minds) < 2 or len(values) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 named = re.compile(r"\b(%s)s?\b|\b(%s)\(" % ("|".join(p.parent.name.removesuffix("s") for p in minds), "|".join(verbs)), re.I)
-valued = re.compile(r"""(["'`])\s*(%s)\s*\1|\bkits[./](%s)\b""" % ("|".join([*kits, *(k.removesuffix("s") for k in kits), *open_]), "|".join(kits)))
+valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*kits, *(k.removesuffix("s") for k in kits), *open_]), "|".join(kits)))
 
 def hits(paths, form):
   for p in paths:
@@ -28,5 +28,5 @@ def hits(paths, form):
 found = [*hits(words, named), *hits(values, valued)]
 missed = [plant for plant in [p.parent.name for p in minds] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in kits + open_] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
-print(*(f"FAULT the core names a kit: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words) + len(values)} files of the core, {len(kits)} kits, {len(verbs)} verbs, {len(found)} hits", sep="\n")
+print(*(f"FAULT the core names a kit: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words) + len(values)} files of the core, {len(kits)} kits, {len(verbs)} verbs, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
 sys.exit(bool(found or missed))

@@ -29,7 +29,7 @@ def main():
   if "--control" in sys.argv:
     cases = {"good": ([(9, ()), (8, ())], 0), "two verdicts": ([(9, ()), (8, ("kills",))], 1), "slow": ([(9, ()), (31, ())], 1), "always bad": ([(9, ("lint",))] * 2, 1)}
     bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want]
-    print(f"FAULT the judge is wrong on {bad}" if bad else f"{len(cases)} cases of the judge hold")
+    print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold")
     return bool(bad)
   words = [float(word) for word in sys.argv[1:]]
   many, most = int((words + [40])[0]), (words + [40, 30][len(words):])[1]
