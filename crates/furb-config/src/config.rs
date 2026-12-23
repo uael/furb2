@@ -20,6 +20,8 @@ about = "The kits that come before the others, such as when two of them answer f
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
 /// The schema that furb keeps in its home for an editor.
 const SCHEMA: &str = "furb.schema.json";
+/// The title of that schema, by which furb knows a file that it made.
+const TITLE: &str = "furb.toml";
 const SECRET: &str = "the place of the secret and never the secret itself: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 
 /// A setting as furb or a kit names it.
@@ -344,6 +346,12 @@ impl Config {
     let kits = all.kits.iter().flat_map(|kit| [kit.on.clone()].into_iter().chain(kit.settings.clone()));
     all.keys = core.into_iter().chain(kits).map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, with: Vec::new(), why: None }).collect();
     all.name();
+    let schema = shipped.home.join(SCHEMA);
+    if !ours(&schema) {
+      let why = "furb did not make this file, so it stays, and your editor cannot check furb.toml. Move it away, and furb writes its schema there".to_owned();
+      all.wrong.push(Wrong { file: short(home, &schema), line: 0, key: String::new(), why });
+      all.stamps.push((schema.clone(), stamp(&schema)));
+    }
 
     let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml"), shipped.own.clone()];
     let files = paths.each_ref().map(|path| short(home, path));
@@ -669,16 +677,16 @@ impl Config {
     let part = json!({"type": "object", "properties": whole(json!({"type": "object"})), "additionalProperties": false});
     let mut all = whole(json!(false));
     all.insert("project".to_owned(), json!({"type": "object", "additionalProperties": part, "description": "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone"}));
-    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": "furb.toml", "type": "object", "properties": all, "additionalProperties": false})
+    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": TITLE, "type": "object", "properties": all, "additionalProperties": false})
   }
 
   /// Keep the schema that the file of the person names, under the lock of the settings. That file serves each folder, so no kit of a
-  /// project is in it.
+  /// project is in it. A file that furb did not make stays, and `read` tells it.
   fn keep(shipped: &Shipped, places: &Places) -> Outcome<()> {
     let nowhere = Places { folder: shipped.home.clone(), ..places.clone() };
     let schema = format!("{:#}\n", Self::read(shipped, &nowhere, None, &Known::new()).schema());
     let path = shipped.home.join(SCHEMA);
-    if fs::read_to_string(&path).is_ok_and(|old| old == schema) { Ok(()) } else { files::replace(&path, schema.as_bytes()).map_err(|why| format!("{}: {why}", path.display())) }
+    if !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema) { Ok(()) } else { files::replace(&path, schema.as_bytes()).map_err(|why| format!("{}: {why}", path.display())) }
   }
 
   /// These settings, with the schema of the person kept beside them. Only an editor needs it, so its loss is told and stops nothing.
@@ -785,6 +793,14 @@ impl Config {
       }
     }
     Ok(said)
+  }
+}
+
+/// Whether furb may write its schema at this path: nothing stands there, or a schema that furb made.
+fn ours(path: &Path) -> bool {
+  match fs::read_to_string(path) {
+    Ok(text) => serde_json::from_str::<Value>(&text).is_ok_and(|schema| schema["title"] == TITLE),
+    Err(why) => why.kind() == io::ErrorKind::NotFound && !path.is_symlink(),
   }
 }
 

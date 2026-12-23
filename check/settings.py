@@ -134,6 +134,36 @@ def schema(s, law):
   law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
   for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
 
+def foreign(s, law):
+  """A file that furb did not make stands where the schema goes: it stays as it is, furb names it, and the settings work."""
+  home = s.folder / "foreign"
+  work, schema = home / "w", home / ".furb/furb.schema.json"
+  work.mkdir(parents=True)
+  schema.parent.mkdir()
+  env = {**s.env, "HOME": str(home)}
+  del env["FURB_HOME"]
+  def furb(*words):
+    got = subprocess.run([FURB, "config", *words], cwd=work, env=env, capture_output=True, text=True)
+    return got.stdout + got.stderr
+  for text in "notes of a person\n", '{"title": "another schema"}\n', "[1]\n", "":
+    schema.write_text(text)
+    for how, words in {"a change": ("model", "opus"), "a look": ()}.items():
+      got = furb(*words)
+      law(schema.exists() and schema.read_text() == text, f"{how} leaves a file that furb did not make, {text!r}", schema.read_text()[:80])
+    law("~/.furb/furb.schema.json:0: " in got, f"furb names the file that is in the way, {text!r}", got[-300:])
+    law('model = "opus"' in (home / ".config/furb/furb.toml").read_text(), "the setting is written all the same", got[-300:])
+    (home / ".config/furb/furb.toml").unlink()
+  schema.unlink()
+  schema.symlink_to(home / "gone")
+  furb("model", "opus")
+  law(schema.is_symlink(), "a link to nothing stays", schema)
+  schema.unlink()
+  for text in None, '{"title": "furb.toml"}\n':
+    if text: schema.write_text(text)
+    got = furb("model", "opus")
+    law("kits" in json.loads(schema.read_text()).get("properties", {}), f"furb writes its schema over {text!r}", got[-300:])
+    law("furb.schema.json" not in got, "and says nothing of it", got[-300:])
+
 def layers(s, law):
   """A value for this session alone, and one for some models alone."""
   word, some = "kits.greets.word", 'models."scripted-*".kits.greets.word'
@@ -184,6 +214,7 @@ def check(s):
   law(s.config["kits.greets.on"].get("with") == ["more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
   schema(s, law)
+  foreign(s, law)
   law((got := s.command("/greet ada")) == "hello ada", "/greet", got)
   law((got := s.command("/greet ada and bob times=2")) == "hello ada and bob hello ada and bob", "/greet with words", got)
 

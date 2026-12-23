@@ -351,6 +351,7 @@ What the build added:
   another project any name of a kit passes, since that folder can hold kits of its own.
 - The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
   the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  A file there that lacks the title of its schema is not of furb: it stays, and is told as a wrong setting is.
   Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
 - The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
   would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
