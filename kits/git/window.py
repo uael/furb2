@@ -152,6 +152,7 @@ def whole(room):
   rows = seen_rows()
   if own.waits and not rows: return middle(text((f"{spin_()} looks at what changed", "dim")))
   if own.fault: return middle(column(text(("The changes do not show.", "bold")), "", text((own.fault, "dim"))))
+  if own.text is None: return middle(column(text(("Nobody looked at the changes here yet.", "bold")), "", text(("Press r to look.", "dim")), on="changing r"))
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {since()} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
   high = max(3, me.height - 9)
@@ -251,7 +252,9 @@ def changes(since=""):
   own.agent, own.fault = state("view").agent, ""
   if since and since != own.since: own.rows = []
   if panel not in dialogs: dialogs.append(panel); view.pick = 0
-  ask_again(since or "HEAD")
+  if me.acting: ask_again(since or "HEAD")
+  # An agent opened it, and nothing speaks for a person without a key of his: so it shows what was looked up last.
+  elif KEY in seen: seen[KEY]["at"] = 0
 
 @on("told")
 def answered(line, said):

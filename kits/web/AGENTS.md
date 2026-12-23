@@ -10,4 +10,4 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | What that server is never told | An address of the network of the person, with a port, a user, or a word such as `token` or `key` before a value | 95. Each address (10): a link that lets in who has it would leave the machine |
 | What stands first | What the page is about, by its `main`, and then its menus under `# Around the page` | 88. As it stands in the page (45): of Wikipedia the first 60 rows are menus. Without the menus (60): a list of the pages of a manual is one of them |
 
-- A word of `Accept` can cost a page: a site answered 404 to `text/markdown` and 200 without it, so a 404 is asked once more for HTML alone.
+- A word of `Accept` can cost a page: a site answered 404 to Markdown and 200 without it, so a 404 is asked once more for HTML alone.

@@ -176,14 +176,15 @@ def shows_branch(w):
   import os
   tools, opened = w.base / "tools", w.base / "opened"
   tools.mkdir()
-  (tools / "gh").write_text("""#!/bin/sh\nsleep 4; echo '{"number": 128, "state": "OPEN", "isDraft": true, "url": "https://github.com/a/b/pull/128", "title": "x"}'\n""")
+  (tools / "gh").write_text(f"""#!/bin/sh\nn=0; while [ ! -e {w.base}/answers ] && [ $n -lt 600 ]; do sleep 0.1; n=$((n + 1)); done\n""" + """echo '{"number": 128, "state": "OPEN", "isDraft": true, "url": "https://github.com/a/b/pull/128", "title": "x"}'\n""")
   for one in "open", "xdg-open": (tools / one).write_text(f'#!/bin/sh\necho "$1" > {opened}\n')
   for one in tools.iterdir(): one.chmod(0o755)
   got = _shell(f"git init -q -b door . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && git init -q --bare {w.base}/far.git && git remote add origin {w.base}/far.git && git push -qu origin door && git worktree add -q -b side {w.base}/side && printf 'one\\n2\\n3\\n' > a.py", "", w.room)
   assert got[0] == 0, got
   w.until("to main +script"); w.kill(); w.daemon()
   w.size, w.env = (120, 30), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open()
-  w.until(r"door  \+2  −1 "); assert "#128" not in w.text(), "the branch waited for GitHub"
+  w.until(r"door  \+2  −1 "); assert "#128" not in w.text(), "GitHub answered before it was let"
+  (w.base / "answers").touch()
   w.until(r"door  \+2  −1  #128 draft")
   w.press(*w.find("#128")); w.until("https|door")
   for _ in range(100):
@@ -194,5 +195,14 @@ def shows_branch(w):
   w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"\A[^\n]*\bside\b"); assert "+2" not in w.text().split("\n")[0], w.text()
   w.resize(60, 24); w.until("to main +script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
 
-WINDOWS = {"shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
-WINDOW_PLANTS = {"shows_branch": ('{"cwd": own.folders.get(state("view").agent, ".")}', '{"cwd": "."}')}
+def shown_by_agent(w):
+  """An agent opens the changes in the window: they say that nobody looked yet, and a key of the person looks. Nothing is sent for him, and nothing lands in his input."""
+  assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
+  w.until("to main +script"); w.type("Go\r"); w.until("Nobody looked at the changes here yet"); w.rest(0.5)
+  assert not any(one in w.text() for one in ("/changes HEAD", "refused", "looks at what changed")), w.text()
+  w.type("r"); w.until("− two"); w.until(r"\+ 2"); w.type("\x1b"); w.until(r"\A(?![\s\S]*− two)")
+  w.type("Go\r"); w.until("− two"); w.rest(0.5)
+  assert not any(one in w.text() for one in ("/changes HEAD", "refused")), w.text()
+
+WINDOWS = {"shown_by_agent": ("say('/changes', about='/')\nsay('it is ' + 'open')", shown_by_agent), "shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
+WINDOW_PLANTS = {"shown_by_agent": ('  if me.acting: ask_again(since or "HEAD")', '  if True: ask_again(since or "HEAD")'), "shows_branch": ('{"cwd": own.folders.get(state("view").agent, ".")}', '{"cwd": "."}')}
