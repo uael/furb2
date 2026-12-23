@@ -3,7 +3,7 @@ use crate::{config::{Config, Kit}, fault::{Fault, Result}, log::digest};
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
 
-/// From here on the engine holds what teaches a model nothing. It runs, and nobody pays to read it.
+/// From here on the engine, or a kit, holds what teaches a model nothing. It runs, and nobody pays to read it.
 const REST: &str = "\n# What follows is in no text";
 
 /// The first line of a text that brings another kernel. A log keeps such texts, so it never changes.
@@ -109,8 +109,8 @@ impl Shipped {
   pub(crate) fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
     let doctrine = text(&self.root.join("text/doctrine.md"))?;
     let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
-    let engine = texts.engine.split_once(REST).map_or(texts.engine.as_str(), |(read, _)| read);
-    let codes = [("furb", engine)].into_iter().chain(kits);
-    Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{code}\n"))).collect())
+    let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
+    let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
+    Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
   }
 }

@@ -4,13 +4,26 @@ A model is named openrouter/<maker>/<model>, and an effort can follow. The maker
 turns always give the same bytes, so the host of the model reads them from its cache.
 
 A model that was trained to call tools writes a call even when it was given none, and its host then throws the whole reply away: DeepSeek V4.1
-Flash gave a program in 4 of 32 replies as plain text, and in 32 of 32 as the argument of one tool. So each reply is asked as that call."""
+Flash gave a program in 4 of 32 replies as plain text, and in 32 of 32 as the argument of one tool. So each reply is asked as that call.
+
+What the model thought before a program goes back to it with that program, as the host gave it. It stands in a file whose name is the digest
+of the model and of all that came before. So a past that a compaction changed finds none, no other model reads it, and a lost file costs no more.
+
+What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
+each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
 import hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
-CURED = (408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529)  # what a later try can cure
+AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
+STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
+  **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
+LONG = re.compile('context length|context window|too long|too many tokens', re.I)
+KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
+STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openrouter.json')
+THOUGHTS = os.path.join(os.path.dirname(STATE), 'openrouter')
+HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 HINTS = {401: 'OpenRouter refuses the key: ', 402: 'OpenRouter has no credit left, add some at https://openrouter.ai/credits: '}
-ENDS = {None: 'the reply was cut', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
+ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
   'type': 'object', 'properties': {'program': {'type': 'string', 'description': 'The whole program'}}, 'required': ['program']}}}
 # The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
@@ -22,14 +35,15 @@ def say(**line):
 
 
 class Fault(Exception):
-  """Why a try gave no whole reply, then whether another try can cure it, then when, in seconds since the epoch."""
+  """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
 
 
-def refusal(status, said, headers, sent=False):
+def refusal(status, said, headers):
   """What an error means. A header names the end of a limit, in seconds from now or in milliseconds since the epoch."""
   after, reset = headers.get('Retry-After') or '', headers.get('X-RateLimit-Reset') or ''
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
-  return Fault('%s%s (%s)' % (HINTS.get(status, ''), said.strip()[:500], status), status in CURED and not sent, until)
+  kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
+  return Fault(kind, '%s%s (%s)' % (HINTS.get(status, ''), said.strip()[:500], status), until)
 
 
 def secret(place):
@@ -40,23 +54,54 @@ def secret(place):
     words = ['cat', os.path.expanduser(place['file'])] if 'file' in place else keychain
     found = subprocess.run(words, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
   if not found.strip():
-    raise Fault('No key of OpenRouter in %s. Make one at https://openrouter.ai/keys' % json.dumps(place))
+    raise Fault('needs a person', 'no key of OpenRouter in %s. Make one at https://openrouter.ai/keys' % json.dumps(place))
   return found.strip()
 
 
-def messages(ask, calls):
-  """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call."""
+def thoughts(name, ask):
+  """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
+  sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
+  for turn in ask['turns'] + [None]:
+    made.append(os.path.join(THOUGHTS, sofar.hexdigest()[:32]))
+    sofar.update(json.dumps(turn).encode())
+  return made
+
+
+def load(path):
+  try:
+    with open(path) as file:
+      return json.load(file)
+  except (OSError, ValueError):
+    return {}
+
+
+def save(path, value):
+  os.makedirs(os.path.dirname(path), exist_ok=True)
+  part = '%s.%d' % (path, os.getpid())
+  with open(part, 'w') as file:
+    json.dump(value, file)
+  os.replace(part, path)
+
+
+def messages(ask, calls, places=()):
+  """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
+  with what it thought before it."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
   made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['turns'][-1]) == 'assistant'
+  at = 0
   for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * more, whose):
-    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, text) for name, text in turns)
+    turns = [*turns]
+    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
+    kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(turns)
     if calls and role == 'assistant':
-      call = {'id': 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
+      call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
       made.append({'role': role, 'content': None, 'tool_calls': [call]})
     elif calls and made and made[-1]['role'] == 'assistant':
       made.append({'role': 'tool', 'tool_call_id': made[-1]['tool_calls'][0]['id'], 'content': text})
     else:
       made.append({'role': role, 'content': text})
+    if kept:
+      made[-1]['reasoning_details'] = kept['details']
   return made
 
 
@@ -89,9 +134,17 @@ class Reply:
     piece and say(text=piece)
 
 
+def joined(blocks, piece):
+  """Take a piece of what the model thought. A stream cuts a text, and its signature comes with the last piece."""
+  last, key = blocks[-1] if blocks else {}, {'reasoning.text': 'text', 'reasoning.summary': 'summary'}.get(piece.get('type'))
+  if not key or (last.get('type'), last.get('index')) != (piece['type'], piece.get('index')) or last.get('signature'):
+    return blocks.append(dict(piece))
+  last.update({one: value for one, value in piece.items() if value is not None}, **{key: (last.get(key) or '') + (piece.get(key) or '')})
+
+
 def listen(request, calls, quiet, stall):
-  """Say one reply as it comes, and give what it used. A comment of OpenRouter only says that the host has not begun."""
-  box, reply, used, why, heard, told, beside = queue.Queue(), Reply(), {}, None, time.time(), None, ''
+  """Say one reply as it comes, and give what it used and what the model thought. A comment of OpenRouter only says that the host has not begun."""
+  box, reply, used, why, heard, told, beside, thought = queue.Queue(), Reply(), {}, None, time.time(), None, '', {'details': []}
 
   def pump():
     try:
@@ -106,35 +159,61 @@ def listen(request, calls, quiet, stall):
       line = box.get(timeout=max(0.01, heard + (stall if told == 'quiet' else quiet) - time.time()))
     except queue.Empty:
       if told == 'quiet':
-        raise Fault('the model said nothing for %d seconds' % stall, not reply.sent)
+        raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
       told = 'quiet'
       say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
       continue
     if isinstance(line, Exception):
-      raise Fault(ENDS[None]) if reply.sent else line
+      raise Fault('cut', ENDS[None]) if reply.sent else line
     if line == b'[DONE]':
       break
     heard, event = time.time(), json.loads(line)
     if event.get('error'):
-      raise refusal(event['error'].get('code'), str(event['error'].get('message')), {}, reply.sent)
+      no = refusal(event['error'].get('code'), str(event['error'].get('message')), {})
+      raise Fault('cut', no.args[1]) if reply.sent else no
     used = event.get('usage') or used
     for choice in event.get('choices') or []:
       delta, why = choice.get('delta') or {}, choice.get('finish_reason') or why
+      for one in delta.get('reasoning_details') or []:
+        joined(thought['details'], one)
       for call in delta.get('tool_calls') or []:
+        thought.setdefault('id', call.get('id'))
         reply.call(call.get('index') or 0, call['function'].get('arguments') or '')
       if calls:
         beside += delta.get('content') or ''  # what stands beside a call is no program, and it is one when no call comes
       else:
         reply.add(delta.get('content') or '')
-      if delta.get('reasoning') and told != 'thinks':
+      if (delta.get('reasoning') or delta.get('reasoning_details')) and told != 'thinks':
         told = 'thinks'
         say(waits='The model thinks', until=None)
   reply.add('' if reply.sent else beside, last=True)
   if why not in ('stop', 'tool_calls'):
-    raise Fault(ENDS.get(why, 'the reply stopped: %s' % why), why in (None, 'error') and not reply.sent)
+    raise Fault('cut' if reply.sent else 'busy' if why in (None, 'error') else 'refused', ENDS.get(why, 'the reply stopped: %s' % why))
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
-  return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out}
+  return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out}, thought
+
+
+def known(url, heads):
+  """The models of OpenRouter with the window of each, as they were at most a day ago."""
+  if os.path.exists(STATE) and time.time() - os.path.getmtime(STATE) < 86400 and load(STATE):
+    return load(STATE)
+  with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=60) as answer:
+    models = {one['id']: one.get('context_length') for one in json.load(answer)['data']}
+  save(STATE, models)
+  for one in os.scandir(THOUGHTS) if os.path.isdir(THOUGHTS) else ():  # once a day, what a month did not renew goes
+    if time.time() - one.stat().st_mtime > 30 * 86400:
+      os.remove(one.path)
+  return models
+
+
+def window(name, url, heads):
+  """How much the model reads at most. A reply that came stands without it."""
+  try:
+    models = known(url, heads)
+    return models.get(name) or models.get(name.partition(':')[0])
+  except (OSError, http.client.HTTPException, ValueError, KeyError):
+    return None
 
 
 def attempt(ask, settings):
@@ -143,24 +222,32 @@ def attempt(ask, settings):
   heads = {'Authorization': 'Bearer ' + secret(settings['key']), 'Content-Type': 'application/json', 'X-Title': 'furb'}
   name, effort = re.fullmatch(r'[^/]+/(.+?)(?:/(%s))?' % EFFORTS, ask['model']).groups()
   if '/' not in name:
-    with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=60) as answer:
-      found = [one['id'] for one in json.load(answer)['data'] if one['id'].split('/')[-1] == name]
+    found = [one for one in known(url, heads) if one.split('/')[-1] == name]
     if len(found) != 1:
-      raise Fault('%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
+      raise Fault('needs a person', '%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
     name = found[0]
   claude = name.startswith('anthropic/')  # it writes a program as text, and refuses a forced call while it thinks
-  for calls in (True, False)[claude:]:
-    body = {'model': name, 'messages': messages(ask, calls), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
+  calls, places = not claude, thoughts(name, ask)
+  mine = places[-1]
+  while True:
+    body = {'model': name, 'messages': messages(ask, calls, places), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}},
       'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
       'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
-      return listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+      used, thought = listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
+      if thought['details']:
+        save(mine, thought)
+      return dict(used, window=window(name, url, heads), keeps=KEEPS if claude else None)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
-      if not (calls and no.code in (400, 404, 422) and 'tool' in said):
-        raise refusal(no.code, said, no.headers)  # else the model takes no tool, and it is asked for text
+      if places and no.code == 400 and re.search('reasoning|thinking|signature|thought', said):
+        places = ()  # a host that does not take back what it gave is asked without it
+      elif calls and no.code in (400, 404, 422) and 'tool' in said:
+        calls = False  # the model takes no tool, and it is asked for text
+      else:
+        raise refusal(no.code, said, no.headers)
 
 
 def main():
@@ -170,15 +257,15 @@ def main():
     try:
       return say(done=attempt(ask, dict(given, **ask.get('settings') or {})))
     except urllib.error.HTTPError as no:
-      why, cured, until = refusal(no.code, no.read().decode(errors='replace'), no.headers).args
+      kind, why, until = refusal(no.code, no.read().decode(errors='replace'), no.headers).args
     except (OSError, http.client.HTTPException) as no:
-      why, cured, until = 'OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no), True, 0
+      kind, why, until = 'no network', 'OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no), 0
     except Fault as no:
-      why, cured, until = (*no.args, False, 0)[:3]
-    if not cured:
-      sys.exit(why)
+      kind, why, until = (*no.args, 0)[:3]
+    if kind not in AGAIN:
+      sys.exit('%s: %s' % (kind, why))
     until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s. It is asked again then' % why, until=until)
+    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

@@ -272,7 +272,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
     let code = end.code.get();
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(job::output(&folder.join("err")) + &out) };
+      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
     }
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
@@ -344,8 +344,7 @@ impl Session {
 
   /// Look up what model a mind has, for those who look on.
   fn know(&mut self, mind: &str) -> Result<()> {
-    let (model, used) = self.log.works(mind)?;
-    self.works.insert(mind.to_owned(), json!({"model": model, "used": used}));
+    self.works.insert(mind.to_owned(), serde_json::from_str(&self.log.works(mind)?)?);
     Ok(())
   }
 
@@ -821,11 +820,11 @@ impl Session {
           return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
         }
       }
+      Ok(Act::Cost(_)) => self.end(&act, Ok(json!(self.log.cost()?)), None),
       Ok(Act::Reload(_)) => {
         self.look()?;
-        let minds: Vec<String> = self.minds.keys().cloned().collect();
         let mut changed = BTreeSet::new();
-        for mind in minds {
+        for mind in self.minds.keys().cloned().collect::<Vec<String>>() {
           changed.extend(self.renew(&mind)?);
         }
         let told = changed.into_iter().collect::<Vec<_>>().join(", ");
