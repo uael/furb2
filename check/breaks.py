@@ -1091,6 +1091,21 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+@case
+def no_json(s):
+  """A value that JSON cannot hold, such as NaN or a date in a list, undid the whole step, and a list that changed after an answer went out as it was later."""
+  got = s.answer(s.ask("a", """told = []
+begun = bash("echo ran >> effect")
+for bad in float("nan"), [1, datetime.date(2026, 1, 2)], {(1, 2): 3}, "half \\ud800":
+  try: answer(bad)
+  except Refused as why: told.append(str(why))
+await begun
+answer(told)"""))
+  law(len(got) == 4 and all(sign in one for sign, one in zip(("nan", "date", "tuple", "ud800"), got)), "the lines that gave them read", got)
+  law(s.file("effect") == "ran\n" and not s.rows("select 1 from entry where undone is not null"), "the step was undone, and the command left", s.file("effect"))
+  got = s.answer(s.ask("b", "whole = [1, '\\ud83d\\ude00']\nanswer(whole)\nwhole.append(2)"))
+  law(got == [1, "\U0001f600"], "an answer went out as", got)
+
 def repository(s):
   """Make the folder of a session a repository of git with two files."""
   (s.work / "a").write_text("one\n"); (s.work / "own").write_text("mine\n")

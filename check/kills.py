@@ -19,7 +19,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+import collections, functools, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -40,8 +40,19 @@ if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
 TASK = [{"who": "check"}, {"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
+@functools.cache
+def sweep(base):
+  """Take away what each run of a check left here: its folder is the pid of a process that is gone. An hour is enough to read what broke."""
+  for old in base.glob("[0-9]*"):
+    try: os.kill(int(old.name), 0)
+    except ProcessLookupError:
+      with contextlib.suppress(OSError):
+        if time.time() - old.stat().st_mtime > 3600: shutil.rmtree(old, ignore_errors=True)
+    except (ValueError, OSError): pass  # no folder of a run, or a process of another person
+
 class Session:
   def __init__(self, folder, seed):
+    sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
     self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
@@ -170,6 +181,18 @@ def run(folder, kills, seed, plant):
   if not s.wrong: shutil.rmtree(folder)
   return s
 
+def swept():
+  """Whether the folder of a run that is long over goes, and those of a run that lives and of one that just ended stay."""
+  gone, base = subprocess.Popen(["true"]), TMP / f"furb-swept-{os.getpid()}"
+  gone.wait()
+  late = subprocess.Popen(["true"]); late.wait()
+  for pid, age in (gone.pid, 4000), (late.pid, 0), (os.getpid(), 4000):
+    (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
+  sweep(base)
+  left = {one.name for one in base.iterdir()}
+  shutil.rmtree(base)
+  return left == {str(late.pid), str(os.getpid())}
+
 def main():
   plant, words = "--plant" in sys.argv, [int(time.time()) if x == "now" else int(x) for x in sys.argv[1:] if x != "--plant"]
   kills, seed, many = (words + [60 if plant else 1000, 1, 1 if plant else 4][len(words):])[:3]
@@ -185,7 +208,8 @@ def main():
   if plant:
     seen = any("done twice" in w for w in wrong)
     print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
-    return not seen
+    if not (clean := swept()): print("WHAT AN OLD RUN LEFT STAYS, or what a run needs goes")
+    return not (seen and clean)
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
   print(again)  # the last line, since a caller keeps the end
   return bool(wrong)
