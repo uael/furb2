@@ -104,7 +104,14 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 
 ## What no check sees
 
-After some landings one agent uses the newest program as a person does: first what landed since (`git log --grep '# QA'`), then what always worked. He leaves the list of what he tried, so the next one tries something else.
+The newest build is used as a person does, with no word from anybody. One expert who stays begins it, and only one:
+
+```python
+async def landed(): return await bash("python3 check/used.py")
+await schedule(landed, every="30m")
+```
+
+That asks no model. It wakes him only when `target/ready` names a build that nobody used and that a person can tell from the one before, with a brief: what landed, what the last rounds tried, and which maker is next, since two models of different makers take turns. He lets one fresh model of that maker play for 15 minutes at most, by `check/eye.py` on `target/ready`: what landed, then what always worked. It tells what hinders, surprises or looks wrong, and not only faults. He ends its window, keeps its list by the command in the brief, and gives each finding to the expert of its part.
 
 ## A unit test: try them all, with values from the rule
 `sent.rs` in `crates/furb-window` remembers what a person sent, so that a click works once and still works after a restart:
