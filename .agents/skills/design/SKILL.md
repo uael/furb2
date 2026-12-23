@@ -47,8 +47,8 @@ One SQLite file for each session. Its log holds each event that an agent heard, 
 sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
-The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
-which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+The file carries the version of its tables (93). A start brings an older log up in one transaction. It refuses a log of a newer furb, and
+one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
@@ -499,14 +499,40 @@ the first right answer are those of each ask.
 | Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
-### 26. Memory
+### 26. The words
+
+A name is one that an engineer knows from elsewhere (92). Names of our own (35) read well to who made them: shown alone, `heir` was read as a successor, `craft` as
+skills or tools, `trial` as a dry run and `mine` as the agent of the code. Each name and two or three others went to gpt-6.1-terra and to Sonnet with no other text, twice,
+and the one that both read right stayed. A close call went to the more common word.
+
+| Now | Before | What decided |
+|---|---|---|
+| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (88). `agent()` (55) reads as either |
+| ask, `answer_type` | was `prompt, shape` | The owner chose ask. A type (60) hides whose it is |
+| answer, say | was `close, tell` | 92. They name what a person does |
+| call, `finish()` | was `act, done()` | 85. It is made, runs outside and ends |
+| history, inbox, unread | was `turns, news` | 90. Every model knows them |
+| `first_programs` | was `craft` | 90. `setup` (60) and `first_replies` (55) hide that programs run |
+| `hearer()`, asking, `to_inbox()` | was `heir(), mine, say()` | 80. Helpers that a model reads but never calls |
+| `cancel_deadlocked()`, `in_history()`, `shorten()` | was `free(), holds(), cut()` | 88. Each says its whole effect |
+| `test_on_past()`, `compact()` | was `trial(), shrink()` | 85. `replay()` (70) does not say that nothing changes |
+| entry, record, undone | was `fact, took, cut` | 85. As every log says it |
+| sandbox, snapshot, interpreter | was `heap, image, guest` | 90. The first two are what others call the same things |
+| supervisor, socket, instructions, widget | was `keeper, door, doctrine, part` | 90. One known word for each |
+| the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
+| kit | the same | The owner likes it |
+
+`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
+
+### 27. Memory
 
 His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
 
 | Option | Weight | Why |
 |---|---|---|
-| **Borrow first, then memory in the type of the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left has one of two answer_types: all of it ends with a step, or it comes again and again. |
-| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 7 of its 21 calls, for a copy of each such type in our code. |
+| **Borrow first, then memory that fits the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left is of two kinds: all of it ends with a step, or it comes again and again. |
+| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 9 of its 28 calls, for a copy of each such type in our code. |
 | Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
 
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
@@ -518,13 +544,15 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 
 | Path | Calls at most | Counted | Of these in the crates of others |
 |---|---|---|---|
-| A message, from the socket to the log, the agent and back | 22 | 21 | 14 |
+| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
 | A step with a call and its end | 57 | 56 | 35 |
 | A key in the window | 19 | 18 | 18 |
 
-- An open is told and has no bound (74): some 5,400 calls and 2.4 MB, nearly all to read the settings and the kits. That number moves with each
+- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
   setting, so a bound (52) would fail for changes that waste nothing.
 - `python3 check/counts.py` tells the calls of each path, and `python3 check/counts.py key` also the lines that take the most for a key.
+- A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
+  arrive at once, so the count was 21 or 24 by chance.
 
 ## The ladder of proof
 

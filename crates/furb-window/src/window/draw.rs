@@ -2,7 +2,7 @@
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
 use crate::{arena::{Arena, List}, tree::Tree};
 use serde::{Serialize, Serializer};
-use std::{collections::HashMap, fmt::Write as _, iter::{agent, repeat_n}, mem, ops::Range};
+use std::{collections::HashMap, fmt::Write as _, iter::{chain, repeat_n}, mem, ops::Range};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
@@ -396,7 +396,7 @@ impl<'a> Frame<'_, 'a> {
     }
     for line in &mut lines {
       if left > 0 {
-        *line = self.arena.all(agent(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
+        *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
       }
       if fill != Style::default() {
         pad(line, wide);
@@ -422,7 +422,7 @@ impl<'a> Frame<'_, 'a> {
     let inset = beside.map_or(0, |line| line.iter().take_while(|cell| cell.glyph == SPACE).count());
     let told = self.said(self.arena.text(format_args!("{:inset$}… {hidden} more rows", "")), "faint");
     if tail {
-      lines = self.arena.all(agent([told], lines.into_iter().skip(hidden)));
+      lines = self.arena.all(chain([told], lines.into_iter().skip(hidden)));
     } else {
       lines.truncate(lines.len() - hidden);
       lines.push(told);
@@ -536,7 +536,7 @@ impl<'a> Frame<'_, 'a> {
       if !after.is_empty() {
         pad(line, inner);
       }
-      *line = self.arena.all(agent(before.iter().copied(), mem::replace(line, self.arena.list())));
+      *line = self.arena.all(chain(before.iter().copied(), mem::replace(line, self.arena.list())));
       line.extend_from_slice(&after);
     }
     if !matches!(edge, "bar" | "none") {
@@ -562,12 +562,12 @@ impl<'a> Frame<'_, 'a> {
     let mut lines = self.block(node.at(2), wide, None);
     for line in &mut lines {
       let left = wide.saturating_sub(span(line)) / 2;
-      *line = self.arena.all(agent(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
+      *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
     }
     if let Some(high) = high {
       lines.truncate(high);
       let top = (high - lines.len()) / 2;
-      lines = self.arena.all(agent(repeat_n(self.arena.list(), top), lines));
+      lines = self.arena.all(chain(repeat_n(self.arena.list(), top), lines));
       lines.resize(high, self.arena.list());
     }
     lines
@@ -594,7 +594,7 @@ impl<'a> Frame<'_, 'a> {
     lines.truncate(lines.len() - self.skip);
     if high < usize::MAX / 4 {
       let (above, over) = (high.saturating_sub(lines.len()), lines.len().saturating_sub(high));
-      lines = self.arena.all(agent(repeat_n(self.arena.list(), above), lines.into_iter().skip(over)));
+      lines = self.arena.all(chain(repeat_n(self.arena.list(), above), lines.into_iter().skip(over)));
     }
     let sought = self.arena.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     if !sought.is_empty() {
