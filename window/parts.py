@@ -95,15 +95,22 @@ def talked(i):
 
 folds = state("folds")
 
+@part("hides")
+def hides(a):
+  """Whether an act is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it."""
+  return False
+
 @part("work")
 def worked(i):
   """What a mind did between two things that it said: one line once it is over, and each act while it runs or when it is opened."""
-  over = all(a.end is not None for a in i.acts)
-  shown = [a for a in i.acts if a.end is not None]  # what still runs stands above the input
+  did = [a for a in i.acts if not show("hides", a)]
+  if not did: return None
+  over = all(a.end is not None for a in did)
+  shown = [a for a in did if a.end is not None]  # what still runs stands above the input
   wide = folds.get(i.key, not over)
-  bad = sum(raised(a) or bool(a.error) and a.error != "stopped" or a.kind == "bash" and bool(a.value) and a.value[0] != 0 for a in i.acts)
-  lasted = max(a.end or me.now for a in i.acts) - i.at
-  count = [many(n, w) for k, w in (("reply", "program"), ("bash", "command"), ("read", "read"), ("write", "write"), ("edit", "edit"), ("mind", "mind"), ("prompt", "question")) if (n := sum(a.kind == k for a in i.acts))]
+  bad = sum(raised(a) or bool(a.error) and a.error != "stopped" or a.kind == "bash" and bool(a.value) and a.value[0] != 0 for a in did)
+  lasted = max(a.end or me.now for a in did) - i.at
+  count = [many(n, w) for k, w in (("reply", "program"), ("bash", "command"), ("read", "read"), ("write", "write"), ("edit", "edit"), ("mind", "mind"), ("prompt", "question")) if (n := sum(a.kind == k for a in did))]
   if over and not count: return None
   said = " · ".join(count)
   who = [] if i.mind == "main" else [(i.mind + " ", "dim bold")]
@@ -208,7 +215,7 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 # What goes on now.
 
-def going(): return [a for a in running() if a.kind != "prompt"]
+def going(): return [a for a in running() if a.kind != "prompt" and not show("hides", a)]
 
 def named(mind, name):
   if name == "clock": return "a timer"
