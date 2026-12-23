@@ -65,7 +65,7 @@ Each step costs far more than the one above it and says less of where the fault 
 | What did this session do, and what does it wait for? | `python3 check/log.py <folder>` |
 | Does the session that broke go on with my repair? | Copy its home and its room into the folders of a `Session` of `check/kills.py`, with a script as its model, and start the daemon there |
 
-`cargo xtask try`, which is `trial.py`, and `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed. `try` keeps what it built for the next call: the first build of Rust in a copy takes two minutes, and one after an edit some 10 s.
+`cargo xtask try`, which is `trial.py`, and `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed. Whether a fault is gone in what people use says the `probe.py` of the main folder: one in a clone plays the texts of the clone, whatever `FURB_ROOT` says. `try` keeps what it built for the next call: the first build of Rust in a copy takes two minutes, and one after an edit some 10 s.
 A build joined to its checks by `;` once failed, and eight scenarios held on the program from before the change. So let `cargo xtask check` build, or join them by `&&`.
 
 ## 4. See it fail, for the right reason
