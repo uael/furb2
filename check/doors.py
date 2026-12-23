@@ -7,14 +7,14 @@ A command of a window that has no case here is a fault. Keys that move the view 
   uv run --no-project -p 3.15 --with pyte python -B check/doors.py
 
 The control takes the place away where a window hears a mind: then the ways of a mind must fail."""
-import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile
+import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from window import FURB, ROOT, SCRIPT, Window
 
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
 OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
 HEARS = '      case "tell", [to, "/", line]'
-# What is given, and what the window then shows. None is the end of the window.
-CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", "copied 1 line"), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one")}
+# What is given, and what the window then shows. Bytes are for the terminal, and None is the end of the window.
+CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", b"]52;c;aGVhcmQ="), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one")}
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run tell({line!r}, about='/')", "command": lambda line: f"/tell about=/ {line}"}
 
 def given(name, door, root):
@@ -29,15 +29,21 @@ def given(name, door, root):
   env, side = {**os.environ, "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
   furb = lambda text: side.append(subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
   w = Window(base, env=env)
+  feed, wrote = w.stream.feed, bytearray()
+  w.stream.feed = lambda got: (wrote.extend(got), feed(got))
   try:
     w.until("● script", 60)
-    if name == "copy": w.type("go\r"); w.until("main[^\n]*\n[^\n]*heard", 20)
+    if name == "copy": w.type("go\r"); w.until("Worked for[^$]*heard", 20); w.rest(0.5)  # a window shows what a program tells before the log holds it
     if name == "stop": furb("/bash sleep 60"); w.until("sleep 60", 20); w.rest(0.5)
     said = DOORS[door](line)
     if said: furb(said)
     else: w.type(line + "\r")
-    if sought: w.until(sought, 15)
-    else: ended(w)
+    if sought is None: ended(w)
+    elif isinstance(sought, str): w.until(sought, 15)
+    else:
+      end = time.monotonic() + 15
+      while sought not in wrote and time.monotonic() < end: w.read(0.05)
+      assert sought in wrote, f"the terminal never got {sought}:\n{w.text()}"
   except AssertionError as why: return f"{line}, {door}: {str(why)[-900:]}{''.join(one.communicate()[0] for one in side if one.poll() is not None)[-300:]}"
   finally:
     try: w.kill()

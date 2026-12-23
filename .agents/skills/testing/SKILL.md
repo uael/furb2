@@ -26,6 +26,7 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
 - A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.
+- A check that runs other checks says each result as it ends, and gives each its own limit: one that gathered them was silent for 20 minutes, and no one could say which stood still.
 - A kill leaves what the kernel still holds, so it proves nothing on a loss of power. Name that gap, or drop the writes that were not synced.
 - A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
 - A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.

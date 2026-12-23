@@ -16,7 +16,7 @@ MARK = "\n# the copy of a stranger\n"
 NEEDS = {"signs", "settings"}
 
 def world(base, name, plant=False):
-  """The folder of furb with no kit in it, and the program that stands in front of furb. It gives the path of that program."""
+  """The folder of furb with no kit in it, and the program that stands in front of furb. It gives the paths of both."""
   root, copies, front = base / name / "root", base / name / "copies", base / name / "furb"
   (root / "kits").mkdir(parents=True)
   for part in "text", "guest", "window": shutil.copytree(ROOT / part, root / part, symlinks=True)
@@ -25,7 +25,7 @@ def world(base, name, plant=False):
     text = engine.read_text()
     assert text.count("def bash(") == 1
     engine.write_text(text.replace("def bash(", "def bash(command, *more, **words):\n  kits['chains']\n  return bash_(command, *more, **words)\n\ndef bash_("))
-  lines = ["#!/bin/sh", f"export FURB_ROOT='{root}'"]
+  lines = ["#!/bin/sh"]
   if name == "strangers":
     shutil.copytree(ROOT / "kits", copies, ignore=shutil.ignore_patterns("__pycache__"))
     for mind in copies.glob("*/mind.py"): mind.write_text(mind.read_text() + MARK)
@@ -35,7 +35,7 @@ def world(base, name, plant=False):
     lines += [f'home="${{FURB_HOME:-$HOME/.furb}}/kits"', f"""for kit in '{copies}'/*; do test -e "$home/${{kit##*/}}" || {{ mkdir -p "$home"; cp -R "$kit" "$home/"; }}; done"""]
   front.write_text("\n".join([*lines, f"exec '{ROOT / 'target/debug/furb'}' \"$@\"", ""]))
   front.chmod(0o755)
-  return front
+  return root, front
 
 def checks(name, many):
   chains = [n for n, f in breaks.CASES.items() if "chain(" in inspect.getsource(f)]
@@ -46,9 +46,9 @@ def checks(name, many):
   yield "window", [n for n in window.SCENARIOS if n not in NEEDS] if name == "none" else []
   if name == "strangers": yield "settings", []
 
-def played(front, name, only=None, many=80):
+def played(root, front, name, only=None, many=80):
   """Each check in that world, with its fault or nothing."""
-  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front)}
+  env = {**os.environ, "FURB": str(front), "FURB_BIN": str(front), "FURB_ROOT": str(root)}
   for check, words in checks(name, many):
     if only and check not in only: continue
     got = subprocess.run([sys.executable, "-B", f"check/{check}.py", *words], cwd=ROOT, env=env, capture_output=True, text=True)
@@ -60,7 +60,7 @@ def main():
   names = [w for w in words if not w.isdigit()] or ["none", "strangers"]
   base, bad = kills.TMP / f"furb-alone/{os.getpid()}", []
   for name in names:
-    told = dict(played(world(base, name, plant), name, {"breaks"} if plant else None, many))
+    told = dict(played(*world(base, name, plant), name, {"breaks"} if plant else None, many))
     if plant:
       seen = bool(told["breaks"])
       print(f"{name}: the control is {'seen' if seen else 'NOT SEEN'}: {told['breaks'].splitlines()[-1] if seen else 'breaks holds'}")
