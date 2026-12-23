@@ -74,7 +74,7 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],

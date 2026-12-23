@@ -1,7 +1,9 @@
-"""land.py [BRANCH...] [--free]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main and the tag `ready` to it.
+"""land.py [BRANCH...] [--free] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main and the tag `ready` to it.
 
 The proof is check/all.py, then check/ready.py, which does a real task on Sonnet and costs real use of it: --free leaves that out, and then the
-tag stays where it was. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself."""
+tag stays where it was. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
+
+--look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
 import pathlib, subprocess, sys
 sys.dont_write_bytecode = True
 from kills import TMP
@@ -18,8 +20,25 @@ def must(*command, at=TREE):
   if code: sys.exit(f"{' '.join(command)}: {out.strip()}")
   return out.strip()
 
+def clash(one, other):
+  """The files in which two branches conflict."""
+  code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", one, other, at=ROOT)
+  if code > 1: sys.exit(f"git merge-tree {one} {other}: {out.strip()}")
+  return [*dict.fromkeys(out.split()[1:])] if code else []
+
+def look(names):
+  """What waits to land. It moves nothing."""
+  heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:short)", "refs/heads", at=ROOT).split()
+  names = names or [name for name in heads if name != "land"]
+  for n, name in enumerate(names):
+    ahead, behind = must("git", "rev-list", "--left-right", "--count", f"refs/heads/{name}...main", at=ROOT).split()
+    print(f"{name}: {ahead} commits, {behind} behind main, last {must('git', 'log', '-1', '--format=%h %ad %s', '--date=format:%H:%M', f'refs/heads/{name}', at=ROOT)[:120]}")
+    for other in ["main", *names[n + 1:]]:
+      if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files)}")
+
 def main():
   words = sys.argv[1:]
+  if "--look" in words: return look([word for word in words if word != "--look"])
   branches, free = [word for word in words if word != "--free"], "--free" in words
   if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
   if not TREE.exists():

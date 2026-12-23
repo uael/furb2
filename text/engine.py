@@ -1,5 +1,5 @@
 """furb: you, with a living Python. This is the code that runs under you."""
-import ast, asyncio, contextvars, difflib, inspect, linecache, random, re, traceback, types, typing
+import ast, asyncio, contextvars, difflib, hashlib, inspect, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
@@ -77,8 +77,8 @@ class Out(Text):
   code = 0
 
 class Act(asyncio.Future):
-  """Something that runs outside. It ends whether you await it or not, and no restart cuts it."""
-  heard = False
+  """What runs outside. It ends awaited or not, and no restart cuts it."""
+  heard, show, kit, what = False, None, None, None
   def __await__(self):
     self.heard = True
     return (yield from super().__await__())
@@ -88,6 +88,7 @@ class Act(asyncio.Future):
 
 class Prompt:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
+  why = ""
   def __init__(self, id, shape, craft=()):
     self.id, self.shape, self.craft, self.ended = id, shape, [*craft], []
     self.news, self.called, self.loud, self.idle = id != "room", False, False, 0
@@ -107,8 +108,7 @@ def act(kind, *words, made=None, show=None, first=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
   a, p = Act(), heir(mine.get())
   a.id, a.by, a.made, a.show, a.space, a.first, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), first, loop().time()
-  a.kit = _maker()
-  if p: p.idle = 0
+  a.what, a.kit = (kind, words), _maker()
   acts[a.id] = a
   for f in hooks["act"]: start(f, kind, *words)
   return a
@@ -126,18 +126,19 @@ def read(path, show=None):
   """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
   return act("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
-  """write(text) puts a Text that you changed in place, and you read what changed. write(path, text) makes a file. A file that changed since you saw it is refused."""
+  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
   if text is None: path, text = path.path, path
   old = text
   while getattr(old, "before", None) is not None: old = old.before
-  return act("write", path, text, me.cwd, made=lambda _: Text(path, text), show=None if old is text else differs(old))
+  base = hashlib.sha256(old.encode()).hexdigest() if getattr(old, "path", "") == path else None
+  return act("write", path, text, me.cwd, base, made=lambda _: Text(path, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, first=False):
-  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, which is left out. most cuts each text."""
+  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
   return act("files", paths, known or {}, most, me.cwd, first=first)
 
 def prompt(shape, message, to="", craft=()):
-  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
+  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
   craft holds its first replies, written by you, so it starts with the work under way."""
   return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
@@ -170,9 +171,10 @@ def halt(p):
   end(p)
 
 def tell(text, to="", about=""):
-  """Speak to all in the room, or to one of them, about an act or a place such as "src/log.rs:12". They read this and your answers, never what you print."""
-  if p := mine.get(): p.idle = 0
+  """Speak to the room, or to one in it, about an act or a place such as "src/log.rs:12". Nobody reads what you print."""
+  _new(mine.get(), text)
   send("tell", to, about, text)
+  if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
 def forget(keep, text):
   """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
@@ -194,9 +196,10 @@ def holds(name):
   return any(t[0] == name for t in turns + news)
 
 def print(*x, sep=" ", end=""):
-  p = mine.get()
-  if p: p.idle, p.loud = 0, True
-  say(f"from {word.get() or me.name}", sep.join(map(str, x)) + end)
+  text = sep.join(map(str, x)) + end
+  if p := mine.get(): p.loud = True
+  _new(p, re.sub(r"\d+", "", text))
+  say(f"from {word.get() or me.name}", text)
 
 def on(*kinds):
   """Run a function after each event of these kinds, or at each "act", as a kit does."""
@@ -221,7 +224,7 @@ def hear(kind, *words):
   match [kind, *words]:
     case ["born", name, model]:
       me.name, me.model = name, model
-      random.seed(name)
+      random.seed()
       for old in acts, prompts, news: old.clear()
       for id in running: say(f"from {id}", "goes on in your source alone")
       detach()
@@ -232,10 +235,10 @@ def hear(kind, *words):
     case ["say", who, to, about, text]:
       if to != "@people":
         p = prompts.get(to) or prompts["room"]
-        p.news, p.idle, p.called = True, 0, p.called or who[0] == "@"
+        p.news, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
       say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
     case ["kit", name, code, *given]: _change(name, code, *given)
-    case ["set", "model", value, *_]: me.model = value
+    case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in prompts: halt(prompts[id])
     case ["stop", id] if id in acts | running: stop(id)
@@ -251,6 +254,8 @@ def done(a, value, error=None):
     if a.show: a.space.run(value.show, a.show)
     a.set_result(value)
   except Exception as why: a.set_exception(why)
+  if a.by and a.first: a.by.why = "" if a.by.called else error or ""
+  else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.first) and a.by:
     a.by.ended.append(a)
     wake(a.by)
@@ -271,8 +276,8 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
-  works, timers = p.live(running), loop().timers
-  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
+  works = p.live(running)
+  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -289,7 +294,7 @@ def config(key="", value="", *, place=""):
 
 def model(name):
   """Take another model from your next reply on, such as "opus/high"."""
-  return act("model", name, made=lambda name: setattr(me, "model", name) or name)
+  return act("model", name, made=_take)
 
 def reload():
   """Take each text of furb and its kits as its file is now. Work goes on."""
@@ -301,15 +306,14 @@ def turn():
   if not p or any(a.first for a in acts.values()): return
   prompts[p.id] = prompts.pop(p.id)
   back, idle, p.news, p.called = mine.set(p), p.idle + 1, False, False
-  if idle > 3: prompt(str, f"{p.id} made three replies that did nothing. What now?", "@people")
-  else:
+  if not _stuck(p, idle):
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | acts).values() if heir(x.by) is p]
-    turns.extend([*news, ["turn", f"{p.id} is yours{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
+    turns.extend([*news, ["turn", f"{p.id} is yours{': tell() speaks there' * (p.id == 'room')}{', and for it run ' * bool(runs)}{', '.join(runs)}"]])
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
-      same = next((i for i, (x, y) in enumerate(zip(asked, turns)) if x is not y), min(len(asked), len(turns)))
+      same = len(asked) if asked and asked[0] is turns[0] else 0
       asked[:] = turns
       a = act("reply", me.model, same, turns[same:], first=True)
       p.idle = idle
@@ -317,7 +321,7 @@ def turn():
   mine.reset(back)
   return True
 
-def answer(a, code, used):
+def answer(a, code, used, *_):
   p, name = a.by, a.id
   me.used = used or me.used
   turns.append([name, code])
@@ -343,6 +347,35 @@ async def run(p, name, code):
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
 _offered = []
+
+def cost():
+  """What each mind of the session spent on each model, in tokens."""
+  return act("cost")
+
+_seen = set()
+
+def _new(p, *what):
+  """What a prompt never had before is progress, so its count of idle replies falls. The same act with the same end is none, and an act that fails again is none whatever it says."""
+  key = hash(repr(what))
+  if p and key not in _seen: p.idle = 0
+  _seen.add(key)
+
+def _stuck(p, idle):
+  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of the people."""
+  if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
+    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", "@people")
+    p.idle, p.why = 0, ""
+    return True
+  if idle == 4: say("idle", "Three replies brought nothing new. Try another way, wait in one program, or close(Refused(why)).")
+
+def _take(name):
+  """Another model answers from now on, also what waits for the one before, such as at its limit."""
+  if name != me.model:
+    me.model = name
+    for a in [a for a in acts.values() if a.id.startswith("reply")]:
+      if a.by: a.by.news = True
+      a.cancel()
+  return name
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 
@@ -407,7 +440,7 @@ def _off(name):
 def _actions():
   """Each function that a person can call: those of furb, and each of a kit that is no hook."""
   hooked = [f for fs in hooks.values() for f in fs]
-  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
+  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
   return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
 
 def _kind(t):
@@ -433,7 +466,7 @@ def _order(who, line, why=""):
   p = Prompt(name, None)
   say(name, f"{who} gave {line}")
   running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  task.id, task.by, task.since, task.who = name, p, loop().time(), who
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
@@ -443,12 +476,12 @@ async def _called(who, line, why=""):
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
     told = "" if got is None else got if isinstance(got, str) else repr(got)
-  except asyncio.CancelledError: told = "it was stopped"
+  except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in turns + news if t[0] == f"from {own}"]
   if told: say(f"from {own}", cut(told, 2000))
-  tell(cut("\n".join([*seen, told]).strip()) or "done", who, own)
+  send("tell", who, own, cut("\n".join([*seen, told]).strip()) or "done")
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""
