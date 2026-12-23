@@ -11,7 +11,7 @@ that breaks with what it saw, and exits 1. A case waits for what the log or a fi
 # [tool.furb.breaks]
 # when = "after"
 # builds = true
-# reads = ["check/scripted", "check/log.py"]
+# reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
@@ -514,14 +514,28 @@ answer(1)"""))
 @case
 def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
-  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
-  whole = snapshot.read_bytes()
-  snapshot.write_bytes(b"no snapshot" * 9999)
+  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if "window" not in p.name]
+  snapshot.unlink(); snapshot.mkdir()  # so none can be kept there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
-  snapshot.write_bytes(whole)
+  snapshot.rmdir()
   law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
+
+@case
+def damaged(s):
+  """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
+  s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
+  at = s.folder / "h/snapshots"
+  def one():
+    [path] = [p for p in at.iterdir() if "window" not in p.name]
+    return path
+  whole = one().read_bytes()
+  harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
+  for how, harm in harms.items():
+    s.end(); harm(); s.begin_again()
+    law(s.answer(s.ask(how, "answer(x + 1)"), most=40) == 42, "with a snapshot that is", how, "the agent says", s.said("answer"))
+    law(one().read_bytes() == whole, "a snapshot that was", how, "is made as another one")
 
 @case
 def history(s):
@@ -884,6 +898,21 @@ def unread(s):
   law(s.file("x") == "v2", "the file holds", s.file("x"))
   s.answer(s.ask("d", "await read('x')\nawait write('x', 'mine')\nanswer(1)"))
   law(s.file("x") == "mine", "after a read a write leaves", s.file("x"))
+  (s.work / "y").write_text("theirs")
+  got = s.answer(s.ask("e", "try: await write('y', 'stale'); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("never read it" in got and s.file("y") == "theirs", "a write over a file that nobody read is", got, "and leaves", s.file("y"))
+
+@case
+def shown(s):
+  """A pattern as a show raised a TypeError, and a change of a text that is not there did not say where it may be meant."""
+  (s.work / "d/sub").mkdir(parents=True); (s.work / "d/a.md").write_text("# One\ntext\n## Two\nmore\n")
+  got = s.answer(s.ask("a", """t = await read('d/a.md', 'te.t')
+await bash('echo one; echo two', show='two')
+try: t.replace('mores', 'x')
+except Refused as why: got = str(why)
+answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+  law(got == want, "the agent read", got)
 
 @case
 def gone(s):
@@ -950,6 +979,10 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+for path in sorted((ROOT / "check/cases").glob("*.py")):  # each one is a fault that a session met and check/repair.py repaired
+  exec(compile(path.read_text(), str(path), "exec"), found := {"law": law, "json": json, "os": os, "time": time})
+  case(found[path.stem])
+
 def play(name):
   began, s = time.monotonic(), None
   try:
@@ -976,7 +1009,7 @@ def broke(revision, names):
     with open(TMP / "furb-v2-build.lock", "a") as lock:
       fcntl.flock(lock, fcntl.LOCK_EX)
       subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
-  shutil.copy(__file__, old / "check/breaks.py")
+  shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)
   out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)

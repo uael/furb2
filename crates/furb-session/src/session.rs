@@ -5,7 +5,7 @@ use crate::{
   Fault, Result, look, pool::Pool,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_agent::{Interpreter, Said, Sandbox, Stopped};
+use furb_agent::{Interpreter, Said, Sandbox, Start, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
@@ -264,10 +264,7 @@ async fn run(task: Task) -> Done {
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  if !base.is_file() {
-    files::replace(&base, &interpreter.boot(&texts).await?).map_err(Fault::at(&base))?;
-  }
-  let mut sandbox = Box::new(interpreter.load(&base, size, chance).await?);
+  let mut sandbox = Box::new(interpreter.open(&Start { snapshot: &base, texts: &texts, size, chance }).await?);
   for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
     sandbox.put(at * PAGE, page)?;
   }
@@ -360,11 +357,7 @@ impl Session {
       return Ok(self.log.copy(name, source)?);
     }
     let texts = self.shipped.texts(&self.config)?;
-    let path = self.shipped.home.join("snapshots").join(texts.digest() + ".json");
-    if !path.exists() {
-      files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
-    }
-    Ok(self.log.create(name, &texts.digest())?)
+    Ok(self.log.create(name, &texts.digest(), &texts.said())?)
   }
 
   /// Look up what model an agent has, for those who look on.
@@ -377,8 +370,15 @@ impl Session {
   fn wake(&mut self, name: &str) -> Result<Task> {
     let agent = self.log.agent(name)?;
     let snapshots = self.shipped.home.join("snapshots");
-    let path = snapshots.join(format!("{}.json", agent.base));
-    let said = fs::read_to_string(&path).map_err(Fault::at(&path))?;
+    let said = if let Some(said) = self.log.texts(&agent.base)? {
+      said
+    } else {
+      // The first sessions kept these texts beside the snapshots.
+      let path = snapshots.join(format!("{}.json", agent.base));
+      let said = fs::read_to_string(&path).map_err(Fault::at(&path))?;
+      self.log.create(name, &agent.base, &said)?;
+      said
+    };
     let mut texts = Texts::of(&said)?;
     for change in self.log.changes(name)? {
       texts.after(&change)?;

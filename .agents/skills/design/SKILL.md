@@ -239,6 +239,15 @@ then gives that text to the open session and cuts no program. The kernel changes
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
+`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault. A session of its own writes
+a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
+
+- The judge works in a second worktree that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
+  A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
+- The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
+- It repairs what runs without a build. A fault of the Rust goes to people, since a build takes a minute and the place of all others.
+- A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
+
 ### 14. What stays out until the core holds
 
 Old sessions, a second language, furb as a library, going back in time, a sandbox for commands, MCP and web in the core, and Windows.
@@ -438,6 +447,14 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   miss each other. The check before a write takes no lock, so a write that hangs keeps no other from the file.
 - An editor of a person takes no lock. So the new file and the old one change places in one step, and a text that nobody expected there goes
   back. Of two writes of one text that nobody awaited, one holds and the other is told.
+- `write(path, text)` makes a file, and it is refused over one that the agent never read. Over one that it read it shows nothing, since the
+  program holds the whole text.
+- A show can be a pattern alone, as in furb-land, so `show="error"` is `show=grep("error")` (90). A wrong type at the call (40) teaches the
+  same thing for one more reply.
+- A change of a text that is not there names the nearest line, so the next program can be right with no second read.
+- `defined` takes a name, its parameters and a brace for a method, and the headings of a file whose path ends as Markdown does. The lines of a
+  `Text` keep its path for that (85). Refused: to guess Markdown from its lines (30), since `# word` is a comment in Python, and wrapped prose
+  can begin with `class`. The patterns stand below the line that a model does not read at its start.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
@@ -672,6 +689,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
 - **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `interpreter/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `say()`. `check/replies.py` holds it.
+- **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it ran, did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write, and each other reply that Python cannot read is told what a reply is.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that an ask started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had a call for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, an agent and `forget()` serve any kit. `check/apart.py` holds it.
@@ -694,3 +712,4 @@ One entry for each belief that a run or a question overturned: what was believed
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
+- **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
