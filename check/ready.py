@@ -69,9 +69,9 @@ def answer(w, sent):
     return word and came and [said[4] for kind in ("message", "say") for n, said in entries(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
   return until(w, "an answer with the word of pack.py", held)[0]
 
-def flying(w):
+def flying(w, *kinds):
   ended = {said[1] for _, said in entries(w, "done")}
-  return [n for n, _ in entries(w, "reply") if f"reply{n}" not in ended]
+  return [n for kind in kinds or ("reply",) for n, _ in entries(w, kind) if f"{kind}{n}" not in ended]
 
 def work(w):
   def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
@@ -114,7 +114,7 @@ def wishes(w):
     n, quiet, end = send(w, text), 0, time.monotonic() + 240
     while quiet < 12:
       assert time.monotonic() < end, f"no rest came:\n{w.text()}"
-      w.rest(0.5); quiet = 0 if flying(w) or "running" in w.text().splitlines()[-1] else quiet + 1
+      w.rest(0.5); quiet = 0 if flying(w, "reply", "bash", "files", "write", "read") else quiet + 1
     return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
   def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
   w.until("● ", 30)
@@ -122,7 +122,7 @@ def wishes(w):
   assert "Lima" in told and "Peru" not in str(first), (told, first)
   for part, state in ("hello", "done"), ("Furb", "done"), ("simply", "rule"), ("NOTES", "done"): assert any(part in r["words"] and r["state"] == state for r in first), (part, state, first)
   sent(BACK); after = listed()
-  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in r["words"] and r["state"] == "done" for r in after), after
+  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in " ".join([r["words"], *r.get("also", [])]) and r["state"] == "done" for r in after), after
   assert not (w.room / "NOTES.txt").exists(), "what was taken back stands there still"
   w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
   told = sent(ASKED); print(f"  a new session says: {told}")

@@ -29,6 +29,8 @@ PLANTS = [
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
+  ("a test that fails and says nothing proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 1):"),
+  ("a command that was cut proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 141):"),
   ("a wish is done though the person says no", 'elif _person() or await ask(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await ask(bool, f"Is this done? {r[\'words\']}", who)]:'),
   ("a change of another agent is lost", "_hashlib.sha256(old.encode()).hexdigest() if old else None", "_hashlib.sha256((await _load(), _own[own])[1].encode()).hexdigest() if old else None"),
   ("two wishes at once take one name", "      if _own[own] == old: raise\n      continue\n", "      if _own[own] == old: raise\n      return got\n"),
@@ -87,7 +89,7 @@ def _begun(texts, Walk, *kits):
       if not rest: return
       name, (kind, _, words) = rest[0]
       if kind == "bash" and "grep -rl" in words[0]: w.give(name, [0, "\n".join("./" + path.rpartition("/")[2] for path in w.disk if "/said/" in path)]); continue
-      w.give(name, person if kind == "ask" else [proof, "it failed" if proof else "it holds"] if kind == "bash" else w.good(kind, words))
+      w.give(name, person if kind == "ask" else [proof, "it holds" if not proof else "" if words[0][:5] == "test " else "it failed"] if kind == "bash" else w.good(kind, words))
   def does(code, **how): w.give(w.reply(), [code, 100]); settle(**how)
   w.settle, w.does, w.replies_open = settle, does, lambda: [n for n, a in w.open.items() if a[0] == "reply"]
   return w
@@ -97,7 +99,7 @@ def proves(texts, Walk):
   w = _begun(texts, Walk); state = lambda: [r["state"] for r in rows(w)]
   w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada')")
   if state() != ["open", "open"]: return f"two wishes are {state()}"
-  w.does("await prove('wish1', 'check')", proof=1)
+  for command, code in ("check", 1), ("test -f a", 1), ("test -f a | b", 141): w.does(f"await prove('wish1', '{command}')", proof=code)  # bash raises for the first alone
   if state() != ["open", "open"]: return "a wish is done though its command failed"
   w.does("await prove('wish1', 'check')")
   if state() != ["done", "open"] or rows(w)[0]["proof"] != "check": return f"after a proof the list holds {rows(w)}"
@@ -116,7 +118,7 @@ def rests(texts, Walk):
   if w.replies_open(): return "an agent that answered is asked again, only to sort the message"
   w.say(""); w.settle()
   if told("stands on no list") != 1: return f"a message that was passed over is told {told('stands on no list')} times"
-  w.does("await wish('message 1'); await wish('of ada'); await wish('')")
+  w.does("await wish('message 1'); await wish('of ada'); await wish(''); say('kept')")
   if told("You rest") != 1 or not w.replies_open(): return f"an agent that rests with two wishes open is asked {told('You rest')} times"
   w.does("say('it is blocked')")
   if w.replies_open(): return "an agent that says what blocks it is asked again"
@@ -152,7 +154,7 @@ def lasts(texts, Walk):
 
 def noted(texts, Walk):
   """A note on a message that was passed over waits while the past is forgotten. It is not the list, so the list is told again."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish('')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish(''); say('kept')")
   if w.replies_open(): w.does("say('noted')")
   w.say(""); w.settle(); w.does("say('hello')")
   if "stands on no list" not in str(w.furb.inbox): return "no note waits, so this proves nothing"

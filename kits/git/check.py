@@ -1,9 +1,11 @@
 """The changes that a person reads are those of the folder, new files too, and to look changes nothing of git. A commit takes the paths that it names alone."""
 PROGRAMS = ["d = await changes()", "await commit('x', ['a.py'])", "await pull_request('t', 'words')"]
 COMMANDS = ["/changes", "/commit all of it"]
-LINES = {"/pull_request The door is red": {"title": "The door is red"}}
+LINES = {"/comment T1 it is so": {"at": "T1", "text": "it is so"}, "/pull_request The door is red": {"title": "The door is red"}}
 WORDS = {("commit", "paths"): ("['a']", ["a"])}
 PLANTS = [
+  ("an agent is woken by its own words", "while now=$(q | grep -v '\"said\":\"🤖')", "while now=$(q)"),
+  ("an agent writes as a person", 'text if person else f"🤖 {text}"', "text"),
   ("a new file is no change", "git add -A -N . && ", ""),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
   ("a commit takes what nobody named", "git commit -q -F - -- {those}", "git commit -q -a -F -"),
@@ -43,7 +45,46 @@ def looks(texts, Walk):
     if run("git show --name-only --format=%s").split() != ["second", "a.py"]: return f"the commit is {run('git show --stat')}"
     if "MADE" not in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the commit is told to nobody"
 
-SCENES = {"the changes of a repository": looks}
+_GH = """#!/bin/bash
+cd "$(dirname "$0")"
+case "$*" in
+  *"--json number"*) echo 7 ;;
+  *headRefOid*) echo abc ;;
+  *resolveReviewThread*) echo "$*" > resolved ;;
+  *addPullRequestReviewThreadReply*) cat > replied; echo https://github.com/r1 ;;
+  *pulls/7/comments*) cat > begun; echo "$*" > args; echo https://github.com/r2 ;;
+  *reviewThreads*) cat threads ;;
+  *) echo "gh $*"; exit 1 ;;
+esac
+"""
+
+def reviews(texts, Walk):
+  """An agent reads the threads of review and answers one, with a stand-in for gh. It waits for what people say next, and its own words wake it not."""
+  import json, os, pathlib, tempfile
+  with tempfile.TemporaryDirectory() as room:
+    at = pathlib.Path(room); line = lambda id, place, who, said: json.dumps({"id": id, "at": place, "who": who, "said": said}, ensure_ascii=False, separators=(",", ":")) + "\n"
+    (at / "gh").write_text(_GH); (at / "threads").write_text(line("T1", "a.py:2", "ada", "why?\nreally") + line("T1", "a.py:2", "eve", "yes") + line("T2", "b c.py:3 before", "ada", "gone?"))
+    more = line("T1", "a.py:2", "bob", "news")
+    (at / "sleep").write_text(f"#!/bin/bash\ncat >> {room}/threads <<'E'\n{more}E\n")
+    for one in "gh", "sleep": os.chmod(at / one, 0o755)
+    w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
+    def run(code):
+      w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+      while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None):
+        name, (kind, _, words) = found
+        w.give(name, _shell(f"export PATH={room}:$PATH\n{words[0]}", words[1], room) if kind == "bash" else w.good(kind, words))
+      return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+    read = run("print(await threads())")
+    if "T1 a.py:2\n  ada: why?\nreally\n  eve: yes\nT2 b c.py:3 before\n  ada: gone?" not in read: return f"the threads are read as {read[-600:]}"
+    if w.disk.get(".furb/git/threads.jsonl", "").count("\n") != 2: return f"the window reads {w.disk}"
+    run("await comment('T1', 'so it is', done=True)")
+    if (at / "replied").read_text() != "🤖 so it is" or "t=T1" not in (at / "resolved").read_text(): return f"the thread got {(at / 'replied').read_text()}"
+    run("await comment('b c.py:3 before', 'mine', person=True)")
+    if (at / "begun").read_text() != "mine" or "path=b c.py" not in (args := (at / "args").read_text()) or "line=3 -f side=LEFT" not in args or "commit_id=abc" not in args: return f"a thread begins with {(at / 'args').read_text()}"
+    (at / "threads").write_text((at / "threads").read_text() + line("T1", "a.py:2", "uael", "🤖 so it is"))
+    if "bob: news" not in run("print(await threads(wait=True))"): return "what a person said next did not end the wait"
+
+SCENES = {"the changes of a repository": looks, "the threads of a review": reviews}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
@@ -57,4 +98,15 @@ def reads(w):
   w.rest(0.5)
   assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
 
-WINDOWS = {"reads_changes": ("say('ready')", reads)}
+def shows_threads(w):
+  """What reviewers said stands at its line, also at one that did not change. A comment that GitHub does not take stays."""
+  import json, subprocess
+  subprocess.run("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", shell=True, cwd=w.room, check=True)
+  (w.room / ".furb/git").mkdir(parents=True)
+  (w.room / ".furb/git/.gitignore").write_text("*\n")
+  (w.room / ".furb/git/threads.jsonl").write_text("\n".join(json.dumps(one) for one in [{"id": "T1", "at": "a.py:2", "who": "ada", "said": "why **two**"}, {"id": "T2", "at": "far.py:9", "who": "bob", "said": "and here"}]))
+  w.until("● script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here")
+  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
+  w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
+
+WINDOWS = {"shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
