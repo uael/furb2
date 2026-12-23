@@ -427,7 +427,7 @@ def _change(name, code, settings=None):
 
 def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its acts. What it kept in me stays, for when it comes back."""
-  gone = getattr(kits[name], "__all__", [])
+  gone = [*_verbs(kits[name])]
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   _drop(name)
   for t in _tasks():
@@ -437,11 +437,14 @@ def _off(name):
     done(acts.pop(a.id), None, f"the kit {name} was turned off")
   say(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
 
-def _actions():
-  """Each function that a person can call: those of furb, and each of a kit that is no hook."""
+def _verbs(kit):
+  """What a kit gives to call: each function that is no hook."""
   hooked = [f for fs in hooks.values() for f in fs]
-  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
-  return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
+  return {k: f for k in getattr(kit, "__all__", ()) if isinstance(f := getattr(kit, k), types.FunctionType) and f not in hooked}
+
+def _actions():
+  """Each function that a person can call: those of furb, and the verbs of each kit."""
+  return {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""
