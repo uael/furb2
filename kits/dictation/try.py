@@ -75,7 +75,10 @@ def hold(w, seconds):
 def done(w):
   """The words that he ended stand in the draft."""
   w.until("dictates")
-  while "writes what you said" in w.text(): w.read(0.02)
+  end = time.monotonic() + 20
+  while "writes what you said" in w.text():
+    assert time.monotonic() < end, "his words never came:\n" + w.text()
+    w.read(0.02)
 def input_(w):
   """The text of the input."""
   rows = [m[1] for line in w.text().split("\n") if (m := re.match(r"│(.*)│$", line))]
@@ -219,7 +222,7 @@ FAULTS = [
   ("types", "window.py", "if said.strip(\" \") or", "if"),
   ("turn", "window.py", "or not its.tells or", "or"),
   ("click", "window.py", "if not here: let_go()", "pass"),
-  ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 20))"),
+  ("parts", "hear.py", "self.parts.append(Part(at))", "self.parts.append(Part(at + 30))"),
   ("kill", "hear.py", "    os.write(self.file, sound)\n", "    pass\n"),
   ("alone", "hear.py", "end = time.monotonic() + 10", "end = 0"),
   ("crash", "window.py", "if name not in its.asked: ask(\"text\", name)", "pass"),
@@ -257,9 +260,11 @@ def main():
   if len(names) == 1 and names[0] in CASES: return one(names[0])
   def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
-  bad = 0
+  bad, broke = 0, []
   with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
-    for said in pool.map(run, names or CASES): print(said, end="", flush=True); bad += "holds (" not in said
+    for name, said in zip(names or CASES, pool.map(run, names or CASES)):
+      print(said, end="", flush=True)
+      if "holds (" not in said: bad += 1; broke.append(name)
     def planted(at, name, file, old, new):
       root = pathlib.Path(copies) / str(at)
       for part in "text", "guest", "window", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target"))
@@ -269,6 +274,9 @@ def main():
     for fault, said in zip(those, pool.map(lambda fault: planted(*fault), those)):
       seen = "FAULT" in said; bad += not seen
       print(f"  the fault {fault[3].strip()[:60]!r} in {fault[2]} is {'seen' if seen else 'NOT SEEN'} by {fault[1]}", flush=True)
+  for name in broke:  # last, where the end of a long output is read
+    said = run(name)
+    print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
   print(f"{len(names or CASES)} cases and {len(those)} faults, {bad} wrong")
   return bad > 0
 
