@@ -462,15 +462,15 @@ impl Session {
 
   /// The end of a call, as its agent hears it.
   fn end(&mut self, call: &Name, got: Outcome<Value>, also: Option<Name>) {
-    self.bring(call, got, also, Vec::new());
+    self.bring(call, got.map(|value| Got { value, seen: Vec::new() }), also);
   }
 
   /// The end of a call with the files whose text it brings, which its agent knows once it has heard it.
-  fn bring(&mut self, call: &Name, got: Outcome<Value>, also: Option<Name>, saw: Vec<(String, String)>) {
+  fn bring(&mut self, call: &Name, got: Outcome<Got>, also: Option<Name>) {
     let (agent, name) = call;
-    let said = match got {
-      Ok(value) => json!(["done", name, value, null]),
-      Err(why) => json!(["done", name, null, why]),
+    let (said, saw) = match got {
+      Ok(Got { value, seen }) => (json!(["done", name, value, null]), seen),
+      Err(why) => (json!(["done", name, null, why]), Vec::new()),
     };
     let key = Some(format!("done {name}"));
     if self.agents.get(agent).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key == key)) {
@@ -633,10 +633,7 @@ impl Session {
     if self.log.stopped(&call.0, &call.1)? {
       self.settle(&[call])?;
     } else if self.open.contains_key(&call) {
-      match got {
-        Ok(Got { value, seen }) => self.bring(&call, Ok(value), None, seen),
-        Err(why) => self.end(&call, Err(why), None),
-      }
+      self.bring(&call, got, None);
     }
     Ok(Vec::new())
   }
@@ -899,17 +896,21 @@ impl Session {
         }
       }
       Ok(Call::Cost(_)) => self.end(&call, Ok(json!(self.log.cost()?)), None),
-      Ok(Call::Reload(_)) => {
-        self.look()?;
-        let mut changed = BTreeSet::new();
-        for agent in self.agents.keys().cloned().collect::<Vec<String>>() {
-          changed.extend(self.renew(&agent)?);
-        }
-        let told = changed.into_iter().collect::<Vec<_>>().join(", ");
-        self.end(&call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })), None);
-      }
+      Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
+  }
+
+  /// Bring each agent what changed in its texts and its settings, and say what that was.
+  fn reload(&mut self, call: &Name) -> Result<()> {
+    self.look()?;
+    let mut changed = BTreeSet::new();
+    for agent in self.agents.keys().cloned().collect::<Vec<String>>() {
+      changed.extend(self.renew(&agent)?);
+    }
+    let told = changed.into_iter().collect::<Vec<_>>().join(", ");
+    self.end(call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })), None);
+    Ok(())
   }
 
   /// Words of an agent to another one, in the name of the client whose command said them, when it was one.
@@ -1046,10 +1047,10 @@ impl Session {
       Some(Ok(Call::Bash(_) | Call::Reply(_))) => {
         let folder = self.job(&which);
         self.log.state(&which.0, &which.1, STOP)?;
-        return job::stop(&folder).map_err(Fault::at(&folder));
+        job::stop(&folder).map_err(Fault::at(&folder))
       }
       // A creation goes to its end, since an agent that is not created yet cannot stand alone.
-      Some(Ok(Call::Agent(_))) => return Ok(()),
+      Some(Ok(Call::Agent(_))) => Ok(()),
       Some(Ok(Call::Ask(one))) => {
         self.log.state(&which.0, &which.1, STOP)?;
         self.recall(which, &one.to)

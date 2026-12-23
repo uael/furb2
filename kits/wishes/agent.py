@@ -56,7 +56,7 @@ async def _rewrite(how):
 
 def _person():
   """Who gave the command that runs now, or nobody when an agent calls."""
-  return getattr(running.get(program.get()), "who", "")
+  return getattr(asking.get(), "who", "")
 
 def _speaker(words, source=""):
   """The person who said these words, here or in the text of a source, so nothing stands on the list that nobody said."""
@@ -186,7 +186,7 @@ async def _rests(*_):
     if not loop().ready: break
     await asyncio.sleep(0)  # the programs of this step go first
   room = asks["room"]
-  if running or room.unread or len(asks) > 1 or any(a.by or a.before_reply for a in calls.values()): return
+  if room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()): return  # what a command of a person runs is his, and keeps no agent from its rest
   parts, those = [], [one for one in _own["said"] if _read(one)]
   _own["said"] = [one for one in _own["said"] if one not in those]
   if left := [one["left"] for one in those if not one["sorted"] or len(re.findall(r"\w+", one["left"])) > 3]:
