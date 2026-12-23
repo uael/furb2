@@ -47,8 +47,7 @@ One SQLite file for each agent. Its log holds each event that the agent heard, a
 sandbox stands in the file `pages` beside it as a cache: it can be thrown away, and a check compares it with the log byte for byte. A long text stands
 once in a file, by its digest. Everything else derives from the log.
 
-His words: "re weigh one transcript/session per agent, because its the biggest lever to simplifications", and "what is important is that the
-core is one agent on file, and that multi agent is built whole in the kit".
+One transcript for each agent simplifies more than any other choice: the core is one agent on one file, and the kit alone builds several.
 
 | Option | Weight | Why |
 |---|---|---|
@@ -223,8 +222,7 @@ of skills marks such a skill, so nobody loads code without seeing it. Other prog
 
 #### Agents, all of them in the kit `agents`
 
-His words: "chains are way too poor and just one functions to impl whole agents mechanism looks weird, the impl might havz leaked in the rust
-code, which is bad. where are filters and forks and all superpowers ?" A session is one agent and knows no other. The host of the
+No part of how agents work together may leak into the Rust, and forks and filters are powers of a program. A session is one agent and knows no other. The host of the
 daemon alone maps a name to an open file: it brings a line there, copies the file and ends it. What several agents are for stands in the kit alone,
 over one verb of the engine, `talk(to, ...)`, which says the lines that any client says.
 
@@ -592,9 +590,7 @@ with no first line fails, since a person could not be offered it. A word with no
 
 ### 22. Files in the hands of an agent
 
-His words: "I was very pround of furb read Text and write, it something very powerfull and the proof is that every model used it extensively", and
-"cuting stuff from the engine must never been made from real useful capabilities. I prefer a 6k engine at 6 but empowering, than a small dumb
-engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 December, `span` stands in 5,875, `read` in 5,842, `write` in
+A wall never takes a power that models use: an engine of 6,000 tokens that empowers wins over a small one. In 16,333 programs of models in furb-land from 19 to 22 December, `span` stands in 5,875, `read` in 5,842, `write` in
 3,332, `Text` in 2,281, `grep` in 886, `defined` in 418 and `differs` in 59.
 
 | Option | Weight | Why |
@@ -628,8 +624,7 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 
 ### 23. The crates
 
-His words: "split in crates also help my own understanding of it (and any other reader) I want the code to be readable by humans", then
-"have a bit less crates".
+A crate is for a person who reads: each is one subject, and there are few.
 
 | Option | Weight | Why |
 |---|---|---|
@@ -670,7 +665,7 @@ How each ring opens:
 
 ### 24. What a person wants
 
-His words: "because I asked for a lot of stuff that I feel like I need to repeat and I would rather not repeat please". The kit `wishes`
+Nobody should have to ask twice. The kit `wishes`
 keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
 
 | Question | Decision | Weight, and the strongest other |
@@ -785,7 +780,7 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 
 ### 28. Memory
 
-His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
+Every allocation counts: arenas and allocators fit to each need, and no global one of ours.
 
 | Option | Weight | Why |
 |---|---|---|
@@ -972,7 +967,7 @@ A right to speak is worth the account of the owner, since an agent does what it 
 
 ### 35. A say in what commands do
 
-His words ask for a harness that a person can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
+A person needs a harness that he can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
