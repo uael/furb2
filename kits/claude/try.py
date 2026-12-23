@@ -736,7 +736,7 @@ def foot(source):
     kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, ends)))}) for name, used in (('a', a), ('b', b)) if used}
     kept['~/s/accounts/c/limits.json'] = '{"windo'  # cut by `most`
     space = doors(source, look=lambda **what: list(kept.items()), text=lambda *said, **o: ['t', o, [one for one in said if one]], row=lambda *said: ['r', {}, list(said)],
-      me=types.SimpleNamespace(now=now, width=wide, offset=0, config=keyed('abc', order='list')))
+      me=types.SimpleNamespace(now=now, width=wide, beside=False, offset=0, config=keyed('abc', order='list')))
     keys = [['t', {}, [('enter', ''), (' sends   ', '')]] for _ in range(6)]
     row = space['limits'](['r', {}, keys + [['t', {}, []]]])[2]
     got = ''.join(one[0] for one in row[-2][2]) if row[-1][2] else ''
@@ -744,6 +744,23 @@ def foot(source):
       return 'at %s columns the foot is wider than the window, or lost its keys: %s' % (wide, row)
     if got != want:
       return 'at %s columns the foot shows %r and not %r' % (wide, got, want)
+    space['me'].beside, whole = True, ['r', {}, keys + [['t', {}, []]]]
+    if space['limits'](whole) is not whole:
+      return 'the foot tells the limits that the side beside it tells'
+
+
+def side(source):
+  """What is wrong with the rows of the accounts in the side, or nothing: the limit that ends first, and a free reset before the time when a full one opens. It is Monday 12 January 13:46."""
+  used = {'a': (0.2, 0.1), 'b': (0.99, 0.1), 'c': (0.1, 0.99), 'd': (0.3, 0.5)}
+  free = {'a': '1970-01-31', 'b': '1970-01-13', 'c': '1970-01-02'}
+  kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': {'five_hour': [five, 1017360], 'seven_day': [week, 1037760]}}) for name, (five, week) in used.items()}
+  config = {'order': 'list', 'accounts': [dict({'name': name}, **({'free': free[name]} if name in free else {})) for name in used]}
+  space = doors(source, look=lambda **what: list(kept.items()), me=types.SimpleNamespace(now=1e6, width=160, beside=True, offset=0, config={'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in config.items()]}))
+  other = ('Codex', '', '5h', 0.1, '')
+  want = [other, ('a', 'free reset', '5h', 0.2, 'accounts'), ('b', 'reset by 13 Jan', '5h', 0.99, 'accounts'), ('c', 'until Tue 00:16', 'week', 0.99, 'accounts'), ('d', '', 'week', 0.5, 'accounts')]
+  got = space['shares']([other], 36)
+  if got != want:
+    return 'the side shows %r and not %r' % (got, want)
 
 
 def window(shown):
@@ -751,12 +768,16 @@ def window(shown):
   failed = []
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
-  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('* (share >= 0.95)', '* False'):
+  for old, new in ('(0 if ends < me.now else share, ends)', '(share, ends)'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('* (share >= 0.95)', '* False'), (' or me.beside', ''):
     try:
       seen = old in shown and foot(shown.replace(old, new))
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
+  for old, new in ('', ''), ('free if a.spare > me.now else "until "', '"until "'), ('if a.spare < me.now + 3 * 86400 else "free reset"', 'if True else ""'), ('max(known)', 'min(known)'), ('if share >= 0.95 else ""', 'if True else ""'), ('[*(below or []), *made]', 'made'):
+    bad = (not old or old in shown) and side(shown.replace(old, new) if old else shown)
+    if bool(bad) != bool(old):
+      failed.append('the side: %s' % (bad or 'the planted fault %r was not seen' % new))
   for old, new in (('', ''), ('min(bar, max(share > 0, round(bar * share)))', 'bar'), ('if last in free and given("order") != "list" else', 'if last in free else'), ('key=lambda a: a.lost)', 'key=lambda a: 0)'), ('min(a.resets, a.spare) if a.spare > me.now else a.resets', 'a.resets'), ('* (a.spare > me.now)', '* bool(a.spare)'),
       (' or who.get("out"))', ')'), ('while own.first < here and', 'while False and'), ('"warn" if share >= 0.8', '"dim" if share >= 0.8'), ('if of in ("all", model)', 'if of == "all"'), ('0 if ends < me.now else share', 'share')):
     try:

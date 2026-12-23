@@ -65,21 +65,34 @@ def accounts():
 @wrap("foot")
 def limits(foot):
   """What is nearly used up stands at the right of the keys, and the rest of it where the row has room."""
-  if panel in dialogs: return foot
+  if panel in dialogs or me.beside: return foot  # the side tells them
   long, told = lambda x: sum(len(one[0]) for one in x), []
   for a in accounts():
     shares = {kind: known for kind, known in a.windows.items() if kind in SPANS}
     if not shares: continue
     most = max(share for share, _ in shares.values())
-    said = " " + " ".join(f"{SPANS[kind]} {share:.0%}" + f" until {hour(ends)}" * (share >= 0.95) for kind, (share, ends) in shares.items() if most < 0.8 or share >= 0.8)
+    said = " " + " ".join(f"{SPANS[kind]} " * (me.width >= 80) + f"{share:.0%}" + f" until {hour(ends)}" * (share >= 0.95) for kind, (share, ends) in shares.items() if most < 0.8 or share >= 0.8)
     # The keys need 78 columns. An account that has enough left shows only beside them.
     if most < 0.8 and 78 + long(told) + len(f"  {called(a.name)}{said}") > me.width: continue
     told += [(f"  {called(a.name)}", "dim", "accounts"), (said, "faint" if most < 0.8 else ink(most), "accounts")]
   if not told or foot[0] != "r": return foot  # what the pointer tells has the whole row
   at = next((n for n, one in enumerate(foot[2]) if one[1].get("grow")), len(foot[2]) - 1)
   keys, beside = foot[2][:at], foot[2][at + 1:-1]  # and what another kit put there stays
-  while len(keys) > 3 and sum(long(one[2]) for one in keys + beside) + long(told) + 6 > me.width: keys.pop()
+  while len(keys) > 3 and sum(long(one[2]) for one in keys + beside) + long(told) + 6 > me.width: keys.pop(-2)  # the last one is esc, which he has to find
   return row(*keys, text("", grow=True), *beside, text(*told, w=long(told), cut=True), text("  "))
+
+@wrap("accounts")
+def shares(below, wide):
+  """What each account used of the limit that ends first for it, one row each in the side. A free reset goes before the time when a full one opens, since he can use it now."""
+  made = []
+  for a in accounts():
+    if not (known := [(share, ends, kind) for kind, (share, ends) in a.windows.items() if kind in SPANS]): continue
+    share, ends, kind = max(known)
+    day = lambda at: time.strftime("%d %b", time.localtime(at + me.offset))
+    free = f"reset by {day(a.spare - 1)}" if a.spare < me.now + 3 * 86400 else "free reset"  # 15 columns are left beside a name, and the list tells the day of each
+    note = free if a.spare > me.now else "until " + (hour(ends) if ends - me.now < 6 * 86400 else day(ends)) if share >= 0.95 else ""
+    made.append((called(a.name), note, SPANS[kind], share, "accounts"))
+  return [*(below or []), *made]
 
 def serves(those):
   """Who gave the last answer to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""

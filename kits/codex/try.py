@@ -104,9 +104,10 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
       child = subprocess.Popen([sys.executable, program, *(login if word == 'FILE' else word for word in words)], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
       during and during(child, login)
       try:
-        out, err = child.communicate(timeout=15)
+        out, err = child.communicate(timeout=60)  # a busy machine never meets it
       finally:
         child.kill()
+        child.wait()  # or it still writes into the folder that goes now
     read = lambda path: json.load(open(path)) if os.path.exists(path) else None
     kept = {'login': read(login), 'mode': os.path.exists(login) and os.stat(login).st_mode & 0o777, 'limits': read(folder + '/state/furb/codex/limits.json'), 'resets': read(folder + '/state/furb/codex/resets.json')}
   out = out.decode()
@@ -342,6 +343,15 @@ FEET = [  # how wide it is, what is used, when the free resets end, what another
 ]
 
 
+SIDE = [  # what is used, when the free resets end, and the row of the side: a note, the limit that is used most and its share
+  ((0.42, 0.07), (), ('', '5h', 0.42)),
+  ((0.42, 0.98), (), ('until Fri 01:06', 'week', 0.98)),
+  ((0.97, 0.07), (1400000, 1500000), ('2 free resets', '5h', 0.97)),
+  ((0.97, 0.07), (900000, 1100000), ('reset by 13 Jan', '5h', 0.97)),
+  ((0.97, 0.07), (None,), ('1 free reset', '5h', 0.97)),
+]
+
+
 def foot(source):
   """What is wrong with the foot of the window, or nothing. Its row became one of widgets, and the kit showed nothing there from that day on."""
   text = lambda *said, **o: ['t', o, [one if isinstance(one, tuple) else (one, '') for one in said if one]]
@@ -349,12 +359,20 @@ def foot(source):
   for wide, used, ends, other, want in FEET:
     kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends})), ('torn', '{"en')]
     space = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
-      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide)}
+      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide, beside=False)}
     exec(source, space)
     keys = [text('  ')] + [text(('enter sends   ', ''))] * 5 + ([text('', grow=True), text(other), text('  ')] if other else [text('')])
     got = ''.join(one[0] for each in space['codex_limits'](row(*keys))[2][1:] for one in each[2]).replace('enter sends   ', '').rstrip()
     if got != want:
       return 'at %d columns it shows %r and not %r' % (wide, got, want)
+    space['me'].beside, whole = True, row(*keys)
+    if space['codex_limits'](whole) is not whole:
+      return 'it tells the limits that the side beside it tells'
+  for used, ends, want in SIDE:
+    kept[:2] = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends}))]
+    got = space['codex_row']([('main', '', 'week', 0.5, 'accounts')], 36)
+    if got != [('main', '', 'week', 0.5, 'accounts'), ('Codex', *want, '')]:
+      return 'the side shows %r and not %r' % (got, want)
 
 
 def main():
@@ -364,11 +382,11 @@ def main():
     bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(PLANTED, faults) if not one.result()]
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
-  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'):
+  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'), ('if me.beside', 'if False'), ('free_(kept)[1] or ', ''), ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[', '[*[], *['):
     seen = old in shown and foot(shown.replace(old, new) if old else shown)
     if bool(seen) != bool(old):
       bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
-  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 5, len(bad)))
+  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 10, len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 
