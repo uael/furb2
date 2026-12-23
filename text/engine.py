@@ -73,8 +73,8 @@ def defined(*names):
   return pick
 
 class Out(Text):
-  """What a command wrote, with its exit code."""
-  code = 0
+  """What a command wrote, with its exit code. Over 1 MB it holds the two ends alone, and whole is the file that has all."""
+  code, whole = 0, ""
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
@@ -117,7 +117,8 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
-    out.code = got[0]
+    out.code, out.whole = got[0], "".join(got[2:])
+    if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
     if out.code not in (*ok, 141): raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
     return out
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)

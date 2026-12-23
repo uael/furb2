@@ -769,6 +769,17 @@ def records(s):
   law(len(held) > 40 and not bad, "of", len(held), "files these are records", bad)
 
 @case
+def cut(s):
+  """A command wrote more than 1 MB, and its program took the two ends of it for all that it wrote."""
+  id = s.ask("a", """few = await bash("seq 3")
+out = await bash("seq 300000")
+ends = await bash(f"tail -1 '{getattr(out, 'whole', '')}'; wc -l < '{getattr(out, 'whole', '')}'", ok=range(256))
+answer([getattr(few, 'whole', None), len(out.lines) < 300000, str(ends).split()])""")
+  law(s.answer(id) == ["", True, ["300000", "300000"]], "the program knows", s.said("answer"))
+  s.rest()
+  law(s.answer(s.ask("b", "answer(sum('holds all ' + 'of it' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
+
+@case
 def recalled(s):
   """An ask was stopped, and a kill came before the agent that it asked had heard so: that agent went on with the work."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"))

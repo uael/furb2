@@ -125,6 +125,10 @@ agent stays open until the step in which that agent hears so, and a start says t
 A command runs at most once. When its supervisor was killed between its claim and the start of the command, nothing can tell whether it began,
 so its end says that it may never have, and nobody starts it again.
 
+A command that wrote over 1 MB gives its two ends. The program reads in `whole` where all of it stands, and the agent reads so in its next
+turn (88). The attribute alone leaves the agent believing the ends (60), a larger bound only moves the fault (55), and a refusal fails each
+long build of which only the end counts (40).
+
 ### 8. The room
 
 Each message says who said it, to whom it goes, and what it is about: a call, a place in a file, or nothing. The daemon writes the
