@@ -44,8 +44,11 @@ def play(folder):
   said = "\n\n".join(part["text"] for one in [*rows, json.loads(sys.stdin.read())["message"]] if one["role"] == "user" for part in one["content"])
   whose = re.findall(r"^#turn\n(\S+) is yours", said, re.M)[-1]
   item = re.search(rf"^#{re.escape(whose)}\nitem (\d+)$", said, re.M)
-  code = f"""n{item[1]} = globals().get("n{item[1]}", 0) + 1
-try: await bash(f"sleep 0.1; echo {item[1]}.{{n{item[1]}}} >> out.txt") if n{item[1]} < 4 else answer({int(item[1]) * 7}, "{whose}")
+  # The count and its command are one statement, so a reply that is lost between two statements never counts a line that it did not write.
+  code = f"""at = {item[1]}
+try:
+  n{item[1]} = globals().get("n{item[1]}", 0) + 1
+  await bash(f"sleep 0.1; echo {item[1]}.{{n{item[1]}}} >> out.txt") if n{item[1]} < 4 else answer({int(item[1]) * 7}, "{whose}")
 except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {item[1]}.{{n{item[1]}}} >> out.txt")""" if item else "say('I read it')"
   stream = lambda **event: tell(type="stream_event", event=event)
   stream(type="message_start", message={"usage": {"input_tokens": 9}})
@@ -180,8 +183,17 @@ stall = {quiet + 1.5}
     got, _ = self.answers()
     for k in self.items:
       if got[k] != [k * 7]: self.wrong.append(f"item {k} was answered {got[k]}")
+    for agent, said in self.of_all("select said from entry where kind = 'wrote' and said like '%at = %at = %'"): self.wrong.append(f"{agent} heard a lost reply and the next one as one program: {said[:300]}")
+    for agent, said in self.of_all("select said from entry where kind = 'reply' and said like '%Error: %' and said like '%Traceback%'"): self.wrong.append(f"a program of {agent} broke: {said[:900]}")
     lines, want = collections.Counter((self.work / "out.txt").read_text().split()), {f"{k}.{n}" for k in self.items for n in (1, 2, 3)}
     if set(lines) != want or max(lines.values()) > 1: self.wrong.append(f"lines lost {sorted(want - lines.keys())}, too many {[line for line, n in lines.items() if n > 1 or line not in want]}")
+
+  def retell(self):
+    """What the log holds of each item that a fault names, so nobody has to look for it by hand."""
+    for k in sorted({int(k) for why in self.wrong for k in re.findall(r"\bitem (\d+)|'(\d+)\.\d'", why) for k in k if k}):
+      print(f"item {k}:")
+      for agent, row, at, said in self.of_all(f"select row, at, said from entry where said like '%\"item {k}\"%' or said like '%n{k} = %' or said like '%echo {k}.%'"):
+        print(f"  {agent} {row} {time.strftime('%T', time.localtime(at))} {said[:240]}")
 
 def main():
   words = [word for word in sys.argv[1:] if word != "--plant"]
@@ -192,7 +204,7 @@ def main():
     if not s.wrong: s.judge()
   except Exception as why: s.wrong.append(f"{type(why).__name__}: {why}")
   finally:
-    s.daemon.kill(); s.daemon.wait()
+    s.daemon.kill(); s.daemon.wait(); s.retell()
     subprocess.run(["pkill", "-KILL", "-f", str(s.folder)])
   met = collections.Counter((s.folder / "met").read_text().split()) if (s.folder / "met").exists() else {}
   missed = [sky for sky in SKIES if f'"{sky}"' not in met]

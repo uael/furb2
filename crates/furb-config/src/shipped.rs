@@ -1,5 +1,5 @@
 //! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
-use crate::{Config, Fault, Kit, Result, Run, Shipped, Texts};
+use crate::{Config, Fault, Kit, Result, Run, Texts};
 use furb_machine::files;
 use serde_json::{Value, json};
 use std::{fs, path::Path};
@@ -30,12 +30,10 @@ pub(crate) fn digest(texts: &Texts) -> String {
 }
 
 pub(crate) fn of(said: &str) -> Result<Texts> {
-  let (kernel, engine, kits): (String, String, Vec<Vec<Value>>) = serde_json::from_str(said)?;
-  let word = |kit: &[Value], at: usize| kit.get(at).and_then(Value::as_str).unwrap_or_default().to_owned();
-  Ok(Texts { kernel, engine, kits: kits.iter().map(|kit| (word(kit, 0), word(kit, 1), kit.get(2).cloned().unwrap_or_default())).collect() })
+  let (kernel, engine, kits) = serde_json::from_str(said)?;
+  Ok(Texts { kernel, engine, kits })
 }
 
-/// The same texts after an event of an agent that changed one of them.
 pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   let words: Vec<Value> = serde_json::from_str(said)?;
   match words.as_slice() {
@@ -44,39 +42,29 @@ pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
       None => text.clone_into(&mut texts.engine),
     },
     [Value::String(kind), Value::String(name), code, given @ ..] if kind == "kit" => {
+      let new = code.as_str().map(|code| (name.clone(), code.to_owned(), given.first().cloned().unwrap_or_default()));
       let at = texts.kits.iter().position(|(known, ..)| known == name);
-      match (at, code) {
-        (at, Value::String(code)) => {
-          let new = (name.clone(), code.clone(), given.first().cloned().unwrap_or_default());
-          match at.and_then(|at| texts.kits.get_mut(at)) {
-            Some(old) => *old = new,
-            None => texts.kits.push(new),
-          }
-        }
-        (Some(at), _) => { texts.kits.remove(at); }
-        (None, _) => {}
-      }
+      let (from, to) = at.map_or((texts.kits.len(), texts.kits.len()), |at| (at, at + 1));
+      texts.kits.splice(from..to, new);
     }
     _ => {}
   }
   Ok(())
 }
 
-/// What a kit brings to an agent on a model, when it brings something.
 pub(crate) fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
   let path = kit.folder.join("agent.py");
   if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit, model)))) } else { Ok(None) }
 }
 
-pub(crate) fn texts(shipped: &Shipped, config: &Config, model: &str) -> Result<Texts> {
+pub(crate) fn texts(config: &Config, model: &str) -> Result<Texts> {
+  let root = &config.0.shipped.root;
   let kits = config.running().filter_map(|kit| run(config, kit, model).transpose()).collect::<Result<_>>()?;
-  Ok(Texts { kernel: text(&shipped.root.join("interpreter/kernel.py"))?, engine: text(&shipped.root.join("text/engine.py"))?, kits })
+  Ok(Texts { kernel: text(&root.join("interpreter/kernel.py"))?, engine: text(&root.join("text/engine.py"))?, kits })
 }
 
-/// What each model reads before its turns: how to work here, and the code that runs under it. A kit that an agent took by itself
-/// stands in its turns, so taking one leaves the start of each request as it was.
-pub(crate) fn parts(shipped: &Shipped, config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
-  let instructions = ("instructions".to_owned(), text(&shipped.root.join("text/instructions.md"))?);
+pub(crate) fn parts(config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
+  let instructions = ("instructions".to_owned(), text(&config.0.shipped.root.join("text/instructions.md"))?);
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();

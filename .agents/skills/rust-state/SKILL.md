@@ -39,6 +39,13 @@ fn ended(&self) -> bool { self.stand > Stand::Lives }
 
 - What belongs to one case stands in that case, as in `Stopped::Cut { program, why }`: nobody can read the program of a step that was not cut.
 - Two `Option`s that are both there or both not are one `Option` of a struct. `Life` holds all that a sandbox needs, so `life: None` says at once that there is none, no pages and no texts.
+- A fact stands at the thing that it tells of, and once. Two asks wait for one check, whose first run failed:
+
+  ```rust
+  struct Ask { key: u64, name: String, failed: bool }        // Bad: each ask has a copy, each reader asks `any`, and one that comes later has another answer
+  enum Turn { First, Second }                                // Good: the run has its turn, and the asks only say who hears its end
+  struct Run { name: String, turn: Turn, hears: Vec<u64> }
+  ```
 - An enum also names what a value means. `Basis::Made(digest)` and `Basis::Seen(Some(digest))` hold the same text and give another right.
 - An empty text, a 0 or a -1 that means "none" is an `Option` that nobody checks.
 - Parse once where it enters, into the type that needs no second look: `Call::of` turns the JSON of an agent into a `Call`, and nothing behind it reads JSON.
@@ -72,7 +79,6 @@ for call in calls { self.start(call)?; }                 // a kill here loses no
 ### A token for an order that must not break
 
 When a later step is right only after an earlier one, the earlier one gives a value that the later one takes, with the data that it permits. `Log::record` gives an `Open` for each call that the world must do, and `Session::start` takes it by value. Who has committed nothing has nothing to hand in, once nobody else can make or copy an `Open`. This is the seal, and where you meet such a type without it, add it:
-It proves that only when nobody else can make one:
 
 ```rust
 /// A call that the log holds. Only [`Log::record`] and [`Log::open_calls`] make one.
@@ -104,6 +110,7 @@ A key can come back after the thing has gone: the end of a send for a client tha
 - Never give a name twice. A call is named by its row in the log, and a client by a counter that only grows, so what comes late finds nothing and is passed over: `let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };`.
 - When places are used again, the key holds the place and how often it was given away, and a lookup compares both. `Pool` needs no such key, since nobody outside holds a place.
 - A key from outside comes twice after a lost answer. `Log::place` finds the event of a key that the log holds, so the second one gets the receipt of the first and changes nothing. The same key with other words is refused.
+- What remembers each key that ever ended grows with the past. Ask the log, which holds them anyway, or say until when a key can come back and forget it then.
 
 For a graph, one `Vec` owns the nodes and a typed index names one. Take a brand by lifetime, as `generativity` gives, only when an index of one graph could reach another one and both live in one function: each reader pays for it.
 
@@ -122,8 +129,32 @@ Before you write the body, take each state in turn with: the same event again, t
 
 Four of the six answers are a line of code that nobody writes from the good case alone. Put the walk into the test: enumerate the orders up to a bound, as the skill `testing` says.
 
+A start is an event too, and the past that it reads can be wrong: a damaged file, an older build, two writers. Hold each entry against the state that the ones before it made. The first that cannot follow ends the start and is named, as a session stands when its past gives other calls than its log holds. A start that takes what comes builds a state that never was, with no sign.
+
+```rust
+fn after(past: impl IntoIterator<Item = Entry>) -> Result<Queue, Entry> {
+  let mut queue = Queue::default();
+  for entry in past {
+    if !queue.apply(&entry) { return Err(entry); }     // `apply` says no and changes nothing. The live loop asserts the same yes
+  }
+  Ok(queue)
+}
+```
+
+One case cuts the life after each entry, not after one that you picked, and ends it from there:
+
+```rust
+let whole = life(&[], &asks, usize::MAX);              // each entry, with room for all
+for room in 0..whole.len() {
+  let mut kept = life(&[], &asks, room);               // the disk refuses entry `room`, and the loop ends there
+  kept.extend(life(&kept, &[], usize::MAX));           // the next start gets no ask again
+  assert_eq!(ends(&kept), taken(&kept), "cut before entry {room}");
+}
+```
+
 ## Before you call it done
 
 - Name the classes that the shape leaves no place for, and those that stay possible with what holds each.
+- Take each list, map and set: who takes out of it, and when? What only grows needs a bound.
 - For each field: who changes it, and what goes wrong when it is stale? A field with two writers has none.
 - Take each `bool`, `Option` and pair of maps with the same keys once more: is it a case of an enum, or one map of a struct?

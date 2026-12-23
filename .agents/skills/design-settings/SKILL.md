@@ -46,3 +46,18 @@ What the build added:
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
+- One `Config` keeps where its texts came from (90): `again`, `kept` and `set` need no caller that brings the built-in kits and the places. Handing
+  both to each call (45) let a caller pair a config with the places of another one, and six call sites carried them.
+- The reader of `toml_edit` checks each value by its type (88), and furb adds only what it does not know: a range, a list of names, a secret. A walk
+  of our own over each value (50) said the same a second time, and the two differed on a date.
+- A wrong line keeps its rank (92): the last good value of that line stands, and no weaker file shows through. Giving way to the next file (35)
+  changes a value because of a typo elsewhere. `[models]` with a value in place of a table is told as wrong, a `kit.toml` with a wrong type
+  is refused whole, and a schema that cannot be written stops no change of a setting.
+- `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
+  since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
+- Open, and decided (88): what a project brings runs only after the person said yes to it. Today a folder that he clones can hold a kit named
+  `claude`, or a `kits.claude.command` in its file, and both run at the first start. A setting `trust`, in the file of the person alone and by default
+  in his part for that folder, lists `<kit> <digest of all its files>` and `<key> <digest of its value>`. `/config trust yes` accepts all that waits,
+  and an agent cannot say it. It is read before the kits are found, so a kit that waits is as if absent and the built-in one of that name serves.
+  What furb itself writes into an accepted kit, or with `place=project`, accepts the new digest. A question at the first start for the whole folder
+  (60) says nothing of what a later pull brings, and a list of allowed programs (40) does not see a kit that calls `bash`.

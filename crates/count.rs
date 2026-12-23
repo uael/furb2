@@ -73,7 +73,7 @@ const LOOSE: u64 = 3;
 
 /// Hold a count to its bound, from both sides: under a loose bound the next needless copy passes.
 pub(crate) fn held(name: &str, calls: u64, bound: u64) {
-  assert!(calls <= bound, "a {name} takes {calls} calls of the global allocator, and {bound} at most: FURB_TRACE=1 tells where");
+  assert!(calls <= bound, "a {name} takes {calls} calls of the global allocator, and {bound} at most: uv run check/counts.py {name} tells which lines take them");
   assert!(calls + LOOSE >= bound, "a {name} takes {calls} calls of the global allocator, so its bound of {bound} is loose: set it to {}", calls + 1);
 }
 

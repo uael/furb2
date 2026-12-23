@@ -86,7 +86,7 @@ impl Here {
   /// Change a setting in the file that `place` names, and say what changed.
   fn set(&self, place: &str, key: &str, value: &str) -> Result<String> {
     let wish = Wish { key: key.to_owned(), value: Value::String(value.to_owned()), place: place.to_owned() };
-    self.config().set(&self.shipped, &self.places(), &wish).map_err(Fault)
+    self.config().set(&wish).map_err(Fault)
   }
 
   /// The folder of the interpreter: the one that a person names, else that of a furb that was copied, else the one that `build.sh` fills.

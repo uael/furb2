@@ -127,7 +127,7 @@ impl Host {
       return Err(Fault(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
     }
     let was = if Log::stands(&main) { mended(&main, || known(&Log::open(&main)?))? } else { Known::new() };
-    let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
+    let config = Arc::new(Config::read(&shipped, &places, &was).kept());
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
     let people = People::new(folder.join("people.json"), account()?, now())?;
     let mut host = Self { lock: Held::new(folder.join("lock")), full: None, people, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
@@ -159,7 +159,7 @@ impl Host {
     }
     let first: Vec<Value> = serde_json::from_str(birth.first)?;
     let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
-    let texts = self.home.shipped.texts(&self.home.config, model)?;
+    let texts = self.home.config.texts(model)?;
     Log::begin(&path, birth, &texts.digest(), &texts.said())
   }
 
@@ -178,7 +178,7 @@ impl Host {
     if config.stale() {
       let none = Known::new();
       let known = self.agents.get(MAIN).map_or(&none, |main| &main.known);
-      let config = Arc::new(config.again(shipped, places, known).kept(shipped, places));
+      let config = Arc::new(config.again(known).kept());
       self.home = Rc::new(Home { interpreter: Rc::clone(interpreter), shipped: shipped.clone(), places: Arc::clone(places), config });
       self.read += 1;
       for session in self.agents.values_mut() {

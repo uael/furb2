@@ -1458,6 +1458,33 @@ def signed_out(s):
   s.send({"key": "on", "to": "main", "answer": name, "value": "go on"})
   s.until("a reply after his sign-in", 20, lambda: any(said[4] == "here again" for said in s.said("say")))
 
+@case
+def asked_again(s):
+  """A provider lost a reply in the middle and asked again. The agent ran the first text, then the rest of another one, as one program."""
+  script = s.folder / "h/kits/scripted/script.py"
+  script.write_text(f"""#!{sys.executable}
+import json, pathlib, time
+def tell(**one): print(json.dumps(one), flush=True)
+n = sum(name.startswith("reply") for name, _ in json.loads(pathlib.Path("ask.json").read_text())["history"])
+if n < 2:
+  first = f"await write('first{{n}}', 'ran')\\n"
+  tell(text=first)
+  while not (pathlib.Path({str(s.work)!r}) / f"first{{n}}").exists(): time.sleep(0.01)
+  tell(again=True)
+  tell(text=[first, "# It says another thing now, and more of it.\\n"][n] + f"await write('rest{{n}}', 'ran')\\nsay('whole {{n}}')\\n")
+else: tell(text="say('goes on')\\n")
+tell(done={{"used": 1000, "usd": 0.5, "plan": True}})
+""")
+  heard = lambda text: any(said[4] == text for said in s.said("say"))
+  lost = lambda: [said for said, in s.rows("select said from entry where kind = 'done' and said like '%this reply was lost in the middle%'")]
+  s.send({"key": "same", "to": "main", "say": "hi"})
+  s.until("the reply whose text came again", 60, lambda: heard("whole 0")); s.rest(60)
+  ran = [said for said in s.said("write") if said[1] == "room"]
+  law(s.file("rest0") == "ran" and len(ran) == 2 and not lost(), "the same text again did not go on once", s.said("write"), lost())
+  s.send({"key": "other", "to": "main", "say": "hi"})
+  s.until("a reply after the one that was lost", 60, lambda: heard("goes on")); s.rest(60)
+  law(s.file("first1") == "ran" and s.file("rest1") is None and len(lost()) == 1, "another text ran after the first one", s.said("write"), lost())
+
 # On a busy machine a program begins before the files are kept, and that moment then has none, as the scene "a repository is slow to read" holds. These cases go back to one that has them.
 KEPT = "for a in [*calls.values()]:\n  if 'furb keeps the files' in str(a.what): await a\n"
 
