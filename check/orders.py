@@ -100,7 +100,7 @@ PLANTS = [
   ("a message to an ask that closes wakes nobody", '  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""\n', ""),
   ("a stop by name ends nothing", "if id in calls | running: stop(id)", "if id in calls | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
-  ("a read that is shown is told whole too", 'if a.exception() or not a.show: to_inbox(a.id, (shorten(a.what[1][2], 400) + "\\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got)))', "to_inbox(a.id, str(got))"),
+  ("a read that is shown is told whole too", 'if a.exception() or not a.show: to_inbox(a.id, (shorten(a.what[1][2], 400) + "\\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got)), 9000, a.row)', "to_inbox(a.id, str(got))"),
   ("what was printed stays for ever", 'to_inbox(f"from {program.get() or me.name}", text)', 'to_inbox(p.id if p else me.name, text)'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
@@ -124,6 +124,7 @@ KERNEL_PLANTS = [
   ("the collector runs in the middle of a step", "  gc.disable()  # it runs", "  # it runs"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.to_inbox("furb", text); furb', "furb"),
+  ("a program is undone and its agent stands still", 'if not hasattr(t, "who"): ', "if False: "),
   ("what is let go takes its results along", "        a.heard = False\n", ""),
   ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
@@ -400,8 +401,9 @@ class Walk:
     """The host undid a step. What a program that is let go had read already can be told once more."""
     runs, furb = [*self.furb.running], self.furb
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
-    self.step("undone", f"no step {self.rows}", which)
+    said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
+    if which not in self.asks: self.law(any(said in t[1] for t in furb.history) or any(a.before_reply or a.what[1][:1] == ("@people",) for a in furb.calls.values()), "undone", "nobody is asked what now")
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
@@ -509,6 +511,13 @@ def called(texts, Walk):
     [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
     if any(a[0] == "ask" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
+def cutoff(texts, Walk):
+  """The host undid the only program that ran for a message in the room."""
+  w = Walk(texts, []); w.say("")
+  name = next(n for n, a in w.open.items() if a[0] == "reply"); w.give(name, ["await bash('x')", 100])
+  w.undone(name)
+  if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
+
 def left(texts, Walk):
   """A program of the source waits when the agent is copied, beside a command that keeps it from being stopped. What wakes it in the copy lets nothing of it go on there."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
@@ -569,7 +578,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a program that is let go": loosened, "a room that was asked at that moment": returned, "the collector runs at each line": swept}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a program that is let go": loosened, "a room that was asked at that moment": returned, "the collector runs at each line": swept, "a step that was undone in the room": cutoff}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""

@@ -85,16 +85,34 @@ class Loop(asyncio.AbstractEventLoop):
 
 loop, lost = Loop(), []
 
-def detach(every=True):
-  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup. With every=False what a kit runs goes on."""
-  own = lambda context: every or context.get(program, "")
+def detach(own=lambda context: True):
+  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup. own picks by their context what goes, and all else goes on."""
   tasks = {t for t in asyncio.all_tasks(loop) if own(t.get_context())}
   for t in tasks:
     on = t._fut_waiter
     for f in [f for f, _ in on._callbacks or () if getattr(f, "__self__", None) is t] if on is not None else (): on.remove_done_callback(f)
   lost.append((tasks, [h for h in loop.ready if own(h._context)], [one for one in loop.timers if own(one[2]._context)]))
   loop.ready, loop.timers = deque(h for h in loop.ready if not own(h._context)), sorted((one for one in loop.timers if not own(one[2]._context)), key=lambda one: one[:2])
-  furb.running.clear()
+  for t in [t for t in furb.running.values() if t in tasks]: del furb.running[t.id]
+
+def leave(text, own=lambda context: context.get(program, "")):
+  """Let programs go with none of their code run, and say so to who waits for them."""
+  left = [t for t in furb.running.values() if own(t.get_context())]
+  detach(own)
+  furb.to_inbox("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your calls go on")
+  for t in left:
+    furb.hearer(t.by).unread = True
+    if who := getattr(t, "who", ""):
+      back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
+
+def rest():
+  """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
+  loop.drain()
+  for _ in range(3):
+    stuck = furb.cancel_deadlocked()
+    loop.drain()
+    if not stuck: return
+  if stuck := {t.id for t in furb.cancel_deadlocked() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
 
 def untied():
   """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
@@ -127,17 +145,13 @@ def untied():
   return True
 
 def undone(text, which=None):
-  """The host undid a step. The program that it names is stopped. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
-  if which in furb.running: furb.running[which].cancel(text)
+  """The host undid a step. The program that it names is stopped, and its agent is asked what now. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
+  if t := furb.running.get(which):
+    t.cancel(text)
+    if not hasattr(t, "who"): furb.hearer(t.by).unread = True  # who gave a command hears its end himself
   elif isinstance(which, str): furb.to_inbox("furb", text); furb.asks["room"].unread = True
   else:
-    left = [*furb.running.values()]
-    detach(which is True)
-    furb.to_inbox("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your calls go on")
-    for t in left:
-      furb.hearer(t.by).unread = True
-      if who := getattr(t, "who", ""):
-        back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
+    leave(text, *[lambda context: True] * (which is True))
     for a in furb.calls.values():  # who awaited it is gone, so its end is told
       if a.by:
         a.heard = False
@@ -149,7 +163,7 @@ def back(to, model, stands, given):
   """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
   over = {id for id in furb.calls if id not in stands} | {id for id in furb.asks if "." in id and id not in stands}
   left = [x for x in (furb.running | furb.calls).values() if x.by and (x.id in furb.running or x.id in over)]
-  detach(False)
+  detach(lambda context: context.get(program, ""))
   for id in over:
     a = furb.calls.pop(id, None)
     if id in furb.asks: furb.end(furb.asks[id])
@@ -167,7 +181,7 @@ def back(to, model, stands, given):
   furb.to_inbox("back", f"You are back where you stood before row {to} of your log. What came since is set aside, and you read none of it." + f" What ran for you then is over, so begin again what you still need: {', '.join(x.id for x in left)}." * bool(left))
   furb.receive("back", to, given)
 
-def rests():
+def rested():
   """Whether the last thing that ran for an ask has just ended. Each hook of "rest" hears so once."""
   was, loop.works = loop.works, bool(furb.running) or any(a.by for a in furb.calls.values())
   if was and not loop.works:
@@ -220,10 +234,8 @@ def step(data):
   elif event[0] == "undone": undone(*event[1:])
   elif event[0] == "back": back(*event[1:])
   else: furb.receive(*event)
-  loop.drain()
-  furb.cancel_deadlocked()
-  loop.drain()
-  while furb.ask_model() or rests(): loop.drain()
+  rest()
+  while furb.ask_model() or rested(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})

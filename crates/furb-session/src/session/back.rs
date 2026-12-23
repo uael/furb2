@@ -44,7 +44,8 @@ impl Session {
     Ok(Some(task))
   }
 
-  /// Stop what an agent began since a moment, and say whether a part of it still runs. An agent that it began lives on.
+  /// Stop what an agent began since a moment, and say whether a part of it still runs. An agent that it began lives on. A write goes to its
+  /// end, which is near, so it never changes a file after its agent went back.
   fn gives_up(&mut self, call: &Name, since: i64) -> Result<bool> {
     let row = |name: &str| name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse::<i64>().unwrap_or(0);
     let later: Vec<Name> = self.open.keys().filter(|which| which.0 == call.0 && *which != call && row(&which.1) > since && !which.1.starts_with("agent")).cloned().collect();
@@ -52,12 +53,11 @@ impl Session {
       let ended = format!("done {}", which.1);
       if self.agents.get(&call.0).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
         self.settle(&[which])?;
-      } else if !self.log.stopped(&which.0, &which.1)? {
+      } else if !which.1.starts_with("write") && !self.log.stopped(&which.0, &which.1)? {
         self.leave(which)?;
       }
     }
-    let runs = self.open.keys().any(|which| which.0 == call.0 && which != call && row(&which.1) > since && !which.1.starts_with("agent"));
-    Ok(runs || self.writes.values().any(|history| history.now.0 == call.0))
+    Ok(self.open.keys().any(|which| which.0 == call.0 && which != call && row(&which.1) > since && !which.1.starts_with("agent")))
   }
 
   /// An agent that cannot go back stays where it is, and who asked for it hears why.

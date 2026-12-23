@@ -71,6 +71,8 @@ pub struct Event {
   pub said: String,
   /// The calls that end with this event, each by its agent and its name.
   pub settles: Vec<(String, String)>,
+  /// The files whose text it brings whole, each by its path and its digest. The agent knows them once this event is kept, and not before.
+  pub saw: Vec<(String, String)>,
   /// The connection that waits to hear that the event is kept, with the key that it used. The log does not keep it.
   pub client: Option<(u64, String)>,
 }
@@ -182,7 +184,7 @@ impl Log {
   ///
   /// The event takes the row of `step`, and its calls take the rows after it, in their order. Each of `calls` is a JSON array that begins
   /// with its kind. `waits` is JSON too, and says what each open ask of the agent waits for from now on. The calls that the event
-  /// settles end with it.
+  /// settles end with it, and the agent knows the files that it brings.
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
   pub fn record(&mut self, step: &Step, calls: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
@@ -227,8 +229,8 @@ impl Log {
     calls::state(&self.db, agent, name, state)
   }
 
-  /// Whether a call was told to stop, which its state [`STOP`] says. It stays open until nothing of it runs, and its agent does not
-  /// hear of that end.
+  /// Whether a call was told to stop, which its state [`STOP`] says. It stays open until nothing of it runs, or until the agent that it
+  /// asked has heard of the stop. Its own agent does not hear of that end.
   pub fn stopped(&self, agent: &str, name: &str) -> Result<bool> {
     calls::stopped(&self.db, agent, name)
   }
@@ -333,12 +335,7 @@ impl Log {
     agents::save(&mut self.db, agent, saved, pages)
   }
 
-  /// Keeps which text of a file an agent knows, by its digest.
-  pub fn saw(&self, agent: &str, path: &str, digest: &str) -> Result<()> {
-    agents::saw(&self.db, agent, path, digest)
-  }
-
-  /// The digest of the text that an agent knows of a file.
+  /// The digest of the text that an agent knows of a file, which the last event that brought it gave in [`Event::saw`].
   pub fn seen(&self, agent: &str, path: &str) -> Result<Option<String>> {
     agents::seen(&self.db, agent, path)
   }

@@ -1,6 +1,6 @@
 //! How an event and its calls come into the log.
 
-use crate::{Open, Result, Step};
+use crate::{Open, Result, Step, agents::saw};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::value::RawValue;
@@ -31,6 +31,9 @@ pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[Box<RawValue>], 
     to.execute("update agent set saved = 0, size = 0, clock = null where name = ?", [agent])?;
   }
   settled(&to, &event.settles)?;
+  for (path, digest) in &event.saw {
+    saw(&to, agent, path, digest)?;
+  }
   let mut open = Vec::new();
   for (call, place) in calls.iter().zip(row + 1..) {
     let said = call.get();

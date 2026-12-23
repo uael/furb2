@@ -5,14 +5,14 @@
 //!
 //! # How an agent changes a file
 //!
-//! 1. [`read`] or [`find`] gives the agent a text. [`Got::seen`] holds the digest of that text, which the caller keeps for the agent.
-//! 2. [`plan`] takes the new text and the digest that was kept. When another text stands there by now, or the agent never read the file,
-//!    it refuses, so an agent never writes over what it does not know. Nothing is written yet.
+//! 1. [`read`] or [`find`] gives the agent a text. [`Got::seen`] holds the digest of that text, which the caller keeps once the agent has it.
+//! 2. [`plan`] takes the new text and its [`Basis`]. When another text stands there by now, or the agent never read the file, it refuses,
+//!    so an agent never writes over what it does not know. Nothing is written yet.
 //! 3. The caller keeps [`Change::before`] and [`Change::after`] where a kill does not reach them. Then it calls [`Change::make`].
-//! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made.
+//! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made, and clears what the kill left.
 //!
-//! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: [`replace`] is the one way to
-//! write a file that something reads later, and [`Change::make`] uses it too.
+//! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: a new one takes its place whole,
+//! by [`replace`] for the files of furb and by [`Change::make`] for those that others write too.
 //!
 //! Each function here waits for the disk. A caller that must not wait runs it on another thread.
 
@@ -59,6 +59,15 @@ pub struct Got {
   pub seen: Vec<(String, String)>,
 }
 
+/// What gives an agent the right to put a new text in the place of a file.
+#[derive(Debug)]
+pub enum Basis {
+  /// The digest of the text that the new one was made from. That text must still stand there.
+  Made(String),
+  /// The digest that the agent last had of the file, or nothing when it never read it. A file that is gone by now is made anew.
+  Seen(Option<String>),
+}
+
 /// A new text for one file, checked but not written.
 #[derive(Debug)]
 pub struct Change {
@@ -88,25 +97,17 @@ pub fn find(places: &Places, wanted: &Wanted) -> Got {
 
 /// Checks that an agent may put `new` in the place of the file at `real`, and writes nothing.
 ///
-/// `seen` is the digest that the agent last had of this file. A file that is not there yet needs none. `path` is the name that the agent
-/// gave, for the words of a refusal.
-pub fn plan(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Outcome<Change> {
-  texts::plan(real, path, new, seen)
+/// It refuses a file that nobody may write, as its permissions say. `path` is the name that the agent gave, for the words of a refusal.
+pub fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
+  texts::plan(real, path, new, basis)
 }
 
 /// Whether a change stands on the disk, for one that a kill may have cut off.
 ///
-/// It fails when the file holds neither the old text nor the new one, since someone else wrote it then.
+/// It fails when the file holds neither the old text nor the new one, since someone else wrote it then. A text of someone else that the
+/// change had just replaced is put back first.
 pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
   texts::stands(path, before, after)
-}
-
-/// The same words for each way to name a file: by a link, in capitals or by a longer path. Changes of the same file wait for each other
-/// by it.
-///
-/// Two files whose names differ only in capitals get the same words too. They wait without need, which does no harm.
-pub fn identity(real: &Path) -> String {
-  place::identity(real)
 }
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
@@ -114,7 +115,7 @@ pub fn identity(real: &Path) -> String {
 /// Once this returns, the new text is on the disk. Missing folders are made, a link is followed to the file that it names, and that
 /// file keeps its permissions.
 ///
-/// Two writes of the same path in one process must not overlap, since both would use the same file beside it.
+/// The writes of furb in one folder take turns, also those of two sessions.
 pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   whole::replace(path, text)
 }
@@ -134,7 +135,9 @@ impl Places {
 impl Change {
   /// Writes the new text, and gives its length for the agent.
   ///
-  /// The file is read once more right before, since a command can have changed it after [`plan`]. Then this refuses.
+  /// It refuses when a command or a person changed the file after [`plan`], at any moment up to the end of the write, and their text
+  /// stays. Of two sessions that change one text at once, one holds and the other is refused. A disk that cannot exchange two files in one
+  /// step leaves a gap of some microseconds.
   pub fn make(&self) -> Outcome<Got> {
     texts::make(self)
   }
