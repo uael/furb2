@@ -58,7 +58,7 @@ impl Slot {
 
   pub(super) fn write(&self, state: &str) -> Result<()> {
     let path = self.file("window");
-    files::keep(&path, STATE, state.as_bytes()).map_err(Fault::at(&path))
+    files::keep(&path, STATE, "", state.as_bytes()).map_err(Fault::at(&path))
   }
 
   /// Another window holds now what this one never sent. A kill before this leaves an event twice, and its key makes it count once.
@@ -74,5 +74,5 @@ impl Slot {
 
 /// What a window kept in a file of its own, or nothing when none stands there. A file of something else is set aside.
 pub(super) fn read<T: DeserializeOwned + Default>(path: &Path, kind: Kind) -> T {
-  files::kept(path, kind).ok().flatten().and_then(|(file, _)| serde_json::from_reader(BufReader::new(file)).ok()).unwrap_or_default()
+  files::kept(path, kind).ok().flatten().and_then(|kept| serde_json::from_reader(BufReader::new(kept.file)).ok()).unwrap_or_default()
 }

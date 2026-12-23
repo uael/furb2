@@ -31,7 +31,7 @@ impl Sent {
   }
 
   fn write(&self) -> Result<()> {
-    files::keep(&self.path, LINES, Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
+    files::keep(&self.path, LINES, "", Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
   }
 
   /// Whether a line may go to the session as this person. A line with no key is no event, and a session refuses one that would be. A login

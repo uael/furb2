@@ -7,6 +7,9 @@ Between two good images a block can jump, a line can flash and a key can wait. S
   late   the time from a key, a turn of the wheel, a move of the pointer or a new size to the frame that shows it
 
 A fault planted for each scenario names the law that must see it."""
+# /// script
+# [tool.furb]
+# ///
 import collections, os, re, time
 
 END = b"\x1b[?2026l"

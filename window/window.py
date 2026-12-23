@@ -176,7 +176,7 @@ ranks = {}  # the place of each kit, as the setting order and then its name say:
 def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
-  before, loading, old = [*made], name, [one for one in programs.values() if one.kit == name]
+  before, loading, old = [*made], name, [one for one in helpers.values() if one.kit == name]
   made.clear()
   space, (first, *parts) = {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name}, code.split("\f")
   try:
@@ -340,7 +340,7 @@ async def ask(title, value="", lines=False, hint=""):
 
 # A program of a kit, where this person sits: his microphone, his camera or his browser is there, and the session can run elsewhere.
 
-programs = {}
+helpers = {}
 class Program:
   """A file of the folder of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
   heard(None) its end, with why it failed in .why. It ends when what it reads does: after end(), with this window, or with the version of the
@@ -351,7 +351,7 @@ class Program:
     self.kit, self.file, self.heard = getattr(heard, "__func__", heard).__globals__["__name__"], file, heard
     me.count += 1
     self.name = f"program{me.count}"
-    programs[self.name] = self
+    helpers[self.name] = self
     do("start", self.name, {"kit": self.kit, "file": file, "words": [str(w) for w in words]})
   def say(self, **line): do("give", self.name, line)
   def end(self): do("give", self.name)  # no line follows
@@ -651,16 +651,16 @@ def receive(kind, *x):
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
       me.linked, me.why, me.asking = False, why, False
-    case ["said", name, what] if name in programs:
-      one = programs[name]
+    case ["said", name, what] if name in helpers:
+      one = helpers[name]
       if isinstance(what, dict): one.busy = what.get("busy", one.busy)
       call(f"a program of {one.kit}", one.heard, what)
-    case ["ended", name, why] if name in programs:
-      one = programs.pop(name)
+    case ["ended", name, why] if name in helpers:
+      one = helpers.pop(name)
       one.why = why
       if why: notice(f"{one.file} of {one.kit} ended: {why}", "bad", 20)
       call(f"a program of {one.kit}", one.heard, None)
-    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in programs.values() if one.busy})) + " is done", stay=2)
+    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in helpers.values() if one.busy})) + " is done", stay=2)
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)
