@@ -60,10 +60,21 @@ def _standing():
   """What each request of this agent reads whatever it does: the texts that stay, the heaviest first."""
   return sorted(((_tokens([[name, _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
 
+def _fixed():
+  """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, and what waits for that turn."""
+  return getattr(me, "base", 20000) + _tokens(t for t in history if t[0] in asks) + _tokens(_said()) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
+
 def _room():
-  """How many tokens may stay word for word, beside what stays by itself."""
-  own = _tokens(t for t in history if t[0] in asks) + _tokens(_said()) + sum(size for size, _ in _standing())
-  return max(20000, settings["keep"] - getattr(me, "base", 20000) - own)
+  """How many tokens may stay word for word, beside what stays by itself and never past the bound of a start."""
+  return max(0, min(max(20000, settings["keep"] - _fixed()), settings["start"] - _fixed()))
+
+def _lighten(text):
+  """Skills go by themselves, the heaviest first, until the next request holds its bound with what is known."""
+  off = []
+  for _, name in _standing():
+    if _fixed() + len(text) / DENSE <= settings["start"]: break
+    if name.startswith("skill ") and "skills" in kits: off.append(name[6:]); kits["skills"]._let_go(name[6:])
+  return text + f"\nThese skills are off, since your next request would else begin with more than {settings['start']:,} tokens: {', '.join(off)}. skill(name) brings one back when your next step needs it." * bool(off)
 
 def _question(more):
   free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
@@ -77,7 +88,8 @@ By itself stays what you must answer, the last {SAID:,} tokens of what people sa
 
 def _fitting(chosen, text):
   """The newest of the parts that were chosen, as far as they fit, and the text with the names of the others."""
-  text, left, stay = shorten(text, 40000), _room() - len(text) / DENSE, []
+  text = _lighten(shorten(text, 40000))
+  left, stay = _room() - len(text) / DENSE, []
   chosen = {_part(name) for name in chosen}
   for name in dict.fromkeys(_part(name) for name, _ in reversed(history) if _part(name) in chosen and name[0] != "@" and name not in asks and _part(name) not in stays):
     if _size(name) <= left: stay.append(name); left -= _size(name)

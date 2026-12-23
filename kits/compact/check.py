@@ -25,6 +25,8 @@ PLANTS = [
   ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
+  ("what stays word for word passes the bound of a start", ', settings["start"] - _fixed()))', ", 1e9))"),
+  ("skills that pass the bound of a start stay on", "_lighten(shorten(text, 40000))", "shorten(text, 40000)"),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.weighed = those\n', ""),
   ("a past that was cut in need is asked its old questions", "and not one.done(): one.cancel()", "and False: one.cancel()"),
@@ -245,6 +247,23 @@ def heavy(texts, Walk):
   held = [name for name, text in w.furb.history if name.startswith("from ") and len(text) > 9000]
   if len(held) != 2: return f"of its last two long parts it keeps {held}"
 
+def begins(texts, Walk):
+  """What stays by itself comes near the bound of a start, or passes it: less of the work stays, and then the heaviest skill goes, by its name. The lighter one and the files stay."""
+  for code, stays, parts in ("stand('files', 'x' * 186_000)", ["files"], 1), ("stand('skill big', 'x' * 170_000); stand('skill small', 'y' * 62_000)", ["skill small"], 2):
+    w = Walk(texts, ["compact", "skills"])
+    def settle():
+      while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+    def reply(code, size): settle(); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, size]); settle()
+    w.step("ask", "ask9", "int", "work", []); reply(code, 20_000)
+    for one in "ab": reply(f"print('{one}' * 20_000)", 120_000)
+    reply("await compact()", 130_000)
+    [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
+    more = ", 'skills_off': []" * ("skill" in code); reply(f"answer({{'keep': [t[0] for t in history], 'know': 'in short'{more}}})", 130_000)
+    turns = w.furb.history + w.furb.inbox; names = [name for name, _ in turns]
+    held, size = [name for name, text in turns if name.startswith("from ") and len(text) > 9000], w.furb.me.base + sum(len(text) / (3.1 if name in stays else 2.2) for name, text in turns)
+    if len(held) != parts or not {*stays} <= {*names} or size > 91_000: return f"after {code} it keeps {len(held)} long parts of its work and {[(name, len(text)) for name, text in turns]}, {size:,.0f} tokens in all"
+    if "skill" in code and ("skill big" in names or not any("off, since" in text and "tokens: big." in text for _, text in turns)): return f"the heaviest skill stays, or it goes and nobody reads that: {names}"
+
 def late(texts, Walk):
   """A person turns the kit on once the past is too long already."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", []); w.on.remove("compact"); w.step("kit", "compact", None)
@@ -261,7 +280,7 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

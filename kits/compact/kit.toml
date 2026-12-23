@@ -9,12 +9,12 @@ about = "How many tokens an agent reads before it lets go of a part, or 0.6 of w
 [settings.keep]
 type = "number"
 default = 50000
-about = "How many tokens may stay after that, with what each request begins with. When the skills and agent files that stay by themselves pass it alone, 20,000 more may stay word for word"
+about = "How many tokens may stay after that, with what each request begins with. When the skills and agent files that stay by themselves pass it alone, 20,000 more may stay word for word, as far as start allows"
 
 [settings.start]
 type = "number"
-default = 80000
-about = "From how many tokens on you and the agent are told that what each request reads whatever it does is too much: its skills, the files of its folders, and the code of furb"
+default = 90000
+about = "How many tokens the first request may hold after an agent let go of a part. Less stays word for word then, and its heaviest skills go off until it holds. One that passes it by its skills and agent files while it works is told"
 
 [settings.rest]
 type = "number"

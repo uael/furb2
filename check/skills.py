@@ -10,7 +10,7 @@
 - own: a path of one machine, or an address of a person. The repository is public.
 - long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md below the top of more than 2,000, since who opens one file there reads all of it.
   A description of more than 60 tokens, since each agent reads all of them at its start.
-- heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 15,000 of his 80,000 to the files of a person."""
+- heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 25,000 of his 90,000 to the files of a person."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.skills]
