@@ -1,5 +1,5 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
-use crate::{Daemon, Fault, MAIN, Result, Site};
+use crate::{Daemon, Fault, MAIN, Result, Site, socket::MOST};
 use furb_machine::held;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::{Duration, UNIX_EPOCH}};
@@ -113,6 +113,10 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
     let mut stream = join(site, daemon)?;
     // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
     let said = event.map_or_else(|| json!({"entries": from}).to_string(), |event| format!("{}\n{event}", json!({"entries": from, "last": 0})));
+    // The daemon ends a link that sends more in one line, so another try would end like this one, for ever.
+    if said.len() > MOST {
+      return Err(Fault(format!("this has {} MB, and a message has {} at most: put it into a file and name that", said.len() >> 20, MOST >> 20)));
+    }
     let Ok(lines) = stream.try_clone() else { continue };
     if writeln!(stream, "{said}").is_err() {
       continue;

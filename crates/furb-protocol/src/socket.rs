@@ -6,7 +6,7 @@ use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap};
 
 /// A line longer than this ends its connection.
-const MOST: usize = 32 << 20;
+pub(crate) const MOST: usize = 32 << 20;
 /// So much of it is read at once.
 const PART: usize = 16 << 10;
 

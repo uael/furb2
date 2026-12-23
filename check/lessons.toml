@@ -139,6 +139,7 @@ held = [
   { law = "A client that follows a session is not sent what its agents found in files.", case = "check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
   { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
   { law = "A session with more at work than its usual threads still hears each word and each stop.", case = "check/breaks.py crowded", at = "crates/furb", line = "thread_pool_limit(THREADS)", instead = "thread_pool_limit(256)" },
+  { law = "A message that is too long is refused with what to do, and never sent again and again.", case = "check/breaks.py heavy", at = "crates/furb-protocol", line = "if said.len() > MOST {", instead = "if said.len() > MOST && false {" },
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 1 << 20;" },
   { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 4 << 20;" },
   { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },
