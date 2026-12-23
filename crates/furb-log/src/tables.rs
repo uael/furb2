@@ -1,6 +1,6 @@
 //! The tables of the file, which files are a log at all, and which older ones this furb can go on with.
 
-use crate::{Fault, Log, Result};
+use crate::{Fault, Log, Result, spares::{self, beside}};
 use rusqlite::{Connection, OpenFlags};
 use std::{fs, io::{self, Read as _}, path::Path};
 
@@ -42,27 +42,35 @@ create temp view if not exists shown as
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
-  if !path.exists() {
+  if let Some(what) = lost(path)? {
+    spares::back(path, &what)?;
+  } else if !path.exists() {
     begun(path)?;
   }
-  known(path)?;
   let mut db = Connection::open(path)?;
   checked(&db, path)?;
   db.execute_batch(COMMITS)?;
   tables(&mut db)?;
-  Ok(Log { db })
+  Ok(Log { db, path: path.to_path_buf(), spared: spares::last(path), head: 0 })
+}
+
+/// Why nobody can go on with what stands in the place of the log, or nothing when it is a log, or when no session began here.
+///
+/// A session makes its log first, so what belongs to a log and stands with none is of one that was lost. A new one would give its names again.
+fn lost(path: &Path) -> Result<Option<String>> {
+  if path.exists() {
+    return foreign(path)?.map_or_else(|| spares::doubted(path), |what| Ok(Some(what)));
+  }
+  let holds = |name: &str| fs::read_dir(path.with_file_name(name)).is_ok_and(|mut all| all.next().is_some());
+  let stands = beside(path, "-wal").exists() || holds("jobs") || holds("spares");
+  Ok(stands.then(|| "is gone, and what belongs to it still stands beside it".to_owned()))
 }
 
 /// Makes a new log beside its place, and then puts it there whole. So an empty file in that place is never a log that was only begun.
 fn begun(path: &Path) -> Result<()> {
-  let mut beside = path.as_os_str().to_owned();
-  beside.push("-wal");
-  if Path::new(&beside).exists() {
-    return Err(refused(path, "is gone, and what was last written to it still stands beside it"));
-  }
   let new = path.with_added_extension("new");
-  if new.metadata().is_ok_and(|found| found.len() > 0) {
-    known(&new)?;
+  if new.metadata().is_ok_and(|found| found.len() > 0) && let Some(what) = foreign(&new)? {
+    return Err(refused(&new, &what));
   }
   let mut db = Connection::open(&new)?;
   tables(&mut db)?;
@@ -70,26 +78,27 @@ fn begun(path: &Path) -> Result<()> {
   fs::rename(&new, path).map_err(|why| Fault(format!("{}: {why}", path.display())))
 }
 
-/// Refuses a file that is no log of furb, and changes nothing in it.
-fn known(path: &Path) -> Result<()> {
+/// What a file is that is no log of furb, or nothing for a log. It changes nothing in it.
+fn foreign(path: &Path) -> Result<Option<String>> {
   let at = |why: io::Error| Fault(format!("{}: {why}", path.display()));
   let mut head = Vec::new();
   fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(at)?;
   let id = match head.last_chunk() {
     Some(id) if head.len() == 72 && head.starts_with(SQLITE) => i32::from_be_bytes(*id),
-    _ => return Err(refused(path, &format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
+    _ => return Ok(Some(format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
   };
   if id == FURB {
-    return Ok(());
+    return Ok(None);
   }
   // The first logs had no such number. To look for their tables, SQLite opens the file for reading alone.
   let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
   let ours = id == 0 && version > 0 && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])?;
-  if ours { Ok(()) } else { Err(refused(path, "is a database of another program")) }
+  Ok((!ours).then(|| "is a database of another program".to_owned()))
 }
 
-fn refused(path: &Path, what: &str) -> Fault {
+/// The words for a file with which no session can go on, when no spare of the log stands either.
+pub(crate) fn refused(path: &Path, what: &str) -> Fault {
   let folder = path.parent().unwrap_or(path);
   Fault(format!("{} {what}. furb changed nothing. Put the log of this session back there, or move {} away to begin a new session", path.display(), folder.display()))
 }

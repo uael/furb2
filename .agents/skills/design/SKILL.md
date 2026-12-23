@@ -55,13 +55,33 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 
 | What stands in the place of a file of furb | What furb does | Weight, and the strongest other |
 |---|---|---|
-| No log, an empty one, or a file of another program | It refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
-| A log is gone, and its jobs or its last writes still stand | It refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
+| An empty log, a damaged one, a file of another program, or no log beside the jobs, the spares or the last writes of one | It sets aside what stands there, goes on from the newest whole spare, and tells main and the people what was lost. With no spare it refuses before SQLite writes, and names the file and what to do | 90. Refuse with a spare too (70): a person then does by hand what furb can do. An empty file is a new log (0). Begin anew (0): new calls would take the names of old jobs |
+| No log at all | A new one is made beside its place and then takes its name, so furb never leaves a half one | 92 |
 | Something else than a file that furb can make again, such as a snapshot, or a part of one | It gets another name, `<name>.aside1`, and furb makes its own anew | 90. Refuse (55): nothing of the session is lost with it |
 | No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
 
 The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
 and length (90). A snapshot also ends with a digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
+
+A spare is a whole copy of the log in `spares/`: one each ten minutes while rows come, the newest two stay. The loop copies the log and its last writes between two
+transactions, in some ms where a copy shares the blocks of its source. Another thread then reads it to its end, and only then it counts. So a damaged log pushes out no good spare,
+and its damage is found within ten minutes: the daemon ends, and the next start goes on from the spare.
+
+| How a spare is made | Weight |
+|---|---|
+| **A copy of the files between two transactions, proven on another thread** | 90. No step waits, and nothing is written twice on a disk that shares blocks |
+| `VACUUM INTO`, or the backup of SQLite | 60. It writes the whole log anew each time |
+| A copy at each start alone | 45. A session never stops, so its copy would be weeks old |
+| To read the log to its end at each start | 40. It costs seconds for a large log, and finds the damage with nothing to go back to |
+
+A log that came back numbers its next rows a million further, so no name of a lost call is given again, and the folder of an old job is never taken for that of a new one (92). Refused: to
+look up the highest name among the jobs (75), since an ask has no folder.
+
+What a person says stands a second time in `words.jsonl`, one line of JSON each, written before the log keeps it (88). It only grows, no part of furb reads it, and he can read it with no furb. Refused: plain
+text (70), since each kind of event then needs a form of its own.
+
+Nothing that a restart needs stands in a temporary folder: `Here::new` in main.rs gives each place that furb writes to, and it knows none. Refused: to refuse a `FURB_HOME` that a person puts
+into one (45), since a trial that may vanish is his to choose.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
@@ -771,6 +791,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
 - **What stands where furb keeps a file is a file of furb.** A window of furb-land wrote its state over a record of 966 MB, and the host took the rest for a torn new life and deleted it. v2 took an empty log for a new session and deleted whatever stood at its socket. Each file now says what it is, and any other one is refused or set aside.
+- **A log that survives each kill needs no copy.** The record of the lost night survived kills for weeks, and one write of another program ended it. A session now has two spares, each read whole.
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.

@@ -813,18 +813,6 @@ def private(s):
   law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
 
 @case
-def foreign(s):
-  """The database of another program was taken for a log, and got the tables of furb."""
-  s.end(); log = s.place / "log"
-  for path in s.place.glob("log*"): path.rename(path.with_name("own" + path.name[3:]))
-  db = sqlite3.connect(log); db.execute("create table notes(text)"); db.commit(); db.close()
-  was = log.read_bytes()
-  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
-  law(asked.returncode and "another program" in asked.stderr and log.read_bytes() == was, "furb says", asked)
-  for path in s.place.glob("own*"): path.rename(path.with_name("log" + path.name[3:]))
-  s.begin_again(); s.answer(s.ask("a", "answer(1)"))
-
-@case
 def waiting(s):
   """Reads of a pipe that nobody wrote to waited for ever, and took the place of all other work."""
   os.mkfifo(s.work / "pipe")
@@ -1019,6 +1007,7 @@ def foreign(s):
   """A file that furb did not make stood where furb keeps one of its own, and furb took it for a new or a torn one and wrote over it."""
   id = s.ask("a", "answer(str(await bash('echo kept')))")
   s.answer(id); s.rest(); s.end()
+  shutil.rmtree(s.place / "spares", ignore_errors=True)  # with a spare the session goes on, as the case spare shows
   log, beside, own, bad = s.place / "log", [s.place / "log-wal", s.place / "log-shm"], {}, []
   for one in (log, *beside): own[one] = one.read_bytes() if one.exists() else None
   def put(all_):
@@ -1051,6 +1040,73 @@ def foreign(s):
     s.end()
   s.begin_again()
   law(s.answer(s.ask("b", "answer(1)")) == 1, "the session does not go on")
+
+@case
+def spare(s):
+  """A log that was written over, lost or damaged was the end of its session, since no copy of it stood anywhere."""
+  log, spares = s.place / "log", s.place / "spares"
+  s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
+  proven = lambda: sorted((p for p in spares.glob("*") if p.name.isdigit()), key=lambda p: int(p.name))
+  pokes = iter(range(10**6))
+  def fresh():
+    """Wait for a spare of now: each one that stands gets a time from an hour before, as if so long had passed."""
+    s.end()
+    for p in proven(): p.rename(spares / str(int(p.name) - 3600))
+    s.begin_again()
+    def came():
+      s.send({"key": f"poke{next(pokes)}", "to": "main", "stop": "none"}); time.sleep(0.2)
+      return [p for p in proven() if int(p.name) > time.time() - 1800]
+    s.until("spare", 60, came); s.rest()
+  def begin():
+    """Start until the session stands: a daemon that meets the damage as it runs ends, and the next one goes on from the spare."""
+    for _ in range(3):
+      try: return s.begin_again()
+      except TimeoutError: s.daemon.kill(); s.daemon.wait()
+    law(False, "the session does not begin again:", s.told())
+  def broken(keeps):
+    """Leave only the first bytes of the log. Its last writes go into it first, or they could heal it."""
+    db = sqlite3.connect(log); db.execute("pragma wal_checkpoint(truncate)").fetchall(); db.close()
+    whole = log.read_bytes(); log.write_bytes(keeps(whole))
+  def gone():
+    for p in s.place.glob("log*"): p.unlink()
+  def twice(): gone(); last = proven()[-1]; last.write_bytes(last.read_bytes()[:6000])
+  harms = {
+    "written over": lambda: log.write_bytes(b"the state of a window\n" * 9000), "empty": lambda: log.write_bytes(b""), "cut": lambda: broken(lambda whole: whole[:9000]),
+    "damaged": lambda: broken(lambda whole: whole[:4096] + b"?" * (len(whole) - 4096)), "gone": gone, "gone with its newest spare": twice,
+  }
+  for n, (how, harm) in enumerate(harms.items(), 1):
+    fresh(); law(len(proven()) == min(n, 2), "after", n, "spares there stand", proven())
+    if how == "gone with its newest spare": fresh()
+    lost = s.ask(f"lost{n}", f"await bash('echo {n}')\nanswer({n})"); s.answer(lost); s.rest(); s.end()
+    harm()
+    was = log.read_bytes() if log.exists() else None
+    begin()
+    id = s.ask(f"b{n}", "answer(x + 1)")
+    law(s.answer(id, most=40) == 42, "with a log that is", how, "the agent says", s.said("answer"))
+    law(int(id[3:]) > int(lost[3:]), "the name", id, "can be that of a lost call, after", lost)
+    told = lambda: [text for _, who, *_, text in s.said("message", calls=False) if who == "@furb"]
+    law(len(told()) == 1 and str(log) in told()[0], "with a log that is", how, "main hears", told())
+    aside = [p.read_bytes() for p in s.place.glob("log.aside*")]  # a start can write into a damaged log before it finds the damage
+    law(was is None or was in aside or how in ("cut", "damaged") and any(one[4096:9000] == was[4096:9000] for one in aside), "what stood in the place of the log is gone")
+    law(f'"lost{n}"' in (s.place / "words.jsonl").read_text(), "what a person said after the spare stands nowhere")
+    s.again(); s.answer(s.ask(f"c{n}", "answer(1)")); law(len(told()) == 1, "one more start tells it again", told())
+
+@case
+def reboot(s):
+  """The conversations of a provider lay in a temporary folder, and a restart of the machine emptied it."""
+  s.end(); temp = s.folder / "tmp"; temp.mkdir(); s.env = {**s.env, "TMPDIR": str(temp)}; s.begin_again()
+  s.answer(s.ask("a", "x = 41\nb = bash('echo out; sleep 300')\nanswer(x)"))
+  waits = s.ask("b", "await asyncio.sleep(4)\nanswer(x + 2)")
+  s.until("the command", 20, lambda: [*s.place.glob("jobs/*/claim")])
+  was = s.rows("select agent, row, said from entry order by n")
+  over(s)
+  law(not [*temp.rglob("*")], "in the temporary folder stand", [*temp.rglob("*")])
+  shutil.rmtree(temp); temp.mkdir(); shutil.rmtree(s.folder / "h/snapshots"); (s.place / "socket").unlink()
+  s.begin_again()
+  law(s.answer(s.ask("c", "answer(x + 1)"), most=40) == 42, "the agent says", s.said("answer"))
+  law(s.answer(waits, most=40) == 43, "the program that waited gives", s.said("answer"))
+  law(s.rows("select agent, row, said from entry order by n")[:len(was)] == was, "the past is another one now")
+  s.until("end of the command", 20, lambda: [e for _, id, value, e in s.said("done", calls=False) if id.startswith("bash") and e])
 
 def over(s):
   """End a session and each command that it left."""
