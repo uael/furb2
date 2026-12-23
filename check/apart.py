@@ -2,6 +2,12 @@
 Rust has words of its own such as `start_agent(` and `memory`, so there a verb counts between quotes and a kit as `kits.<name>` or as a path.
 
 The control plants a call of each verb and the name of each kit in the engine and in Rust: each one must be seen."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.apart]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "crates", "kits", "check/orders.py"]
+# ///
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent

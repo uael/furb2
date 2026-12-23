@@ -6,6 +6,13 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.breaks]
+# when = "after"
+# builds = true
+# reads = ["check/scripted", "check/log.py"]
+# ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
 from kills import FURB, ROOT, TMP, Session
@@ -156,8 +163,8 @@ got = await asyncio.gather(write(t.replace("A", "A{n}")), write(t.replace("B", "
 answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got[:2]) == 1, "of two writes of one text there held", got[:2])
     law(s.file("f") == next(x for x in got[:2] if isinstance(x, str)), "the file holds", s.file("f"), "and the writes gave", got[:2])
-    news = [x for x in got[2:] if isinstance(x, str)]
-    law(len(news) == 1 and s.file(f"new{n}") == news[0], "a new file of four writers holds", s.file(f"new{n}"), got[2:])  # which of them is first is chance
+    held = [x for x in got[2:] if isinstance(x, str)]  # any of the four may be the first at the disk, since nobody awaited one before the next
+    law(len(held) == 1 and s.file(f"new{n}") == held[0], "a new file of four writers holds", s.file(f"new{n}"), "and the writes gave", got[2:])
 
 @case
 def older(s):

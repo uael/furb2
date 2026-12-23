@@ -60,9 +60,9 @@ impl Session {
     for call in replies {
       let (agent, name) = &call;
       let mut one = self.streams.remove(&call).unwrap_or_default();
-      while one.from == 0 && let Some((.., said)) = self.log.place(agent, &format!("wrote {name} {}", one.parts))? {
+      while one.from == 0 && let Some(heard) = self.log.place(agent, &format!("wrote {name} {}", one.parts), |_, _, said| serde_json::from_str::<(String, String, usize, String)>(said).map_or(0, |(.., text)| text.len()))? {
         one.parts += 1;
-        one.heard += serde_json::from_str::<(String, String, usize, String)>(&said).map_or(0, |(.., text)| text.len());
+        one.heard += heard;
       }
       one.read(&self.job(&call).join("out"));
       if let Some((at, text)) = one.next() && !self.log.stopped(agent, name)? {
