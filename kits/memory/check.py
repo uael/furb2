@@ -56,3 +56,16 @@ def asked(walk):
   if len(getattr(walk, "looked", ())) == 1: judge(walk, *walk.looked)
 
 def finish(walk): judge(walk, walk.rule)
+
+def late(texts, Walk):
+  """Two looks run at once, the files change, and the answer of the older look comes last."""
+  w = Walk(texts, ["memory"]); w.say("")
+  asked = lambda: [n for n, (kind, *_) in w.open.items() if kind == "files"]
+  for n in asked(): w.give(n, w.good("files", w.open[n][2]))
+  old, new = asked()
+  before = w.good("files", w.open[old][2]); w.rule = 1
+  w.give(new, w.good("files", w.open[new][2])); w.give(old, before)
+  told = [text for name, text in w.furb.turns + w.furb.news if name.removeprefix("from ") == "./AGENTS.md"]
+  if not told or "rule 0" in told[-1]: return f"the model reads of ./AGENTS.md at last {told[-1:]}"
+
+SCENES = {"an older look answers last": late}

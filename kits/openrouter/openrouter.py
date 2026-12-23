@@ -11,7 +11,7 @@ of the model and of all that came before. So a past that a compaction changed fi
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
-import hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
+import base64, hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
 AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
@@ -28,6 +28,10 @@ TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs 
   'type': 'object', 'properties': {'program': {'type': 'string', 'description': 'The whole program'}}, 'required': ['program']}}}
 # The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
+
+# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
+IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
 def say(**line):
@@ -83,23 +87,45 @@ def save(path, value):
   os.replace(part, path)
 
 
-def messages(ask, calls, places=()):
+def images(texts):
+  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+  and what was cached changes only then."""
+  found, total = {}, 0
+  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
+    try:
+      with open(os.path.join(IMAGES, name), 'rb') as file:
+        found[name] = base64.b64encode(file.read()).decode()
+    except OSError:
+      continue  # it was removed after its days, or no program here ever saw it
+    total += len(found[name])
+  while total > 20 << 20:
+    gone = 0
+    while gone < 10 << 20:
+      size = len(found.pop(next(iter(found))))
+      gone, total = gone + size, total - size
+  return found
+
+
+def messages(ask, calls, places=(), sight=True):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
-  with what it thought before it."""
+  with what it thought before it. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
   made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['turns'][-1]) == 'assistant'
-  at = 0
+  at, seen = 0, images(text for name, text in ask['turns'] if whose([name]) == 'user') if sight else {}
   for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * more, whose):
     turns = [*turns]
     text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
+    looks = [one for name in IMAGE.findall(text) * (role == 'user') if name in seen for one in (
+      {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
     kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(turns)
     if calls and role == 'assistant':
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
       made.append({'role': role, 'content': None, 'tool_calls': [call]})
     elif calls and made and made[-1]['role'] == 'assistant':
       made.append({'role': 'tool', 'tool_call_id': made[-1]['tool_calls'][0]['id'], 'content': text})
+      made += [{'role': role, 'content': looks}] * bool(looks)
     else:
-      made.append({'role': role, 'content': text})
+      made.append({'role': role, 'content': [{'type': 'text', 'text': text}] + looks if looks else text})
     if kept:
       made[-1]['reasoning_details'] = kept['details']
   return made
@@ -227,10 +253,10 @@ def attempt(ask, settings):
       raise Fault('needs a person', '%s names %s of OpenRouter. Write openrouter/<maker>/<model>' % (name, ', '.join(found) or 'no model'))
     name = found[0]
   claude = name.startswith('anthropic/')  # it writes a program as text, and refuses a forced call while it thinks
-  calls, places = not claude, thoughts(name, ask)
+  calls, places, sight = not claude, thoughts(name, ask), True
   mine = places[-1]
   while True:
-    body = {'model': name, 'messages': messages(ask, calls, places), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
+    body = {'model': name, 'messages': messages(ask, calls, places, sight), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}},
       'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
       'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
@@ -244,6 +270,8 @@ def attempt(ask, settings):
       said = no.read().decode(errors='replace')
       if places and no.code == 400 and re.search('reasoning|thinking|signature|thought', said):
         places = ()  # a host that does not take back what it gave is asked without it
+      elif sight and no.code in (400, 404, 422) and 'image' in said:
+        sight = False  # the model takes no image, and it reads the name and the size of each
       elif calls and no.code in (400, 404, 422) and 'tool' in said:
         calls = False  # the model takes no tool, and it is asked for text
       else:

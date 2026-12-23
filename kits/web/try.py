@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""try.py: is a page read and a search made as they should? A server on this machine stands in place of the web, and each case has a planted fault."""
+import http.server, json, os, re, subprocess, sys, tempfile, threading
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+HTML = '''<html><head><title>The page</title><style>p { color: red }</style><script>var x = "<p>hidden</p>"</script></head><body><nav>menu</nav>
+<h2 id="a">One   <code>two</code><a href="#a">\u00b6</a></h2><p>A <a href="next?x=1">link
+here</a> &amp; <b>bold</b><br>new line<p>second &eacute;
+<ul><li>one<ul><li>deep</li></ul></li><li>two</li></ul><ol><li>first<li> <p>second</p></li><li></li></ol>
+<pre><code>def f():
+    return "a  b"
+
+</code></pre><table><tr><th>k</th><th>v</th></tr><tr><td><p>a</p></td><td>1</td></tr></table></body></html>'''
+WANT = '''# The page
+
+## One `two`
+
+A [link here]({at}/next?x=1) & **bold**
+new line
+
+second é
+
+- one
+  - deep
+- two
+
+1. first
+2. second
+
+```
+def f():
+    return "a  b"
+```
+
+| k | v |
+| --- | --- |
+| a | 1 |
+'''
+RESULTS = {'results': [{'url': 'https://x.y', 'title': 'X', 'publish_date': '2026-01-02', 'excerpts': ['what it says ' * 200]}]}
+# Each case: the words, the exit, what stdout and stderr hold, and a fault as (old, new).
+CASES = {
+  'html': (['page', '{at}/html'], 0, WANT, None, ("SKIPPED = {'script', ", "SKIPPED = {")),
+  'link': (['page', '{at}/moved'], 0, '({at}/deep/next?x=1)', None, ("return answer.geturl(),", "return url,")),
+  'table': (['page', '{at}/html'], 0, '| --- | --- |\n| a | 1 |', None, ("if self.rows == 1:", "if self.rows == 9:")),
+  'item': (['page', '{at}/html'], 0, '\n1. first\n2. second\n', None, ("if not (self.out and MARK.fullmatch(self.out[-1])):", "if True:")),
+  'code': (['page', '{at}/html'], 0, '\n    return "a  b"\n', None, ("self.put(data if self.pre else", "self.put(data if False else")),
+  'text': (['page', '{at}/text'], 0, 'a  <b>\n', None, ("if 'html' in kind", "if 'text' in kind")),
+  'charset': (['page', '{at}/latin'], 0, 'caf\u00e9', None, ("charset or", "None and")),
+  'image': (['page', '{at}/png'], 1, None, 'no text but image/png.*curl', ("if kind and not TEXTS", "if False and not TEXTS")),
+  'large': (['page', '{at}/large'], 1, None, 'larger than', ("if len(body) > MOST:", "if False:")),
+  'missing': (['page', '{at}/none'], 1, None, 'answers 404', ("answers %s %s'", "says no %.0s%.0s'")),
+  'empty': (['page', '{at}/empty'], 0, 'a program of the page writes it', None, ("holds no text of its own: a program", "holds: a thing")),
+  'search': (['search', 'what'], 0, '## X\nhttps://x.y, 2026-01-02\n\nwhat it says', None, ("text[:EXCERPT]", "text[:0]")),
+  'refused': (['search', 'nothing'], 1, None, 'too many', ("or result.get('isError')", "")),
+}
+
+
+class Web(http.server.BaseHTTPRequestHandler):
+  def log_message(self, *_):
+    pass
+
+  def give(self, body, kind, status=200, **heads):
+    self.send_response(status)
+    for name, value in dict(heads, **{'Content-Type': kind, 'Content-Length': str(len(body))}).items():
+      self.send_header(name, value)
+    self.end_headers()
+    try:
+      self.wfile.write(body)
+    except OSError:
+      pass  # it read enough
+
+  def do_GET(self):
+    if self.path == '/moved':
+      return self.give(b'', 'text/plain', 302, Location='/deep/html')
+    pages = {'html': (HTML.encode(), 'text/html; charset=utf-8'), 'text': (b'a  <b>\n', 'text/plain'), 'latin': ('caf\u00e9'.encode('latin-1'), 'text/plain; charset=latin-1'),
+      'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<div id=root></div><script>go()</script>', 'text/html')}
+    name = self.path.split('/')[-1]
+    self.give(*pages[name]) if name in pages else self.give(b'no', 'text/plain', 404)
+
+  def do_POST(self):
+    asked = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+    bad = asked['params']['arguments']['objective'] == 'nothing'
+    said = {'result': {'isError': bad, 'content': [{'type': 'text', 'text': 'too many' if bad else json.dumps(RESULTS)}]}}
+    self.give(b'event: message\ndata: ' + json.dumps(said).encode() + b'\n\n', 'text/event-stream')
+
+
+def wrong(program, case, at):
+  words, code, out, err, _ = CASES[case]
+  got = subprocess.run([sys.executable, '-B', program] + [word.format(at=at) for word in words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, FURB_SEARCH=at), timeout=60)
+  said, why = got.stdout.decode(), got.stderr.decode()
+  good = got.returncode == code and (out is None or out.replace('{at}', at) in said) and (err is None or re.search(err, why)) and 'Traceback' not in why
+  return not good and 'exit %s, %r, %r' % (got.returncode, said[:900], why[-300:])
+
+
+def main():
+  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Web)
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  at, failed = 'http://127.0.0.1:%d' % server.server_port, []
+  with open(os.path.join(HERE, 'web.py')) as file:
+    source = file.read()
+
+  def both(case):
+    old, new = CASES[case][4]
+    with tempfile.TemporaryDirectory() as folder:
+      fault = os.path.join(folder, 'web.py')
+      with open(fault, 'w') as file:
+        file.write(source.replace(old, new))
+      return case, wrong(os.path.join(HERE, 'web.py'), case, at), old in source and wrong(fault, case, at)
+
+  with ThreadPoolExecutor(6) as pool:
+    for case, bad, seen in pool.map(both, CASES):
+      bad and failed.append('%s: %s' % (case, bad))
+      seen or failed.append('%s: the planted fault was not seen' % case)
+  print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  sys.exit(bool(failed))
+
+
+if __name__ == '__main__':
+  main()

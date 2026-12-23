@@ -4,6 +4,7 @@
 Run it with no argument. It also runs the cases on copies with a planted fault, each of which must fail.
 """
 import json, os, signal, subprocess, sys, tempfile, time
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE = r'''
@@ -250,26 +251,25 @@ def fails(case, program):
       return '%s: %s' % (type(no).__name__, no)
 
 
+def planted(case, old, new):
+  """Whether a case sees a fault in a copy of the program."""
+  with tempfile.TemporaryDirectory() as folder:
+    copy = os.path.join(folder, 'acp.py')
+    with open(os.path.join(HERE, 'acp.py')) as source, open(copy, 'w') as file:
+      text = source.read()
+      file.write(text.replace(old, new))
+    return old in text and fails(case, copy)
+
+
 def main():
-  program, bad = os.path.join(HERE, 'acp.py'), 0
-  with open(program) as file:
-    source = file.read()
-  for case in CASES:
-    why = fails(case, program)
-    bad += bool(why)
-    print(case.__name__, why or 'holds', flush=True)
-  for case, old, new in PLANTED:
-    with tempfile.TemporaryDirectory() as folder:
-      copy = os.path.join(folder, 'acp.py')
-      with open(copy, 'w') as file:
-        file.write(source.replace(old, new))
-      seen = old in source and fails(case, copy)
-    bad += not seen
-    if not seen:
-      print('%s sees no fault when %r is %r' % (case.__name__, old, new), flush=True)
-  print('%d cases, %d planted faults, %d bad' % (len(CASES), len(PLANTED), bad))
-  return bad
+  with ThreadPoolExecutor(12) as pool:
+    right = pool.map(lambda case: fails(case, os.path.join(HERE, 'acp.py')), CASES)
+    seen = pool.map(lambda one: planted(*one), PLANTED)
+    bad = ['%s: %s' % (case.__name__, why) for case, why in zip(CASES, right) if why]
+    bad += ['%s sees no fault when %r is %r' % (case.__name__, old, new) for (case, old, new), one in zip(PLANTED, seen) if not one]
+  print('%d cases, %d planted faults, %d bad' % (len(CASES), len(PLANTED), len(bad)), *bad, sep='\n')
+  return bool(bad)
 
 
 if __name__ == '__main__':
-  sys.exit(bool(main()))
+  sys.exit(main())

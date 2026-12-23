@@ -4,6 +4,7 @@
 Run it with no argument. It also runs each case that a planted fault concerns on a copy with that fault, which must fail.
 """
 import base64, fcntl, http.server, json, os, re, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 asked, script = [], []
@@ -276,33 +277,31 @@ PLANTED = [
 ]
 
 
+def holds(name, good='', wrong=''):
+  """Why a case does not hold, on a copy of the program where a fault may stand. It has a server and a port of its own, so many run at once, each in its process."""
+  check, answers, more = CASES[name]
+  with http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server) as server, tempfile.TemporaryDirectory() as folder:
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    with http.server.HTTPServer(('127.0.0.1', 0), Server) as free:  # the port of a real sign-in may be in use
+      port = free.server_port
+    program = os.path.join(folder, 'codex.py')
+    with open(os.path.join(HERE, 'codex.py')) as source, open(program, 'w') as file:
+      text = source.read()
+      assert not good or text.count(good) == 1, 'the fault for %s has no place to stand: %s' % (name, good)
+      file.write(text.replace(good, wrong).replace('1455', str(port)) if good else text.replace('1455', str(port)))
+    try:
+      check(play(program, 'http://127.0.0.1:%d' % server.server_port, list(answers), **more))
+    except (AssertionError, IndexError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired) as no:
+      return '%s: %s' % (type(no).__name__, no)
+    finally:
+      server.shutdown()
+
+
 def main():
-  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Server)
-  threading.Thread(target=server.serve_forever, daemon=True).start()
-  url, bad = 'http://127.0.0.1:%d' % server.server_port, []
-  free = http.server.HTTPServer(('127.0.0.1', 0), Server)  # the port of a real sign-in may be in use
-  port = free.server_port
-  free.server_close()
-  with open(os.path.join(HERE, 'codex.py')) as file:
-    source = file.read().replace('1455', str(port))
-
-  def holds(name, source):
-    check, answers, more = CASES[name]
-    with tempfile.TemporaryDirectory() as folder:
-      program = os.path.join(folder, 'codex.py')
-      with open(program, 'w') as file:
-        file.write(source)
-      try:
-        check(play(program, url, list(answers), **more))
-      except (AssertionError, IndexError, KeyError, TypeError, StopIteration, subprocess.TimeoutExpired) as no:
-        return '%s: %s' % (type(no).__name__, no)
-
-  for name in CASES:
-    no = holds(name, source)
-    no and bad.append('%s: %s' % (name, no[:900]))
-  for name, good, wrong in PLANTED:
-    assert source.count(good) == 1, 'the fault for %s has no place to stand: %s' % (name, good)
-    holds(name, source.replace(good, wrong)) or bad.append('%s: the planted fault %r was not seen' % (name, wrong))
+  with ProcessPoolExecutor(12) as pool:
+    right, faults = [pool.submit(holds, name) for name in CASES], [pool.submit(holds, *one) for one in PLANTED]
+    bad = ['%s: %s' % (name, one.result()[:900]) for name, one in zip(CASES, right) if one.result()]
+    bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(PLANTED, faults) if not one.result()]
   print('%d cases, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED), len(bad)))
   print('\n'.join(bad))
   return bool(bad)

@@ -1,0 +1,2 @@
+about = "The web: a page as Markdown, and a search."
+default = false  # whether each mind runs it from its start

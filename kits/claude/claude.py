@@ -7,7 +7,7 @@ resumes a conversation that stands in this folder. The same turns always give th
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time, and so is `signed out`, four times. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`.
 """
-import json, os, queue, re, subprocess, sys, threading, time, uuid
+import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
 from accounts import KEEPS, SIGNED_OUT, Accounts, Fault, load, save
@@ -25,6 +25,10 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
 HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
+
+# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
+IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
 def say(**line):
@@ -51,21 +55,53 @@ def messages(turns):
   return made + [['user', '#go on']] * (made[-1][0] == 'assistant')
 
 
+def images(texts):
+  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+  and what was cached changes only then."""
+  found, total = {}, 0
+  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
+    try:
+      with open(os.path.join(IMAGES, name), 'rb') as file:
+        found[name] = base64.b64encode(file.read()).decode()
+    except OSError:
+      continue  # it was removed after its days, or no program here ever saw it
+    total += len(found[name])
+  while total > 20 << 20:
+    gone = 0
+    while gone < 10 << 20:
+      size = len(found.pop(next(iter(found))))
+      gone, total = gone + size, total - size
+  return found
+
+
+def blocks(text, seen):
+  """A text as the content of a message: each image stands after the line that names it."""
+  made, at = [], 0
+  for line in IMAGE.finditer(text):
+    if line.group(1) in seen:
+      image = {'type': 'base64', 'media_type': 'image/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
+      made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'image', 'source': image}]
+      at = line.end()
+  return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
+
+
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
   rows = [{'type': 'attachment', 'attachment': context}] * bool(context)
+  seen = images(text for role, text in said if role == 'user')
   for at, (role, text) in enumerate(said[:-1]):
     kept = thought(at // 2) if role == 'assistant' else {}
-    message = {'role': role, 'content': kept.get('blocks', []) + [{'type': 'text', 'text': text}]}
+    message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}
     rows.append({'type': role, 'message': dict(message, model=kept.get('model', model)) if role == 'assistant' else message})
   for at, row in enumerate(rows):
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
   # A version of Claude Code may add a line of its own after the last message, so the message carries its own mark for the cache.
-  last = {'type': 'text', 'text': said[-1][1], 'cache_control': {'type': 'ephemeral', 'ttl': '5m'}}
+  last = blocks(said[-1][1], seen)
+  last[-1]['cache_control'] = {'type': 'ephemeral', 'ttl': '5m'}
   save('system.md', system or ' ')
   save('past.jsonl', ''.join(json.dumps(row) + '\n' for row in rows))
-  save('last.jsonl', json.dumps({'type': 'user', 'message': {'role': 'user', 'content': [last]}, 'client_composed': True}) + '\n')
+  save('last.jsonl', json.dumps({'type': 'user', 'message': {'role': 'user', 'content': last}, 'client_composed': True}) + '\n')
   return ['--resume', os.path.abspath('past.jsonl')] if said[1:] else ['--session-id', session]
 
 
