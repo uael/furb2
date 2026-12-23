@@ -10,7 +10,7 @@ Before you add one, name the rule, the fault that breaks it, and why no type, li
 A type that refuses the wrong use needs no test. When its refusal must stay, write it as a `compile_fail` doc test beside a twin that compiles and differs in that one place, since stable Rust does not check the code of the error. `cargo test --doc` runs it, and nextest does not.
 A test of a race asserts that the race came, as "a stop stood in the log and no mark in the folder at the kill", and fails with "this proves nothing" when it did not.
 To hold a program at a read, let the file be a named pipe with a second hard link: an open of the link with `O_NONBLOCK` holds once the reader waits, and what you write there is what it reads.
-While you change Rust, the window or a case, run `python3 check/all.py lint window:<scenario>,<scenario>! breaks:<case>`, all in one: it builds first and runs no case when the build fails. After a build joined to its checks by `;` had failed, eight scenarios ran on the program before the change, and each held.
+While you change Rust, the window or a case, run `cargo xtask check lint window:<scenario>,<scenario>! breaks:<case>`, all in one: it builds first and runs no case when the build fails. After a build joined to its checks by `;` had failed, eight scenarios ran on the program before the change, and each held.
 `python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there. A case that breaks prints the last rows of its log.
 `python3 check/accept.py --broke <revision> <criterion>` does the same with the check of a criterion.
 After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls, and `'--see=me.used'` what that is after each. A seed gives the same walk again only with the hash seed of the interpreter, which `orders.py` sets: in each process of Python a set of texts has another order.
@@ -30,6 +30,7 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - An expected value is one literal from the rule, never computed as the code computes it. Compare whole values with `assert_eq!`.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for real time or a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`. A test awaits the event, never a sleep.
 - Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
+- A case that needs a text that furb itself writes, such as an ask as a model reads it, takes its form from the file that writes it, as `kits/acp/try.py` does from `text/engine.py`.
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
 - A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.

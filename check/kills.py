@@ -182,7 +182,8 @@ class Session:
     if (asked := sum(r[3] == "ask" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
     jobs = {p.name: (p / "end").exists() for p in (self.place / "main/jobs").iterdir()}
     calls = {f"{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
-    if jobs.keys() != calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() ^ calls)[:5]} {[k for k, v in jobs.items() if not v][:5]}")
+    last = {f"{kind}{row}" for kind, most in (("bash", 64), ("reply", 4)) for row in sorted(r[0] for r in log if r[1] and r[3] == kind)[-most:]}
+    if not last <= jobs.keys() <= calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() - calls | last - jobs.keys())[:5]} {[k for k, v in jobs.items() if not v][:5]}")
 
 def run(folder, kills, seed, plant):
   s = Session(folder, seed)
