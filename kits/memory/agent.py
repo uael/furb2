@@ -89,14 +89,22 @@ async def _copy_in(tops, heads=None):
   if root: _roots[root] = True
   return root
 
+def _in_copy(path): return any(copy and path.startswith(top + "/") for top, copy in _roots.items())
+
 async def _homed(there, first):
   """Note them, so that a step there is known at once, but none of a copy of this project, such as a build keeps."""
   names = {path for path, _ in there}
+  twins = [(root, path, one) for path in sorted(names) for n in range(1, path.count("/")) if (one := path.split("/", n)[n]) in names and (root := path[:-len(one) - 1]) not in _roots]
+  if twins:  # a build keeps some folders of the project, and not its top
+    heads = dict(await _find([*dict.fromkeys(path for _, *both in twins for path in both)], most=200, first=first))
+    for root, path, one in twins: _roots[root] = _roots.get(root, False) or bool(heads.get(path)) and heads[path][:100] == heads.get(one, '')[:100]
   if new := [top for top in sorted(set(map(_top, names))) if top not in _roots and top[0] not in "/~"]:
     heads = dict(await _find(_named(new), most=200, first=first))
     _roots.update({top: _copies({path: heads.get(path) for path in _named([top])}) for top in new})
+  for path in [path for path in _seen if path[0] not in "/~." and path not in _brought and (_in_copy(path) or _top(path) not in _tops and path not in names)]:
+    del _seen[path]; _last.pop(path, None); stays.pop(path, None); _tops.pop(_top(path), None)  # what a copy had, and what is gone
   _homes.clear()
-  _homes.update({path: True for path in sorted(names) if not _left_out(path) and not any(copy and path.startswith(top + "/") for top, copy in _roots.items())})
+  _homes.update({path: True for path in sorted(names) if not _left_out(path) and not _in_copy(path)})
 
 @on("forget")
 async def _forgot(*_):
