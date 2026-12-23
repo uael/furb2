@@ -347,7 +347,7 @@ def over(mind, id, at, value=None, error=None):
 def fact(n, mind, row, cause, at, said, cut=None, **_):
   me.n, me.first = max(me.n, n), min(me.first or n, n)
   key, (kind, *w) = f"n{n}", said
-  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
+  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut.strip().split(chr(10))[-1])}", style="bad")
   if cause:
     a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at

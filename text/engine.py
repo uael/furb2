@@ -1,5 +1,5 @@
 """furb: you, with a living Python. This is the code that runs under you."""
-import ast, asyncio, contextvars, difflib, inspect, linecache, random, re, traceback, types, typing
+import ast, asyncio, contextvars, difflib, hashlib, inspect, linecache, random, re, traceback, types, typing
 from collections import defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
@@ -77,8 +77,8 @@ class Out(Text):
   code = 0
 
 class Act(asyncio.Future):
-  """Something that runs outside. It ends whether you await it or not, and no restart cuts it."""
-  heard, what = False, None
+  """What runs outside. It ends awaited or not, and no restart cuts it."""
+  heard, show, kit, what = False, None, None, None
   def __await__(self):
     self.heard = True
     return (yield from super().__await__())
@@ -126,18 +126,19 @@ def read(path, show=None):
   """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
   return act("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
-  """write(text) puts a Text that you changed in place, and you read what changed. write(path, text) makes a file. A file that changed since you saw it is refused."""
+  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
   if text is None: path, text = path.path, path
   old = text
   while getattr(old, "before", None) is not None: old = old.before
-  return act("write", path, text, me.cwd, made=lambda _: Text(path, text), show=None if old is text else differs(old))
+  base = hashlib.sha256(old.encode()).hexdigest() if getattr(old, "path", "") == path else None
+  return act("write", path, text, me.cwd, base, made=lambda _: Text(path, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, first=False):
-  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, which is left out. most cuts each text."""
+  """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
   return act("files", paths, known or {}, most, me.cwd, first=first)
 
 def prompt(shape, message, to="", craft=()):
-  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself in a later reply.
+  """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
   craft holds its first replies, written by you, so it starts with the work under way."""
   return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
@@ -223,7 +224,7 @@ def hear(kind, *words):
   match [kind, *words]:
     case ["born", name, model]:
       me.name, me.model = name, model
-      random.seed(name)
+      random.seed()
       for old in acts, prompts, news: old.clear()
       for id in running: say(f"from {id}", "goes on in your source alone")
       detach()
@@ -275,8 +276,8 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
-  works, timers = p.live(running), loop().timers
-  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
+  works = p.live(running)
+  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -312,7 +313,7 @@ def turn():
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
-      same = next((i for i, (x, y) in enumerate(zip(asked, turns)) if x is not y), min(len(asked), len(turns)))
+      same = len(asked) if asked and asked[0] is turns[0] else 0
       asked[:] = turns
       a = act("reply", me.model, same, turns[same:], first=True)
       p.idle = idle
@@ -465,7 +466,7 @@ def _order(who, line, why=""):
   p = Prompt(name, None)
   say(name, f"{who} gave {line}")
   running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  task.id, task.by, task.since, task.who = name, p, loop().time(), who
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
@@ -475,7 +476,7 @@ async def _called(who, line, why=""):
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
     told = "" if got is None else got if isinstance(got, str) else repr(got)
-  except asyncio.CancelledError: told = "it was stopped"
+  except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in turns + news if t[0] == f"from {own}"]

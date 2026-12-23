@@ -8,6 +8,8 @@ description: Use before you write, change or delete a test, or choose what prove
 A test protects a rule that a caller can see, through the public API. It stands when all the code behind it is written again.
 Before you add one, name the rule, the fault that breaks it, and why no type, lint or other test holds it.
 A type that refuses the wrong use needs no test. When its refusal must stay, write it as a `compile_fail` doc test beside a twin that compiles and differs in that one place, since stable Rust does not check the code of the error. `cargo test --doc` runs it, and nextest does not.
+A test of a race asserts that the race came, as "a stop stood in the log and no mark in the folder at the kill", and fails with "this proves nothing" when it did not.
+`python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there.
 See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
 
 ## The pure core: try them all
