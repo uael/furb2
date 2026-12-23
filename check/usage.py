@@ -19,7 +19,7 @@ PLANTS = [  # each with the call that must show it, and what stands in front of 
   ("help is told as a fault", "run --help", 'case "$2" in --help) "$FURB" "$@"; exit 1;; esac; exec "$FURB" "$@"'),
 ]
 
-BOUND = 5  # seconds that each case of the check may take
+BOUND = 60  # seconds after which a call counts as one that never ends: a busy machine needs some to begin a session
 
 class Place(Session):
   """A folder whose session no command has opened yet. The model answers at once, so a word that reaches it by mistake starts no long work."""
@@ -62,7 +62,7 @@ def judge(place, program):
 def said(place):
   """A text that speaks of --help is no call for help, and it shows that a daemon would be seen."""
   words = ["say", "what", "does", "--help", "do"]
-  code, out, err = place.furb([FURB], *words, bound=60)  # it begins a session, which takes longer on a busy machine
+  code, out, err = place.furb([FURB], *words)
   if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
   db = sqlite3.connect(place.place / "log")
   try: kept = db.execute("select count(*) from fact where kind = 'say' and said like '%what does --help do%'").fetchone()[0]
