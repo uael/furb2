@@ -43,7 +43,7 @@ told before all.
   orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
   orders.py --walk NUMBER SEED     tells that walk: each event with its row and its acts, up to the law that broke
   orders.py WORDS                  plays the scenes whose name holds these words, and tells all that the mind of a broken one read"""
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, subprocess, sys, tomllib, types
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -362,7 +362,7 @@ class Walk:
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
-        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
+        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1], {"typing": typing})))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
         can.append(lambda n=name, k=kind, w=words: self.give(n, self.good(k, w)))
         if kind == "bash": can.append(lambda n=name: self.give(n, [1, "it failed"]))
         elif kind not in ("craft", "files", "prompt"): can.append(lambda n=name: self.give(n, None, "there is none"))

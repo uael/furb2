@@ -1,0 +1,83 @@
+//! The loop that owns a session: who may do what in it, and what follows from each thing that happens.
+//!
+//! A *session* is one folder of work in which people and minds act. A *mind* is one model with its living Python, its *heap*. An *event* is
+//! what a mind hears, such as a prompt or the end of a command. An *act* is what it then asks of the world, such as a command, a reply of
+//! its model or a new mind.
+//!
+//! # How a session goes on
+//!
+//! One thread runs one loop. It takes one thing that ended at a time, so nothing in a session needs a lock:
+//! 1. A mind that rests takes the next event of its queue, and its heap makes one step.
+//! 2. The log keeps the event with all acts of that step, or none of them.
+//! 3. Only then the acts start, and what clients have not read yet goes to them.
+//! 4. The end of an act is an event for the mind that asked for it.
+//!
+//! So a kill at any moment loses nothing. The next start reads the log, opens each heap from its saved pages and the events since, and
+//! starts again each act that is still open. A command that ran on in the meantime is found, not run twice.
+//!
+//! # What can go wrong
+//!
+//! - A step that computes too long or fails is undone, and its mind reads why. A mind that cannot step at all stands still, each client is
+//!   told so, and all other minds go on.
+//! - An act that cannot be done ends with the reason, which its mind reads.
+//! - Only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
+//!
+//! What clients may say, and what they read, stands in [`furb_protocol`].
+
+use compio::net::UnixListener;
+use furb_agent::Guest;
+use furb_config::Shipped;
+use furb_machine::files::Places;
+use std::{io, path::PathBuf, rc::Rc, result};
+
+mod act;
+mod fault;
+mod look;
+mod session;
+
+/// Why a session cannot begin or go on, in words for a person.
+#[derive(Debug, thiserror::Error)]
+pub enum Fault {
+  /// A file or a folder, by its path, and what the system said of it.
+  #[error("{0}: {1}")]
+  File(String, io::Error),
+  /// The log cannot be read or written.
+  #[error(transparent)]
+  Log(#[from] furb_log::Fault),
+  /// The log or a mind gave a text that is no JSON.
+  #[error("a text that is no JSON: {0}")]
+  Json(#[from] serde_json::Error),
+  /// The box in which minds run failed.
+  #[error(transparent)]
+  Agent(#[from] furb_agent::Fault),
+  /// A text of furb or of a kit cannot be read.
+  #[error(transparent)]
+  Config(#[from] furb_config::Fault),
+  /// Anything else that cannot be, such as a past that does not run again as the log holds it.
+  #[error("{0}")]
+  Refused(String),
+}
+
+/// What a session gives, or why it cannot go on.
+pub type Result<T, E = Fault> = result::Result<T, E>;
+
+/// A session, read from its log. Nothing of it runs before [`live`](Self::live).
+pub struct Session(session::Session);
+
+impl Session {
+  /// Reads the session that stands in `folder`, or begins one there.
+  ///
+  /// `places` says in which folder its minds work, and `shipped` where the texts and the settings of furb stand. Hold the
+  /// [lock](furb_protocol::Site::lock) of the session first: two loops on one log would each do what is open.
+  pub fn new(folder: PathBuf, places: Places, shipped: Shipped, guest: Rc<Guest>) -> Result<Self> {
+    session::Session::new(folder, places, shipped, guest).map(Self)
+  }
+
+  /// Runs the loop for the clients that come to `door`, until the store fails.
+  ///
+  /// With `once` it also ends when stdin does, which is when the process that started it is gone. Commands of the session can still run
+  /// then: end them by [`furb_machine::job::stop_all`].
+  pub async fn live(self, door: UnixListener, once: bool) -> Result<()> {
+    session::live(self.0, door, once).await
+  }
+}

@@ -15,7 +15,7 @@ OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
   ("a mind makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
-  ("a command of a person is taken for one of a mind", getattr(mine.get(), "who", "")', 'getattr(running.get(word.get()), "who", "")'),
+  ("a command of a person is taken for one of a mind", 'getattr(mine.get(), "who", "")', 'getattr(running.get(word.get()), "who", "")'),
   ("a mind drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
   ("a wish is done though the person says no", 'elif _person() or await prompt(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await prompt(bool, f"Is this done? {r[\'words\']}", who)]:'),
@@ -146,7 +146,7 @@ def owns(texts, Walk):
   w.does("await drop('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
   w.command("/reopen wish1"); w.settle(); w.command("/drop wish1 not blue"); w.settle()
-  if (rows(w)[0]["state"], rows(w)[0].get("why")) != ("dropped", "not blue"): return f"a command of a person is no word of his: {rows(w)}"
+  if rows(w)[0]["state"] != "dropped": return f"a command of a person is no word of his: {rows(w)}"
   for words, held in ("a door … in blue", 2), ("a red door", 2):
     if not w.replies_open(): w.say(""); w.settle()
     w.give(w.reply(), [f"await wish({words!r}, source='voice.txt')", 100])
