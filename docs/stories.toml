@@ -588,16 +588,32 @@ way = [
 lines = [
   { says = "What a person can do an agent can do, and the other way round.", run = "same-power", at = "text" },
   { says = "It reads what a command wrote so far, and answers its prompt, without a stop.", at = "crates/furb-machine" },
-  { says = "It runs an earlier program again by naming only the words to change: what stood before the first change keeps its result and runs no second time, and the fault that it reads shows this call.", at = "text" },
-  { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "text" },
-  { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", at = "interpreter" },
-  { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
   { says = "It knows from its start on which system it runs and which day it is.", at = "text", run = "breaks:dated" },
   { says = "It leaves a server running on purpose, also when its own task has ended.", at = "text" },
   { says = "It gives chosen names, functions and values to another agent or session, or begins as a copy of one from there.", at = "kits/agents" },
   { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
   { says = "An agent puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there.", at = "window" },
   { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", at = "kits/mcp" },
+  { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", at = "text" },
+  { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", at = "text" },
+]
+
+[[story]]
+name = "mends-slips"
+when = "next"
+ruled = 2026-12-23
+wants = "When an agent writes something wrong, a few words repair it, so I pay for no program twice."
+way = [
+  "an agent writes a long program with a wrong name in it",
+  "it reads what is wrong before anything of that statement runs, with the call that mends it",
+  "it names only the words to change",
+  "the work goes on from there, and nothing runs a second time",
+]
+lines = [
+  { says = "It runs an earlier program again by naming only the words to change: what stood before the first change keeps its result and runs no second time, and the fault that it reads shows this call.", at = "text" },
+  { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "text" },
+  { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", at = "interpreter" },
+  { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
 ]
 
 [[story]]
