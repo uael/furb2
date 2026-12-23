@@ -59,6 +59,10 @@ pub struct Said<'a> {
   /// What each open ask of the agent waits for, as JSON.
   #[serde(borrow)]
   pub waits: &'a RawValue,
+  /// The program and its line that asked for each call, such as `reply3:12`: a JSON array in the order of `calls`. A snapshot from an older
+  /// furb gives none.
+  #[serde(borrow, default)]
+  pub lines: Option<&'a RawValue>,
   /// When its next timer is due, in seconds since 1970.
   pub clock: Option<f64>,
 }

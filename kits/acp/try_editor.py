@@ -23,7 +23,7 @@ import json, os, sys, time
 history = json.load(open('ask.json'))['history']
 at = max(n for n, (name, _) in enumerate(history) if name.startswith('ask'))
 plays = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'plays.json')))
-play = plays[history[at][1].split('\n[answer with')[0].split()[-1]]
+play = plays[history[at][1].split('\n[')[0].split()[-1]]
 n = sum(name.startswith('reply') for name, _ in history[at:])
 text = play[min(n, len(play) - 1)]
 if text[0] == '!':
@@ -277,7 +277,7 @@ def elsewhere(place):
   turn = one.says('Name a colour')
   got = one.asked('elicitation/create')
   with place.door() as door, door.makefile('rb') as lines:
-    door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['cause'] and entry['said'][0] == 'ask':
@@ -312,7 +312,7 @@ def closed(place):
   assert one.answer(turn)['result'] == {'stopReason': 'cancelled'}
   with place.door() as door, door.makefile('rb') as lines:
     door.settimeout(10)
-    door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['said'][0] == 'stop':
@@ -413,7 +413,7 @@ def asleep(place):
       try:
         with place.door() as door, door.makefile('rb') as lines:
           door.settimeout(LIMIT)
-          door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+          door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
           ended = any(entry and entry['said'][0] == 'answer' for entry in (json.loads(line).get('entry') for line in lines))
       except OSError:
         time.sleep(0.05)
@@ -427,7 +427,7 @@ def asleep(place):
 CASES = handshake, work, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
-  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "log")): return []', ''),
+  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
   (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
   (work, 'turn.id in (None, name) and turn.text == words[2]', 'False'), (work, 'words[3 if kind == "write" else 2]', 'words[0]'), (work, 'code.startswith(told) else ""', 'False else code'),
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
@@ -440,7 +440,7 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (closed, 'self.cancel()\n    if not self.turns: self.leave()', 'self.leave()'),
   (two, 'if one["agent"] not in self.family: return', ''), (command, 'if order and any(', 'if False and any('), (command, 'any(one["name"] == order[1]', 'any(True'),
   (option, ' and "*" not in one["name"]', ''), (option, 'if text != value: return', 'if False: return'), (option, 'self.model = value\n', 'pass\n'),
-  (asleep, 'if self.n: self.put({"entries": self.n})', 'if self.n: self.put({"entries": 0, "last": 0})'), (killed, 'if self.n: self.put({"entries": self.n})', 'if self.n: self.put({"entries": 0})'),
+  (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
 ]
 
 
@@ -450,7 +450,7 @@ def conforms(program, tck, more):
   try:
     home, kit = os.path.join(place.base, 'h'), os.path.join(place.work, '.furb/kits/scripted')
     with open(os.path.join(kit, 'model.py'), 'w') as file:
-      file.write(MODEL.replace("plays[history[at][1].split('\\n[answer with')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[answer with')[0].split()[-1], plays['short'])"))
+      file.write(MODEL.replace("plays[history[at][1].split('\\n[')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[')[0].split()[-1], plays['short'])"))
     shutil.move(os.path.join(place.work, '.furb'), home)
     env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
     return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode

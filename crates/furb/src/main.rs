@@ -6,7 +6,7 @@ use crate::fault::{Fault, Result};
 use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, Wish, near};
-use furb_machine::{files::{Places, digest}, job::{self, Supervisor}};
+use furb_machine::{files::{Places, digest}, job};
 use furb_protocol::Site;
 use furb_session::Session;
 use serde_json::Value;
@@ -95,7 +95,7 @@ fn serve(here: &Here) -> Result<()> {
     }
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, site.once.is_some()).await?;
-    env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Supervisor(furb))).map_err(Fault::at(&site.session))
+    talk::stop_jobs(&site.session).map_err(Fault::at(&site.session))
   })
 }
 
@@ -196,7 +196,7 @@ const COMMANDS: &[Command] = &[
     name: "keep",
     takes: "<folder>",
     about: "Run the job of a folder to its end. The daemon starts it by itself.",
-    example: "keep ~/.furb/sessions/0123456789ab/jobs/main.bash12",
+    example: "keep ~/.furb/sessions/0123456789ab/main/jobs/bash12",
     call: |words| {
       let [folder] = words else { return Err(Fault::Words) };
       let folder = Path::new(folder);
