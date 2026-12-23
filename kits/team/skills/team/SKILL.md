@@ -34,6 +34,8 @@ Ask what an item costs before its first edit and after its last: files to read, 
 
 Decide alone what stays inside your part. When it touches others, `await decide(question, options, paths)` asks their experts and nobody else. Give real options, with what you measured. Who does not answer in time holds nobody up. The one who asked carries it out, and writes the reason where that part keeps its design.
 
+**Where a choice is hard or a cause stays hidden, let a model of another maker think along before you build**, when one is signed in: on a design with its options, a decision between experts, a fault that came back, a plan to attack. A model does not see its own blind spots, so let the other one also judge what yours made. Give it the question, the facts and the measures, and not your answer, or it only agrees. It builds nothing and is no expert: weigh what it says, prove it by a run before anybody repairs it, and the expert of the part decides and builds.
+
 ## Give work
 
 **The expert does the work of his part himself.** Only he keeps what is learned there, so work that comes back goes to the one who knows it, and no copy or helper takes an item of his list. When it is too much for one, the part has two subjects: give the second one an expert who stays.
