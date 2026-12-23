@@ -61,8 +61,9 @@ def _person():
 def _speaker(words, source=""):
   """The person who said these words, here or in the text of a source, so nothing stands on the list that nobody said."""
   parts = [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
-  for name, text in [("@people", source)] if source else reversed(turns + news):
-    if name[0] == "@" and parts and all(p in _flat(text) for p in parts): return name.split()[0]
+  said = [t for t in reversed(turns + news) if t[0][0] == "@"]
+  for name, text in [((said or [["@people"]])[0][0], source)] if source else said:
+    if parts and all(p in _flat(text) for p in parts): return name.split()[0]
   raise Refused(f"no person said this, so copy their words as they stand: {words[:200]!r}")
 
 def _line(r):
