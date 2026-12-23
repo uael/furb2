@@ -4,6 +4,26 @@
 # ---- now: he leaves the old furb and lives here
 
 [[story]]
+name = "agents-beside"
+when = "now"
+ruled = 2026-12-23
+wants = "I keep the agents that I follow open beside my window, so I see them work and talk with each one without leaving what I do."
+way = [
+  "He sees an agent at work and opens it beside his window with one key.",
+  "He reads along there, tells it something, and goes on writing in his own window.",
+  "He names the experts that he always wants to see, and from then on their panes are there without his doing.",
+  "He closes a pane, and the agent works on.",
+]
+lines = [
+  { says = "In Rex one key opens any agent in a pane of its own beside his window.", at = "kits/rex" },
+  { says = "The pane is one more view of the same session: he sees the work of that agent and talks with it there, and his window shows the same.", at = "kits/rex" },
+  { says = "A setting names the agents, such as experts, whose pane opens by itself.", at = "kits/rex" },
+  { says = "A pane that opens by itself takes no key from what he types.", at = "kits/rex" },
+  { says = "A pane that he closes ends no work, and does not come back by itself while that agent goes on.", at = "kits/rex" },
+  { says = "Where no pane can open, as outside of Rex, he reads why at once.", at = "kits/rex" },
+]
+
+[[story]]
 name = "work-day"
 when = "now"
 ruled = 2026-12-23
