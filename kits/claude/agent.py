@@ -1,11 +1,13 @@
-"""claude: the models of Claude. account() says what each account has left, account(name) puts one first."""
+"""claude: the models of Claude. For a person who asks, account() says what each account has left and account(name) puts one first. No work waits for that."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/claude/agent.py", span()) shows it.
 
 import json as _json, shlex as _shlex
 
+_CLAUDE, _KEEP = "claude-|haiku|sonnet|opus|fable", [["keep", ""]]
+
 async def account(name="", token=""):
-  """Say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added."""
+  """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added."""
   own = [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
   if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
   first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
@@ -37,7 +39,7 @@ def _other(name, *_):
   if name != __name__: return
   who, me.claude = getattr(me, "claude", None), [settings.get(k) for k in ("fallback", "accounts", "credits", "order")]
   if who in (None, me.claude): return
-  if not _returns(who[0]) and re.match("claude-|haiku|sonnet|opus|fable", me.model): _again()
+  if not _returns(who[0]) and re.match(_CLAUDE, me.model): _again()
 
 def _returns(fallback):
   """The model that gave way to this one comes back."""
@@ -45,3 +47,21 @@ def _returns(fallback):
   if not back or me.model != fallback: return False
   me.back = None
   return _take(back[0])
+
+@on("call")
+def _asks(kind, model="", same=0, new=(), *_):
+  if kind != "reply": return
+  me.asks = loop().time()
+  if new != _KEEP and (one := calls.get(getattr(me, "keeping", ""))): one.cancel()  # the true ask reads the past itself
+
+@on("done")
+async def _keeps(id, value=None, error=None):
+  """An agent at rest reads its past once more just before Claude lets go of it, as often as the setting `keep` says. claude.py knows such an ask by its last part, and stops it at its first word."""
+  keeps = value[2].get("keeps") if id.startswith("reply") and isinstance(value, list) and value[2:] else None
+  me.kept = getattr(me, "kept", 0) + 1 if id == getattr(me, "keeping", "") else 0
+  if not keeps or me.kept >= settings.get("keep", 0): return
+  asks, rest = getattr(me, "asks", 0), getattr(me, "asks", 0) + keeps - 45 - loop().time()  # before the compaction of an agent at rest, which waits for 15 s more
+  if rest < 0: return
+  await asyncio.sleep(rest)
+  busy = me.asks != asks or any(a.what[0] == "reply" for a in calls.values())
+  if re.match(_CLAUDE, me.model) and not busy and _same() == len(sent) > 0: me.keeping = call("reply", me.model, len(sent), _KEEP).id

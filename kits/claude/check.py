@@ -12,6 +12,11 @@ PLANTS = [
   ("the other accounts are lost", 'first + [one for one in own if one["name"] != name]}', "first}"),
   ("a look changes the settings", "if name else now", "if True else now"),
   ("another order asks nothing again", '"credits", "order")]', '"credits")]'),
+  ("a past is kept for ever", "me.kept >= settings", "False and settings"),
+  ("a past is kept beside other work", "me.asks != asks or", ""),
+  ("a past that was cut is kept", "_same() == len(sent) > 0", "sent"),
+  ("another model is asked to keep a past", 'if re.match(_CLAUDE, me.model) and not busy', "if not busy"),
+  ("a past is still kept while its agent asks", "one.cancel()  # the", "pass  # the"),
   ("the model that a person took is taken away again", 'if back and me.model != settings.get("fallback")', "if False"),
 ]
 
@@ -66,8 +71,39 @@ def switches(texts, Walk):
   given(accounts=[], order="list"); w.command("/account c ~/c"); w.give(open_("bash")[0][0], [0, ""])
   if [words[:2] for _, words in open_("config")] != [["kits.claude.accounts", [c, {"name": "login"}]]]: return f"an account that is added gives {open_('config')}"
 
+def keeps(texts, Walk):
+  """An agent at rest reads its past again before Claude lets go of it, twice and no more, and never while it works, after its past was cut, or with another model."""
+  def rests(model="opus", keep=2, code="answer(1)"):
+    w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"keep": keep}); w.step("set", "model", model, None, None, None); w.step("ask", "ask9", "int", "work", [])
+    w.asked = lambda: [(n, a[2]) for n, a in w.open.items() if a[0] == "reply"]
+    w.answers = lambda text, keeps=300: w.give(w.asked()[0][0], [text, 100, {"keeps": keeps}])
+    w.answers(code); return w
+  def at(w, when):
+    while w.clock is not None and w.clock <= when: w.tick()
+    w.now = max(w.now, when)
+    return w.asked()
+  w = rests(); seen = len(w.furb.sent)
+  if at(w, 250): return "a past is read again before its time"
+  for when in 256, 512:
+    got = at(w, when)
+    if len(got) != 1 or got[0][1][1:] != [seen, [["keep", ""]]]: return f"at {when} s the past is kept by {got}"
+    w.answers("")
+  if got := at(w, 2000): return f"after two times it is read again by {got}"
+  w.step("ask", "ask12", "int", "more", [])
+  if [same for _, (_, same, _) in w.asked()] != [seen]: return f"the next ask is {w.asked()} after {seen} parts"
+  w.answers("answer(2)")
+  if not at(w, 2256): return "after new work the past is not kept again"
+  w = rests(); [(name, _)] = at(w, 256); w.step("message", "stories", "", "", "hear this")
+  if len(w.asked()) != 1 or w.asked()[0][0] == name: return f"once somebody speaks {w.asked()} are open"
+  w = rests(); [(name, _)] = at(w, 256); w.step("wrote", name, 0, "await bash('x')\n"); w.give(name, ["await bash('x')\n", 100, {"keeps": 300}])
+  if "bash" in [a[0] for a in w.open.values()] or w.asked(): return f"what comes in place of a first word runs: {w.open}"
+  w = rests(code="await bash('x')"); w.now = 200; w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "x"]); w.answers("await bash('y')")
+  if got := at(w, 300): return f"beside other work {got} came"
+  if got := at(rests(code="forget([], 'short'); answer(1)"), 600): return f"a past that was cut is kept by {got}"
+  if got := at(rests("other/x"), 600) or at(rests(keep=0), 600): return f"it is kept all the same by {got}"
+
 LINES = {"/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
-SCENES = {"an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
+SCENES = {"a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):
   """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""

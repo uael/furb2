@@ -164,6 +164,8 @@ CASES = {
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
     ("part = ", "text += os.environ.get('TOKEN_A', ''); part = ")),
   'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
+  'kept': ({}, REPLY, None, ("raise Kept(got)", "pass")),
+  'kept by its account alone': ({}, REPLY, None, ("one['name'] == mark.get('name')", "True")),
   'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+\]', ("if settings.get('fallback')", "if None")),
@@ -326,10 +328,13 @@ def feed(source):
   calls = {}
   for row, (agent, told) in enumerate([('m', {'who': 'a (x)', 'passed': ''}), ('n', {'who': 'c', 'passed': ''}), ('m', {'who': 'a (x)', 'passed': ''}), ('m', {'who': 'b (y)', 'passed': 'a is at its limit'}),
       ('m', {'who': 'other'}), ('m', {'who': 'b', 'passed': 'a is at its limit'}), ('m', {'who': 'a (x)', 'passed': ''}), ('k', {'who': 'b', 'passed': 'a is shut'})]):
-    calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', value=['', 1, told])
-  space = doors(source, calls=calls, text=lambda said, **_: said[0], column=lambda *rows: rows[1])
+    calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', words=['opus', row, []], value=['', 1, told])
+  space = doors(source, calls=calls, text=lambda said, **_: said[0], column=lambda *rows: rows[1] if rows else 'nothing')
   got = [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
   free = 'a answers from here on: it comes first of the accounts that are free'
+  kept = types.SimpleNamespace(call=types.SimpleNamespace(words=['opus', 9, [['keep', '']]], kind='reply', value=None, agent='m', name='reply99'), key='reply99')
+  if space['moved']('a program', kept) != 'nothing':
+    return 'a past that is kept stands as a program'
   want = ['', '', '', 'b answers from here on: a is at its limit', '', '', free, 'b answers from here on: a is shut']
   return got != want and 'the feed says %s and not %s' % (got, want)
 
@@ -506,6 +511,20 @@ def wrong(folder, program, case):
     ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
     first.communicate(timeout=70)
     return time.time() - began > 5 and 'an ask waits for what another one met'
+  if case.startswith('kept'):  # an agent at rest: the same bytes again, up to the first word, and by nobody but the account that has them in its cache
+    state = os.path.join(folder, 'state', 'furb', 'claude', 'held')
+    sends = lambda: re.sub('"sessionId": "[^"]*"', '', read(folder, 'past.jsonl')) + read(folder, 'last.jsonl')  # Claude reads no name of a session
+    asked = sends()
+    mark = max((os.path.join(state, name) for name in os.listdir(state)), key=os.path.getsize)
+    os.utime(mark, (1, 1)) if case == 'kept' else os.remove(mark)
+    os.remove(os.path.join(folder, 'starts'))
+    out, err = ask(folder, program, case, GROWN[:3] + [['keep', '']]).communicate(timeout=20)
+    got = [one for one in map(json.loads, out.splitlines()) if 'waits' not in one]
+    if case != 'kept':
+      return (os.path.exists(os.path.join(folder, 'starts')) or got[0]['done']['keeps']) and 'a past that no account holds is asked: %s' % got
+    if [one.get('done') for one in got] != [dict(SHORT['done'], window=200000)] or sends() != asked:
+      return 'a past at rest is kept by %s, %s' % (got, err[-300:])
+    return time.time() - os.path.getmtime(mark) > 60 and 'nobody learns that the past is kept'
   if case == 'thought':
     for history, same in (GROWN, True), ([['past', 'in short']] + GROWN[2:], False), (GROWN, True):
       ask(folder, program, case, history).communicate(timeout=8)
@@ -598,7 +617,7 @@ def window(shown):
       bad = not old and '%s: %s' % (type(no).__name__, no)
     if bool(bad) != bool(old):
       failed.append('the list: %s' % (bad or 'the planted fault %r was not seen' % new))
-  for old, new in ('', ''), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
+  for old, new in ('', ''), ('[[["keep", ""]]]', '0'), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
     bad = (not old or old in shown) and feed(shown.replace(old, new) if old else shown)
     if bool(bad) != bool(old):
       failed.append('feed: %s' % (bad or 'the planted fault %r was not seen' % new))

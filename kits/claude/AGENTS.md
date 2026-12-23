@@ -10,18 +10,18 @@ How the program of Claude serves an ask, where it differs from the extension of 
 | A process that stays open for each agent | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
 | A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
 
-Measured on Sonnet at high effort, two runs of 6 asks with each, on a busy Mac: after the first ask the first word came after 2.3 s
-here and 3.1 s in Pi (medians of 10), and each ask wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
-back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
-reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
+Sonnet at high effort, 6 asks each: after the first one the first word came after 2.3 s here and 3.1 s in Pi, and each wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
+back. Both read all of the past from the cache, also after a kill. A kill in the middle of a reply lost it in Pi, and here the job goes on. `HISTORY` in `try.py` names each old fault and what shows it gone.
 
-What the kit counts is what the API says. On 618 replies of one session `total_cost_usd` was the price of the four numbers of `done` to $0.00002, so no request stayed unseen, and a proxy between showed one request
-for each process, with every write in the cache of 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku. The longest rest that still found its cache was 259 s, the shortest that lost it 328 s.
+The kit counts what the API says: on 618 replies `total_cost_usd` was the price of the four numbers of `done` to $0.00002, and a proxy saw one request
+for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku. The longest rest that still found its cache was 259 s, the shortest that lost it 328 s.
 **When requests write their past again**, `check/cached.py` says how much and why, and `python3 -B wire.py` here shows in 2 s, for nothing, whether the real Claude Code sends two requests of one past alike: put what you suspect into its `history`.
 To put a proxy there, copy the program and set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()`, which drops the one of the person. Ask the proxy for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
-a compaction of each agent at rest from 150,000 tokens on 383 M.
+a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at rest keeps its past, by the real rests of
+760 replies, in thousand tokens of input: its last ask once more before the 5 minutes end, twice at most (`keep`, 14,006, weight 84), 5 minutes alone (14,616, 55), an hour for all
+(18,321, 0). That ask is a `reply` with the part `keep`, stopped at its first word, so its tokens count, and a true ask stops it.
 
 ## Accounts and their limits
 
@@ -31,7 +31,7 @@ In `limits.json` the time in `until` is at most half an hour on, since a full ac
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
 `try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone in 0.3 s, and the whole takes 45 s.
 To see it by `check/eye.py`, give that a `HOME` with `.cache/furb-v2` linked, the files of the accounts, and a stand-in named `claude` first on the `PATH`, with `UV_CACHE_DIR` and `UV_PYTHON_INSTALL_DIR` at the real ones and `ANTHROPIC_BASE_URL` at a closed port.
-These files are shared by each build that runs, and one that is half written in this tree runs too. So a new form gets a file of a new name, as `payer.json` beside `who.json`: a build before failed on the key that it missed.
+Each build that runs shares these files, the half written one of this tree too. So a new form gets a file of a new name, as `payer.json` beside `who.json`.
 
 When an open conversation leaves the account that has it in its cache:
 
@@ -42,7 +42,7 @@ When an open conversation leaves the account that has it in its cache:
 | Never while the cache lasts | 0 | Work that never rests for 5 minutes stayed on its account through each change of the list. |
 
 Before the first message the program says who will answer. While every account is at its limit it says that instead, and what goes on at once: another account by one line when none is named (82).
-Refused: to look for files of tokens and offer these (45), since furb would try secrets that nobody named to it.
+Refused: to offer files of tokens that it found (45), since nobody named them to furb.
 
 A person or an agent switches the account with `/account NAME`, and `/account` says what each one has left and when it opens:
 
@@ -67,8 +67,6 @@ What a person sees of it is a list in the window, `/account` or a press on the s
 The number of an organization is told to nobody, and its name only when the login names it.
 
 ## What proved false
-
-Each was believed, and a run or a question showed it false.
 
 - **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.

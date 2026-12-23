@@ -18,6 +18,7 @@ PLANTS = [
   ("0 minutes ask all the time", 'not settings["minutes"] or ', ""),
   ("a model that fails is asked one thing more", "  if error or id", "  if id"),
   ("the end of a question brings the next one", ' or id.startswith("ask")', ""),
+  ("a past that is kept in the cache counts as work", ' or id.startswith("reply") and not a', ""),
   ("the question names no cost", ".append(loop().time() - a.since)", ""),
 ]
 
@@ -109,6 +110,12 @@ def quiet(texts, Walk):
   if w.first("ask"): return "with 0 minutes there is a question"
   w = worker(texts, Walk); w.step("ask", "ask9", "int", "work", []); w.work(8); w.now += 200; w.give(w.first("reply"), None, "needs a person: nobody is signed in")
   if (asked := [a[2][0] for a in w.open.values() if a[0] == "ask"]) != ["@people"]: return f"after a model that failed there is asked {asked}"
+  w = worker(texts, Walk); w.kits["claude"] = ["claude", texts["claude"], {"keep": 2}]; w.step("kit", *w.kits["claude"]); w.step("set", "model", "opus", None, None, None)
+  w.step("ask", "ask9", "int", "work", []); w.work(8); w.give(w.first("reply"), ["answer(1)", 100, {"keeps": 300}])
+  while w.clock is not None and not w.first("reply"): w.tick()
+  if not w.first("reply"): return "nobody keeps the past at rest"
+  w.give(w.first("reply"), ["", 100, {"keeps": 300}])
+  if w.first("ask"): return "an agent at rest is asked to step back, since its past was kept"
 
 def talks(texts, Walk):
   """A person who speaks while the question is due has his answer first, and the question comes at rest, also when all the work is short talks."""

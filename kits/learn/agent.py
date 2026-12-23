@@ -53,7 +53,7 @@ def _question():
 def _before(): return learn()
 
 @on("call")
-def _counts(kind, *_): _steps()["replies"] += kind == "reply"
+def _counts(kind, *_): _steps()["replies"] += kind == "reply" and any(a.what[0] == "reply" and a.by for a in calls.values())  # not what a kit asks for itself
 
 @on("message")
 def _spoke(who, to, *_):
@@ -65,7 +65,7 @@ async def _due(id="", value=None, error=None):
   now, a = _steps(), names.get(id)  # the end of a question is no work, and _steps() still holds what came before it
   if isinstance(a, Call) and a.what[0] in ("bash", "reply"):
     now["took"].setdefault(a.what[0] if a.what[0] == "reply" else f"`{' '.join(a.what[1][0].split())[:80]}`", []).append(loop().time() - a.since)
-  if error or id.startswith("ask") or not settings["minutes"] or loop().time() - now["at"] < 60 * settings["minutes"] or now["replies"] - (now["spoke"] if id else 0) < FEW: return
+  if error or id.startswith("ask") or id.startswith("reply") and not a or not settings["minutes"] or loop().time() - now["at"] < 60 * settings["minutes"] or now["replies"] - (now["spoke"] if id else 0) < FEW: return
   if any(a.what[0] == "ask" and a.what[1][0] == me.name and a.kit in kits for a in calls.values()): return  # one question of a kit at a time, also of the one that shrinks the past
   try: await step_back()
   except Refused: pass  # who stopped it knows

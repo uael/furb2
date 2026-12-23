@@ -255,9 +255,52 @@ def spent(used, window=None, usd=None):
   return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}
 
 
+def asks(ask, said, accounts, account, session):
+  """The command that asks Claude, once what it reads stands in files, and a mark of what stands in the past beside the texts."""
+  past, beside = hand_over(ask['model'], ask['system'], said, session, load(accounts.path(account['name'], 'context.json')), accounts.thought)
+  words = ask['settings']['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', ask['effort']] * bool(ask['effort'])
+  return words + ['--no-session-persistence'] * ('token' in account) + past, beside  # a login leaves its conversation for learn(), which removes it
+
+
+def began(words, env):
+  with open('last.jsonl') as last, open('claude.err', 'w') as err:
+    return subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
+
+
+class Kept(Exception):
+  """The past was read, and nobody wants a reply."""
+
+
+def keep(ask):
+  """Ask the last ask once more and stop at its first word, so that Claude keeps the past 5 minutes longer. What stops this costs nobody a word: the next ask writes the past again."""
+  said = messages(ask['history'][:-1])
+  accounts, child, used = Accounts(ask['model'], ask['settings'], ask['system'], said), None, dict(spent({}), keeps=None)
+  mark = load(accounts.marks[-1]) or {}
+  account = next((one for one in accounts.all if one['name'] == mark.get('name') and accounts.until(one['name']) <= time.time()), None)
+  accounts.asked = mark.get('model') or ask['model']
+
+  def read(got):
+    raise Kept(got)
+  try:
+    if account:
+      words, _ = asks(ask, said, accounts, account, str(uuid.uuid4()))
+      child = began(words, accounts.environment(account))
+      listen(child, Reply(), dict(ask['settings'], quiet=60, stall=60), lambda info: accounts.told(account['name'], info), read)
+  except Kept as got:
+    used = dict(got.args[0], window=mark.get('window'), plan=account['name'] not in accounts.billed)
+    tidy(lambda: os.utime(accounts.marks[-1]))
+  except (OSError, Fault) as no:
+    print('note: the past was not kept: %s' % no, file=sys.stderr)
+  finally:
+    child and child.kill()
+  say(done=used)
+
+
 def main():
   ask = load('ask.json')
-  settings, said, model, effort = ask['settings'], messages(ask['history']), ask['model'], ask['effort']
+  if ask['history'][-1:] == [['keep', '']]:
+    return keep(ask)
+  settings, said, model = ask['settings'], messages(ask['history']), ask['model']
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
   while True:
     account = accounts.pick()
@@ -276,19 +319,15 @@ def main():
     if before not in (None, name):
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
-    words = settings['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', effort] * bool(effort)
-    words += ['--no-session-persistence'] * ('token' in account)  # a login leaves its conversation for learn(), which removes it
-    past, beside = hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')), accounts.thought)
-    words += past
+    words, beside = asks(ask, said, accounts, account, session)
     try:
       env = accounts.environment(account, say)
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
-      with open('last.jsonl') as last, open('claude.err', 'w') as err:
-        child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
+      child = began(words, env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
       say(done=dict(paid(done, 2), passed=accounts.passed(name)))
-      return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by')))
+      return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
     except Fault as no:

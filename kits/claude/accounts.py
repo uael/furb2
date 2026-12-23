@@ -266,9 +266,9 @@ class Accounts:
     kept = load(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[at])))
     return kept if isinstance(kept, dict) and isinstance(kept.get('blocks'), list) else {}
 
-  def held(self, name, thought=None, model=None):
+  def held(self, name, thought=None, model=None, window=None):
     """Remember which account and which model cached this conversation and what the model thought, and forget what is too old to serve."""
-    save(self.marks[-1], json.dumps({'name': name, 'model': model}))
+    save(self.marks[-1], json.dumps({'name': name, 'model': model, 'window': window}))
     if thought:
       save(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[-1])), json.dumps(thought))
     for one in glob.glob(os.path.join(STATE, 'held', '*')) + glob.glob(os.path.join(STATE, 'thoughts', '*')):

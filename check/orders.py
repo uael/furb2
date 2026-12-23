@@ -115,6 +115,7 @@ PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asynci
 PLANTS = [
   ("a kit that comes first holds a person", "if not self.called and not self.first and", "if not self.first and"),
   ("what comes first waits for what it asks itself", "(p := calls[id].by) and p.first)", "False)"),
+  ("a look that keeps a past runs what comes", "if id in calls and calls[id].by: _write", "if id in calls: _write"),
   ("a copy trusts what it never read", "  while any(id(part) not in held for part, _ in told):", "  while False:"),
   ("a text that stands is told again", "  if text != old:\n", "  if True:\n"),
   ("a compaction takes what stays", " or stays.get(t[0]) is t", ""),
@@ -365,7 +366,7 @@ class Walk:
         case "say" | "forget": pass
         case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
-          self.law(self.open.get(words[0], ("", ""))[1] is None or event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1], "answered", words[0], "was asked and is stopped by", event)
+          self.law(self.open.get(words[0], ("", ""))[1] is None or (event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1]), "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])

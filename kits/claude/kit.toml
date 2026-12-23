@@ -42,6 +42,11 @@ type = "seconds"
 default = 600
 about = "After how much silence of Claude it is asked again"
 
+[settings.keep]
+type = "number"
+default = 2
+about = "How many times an agent at rest reads its past once more, so that Claude keeps it 4 minutes longer each time. That costs a twentieth of the input, and to write the past again after a rest 25 times as much. With 0 never"
+
 [settings.fallback]
 type = "text"
 default = ""

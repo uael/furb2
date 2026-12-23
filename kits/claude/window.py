@@ -160,6 +160,7 @@ payers = {}  # who gave the reply before each one
 @wrap("program")
 def moved(below, i):
   """A quiet line where another account answers than before, so nobody has to ask why."""
+  if i.call.words[2:] == [[["keep", ""]]]: return column()  # an agent at rest read its past again, and nobody said anything
   a, (name, why) = i.call, paid(i.call)
   if name and i.key not in payers:
     row = lambda c: int(c.name.removeprefix("reply"))
