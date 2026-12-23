@@ -95,6 +95,9 @@ CASES = {
   'it dies': ([(['call', 'pipe', 'count'], {'kind': 'dies'}, 1, 'exit 1. It wrote:\nit fell over'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("raise Fault(self.ended)", "raise Fault('it ended')")),
   'no program': ([(['tools', 'gone'], {}, 1, 'gone: none-such does not start: No such file')], ("raise Fault('%s does not start", "raise OSError('%s does not start")),
   'no name': ([(['tools', 'none'], {}, 1, 'no server is named none. There are pipe, at, ')], ("raise Fault('no server is named", "raise KeyError('no server is named")),
+  'given': ([(['given'], {}, 0, r'^pipe: 2 tools\ngone: it cannot be reached: none-such does not start: No such file or directory\n$'), (['servers'], {}, 0, r'^pipe: \S+ .*\(for you alone\)\ngone: none-such \(for you alone\)\nat: ')], ("if file else {}", "if False else {}")),
+  'given as it is': ([(['call', 'pipe', 'count'], {}, 0, r'"token": "\$\{NONE:-x\}"')], ("one if where == ALONE else filled(one)", "filled(one)")),
+  'given late': ([(['given'], {}, 0, '^late: no answer in 1 s')], ("one.join(max(0, until - time.time()))", "one.join()")),
   'idle': ([(['call', 'pipe', 'count'], {'by': 9}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("time.time() - state['last'] < IDLE", "True")),
 }
 
@@ -107,12 +110,17 @@ def wrong(program, case, at, place):
     json.dump({'mcpServers': {'file': {'command': sys.executable, 'args': ['${NONE:-x}']}, 'pipe': {'command': 'hidden'}}}, file)
   pipe = dict(PIPE, command='%s %s' % (US, place))  # the place tells whose server it is
   servers = [pipe, dict(AT, url=at), {'name': 'closed', 'url': at}, {'name': 'gone', 'command': 'none-such'}] if case != 'servers' else [pipe, dict(AT, url=at)]
-  env = dict(os.environ, HELD='secret-1', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4')
+  alone = os.path.join(place, 'alone.json') if case.startswith('given') else ''
+  if alone:
+    with open(alone, 'w') as file:
+      mine = {'pipe': {'command': sys.executable, 'args': [os.path.abspath(__file__), 'serve', place, 'alone'], 'env': {'TRY_TOKEN': '${NONE:-x}'}}, 'gone': {'command': 'none-such', 'args': []}}
+      json.dump({'mcpServers': {'late': {'command': 'sleep', 'args': ['8']}} if case == 'given late' else mine}, file)
+  env = dict(os.environ, HELD='secret-1', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ and case == 'idle':
       time.sleep(1.5)
     try:
-      got = subprocess.run([sys.executable, '-B', program] + words, input=json.dumps({'servers': servers, 'given': given}).encode(), cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+      got = subprocess.run([sys.executable, '-B', program] + words, input=json.dumps({'servers': servers, 'given': given, 'file': alone}).encode(), cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
     except subprocess.TimeoutExpired:
       return '%s never ends' % words
     out, err = got.stdout.decode(), got.stderr.decode()
