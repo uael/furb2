@@ -92,8 +92,8 @@ while True:
   if id is not None:
     say(id=id, result=result)
 '''
-FIRST = [['start', 'How furb works'], ['ask1', '@you asks: Do it\n[answer with str]'], ['turn', 'ask1 is asked']]
-MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', '@you asks: Again\n[answer with str]'], ['turn', 'ask2 is asked']]
+FIRST = [['start', 'How furb works'], ['ask1', 'Do it\n[@you asks: answer with str]'], ['turn', 'ask1 is asked']]
+MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', 'Again\n[@you asks: answer with str]'], ['turn', 'ask2 is asked']]
 
 
 class Place:
@@ -215,7 +215,7 @@ def faults(place):
 def answer_types(place):
   for answer_type, said, want in (('list[str]', '```json\n["a"]\n```', "answer(['a'])"), ('bool', 'true', 'answer(True)'), ('bool | None', 'None', 'answer(None)'),
       ("Literal['a', 'b']", 'a', "answer('a')"), ('int', 'I cannot say', "answer('I cannot say')")):
-    text, _, _, why = place.ask('json ' + said, [['ask1', 'Say\n[answer with %s]' % answer_type], ['turn', 'ask1 is asked']])
+    text, _, _, why = place.ask('json ' + said, [['ask1', 'Say\n[@you asks: answer with %s]' % answer_type], ['turn', 'ask1 is asked']])
     assert text == want and ' %s' % answer_type in place.read(), (answer_type, text, why)
   assert place.ask('plain', [['from @you', 'Hello']])[0] == "say('The answer')"
 

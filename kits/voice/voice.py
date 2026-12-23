@@ -470,7 +470,7 @@ class Talk:
     """He heard these entries. Each start reads the log from the first one that he did not."""
     for n in told:
       self.owed.pop(n, None)
-    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last
+    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)
 
   def hush(self):
     """He speaks over the voice: it stops at once, and the agent learns what he did not hear. The page shows it all."""

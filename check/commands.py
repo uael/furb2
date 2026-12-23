@@ -61,21 +61,24 @@ def begun(texts):
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
 def settle(walk, keep):
-  """End each call but a reply, and let the clock run."""
+  """End each call but a reply, and let the clock run once none is open, since a kit may set it for what lasts."""
   for _ in range(40):
-    for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
+    ends = [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]
+    for name, (kind, _, words) in ends:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
       elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
+    if ends: continue
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return
   raise Exception(f"these never end: {walk.open}")
 
 def came(walk, own):
   """What was sent, with no name of the program, of its ask, or of a row, and without what replies and commands alone bring.
-  A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors."""
-  one = lambda e: re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it"))
+  A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors. Nor is the
+  size of the program itself, which stands in the past while a command does not."""
+  one = lambda e: re.sub(r"\bit [\d,]+, ", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
   return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["say", "@ada", own]]
 
 def called(texts, name, words):

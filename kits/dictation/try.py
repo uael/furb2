@@ -228,6 +228,15 @@ def case_teaches(w, fake):
   w.until("always write Claude where CLOUD is heard")
   w.type("/voice Claude: cloud\r"); w.until("words was .*and is .*Claude: cloud")
 
+def case_spells(w, fake):
+  """What each model writes for a word of this craft is mended, a name of his glossary gets its capitals, and it goes to the models before plain English."""
+  (w.base / "room/AGENTS.md").write_text("## Glossary\n\n- **layer**: a part of an image.\n- **zorBlax**: a program.\n")
+  fake.hears = lambda text: text.replace("alpha", "ZORBLAX").replace("bravo", "démon")
+  ready(w); hold(w, 1.8); w.type(UP); w.until("ZORBLAX DAEMON"); done(w)
+  heard, written = ([b for _, b in fake.asked if key in b] for key in ("input_audio", "messages"))
+  assert "zorBlax daemon" in written[-1]["messages"][-1]["content"], written[-1]
+  assert heard[-1]["keyterms"].index("zorBlax") < heard[-1]["keyterms"].index("layer"), heard[-1]["keyterms"]
+
 def apple(base):
   """What makes and is the speech of this Mac, in the place of swift and of the model. It fails while the file broken stands."""
   (base / "bin").mkdir(); (base / "broken").touch()
@@ -273,6 +282,9 @@ FAULTS = [
   ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),
   ("local", "window.py", 'and given("kits.dictation.local")', "and False"),
   ("teaches", "terms.py", "for term, forms in taught(words).items() for form in forms]", "for term, forms in taught(words).items() for form in []]"),
+  ("spells", "terms.py", "for term, forms in taught(HEARD).items() for form in forms]", "for term, forms in taught(HEARD).items() for form in []]"),
+  ("spells", "terms.py", ", *names.items()]", "]"),
+  ("spells", "terms.py", "add(term, 2 if", "add(term, 10 if"),
 ]
 
 def script(base):

@@ -6,7 +6,7 @@ def voice():
   return bash(_FIND + 'cat "$session/voice/open"')
 
 # What follows is in no text that you read at your start. await read("furb:kits/voice/agent.py", span()) shows it.
-_FIND = 'args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/jobs/*}; furb=${args%% keep *}\n'
+_FIND = 'args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}\n'
 _SERVE = _FIND + '''case ${session##*/} in *-*) echo "a run has no voice"; exit 0;; esac
 command -v uv > /dev/null || { echo "the voice needs uv: https://docs.astral.sh/uv"; exit 1; }
 exec uv run -q --script '''
@@ -27,7 +27,7 @@ async def _begin(*_):
   """The first agent makes the one that speaks, once in a session."""
   if me.name != "main" or getattr(me, "voice", None): return
   me.voice = "soon"
-  try: me.voice = await create_agent("voice", model=settings["model"], given={"voice": True})
+  try: me.voice = await talk("voice", begin={"model": settings["model"], "given": {"by": me.name, "voice": True}, "source": "", "row": 0})
   except Refused:
     me.voice = None
     raise

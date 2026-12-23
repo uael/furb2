@@ -8,10 +8,11 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
 - `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
-  main, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
+  main and waits for a build alone, `land --after` plays each check there, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
-  `land.py --look` says which branches wait and where they conflict, and `accept.py` runs the check of each criterion below.
+  `land.py --look` says which branches wait and where they conflict, `accept.py` runs the check of each criterion below, and `night.py` lets
+  work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
 - `python3 check/lessons.py <file or word>`, before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
@@ -34,7 +35,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | open-fast | A session opens fast, whatever its past | A session as large as the largest of furb-land opens in 15 s at most, and with 500 MB* at most | - |
 | no-lost-word | What a person sent is there once | The link is cut and furb is killed around 1,000* messages: each stands once, and each shows as received within 1 s* | - |
 | never-silent | Nothing stands still without saying why | At each moment each open request names what it waits on, since when, and who can act: 0 exceptions | - |
-| runs-alone | Work goes on for a night with nobody there | 8 hours* with open items, while limits, a lost network, hung replies and kills are injected: every item ends or names who must act | - |
+| runs-alone | Work goes on for a night with nobody there | 8 hours* with open items, while limits, a lost network, hung replies and kills are injected: every item ends or names who must act | python3 check/night.py 28800 |
 | no-drift | The same events give the same session | Every session that v2 made of itself plays again with 0 different calls | - |
 | small-text | A model reads little before it starts, and no useful power is ever cut for that | 6,000 tokens for the engine with agents, compaction, memory and skills, and 2,000 for the instructions | uv run --no-project --with tiktoken python check/size.py |
 | cached | What was read is not paid again | On real work with Claude, 95%* of the input comes from the cache, and the first request of a copy reads its source from there | - |

@@ -137,13 +137,13 @@ def digest(value):
 def asks(history):
   """The ask that is asked now, with its answer_type. The room has none."""
   id = next((text.split(' ', 1)[0] for name, text in reversed(history) if name == 'turn'), 'room')
-  answer_type = next((re.search(r'\[answer with (.*)\]\s*\Z', text, re.S) for name, text in history if name == id), None)
+  answer_type = next((re.search(r'\[\S+ asks: answer with (.*)\]\s*\Z', text, re.S) for name, text in history if name == id), None)
   return id, answer_type and answer_type.group(1)
 
 
 def words(history, id, answer_type, new, cut):
   """What the agent reads: the turns that are new to it, and how its answer is taken. A new session gets its earlier answers too, which it no longer remembers."""
-  parts = ['#%s\n%s' % (name, re.sub(r'\n?\[answer with .*\]\s*\Z', '', text)) for name, text in history if TOLD.match(name) or new and name.startswith(('reply', 'first_programs'))]
+  parts = ['#%s\n%s' % (name, re.sub(r'(?s)\A(.*?)\n?\[(\S+ asks: )answer with .*\]\s*\Z', r'\2\1', text)) for name, text in history if TOLD.match(name) or new and name.startswith(('reply', 'first_programs'))]
   end = 'Your last message is taken as your answer to %s, and nobody reads the others.' % id
   if answer_type not in (None, 'str'):
     end += ' It must hold one JSON value of this answer_type alone, given as a type of Python: %s' % answer_type
