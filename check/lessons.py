@@ -6,11 +6,16 @@
   python3 check/lessons.py --plant [word]...   break each line that a law rests on, in a copy of this tree, and see that its case falls
 
 A law stands on one of three things:
-  case = "check/breaks.py stop"                a scenario or a planted fault of a check that check/all.py runs, or the whole check when it names none
+  case = "check/breaks.py stop"                a scenario or a planted fault of a check that runs before or after a landing, or the whole check when it names none
   at = "<path>", line = "<exact text>"         a line, wherever it stands there, that makes the fault impossible. With `instead` and `case`, --plant proves that the case sees its loss
   never = "<regex>", in = ["<path>"...]        code that must not exist. `sample` is a line that the regex must find, so a dead one is seen
 A law with none of them is refused, and so is a gap that names no lane."""
-import os, pathlib, re, shutil, subprocess, sys, tomllib
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.lessons]
+# when = "change"
+# ///
+import os, re, shutil, subprocess, sys, tomllib
 from kills import ROOT, TMP
 
 LIST = ROOT / "check/lessons.toml"
@@ -18,7 +23,12 @@ LIST = ROOT / "check/lessons.toml"
 def files(where):
   return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md")]
 
-def missing(law, ran):
+def runs(path):
+  """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
+  head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", path.read_text())
+  return bool(head) and any(isinstance(one, dict) and one["when"] in ("change", "after") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
+
+def missing(law):
   """Why a law stands on nothing, or nothing when it stands."""
   told = []
   if case := law.get("case"):
@@ -26,7 +36,7 @@ def missing(law, ran):
     text = (ROOT / check).read_text() if (ROOT / check).is_file() else ""
     if not text: told.append(f"no check stands at {check}")
     elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
-    if pathlib.Path(check).stem not in ran and not check.startswith("kits/"): told.append(f"check/all.py does not run {check}")
+    elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
   if at := law.get("at"):
     if not (ROOT / at).is_file() or law["line"] not in (ROOT / at).read_text(): told.append(f"{at} holds no {law['line']!r}")
     if ("instead" in law) != ("case" in law): told.append("a line with `instead` needs the case that falls, and a case beside a line needs `instead`")
@@ -47,7 +57,7 @@ def planted(name, law, copy):
     if path.suffix == ".rs":
       got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=copy, capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-Awarnings"})
       if got.returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
-    got = subprocess.run([sys.executable, "-B", check, case], cwd=copy, capture_output=True, text=True, env={**os.environ, "GIT_DIR": str(gitdir())})
+    got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True, env={**os.environ, "GIT_DIR": str(gitdir())})
     return "" if got.returncode and (case in got.stdout) else f"{name}: NOT SEEN by {law['case']}: {law['line']!r} became {law['instead']!r}. {(got.stdout + got.stderr)[-200:]}"
   finally: path.write_text(whole)
 
@@ -55,7 +65,6 @@ def gitdir(): return subprocess.run(["git", "rev-parse", "--absolute-git-dir"], 
 
 def main():
   whole, words = tomllib.loads(LIST.read_text()), [w for w in sys.argv[1:] if w not in ("--plant", "--whole")]
-  ran = set(re.findall(r"check/(\w+)\.py", (ROOT / "check/all.py").read_text()))
   every = [(kind, one) for kind in ("mistake", "good") for one in whole[kind]]
   only = words.pop() if "--whole" in sys.argv else ""
   if only: every = [(kind, one) for kind, one in every if kind == only]
@@ -75,7 +84,7 @@ def main():
         print(f"{one['name']}: {one.get('cause') or one['what']}")
         for law in laws: print(f"  {law['law']}  [{law.get('case') or law.get('at') or law.get('lane') or 'no ' + law['never']}]")
     return False
-  wrong = [f"{one['name']}: {law.get('law')}: {why}" for _, one in every for law in one.get("held", []) for why in missing(law, ran)]
+  wrong = [f"{one['name']}: {law.get('law')}: {why}" for _, one in every for law in one.get("held", []) for why in missing(law)]
   gaps = [(one["name"], gap) for _, one in every for gap in one.get("gap", [])]
   wrong += [f"{name}: a gap needs its law, how to see it and its lane: {gap}" for name, gap in gaps if not {"law", "see", "lane"} <= gap.keys()]
   wrong += [f"{one['name']}: nothing holds it and no gap says so" for _, one in every if not one.get("held") and not one.get("gap")]

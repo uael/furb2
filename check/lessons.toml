@@ -401,7 +401,7 @@ name = "false-red"
 cause = "A check fails by load, by its clock or by the machine of a person, so nobody believes it when it is right."
 once = "None of 31 whole checks of a day ended green. A flake that a retry hid."
 held = [
-  { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = 'again = ran(sys.executable, "-B", "check/all.py", name)[0]' },
+  { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = '''for name in re.findall(r"(?m)^(\w+): fails", out):''' },
 ]
 gap = [
   { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", lane = "accept" },

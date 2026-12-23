@@ -435,7 +435,7 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
-  `check/all.py` leaves it out.
+  it runs only when it is named.
 
 ### 23. The crates
 
@@ -545,7 +545,20 @@ and the one that both read right stayed. A close call went to the more common wo
 `check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
-### 27. What furb-land teaches
+### 27. The one door for who works on furb
+
+"and a xtask crate for optimal DX (agents and humans) ?". `cargo xtask` checks, lands, runs, measures, begins a kit and releases.
+
+- **Where a check is declared.** In the head of its own file, which `uv run` reads too, 92. A table in Rust 58, one list in Python 40: nine of
+  fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` with no head is a fault that names it.
+- **What runs.** Each check with no proof for the digest of all that it reads, 90. The paths of the diff 60: they forget what a merge brought, and
+  run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
+  it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
+- **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
+  10,000 lines of Rust is for what a person runs.
+- **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+
+### 28. What furb-land teaches
 
 `check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
 

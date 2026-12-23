@@ -2,6 +2,13 @@
 and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter words, never for a lost power.
 
 uv run --no-project --with tiktoken python check/size.py"""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["tiktoken"]
+# [tool.furb.size]
+# when = "change"
+# reads = ["text", "kits"]
+# ///
 import ast, pathlib, sys, tiktoken, tomllib
 
 root = pathlib.Path(__file__).resolve().parent.parent

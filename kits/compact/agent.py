@@ -3,13 +3,17 @@
 async def compact():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
   me.compact = asyncio.current_task()
-  for f in hooks["compact"]:  # what another kit asks of a past that is still whole
-    try: await asyncio.wait([f()])
-    except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
+  await _before()
   forget(*await ask(tuple[list[str], str], "Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed."))
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
+
+async def _before():
+  """What another kit asks of a past that is still whole."""
+  for f in hooks["compact"]:
+    try: await asyncio.wait([f()])
+    except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
 
 def _due(size):
   """Whether the past is longer than this, and no choice is under way."""
