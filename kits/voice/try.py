@@ -173,6 +173,7 @@ class Yard:
     shutil.copytree(HERE, kit, ignore=shutil.ignore_patterns("__pycache__"))
     for path in self.room, self.base / "bin", self.home / "kits/scripted":
       path.mkdir(parents=True)
+    subprocess.run(["git", "init", "-q", self.room], check=True)  # else a kit that keeps the files works on the repository above, which sounds of work
     for file, old, new in plants:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
     shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
