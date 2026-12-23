@@ -30,6 +30,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   command  a command wakes no model, and who gave it gets one answer
   ring     no program waits for itself, also through another one
   undone   after a step was undone the agent reads why, and what was let go runs no more
+  back     an agent that went back reads so, and goes on from there under all the other laws, with what still stands outside
   model    no reply is asked of another model than the one that the agent has now
   shared   a program that is stopped, or whose time is over, ends no call that another one awaits
   asked    a model is asked with the turns that its agent has, also after some were forgotten
@@ -72,7 +73,7 @@ PROGRAMS = [
   "answer(3); await bash('after')", "answer(3); await asyncio.Event().wait()", "answer(4); raise ValueError('after')", "await ask(int, 'myself')", "await ask(int, 'person', '@people')",
   "await asyncio.sleep(1)", "await asyncio.Event().wait()", "bash('stopped').cancel()", "await asyncio.wait([bash('timed')], timeout=1)",
   "await asyncio.gather(bash('one'), bash('two'))", "say('hello')", "say('done', '@ada', 'src/log.rs:1'); answer(5)", "this is no program",
-  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); answer(8)", "await asyncio.gather(bash('one'), bash('two')); answer(9)",
+  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); answer(8)", "await asyncio.gather(bash('one'), bash('two')); answer(9)", "answer(Refused('no way'))",
   "[answer(6, id) for id in [*asks] if id != 'room']", "await ask(int, 'crafted', first_programs=['b = bash(\"made\")', 'await b; answer(7)'])",
   "forget([], 'in short')", "forget([t[0] for t in history[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')", "read('quiet')",
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
@@ -100,14 +101,21 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why.strip() or 'six replies brought nothing new'}", "it is stuck"),
-  ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
+  ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
+  ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
+  ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
+  ("a missing login is asked of the model", ' or p.why.startswith(("needs a person", "refused"))', ""),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.unread, p.why, p.called = True, "",'),
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
+  ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
+  ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
+  ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
+  ("a print that was read wakes the agent again", "p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
   ("news is told and wakes nobody", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
@@ -115,7 +123,8 @@ PLANTS = [
   ("an open ask is forgotten", " or t[0] in asks", ""),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to an ask that closes wakes nobody", '  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""\n', ""),
+  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, \"\"\n", ""),
+  ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
   ("a stop by name ends nothing", "if id in calls | running: stop(id)", "if id in calls | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
@@ -132,11 +141,11 @@ PLANTS = [
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
   ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
+  ("a reply waits at the limit of a model that the agent left", "    _again()\n  return name", "  return name"),
+  ("a reply of the model before is stopped and nobody is asked again", "a.by.unread, a.by.idle = True, max", "a.by.idle = max"),
   ("what ran while the model wrote runs again at the end", "  a.got += text\n", ""),
   ("what never ran stays in the turn of a stopped reply", "    a.said[1] = code\n", ""),
   ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
-  ("a reply waits at the limit of a model that the agent left", "    for a in [a for a in calls.values() if a.id.startswith(\"reply\") and not a.parts]:\n", "    for a in []:\n"),
-  ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.unread = True\n", ""),
   ("a program that is stopped ends what others await", "      if a.program is None: a.cancel()\n", "      a.cancel()\n"),
   ("what a program began and awaits outlives its stop", "      if a.program is None: a.cancel()\n", ""),
   ("a gather that is stopped ends what others await", "  _asyncio_future_blocking = None", "  _other = None"),
@@ -151,6 +160,8 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a task that cannot be done has to look done", "return isinstance(v, furb.Refused) or shaped(v, s)", "return shaped(v, s)"),
+  ("the reason of a refusal is no reason", "*words[:-1], None, str(words[-1]) or \"it gave no reason\"", "*words[:-1], str(words[-1])"),
   ("a clause that comes later is a fault", "(?!(else|elif|except|finally)\\b)", ""),
   ("a body ends with the piece that brought it", '{"body", "cases"} & {*tree[-1]._fields}', "False"),
   ("a fault of form lets the model write on", "and broken(rest)", "and False"),
@@ -163,6 +174,13 @@ KERNEL_PLANTS = [
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
+  ("the programs of a moment go on in an agent that came back to it", "x.id in over)]\n  detach(lambda context: context.get(program, \"\"))\n", "x.id in over)]\n"),
+  ("a model writes on for a program that is let go in a going back", "    if x.id in furb.calls and x.id not in over: x.cancel()", "    pass"),
+  ("what a kit was at is lost in a going back", "x.id in over)]\n  detach(lambda context: context.get(program, \"\"))\n", "x.id in over)]\n  detach()\n"),
+  ("a call that ended since still stands after a going back", "a = furb.calls.pop(id, None)", "a = furb.calls.get(id)"),
+  ("what was let go in a going back is nobody's", "furb.hearer(x.by).unread = True  # nobody", "pass  # nobody"),
+  ("an agent is not told that it went back", 'furb.to_inbox("back", f"You are', 'str(f"You are'),
+  ("an answer does not say who gave it", "    if a := furb.calls.get(id): furb.to_inbox(", "    if a := None: furb.to_inbox("),
   ("a type that JSON lacks is sent", '  raise furb.Refused(f"no answer can be', '  return repr(s)  # (f"no answer can be'),
   ("a whole number is no float", "float: (float, int), ", ""), ("a dict of numbers comes back as one of texts", "a[:1] in ((), (str,)) or", "True or"),
   ("a person answers with a value of another type", "    if not fits(value, eval(answer_type", "    if False and not fits(value, eval(answer_type"),
@@ -170,24 +188,34 @@ KERNEL_PLANTS = [
 
 class Broken(Exception): pass
 
+def labels(history):
+  """Turns as they compare over sandboxes, since Python counts its tasks over all those of this process."""
+  return [re.sub(r"Task-\d+", "Task", f"{[*t]}") for t in history]
+
 class Walk:
   """One sandbox with a World made of plain values. rows counts the log, so each call takes the name that the log would give."""
-  def __init__(self, texts, kits, sweep=False):
+  def __init__(self, texts, kits, sweep=False, keeps=False):
     self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], GIVEN.get(n, {})] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
     self.on, self.asks, self.loose = {*kits}, {}, set()
     self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def say(", "def newer(): return 1\n\ndef say(")
-    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
-    self.source = texts.get("kernel", KERNEL)
-    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
-    self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
+    self.source, self.first = texts.get("kernel", KERNEL), [*self.kits.values()]
+    self.sandbox()
+    self.rows, self.replies, self.rule, self.now, self.clock = 0, 0, 0, 0.0, None
+    self.keeps, self.deep, self.events, self.marks = keeps, 0, [], []
     self.twin = None
-    self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
     self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk = [], [], [], [], [], [], {}, {}
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("created", "agent1", "script")
 
-  def clear(self): self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
+  def sandbox(self):
+    """A fresh sandbox on the texts with which this one began."""
+    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
+    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
+    self.kernel.begin(self.engines[0], self.first, {"__name__": "words"})
+    self.furb = self.kernel.furb
+
+  def clear(self): self.refused = []; self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
 
   @property
   def checks(self): return [c for n, c in self.known.items() if n in self.on]
@@ -208,16 +236,47 @@ class Walk:
     return left and (one, left)
 
   def step(self, *event):
+    self.deep += 1
+    self.play(*event)
+    self.deep -= 1
+    if self.keeps and not self.deep: self.marks.append((len(self.events), self.state()))
+
+  def state(self):
+    """What this walk knows now, as a copy."""
+    deep = lambda v: {k: deep(x) for k, x in v.items()} if type(v) is dict else [*v] if type(v) is list else tuple(map(deep, v)) if type(v) is tuple else v.copy() if isinstance(v, (set, Counter)) else v
+    return {k: deep(v) for k, v in self.__dict__.items() if k not in ("kernel", "furb", "events", "marks", "rows", "rows_of", "now", "told", "replies", "deep", "keeps", "known", "programs", "engines", "source", "first", "sweep", "rule")}
+
+  def back(self, rnd):
+    """The agent goes back to before an event of its past. What it began since is stopped, and what still stands outside goes on."""
+    at, state = rnd.choice(self.marks[:-1])
+    _, row, _ = json.loads(self.events[at])
+    stands, model, self.events, self.marks = {*self.open}, self.furb.me.model, self.events[:at], [m for m in self.marks if m[0] < at]
+    self.sandbox()
+    sys.modules["kernel"] = self.kernel
+    for data in self.events: self.kernel.step(data)
+    self.__dict__.update(state)
+    self.law(labels(self.furb.history[:len(self.read)]) == labels(self.read), "back", "the sandbox of that moment has other history")
+    self.read = [[*t] for t in self.furb.history[:len(self.read)]]
+    for name in [name for name in self.open if name not in stands]: del self.open[name]; self.answer_types.pop(name, None) and self.move(name)
+    self.ran.clear(); self.loose |= {*self.open}
+    self.asks = {name: one for name, one in self.asks.items() if one[1]}
+    self.step("back", row, model, sorted(stands), None)
+    self.law(any(f"before row {row} " in t[1] for t in self.furb.history + self.furb.inbox), "back", "the agent reads nothing of it")
+
+  def play(self, *event):
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
     shares, runs = self.shares(event), len(furb.running)
-    got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
+    data = json.dumps([self.now, self.rows, event])
+    got = json.loads(self.kernel.step(data))
+    if self.keeps: self.events.append(data)
     self.clock, ends = got["clock"], []
     if shares: self.law(shares[0].id in furb.calls and all(n in furb.running for n in shares[1]), "shared", event, "ends", shares[0].id, "or one of", shares[1])
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
+    if event[0] == "created": self.marks = []  # an agent has no moment before its creation
     if event[0] == "created" and event[3:] and event[3].get("first_programs"): self.answer_types["setup"] = "None"
     self.twin = next((words[3] or {} for kind, _, *words in got["calls"] if kind == "agent" and words[1] == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
     if event[0] == "stop":
@@ -234,19 +293,20 @@ class Walk:
           line, answers = self.asks[by]
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
-        case "say" | "forget" | "commands": pass
+        case "say" | "forget": pass
+        case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
-          self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
+          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])
         case "answer":
-          self.law(words[0] in self.answer_types, "one answer", words[0]); del self.answer_types[words[0]]; self.move(words[0])
-          if words[0] in self.open: ends.append(["done", words[0], words[1], None])
+          self.law(words[0] in self.answer_types, "one answer", words[0]); self.refused += words[2:]; del self.answer_types[words[0]]; self.move(words[0])
+          if words[0] in self.open: ends.append(["done", *words, *[None] * (3 - len(words))])
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.past[words[1]:] = words[2]; self.law(self.past == [[*t] for t in furb.history], "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
           if kind in ("reply", "first_programs"):
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
@@ -257,7 +317,7 @@ class Walk:
             if kind == "reply":
               told = re.findall(r"(\w+) \(\d+ s\)", furb.history[-1][1]); live = [x.id for x in [*furb.running.values(), *furb.calls.values()] if furb.hearer(x.by) is furb.asks[by] and x.id != name]
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
-          elif kind == "ask" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
+          elif kind == "ask" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["calls"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
     if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["calls"]): self.ask("asked")
@@ -286,7 +346,7 @@ class Walk:
     self.ever += [t[0] for t in new if t[0].startswith("bash")]
     self.got += Counter(text for _, said in new for text in {*OWED.values()} if text in said)
     self.looks["told"] += sum(said.count("shown, ") for _, said in new)
-    self.law(not any("quiet text" in said or said.strip() == "shown text" for _, said in new), "shown", "a read is told whole")
+    self.law(not any(("quiet text" in said or said.strip() == "shown text") and name not in self.loose for name, said in new), "shown", "a read is told whole")
     if any(kind == "forget" and words[1] == [] for kind, *words in got["calls"]):
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.history)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.history if t[0] not in furb.calls or t[0][:5] != "reply"]  # while a model writes, its turn grows, or shrinks to what ran
@@ -325,8 +385,8 @@ class Walk:
     """A person answers. A value of another type raises before anything changed, so the log holds it as cut and the question stays."""
     event = "answered", "@ada", name, value, answer_type
     if self.kernel.fits(value, eval(answer_type)):
-      self.open.pop(name)
-      return self.step(*event)
+      self.open.pop(name); self.step(*event)
+      return self.law(any(t[0].startswith(f"@ada about {name}: ") and t[1] == str(value) for t in self.furb.history + self.furb.inbox), "author", "nothing says that @ada answered", name)
     self.rows += 1
     try: self.kernel.step(json.dumps([self.now, self.rows, event]))
     except self.furb.Refused: return
@@ -375,7 +435,7 @@ class Walk:
     can = []
     for name, (kind, by, words) in self.open.items():
       if kind == "reply": can += [lambda n=name: self.writes(n, rnd)] * 3 + [lambda n=name: self.give(n, [self.wrote.get(n, [rnd.choice(self.programs)])[0], rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
-      elif kind == "ask" and words[0][0] != "@":
+      elif kind == "ask" and words[0][:1] != "@":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("ask", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
@@ -395,6 +455,7 @@ class Walk:
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
     if rnd.random() < 0.1: can.append(lambda: self.undone(rnd.choice(["", None, None, *sorted(self.furb.running)])))
     if self.answer_types and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.answer_types))))
+    if len(self.marks) > 1 and rnd.random() < 0.2: can += [lambda: self.back(rnd)] * 3
     return can
 
   def writes(self, name, rnd):
@@ -411,7 +472,7 @@ class Walk:
 
   def undone(self, which):
     """The host undid a step. What a program that is let go had read already can be told once more."""
-    runs, furb = [*self.furb.running], self.furb
+    runs, furb, row = [*self.furb.running], self.furb, self.rows
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
@@ -420,7 +481,8 @@ class Walk:
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
   def say(self, to):
-    if to != "@people": self.fresh.add(to or "room"); self.called.add(to or "room")
+    if to == "@people" and self.rows % 2: to = "@bob"  # one of them, and the walks stay those that the plants were tuned on
+    if to[:1] != "@": self.fresh.add(to or "room"); self.called.add(to or "room")
     says = ["", *(s for c in self.checks for s in getattr(c, "SAYS", []))]
     self.spoke = getattr(self, "spoke", -1) + 1
     self.said.append(f"message {self.spoke} of ada. {says[self.rows % len(says)]}"); self.step("message", "@ada", to, "", self.said[-1])
@@ -444,7 +506,7 @@ class Walk:
     """From here the model answers each ask at once and each call ends. All must come to rest."""
     before, most = self.replies, 6 * (len(self.answer_types) + len(self.open) + len(self.said) + 4)
     first = lambda which: next((n for n, a in self.open.items() if which(n, *a)), None)
-    agent = lambda n, kind, by, words: kind == "ask" and words[0][0] != "@"
+    agent = lambda n, kind, by, words: kind == "ask" and words[0][:1] != "@"
     while self.open or self.clock is not None:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):
@@ -474,8 +536,8 @@ FAILS, SAYS = "await bash('x')", "try: print(await bash('x'))\nexcept Refused as
 SCENES = {  # what the model answers each time, how each command ends the nth time, and after how many replies a person is asked, or None for never
   "one failing command": (FAILS, lambda n: [1, f"failed in {n} s"], 7), "one failing command that is caught and told": (SAYS, lambda n: [1, f"failed in {n} s"], 7),
   "two failing commands in turn": (lambda n: f"await bash('{n % 2}')", lambda n: [1, "failed"], 8), "the same good answer": (SAYS, lambda n: [0, "not yet"], 7), "a command that comes further": (SAYS, lambda n: [0, f"{n} of 90"], None),
-  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 6),
-  "a reply that is refused": (Exception("refused: a filter"), None, 3), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
+  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 2), "a value alone, which is told as a fault": ("# All is done.\n'it holds'", None, 6),
+  "a reply that is refused": (Exception("refused: a filter"), None, 1), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
 }
 
 def scene(texts, name):
@@ -499,9 +561,19 @@ def scene(texts, name):
     if not asked: return
     (n, words), told = asked[0], [t for t in w.furb.history if t[0] == "idle"]
     if isinstance(program, Exception) and str(program) not in words[2]: return f"the person reads {words[2]}"
-    if most > 4 and len(told) != part + 1: return f"the agent was told {len(told)} times"
+    if (most > 4 or most == 2) and len(told) != part + 1: return f"the agent was told {len(told)} times"
     w.give(n, "go on")
 
+OWN = {}
+def own(name):
+  """A scene of the core says so where it stands. No list names it, so two branches that each add one do not conflict."""
+  def put(f):
+    assert name not in OWN, f"two scenes are named {name}"
+    OWN[name] = f
+    return f
+  return put
+
+@own("a message moves to a stuck room")
 def moved(texts, Walk):
   """The room waits for a person when an ask ends with a message that it never read. The room reads that message, and asks nobody what to do."""
   w = Walk(texts, []); w.say(""); w.step("ask", "ask90", "int", "from a person", []); w.say("ask90")
@@ -509,6 +581,7 @@ def moved(texts, Walk):
   w.say("ask90"); w.halt("ask90")
   if not any(a[0] == "reply" and a[1] == "room" for a in w.open.values()): return f"the room does not read it: {w.open}"
 
+@own("a program that is let go")
 def loosened(texts, Walk):
   """A program that awaits a command is let go. Nobody awaits the command any more, so its end is told."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
@@ -516,6 +589,7 @@ def loosened(texts, Walk):
   name = next(n for n, a in w.open.items() if a[0] == "bash"); w.give(name, [0, "its end"])
   if not any(t == [name, "its end"] for t in w.furb.history + w.furb.inbox): return "the end of the command is told to nobody"
 
+@own("a kit with no verb")
 def silent(texts, Walk):
   """A kit that has no verb comes: nobody is told, since there is nothing to teach. One with a verb is told."""
   for name, code in ("silent", "limit = 3\n\n@on('tick')\ndef _hear(*_): pass"), ("extra", EXTRA):
@@ -523,6 +597,7 @@ def silent(texts, Walk):
     told = [t for t in w.furb.history + w.furb.inbox if t[0] == f"kit {name}"]
     if bool(told) != (name == "extra"): return f"of the kit {name} the agent is told {told}"
 
+@own("a person stops the room")
 def emptied(texts, Walk):
   """A person stops the room: what runs for it ends, the room stays, and the next message is read there."""
   for way in "stop", "command":
@@ -534,14 +609,16 @@ def emptied(texts, Walk):
     w.say("")
     if not reply(): return f"{way}: nobody is asked what was said after it"
 
+@own("a person speaks to a stuck agent")
 def called(texts, Walk):
   """An agent did nothing three times, and then a person speaks: the count begins again."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   for n in range(10):
     if n == 5: w.say("ask9")
-    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["n = str(1)", 100])
     if any(a[0] == "ask" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
+@own("a step that was undone in the room")
 def cutoff(texts, Walk):
   """The host undid the only program that ran for a message in the room."""
   w = Walk(texts, []); w.say("")
@@ -549,11 +626,22 @@ def cutoff(texts, Walk):
   w.undone(name)
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
 
+@own("a copy of a program that waits")
 def left(texts, Walk):
   """A program of the source waits when the agent is copied, beside a command that keeps it from being stopped. What wakes it in the copy lets nothing of it go on there."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
+
+@own("a task that cannot be done")
+def refuses(texts, Walk):
+  """A task cannot be done, so its agent closes it with a Refused in place of the number that was asked for, and the program that asked raises it."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  def give(code): name = next(n for n, a in w.open.items() if a[0] in ("reply", "first_programs")); w.give(name, [code, 100] if w.open[name][0] == "reply" else code)
+  give("try: await ask(int, 'part')\nexcept Refused as why: answer(Refused(f'the part says {why}'))")
+  [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:])
+  give("answer(Refused('there is no such door'))")
+  if "ask9" in w.answer_types or w.refused != ["there is no such door", "the part says there is no such door"]: return f"who asked reads {w.refused}, and open is {[*w.answer_types]}"
 
 LOST = """class Lost:
   def __del__(self):
@@ -565,6 +653,7 @@ def lose():
 me.left = 0
 lose()
 answer(1)"""
+@own("the collector runs at each line")
 def swept(texts, Walk):
   """The collector runs at each line that it can, and each time the cleanup of something lost starts a call and wakes the loop."""
   was = gc.get_threshold(); gc.set_threshold(1)
@@ -614,6 +703,7 @@ s = \\
 print(len(b), one)
 answer(7)'''
 RUNS = ["elif", "await", "try", "finally", "a", "b", "end"]
+@own("a reply that comes in pieces")
 def streamed(texts, Walk, program=STREAM, runs=RUNS):
   """What a model writes comes in two or three pieces, cut after any lines. Each statement runs once and in its order, one that waits holds those after it, and the turn is what was written."""
   rows = program.splitlines(True); n = len(rows)
@@ -632,6 +722,7 @@ def streamed(texts, Walk, program=STREAM, runs=RUNS):
     if w.answer_types: return f"cut at {cuts} the ask is still open"
     if [t[1] for t in w.furb.history if t[0] == name] != [program]: return f"cut at {cuts} the turn is {[t for t in w.furb.history if t[0] == name]}"
 
+@own("a fault while the model writes")
 def broken(texts, Walk):
   """A statement that raises, or that can be no program, stops the model that writes on. Its turn holds what ran and no more, and the agent reads the fault."""
   for text, holds, reads in (("bash('one')\nraise ValueError('mine')\nbash('two')\n", "bash('one')\nraise ValueError('mine')\n", 'line 2, in <module>'), ("bash('one')\nx = = 1\nbash('two')\n", "bash('one')\nx = = 1\nbash('two')\n", "line 2"), ("bash('one')\nx = [\n", None, None), ("bash('one')\nNow I look at it.\n", None, None)):
@@ -653,6 +744,7 @@ ASKED = [  # a type, the text of it that an ask sends, or None when it is refuse
   ("typing.Literal['a', 2] | None", "typing.Literal['a', 2] | None", ["a", None], ["b"]), ("dict[str, list[{'n': int}]]", "dict[str, list[{'n': int}]]", [{"a": [{"n": 1}]}], [{"a": [1]}]), ("'Literal[\"a\"]'", "typing.Literal['a']", ["a"], ["b"]), ("typing.Any", "typing.Any", [[1]], []),
   *((one, None, [], []) for one in ("datetime.date", "list[datetime.date]", "{'at': datetime.date}", "Finding", "list[Finding]", "set[int]", "dict[int, str]", "typing.Literal[b'a']", "3", "'datetime.date'", "'none such'", "'int int'")),
 ]
+@own("an ask takes each type that JSON holds")
 def shaped(texts, Walk):
   """An ask takes each type that JSON holds, gives its value, and refuses any other one at the line that asks, with the reason. An ask of a client is judged alike."""
   for made, text, good, bad in ASKED:
@@ -677,18 +769,36 @@ def shaped(texts, Walk):
     else:
       if text == "datetime.date": return "a client can ask for a type that nobody knows"
 
+@own("another model")
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
+@own("a room that was asked at that moment")
+def returned(texts, Walk):
+  """An agent goes back to while its room was asked. That reply is let go, so the room is asked again."""
+  w = Walk(texts, [], keeps=True); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100])
+  w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
+  if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
+
+@own("a model that wrote at that moment")
+def rewritten(texts, Walk):
+  """An agent goes back to while its model wrote and a statement of that ran. Nothing runs the rest of it, so that model is stopped and asked again."""
+  w = Walk(texts, [], keeps=True); w.say(""); [name] = w.open
+  w.writes(name, types.SimpleNamespace(choice=lambda _: "await bash('one')\n", randrange=lambda *_: 1)); w.step("message", "@ada", "@people", "", "hi")
+  w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
+  if name in w.open or [a[0] for a in w.open.values()].count("reply") != 1: return f"after it there runs {w.open}"
+
+@own("a kit goes while it acts")
 def quits(texts, Walk):
   """A kit is turned off while a call of its own is open."""
   w = Walk(texts, ["beat"])
   if not any(a.kit == "beat" for a in w.furb.calls.values()): return "the kit has no call, so this proves nothing"
   w.on.remove("beat"); w.step("kit", "beat", None)
 
+@own("a call that two programs await")
 def shared(texts, Walk):
   """Who ends a call that programs await: the last one that is stopped when it owns the call, and nobody else."""
   def begun(*codes):
@@ -712,7 +822,7 @@ def shared(texts, Walk):
 def walk(texts, seed, number, steps=30, Walk=Walk):
   gc.collect()  # what the walk before lost would wake the loop of this one
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
-  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
+  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1, number % 3 == 0)
   try:
     for _ in range(rnd.randrange(3, steps)):
       if can := w.moves(rnd): rnd.choice(can)()
@@ -722,9 +832,33 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
     return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
+@own("an answer ends the turns of a message")
+def spoken(texts, Walk):
+  """A person never waits or pays for a reply after the answer, unless the agent has something to read that it has not seen."""
+  def after(*codes):
+    w = Walk(texts, []); names = []
+    for code in codes:
+      w.say(""); names.append(next(n for n, a in w.open.items() if a[0] == "reply")); w.give(names[-1], [code, 100])
+    return w, names, lambda: any(a[0] == "reply" for a in w.open.values())
+  for code, more in ("print('x'); say('done')", False), ("say('done'); print('x')", True), ("print('x')", True), ("print('x'); say('done'); print('y')", True):
+    if after(code)[2]() != more: return f"{code}: another reply is {'missing' if more else 'asked'}"
+  if not after("hold = bash('x'); gate = asyncio.Event(); await gate.wait(); print('late'); await hold", "gate.set(); await asyncio.sleep(0); await asyncio.sleep(0); say('done')")[2](): return "an answer hides what another program printed"
+  w, [first, _], asked = after("print('x'); await bash('x')", "say('done')")
+  if asked(): return "a print that was read is read again"
+  w.step("stop", first)
+  if asked(): return "the stop of a program whose print was read asks for a reply"
+
+@own("a kit that imports a module goes")
+def imported(texts, Walk):
+  """A kit imports a module that the agent has too, and is turned off: the agent keeps its own."""
+  w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["import pathlib", 100])
+  w.kits["lent"] = ["lent", "import pathlib\ndef lent(): return pathlib", {}]
+  w.step("kit", *w.kits["lent"]); w.step("kit", "lent", None)
+  if "pathlib" not in w.kernel.names: return "a module that the agent imported went with the kit"
+
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a kit goes while it acts": quits, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "a reply that comes in pieces": streamed, "a fault while the model writes": broken, "an ask takes each type that JSON holds": shaped}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in OWN.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""

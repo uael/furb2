@@ -121,7 +121,7 @@ RULES = [
   (PY + r"|\.md$|\.toml$", "csp", r"(?:(?<![.\w])|(?<=\\n))say(?=\((?!self\b))|(?<=furb\.)say(?=\()|(?<=\.)say\\\\(?=\()", "to_inbox"),
   (PY + r"|\.md$|\.toml$", "csp", CALLED % "close", "answer"),
   ("", "sp", r"(?<=\[)close(?= with)", "answer"),
-  ("text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
+  (r"text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
   (MIND + r"|check/orders|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))done(?=\((?!self\b))(?!\(event)|(?<=furb\.)done(?=\()", "finish"),
   (PY + r"|\.md$", "csp", CALLED % "hear" + r"|(?<=furb\.)hear(?=\()|(?<=[\"'])hear(?=[\"'])", "receive"),
   ("", "csp", r"(?<=furb\.)free(?=\(\))|(?<=def )free(?=\(\))|(?<=`)free(?=\(\)`)", "cancel_deadlocked"),

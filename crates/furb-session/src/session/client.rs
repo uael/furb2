@@ -1,9 +1,10 @@
 //! client: what a session keeps of one connection. What is told once is told again only when it changed.
+use crate::people::People;
 use compio::net::UnixStream;
-use furb_protocol::{Caller, KEPT};
+use furb_protocol::{Caller, KEPT, May, Stage, person};
 use serde::{Serialize, Serializer};
 use serde_json::json;
-use std::{collections::BTreeMap, io::Write as _, rc::Rc};
+use std::{collections::BTreeMap, io::Write as _, mem, rc::Rc};
 
 /// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
 const UNREAD: usize = 1 << 20;
@@ -20,6 +21,10 @@ pub(crate) struct Client {
   pub(crate) config: u64,
   /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
+  /// How far it was told who takes part.
+  people: u64,
+  /// When its last line came.
+  pub(crate) spoke: f64,
   /// How many looks of it run.
   pub(crate) looks: usize,
   /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
@@ -54,8 +59,8 @@ pub(crate) fn line(to: &mut Vec<u8>, value: &impl Serialize) {
 }
 
 impl Client {
-  pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), looks: 0, held: None }
+  pub(crate) fn new(stream: Rc<UnixStream>, owner: &str) -> Self {
+    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(owner), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), people: 0, spoke: f64::INFINITY, looks: 0, held: None }
   }
 
   /// Whether it was told so much that it must read before it is heard again.
@@ -87,5 +92,31 @@ impl Client {
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {
     self.put(&json!({"refused": key, "why": why}));
+  }
+
+  /// Tell who takes part, when that changed since it was told last.
+  pub(crate) fn news(&mut self, people: &People) {
+    if self.caller.from.is_some() && mem::replace(&mut self.people, people.changed) != people.changed {
+      self.put(&people.told(&self.caller.who));
+    }
+  }
+
+  /// Tell it nothing new, and end the connection.
+  pub(crate) fn end(&mut self) {
+    (self.caller.from, self.caller.stage) = (None, Stage::Ends);
+  }
+
+  /// Take the name that a login gives, or end the connection.
+  pub(crate) fn login(&mut self, name: &str, people: &People) {
+    match person(name) {
+      Ok(who) if who != people.owner() && people.may(&who) > May::Nothing => {
+        self.put(&people.told(&who));
+        self.caller.who = who;
+      }
+      got => {
+        self.refuse("", &got.err().unwrap_or_else(|| format!("nobody invited {name} to this session")));
+        self.end();
+      }
+    }
   }
 }

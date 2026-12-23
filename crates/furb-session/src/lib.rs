@@ -38,6 +38,7 @@ mod call;
 mod count;
 mod fault;
 mod look;
+mod people;
 mod pool;
 mod session;
 

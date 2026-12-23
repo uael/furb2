@@ -14,11 +14,11 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 # builds = true
 # reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
-import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
 from kills import FURB, ROOT, TMP, Session
 
-CASES = {}
+CASES, ME = {}, getpass.getuser()
 def case(f):
   CASES[f.__name__] = f
   return f
@@ -61,21 +61,33 @@ class Play(Session):
     link.close()
     return True
 
-  def send(self, *lines, who="check", most=20):
-    """Say lines, and give what the socket says to each key, in the order in which it answers."""
+  def send(self, *lines, who=None, most=20):
+    """Say lines, and give what the socket says to each key, in the order in which it answers. `who` is a guest, whom his login names."""
     link, got, rest = socket.socket(socket.AF_UNIX), [], b""
+    lines = ({"login": who},) * bool(who) + lines
     link.connect(str(self.place / "socket")); link.settimeout(most)
-    link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
+    link.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
     while len(got) < len(lines):
       try: more = link.recv(65536)
-      except TimeoutError: break
+      except socket.timeout: break  # TimeoutError has this name only since Python 3.10
       if not more: break
       rest += more
       *whole, rest = rest.split(b"\n")
       got += [json.loads(line) for line in whole]
     link.close()
     law(len(got) == len(lines), "the socket answers", got, "to", lines)
-    return got
+    return got[bool(who):]
+
+  def allow(self, who, may="speak"):
+    """Say what a guest may do. This door asks for no key: a login does, and check/window.py and check/far.py go through one."""
+    [got] = self.send({"key": f"allow {who} {may} {time.monotonic()}", "to": "main", "command": f"/allow {who} {may}"})
+    law(got.get("text") == f"@{who} may {may} now", got)
+
+  def gives(self, line):
+    """Give a command, for its answer."""
+    [got] = self.send({"key": f"{line} {time.monotonic()}", "to": "main", "command": line})
+    law("row" in got, got)
+    return self.until(line, 30, lambda: self.rows(f"select json_extract(said, '$[4]') from entry where kind = 'say' and json_extract(said, '$[3]') = 'command{got['row']}'"))[0][0]
 
   def ask(self, key, *first_programs, to="main", answer_type="typing.Any"):
     """Ask an agent with its programs, and give the name of the ask."""
@@ -187,6 +199,24 @@ def older(s):
   law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
 
 @case
+def refused(s):
+  """A task that could not be done ended with a value that looked like an answer, since who asked had no way to read why."""
+  s.answer(s.ask("k", "answer(await start_agent('kid'))")); s.rest()
+  got = s.answer(s.ask("a", "try: answer(await ask(int, 'how many', 'kid', first_programs=['answer(Refused(\"no such socket\"))']))\nexcept Refused as why: answer(f'it says {why}')"))
+  law(got == "it says no such socket", "who asked reads", got)
+  id = s.ask("b", "answer(Refused('nobody can'))", answer_type="int")
+  s.until("the end", 20, lambda: [said for said in s.said("answer") if said[2:] == [id, None, "nobody can"]])
+
+@case
+def paid(s):
+  """A model that answered `pass` was paid six times before a person was asked, and a session told its cost in tokens alone."""
+  id = s.ask("a", answer_type="int"); s.question(f"{id} cannot go on: two replies did nothing. What now?")
+  said = s.answer(s.ask("b", "answer(await cost())"))
+  law("main on scripted, 2 replies" in said and said.endswith(" $1.00 at list price, on a subscription."), "two replies of half a dollar cost", said)
+  s.again()
+  law(s.answer(s.ask("c", "answer(await cost())")) == said, "after one more start the cost is", s.said("answer"))
+
+@case
 def who(s):
   """`furb ask` printed the answer that another agent gave to an ask of the same name."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"))
@@ -296,13 +326,14 @@ def cancel(s):
 
 @case
 def wrong(s):
-  """A client answered for an agent, and with a value of another type."""
+  """A client answered for an agent, and with a value of another type. No agent read who had answered."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"))
   id = s.ask("b", "answer(await ask(str, 'Q', 'kid', first_programs=[\"await asyncio.sleep(1); answer('kid')\"]))")
   got = s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "ada"})
   law("refused" in got[0] and s.answer(id) == "kid", "a person answered for an agent:", got, s.said("answer"))
-  id = s.ask("c", "answer([await ask(int, 'P', '@people'), await ask(str, 'R', '@ada')])")
-  name = s.question("P")
+  s.allow("ada"); s.allow("bob")
+  id = s.ask("c", "answer([await ask(int, 'P', '@people'), await ask(str, 'R', '@ada'), *[t[0] for t in inbox if t[0][0] == '@']])")
+  first = name = s.question("P")
   got = s.send({"key": "y", "to": "main", "answer": name, "value": "nine"})
   law("refused" in got[0] and "'nine' is no int" in got[0]["why"], "a value of another type:", got)
   got = s.send({"key": "y", "to": "main", "answer": name, "value": 9})
@@ -311,7 +342,7 @@ def wrong(s):
   got = s.send({"key": "z", "to": "main", "answer": name, "value": "bob"}, who="bob")
   law("refused" in got[0], "bob answered for ada:", got)
   s.send({"key": "z", "to": "main", "answer": name, "value": "mine"}, who="ada")
-  law(s.answer(id) == [9, "mine"], "the answers are", s.said("answer"))
+  law(s.answer(id) == [9, "mine", f"@{ME} about {first}: P", f"@ada about {name}: R"], "the answers are", s.said("answer"))
 
 @case
 def twice(s):
@@ -387,6 +418,97 @@ def people(s):
   got = s.send({"key": "same", "to": "main", "say": "one"}, {"key": "same", "to": "main", "say": "two"}, {"key": "same", "to": "main", "say": "one"})
   law(sorted([*one][0] for one in got) == ["kept", "kept", "refused"], "one key for two messages:", got)
   law("kept" in s.send({"key": "created", "to": "main", "say": "mine"})[0], "a key of furb stands in the way of a person")
+
+@case
+def rights(s):
+  """Each right lets a person do what it names and nothing more, and no line of a guest gives him another name."""
+  wants = [("say", "x", 1), ("ask", "x", 1), ("command", "/config order", 2), ("command", "/allow carl read", 2), ("stop", "none", 1)]
+  for level, may in enumerate(("read", "speak", "command")):
+    s.allow("bob", may)
+    for kind, words, needs in wants:
+      [got] = s.send({"key": f"{may} {words}", "to": "main", kind: words}, who="bob")
+      why = got.get("why", "")
+      law(("you may " in why) == (level < needs), f"with the right {may}, {kind} {words} gives", got)
+  law({said[1] for said in s.said("message", calls=False)} == {"@bob"}, "the authors are", s.said("message", calls=False))
+  s.allow("bob", "speak")
+  for how in {"first_programs": ["await bash('echo x > crafted')"]}, {"answer_type": "__import__('os').getcwd()"}:
+    [got] = s.send({"key": f"runs {[*how]}", "to": "main", "ask": "x", **how}, who="bob")
+    law("not command" in got.get("why", ""), "who may only speak runs code by", how, got)
+  s.allow("bob", "command")
+  got = s.send({"login": ME}, {"key": "forged", "to": "main", "say": "as the owner"}, who="bob")
+  law("only a login" in got[0].get("why", "") and s.said("message", calls=False)[-1][1] == "@bob", "a guest took a name:", got)
+  for name in "eve", ME, "people", "a b":
+    [got] = s.send({"login": name})
+    law("why" in got, f"the login {name} gives", got)
+  asks = lambda call: s.answer(s.ask(call, f"try: got = await {call}\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("may read now" in asks("allow('bob', 'read')"), "an agent takes no right")
+  for call in "allow('bob', 'command')", "allow('eve', 'speak')": law("only a person gives a right" in asks(call), "an agent gave a right:", call)
+  law("may command now" in s.send({"key": "back", "to": "main", "command": "/allow bob command"})[0].get("text", ""), "the owner gives it back")
+  [got] = s.send({"key": "o", "to": "main", "command": f"/allow {ME} read"})
+  law("refused" in got, "the owner lost a right:", got)
+  s.again()
+  law("kept" in s.send({"key": "later", "to": "main", "say": "y"}, who="bob")[0], "a right is gone after a kill")
+
+@case
+def keys(s):
+  """A key of a guest opens this session alone and names one person, nobody is invited with a key that cannot be his, and his key goes once no session wants him."""
+  file, key = s.folder / "h/authorized_keys", lambda who: f"ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}"
+  for line, why in ("bob", "give his public key"), ("bob ssh-ed25519 short", "no public key"): law(why in s.gives(f"/invite {line}"), line, s.said("say"))
+  law(not file.exists() and not s.rows("select 1 from entry where kind = 'right'"), "a wrong key let somebody in")
+  got = s.gives(f"/invite bob {key('bob')} bob@home may=read")
+  law("bob comes in with:\n    furb " in got and f":{s.work.resolve()}\n" in got, got)
+  text = file.read_text()
+  law(text.startswith('restrict,command="env FURB_HOME=') and text.endswith(f"/furb' socket bob\" {key('bob')} furb:bob\n") and text.count("\n") == 1 and file.stat().st_mode & 0o777 == 0o600, text)
+  law("comes in" in s.gives("/invite bob") and "comes in" in s.gives(f"/invite bob {key('bob')}") and file.read_text() == text, "the same key again gives", file.read_text())
+  law("that of bob" in s.gives(f"/invite eve {key('bob')}"), "one key names two")
+  mine = f"# mine\n{key('ada')} laptop\n"
+  file.write_text(mine + text)
+  law("whole account" in s.gives(f"/invite eve {key('ada')}"), "a guest comes in as the owner")
+  got = s.answer(s.ask("a", f"try: got = await invite('dan {key('dan')}')\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("only a person gives a right" in got and file.read_text() == mine + text, "an agent let somebody in:", got)
+  s.allow("bob", "nothing")
+  law("eve comes in" in s.gives(f"/invite eve {key('eve')}"), "no key comes after another")
+  law("furb:bob" not in file.read_text() and file.read_text().startswith(mine) and file.read_text().endswith("furb:eve\n"), "the file of keys holds", file.read_text())
+
+@case
+def revoked(s):
+  """A right that is taken away calls at once: on an open connection, on a command that runs, and on a question that waits for him."""
+  s.allow("bob", "command")
+  s.send({"key": "run", "to": "main", "command": "/bash echo begun > begun; sleep 5; echo late > late"}, who="bob")
+  s.send({"key": "asks", "to": "main", "ask": "work", "first_programs": ["await bash('echo begun > asked; sleep 5; echo late > answered')\nanswer('done')"]}, who="bob")
+  s.until("work of his ask", 20, lambda: s.file("asked"))
+  id = s.ask("a", "try: got = await ask(str, 'Q', '@bob')\nexcept Refused as why: got = str(why)\nanswer(got)"); s.question("Q")
+  s.until("command", 20, lambda: s.file("begun"))
+  link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(5)
+  link.sendall(b'{"login": "bob"}\n{"entries": 0, "window": true}\n')
+  s.until("window", 20, lambda: s.rows("select 1 from log where agent = '' and kind = 'came'"))
+  began = time.monotonic()
+  s.allow("bob", "nothing")
+  got = b""
+  while more := link.recv(1 << 16): got += more
+  law(b"your invitation to this session ended" in got.splitlines()[-1] and time.monotonic() - began < 1, "his window heard", got[-300:], time.monotonic() - began)
+  law("may not answer any more" in s.answer(id), "the question gave", s.answer(id))
+  s.rest(); time.sleep(5)
+  law(s.file("late") is None, "his command went on")
+  law(s.file("answered") is None, "the work of his ask went on")
+  law("why" in s.send({"login": "bob"})[0], "he came in again")
+
+@case
+def presence(s):
+  """Who has a window open is here, a link that comes back at once is no news, and the log says since when somebody is gone, also after a kill."""
+  s.allow("bob")
+  def window():
+    link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket"))
+    link.sendall(b'{"login": "bob"}\n{"entries": 0, "window": true}\n')
+    return link
+  inbox = lambda: [kind for kind, in s.rows("select kind from log where agent = '' and kind != 'right' order by n")]
+  link = window(); s.until("arrival", 20, lambda: inbox() == ["came"])
+  link.close(); time.sleep(1); link = window(); time.sleep(11)
+  law(inbox() == ["came"], "a short loss of the link is told:", inbox())
+  s.end(); left = time.time(); link.close(); time.sleep(2); s.begin_again()
+  said, = s.until("departure", 20, lambda: s.rows("select said from entry where agent = '' and kind = 'gone'"))[0]
+  law(abs(json.loads(said)[2] - left) < 5, "he is gone since", said, "and the daemon ended at", left)
+  law("model" not in "".join(inbox()) and not s.said("reply"), "a model was asked")
 
 @case
 def bad(s):
@@ -565,8 +687,17 @@ def tables(s):
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
+  # The first log of the new words did not know the line of a call.
+  for sql in ("drop view entry", "alter table log drop column line", "create view entry as select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long", "pragma user_version = 2"): change(sql)
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(x)")) == 41, "a log with no lines goes on", s.said("answer")); s.end()
+  law(change("pragma user_version") == [(now,)] and ("line",) in change("select name from pragma_table_info('log')"), "a log with no lines is of version", change("pragma user_version"))
   change(f"pragma user_version = {now}"); s.begin_again()
-  law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
+  law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer")); s.end()
+  for name in "usd", "priced", "plan": change(f"alter table spent drop column {name}")
+  change("pragma user_version = 2"); s.begin_again()
+  law(s.answer(s.ask("d", "answer(x)")) == 41, "a log from before a reply told its price:", s.said("answer"))
+  law(change("pragma user_version") == [(now,)] and "usd" in [row[1] for row in change("pragma table_info(spent)")], "that log has no place for a price", change("pragma table_info(spent)"))
 
 @case
 def between(s):
@@ -706,12 +837,20 @@ def halts(s):
   s.until("work of the agent", 40, lambda: s.file("up") is not None)
   s.end()
   db = sqlite3.connect(s.place / "log")
-  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where agent = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
+  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where agent = 'kid' and kind = 'bash' and said like '%sleep 60%'").rowcount == 1, "its past was not changed, so this proves nothing")
   db.close()
   s.begin_again()
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
+  why = next(said[4] for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4])
+  law(way := re.search(r"/back \d+", why), "no way on stands in", why)
+  s.send({"key": "far", "to": "kid", "command": "/back 9999"}, {"key": "on", "to": "kid", "command": way[0]})
+  s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
+  law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
+  law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
+  s.send({"key": "end", "to": "main", "stop": id}); s.rest(); s.again()
+  law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
 
 @case
 def shared(s):
@@ -737,7 +876,7 @@ def owner(s):
       s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls())); s.again()
     told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("say") if said[3] == name]) == 2 and all_)
     [bash] = [f"bash{row}" for row, said in s.rows("select row, said from entry where kind = 'bash'") if json.loads(said)[1] == name]
-    law([said[1:] for said in told] == [[name, "@check", name, "done"], [name, "@check", name, f"{bash}: ok"]], "he is told", told)
+    law([said[1:] for said in told] == [[name, f"@{ME}", name, "done"], [name, f"@{ME}", name, f"{bash}: ok"]], "he is told", told)
   s.rest()
   law(not s.said("reply"), "a model was asked", s.said("reply"))
 
@@ -800,7 +939,7 @@ def deaf(s):
   size = lambda: int(subprocess.run(["ps", "-o", "rss=", "-p", str(s.daemon.pid)], capture_output=True, text=True, check=True).stdout) / 1024
   was, link = size(), socket.socket(socket.AF_UNIX)
   link.connect(str(s.place / "socket")); link.settimeout(30)
-  link.sendall(b'{"who": "deaf"}\n' + b'{"before": 1000000000, "most": 4000}\n' * 80)
+  link.sendall(b'{"before": 1000000000, "most": 4000}\n' * 80)
   for n in range(5): s.send({"key": f"n{n}", "to": "main", "say": "still here"}); time.sleep(0.3)
   law(size() < was + 100, "the daemon takes", size(), "MB, and took", was)
   got = 0
@@ -813,7 +952,7 @@ def private(s):
   law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
 
 @case
-def foreign(s):
+def stranger(s):
   """The database of another program was taken for a log, and got the tables of furb."""
   s.end(); log = s.place / "log"
   for path in s.place.glob("log*"): path.rename(path.with_name("own" + path.name[3:]))
@@ -837,7 +976,6 @@ def moved(s):
   s.ask("a", "await bash('echo $$ > pid; sleep 60')")
   pid = int(s.until("command", 20, lambda: s.file("pid")))
   link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20)
-  link.sendall(b'{"who": "check"}\n')
   away = s.place.with_name("away"); s.place.rename(away)
   link.sendall(b'{"key": "k", "to": "main", "say": "precious"}\n')
   got = b""
@@ -884,8 +1022,7 @@ def full(s):
 @case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
-  own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
-  git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True, env=own)
+  git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True)
   git("init", "-q"); (s.work / "seen.txt").write_text("text\n"); git("add", "seen.txt")
   state = lambda: {str(p.relative_to(s.work)): (p.stat().st_mtime_ns, p.stat().st_size) for p in s.work.rglob("*") if p.is_file()}
   was = state()
@@ -927,7 +1064,7 @@ stop(a.id)
 answer(1)""")
   s.until("work of the agent", 40, lambda: s.file("up") is not None)
   link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket"))  # long steps wait in line there, and the stop comes after them
-  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "check"}, *({"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(4_000_000))"} for n in range(8)))).encode())
+  link.sendall("".join(json.dumps(line) + "\n" for line in [{"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(4_000_000))"} for n in range(8)]).encode())
   s.until("busy agent", 40, lambda: s.rows("select 1 from log where agent = 'kid' and kind = 'command'"))
   (s.work / "halt").touch(); s.until("stop", 20, lambda: s.said("stop"))
   s.end()
@@ -1068,6 +1205,81 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+def repository(s):
+  """Make the folder of a session a repository of git with two files."""
+  (s.work / "a").write_text("one\n"); (s.work / "own").write_text("mine\n")
+  subprocess.run("git init -q && git add -A && git -c user.name=ada -c user.email=ada@example.com commit -qm first", shell=True, cwd=s.work, check=True, capture_output=True)
+
+def goes(s, key, line, to="main"):
+  """Send an agent back, and give what it says to who asked."""
+  was = len(s.said("back", to, calls=False))
+  s.send({"key": key, "to": to, "command": f"/rewind {line}"})
+  s.until("going back", 30, lambda: len(s.said("back", to, calls=False)) > was); s.rest()
+  return s.said("say", to)[-1][4]
+
+@case
+def back(s):
+  """An agent that went back kept what it had done since, erased what another hand had changed, or had no way to where it had been."""
+  repository(s)
+  s.answer(s.ask("a", "x = 1\nanswer(1)")); s.rest()
+  here = s.ask("b", "x = 2\nawait bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
+  s.answer(here); s.rest()
+  (s.work / "own").write_text("changed\n")
+  s.answer(s.ask("c", "x = 3\nlate = bash('sleep 2; echo late > late')\nanswer(3)"))
+  files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own", "late")]
+  told = goes(s, "back", here[3:])
+  law(files() == ["one\n", None, None, "changed\n", None] and not (s.work / "deep").exists(), "after the going back the files are", files(), told)
+  law("own" in told.split("These stay")[-1], "who asked reads", told)
+  law(s.answer(s.ask("d", "answer(x)")) == 1, "x is", s.said("answer")[-1])
+  copied = s.answer(s.ask("e", f"answer(await fork('old', source='main@{here[3:]}'))"))
+  law(s.answer(s.ask("f", "answer([me.name, x])", to=copied), copied) == ["old", 1], "the copy of that moment is", s.said("answer", copied))
+  s.rest(); s.again()
+  law(s.answer(s.ask("g", "answer(x)")) == 1, "after a start x is", s.said("answer")[-1])
+  s.rest()
+  told = goes(s, "undo", re.search(r"rewind\((\d+)\) undoes", told)[1])
+  law(files() == ["two\n", "new\n", "d\n", "changed\n", None], "after the undo the files are", files(), told)
+  law(s.answer(s.ask("h", "answer(x)")) == 3, "after the undo x is", s.said("answer")[-1])
+  time.sleep(2)
+  law(s.file("late") is None, "a command that was left ran to its end")
+  law(not s.rows("select 1 from log where undone is not null"), "steps were cut", s.rows("select kind, undone from log where undone is not null"))
+
+@case
+def itself_back(s):
+  """An agent that takes itself back goes on with its note, and a kill on the way neither loses the going back nor does it twice."""
+  repository(s)
+  first = s.ask("a", """told = [t[1] for t in history if t[0] == 'back']
+if told: answer([globals().get('way'), told])
+else:
+  await bash('echo two > a')
+  slow = bash('trap "" TERM; echo runs > runs; sleep 2')
+  await bash('while ! test -f runs; do sleep 0.01; done')
+  way = 2
+  await rewind(program.get(), 'the note')""")
+  s.until("way back", 20, lambda: any(name.startswith("back") for _, name in s.calls()))
+  s.end()
+  law(not s.said("back", calls=False), "it was there before the kill, so this proves nothing")
+  s.begin_again()
+  way, told = s.answer(first, most=30)
+  s.rest()
+  law(way is None and any("the note" in text for text in told), "the agent that came back has", way, "and reads", told)
+  law(s.file("a") == "one\n" and s.file("runs") is None and len(s.said("back", calls=False)) == 1, "the files are", s.file("a"), s.file("runs"), "after", s.said("back", calls=False))
+
+@case
+def asked_back(s):
+  """An agent went back to before a question of another one, which waited for its answer for ever."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  s.answer(here := s.ask("b", "answer(1)", to="kid"), "kid")
+  id = s.ask("c", "try: got = await ask(str, 'Q', 'kid', first_programs=['await asyncio.sleep(60)'])\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)")
+  s.until("sleep", 20, lambda: "clock" in str(s.rows("select said from waits where agent = 'kid'")))
+  s.send({"key": "back", "to": "kid", "command": f"/rewind {here[3:]}"})
+  law(str(s.answer(id, most=20)).startswith("refused: "), "the asker got", s.said("answer"))
+  (s.folder / "h/kits/scripted/words").write_text("await bash('sleep 60')")
+  asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+  s.until("the work of furb ask", 20, lambda: any(agent == "main" and name.startswith("bash") for agent, name in s.calls()))
+  [[row]] = s.rows("select max(row) from entry where agent = 'main' and kind = 'ask' and cause = 0")
+  s.send({"key": "again", "to": "main", "command": f"/rewind {row}"})
+  law("went back to before this task" in asked.communicate(timeout=30)[1] and asked.returncode, "furb ask ends with", asked.returncode)
+
 for path in sorted((ROOT / "check/cases").glob("*.py")):  # each one is a fault that a session met and check/repair.py repaired
   exec(compile(path.read_text(), str(path), "exec"), found := {"law": law, "json": json, "os": os, "time": time})
   case(found[path.stem])
@@ -1085,8 +1297,8 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
-def broke(revision, names):
-  """Play cases on an older build, with the session of the checks of its time. It is built once, in a folder that stays."""
+def old_build(revision):
+  """The furb of an older revision, as its short name and its folder. It is built once, and the folder stays."""
   at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
   old = TMP / f"furb-v2-at-{at}"
   if not (old / "target/debug/furb").exists():
@@ -1096,9 +1308,14 @@ def broke(revision, names):
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
     subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+  return at, old
+
+def broke(revision, names):
+  """Play cases on an older build, with the session of the checks of its time."""
+  at, old = old_build(revision)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
-  env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
-  for name in "FURB", "FURB_ROOT": env.pop(name, None)
+  (old / ".git").write_text("gitdir: " + subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+  env = {k: v for k, v in os.environ.items() if k not in ("FURB", "FURB_ROOT")}
   out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)
   held = [name for name in names if f"\n{name}: " not in "\n" + out.stdout]
   print(out.stdout + out.stderr + (f"on {at} these hold too, so they prove no repair: {held}" if held else f"each of them breaks on {at}"))
@@ -1112,7 +1329,7 @@ def main():
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names)]
   with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
   broken = [(name, fault) for name, fault, _ in told if fault]
-  for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}")
+  for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}\n  what it did: python3 check/log.py {TMP / f'furb-breaks/{os.getpid()}/{name}'}")
   print(f"{len(names)} cases, {len(broken)} break, the longest took {max(took for *_, took in told):.1f} s")
   return bool(broken)
 

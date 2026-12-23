@@ -166,7 +166,6 @@ class Session:
         stream = door(self.cwd, lambda: self.closed)
         with self.lock:
           self.stream = stream
-          self.put({"who": os.environ.get("USER") or "somebody"})
           if self.n: self.put({"entries": self.n})
           elif self.agent: self.put({"entries": 0}, {"before": 1 << 53, "most": 1})
           else:

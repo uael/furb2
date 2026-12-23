@@ -3,10 +3,10 @@ use crate::{Fault, Result, arena::{Arena, List}};
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
 use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 
-/// The other screen, paste as one text, the mouse with its drags, the focus, wide signs as one, the size as it changes, keys with
+/// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, and what color the paper has.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[2J";
-const LEAVE: &str = "\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[2J";
+const LEAVE: &str = "\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
 
@@ -83,6 +83,12 @@ impl Term {
     let (mut got, mut rest) = (arena.list(), &*arena.all(self.rest.iter().copied()).leak());
     while let Some((input, size)) = next(rest, arena) {
       rest = rest.get(size..).unwrap_or_default();
+      // Of many moves that come at once only the last one counts.
+      if let (Input::Mouse { what: what @ ("move" | "drag"), .. }, Some(Input::Mouse { what: before, .. })) = (&input, got.last())
+        && what == before
+      {
+        got.pop();
+      }
       if input != Input::Nothing {
         got.push(input);
       }
@@ -91,9 +97,9 @@ impl Term {
     Some(got)
   }
 
-  /// Whether a key began that may be whole: an escape alone is a key too.
+  /// Whether an escape came alone, which is a key too. What goes on after it is a sequence, and the rest of that still comes, however late.
   pub(crate) fn halves(&self) -> bool {
-    self.rest.first() == Some(&0x1b) && !self.rest.starts_with(b"\x1b[200~")
+    self.rest == [0x1b]
   }
 
   /// Nothing came after the escape, so it is the key.
@@ -261,7 +267,9 @@ fn moused(words: &str, last: u8) -> Input<'static> {
     65 => "wheeldown",
     0 if last == b'm' => "up",
     0 => "down",
+    2 if last == b'M' => "menu",
     32 => "drag",
+    35 => "move",
     _ => return Input::Nothing,
   };
   Input::Mouse { what, x: x.saturating_sub(1), y: y.saturating_sub(1) }

@@ -3,7 +3,7 @@ use super::*;
 use crate::count;
 
 /// Three calls of wasmtime, one for each socket of the interpreter, and what `serde_json` takes to follow brackets and escapes. None is our own.
-const KEY: u64 = 19;
+const KEY: u64 = 13;
 
 /// The widgets of a window and its painter, with no terminal and no session.
 struct Parts {
@@ -53,8 +53,8 @@ fn a_key() {
   let sandbox = block_on(interpreter.open(&path, &base, 0)).unwrap();
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
-  parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("window/widgets.py"))).unwrap();
+  parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
+  parts.next.add(&("kit", "furb", text("window/widgets.py"), 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});

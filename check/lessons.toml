@@ -100,13 +100,11 @@ name = "drift"
 cause = "A program of the past reads the present: a clock, a view, a name, the text of an error, a counter, or new code."
 once = "Replays that differ at a call, so a session does not open on the build that the owner must run."
 held = [
-  { law = "The past must come out call by call as it was, or the agent stands and says which row differs.", at = "crates/furb-session/src/session.rs", line = "of the past gives other calls now" },
+  { law = "The past must come out call by call as it was, or the agent stands and says which row differs.", at = "crates/furb-session/src/session.rs", line = "gives other calls now" },
   { law = "The interpreter has no file, no clock and no chance of its own.", at = "interpreter/interpreter.c", line = "SHUT(NOSYS, path_open" },
   { law = "The collector runs at no moment of its own.", case = "check/orders.py the collector runs in the middle of a step" },
   { law = "Chance is new in each session and in each copy, and the same in a replay.", case = "check/breaks.py chance" },
-]
-gap = [
-  { law = "A person has a way on from a past that does not come out again.", see = "change one call of the log: each message is refused with no next step", lane = "repair" },
+  { law = "A person has a way on from a past that does not come out again.", case = "check/breaks.py halts" },
 ]
 
 [[mistake]]
@@ -462,7 +460,7 @@ held = [ { law = "The engine that is sent is the engine that runs, within its bo
 [[good]]
 name = "one-record"
 what = "One log holds all, a life can be played again from it, and each reader makes its view from it."
-held = [ { law = "Each call of the past comes out again.", at = "crates/furb-session/src/session.rs", line = "of the past gives other calls now" } ]
+held = [ { law = "Each call of the past comes out again.", at = "crates/furb-session/src/session.rs", line = "gives other calls now" } ]
 
 [[good]]
 name = "memory-and-skills"

@@ -9,7 +9,7 @@
 //!
 //! # What a client reads
 //!
-//! It says `{"who": "ada"}` first, and `{"entries": n}` to read each row of the log after n, then each new one as it comes.
+//! It says `{"entries": n}` to read each row of the log after n, then each new one as it comes. An entry that a person said names him as `who`.
 //! `{"entries": n, "last": m}` starts at most m rows before the end, and `{"open": [entries]}` with the row of each open call comes first.
 //! `{"before": n, "most": m}` is answered once, by `{"older": [entries]}`, the last m rows before n, or fewer
 //! when they are long.
@@ -24,17 +24,30 @@
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}` and `{"look": k, "models": true}` ask for what no log holds, and
 //! `{"seen": k, "files": [[path, text]]}`, or `paths` or `models` in its place, answers once.
 //!
+//! # Who a client is
+//!
+//! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which
+//! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
+//! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}]}` at each change. A
+//! right is read, speak or command, each with those before it, and each line is held against the right of that moment. With `"window": true`
+//! beside `entries` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command `/allow bob read`
+//! changes what somebody may do, and no agent is asked for it: `{"kept": k, "text": t}` is its answer.
+//!
 //! # What a client says
 //!
 //! `{"key": k, "to": agent, "say": text, "about": place, "for": reader}`, `{"key": k, "to": agent, "ask": text, "answer_type": "str"}` and
-//! `{"key": k, "to": agent, "stop": name}` are events. `{"key": k, "to": agent, "answer": name, "value": v}` answers a question to people.
+//! `{"key": k, "to": agent, "stop": name}` are events. An ask with `"first_programs": [programs]`, or with a type that calls something, takes the right
+//! of a command, since it runs code with no model between. `{"key": k, "to": agent, "answer": name, "value": v}` answers a question to people.
 //!
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
 //! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as entry n, which is row r of its agent, and
 //! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that nobody knows is
-//! passed over, but a line that holds no event at all is refused with the names of its fields.
+//! passed over, but a line that asks for nothing is refused with the names of its fields. One with no field, `{}`, says that its client is there.
 //!
 //! A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound.
+//!
+//! The event `["back", row, model, [names], given]` in an agent says that it is again what it was before that row, and that of its calls only those
+//! names still stand. The entries from that row up to this event are no part of its past any more, and stay in the log.
 //!
 //! # Commands
 //!
@@ -58,11 +71,13 @@
 //! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
-//! it back. Its answer names the file, the line, the old value and the new one.
+//! it back. Its answer names the file, the line, the old value and the new one. `place=session` sets it for this session alone, `place=project` in
+//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
+//! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
 use compio::net::UnixStream;
 use serde_json::{Value, value::RawValue};
-use std::{borrow::Cow, fs, io, path::PathBuf, process::Child, result};
+use std::{borrow::Cow, fs, io, os, path::PathBuf, process::Child, result};
 
 mod socket;
 mod fault;
@@ -99,22 +114,54 @@ pub struct Site {
 pub struct Daemon {
   child: Option<Child>,
   starts: u32,
+  /// Whether it starts none, since who asks wants only what runs already.
+  never: bool,
+}
+
+/// What a person may do. Each right holds those before it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum May {
+  /// He takes no part.
+  Nothing,
+  /// He reads along.
+  Read,
+  /// He speaks, asks and answers.
+  Speak,
+  /// He calls functions and runs programs, as the owner does.
+  Command,
 }
 
 /// What a session knows of who speaks through one connection.
 pub struct Caller {
-  /// His name, which begins with `@`.
+  /// His name, which begins with `@`: that of the owner until a login gives another.
   pub who: String,
   /// The last entry that he has, once he reads entries.
   pub from: Option<i64>,
   /// How many rows before the end he wants at most, until that is done.
   pub last: Option<i64>,
+  /// How far the connection came.
+  pub stage: Stage,
+}
+
+/// How far a connection came.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stage {
+  /// It has said nothing yet, so a login can still name it.
+  Fresh,
+  /// It speaks.
+  Speaks,
+  /// It is a window, whose person counts as here.
+  Window,
+  /// It is told no more than what waits for it, and then it ends.
+  Ends,
 }
 
 /// What a line of a client asks of a session. It borrows from the line, so what is refused or known already takes no memory.
 pub enum Asked<'a> {
   /// Nothing more than what the [`Caller`] holds now.
   Nothing,
+  /// To be taken for the guest of this name. Nobody has looked yet whether he may come.
+  Login(String),
   /// The last `most` rows before the row `before`.
   Older {
     /// The row.
@@ -188,6 +235,11 @@ impl Site {
     site::lock(self)
   }
 
+  /// A connection to its daemon. One is started when none holds the session.
+  pub fn join(&self, daemon: &mut Daemon) -> Result<os::unix::net::UnixStream> {
+    site::join(self, daemon)
+  }
+
   /// Starts a daemon and does not wait for it. It outlives this process, unless the session is that of one run: that one ends when its stdin
   /// does, so also when this process is killed.
   pub fn start(&self) -> Result<Child> {
@@ -196,6 +248,16 @@ impl Site {
 }
 
 impl Daemon {
+  /// The one for a word whose end nobody waits for. The daemon of a run ends with who started it, so such a word starts none there.
+  pub fn of(site: &Site) -> Self {
+    Self { never: site.once.is_some(), ..Self::default() }
+  }
+
+  /// The one for who wants only what runs already: it starts none.
+  pub fn running() -> Self {
+    Self { never: true, ..Self::default() }
+  }
+
   /// Lets the daemon of a run end: its stdin ends, so it stops its jobs and goes. One that does not go is killed.
   pub fn end(self) -> io::Result<()> {
     site::end(self)
@@ -215,22 +277,45 @@ pub fn key() -> String {
   site::key()
 }
 
-/// Serving clients.
-impl Caller {
-  /// Somebody who has not said his name yet.
-  pub fn new() -> Self {
-    Self { who: "@somebody".to_owned(), from: None, last: None }
+/// The rights of people.
+impl May {
+  /// Reads a right from its word, or says which there are.
+  pub fn of(word: &str) -> result::Result<Self, String> {
+    socket::may(word)
   }
 
-  /// Reads one line of this client, or says why it cannot be. What it tells of himself stands in the fields after it.
-  pub fn asked<'a>(&mut self, line: &'a str) -> result::Result<Asked<'a>, Refused<'a>> {
-    self.read(line)
+  /// Its word, such as `speak`.
+  pub const fn word(self) -> &'static str {
+    socket::word(self)
+  }
+
+  /// What an ask takes. Its first programs run as they stand, and so does a type that calls something, with no model between.
+  pub fn asking(answer_type: &str, crafted: bool) -> Self {
+    socket::asking(answer_type, crafted)
   }
 }
 
-impl Default for Caller {
-  fn default() -> Self {
-    Self::new()
+/// The name of a person as a session writes it, such as `@bob` for `bob`, or why it is none.
+pub fn person(word: &str) -> result::Result<String, String> {
+  socket::person(word)
+}
+
+/// So many seconds in words for a person, such as `3 h`.
+pub fn ago(seconds: f64) -> String {
+  socket::ago(seconds)
+}
+
+/// Serving clients.
+impl Caller {
+  /// Who comes through the socket. It opens to the account of the machine alone, so he is `owner` until a login says else.
+  pub fn new(owner: &str) -> Self {
+    Self { who: owner.to_owned(), from: None, last: None, stage: Stage::Fresh }
+  }
+
+  /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
+  /// give him more. What the client tells of itself stands in the fields after it.
+  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, Refused<'a>> {
+    self.read(line, may, owner)
   }
 }
 
@@ -240,16 +325,17 @@ pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(usize, Vec<u8>
   socket::lines(stream, rest).await
 }
 
-/// Writes to a client, and says whether he is still there. It gives the memory of the bytes back.
-pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
-  socket::send(stream, bytes).await
+/// Writes to a client, and says whether he is still there. After the `last` bytes he reads an end. It gives the memory of the bytes back.
+pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec<u8>) {
+  socket::send(stream, bytes, last).await
 }
 
 /// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
 /// and the rest of what the provider says of them. That is `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
-/// the model, and for how many seconds the cache `keeps` it.
+/// the model, for how many seconds the cache `keeps` it, what it costs at list price in `usd`, and whether a subscription covers it, as `plan`.
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
+/// A line with `again` takes back the text before it: the reply broke off, and the provider asks once more.
 pub fn replied(out: &str) -> result::Result<Value, String> {
   socket::replied(out)
 }

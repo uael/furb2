@@ -1,5 +1,7 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
+mod far;
 mod fault;
+mod sessions;
 mod talk;
 
 use crate::fault::{Fault, Result};
@@ -9,6 +11,7 @@ use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job::{self, Supervisor}};
 use furb_protocol::Site;
 use furb_session::Session;
+use furb_window::Far;
 use serde_json::Value;
 use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
@@ -17,6 +20,8 @@ pub(crate) struct Here {
   shipped: Shipped,
   home: PathBuf,
   site: Site,
+  /// The session on another machine that this one only shows. Its folder here holds what a window keeps, and no log.
+  far: Option<Far>,
 }
 
 /// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
@@ -28,8 +33,37 @@ fn own() -> Result<PathBuf> {
   folder.ok_or_else(|| Fault::Refused(format!("no folder above {} holds text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
+/// Makes the folder of a session. What people and models say to each other is for this person alone.
+fn private(session: &Path) -> Result<()> {
+  let all = session.parent().unwrap_or(session);
+  fs::create_dir_all(session).map_err(Fault::at(session))?;
+  fs::set_permissions(all, Permissions::from_mode(0o700)).map_err(Fault::at(all))
+}
+
 impl Here {
+  /// The place of a session, with its folder.
   fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
+    let here = Self::find(folder, once, model)?;
+    // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
+    let socket = here.site.socket();
+    SocketAddr::from_pathname(&socket).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
+    private(&here.site.session)?;
+    Ok(here)
+  }
+
+  /// What shows a session of another machine.
+  fn far(far: Far) -> Result<Self> {
+    let mut here = Self::find(Path::new("/"), None, None)?;
+    let mut name = digest(far.name().as_bytes());
+    name.truncate(12);
+    here.site.session = here.shipped.home.join("far").join(name);
+    private(&here.site.session)?;
+    (here.site.folder, here.far) = (here.site.session.clone(), Some(far));
+    Ok(here)
+  }
+
+  /// The place of a session, whether one stands there or not. It makes nothing.
+  fn find(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault::Refused("HOME names no folder".to_owned()))?);
     let place = env::var_os("FURB_HOME").map_or_else(|| home.join(".furb"), PathBuf::from);
     let root = match env::var_os("FURB_ROOT") {
@@ -42,22 +76,14 @@ impl Here {
     if let Some(once) = once {
       name = format!("{name}-{once}");
     }
-    let session = place.join("sessions").join(name);
-    // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
-    let site = Site { session, folder, once: once.map(str::to_owned), model: model.map(str::to_owned) };
-    let socket = site.socket();
-    SocketAddr::from_pathname(&socket).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
-    fs::create_dir_all(&site.session).map_err(Fault::at(&site.session))?;
-    // What people and models say to each other is for this person alone.
-    let all = place.join("sessions");
-    fs::set_permissions(&all, Permissions::from_mode(0o700)).map_err(Fault::at(&all))?;
+    let site = Site { session: place.join("sessions").join(name), folder, once: once.map(str::to_owned), model: model.map(str::to_owned) };
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site })
+    Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml"), model: model.map(str::to_owned) }, home, site, far: None })
   }
 
   fn places(&self) -> Places {
-    Places { folder: self.site.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
+    Places { folder: self.site.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone(), kept: self.shipped.home.clone() }
   }
 
   /// The settings of now, as one that looks at the files alone sees them.
@@ -77,6 +103,11 @@ impl Here {
   fn cache(&self) -> PathBuf {
     self.home.join(".cache/furb-v2")
   }
+
+  /// Open the window on it.
+  fn open(&self) -> Result<()> {
+    Ok(furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &self.places(), interpreter: &self.interpreter(), cache: &self.cache(), far: self.far.as_ref() })?)
+  }
 }
 
 fn serve(here: &Here) -> Result<()> {
@@ -93,16 +124,12 @@ fn serve(here: &Here) -> Result<()> {
       Err(why) if why.kind() == io::ErrorKind::NotFound => {}
       Err(why) => return Err(Fault::at(&socket)(why)),
     }
+    sessions::keep(here)?;
+    far::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, site.once.is_some()).await?;
     env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Supervisor(furb))).map_err(Fault::at(&site.session))
   })
-}
-
-/// Open the window on the session of this folder.
-fn window() -> Result<()> {
-  let here = here()?;
-  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter(), cache: &here.cache() })?)
 }
 
 /// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
@@ -111,6 +138,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (place, words) = match words {
     ["--project", rest @ ..] => ("project", rest),
     ["--here", rest @ ..] => ("here", rest),
+    ["--session", rest @ ..] => ("session", rest),
     _ => ("", words),
   };
   let (places, all) = (here.places(), here.config());
@@ -132,7 +160,23 @@ struct Command {
   takes: &'static str,
   about: &'static str,
   example: &'static str,
-  call: fn(&[&str]) -> Result<()>,
+  /// Whether `--in` can name its session.
+  placed: bool,
+  call: fn(&At, &[&str]) -> Result<()>,
+}
+
+/// The session that a command means: the one that `--in` names, else that of this folder.
+struct At<'a>(Option<&'a str>);
+
+impl At<'_> {
+  fn here(&self) -> Result<Here> {
+    self.0.map_or_else(|| Here::new(Path::new("."), None, None), sessions::named)
+  }
+
+  /// The one that hears what a person says. With no name it is that of this folder, and he is told when others run there.
+  fn meant(&self) -> Result<Here> {
+    self.0.map_or_else(sessions::meant, sessions::named)
+  }
 }
 
 const COMMANDS: &[Command] = &[
@@ -141,7 +185,8 @@ const COMMANDS: &[Command] = &[
     takes: "[--model <model>] <text>",
     about: "Give one task to a session of its own, print its answer and leave nothing running. What comes by a pipe follows the text.",
     example: "run --model opus/high \"Repair the test that fails\"",
-    call: |words| match words {
+    placed: false,
+    call: |_, words| match words {
       ["--model", model, words @ ..] => talk::run(Some(model), &task(words)?),
       _ => talk::run(None, &task(words)?),
     },
@@ -151,9 +196,10 @@ const COMMANDS: &[Command] = &[
     takes: "<text>",
     about: "Ask the session of this folder, and print its answer. What comes by a pipe follows the text.",
     example: "ask \"Which test is the slowest?\"",
-    call: |words| {
+    placed: true,
+    call: |at, words| {
       let text = task(words)?;
-      talk::ask(&here()?, &text)
+      talk::ask(&at.meant()?, &text)
     },
   },
   Command {
@@ -161,9 +207,10 @@ const COMMANDS: &[Command] = &[
     takes: "<text> | /<command>",
     about: "Say something in the session of this folder, or give it a command and print what came of it.",
     example: "say /model opus/high",
-    call: |words| {
+    placed: true,
+    call: |at, words| {
       let text = text(words)?;
-      talk::say(&here()?, &text)
+      talk::say(&at.meant()?, &text)
     },
   },
   Command {
@@ -171,24 +218,55 @@ const COMMANDS: &[Command] = &[
     takes: "",
     about: "Print each entry of the session of this folder as it comes, as one line of JSON.",
     example: "watch",
-    call: |words| if words.is_empty() { talk::watch(&here()?) } else { Err(Fault::Words) },
+    placed: true,
+    call: |at, words| if words.is_empty() { talk::watch(&at.meant()?) } else { Err(Fault::Words) },
+  },
+  Command {
+    name: "stop",
+    takes: "",
+    about: "Stop all that goes on in the session of this folder.",
+    example: "stop",
+    placed: true,
+    call: |at, words| if words.is_empty() { talk::stop(&at.meant()?) } else { Err(Fault::Words) },
+  },
+  Command {
+    name: "sessions",
+    takes: "",
+    about: "List the sessions of this machine. furb --in <session> [<command>] reaches one by its name, from any folder.",
+    example: "sessions",
+    placed: false,
+    call: |_, words| if words.is_empty() { print(&sessions::list()?) } else { Err(Fault::Words) },
   },
   Command {
     name: "config",
-    takes: "[--here | --project] [<key> [<value>]] | --schema",
+    takes: "[--here | --project | --session] [<key> [<value>]] | --schema",
     about: "Tell each setting with its value and its source, or one of them, or change one. --schema gives the JSON Schema of them all.",
     example: "config model opus/high",
-    call: |words| config(&here()?, words),
+    placed: true,
+    call: |at, words| config(&at.here()?, words),
   },
   Command {
     name: "serve",
     takes: "<folder> [<run> [<model>]]",
     about: "Run the daemon of the session of a folder. furb starts it by itself.",
     example: "serve .",
-    call: |words| match words {
+    placed: false,
+    call: |_, words| match words {
       [folder] => serve(&Here::new(Path::new(folder), None, None)?),
       [folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
       [folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),
+      _ => Err(Fault::Words),
+    },
+  },
+  Command {
+    name: "socket",
+    takes: "[<person>]",
+    about: "Carry a window of another machine to a session here. ssh starts it for furb <machine>:<folder>.",
+    example: "socket",
+    placed: false,
+    call: |_, words| match words {
+      [] => far::socket(None),
+      [name] => far::socket(Some(name)),
       _ => Err(Fault::Words),
     },
   },
@@ -197,7 +275,8 @@ const COMMANDS: &[Command] = &[
     takes: "<folder>",
     about: "Run the job of a folder to its end. The daemon starts it by itself.",
     example: "keep ~/.furb/sessions/0123456789ab/jobs/main.bash12",
-    call: |words| {
+    placed: false,
+    call: |_, words| {
       let [folder] = words else { return Err(Fault::Words) };
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
@@ -208,7 +287,8 @@ const COMMANDS: &[Command] = &[
     takes: "<folder> <target>",
     about: "Compile the interpreter of a folder for another machine, as a copy of furb brings it.",
     example: "compile interpreter aarch64-unknown-linux-gnu",
-    call: |words| {
+    placed: false,
+    call: |_, words| {
       let [folder, target] = words else { return Err(Fault::Words) };
       Ok(furb_agent::compile(Path::new(folder), target)?)
     },
@@ -219,10 +299,6 @@ impl Command {
   fn usage(&self) -> String {
     format!("{}\n{}\nExample: furb {}", format!("furb {} {}", self.name, self.takes).trim_end(), self.about, self.example)
   }
-}
-
-fn here() -> Result<Here> {
-  Here::new(Path::new("."), None, None)
 }
 
 /// The words of a person as one text. None at all is no text, and neither is an option, such as a mistyped one, which no model must read.
@@ -252,23 +328,33 @@ fn print(text: &str) -> Result<()> {
 fn call() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
-  let (name, words) = match words.as_slice() {
-    [] => return window(),
+  let (at, words) = match words.as_slice() {
+    ["--in", name, rest @ ..] => (At(Some(name)), rest),
+    all => (At(None), all),
+  };
+  let (name, words) = match words {
+    [] => return at.here()?.open(),
     ["--help" | "-h" | "help", ..] => {
       let list: Vec<String> = COMMANDS.iter().map(|one| format!("  furb {:<8} {}", one.name, one.about)).collect();
-      return print(&format!("  furb          Open the window on the session of this folder.\n{}\nfurb <command> --help tells what a command takes, with an example.", list.join("\n")));
+      return print(&format!("  furb          Open the window on the session of this folder.\n{}\n  furb <machine>:<folder>  Open the window on a session of another machine, by ssh.\nfurb <command> --help tells what a command takes, with an example.", list.join("\n")));
     }
     [name, words @ ..] => (*name, words),
   };
   let Some(command) = COMMANDS.iter().find(|one| one.name == name) else {
+    if let (At(None), [], Some(far)) = (&at, words, Far::of(name)) {
+      return Here::far(far)?.open();
+    }
     let near = near(name, COMMANDS.iter().map(|one| one.name));
     return Err(Fault::Refused(format!("no command has the name {name}{near}\nfurb --help lists each one")));
   };
   // Help counts in front of a text and never inside it, since a text may speak of it.
-  if let ["--here" | "--project", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
+  if let ["--here" | "--project" | "--session", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
     return print(&command.usage());
   }
-  (command.call)(words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })
+  if at.0.is_some() && !command.placed {
+    return Err(Fault::Refused(format!("furb {name} takes no --in, since it needs no session that runs")));
+  }
+  (command.call)(&at, words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })
 }
 
 fn main() -> ExitCode {
