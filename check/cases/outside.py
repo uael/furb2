@@ -8,7 +8,7 @@ def outside(s):
   git("init", "-q"); git("add", "mine"); git("commit", "-qm", "mine")
   seen = lambda: [git(*words) for words in (("log", "--all", "--oneline"), ("ls-files", "-s"), ("status", "--short"), ("config", "--local", "--list"))]
   was, hook = seen(), {**os.environ, "GIT_DIR": str(own / ".git"), "GIT_INDEX_FILE": str(own / ".git/index")}
-  for words in ("check/breaks.py", "look"), ("kits/store/try.py",), ("check/orders.py", "1"):
+  for words in ("check/breaks.py", "look"), ("kits/store/try.py",), ("check/orders.py", "1", "a"):
     python = ["uv", "run", "-q", "--no-project", "-p", "3.15", "python"] if "orders" in words[0] else [sys.executable]
     ran = subprocess.run([*python, "-B", *words], cwd=kills.ROOT, env=hook, capture_output=True, text=True, timeout=100)
     law(seen() == was, f"{words[0]} changed the repository that git named to it:", *seen())
