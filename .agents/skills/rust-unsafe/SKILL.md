@@ -36,6 +36,8 @@ unsafe {
 - The function around it has a safe signature that no caller can use wrongly, and is private. When a caller could break it, it is an `unsafe fn` with a section `# Safety`, and each caller proves the rules again. A safe function whose comment says "the caller must" is a hole.
 - A type carries the rule better than a comment: `Kept` of `furb_machine::files` stands for a file whose bytes never change. With private fields and one function that makes the value, the compiler holds the rule too.
 
+No soundness rests on a destructor. Safe code can forget a value, so `Drop` may give something back, and never be the reason why an access is allowed. And `pub(crate)` relaxes nothing: a function with a precondition is an `unsafe fn` for its neighbors too.
+
 ## Prove each precondition
 
 Open the section `# Safety` of the function in the version that the tree has (`api.py` of the skill `rust` finds it), and in the page of the manual for a system call. Write down each condition. Then the comment answers each one with a fact that a reader can check, and names who keeps it true tomorrow.

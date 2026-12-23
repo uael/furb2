@@ -1,6 +1,6 @@
 ---
 name: rust
-description: Use before you write, change or review any Rust here, also one function. It teaches the order of the work, the shape of a function, types, errors, contracts and their docs, and names the skill to load beside it for state, futures, files, memory or unsafe.
+description: Use before you write, change or review any Rust here, also one function. It teaches the order of the work, the shape of a function, types and errors, and names the skill to load beside it for contracts and their words, state, futures, files, memory or unsafe.
 ---
 
 # Rust
@@ -9,6 +9,7 @@ The bar: a stranger reads the code once, finds nothing to take away, and can nam
 
 | When you touch | Load also |
 |---|---|
+| A `pub` item, a signature, a `lib.rs`, a doc comment, a new crate or module | `rust-contracts` |
 | A field, flag, enum, map, id, or a refusal of the borrow checker | `rust-state` |
 | `async`, a wait, a select, a limit, something that can be stopped | `rust-futures` |
 | A process, file, folder, lock or socket | `rust-io` |
@@ -25,10 +26,11 @@ Nothing formats this code. Write as its neighbors do: two spaces, and a line tha
 1. **Say what must hold**, in one sentence with no word of code: "a stop that was asked is never lost, also when the daemon dies". A change with no such sentence has no test either.
 2. **Look for what stands.** Read the contract of each crate that you touch, `crates/*/src/lib.rs`, then `std`, then the crates that are here already. Half of what one wants to write exists.
 3. **Settle the state**: which cases can be, who owns them, what must outlive a kill. This decides more than all code after it.
-4. **Write the contract**: the signature and its doc comment, as the caller wants to read them. When the comment needs an "and", or a "must not", cut again.
-5. **Write the body.** It should be dull by now. When it is not, go back to 3.
-6. **Plant the fault** that step 1 forbids and see the test, the lint or the compiler refuse it for that reason.
-7. **Read the diff as a stranger**, by the list at the end.
+4. **Write the contract and the skeleton**: each signature with its doc comment, as the caller wants to read them, and each `async fn` with its waits, since its awaits are the shape. Every other body is `todo!()`. It compiles, and on one screen a reader sees who owns what and who waits for whom.
+5. **Change the skeleton until nothing is left to take away.** Two or three rounds cost minutes here and days later. In each one ask: which value is there twice, which field exists only to remember where something stands, which branch exists only since a type permits too much? When a comment needs an "and", or a "must not", cut again.
+6. **Write the bodies.** They should be dull by now. When one is not, go back to 3. The lint on `todo!` keeps an empty one out of a commit.
+7. **Plant the fault** that step 1 forbids and see the test, the lint or the compiler refuse it for that reason.
+8. **Read the diff as a stranger**, by the list at the end.
 
 To judge a claim about the language, a crate or a lint, compile it. A case answers in seconds and waits for no lock of cargo:
 ```sh
@@ -100,6 +102,7 @@ pub fn stop(folder: &Path) -> io::Result<()> {
 - Two arguments of one type that can be swapped take types of their own, or one struct with named fields.
 - An enum holds a closed set. A trait is for cases that others add. `dyn` is only for a value whose type has no name, or where a crate asks for it.
 - Take `&str`, `&Path` and `&[T]` for what you read, and the value for what you keep. A generic needs two types that call it.
+- What the numbers of a program must hold among each other is checked when it compiles: `const _: () = assert!(FRONT.is_multiple_of(1 << 16));`.
 - `From` never fails and never guesses: a conversion with a fallback is `TryFrom`.
 - A number from outside takes `checked_` or `saturating_` operations: an overflow panics in release too.
 - Compare a length that an interpreter or a peer gives with a bound before you take memory for it. Fuel does not count the work of a host function, so bound that work too.
@@ -121,57 +124,29 @@ let text = fs::read_to_string(path).unwrap_or_default();          // Worse: a di
 let text = fs::read_to_string(path).map_err(Fault::at(path))?;    // Good
 ```
 
-- What input, a file, a process or a peer can cause is an error value. A broken rule of this code is a bug: `assert!` it before the wrong state is stored or sent, and never put a default in its place.
+- What input, a file, a process or a peer can cause is an error value. A broken rule of this code is a bug: `assert!` it before the wrong state is stored or sent, and never put a default in its place. `debug_assert!` is gone in the program that ships, so it guards nothing.
 - A panic in `spawn_blocking` comes back as an error, and other work goes on. A panic on the loop ends the daemon, and the next one goes on from the log. A `Drop` never panics, since a second panic ends the whole process.
 - When the code goes on after an error, it tells the error and what happens instead.
 - The words name the thing, what happened to it, and what helps, with no word of the inside: not "invalid state 3".
 
-## Crates and their contracts
-
-A person reads this code, not only an agent. He opens a crate at its `lib.rs`, and knows from there what it does and how to use it.
-- A crate has one job, which its name says. Cut where a reader would need two subjects at once, never by size alone.
-- The crates depend on each other in one direction, so there is an order in which to read them. When two need each other, the type that they share belongs to the lower one.
-- `lib.rs` is the contract. Each public type, function and trait stands there itself, in reading order, as in a C header. No `pub use` brings one from another module of the crate, since the reader would have to follow it. A type of a lower crate that stands in its signatures, as `Fault`, it passes on. A public module is a contract too, in its own file.
-- A public function only calls the function of a private module that does the work. A body that reads one field or builds one value stays: it already reads as a header.
-- The private module is a child of the contract, so it reaches the private fields of a contract type. Never widen a field for it.
-- What only its maker must know stands in the private module. What no other crate uses is not public.
-- A module becomes a crate with its file as it stands, so that git follows it and an open branch still merges: the contract holds the type as `pub struct Config(config::Config)`, and each of its methods calls the one of the same name in there. A type with public fields cannot be wrapped so: give its private methods names of their own, and never turn them into free functions, which moves each line and loses the file for git. `check/contracts.py --uses <file>` tells what a module must offer.
-- `check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items, and `cargo xtask check docs` each link and example.
-
-### The words of a contract
-
-They answer what a caller asks, in his order: what is it for, what does it give, what must come first, what does a failure mean, what does it leave to me.
-
-```rust
-/// Takes a path and tries to lock the file. Returns Ok(Some(file)) if successful, None otherwise.   // Bad: the signature again
-pub fn held(path: &Path) -> io::Result<Option<File>>
-
-/// Takes the lock of the file at `path`, which is made when it is missing. It gives nothing while another process holds it.
-///
-/// The lock ends with the last copy of the file that this gives, so also with each process that got one.   // Good: the fact that bites
-pub fn held(path: &Path) -> io::Result<Option<File>>
-```
-
-- One word for one thing, in all crates. Search the contracts for the word that stands already.
-- A link to each item that it names, and a real example only where the signature leaves a doubt.
-- No history, no plan, no word on how it is done, and nothing that the next commit makes false.
-- Whether a person understands it, only a fresh reader shows: give one the `lib.rs` alone, and ask what a user would ask.
-
 ## Shape
 
 - The function that decides holds the branches. Its helpers compute and do not ask which mode the caller is in.
+- Code beside yours can be of an older form, and "as the neighbors do" holds for spaces and words, never for a shape that a skill here calls wrong. Then write the good shape for your part, and say what stays old.
 - Leave early what is not the subject: `let Some(one) = ... else { return ... };`, so the subject stands at the left.
 - Inline a function with one caller, unless its name spares the reader its body or a contract calls it. No trait with one type, no builder for three fields, no parameter that each caller gives alike.
 - A module reads from the top: public types, public functions, then each helper below its first caller. Each item is as private as it can be and has one path.
 - A comment in a body says why, where the code looks free to be otherwise. It restates no code.
 - When the code makes your change awkward, first change its shape in a commit that alters no behavior, then make the change.
+- A program takes its words by `clap` with `derive`: the doc comments of the struct are its help, an enum its commands, and nothing else looks at `env::args`.
 - Before you add a crate read its code, and look at what it brings: `cargo tree -e normal -i <crate>`, the seconds of a clean build and its size in the program.
 - Look in `std` before you add a crate or a helper. Stable by now: `File::try_lock`, `io::pipe`, `mem::DropGuard`, `cfg_select!`, `fmt::from_fn` (it builds a text with `write!` and `?`), `assert_matches!`, `get_disjoint_mut` of slices and `HashMap`, `extract_if` of `Vec` and maps, `str::floor_char_boundary`, `Path::with_added_extension`, async closures, `let` chains, `if let` guards, and `Allocator`.
 
 ## Read the diff as a stranger
 
 Stop at each of these, and say in one sentence why it stands, or take it out:
-- `bool` and `Option` in a struct or a signature, `_ =>`, `pub`, `clone()`, `Rc`, `'static`, a type parameter, a new crate;
+- `bool` and `Option` in a struct or a signature, `_ =>`, `pub`, `clone()`, `Rc`, `dyn`, `'static`, a text or a number that stands for a case, a type parameter, a new crate;
+- a field that only says where one piece of work stands: is it the line of its `async fn`?
 - `unwrap_or`, `unwrap_or_default`, `.ok()`, `let Ok(..) = .. else { return Ok(()) }`: which failure does it hide, and who hears of it?
 - `as`, an index, a length from outside, a loop or a wait with no bound;
 - two lines that must stand in this order: does the type or a comment say so?

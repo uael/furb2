@@ -5,8 +5,8 @@ description: Use before you write or review Rust that waits, such as an async fn
 
 # Futures of one thread
 
-One thread owns a room. `host::live` is the only future of `Runtime::block_on`, which asks for neither `Send` nor `'static`.
-What this gives: a future borrows what it needs, state needs no `Arc`, no lock and no channel, and between two awaits nobody else runs, so a plain `fn` is a transaction.
+One thread runs a session, on one runtime of its own. `host::live` is the only future of `Runtime::block_on`, which asks for neither `Send` nor `'static`. No crate that brings another runtime comes in.
+What this gives: a future borrows what it needs, state needs no `Arc` and no lock, and between two awaits nobody else runs, so a plain `fn` is a transaction.
 What it asks: whoever computes for long holds everybody up, and each `await` is a place where the future can end for ever.
 So the craft is one sentence: **decide in plain functions, wait in futures, and know at each wait what a drop loses.**
 
@@ -59,7 +59,7 @@ loop {
   select_biased! {
     line = read_line(&mut stream).fuse() => {        // the drop of a loser throws away the bytes that it had read
       let got = ask(&machine, line).await;           // each other piece stands still, and so does the stop
-      reply(&mut stream, got).await?;                // a client that does not read holds the daemon
+      reply(&mut stream, got).await?;                // a client that does not read holds everybody whom this loop serves
     }
     () = sleep(LIMIT).fuse() => return Err(late()),  // begins again at each turn, so a peer that sends one byte now and then never meets it
     () = stop.wait().fuse() => return Ok(()),        // comes last, so a busy client keeps it out
@@ -68,6 +68,7 @@ loop {
 ```
 
 The repair is always the same: reading, asking and replying become three pieces of the pool that give their stream and buffer back, the state says which one follows, and the limit is pinned outside.
+A select also panics once each of its arms has ended, so one arm never ends.
 
 ## 3. The awaits are the states
 
@@ -107,14 +108,16 @@ async fn bounded<T>(
 | Dropped while it waits | What happens | So |
 |---|---|---|
 | `work.next()` | Nothing is lost | It may stand in an arm |
-| `accept`, `read`, `write` of `compio` | The kernel does it all the same as soon as the socket is ready, and the connection or the bytes go with the future | A piece of its own in the pool, or pinned outside and polled by `&mut` |
+| `accept`, `read`, `write` of `compio` | Before anything came, nothing is lost. Once the driver did it and before the next poll, the connection or the bytes go with the future. A test that drops first and sends later passes on faulty code | A piece of its own in the pool, or pinned outside and polled by `&mut` |
 | `write_all`, `read_exact`, a reader with a buffer of its own | It loses its place, so what follows on this stream is garbage | The same, or close the stream |
-| `spawn_blocking` | Before its first poll it never runs. After it, it runs on, and nobody hears its end | Let it end as a piece of work. At the end of the process it is cut, so what it writes must bear that |
+| `spawn_blocking` | Dropped at once it never runs. As soon as a thread has it, it runs on, also when nobody ever polled it, and nobody hears its end | Let it end as a piece of work. At the end of the process it is cut, so what it writes must bear that |
 | `sleep` | Its start: it counts from its first poll | Pin a limit outside of the loop |
 | `Child::wait` that has begun | It still reaps the child | The child lives on: signal its group |
 | `unix::signal` | The signal does again what it does by default, and TERM ends the process | Poll it once before anything else, and keep it until the end |
 
 - A drop can come after the wake and before the next poll. The thing is done then, and the future that knew it is gone. So a value with a duty, as a commit, a lock or an answer that somebody waits for, never lives only in a future that another may drop.
+- What was read before a wait can be false after it: another future had its turn. So look it up again by its key, and treat "it is gone" as a case.
+- To stop an operation of `compio`, pin it outside and stop polling it. Its `CancelToken` does nothing once the crate is built with optimization, as it is here.
 - `Drop` cannot wait. What needs a wait to end well is ended by its owner before, or found and ended by the next process.
 - A change of state has no await inside. Do what can fail or wait first, then change all fields in one plain block.
 - For each thing that a client asks, decide whether his going ends the work or only the wait. What the log holds goes on, and its answer stands there for whoever comes back. A look for him alone ends, and its late answer finds no client and is passed over.
@@ -132,23 +135,31 @@ async fn bounded<T>(
 - `spawn_blocking` takes what blocks (a disk, a lock, a child) and what computes for long. A commit of one event is small and stays on the loop. A write that grows with the state can hold the loop for seconds: it goes over with a clone or with the thing itself.
 - Move the whole piece of work: the closure owns its input, or an `Arc` of what never changes, and gives a value. No lock is shared with the loop.
 - The pool has 256 threads. Each job that the daemon awaits holds one, and on macOS each `Child::wait`. When all are busy, the next `spawn_blocking` turns the loop itself round until one is free. So bound what can wait there for long.
+- `thread::scope` lets a thread borrow, and stops the loop until that thread ends. It is no way out of the move.
 - Its panic comes back as an error. A panic in a piece of the pool ends the loop, and with it the daemon.
 
 ## 7. Size
 
-- A future holds each local that lives across an await, and its caller holds that future. Read a large buffer into the owner, or let it end before the wait.
+- A future holds each local that lives across an await, and its caller holds that future. End a large value in a block or a plain `fn` before the wait: `drop(x)` does not make the future smaller once `x` was borrowed, 4,100 bytes against 3 in a trial. A value in the head of a `match` or an `if let` lives through its body too.
 - A helper that takes a future by value and pins it holds it a second time, and the clippy lint `large_futures` fires far away, in the caller. Take `Pin<&mut impl Future>`, and let the caller pin.
 - `Pool` sets the place of an ended piece again, so work that comes again and again takes no new memory. It polls each piece at each wake: good for tens, wrong for thousands. `FuturesUnordered` wakes only who is ready and allocates each piece.
-- Return `impl Future`. A box hides the type and allocates.
+- Write `async fn`, in a trait too. Return `impl Future` only where work must happen before the first poll, or where the future must not borrow an argument. A box hides the type and allocates.
 
 ## 8. When two futures that both live on must hand something over
 
-First ask whether one loop can own both ends, as above. Then nothing is needed. When it cannot, take queues for one thread, as the crate `unsync` has them, never those of `std::sync` or of another runtime. Know these before you do:
-- One answer: `oneshot`. The receiver gets `None` when the sender is dropped, so a lost asker is a case and no wait for ever.
-- Many things in order: `spsc` with a bound. A receiver that is dropped leaves what is queued in place until the sender is dropped too, so a queued request that holds the `oneshot` of its answer lets its asker wait for ever.
-- To all: `broadcast`. Its `try_send` can reach some and not the others, and so can a `send` that is dropped, so a repeat gives doubles. Send what may come twice.
-- A limit on how many at once: a permit of `Semaphore`. A dropped permit goes to whoever is polled first, `release_fair` to who waited longest.
-- Something that is made once: `OnceCell`. After an error or a drop the next one makes it again, so it never proves "exactly once".
+First ask whether one loop can own both ends, as above. Then nothing is needed. When it cannot, take the narrowest that fits. The crate is `unsync`: queues for one thread, with no atomic and no lock. Never take those of `std::sync` or of another runtime.
+
+| What passes | Take | Know |
+|---|---|---|
+| One answer | `oneshot` | The receiver gets `None` when the sender is dropped, so a lost asker is a case and no wait for ever |
+| Things in order, from one to one | `spsc` with a bound | A receiver that is dropped leaves what is queued in place until the sender is dropped too. A queued question that holds the `oneshot` of its answer then lets its asker wait for ever |
+| News to all | `broadcast` | `try_send` can reach some and not the others, and so can a `send` that is dropped, so a repeat gives doubles. Send what may come twice |
+| Only "look again" | `spsc` with a bound of one, where `try_send` on a full one is a success | What there is to see stands with its owner |
+| At most so many at once | a permit of `Semaphore` | A dropped permit goes to whoever is polled first, `release_fair` to who waited longest |
+| Something that is made once | `OnceCell` | After an error or a drop the next one makes it again, so it never proves "exactly once" |
+
+When none fits, build the missing one on `Semaphore`, which has the waiting solved, or on `WaitList`, which is below all of them, in one module with a test of its drops. `WaitList` asks two things of you: end the borrow of the list before you wait, since a second one panics, and give what you wake a value whose `Drop` wakes the next, since a future can be dropped after the wake and before its poll.
+A token that opens cells, as `rust-state` names some, does not help between futures: `poll` gives no place to hand it over, so a future would keep it across its waits and lock everybody else out. Between futures, send. Within one plain function, lend.
 
 ## 9. Test it with no runtime
 
@@ -173,6 +184,7 @@ fn a_drop_at_any_wait_leaves_the_list_whole() {
 ```
 
 - The decisions need no future at all: call `due` and `came` in each order of the ends, with a double, a late one and a stop between them.
+- Beside the drop, play what the other side can do to it: a stop, a step that is undone, a text that is taken back, an end that comes with something unread. Do it once through the real log and the real loop, since a stand-in agrees with whoever wrote it.
 - For an event give `ready(..)` or `pending()`, and for a limit none or 0, in place of a sleep. A test that sleeps proves the speed of the machine.
 - To hold a disk still, put a fifo with no writer in the place of a file: whoever opens it waits. Open its other end before the test ends.
 

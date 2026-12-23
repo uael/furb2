@@ -70,6 +70,7 @@ struct Line<'a> {
 - What only goes on to another reader is a `&RawValue`: no parse, no print, and the same bytes come out.
 - Write with `serde_json::to_writer(&mut kept, &words)`. `to_string` asks for a new text each time.
 - When two finished pieces of JSON make a third, join the bytes. `entries` of `furb-log` lets SQLite put the envelope around each row and copies `row.get_ref(1)?.as_bytes()` straight behind the last one in the buffer of the client. A `Vec<Entry>` of owned texts, parsed and printed again, does the same for some allocations a row. Join only what is JSON by its source, never a text of a person.
+- Find a row by its key or an index, and never read the JSON of many rows to find one. A question that comes at each event takes as many steps on a long log as on a short one: `StatementStatus::VmStep` counts them, as the test in `crates/furb-log/src/entries.rs` shows. One that grew with the log took 68 % of the main thread.
 
 ## Keep the buffer
 
@@ -118,12 +119,27 @@ fn visit_str<E: Error>(self, text: &str) -> Got<'a, E> { Ok(Tree::Text(self.0.al
 - A small file that only furb reads, with a shape that never grows, is a struct with `puns`: `puns::as_bytes(&end)` writes it and `puns::from_bytes::<End>(&bytes)` reads it, with an error for a wrong length or an unknown number of an enum. Take types with a named order of bytes, as `i32le`, and `#[repr(u8)]` with a number for each case, since another build reads that file. See `End` and `How` of `furb_machine::job`.
 - What a person reads, or what gets a new field one day, is JSON or a row of SQLite. A struct over bytes has no place for a field that an older program does not know.
 
-## An allocator of your own
+## Memory for each need
 
-It is the last way, and `design` holds why furb has none. What stable Rust can do decides it:
-- `Vec` and `Box` take one: `Vec::new_in(&a)`, `reserve_exact`, `extend`, `into_iter`. `Rc`, `Arc`, `VecDeque`, `BTreeMap` and `HashMap` do not on stable. `String` has no such form at all: hold `Vec<u8, A>` or a `&str` of the arena.
-- It needs an `unsafe impl Allocator`. The lists of `bumpalo` give the same memory without that.
-- The crates below take none: SQLite, `serde_json` and wasmtime use the global one, whatever you write. So first see how many of the calls are yours at all.
+The aim is that our own code asks the global allocator for nothing while it runs: each value has the memory of the thing with which it ends. So ask of each value with which one it ends, and take the memory of that one:
+
+| It ends with | Its memory |
+|---|---|
+| a step, a frame, a line | the `Bump` of that step, which is reset |
+| nothing earlier than the process | a value that is made once at the start, and lent |
+| none of these: many of one size come and go in any order | places that are set again |
+
+What stable Rust 1.100 lets you put there:
+
+| With an allocator of its own | Without, on stable |
+|---|---|
+| `Vec`: `new_in`, `with_capacity_in`, `push`, `extend_from_slice`, `reserve_exact`, `retain`, `truncate`, `into_iter`, `into_boxed_slice`, and `write!` into it | `Vec::{drain, splice, extract_if}` |
+| `Box<T>` and `Box<dyn Fn()>`: `new_in` | `Box::pin_in`, so no future in it |
+| `Allocator::grow` and the rest of the trait, to write one | `Rc`, `Arc`, `VecDeque`, `BTreeMap`, `HashMap`. `String` has no such form: hold a `Vec<u8, A>`, or a `&str` of the arena |
+
+- The lists and texts of `bumpalo` need no `unsafe impl Allocator`, so they come first. Its own feature for the trait does not compile on stable. A wrapper of `&Bump` of a few lines does, for a type that only takes an `A: Allocator`.
+- A sorted `Vec` in the arena is the map of one step: `binary_search_by_key` finds, and it is one piece of memory.
+- SQLite, `serde_json` and wasmtime use the global one, whatever you write. So first see how many of the calls are yours at all, by the count below.
 - Another global allocator makes each call cheaper, where the call itself should go. furb takes none.
 
 ## What asks for memory where you do not see it

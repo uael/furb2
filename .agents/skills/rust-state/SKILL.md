@@ -14,8 +14,10 @@ Most faults of a session are faults of state: two values that must agree and do 
 | It must outlive a kill | A row of the log or a file, written before anything acts on it. The field in memory is a copy that a start makes again |
 | It follows from something else | A function. A stored copy drifts from its source |
 | It matters only while one piece of work runs | A local of the `async fn` that does the work: its awaits are its states. See `rust-futures` |
-| All read it and nobody changes it | A borrow, or an `Rc` of a value that is replaced whole, as `Rc<Home>`: a change of a setting makes a new `Home` and gives it to each session |
+| All read it and nobody changes it | A borrow of a value that lives longer than all of them. When it is replaced while they live, as the settings, its owner sends the new one |
 | One part changes it | A private field of that part, which lends `&mut` or offers one function for each change |
+
+Before you add a field, look at the ones beside it. A struct with many fields that each method may change is one large variable: every method must know all of them, and nobody can say what holds between two calls. Then cut it by life: what is born together and ends together is one object with an owner of its own.
 
 `Session::rests` is a function and no field. That an agent steps is said once, by where its sandbox is:
 
@@ -48,7 +50,7 @@ fn ended(&self) -> bool { self.stand > Stand::Lives }
   ```
 - An enum also names what a value means. `Basis::Made(digest)` and `Basis::Seen(Some(digest))` hold the same text and give another right.
 - An empty text, a 0 or a -1 that means "none" is an `Option` that nobody checks.
-- Parse once where it enters, into the type that needs no second look: `Call::of` turns the JSON of an agent into a `Call`, and nothing behind it reads JSON.
+- Parse once where it enters, into the type that needs no second look: `Call::of` turns the JSON of an agent into a `Call`, and nothing behind it reads JSON. A text that is built to be taken apart later, as `"done " + call` for a key or `"wrote "` before a number, is an enum that nobody declared.
 
 ## 3. Who may change it, and when?
 
@@ -64,7 +66,7 @@ if let Some(sandbox) = life.sandbox.take() {
 }
 ```
 
-- The change is one plain `fn` with no `await`, so no drop of a future leaves half of it. It takes what happened and the time as values, and gives what must follow as values: `Session::took(done)` changes the session and puts each thing to do into `wants`. So a test plays any order of events with no process and no clock.
+- The change is one plain `fn` with no `await`, so no drop of a future leaves half of it. It takes what happened and the time as values, and gives what must follow as its return value, as `Log::record` gives the calls to begin. So a test plays any order of events with no process and no clock.
 - What can fail comes first, then the commit, then the fields, then the effects. `Session::stepped` checks the answer, records the event with its calls in one transaction, changes the session, and only then starts what the calls ask:
 
 ```rust
@@ -89,6 +91,8 @@ pub struct Open { pub name: String, pub said: String }   // no Clone, no Default
 fn start(&mut self, open: Open) { let Open { name, said, .. } = open; }
 ```
 
+A token proves "not before" and "not twice". It never proves "surely": a `?`, a drop or a path that forgets it loses it, and `#[must_use]` is silent once it has a name. So what must surely happen stands as a row that the next start finds.
+
 Keep a proof that must stay as a `compile_fail` doc test, beside a twin that compiles and differs in that one place.
 
 ## 4. The borrow checker refuses
@@ -98,11 +102,22 @@ It tells you that two parts hold one value. Take the first way that fits. No ste
 1. **Take less.** A method on `&mut self` borrows all fields. Give it the ones that it needs: `self.works.note(self.log.works()?, &mut self.news)` reads one field, changes a second and a third at once, since `note` takes the counter as a parameter. A closure borrows only the fields that it names.
 2. **End the borrow.** Bind the number or the name that you need before the change: `let row = self.log.place(key, |row, _| row)?;`.
 3. **Take it out.** `for (event, cuts) in mem::take(&mut self.queue)` owns the list while its body calls `&mut self`, and puts back what stays. Look at each way out of the loop: a `?` in it drops the rest.
-4. **Give back what must follow.** A session cannot reach another one, so it puts `Want::Say` into a list, and the host, which owns both, does it. This ends most rings between two parts, and it is what makes the part testable.
+4. **Say it to its owner.** One agent cannot reach another one, so it sends to the one that knows both. Between two futures this is a queue, between two plain functions the return value. This ends most rings between two parts, and it is what makes each testable.
 5. **Name it.** Store a key and let the owner look it up: a call holds `client: u64`, never a reference to a client.
 6. **Two of one list** come from `split_at_mut` or `get_disjoint_mut`.
 
-An `Rc` says that nobody knows who ends the value. Here it stands only around what never changes, as `Rc<Interpreter>`, or is the handle of the system, as `Rc<UnixStream>`. `Arc` is for what goes to a thread that blocks.
+7. **When a graph must be shared and changed**, and none of the above fits, separate the right to look inside from the references: cells that open only with a token, of which there is one. Who has `&mut` of the token may change any cell, who has `&` may read, and the compiler checks it. The table says which one.
+
+   | What you have | Take | What proves the token |
+   |---|---|---|
+   | One graph in one scope | `ghost-cell`, or `LCell` of `qcell` | A lifetime of its own. A wrong token does not compile |
+   | One owner for each type, for the life of the thread | `TLCell` of `qcell` | The type. A second owner is refused when it is made |
+   | Owners that come and go | `QCell` of `qcell` | An id that is compared at each access |
+   | An index or a handle that belongs to one arena | `generativity` | A lifetime. It proves where the handle comes from, not that the place still lives |
+
+   It costs each reader a type with a lifetime or an owner that goes through every call, so it stands after the six ways above. It does not reach across an `await`. Prove a new one with a `compile_fail` test for a wrong token and one for two writers.
+
+An `Rc` says that nobody knows who ends the value, and a map of `Rc` says that two parts believe they own its entries. Look for the owner first: a future of the pool borrows from the root what never changes, as `&Interpreter`, and one object that reads and writes a stream borrows the stream from itself. What is left is a value that never changes and outlives the one that made it. Say so in one line where it is declared. `Arc` is for what goes to a thread that blocks.
 
 ## 5. Names that outlive the thing
 
@@ -112,7 +127,7 @@ A key can come back after the thing has gone: the end of a send for a client tha
 - A key from outside comes twice after a lost answer. `Log::place` finds the event of a key that the log holds, so the second one gets the receipt of the first and changes nothing. The same key with other words is refused.
 - What remembers each key that ever ended grows with the past. Ask the log, which holds them anyway, or say until when a key can come back and forget it then.
 
-For a graph, one `Vec` owns the nodes and a typed index names one. Take a brand by lifetime, as `generativity` gives, only when an index of one graph could reach another one and both live in one function: each reader pays for it.
+For a graph, one `Vec` owns the nodes and a typed index names one. A brand by lifetime comes only when an index of one graph could reach another one and both live in one function.
 
 ## 6. Walk each state against each event
 
@@ -157,4 +172,5 @@ for room in 0..whole.len() {
 - Name the classes that the shape leaves no place for, and those that stay possible with what holds each.
 - Take each list, map and set: who takes out of it, and when? What only grows needs a bound.
 - For each field: who changes it, and what goes wrong when it is stale? A field with two writers has none.
+- For each value that is compared to see a change: does something in it change by itself, such as a path, a time or a number of a build? Take that out, or each look finds a change that is none.
 - Take each `bool`, `Option` and pair of maps with the same keys once more: is it a case of an enum, or one map of a struct?

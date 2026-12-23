@@ -29,6 +29,17 @@ What makes each row short:
 - **Who acts writes who he is, himself.** The command writes its own id between its birth and its program. When its parent writes it after the start, a kill between the two leaves a command that nobody can find.
 - **"I do not know" is an answer.** `How::Lost` says so. A guess of 0 would tell the model that its command worked.
 
+**Effects that must all happen are each tried.** A `?` in a loop over stops, closes or removals leaves the rest undone, and one bad folder keeps every other command alive:
+
+```rust
+for folder in &folders { stop(folder)?; }                                  // Bad: the third is never asked when the second fails
+
+let mut first = Ok(());                                                     // Good: each is asked, and the first fault is told at the end
+for folder in &folders { first = first.and(stop(folder)); }
+```
+
+The same holds for `try_join!`, which drops the others at the first error.
+
 ## 2. Processes
 
 ```rust
