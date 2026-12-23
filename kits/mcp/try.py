@@ -5,7 +5,7 @@
 # when = "after"
 # reads = ["kits/mcp"]
 # ///
-import http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time
+import base64, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -57,9 +57,42 @@ class Web(http.server.BaseHTTPRequestHandler):
   def log_message(self, *_):
     pass
 
+  def at(self, path):
+    return 'http://%s%s' % (self.headers['Host'], path)
+
+  def do_GET(self):
+    """The addresses of a sign-in, and the page where a person says yes, which this one does at once."""
+    path, _, query = self.path.partition('?')
+    if path == '/about':
+      return self.give(200, json.dumps({'resource': self.at('/signed'), 'authorization_servers': [self.at('/who')], 'scopes_supported': ['read']}).encode())
+    if path == '/.well-known/oauth-authorization-server/who':
+      return self.give(200, json.dumps({'authorization_endpoint': self.at('/yes'), 'token_endpoint': self.at('/token'), 'registration_endpoint': self.at('/register')}).encode())
+    words = dict(urllib.parse.parse_qsl(query))
+    if path != '/yes' or [words[key] for key in ('client_id', 'scope', 'resource')] != ['c1', 'read', self.at('/signed')]:
+      return self.give(404, b'nothing here')
+    self.send_response(302)
+    self.send_header('Location', words['redirect_uri'] + '?' + urllib.parse.urlencode({'code': words['code_challenge'], 'state': words['state']}))
+    self.end_headers()
+
+  def sign(self, body):
+    """A token of a sign-in. The first is good for a look at the tools alone, so a call needs the next one."""
+    if self.path == '/register':
+      return self.give(201, json.dumps({'client_id': 'c1' if json.loads(body)['redirect_uris'][0].startswith('http://localhost:') else 'none'}).encode())
+    words = dict(urllib.parse.parse_qsl(body.decode()))
+    proved = base64.urlsafe_b64encode(hashlib.sha256(words.get('code_verifier', '').encode()).digest()).rstrip(b'=').decode()
+    if words['client_id'] != 'c1' or words.get('refresh_token') != 'secret-1r' and words.get('code') != proved:
+      return self.give(400, b'{"error": "invalid_grant"}')
+    self.give(200, json.dumps({'access_token': 'secret-1b' if 'refresh_token' in words else 'secret-1a', 'refresh_token': 'secret-1r', 'expires_in': 3600}).encode())
+
   def do_POST(self):
-    said = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
-    if self.headers.get('Authorization') != 'Bearer secret-1':
+    body = self.rfile.read(int(self.headers['Content-Length']))
+    if self.path in ('/register', '/token'):
+      return self.sign(body)
+    said, has = json.loads(body), self.headers.get('Authorization')
+    if self.path == '/signed':
+      if has != 'Bearer secret-1b' and (has != 'Bearer secret-1a' or said['method'] == 'tools/call'):
+        return self.give(401, b'who are you', about=self.at('/about'))
+    elif has != 'Bearer secret-1':
       return self.give(401, b'who are you')
     if said['method'] != 'initialize' and (self.headers.get('Mcp-Session-Id') != 's1' or not self.headers.get('MCP-Protocol-Version')):
       return self.give(400, b'no session')
@@ -68,8 +101,10 @@ class Web(http.server.BaseHTTPRequestHandler):
     got = json.dumps(dict(answer(said, 'web'), id=said['id']))
     self.give(200, ('event: message\ndata: {"method": "notifications/progress"}\n\nid: 1\ndata: %s\n\n' % got).encode(), 'text/event-stream')
 
-  def give(self, status, body, kind='text/plain'):
+  def give(self, status, body, kind='text/plain', about=None):
     self.send_response(status)
+    if about:
+      self.send_header('WWW-Authenticate', 'Bearer resource_metadata="%s"' % about)
     self.send_header('Content-Type', kind)
     self.send_header('Content-Length', str(len(body)))
     self.send_header('Mcp-Session-Id', 's1')
@@ -90,6 +125,9 @@ CASES = {
   'a token': ([(['call', 'pipe', 'count'], {}, 0, '"token": "secret-1"')], ("env[one.get('variable') or 'TOKEN'] =", "env['OTHER'] =")),
   'an address': ([(['call', 'at', 'count'], {}, 0, '"token": "web"'), (['ask', 'at', 'resources/list'], {}, 0, '"x:y"')], ("self.heads['Mcp-Session-Id'] = ", "self.last = ")),
   'no sign-in': ([(['tools', 'closed'], {}, 1, '401: who are you It wants a sign-in')], ("SIGN_IN * (why.code in (401, 403))", "''")),
+  'signs in': ([(['tools', 'signed'], {}, 1, r'401: who are you It wants a sign-in: mcp\('), (['sign-in', 'signed'], {}, 0, r'^Sign in in the browser[^\n]*\nhttp\S+\n' + re.escape(LINES) + '$'), (['tools', 'signed'], {}, 0, r'\ncount\(')], ("code_verifier=proof", "code_verifier=state")),
+  'a new token': ([(['sign-in', 'signed'], {}, 0, r'\ncount\('), (['call', 'signed', 'count'], {}, 0, '"token": "web"')], ("if why.code == 401 and token and not refused:", "if False:")),
+  'plugins': ([(['servers'], {}, 0, r'\ninside: \S+/plug/run \(the plugin a@b\)\nsaid: \S+ .*\(the plugin a@b\)\n$')], ("if on[plugin] and places:", "if places:")),
   'an error': ([(['call', 'pipe', 'count'], {'kind': 'b'}, 1, 'pipe: b cannot be counted')], ("if got.get('isError'):", "if False:")),
   'no method': ([(['ask', 'pipe', 'none'], {}, 1, 'pipe: no method none')], ("  if 'error' in got:\n    raise", "  if False:\n    raise")),
   'it dies': ([(['call', 'pipe', 'count'], {'kind': 'dies'}, 1, 'exit 1. It wrote:\nit fell over'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("raise Fault(self.ended)", "raise Fault('it ended')")),
@@ -115,7 +153,17 @@ def wrong(program, case, at, place):
     with open(alone, 'w') as file:
       mine = {'pipe': {'command': sys.executable, 'args': [os.path.abspath(__file__), 'serve', place, 'alone'], 'env': {'TRY_TOKEN': '${NONE:-x}'}}, 'gone': {'command': 'none-such', 'args': []}}
       json.dump({'mcpServers': {'late': {'command': 'sleep', 'args': ['8']}} if case == 'given late' else mine}, file)
-  env = dict(os.environ, HELD='secret-1', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
+  if case in ('signs in', 'a new token'):
+    servers = [{'name': 'signed', 'url': at + 'signed'}]
+  if case == 'plugins':
+    held = {name: [{'installPath': os.path.join(place, 'gone')}, {'installPath': os.path.join(place, 'plug' if name == 'a@b' else 'off')}] for name in ('a@b', 'off@b', 'here@b')}
+    texts = {'.claude/plugins/installed_plugins.json': {'plugins': held}, '.claude/settings.json': {'enabledPlugins': {'a@b': True, 'off@b': False, 'here@b': True}}, 'w/.claude/settings.json': {'enabledPlugins': {'here@b': False}},
+      'plug/.mcp.json': {'mcpServers': {'inside': {'command': '${CLAUDE_PLUGIN_ROOT}/run'}, 'pipe': {'command': 'hidden'}}}, 'plug/.claude-plugin/plugin.json': {'mcpServers': {'said': {'url': at}}}, 'off/.mcp.json': {'wrong': {'command': 'wrong'}}}
+    for path, text in texts.items():
+      os.makedirs(os.path.dirname(os.path.join(place, path)), exist_ok=True)
+      with open(os.path.join(place, path), 'w') as file:
+        json.dump(text, file)
+  env = dict(os.environ, HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ and case == 'idle':
       time.sleep(1.5)
@@ -127,6 +175,8 @@ def wrong(program, case, at, place):
     found = re.search(want, out if code == 0 else err)
     if got.returncode != code or not found or 'Traceback' in err or case != 'a token' and 'pipe' not in words and 'secret-1' in out + err:
       return '%s: exit %s, %r, %r' % (words, got.returncode, out[-600:], err[-600:])
+    if words[0] == 'sign-in' and [os.stat(path).st_mode & 0o777 for path in glob.glob(place + '/.config/furb/auth/*.json')] != [0o600]:
+      return 'others can read the sign-in'
     if case == 'image' and open(found[1], 'rb').read() != b'\x89PNG':
       return 'the file of the image holds something else'
 

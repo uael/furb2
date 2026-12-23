@@ -30,9 +30,12 @@ began="$GIT_OBJECT_DIRECTORY/began"
 git ls-files -oz --exclude-standard > "$GIT_INDEX_FILE.new"
 many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 [ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
-{ printf '.\\n'; xargs -0 -r du -k -- < "$GIT_INDEX_FILE.new" 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }'; } > "$GIT_INDEX_FILE.paths"
-git add -A --ignore-errors --pathspec-from-file="$GIT_INDEX_FILE.paths" >/dev/null 2>&1 || true
+# A name that ends with / is a repository of its own, whose files git leaves to it. du would walk each one whole.
+nested=$(tr '\\0' '\\n' < "$GIT_INDEX_FILE.new" | sed -n 's|/$||p')
+{ printf '.\\n'; grep -zv '/$' "$GIT_INDEX_FILE.new" | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }'; } > "$GIT_INDEX_FILE.paths"
+{ cat "$GIT_INDEX_FILE.paths"; [ -z "$nested" ] || printf '%s\\n' "$nested" | sed 's/^/:(exclude,top,literal)/'; } | git add -A --ignore-errors --pathspec-from-file=- >/dev/null 2>&1 || true
 big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t')
+[ -z "$nested" ] || big="0 $(printf '%s\\n' "$nested" | wc -l | tr -d ' ') /	$big"
 tree=$(git write-tree)
 mv "$GIT_INDEX_FILE" "$own/furb.index"
 printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
@@ -60,8 +63,8 @@ def _shell(text, place, *words, stdin="", before_reply=False, most=120):
 
 def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 
-async def _keep(kind, place="", row=0, before_reply=False, most=20):
-  """Keep the files as they are now, when they can have changed since they were kept. What takes long is not tried again at once, so it takes a small part of the time."""
+async def _keep(kind, place="", row=0, hold=0):
+  """Keep the files as they are now, when they can have changed since they were kept. No model is asked before that for so many seconds. What takes long is not tried again at once, so it takes a small part of the time."""
   b, row, place, began = me.rewind, row or loop().row, place or me.cwd, loop().time()
   if b["off"].get(place, ["", 0])[1] > began: return
   last, works = b["marks"][-1] if b["marks"] else None, b["works"]
@@ -72,15 +75,18 @@ async def _keep(kind, place="", row=0, before_reply=False, most=20):
   kept = ["", "", "", place]
   b["marks"].append([row, kind, kept])
   try:
-    if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=before_reply))
+    if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=bool(hold)))
     if not b["git"][place]: raise Refused("no git repository holds them")
-    got = (await _shell(_KEEP, place, before_reply=before_reply, most=most)).split("\n")
+    a = _shell(_KEEP, place, before_reply=bool(hold))
+    late = loop().call_later(hold, setattr, a, "before_reply", False)
+    try: got = (await a).split("\n")
+    finally: late.cancel()
     if len(got) < 6: raise Refused(got[0])
-  except Refused as why: b["dirty"], b["off"][place] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began))]
+  except Refused as why: b["dirty"], b["off"][place], kept[4:] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began))], [f"{why}"]
   else:
     b["off"].pop(place, None)
-    if before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
-    else: b["dirty"] = True  # work began before they were kept, so they are of no moment
+    if a.before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
+    else: b["dirty"], kept[4:] = True, ["work began before all of them were read"]  # so what was read is of no moment
 
 def _names(text):
   """The state of each path that differs, from what git diff-tree -z writes."""
@@ -91,15 +97,20 @@ async def _restore(to, undo):
   """Put each file back that changed since a row while this agent worked, and say what came of it. What changed while it was at rest is of another hand, and stays."""
   b = me.rewind
   if to <= b["since"]: return "The files stay as they are, since furb did not keep them at that moment."
+  then = [kept for row, _, kept in b["marks"] if row <= to][-1:]
+  if then and not then[0][0]: return f"The files stay as they are, since they were not kept at that moment: {''.join(then[0][4:]) or 'it was cut'}."
   b["off"].clear(); b["dirty"] = True
-  for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): b["dirty"] = True; await _keep("ask", place, undo, before_reply=True, most=120)
+  for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): b["dirty"] = True; await _keep("ask", place, undo, hold=120)
   told, marks = [], [m for m in b["marks"] if m[2][0]]
   for top in dict.fromkeys(m[2][2] for m in marks):
     here = [m for m in marks if m[2][2] == top]
     at = max((i for i, m in enumerate(here) if m[0] <= to), default=0)
     was, now = here[at][2], here[-1][2]
     pairs = [tree for a, z in zip(here[at:], here[at + 1:]) if a[1] == "rest" and a[2][0] != z[2][0] for tree in (a[2][0], z[2][0])]
-    large = {one.split(" ", 2)[2] for one in {*"".join(was[4:]).split("\t")} ^ {*"".join(now[4:]).split("\t")}}
+    then, here_now = ({*"".join(kept[4:]).split("\t")} - {""} for kept in (was, now))
+    apart = [one.split(" ")[1] for one in here_now if one.endswith(" /")]
+    if apart: told.append(f"Folders in {top} that are repositories of their own, {apart[0]} of them, stay as they are: furb keeps the files of the repository that an agent works in.")
+    large = {one.split(" ", 2)[2] for one in then ^ here_now if not one.endswith(" /")}
     if large: told.append(f"These are new to git and over 20 MB, so furb keeps no copy of them, and they stay as they are: {_few(sorted(large))}.")
     if was[0] == now[0]: continue
     others = _names(await _shell(_DIFF, top, *pairs, before_reply=True)) if pairs else {}
@@ -112,7 +123,7 @@ async def _restore(to, undo):
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   b["dirty"] = True
-  await _keep("ask", before_reply=True)
+  await _keep("ask", hold=120)
   if not told and b["off"].get(me.cwd): return f"The files stay as they are, since they were not kept: {b['off'][me.cwd][0]}."
   return "\n".join(told) or "No file had changed."
 
@@ -130,8 +141,7 @@ async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   if not past: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
-  marks = [m for m in me.rewind["marks"] if m[2][0]]
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": asking.get().who, "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": me.rewind["marks"], "who": asking.get().who, "about": own, "by": asking.get().id})
 
 @on("back")
 async def _came(to, given):
@@ -152,7 +162,7 @@ async def _said(who, to, about, *text):
   b = me.rewind
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
-  await _keep("ask", before_reply=me.cwd not in me.rewind["off"], most=5)  # nobody is asked before that, so no work is in it
+  await _keep("ask", hold=int(me.cwd not in b["off"]))  # a repository that takes longer is read beside the reply, and counts when that is done before the first work
 
 @on("call")
 async def _did(kind, *words):

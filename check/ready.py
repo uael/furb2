@@ -69,9 +69,9 @@ def answer(w, sent):
     return word and came and [said[4] for kind in ("message", "say") for n, said in entries(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
   return until(w, "an answer with the word of pack.py", held)[0]
 
-def flying(w):
+def flying(w, *kinds):
   ended = {said[1] for _, said in entries(w, "done")}
-  return [n for n, _ in entries(w, "reply") if f"reply{n}" not in ended]
+  return [n for kind in kinds or ("reply",) for n, _ in entries(w, kind) if f"{kind}{n}" not in ended]
 
 def work(w):
   def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
@@ -105,6 +105,7 @@ def work(w):
 
 WISHES = "Make index.html, a page that says hello in blue, and its title must be Furb. From now on never write the word simply in a text. By the way, what is the capital of Peru? Also I want a file NOTES.txt with one line on what the page does."
 BACK = "Actually forget NOTES.txt, I do not want it any more. And make the hello bigger."
+WHOLE = "Give me each message that I ever sent here about NOTES.txt, word for word and whole."
 ASKED = "What did I ask of you here before, and what of it is done? Answer in one message."
 
 def wishes(w):
@@ -113,7 +114,7 @@ def wishes(w):
     n, quiet, end = send(w, text), 0, time.monotonic() + 240
     while quiet < 12:
       assert time.monotonic() < end, f"no rest came:\n{w.text()}"
-      w.rest(0.5); quiet = 0 if flying(w) or "running" in w.text().splitlines()[-1] else quiet + 1
+      w.rest(0.5); quiet = 0 if flying(w, "reply", "bash", "files", "write", "read") else quiet + 1
     return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
   def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
   w.until("● ", 30)
@@ -121,11 +122,13 @@ def wishes(w):
   assert "Lima" in told and "Peru" not in str(first), (told, first)
   for part, state in ("hello", "done"), ("Furb", "done"), ("simply", "rule"), ("NOTES", "done"): assert any(part in r["words"] and r["state"] == state for r in first), (part, state, first)
   sent(BACK); after = listed()
-  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in r["words"] and r["state"] == "done" for r in after), after
+  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in " ".join([r["words"], *r.get("also", [])]) and r["state"] == "done" for r in after), after
   assert not (w.room / "NOTES.txt").exists(), "what was taken back stands there still"
   w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
   told = sent(ASKED); print(f"  a new session says: {told}")
   assert all(word in told.lower() for word in ("index.html", "bigger", "notes")), told
+  told = sent(WHOLE)
+  assert all(words in told for words in ("Also I want a file NOTES.txt with one line on what the page does", "Actually forget NOTES.txt, I do not want it any more")), told
 
 def main():
   model, plays = sys.argv[1] if len(sys.argv) > 1 else "sonnet", wishes if "wishes" in sys.argv[2:] else work

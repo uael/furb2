@@ -250,14 +250,39 @@ def who(s):
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
+def checkpoint(s):
+  """Send events until the memory on the disk is the one after the last of them. It goes there at each 32nd event since the daemon began."""
+  pages = s.place / "main/pages"
+  def row():
+    if not pages.is_file(): return 0
+    with pages.open("rb") as file: return int(file.read(200).split(b"\n")[1].split()[0])
+  count = lambda: s.rows("select count(*) from log where cause = 0")[0][0]
+  for _ in range(80):
+    end = time.monotonic() + 20
+    while count() % 32 == 0 and time.monotonic() < end:
+      if row() == s.rows("select max(row) from log")[0][0]: return
+      time.sleep(0.01)
+    s.send({"key": f"event{count()}", "to": "main", "stop": "none"})
+  law(False, "no checkpoint came, so this proves nothing")
+
+@case
+def slow(s):
+  """While the disk was slow to take the memory of an agent, no command of its session began and no end was heard."""
+  checkpoint(s)
+  pages, pipe = s.place / "main/pages", s.place / "main/pipe"
+  os.mkfifo(pipe)
+  pipe.rename(pages)  # who opens it waits for a writer, as for a disk that gives nothing
+  for n in range(32): s.send({"key": f"slow{n}", "to": "main", "stop": "none"})
+  law(s.answer(s.ask("a", "answer((await bash('echo on')).code)"), most=10) == 0, "the command did not end well")
+  try: os.close(os.open(pages, os.O_WRONLY | os.O_NONBLOCK))
+  except OSError: law(False, "no save waited, so this proves nothing")
+  checkpoint(s)
+
 @case
 def ticks(s):
   """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
   s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nanswer(1)")); s.rest()
-  for n in range(80):
-    if n and not s.rows("select 1 from life where saved < (select max(row) from log)")[0:]: break
-    s.send({"key": f"n{n}", "to": "main", "stop": "none"})
-  law(not s.rows("select 1 from life where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
+  checkpoint(s)
   s.again()
   s.answer(s.ask("b", "answer(2)")); s.rest()
   law(not s.said("tick", calls=False) and s.file("ticked") is None, "the clock came", s.said("tick", calls=False), "and the hook wrote", s.file("ticked"))
@@ -321,7 +346,7 @@ def alarm(s):
   while count() < 29: s.send({"key": f"n{count()}", "to": "main", "stop": "none"})
   for wait in 1.5, 5, 15, 45:  # a busy machine can take longer to its checkpoint than a short timer lasts
     id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); answer('awake')")
-    while s.rows("select saved < (select max(row) from log) from life")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
+    checkpoint(s)
     if not [1 for said in s.said("answer") if said[2] == id]: break
   else: law(False, "each timer was due before its checkpoint, so this proves nothing")
   s.end(); time.sleep(wait + 0.1); s.begin_again()
@@ -884,6 +909,29 @@ def owner(s):
     law([said[1:] for said in told] == [[name, f"@{ME}", name, "done"], [name, f"@{ME}", name, f"{bash}: ok"]], "he is told", told)
   s.rest()
   law(not s.said("reply"), "a model was asked", s.said("reply"))
+
+@case
+def scratch(s):
+  """Two sessions, and two agents of one, named a folder in $TMPDIR by their ask, such as ask8, and met there: write() refused the file of the other."""
+  shared, other = s.folder / "shared", Play("scratch2")
+  shared.mkdir()
+  try:
+    for one in s, other: one.env["TMPDIR"] = str(shared); one.again()
+    s.answer(s.ask("begin", "answer(await start_agent('kid'))"))
+    got = {who: one.answer(one.ask(who, f"""at = (await bash('mkdir -p "$TMPDIR/ask8" && cd "$TMPDIR/ask8" && pwd')).strip()
+try:
+  await write(at + "/cases.py", "{who}")
+  got = str(await read(at + "/cases.py"))
+except Refused as why: got = f"refused: {{why}}"
+answer([at, got])""", to=to), to) for who, one, to in (("a", s, "main"), ("b", other, "main"), ("c", s, "kid"))}
+    law(all(text == who for who, (_, text) in got.items()) and len({at for at, _ in got.values()}) == 3, "the three agents have", got)
+    s.rest(); s.again()
+    law(s.answer(s.ask("again", "answer(await bash('cat \"$TMPDIR/ask8/cases.py\"'))")).strip() == "a", "after a start it holds", s.said("answer")[-1])
+    s.answer(s.ask("shut", "await bash('mkdir \"$TMPDIR/shut\" && touch \"$TMPDIR/shut/in\" && chmod 500 \"$TMPDIR/shut\"')\nanswer(1)", to="kid"), "kid"); s.rest()
+    s.answer(s.ask("end", "await retire('kid', delete=True)\nanswer(1)"))
+    s.until("end of the folder of the agent", 20, lambda: not (s.place / "kid").exists())
+  finally:
+    over(other); shutil.rmtree(other.folder, ignore_errors=True)
 
 @case
 def forgets(s):

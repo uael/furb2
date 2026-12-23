@@ -6,7 +6,7 @@ A model can write words before its program or after it, or the start of a call o
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.replies]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
 import sys
@@ -30,12 +30,18 @@ SPOKEN = [  # in the room
   ("Done.", "say('Done.')"), ("The word is fb3ff816.\n\nOutput:\nfb3ff816\n", "say('The word is fb3ff816.\\n\\nOutput:\\nfb3ff816')"), ("- Fixed `total()` in cart.py (line 3).\n- It holds.", "say('- Fixed `total()` in cart.py (line 3).\\n- It holds.')"),
   ("y = foo bar", SAME), ('I look.\nawait bash("cd x"', SAME), ("if a\n  print(1)", SAME), ("I look.\nx = = 1", SAME), ("done", SAME), ("I look.\nx = 1", "# I look.\nx = 1"), ("", SAME),
 ]
+ANSWERED = [  # of an ask that takes a str
+  ("Done.", True), ("The port is 8080, since `PORT = 8080` stands in a.py.", True), ("I changed two files:\n\n- `a.py`: x = 3 now\n- b.py (line 4)\n\nAll 12 tests pass.", True), ("notes.txt", False), ("**Fixed.** See https://a.b/c?d=1", True),
+  ("I'll look at the files first.", False), ("I see it.\n\nNow I change the line.", False), ("The files:", False), ("", False), ("y = foo(", False), ("x = = 1", False), ("I look.\nx = = 1", False), ("if a\n  print(1)", False), ('await bash("cd x"', False),
+  ("bash(ls -la)", False), ("import os,\nprint 1", False), ("for x in y print(x)", False),
+]
 PLANTS = [
-  ("words alone in the room raise", "if room and speech(rows) else text", "if False else text"), ("a broken program is said in the room", '"=" not in row and ', ""),
-  ("a broken statement is taken for words", "and not keyword.iskeyword(row.split()[0]) ", ""), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
+  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("words are the answer while its commands run", " and not p.live(furb.calls)", ""),
+  ("words alone in the room raise", 'to == "say" and speech(rows) or', "False or"), ("a broken program is said in the room", '"=" not in row and ', ""),
+  ("a broken statement is taken for words", "fault([row]) and not keyword.iskeyword(row.split()[0]) ", "fault([row]) "), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows, ran))\n", ""),
   ("words after a program refuse it", "tail = len(body) if at is None else at - 1", "tail = len(body)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
-  ("the past keeps the words", "mended(text, room, ran) if last else text", "text"),
+  ("the past keeps the words", 'mended(text, "say" if p', 'str(text) if last else text if True else (text, "say" if p'),
   ("a call of a tool is no fault that says so", "if TOOL.match(row)", "if False"), ("a value alone that comes while the model writes says nothing", " if ran or acting(bare[:cuts[-1]]) == bare[:cuts[-1]] else ([], text)", ""), ("a value alone does nothing and says nothing", "  if not alone: return rows\n", "  return rows\n"),
 ]
 
@@ -57,8 +63,18 @@ def faults(texts):
     read = "\n".join(text for name, text in lost.furb.history if name.startswith("from reply"))
     if want not in read or not any(kind == "reply" for kind, *_ in lost.open.values()): bad.append(f"{text!r} is no program, and its agent is not asked again with the reason: {read!r}")
   for text, want in SPOKEN:
-    got = walk.kernel.mended(text, True)
+    got = walk.kernel.mended(text, "say")
     if got != (text if want is SAME else want): bad.append(f"in the room {text!r}: {got!r}")
+  for text, want in ANSWERED:
+    got = walk.kernel.mended(text, "answer")
+    if got != (f"answer({text.strip()!r})" if want else text): bad.append(f"as an answer {text!r}: {got!r}")
+  for answer_type, ends in ("str", True), ("int", False):
+    for runs in "", "job = bash('x')":
+      asked = Walk(texts, []); asked.step("ask", "ask9", answer_type, "do it", [])
+      give = lambda code: asked.give(next(n for n, (kind, *_) in asked.open.items() if kind == "reply"), [code, 1])
+      if runs: give(runs + "\nprint(1)")
+      give("The port is 8080.")
+      if ("ask9" not in asked.answer_types) != (ends and not runs): bad.append(f"words alone for {answer_type} while {runs or 'nothing'} runs leave open {[*asked.answer_types]}")
   talk = Walk(texts, [])
   talk.step("message", "@ada", "", "", "hi")
   talk.give(next(n for n, (kind, *_) in talk.open.items() if kind == "reply"), ["It is done.", 1])
@@ -70,7 +86,7 @@ def faults(texts):
 
 WHOLE = {**TEXTS, "kernel": KERNEL}
 bad = faults(WHOLE)
-print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + 11} cases hold")
+print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + len(ANSWERED) + 15} cases hold")
 ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == name: ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
 for where, name, old, new in [("kernel", *one) for one in PLANTS] + [("engine", *one) for one in ENGINE_PLANTS]:
   there = WHOLE[where].count(old) == 1

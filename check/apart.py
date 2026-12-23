@@ -9,7 +9,7 @@ The control plants each name and each verb in each form, and each form of a seco
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.apart]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "crates", "window", "kits", "check/orders.py"]
 # ///
 import ast, pathlib, re, sys

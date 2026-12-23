@@ -4,7 +4,7 @@
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.shows]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
 import sys
@@ -23,7 +23,7 @@ CASES = [
   (f"{A}.delete(1, 1).append('x').undo()", "two\nthree\n"), (f"{A}.undo()", "one\ntwo\nthree\n"), (f"{A}.delete(1, 1).path", "a"),
   ("[*span()('abcd')]", [1, 2, 3, 4]), ("[*span(2, 3)('abcd')]", [2, 3]), ("[*span(-2)('abcd')]", [3, 4]), ("[*span(-9, 1)('abcd')]", [1]),
   ("sorted(grep('b|d')('abcde'))", [2, 4]), ("sorted(grep('c', 1)('abcde'))", [2, 3, 4]),
-  (f"differs({A})({A}.insert(2, 'new').lines)", [2]), (f"differs({A})({A}.edit(3, 3, 'x\\ny').lines)", [3, 4]), (f"differs({A})({A}.delete(1, 1).lines)", []),
+  (f"differs({A})({A}.insert(2, 'new').lines)", [2]), (f"differs({A})({A}.edit(3, 3, 'x\\ny').lines)", [3, 4]), (f"differs({A})({A}.edit(2, 2, 'v\\nw\\nx\\ny\\nz').lines)", [2, 3, 4]), (f"differs({A})({A}.delete(1, 1).lines)", []),
   (f"sorted(defined()(Text('', {PY!r}).lines))", [5, 12, 13, 14]), (f"sorted(defined('receive')(Text('', {PY!r}).lines))", [4, 5, 6, 7, 8, 9, 10, 13]),
   (f"sorted(defined('LIMIT')(Text('', {PY!r}).lines))", [2]), (f"sorted(defined('Walk')(Text('', {PY!r}).lines))", [12, 13, 14]),
   (f"sorted(defined('read')(Text('', {RS!r}).lines))", [1, 2, 3, 4, 5]), (f"sorted(defined('Walk')(Text('', {RS!r}).lines))", [7, 8, 9, 10]), (f"sorted(defined('drop')(Text('', {RS!r}).lines))", [8, 9]),

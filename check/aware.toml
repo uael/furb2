@@ -70,7 +70,7 @@ choices = ["It is stopped after 5 s, and done never comes", "It runs to its end,
 right = "A"
 at = "text/engine.py"
 line = "if a.program is None: a.cancel()"
-text = "A program that is stopped ends what it began and awaits, unless another one awaits it too"
+text = "ends what it began and awaits, unless another one awaits it too"
 
 [[question]]
 name = "a past that shrinks"
@@ -131,7 +131,7 @@ ask = "`t = await read('a.py')`. Then a person changes a.py. Then you run `await
 choices = ["The change of the person is lost", "The write is refused, and a.py stays as the person left it", "furb merges the two changes", "The write waits until the person allows it"]
 right = "B"
 case = "check/breaks.py older"
-text = "It replaces only what yours was made from"
+text = "It replaces only what you read or wrote there"
 
 [[question]]
 name = "a part of the window"

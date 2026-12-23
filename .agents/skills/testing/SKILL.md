@@ -44,11 +44,13 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - Let two hold one thing in the random orders, then stop one: where each call has one that awaits it, no order shows what a stop takes from others.
 - A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the agent read.
 - Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
+- A walk that breaks after your change may break on main too, since each new kit moves all walks. Before you look for the cause in your change, play the same seeds on a copy of `git archive main check kits text interpreter`. Merge main first: twice in one hour the repair stood there already.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play once on main after each landing, as the check `plants`. When you change that file or add a planted fault, play yours before it lands: `uv run --no-project check/orders.py 600 1 <words of its name>`.
+- A sign that several things can cause, such as the sound of work, counts only while the one thing that the case names runs: hold that one until the case makes a file, as `works` in `kits/voice/try.py` does, and count from there. With a sleep in that place, the commands of another kit made the sound on a busy machine, and a planted fault passed.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
-- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.
+- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb. To prove that something does not wait for a limit, such as a quiet of 1.8 s, set that limit to a minute in the check, and never count tenths of a second.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
 
