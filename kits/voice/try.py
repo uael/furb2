@@ -136,7 +136,7 @@ class Yard:
     for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE):
       path.write_text(text)
       path.chmod(0o755)
-    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
+    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
       f'kits.voice.url = "http://127.0.0.1:{self.services.port}"\nkits.openai.services = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
     if real:
       (self.home / "furb.toml").write_text((TMP / "furb-accounts/furb.toml").read_text() + f'\n[kits.voice]\non = true\nport = {self.port}\n'
@@ -332,6 +332,18 @@ async def asked(yard, phone):
   assert "Not given" in yard.log("say", True)[2][3] and "His answer is given." in yard.log("say", True)[3][3], yard.log("say", True)
 
 
+async def chosen(yard, phone):
+  """Another agent lets him choose: the voice knows what each answer does, which one is recommended and until when he can say another one."""
+  await phone.speak(speech("Please pick a store for the project."))
+  await until("the question", lambda: "Files or a table?" in phone.texts("furb"))
+  text = next(words[3] for words in yard.log("message") if words[2].startswith("question"))
+  assert "- files (recommended): a person can read them\n- table: fast with many rows\nWhen he says nothing, files holds at " in text, text
+  assert any(time.strftime("holds at %H:%M.", time.localtime(time.time() + 3600 - late)) in text for late in range(0, 300, 60)), text
+  await phone.speak(speech("Take the table for this one."))
+  await until("what came of it", lambda: "It is the table." in phone.texts("furb"))
+  assert [words[2] for words in yard.log("answered", agent="main")] == ["table"], yard.log("answered", agent="main")
+
+
 async def lost(yard, phone):
   """The connection is cut in his sentence, the server is killed, and then the daemon: his words come once and whole, and so does the answer."""
   said = speech("Please count all the files of the project, and tell me which one of them is the largest.")
@@ -421,6 +433,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("sleep 18")\nanswer("42")']),
   asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
     GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
+  chosen: (["Pick a store.", "The table."], ['say("I look.")\nask(str, "pick a store", "main")', 'say("Files or a table?")', GIVE.replace('"true"', "'\"table\"'") + 'say(got, "main")', 'say("It is the table.")'],
+    ['answer(await choose("Which store?", {"files": "a person can read them", "table": "fast with many rows"}, best="files", within=3600))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
   away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
@@ -433,6 +447,7 @@ PLANTS = [
   (works, "room.py", "waited + own + replies if", "own + replies if"),
   (asked, "room.py", 'if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):', "if False:"),
   (asked, "voice.py", "        room.passes()\n", "        pass\n"),
+  (chosen, "room.py", "in said.get(\"looks\", {}).items()", "in ()"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
