@@ -1,6 +1,6 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
-use crate::{act, shipped::Shipped};
+use crate::{Kit, Known, Shipped, Wish};
 use furb_machine::files::{self, Answer, Places};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
@@ -33,23 +33,6 @@ pub(crate) struct Setting {
   fields: Vec<Self>,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct Kit {
-  pub(crate) name: String,
-  pub(crate) folder: PathBuf,
-  pub(crate) needs: Vec<String>,
-  pub(crate) models: Vec<String>,
-  pub(crate) program: String,
-  /// Whether its program says who answers, when it is started with the word `who`.
-  pub(crate) who: bool,
-  /// The models that its manifest names, and the setting whose names are the start of more.
-  fixed: Vec<String>,
-  names: String,
-  /// The setting that turns it on, with what the kit is for.
-  on: Setting,
-  settings: Vec<Setting>,
-}
-
 /// A setting with its value of now.
 #[derive(Clone, Debug)]
 pub(crate) struct Key {
@@ -73,9 +56,6 @@ pub(crate) struct Wrong {
   key: String,
   why: String,
 }
-
-/// The value of each key that is no default, as the log last said it, with its file and its line.
-pub(crate) type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
 type Stamp = (PathBuf, Option<(i64, i64, u64, u64)>);
 
@@ -348,10 +328,10 @@ impl Kit {
       settings,
     })
   }
+}
 
-  pub(crate) fn answers(&self, model: &str) -> bool {
-    self.models.iter().any(|one| names(one, model))
-  }
+pub(crate) fn answers(kit: &Kit, model: &str) -> bool {
+  kit.models.iter().any(|one| names(one, model))
 }
 
 impl Config {
@@ -750,7 +730,7 @@ impl Config {
 
   /// Write a setting into the file where it counts: the one that `place` names, else that of the session when it gives the value now, else
   /// yours, and there in the part of this folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
-  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &act::Setting) -> Answer<String> {
+  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &Wish) -> Answer<String> {
     let one = self.setting(&asked.key)?;
     let (key, place) = (one.key.as_str(), asked.place.as_str());
     let want = self.wants(key, &asked.value)?;

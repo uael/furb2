@@ -1,18 +1,13 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
-use crate::config::{Config, Kit, names};
+use furb_config::{Config, Kit, names};
 use furb_machine::files::{self, Places, Wanted};
+use furb_protocol::Look;
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, io::Write as _, path::Path, process::{Command, Stdio}};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
 const WALK: usize = 20_000;
-
-pub(crate) enum Look {
-  Files { patterns: Vec<String>, most: usize },
-  Paths(String),
-  Models,
-}
 
 /// The name of what is seen, with its value.
 pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {
@@ -102,8 +97,8 @@ mod tests {
   fn a_path_whose_name_begins_with_the_word_comes_first() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     assert_eq!(paths(root, "LOOK"), ["src/look.rs"]);
-    let found = paths(root, "w");
-    assert!(found.iter().position(|path| path == "src/window.rs") < found.iter().position(|path| path == "src/window/draw.rs"), "{found:?}");
+    let found = paths(root, "s");
+    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/session/minds.rs"), "{found:?}");
     assert_eq!(paths(root, "target"), [""; 0]);
   }
 }
