@@ -350,6 +350,10 @@ tell("heard")''',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
 SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi)}
+BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
+for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
+  exec(compile(path.read_text(), str(path), "exec"), kit := {})
+  for name, (words, f) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name] = words, f
 
 def main():
   names = sys.argv[1:]
@@ -365,7 +369,8 @@ def main():
     (base / "room").mkdir()
     kit = base / "home/kits/script"
     kit.mkdir(parents=True)
-    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+    off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name in BARE else ""
+    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))

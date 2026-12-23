@@ -261,7 +261,7 @@ def wake(p):
     if not a.heard:
       heir(p).news, p.loud = True, False
       got = a.exception() or a.result()
-      if a.exception() or not a.show: say(a.id, f"{got.path} is done" if type(got) is Text else str(got))
+      if a.exception() or not a.show: say(a.id, (cut(a.what[1][2], 400) + "\n" if a.what[0] == "prompt" else "") + (f"{got.path} is done" if type(got) is Text else str(got)))
   p.ended.clear()
 
 def outside():

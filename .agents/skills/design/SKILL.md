@@ -482,7 +482,24 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 - A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
 - `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
 
-### 25. What furb-land teaches
+### 25. A choice put to people
+
+The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
+the first right answer are those of each prompt.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the answers stand | In the shape, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
+| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the shape, in the place of the first replies | 85. A new kind of act (30), which Rust would have to know |
+| Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
+| The name | `choose` | 84. `question` (60), a word that the core needs for other things |
+| When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
+| What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
+| When an answer goes out | One by one, so the mind goes on with the first at once | 85. All at the end (60) |
+| Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
+
+### 26. What furb-land teaches
 
 `check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
 

@@ -8,6 +8,7 @@ PLANTS = [
   ("a chain that works is told to rest", "if me.asked == asked and", "if"),
   ("a past that is still too long keeps as much", "6 // me.over ** 2", "6"),
   ("a second compaction leaves two lists of names", 'if t[0] != "names"]', "if True]"),
+  ("a fault of another kit keeps the past from shrinking", "except Exception as e: say", "except ZeroDivisionError as e: say"),
   ("a list of names has no end", "+ 2 * len(kept) > 4000", "< 0"),
 ]
 
@@ -61,4 +62,14 @@ def bound(texts, Walk):
   for code in "globals().update({f'a_name_that_is_long{n}': n for n in range(900)})", "forget([], 'c')": w.give(reply(), [code, 100])
   if len(lists()[0]) > 4200 or "long899 (int)" not in lists()[0] or "older" not in lists()[0]: return f"900 names make {len(lists()[0])} characters: {lists()[0][-200:]}"
 
-SCENES = {"a chain forgets": bound, "a chain rests": rests, "a smaller model": small}
+def fault(texts, Walk):
+  """A kit that fails as it is asked before a compaction is told, and the past shrinks all the same."""
+  w = Walk(texts, ["compact"]); w.step("prompt", "prompt9", "int", "work", [])
+  def broken(): raise KeyError("skill")
+  w.furb.hooks["shrink"].append(broken)
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", 300_000, {"window": 1_000_000, "keeps": 300}])
+  asked = [a[2][1] for a in w.open.values() if a[0] == "prompt"]
+  if asked != ["tuple[list[str], str]"]: return f"after a fault of another kit there is asked {asked}"
+  if not any("KeyError" in text for _, text in w.furb.turns + w.furb.news): return "the fault is told to nobody"
+
+SCENES = {"another kit fails": fault, "a chain forgets": bound, "a chain rests": rests, "a smaller model": small}
