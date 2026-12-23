@@ -13,7 +13,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 import os, pathlib, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
-from kills import ROOT, TMP
+from kills import ROOT, TMP, goes, sweep
 
 OWNERS, TIMES = 8, 3
 PLANTS = [  # what stands there, what takes its place, and the law that must see it
@@ -106,7 +106,7 @@ def played(box, plant=None):
   if (main / "text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
 
 def main():
-  base = TMP / f"furb-bypath/{os.getpid()}"
+  base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
     with ThreadPoolExecutor(4) as pool: right, *seen = pool.map(lambda n: played(base / str(n), PLANTS[n - 1] if n else None), range(len(PLANTS) + 1))
   finally: shutil.rmtree(base, ignore_errors=True)

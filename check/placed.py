@@ -13,7 +13,7 @@ goes on from the first landing on, and a reader looks at target/ready all the ti
 import json, os, pathlib, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
-from kills import ROOT, TMP
+from kills import ROOT, TMP, goes, sweep
 
 PLANTS = [
   ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program"),
@@ -148,7 +148,7 @@ def played(box, plant=None):
     if runs: os.killpg(runs.pid, 9); runs.wait()
 
 def main():
-  base = TMP / f"furb-placed/{os.getpid()}"
+  base = goes(TMP / f"furb-placed/{os.getpid()}"); sweep(base.parent)
   try:
     plays = [(played, None), (kept, None), *((played, one) for one in PLANTS), *((kept, one) for one in KEPT)]
     with ThreadPoolExecutor() as pool: right, also, *seen = pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))

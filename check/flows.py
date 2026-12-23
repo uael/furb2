@@ -16,7 +16,7 @@ A flow is a file of check/flows/: its goal in one sentence, what answers in plac
 # builds = true
 # args = ["--control"]
 # ///
-import concurrent.futures, contextlib, functools, itertools, json, multiprocessing, os, pathlib, random, re, shutil, sys, time, tomllib
+import concurrent.futures, contextlib, functools, itertools, json, multiprocessing, os, pathlib, random, re, shutil, subprocess, sys, time, tomllib
 import eye, motion
 
 HERE = pathlib.Path(__file__).resolve().parent / "flows"
@@ -464,6 +464,9 @@ def control():
     if why := copied(): bad.append("copied"); print(f"FAULT {why}")
     elif not copied(held=False): bad.append("copied"); print("NOT SEEN: a copy that acts")
     else: print("a copy of a session does nothing, and one that acts is seen")
+    if why := rested(): bad.append("rested"); print(f"FAULT {why}")
+    elif not rested(1000): bad.append("rested"); print("NOT SEEN: a bed that never ends")
+    else: print("a bed that nobody asks for ends and opens again, and one that never ends is seen")
     if good.result(): bad.append("good"); print(f"FAULT a good change is refused: {good.result()}")
     else: print("a good change passes")
   return bool(bad)
@@ -493,6 +496,23 @@ await bash("echo once >> {base}/did")''', False)), eye.hold
   finally:
     eye.hold = hold; w.over(); eye.ends(bed)
     for place in base, bed: shutil.rmtree(place, ignore_errors=True)
+
+def rested(seconds=1):
+  """What is wrong with a bed that nobody asks for anything, or nothing. Two that were left open took 2.4 cores for half an hour beside the checks of all. It ends by itself, and the next step opens it in its size."""
+  bed, door = eye.BEDS / f"rested{seconds}", eye.BEDS / f"rested{seconds}.sock"
+  eye.main("down", bed.name)
+  shutil.move(eye.windows().stage("eye"), bed); (bed / "size").write_text("100x30")
+  serves = subprocess.Popen([sys.executable, "-B", "-c", f"import eye; eye.RESTS = {seconds}; eye.serve({bed.name!r}, '100x30')"], cwd=HERE.parent, stdin=subprocess.DEVNULL)
+  try:
+    end = time.monotonic() + 60
+    while not door.exists():
+      if serves.poll() is not None or time.monotonic() > end: return "the bed did not open"
+      time.sleep(0.05)
+    try: serves.wait(seconds + 20 if seconds < 60 else 5)
+    except subprocess.TimeoutExpired: return "a bed that nobody asks for goes on"
+    if door.exists() or subprocess.run(["pgrep", "-f", f"serve {bed}/room"], capture_output=True).stdout: return "its door or its daemon outlives it"
+    if eye.main(bed.name, "until=commands") or (bed / "size").read_text() != "100x30": return "the next step does not open it again in its size"
+  finally: serves.kill(); serves.wait(); eye.main("down", bed.name)
 
 def replay_all(plant, steps):
   with window((WALK, False), (120, 40), plant) as hand: return [bad for step in steps for bad in hand.step(step)] + hand.home()

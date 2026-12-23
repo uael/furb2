@@ -9,7 +9,7 @@ WHO is one of
   NAME               a window that stays open, so its state stays too. These open and end one:
       words NAME a.py [120x40]          a new session with such a file, or with words:asks
       bed NAME SESSION ROOM [120x40]    a copy of a real session (a folder of $FURB_HOME/sessions) and of the folder that it worked in, to look at: nothing in it runs or answers
-      up NAME, down NAME                opens it again after a fault, and ends it with its daemon
+      up NAME, down NAME                opens it again after a fault, and ends it with its daemon. One that nobody asked for 20 minutes ends by itself, and the next step opens it again for three hours
 
 Beyond one window, each with a new one for each try, three at once:
       flow [NAME]... [out=FOLDER]       plays each flow of check/flows/, or a .toml of yours: whether he reaches the goal, the time of each step, and where he may hesitate or waits in silence
@@ -53,11 +53,12 @@ air and no plate. Put many states on one image, and take no image of what a law 
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
 # [tool.furb]  # no check: who changes the window calls it
 # ///
-import ast, itertools, json, os, pathlib, re, shutil, signal, socket, sqlite3, subprocess, sys, time, tomllib
+import ast, contextlib, itertools, json, os, pathlib, re, shutil, signal, socket, sqlite3, subprocess, sys, time, tomllib
 
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parents[1])
 BEDS = pathlib.Path(os.environ.get("FURB_EYES", "/tmp/furb-eyes")).resolve()
 SIZES = "60x24,120x40,200x57"
+RESTS, KEPT = 1200, 3 * 3600  # seconds after which a bed that nobody asked for anything ends, and after which its folder goes. Two that nobody looked at took 2.4 cores for half an hour, and each check waited for them
 LETTERS = dict(up="A", down="B", right="C", left="D", home="H", end="F", f1="P", f2="Q", f3="R", f4="S")
 CODES = dict(enter=13, tab=9, esc=27, backspace=127, space=32)
 TILDES = dict(insert=2, delete=3, pageup=5, pagedown=6, f5=15)
@@ -83,6 +84,8 @@ def windows():
   if str(BEDS / "bin") not in os.environ["PATH"].split(":"): os.environ["PATH"] = f"{BEDS / 'bin'}:{os.environ['PATH']}"
   for left in pathlib.Path("/tmp").glob("furb-window-*"):  # a command that ends after its window writes its end once more, so an empty shell of the folder comes back
     if not (left / "home/furb.toml").exists() and time.time() - left.stat().st_mtime > 600: shutil.rmtree(left, ignore_errors=True)
+  for left in BEDS.iterdir():  # a bed that ended stays for who opens it again today, at some 6 GB each
+    if (left / "home").exists() and not left.with_name(f"{left.name}.sock").exists() and time.time() - left.stat().st_mtime > KEPT: ends(left); shutil.rmtree(left, ignore_errors=True)
   words, sys.argv = sys.argv, ["eye"]
   import paint, window
   sys.argv, window.Window.paper, window.Window.terminal = words, paint.PAPER[False], "kitty(0.41.1)"
@@ -406,7 +409,7 @@ def script(program):
   return "\n---\n".join(window.WORDS[name] for name in names), any(name in window.BARE for name in names)
 
 def staged(program, size=(120, 40), plant="", outside=True):
-  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit that has a program of its own is off, since one can reach an account, the network or a microphone."""
+  """A new window on a script, once it can take keys. plant is the window.py of one more kit, and with no outside each kit is off that has a program of its own with more than json, sys and time, since that can reach an account, the network or a microphone."""
   words, bare = script(program) if isinstance(program, str) else program
   window, os.environ["FURB_OPENED"] = windows(), f"{BEDS}/bin/opened.{os.getpid()}"
   window.WORDS["eye"] = words
@@ -416,7 +419,7 @@ def staged(program, size=(120, 40), plant="", outside=True):
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(plant); (kit / "kit.toml").write_text('about = "one more"\ndefault = true\n')
   if not outside and not bare:
-    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try")]
+    own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try") and set(re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:import|from) (.*)$", p.read_text())))) - {"json", "sys", "time"}]
     with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if own(p.parent)))
   w = window.Window(base, *size)
   w.until("to main +script", 60)
@@ -433,8 +436,9 @@ def hold(bed):
   """Let nothing of a copied session act: its agents would go on with their work beside the real ones, on the accounts of the person and in his folders. Each command and each reply of
   the copy runs for ever and does nothing, and a wall keeps all else that it writes, sends or ends inside of the bed."""
   (still := bed / "still").mkdir()
-  for name in "bash", "sh", "python3", "git", "claude":
-    (one := still / name).write_text(f'#!/bin/sh\ncase "$*" in *" who") exit 1;; esac\n: > {still}/held.$$\nwhile [ -d {still} ]; do /bin/sleep 2; done\n'); one.chmod(0o755)
+  for name in "bash", "sh", "python3", "git", "claude":  # the daemon asks git for the files each 10 s, and one that never answered left 50 of these behind, each of which began a program every 2 s
+    lists = '*ls-files*) exec /usr/bin/git "$@";; ' if name == "git" else ""
+    (one := still / name).write_text(f'#!/bin/sh\ncase "$*" in {lists}*" who") exit 1;; esac\n: > {still}/held.$$\nwhile [ -d {still} ]; do /bin/sleep 20; done\n'); one.chmod(0o755)
   wall = HELD.format(bed=bed, beds=BEDS, home=pathlib.Path.home())
   (bed / "furb").write_text(f"#!/bin/sh\nPATH={still}:$PATH exec /usr/bin/sandbox-exec -p '{wall}' {os.environ['FURB_BIN']} \"$@\"\n"); (bed / "furb").chmod(0o755)
 
@@ -465,9 +469,9 @@ def serve(name, size):
   w.until("/ commands", 60)
   ear.bind(str(door)); ear.listen(); ear.settimeout(0)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit())
-  parent = pathlib.Path(bed)
+  parent, asked = pathlib.Path(bed), time.monotonic()
   try:
-    while w.fd in window.OPEN and parent.exists():
+    while w.fd in window.OPEN and parent.exists() and time.monotonic() - asked < RESTS:
       w.read(0.03)
       try: line, _ = ear.accept()
       except (BlockingIOError, TimeoutError): continue
@@ -477,11 +481,16 @@ def serve(name, size):
       bad = False
       try: hand.play(steps)
       except (AssertionError, ValueError, SyntaxError, OSError, re.error) as why: bad = True; hand.told.append(f"it did not do that: {why}")
-      line.sendall((str(int(bad)) + "\n".join([*hand.told, f"{time.monotonic() - began:.2f} s"]) + "\n").encode()); line.close()
-  finally: door.unlink(missing_ok=True); w.kill(); ends(bed)
+      line.sendall((str(int(bad)) + "\n".join([*hand.told, f"{time.monotonic() - began:.2f} s"]) + "\n").encode()); line.close(); asked = time.monotonic()
+  finally:
+    door.unlink(missing_ok=True); w.kill(); ends(bed)
+    if parent.exists(): os.utime(parent)  # it is kept from now on
 
-def up(name, size="120x40"):
-  door, log = BEDS / f"{name}.sock", BEDS / f"{name}.log"
+def up(name, size=""):
+  """Open the window of a bed, in the size that it had."""
+  door, log, had = BEDS / f"{name}.sock", BEDS / f"{name}.log", BEDS / name / "size"
+  size = size or (had.read_text() if had.exists() else "120x40")
+  had.write_text(size)
   if door.exists(): sys.exit(f"{name} is open already")
   with open(log, "w") as to: subprocess.Popen([sys.executable, "-B", __file__, "serve", name, size], start_new_session=True, stdin=subprocess.DEVNULL, stdout=to, stderr=to)
   end = time.monotonic() + 60
@@ -533,9 +542,11 @@ def main(who, *rest):
     case "serve": serve(*rest)
     case "up": up(*rest)
     case "down":
-      if (BEDS / f"{rest[0]}.sock").exists(): ask(rest[0], None)
+      if (BEDS / f"{rest[0]}.sock").exists():
+        with contextlib.suppress(ConnectionRefusedError): ask(rest[0], None)  # what kept it open was killed
       time.sleep(0.1); ends(bed); shutil.rmtree(bed, ignore_errors=True); (BEDS / f"{rest[0]}.log").unlink(missing_ok=True); (BEDS / f"{rest[0]}.sock").unlink(missing_ok=True)
     case _ if (BEDS / f"{who}.sock").exists(): return ask(who, rest)
+    case _ if (BEDS / who / "home").exists(): up(who); return ask(who, rest)  # it ended since nobody asked for it
     case _ if who.endswith(".py") or who.startswith("words:") or scene(who):
       began, w = time.monotonic(), staged(who)
       hand = Hand(w)
