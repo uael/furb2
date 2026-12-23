@@ -3,7 +3,7 @@
 
 Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
 """
-import glob, json, os, re, signal, subprocess, sys, tempfile, threading, time
+import glob, json, os, re, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -209,6 +209,31 @@ def wrong(folder, program, case):
     return (after[:len(before)] != before or len(after) != 4) and 'the past changed'
 
 
+FEET = [  # width, the share used of each window of a and of b, whether the week of b was reset since, and what stands at the right
+  (120, (0.12, 0.01), None, False, '  a 5h 12% week 1% '),
+  (90, (0.12, 0.01), None, False, ''),
+  (90, (0.12, 0.85), None, False, '  a 5h 12% week 85% '),
+  (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b 5h 20% week 99% until Tue 00:16 '),
+  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 1%  b 5h 20% week 0% '),
+]
+
+
+def foot(source):
+  """What is wrong with what the window shows of the limits, or nothing."""
+  for wide, a, b, reset, want in FEET:
+    now, ends = 1e6, [1015200 + 2160, 900000 if reset else 1036800 + 960]
+    kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, ends)))}) for name, used in (('a', a), ('b', b)) if used}
+    kept['~/s/accounts/c/limits.json'] = '{"windo'  # cut by `most`
+    clock = types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime)
+    pieces = lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x]
+    space = {'wrap': lambda name: lambda part: part, 'look': lambda **what: list(kept.items()), 'pieces': pieces, 'json': json, 'time': clock,
+      'me': types.SimpleNamespace(now=now, width=wide, offset=0)}
+    exec(source, space)
+    got = ''.join(said for said, _ in space['limits'](['t', {}, []])[1].get('right', []))
+    if got != want:
+      return 'at %s columns the foot shows %r and not %r' % (wide, got, want)
+
+
 def main():
   sources, failed = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, []
 
@@ -226,7 +251,16 @@ def main():
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
-  print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  shown = read(HERE, 'window.py')
+  bad = foot(shown)
+  bad and failed.append('foot: ' + bad)
+  for old, new in ('0 if resets < me.now else used', 'used'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('if used[kind] >= 0.95 else ""', 'if False else ""'):
+    try:
+      seen = old in shown and foot(shown.replace(old, new))
+    except ValueError:
+      seen = True
+    seen or failed.append('foot: the planted fault %r was not seen' % new)
+  print('%d cases and the foot, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 
