@@ -1,10 +1,10 @@
 //! log: the one truth of a session, in one SQLite file. An event and the acts that it caused stand in it together, or neither does.
 //! The pages of a heap, the open acts and what each prompt waits for stand beside it: all of them can be made again from the log.
-use crate::fault::{Fault, Result};
-use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
+use crate::{fault::{Fault, Result}, people::who};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, Params, Row, Transaction, params};
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
-use std::{fmt, path::Path};
+use std::{fmt, path::Path, time::Duration};
 
 pub(crate) const PAGE: usize = 4096;
 /// A text longer than this stands once, by its digest.
@@ -71,6 +71,9 @@ pub(crate) struct Fact {
   pub(crate) at: f64,
   pub(crate) said: Box<RawValue>,
   pub(crate) cut: Option<String>,
+  /// The person who said an event, from the key that his login gave it.
+  #[serde(skip_serializing_if = "Option::is_none")]
+  pub(crate) who: Option<String>,
 }
 
 /// An event of the past with the acts that it caused.
@@ -140,7 +143,9 @@ fn settle(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
 
 fn fact(row: &Row) -> rusqlite::Result<(Fact, String)> {
   let said: String = row.get(6)?;
-  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, said: RawValue::NULL.to_owned() };
+  let key: Option<String> = row.get(7)?;
+  let who = key.as_deref().and_then(who).map(str::to_owned);
+  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, said: RawValue::NULL.to_owned(), who };
   Ok((fact, said))
 }
 
@@ -311,7 +316,7 @@ impl Log {
   }
 
   fn list(&self, which: &str, words: impl Params) -> Result<Vec<Fact>> {
-    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said from fact {which}"))?;
+    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said, (select key from log where log.n = fact.n) from fact {which}"))?;
     let got = ask.query_map(words, fact)?;
     got.map(|one| {
       let (mut fact, said) = one?;
@@ -377,6 +382,46 @@ impl Log {
   fn pairs(&self, ask: &str) -> Result<Vec<(String, String)>> {
     let mut ask = self.db.prepare_cached(ask)?;
     let got = ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
+  }
+
+  /// Keep a row of the people of a session. It stands under no mind, so no heap hears it and no replay meets it.
+  pub(crate) fn note(&mut self, at: f64, key: Option<&str>, said: &str) -> Result<(i64, i64)> {
+    let to = self.db.transaction()?;
+    let (row, at) = to.query_row("select coalesce(max(row), 0) + 1, max(?, coalesce(max(at), 0)) from log where mind = ''", [at], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    put(&to, &Line { mind: "", row, cause: 0, at, key, said, cut: None })?;
+    let n = to.last_insert_rowid();
+    to.commit()?;
+    Ok((n, row))
+  }
+
+  /// Each row of the people, the oldest first, and the time of the last row of all.
+  pub(crate) fn people(&self) -> Result<(Vec<String>, f64)> {
+    let mut ask = self.db.prepare("select said from fact where mind = '' order by row")?;
+    let got = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    Ok((got, self.db.query_row("select coalesce((select at from log order by n desc limit 1), 0.0)", [], |r| r.get(0))?))
+  }
+
+  /// The right that a person has in a session beside this one, or nothing when he has none. Nothing of that session changes.
+  pub(crate) fn right(path: &Path, who: &str) -> Result<Option<String>> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    let got: Option<String> = db.query_row("select json_extract(said, '$[2]') from fact where mind = '' and kind = 'right' and json_extract(said, '$[1]') = ? order by row desc limit 1", [who], |r| r.get(0)).optional()?;
+    Ok(got.filter(|may| may != "nothing"))
+  }
+
+  /// When a session last heard something, and what a person said to it first. Nothing of that session changes.
+  pub(crate) fn glance(path: &Path) -> Result<(f64, String)> {
+    let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+    db.busy_timeout(Duration::from_secs(5))?;
+    let first = "select json_extract(said, iif(kind = 'say', '$[4]', '$[3]')) from fact where mind = 'main' and kind in ('say', 'prompt') and cause = 0 order by n limit 1";
+    Ok(db.query_row(&format!("select coalesce((select at from log order by n desc limit 1), 0.0), coalesce(({first}), '')"), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  }
+
+  /// The commands of a person that have no answer yet, each by its mind and its name.
+  pub(crate) fn commanded(&self, who: &str) -> Result<Vec<(String, String)>> {
+    let mut ask = self.db.prepare("select mind, 'command' || row from fact as one where kind = 'command' and cause = 0 and cut is null and json_extract(said, '$[1]') = ? and not exists (select 1 from fact where mind = one.mind and row > one.row and kind = 'tell' and json_extract(said, '$[1]') = 'command' || one.row)")?;
+    let got = ask.query_map([who], |r| Ok((r.get(0)?, r.get(1)?)))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 

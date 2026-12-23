@@ -230,10 +230,10 @@ def hear(kind, *words):
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
       say(id, f"{text}\n[close with {shape}]")
     case ["say", who, to, about, text]:
-      if to != "@people":
+      if to[:1] != "@":
         p = prompts.get(to) or prompts["room"]
         p.news, p.idle, p.called = True, 0, p.called or who[0] == "@"
-      say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
+      say(who + f" to {to}" * (to[:1] == "@") + (about and f" about {about}"), text)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: me.model = value
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -344,6 +344,18 @@ async def run(p, name, code):
 
 _offered = []
 
+def people():
+  """Who takes part here, since when each one is gone, and what he may do."""
+  return act("people")
+
+def invite(who, *, may="speak"):
+  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may is read, speak or command."""
+  return act("invite", who, may)
+
+def allow(who, may):
+  """Change what somebody may do, at once: read, speak, command, or nothing, which ends his invitation."""
+  return act("allow", who, may)
+
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 
 def _maker():
@@ -407,7 +419,7 @@ def _off(name):
 def _actions():
   """Each function that a person can call: those of furb, and each of a kit that is no hook."""
   hooked = [f for fs in hooks.values() for f in fs]
-  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
+  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload people invite allow".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
   return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
 
 def _kind(t):

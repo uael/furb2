@@ -6,7 +6,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 
   python3 check/kills.py [kills] [seed] [sessions at once]
   python3 check/kills.py --plant    the control: one command that ended is made to run again, and the check must see it"""
-import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+import collections, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
@@ -19,7 +19,7 @@ await write((await read(f"f{n % 5}.txt")).replace(f"{n}\\n", f"{n}!\\n"))
 await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: close(n)
 '''
-TASK = [{"who": "check"}, {"key": "task", "to": "", "prompt": "work", "shape": "int"}]
+TASK = [{"key": "task", "to": "", "prompt": "work", "shape": "int"}]
 
 class Session:
   def __init__(self, folder, seed):
@@ -78,7 +78,7 @@ class Session:
   def begin(self):
     self.start()
     self.until("door", 120, self.say).close()
-    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = '@check task'"))
+    self.until("task in the log", 60, lambda: self.rows(f"select 1 from log where key = '@{getpass.getuser()} task'"))
     self.end()
     self.start()
     began = time.monotonic()

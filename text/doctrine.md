@@ -17,6 +17,7 @@ what others say, and nothing else. The code below is the code that runs under yo
 - A prompt asks a mind for a value. Answer yours with close(value) once what you saw proves it done, or names what blocks it.
 - Ask what code cannot decide: prompt(bool, question) asks yourself, to="@people" a person.
 - The room is where people talk, many at once. Answer there with tell(), and start work without leaving them to wait.
+- people() says who is here and what each may do. Only a person gives a right, with /invite or /allow. allow(who, may) takes one away.
 - An act that you leave running wakes you at its end, and act.cancel() stops it.
 - A mistake is worth more than its repair: find what let it happen and change that, here or in a kit, with a test that failed before.
 - A path that starts with furb: reads what furb is made of, such as furb:guest/kernel.py, which runs the code that you read here.

@@ -98,7 +98,7 @@ def main():
   (base / "room").mkdir(parents=True); (base / "home").mkdir()
   (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
-  began, w, bad = time.monotonic(), Window(base, who=getpass.getuser()), None  # Claude Code finds its login by the name of the user
+  began, w, bad = time.monotonic(), Window(base), None  # Claude Code finds its login by the name of the user
   try: work(w)
   except AssertionError as why: bad = why
   finally:

@@ -4,7 +4,7 @@ One real daemon serves a folder of its own, with a script in place of the model.
 `furb`, the files and the door. It ends with a kill and a new start, which must change nothing.
 
   python3 check/settings.py"""
-import json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
+import getpass, json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -30,7 +30,7 @@ class Open(Session):
     self.door = self.until("door", 120, self.say)
     self.door.settimeout(0.05)
     self.rest = b""
-    self.send({"who": "ada", "facts": 0})
+    self.send({"facts": 0})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
@@ -136,7 +136,7 @@ def check(s):
   s.send({"key": "talk", "to": "", "say": "hello"})
   s.wait("reply", 20, lambda: replies() > before)
   turns = next(x["fact"]["said"][4] for x in reversed(s.seen) if "fact" in x and x["fact"]["said"][0] == "reply")
-  law(any("@ada gave /twice ada" in text for _, text in turns) and any("greet" in text and "turned off" in text for _, text in turns), "the model reads what was done", turns)
+  law(any(f"@{getpass.getuser()} gave /twice ada" in text for _, text in turns) and any("greet" in text and "turned off" in text for _, text in turns), "the model reads what was done", turns)
   s.end()
 
   db = sqlite3.connect(s.place / "log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()

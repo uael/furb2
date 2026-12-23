@@ -14,7 +14,7 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -219,12 +219,14 @@ def press(name, *x):
 
 def words(f, rest):
   """The words after a command, each in the type that the signature gives. The last text takes the rest of the line."""
-  takes = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
+  every = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
+  takes, only = [p for p in every if p.kind is not p.KEYWORD_ONLY], "|".join(p.name for p in every if p.kind is p.KEYWORD_ONLY)
   got, named = [], {}
+  while only and (m := re.search(rf"(?:^|\s)({only})=(\S+)\s*$", rest)): named[m[1]] = m[2]; rest = rest[:m.start()]
   for i, p in enumerate(takes):
     rest = rest.strip()
     if not rest: break
-    while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in takes]: named[m[1]] = m[2]; rest = rest[m.end():]
+    while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in every]: named[m[1]] = m[2]; rest = rest[m.end():]
     if not rest or p.name in named: continue
     one, rest = (rest, "") if i == len(takes) - 1 or p.kind is p.VAR_POSITIONAL else (rest.split(None, 1) + [""])[:2]
     got.append(p.annotation(one) if p.annotation in (int, float) else one)
@@ -324,9 +326,20 @@ def over(mind, id, at, value=None, error=None):
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((mind, id), None)
 
-def fact(n, mind, row, cause, at, said, cut=None, **_):
+def person(said): return next((p for p in me.people if p["name"] == "@" + said.lstrip("@")), None)
+def others(): return [p for p in me.people if p["name"] != "@" + me.who]
+
+def noted_people(kind, who, what="", by="", *_):
+  """A row of the people, in words, or nothing for one that this person needs no word of."""
+  if kind == "right": return f"{by} ended the invitation of {who}" if what == "nothing" else f"{by} lets {who} {what}"
+  if who != "@" + me.who: return f"{who} is here" if kind == "came" else f"{who} left"
+
+def fact(n, mind, row, cause, at, said, cut=None, who=None, **_):
   me.n, me.first = max(me.n, n), min(me.first or n, n)
   key, (kind, *w) = f"n{n}", said
+  if not mind:
+    told = noted_people(kind, *w)
+    return told and put("note", at, key, text=told, style="faint")
   if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
   if cause:
     a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
@@ -360,7 +373,7 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
     case "prompt", [id, shape, text, *_]:
       id = id or f"prompt{row}"
       asked[mind, id] = State(shape=shape, text=text, at=at)
-      if "." not in id and (mind, id) not in acts: talk(None, at, key, who="", text=text, to="", about="", mine=True)
+      if "." not in id and (mind, id) not in acts: talk(None, at, key, who=who or "", text=text, to="", about="", mine=who in (None, "@" + me.who))
     case "done", [id, value, error]:
       over(mind, id, at, value, error)
     case "answer", [who, id, value, *_]:
@@ -423,10 +436,12 @@ def line(said):
   """One line of the door."""
   match said:
     case {"fact": f}: fact(**f)
+    case {"you": who, "may": may, "people": all_}: me.who, me.may, me.people = who[1:], may, all_
     case {"open": facts}:
       for f in facts: acts.setdefault((f["mind"], f"{f['said'][0]}{f['row']}"), Act(f["mind"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
     case {"older": facts}: older(facts)
-    case {"kept": key}:
+    case {"kept": key, **more}:
+      if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
       if one := state("sent").get(key):
         if one["text"]: one["got"] = True
         else: del state("sent")[key]
@@ -471,7 +486,7 @@ def hear(kind, *x):
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
-      do("send", {"who": me.who, "facts": me.n, **({} if me.n else {"last": 400})})
+      do("send", {"window": True, "facts": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]: me.linked, me.why, me.asking = False, why, False
     case ["paper" | "focused" as name, value]: setattr(me, name, value)

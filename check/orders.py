@@ -272,7 +272,7 @@ class Walk:
     can = []
     for name, (kind, by, words) in self.open.items():
       if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(self.programs), rnd.choice([100] * 9 + [300_000])])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["the provider refused", "too long by 7 tokens"]))]
-      elif kind == "prompt" and words[0] != "@people":
+      elif kind == "prompt" and words[0][:1] != "@":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
@@ -293,7 +293,8 @@ class Walk:
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
   def say(self, to):
-    if to != "@people": self.fresh.add(to or "room"); self.called.add(to or "room")
+    if to == "@people" and self.rows % 2: to = "@bob"  # one of them, and the walks stay those that the plants were tuned on
+    if to[:1] != "@": self.fresh.add(to or "room"); self.called.add(to or "room")
     says = ["", *(s for c in self.checks for s in getattr(c, "SAYS", []))]
     self.said.append(f"message {len(self.said)} of ada. {says[self.rows % len(says)]}"); self.step("say", "@ada", to, "", self.said[-1])
 
@@ -314,7 +315,7 @@ class Walk:
     """From here the model answers each prompt at once and each act ends. All must come to rest."""
     before, most = self.replies, 6 * (len(self.shapes) + len(self.open) + len(self.said) + 4)
     first = lambda which: next((n for n, a in self.open.items() if which(n, *a)), None)
-    mind = lambda n, kind, by, words: kind == "prompt" and words[0] != "@people"
+    mind = lambda n, kind, by, words: kind == "prompt" and words[0][:1] != "@"
     while self.open or self.clock is not None:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):

@@ -3,12 +3,12 @@
 mod draw;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
+use crate::{Here, far::{self, Far, PING, Ssh}, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
 use compio::runtime::Runtime;
 use draw::Painter;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fs, io::{self, ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a part, and for the size of a terminal that does not tell it.
@@ -26,7 +26,7 @@ const FAULTS: u32 = 3;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
-  Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
+  Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8>, ssh: Option<Ssh> },
 }
 
 /// What the heap of a window is made of: its kernel and its engine, and then each kit by its name.
@@ -42,6 +42,21 @@ enum Goes {
   Out,
   /// A newer build stands in the place of this one.
   Over,
+}
+
+/// The names under which the parts keep what one window alone types, what it sent and what was typed before.
+const DRAFT: &str = "draft";
+const SENT: &str = "sent";
+const PAST: &str = "past";
+/// What names the slot of a window that goes on as a newer build.
+const SLOT: &str = "FURB_SLOT";
+
+/// Where one window keeps what its parts keep. Each open window holds one alone by a lock, so two windows of one person have two drafts. The
+/// lock stands beside the state, since a file that is replaced can hold none.
+struct Slot {
+  name: String,
+  path: PathBuf,
+  _lock: fs::File,
 }
 
 struct Window<'a> {
@@ -64,8 +79,10 @@ struct Window<'a> {
   faults: u32,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
-  /// The file that holds what the parts of this person keep.
-  kept: String,
+  slot: Slot,
+  /// When it next says to another machine that it still stands, and how often in a row that machine was not reached.
+  ping: f64,
+  missed: u32,
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
@@ -78,8 +95,71 @@ fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
 }
 
-fn who() -> String {
-  env::var("USER").unwrap_or_else(|_| "somebody".to_owned())
+impl Slot {
+  /// Take a slot that no other window holds.
+  fn take(folder: &Path, name: &str) -> Option<Self> {
+    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(folder.join(format!("window.{name}.lock"))).ok()?;
+    lock.try_lock().ok()?;
+    Some(Self { name: name.to_owned(), path: folder.join(format!("window.{name}.json")), _lock: lock })
+  }
+
+  fn read(&self) -> Value {
+    fs::read(&self.path).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null)
+  }
+
+  fn write(&self, state: &Value) -> Result<()> {
+    files::replace(&self.path, state.to_string().as_bytes()).map_err(Fault::at(&self.path))
+  }
+
+  /// The slot of a window that opens, with what it finds there: that of the window which closed last, or a new one beside those that are open.
+  /// What another closed window never sent goes along, and its draft stands among what was typed before.
+  fn open(folder: &Path) -> Result<(Self, Value)> {
+    let mut names: Vec<(Option<SystemTime>, String)> = fs::read_dir(folder).map_err(Fault::at(folder))?.flatten().filter_map(|one| {
+      let name = one.file_name().to_str()?.strip_prefix("window.")?.strip_suffix(".json")?.to_owned();
+      Some((one.metadata().and_then(|file| file.modified()).ok(), name))
+    }).collect();
+    names.sort_unstable_by(|one, two| two.cmp(one));
+    let before = env::var(SLOT).ok();
+    names.sort_by_key(|(_, name)| Some(name) != before.as_ref());
+    let latest = names.first().map(|(_, name)| folder.join(format!("window.{name}.json")));
+    let mut free = names.iter().filter_map(|(_, name)| Self::take(folder, name));
+    let (own, mut state) = if let Some(own) = free.next() { let state = own.read(); (own, state) } else {
+      let own = (1..=names.len() + 64).map(|n| n.to_string()).filter(|name| names.iter().all(|(_, known)| known != name)).find_map(|name| Self::take(folder, &name));
+      let own = own.ok_or_else(|| Fault::Refused(format!("no window can keep its draft in {}", folder.display())))?;
+      let mut state = latest.and_then(|path| fs::read(path).ok()).and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+      if let Some(all) = state.as_object_mut() {
+        all.retain(|name, _| name != DRAFT && name != SENT);
+      }
+      (own, state)
+    };
+    for other in free {
+      let mut old = other.read();
+      if adopt(&mut state, &mut old) {
+        // First here and then there: a kill between the two leaves an event twice, and its key makes it count once.
+        own.write(&state)?;
+        other.write(&old)?;
+      }
+    }
+    Ok((own, state))
+  }
+}
+
+/// Take what a closed window never sent, and a copy of its draft. It says whether the other state changed.
+fn adopt(state: &mut Value, old: &mut Value) -> bool {
+  if state.is_null() {
+    *state = json!({});
+  }
+  let draft = old.pointer("/draft/text").and_then(Value::as_str).filter(|text| !text.trim().is_empty()).map(str::to_owned);
+  let sent = old.get_mut(SENT).and_then(Value::as_object_mut).map_or_default(mem::take);
+  let Some(state) = state.as_object_mut() else { return false };
+  if let Some(draft) = draft && let Some(past) = state.entry(PAST).or_insert_with(|| json!({"said": []})).get_mut("said").and_then(Value::as_array_mut) && !past.iter().any(|one| *one == draft) {
+    past.push(json!(draft));
+  }
+  let moved = !sent.is_empty();
+  if let Some(own) = state.entry(SENT).or_insert_with(|| json!({})).as_object_mut() {
+    own.extend(sent);
+  }
+  moved
 }
 
 /// How far the clock of the wall stands from that of the world, in seconds.
@@ -119,23 +199,31 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here) -> Result<()> {
   let texts = texts(here)?;
+  let first = match &here.far {
+    None => None,
+    Some(far) => {
+      writeln!(io::stderr(), "furb: reaching {}", far.host).map_err(|why| Fault::File("the terminal".to_owned(), why))?;
+      let (stream, ssh) = far.enter(here)?;
+      stream.set_nonblocking(true).map_err(Fault::at(&here.session))?;
+      Some(Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: Some(ssh) })
+    }
+  };
   let term = Term::enter()?;
   let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
-  let mut link = Link::Down { child: None, next: 0.0 };
-  let early = join(here, &mut link, now());
+  let (mut link, early) = first.map_or((Link::Down { child: None, next: 0.0 }, None), |link| (link, Some(json!(["linked"]).to_string())));
+  let early = early.or_else(|| join(here, &mut link, now()));
   let guest = here.guest()?;
   let heap = fresh(here, &runtime, &guest, &texts)?;
-  let kept = format!("window.{}.json", who());
+  let (slot, old) = Slot::open(&here.session)?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, slot, ping: 0.0, missed: 0, shut: BTreeMap::new(), goes: Goes::On, build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
-  let newer = window.goes == Goes::Over;
+  let newer = (window.goes == Goes::Over).then(|| window.slot.name.clone());
   drop(window);
   done?;
-  if newer { again() } else { Ok(()) }
+  newer.map_or(Ok(()), |slot| again(&slot))
 }
 
 /// When the file of this program was built. A file that is not old enough can still be half written.
@@ -145,9 +233,9 @@ fn built() -> Option<SystemTime> {
 
 /// Go on as the build that stands there now. The state of the parts stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn again() -> Result<()> {
+fn again(slot: &str) -> Result<()> {
   let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
-  Err(Fault::at(&program)(Command::new(&program).exec()))
+  Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).env(SLOT, slot).exec()))
 }
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
@@ -156,9 +244,22 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
   if *next > now {
     return None;
   }
+  if let Some(far) = &here.far {
+    let got = far.reach(here, false).and_then(|(stream, ssh)| stream.set_nonblocking(true).map(|()| (stream, ssh)).map_err(Fault::at(&here.session)));
+    return match got {
+      Ok((stream, ssh)) => {
+        *link = Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: Some(ssh) };
+        None
+      }
+      Err(why) => {
+        *next = now + 5.0;
+        Some(json!(["lost", why.to_string()]).to_string())
+      }
+    };
+  }
   *next = now + 0.05;
   if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
-    *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
+    *link = Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: None };
     return Some(json!(["linked"]).to_string());
   }
   let ended = match child {
@@ -191,10 +292,11 @@ impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
     let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    let folder = self.here.far.as_ref().map_or(folder, Far::name);
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     self.state = Some((old.clone(), f64::INFINITY));
-    let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
+    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = vec![json!(["open", about, old]).to_string()];
     events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
     events.append(&mut self.next);
@@ -209,6 +311,10 @@ impl Window<'_> {
       }
       if now >= self.watch {
         self.look(now)?;
+      }
+      if self.here.far.is_some() && now >= self.ping && let Link::Up { out, .. } = &mut self.link {
+        out.extend_from_slice(b"{}\n");
+        self.ping = now + PING;
       }
       self.keep(now)?;
       let (typed, heard) = self.wait(now)?;
@@ -303,8 +409,8 @@ impl Window<'_> {
 
   /// Send what waits, and read what the session said.
   fn hear(&mut self) -> Vec<String> {
-    let Link::Up { stream, rest, out } = &mut self.link else { return Vec::new() };
-    let mut lost = false;
+    let Link::Up { stream, rest, out, ssh } = &mut self.link else { return Vec::new() };
+    let (mut lost, mut why) = (false, None);
     while !out.is_empty() && !lost {
       match stream.write(out) {
         Ok(size) => drop(out.drain(..size)),
@@ -326,10 +432,25 @@ impl Window<'_> {
     }
     let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
     let lines: Vec<u8> = rest.drain(..end).collect();
-    let mut events: Vec<String> = String::from_utf8_lossy(&lines).lines().map(|line| format!("[\"line\",{line}]")).collect();
+    let (lines, mut events) = (String::from_utf8_lossy(&lines), Vec::new());
+    let mut lines = lines.lines();
+    if let Some(ssh) = ssh && !ssh.opened && let Some(first) = lines.next() {
+      match far::opened(first) {
+        Ok(()) => {
+          (ssh.opened, self.missed) = (true, 0);
+          events.push(json!(["linked"]).to_string());
+        }
+        Err(shut) => (lost, why) = (true, Some(shut)),
+      }
+    }
+    events.extend(lines.map(|line| format!("[\"line\",{line}]")));
     if lost {
-      self.link = Link::Down { child: None, next: 0.0 };
-      events.push(json!(["lost", "connecting again"]).to_string());
+      let ended = ssh.as_mut().zip(self.here.far.as_ref()).map(|(ssh, far)| ssh.ended(far, self.here));
+      // A machine that is away is tried again after 1, 2, 4, 8 and then each 15 seconds.
+      let next = if ended.is_some() { now() + f64::from(1_u32 << self.missed.min(4)).min(15.0) } else { 0.0 };
+      self.missed += u32::from(ended.is_some());
+      self.link = Link::Down { child: None, next };
+      events.push(json!(["lost", why.or(ended).unwrap_or_else(|| "connecting again".to_owned())]).to_string());
     }
     events
   }
@@ -373,7 +494,7 @@ impl Window<'_> {
   /// Begin again in a new heap, which reads the session anew. What the parts kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = fs::read(self.here.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+    let old = self.slot.read();
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
     if matches!(self.link, Link::Up { .. }) {
@@ -466,8 +587,7 @@ impl Window<'_> {
   fn keep(&mut self, now: f64) -> Result<()> {
     if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
       *at = f64::INFINITY;
-      let path = self.here.session.join(&self.kept);
-      files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
+      self.slot.write(state)?;
     }
     Ok(())
   }

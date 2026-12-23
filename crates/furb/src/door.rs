@@ -1,6 +1,14 @@
 //! door: what stands between a session and those who use it. Each side writes one JSON object to a line.
 //!
-//! A client says `{"who": "ada"}` first, and `{"facts": n}` to read each row of the log after n, then each new one as it comes.
+//! A client says `{"facts": n}` to read each row of the log after n, then each new one as it comes. A fact that a person said names him as `who`.
+//!
+//! Nobody says who he is. The door opens to the account of the machine alone, so who comes through it is its owner. `furb door <name>`, which
+//! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
+//! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}]}` at each change. A
+//! right is read, speak or command, each with those before it, and each line is held against the right of that moment. With `"window": true`
+//! beside `facts` the person counts as here. `{"key": k, "invite": "bob github:bob", "may": "speak"}` lets somebody in and
+//! `{"key": k, "allow": "bob", "may": "nothing"}` changes what he may do. No mind is asked for either, and `kept` holds what to tell as `text`.
+//!
 //! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
 //! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
 //! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
@@ -8,7 +16,7 @@
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
 //! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as fact n, which is row r of its mind, and
 //! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the shape. A field that nobody knows is
-//! passed over.
+//! passed over, and a line that has a key and no request that this daemon knows is refused, with the fields that it does not know.
 //!
 //! Who reads facts also gets what no row holds. `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each
 //! change. `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
@@ -34,14 +42,26 @@
 //! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
 //! it back. Its answer names the file, the line, the old value and the new one.
-use crate::{look::Look, session::MAIN};
-use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
+use crate::{look::Look, people::{self, May, People}, session::MAIN};
+use compio::{BufResult, io::{AsyncRead as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, rc::Rc};
+use std::{collections::BTreeMap, mem, rc::Rc};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
+
+/// How far a connection came.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stage {
+  /// It has said nothing yet, so a login can still name it.
+  Fresh,
+  Speaks,
+  /// It is a window, whose person counts as here.
+  Window,
+  /// It is told no more than what waits for it, and then it ends.
+  Ends,
+}
 
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -60,10 +80,20 @@ pub(crate) struct Client {
   pub(crate) config: u64,
   /// How far it read along with each act that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
-  pub(crate) who: String,
+  /// How far it was told who takes part.
+  pub(crate) people: u64,
+  pub(crate) stage: Stage,
+  who: String,
+}
+
+/// What a client asks about the people.
+pub(crate) enum Asks {
+  Invite,
+  Allow,
 }
 
 pub(crate) enum Asked {
+  People { key: String, asks: Asks, who: String, may: String },
   Nothing,
   Older { before: i64, most: i64 },
   Look { key: String, look: Look },
@@ -73,7 +103,13 @@ pub(crate) enum Asked {
 
 #[derive(Deserialize)]
 struct Line {
-  who: Option<String>,
+  login: Option<String>,
+  #[serde(default)]
+  window: bool,
+  invite: Option<String>,
+  allow: Option<String>,
+  #[serde(default)]
+  may: String,
   facts: Option<i64>,
   last: Option<i64>,
   before: Option<i64>,
@@ -100,11 +136,14 @@ struct Line {
   answer: Option<String>,
   #[serde(default)]
   value: Value,
+  /// The fields that nobody knows here, as a newer client writes them.
+  #[serde(flatten)]
+  more: BTreeMap<String, Value>,
 }
 
 impl Client {
-  pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), who: "@somebody".to_owned() }
+  pub(crate) fn new(stream: Rc<UnixStream>, owner: &str) -> Self {
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, stage: Stage::Fresh, who: owner.to_owned() }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {
@@ -116,13 +155,61 @@ impl Client {
     self.put(&json!({"refused": key, "why": why}));
   }
 
-  pub(crate) fn asked(&mut self, line: &str) -> Result<Asked, String> {
-    let line: Line = serde_json::from_str(line).map_err(|why| why.to_string())?;
-    if let Some(who) = &line.who {
-      self.who = format!("@{}", who.trim_start_matches('@'));
+  pub(crate) fn who(&self) -> &str {
+    &self.who
+  }
+
+  /// Who takes part, when that changed since it was told last.
+  pub(crate) fn news(&mut self, people: &People) -> Option<Value> {
+    let new = self.from.is_some() && mem::replace(&mut self.people, people.changed) != people.changed;
+    new.then(|| people.told(&self.who))
+  }
+
+  /// Say a last thing, and end the connection.
+  pub(crate) fn end(&mut self, why: &str) {
+    self.refuse("", why);
+    (self.from, self.stage) = (None, Stage::Ends);
+  }
+
+  /// Take the name that a login gives. It comes before all else, so nothing that a guest says can hold one.
+  fn login(&mut self, name: &str, people: &People) -> Result<Asked, String> {
+    let who = people::name(name)?;
+    if mem::replace(&mut self.stage, Stage::Speaks) != Stage::Fresh {
+      return Err("only a login says who somebody is".to_owned());
     }
+    if who == people.owner() || people.may(&who) == May::Nothing {
+      self.end(&format!("nobody invited {name} to this session"));
+      return Ok(Asked::Nothing);
+    }
+    self.who = who;
+    self.put(&people.told(&self.who));
+    Ok(Asked::Nothing)
+  }
+
+  /// What a line asks, when its person may ask it now. A refusal names the key of the line.
+  pub(crate) fn asked(&mut self, line: &str, people: &People) -> Result<Asked, (String, String)> {
+    let line: Line = serde_json::from_str(line).map_err(|why| (String::new(), why.to_string()))?;
+    if self.stage == Stage::Ends {
+      return Ok(Asked::Nothing);
+    }
+    let key = line.look.as_ref().unwrap_or(&line.key).clone();
+    if let Some(name) = &line.login {
+      return self.login(name, people).map_err(|why| (key, why));
+    }
+    if self.stage == Stage::Fresh {
+      self.stage = Stage::Speaks;
+    }
+    let may = people.may(&self.who);
+    let needs = if line.command.is_some() || line.invite.is_some() || line.allow.is_some() { May::Command } else if line.say.is_some() || line.prompt.is_some() || line.answer.is_some() || line.stop.is_some() { May::Speak } else { May::Read };
+    if may < needs {
+      return Err((key, format!("you may {} here, and not {}: {} can change that with /allow {} {}", may.word(), needs.word(), people.owner(), self.who.trim_start_matches('@'), needs.word())));
+    }
+    self.wants(line, may).map_err(|why| (key, why))
+  }
+
+  fn wants(&mut self, line: Line, may: May) -> Result<Asked, String> {
     if let Some(from) = line.facts {
-      (self.from, self.last) = (Some(from), line.last);
+      (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
     if let Some(before) = line.before {
       return Ok(Asked::Older { before, most: line.most.unwrap_or(400).clamp(0, 4000) });
@@ -130,16 +217,22 @@ impl Client {
     if let Some(key) = line.look {
       let most = line.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
       let look = match (line.files, line.paths) {
-        (Some(patterns), _) => Look::Files { patterns, most },
+        // The files of the owner are open to who could read them with a command as well.
+        (Some(patterns), _) => Look::Files { patterns: if may < May::Command { Vec::new() } else { patterns }, most },
         (None, Some(word)) => Look::Paths(word),
         (None, None) => Look::Models,
       };
       return Ok(Asked::Look { key, look });
     }
     let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, .. } = line;
-    if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
+    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, invite, allow, may, facts, more, .. } = line;
+    if key.is_empty() && [&say, &prompt, &command, &stop, &answer, &invite, &allow].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
+    }
+    for (asks, who) in [(Asks::Invite, invite), (Asks::Allow, allow)] {
+      if let Some(who) = who {
+        return Ok(Asked::People { key, asks, who, may });
+      }
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name, key, value });
@@ -152,8 +245,12 @@ impl Client {
       vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {
       vec![json!("stop"), json!(name)]
-    } else {
+    } else if key.is_empty() || facts.is_some() {
       return Ok(Asked::Nothing);
+    } else {
+      // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
+      let named: Vec<&str> = more.keys().map(String::as_str).collect();
+      return Err(format!("this furb knows no request in that line, whose fields it does not know are: {}", if named.is_empty() { "none".to_owned() } else { named.join(", ") }));
     };
     Ok(Asked::Event { to, key, words })
   }
@@ -177,9 +274,11 @@ pub(crate) async fn lines(stream: &UnixStream, mut rest: Vec<u8>) -> Option<(Vec
   }
 }
 
-pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
+/// Send what waits for a client. After the last of it the other side reads an end.
+pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> bool {
   let mut stream = stream;
-  stream.write_all(bytes).await.0.is_ok()
+  let well = stream.write_all(bytes).await.0.is_ok();
+  if last { stream.shutdown().await.is_ok() && well } else { well }
 }
 
 /// The program and the size that a provider wrote, as the kernel takes them.

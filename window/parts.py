@@ -25,6 +25,8 @@ def screen():
 def top():
   mind = minds.get("main", {})
   right = [("● ", "good"), (mind.get("model", ""), "dim")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn")]
+  here = [p["name"][1:] for p in others() if p["here"]]
+  if me.linked and here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
   if me.linked and mind.get("used"): right.append((f"  {mind['used'] / 1000:.0f}k read", "faint"))
   return column(text(("furb ", "bold accent"), (me.folder, "dim"), lead=" ", right=[*right, " "], cut=True), text(("─" * me.width, "line"), cut=True))
 
@@ -359,12 +361,12 @@ def usage():
 @complete("/")
 def commands(_): return [[n, about] for n, (_, about) in usage().items()]
 
-def people(): return sorted({i.who[1:] for i in items if i.sort == "talk" and i.who[:1] == "@"} - {me.who})
+def people(): return sorted({p["name"][1:] for p in others()})
 
 @complete("@")
 def names(so):
   """Whom a message can go to, then the files that it can speak of."""
-  return [["people", "everyone here, and no mind"], *([p, "a person"] for p in people()), *([m, f"a mind, {s.get('model') or 'no model'}"] for m, s in minds.items()), *([p, ""] for p in look(paths=so))]
+  return [["people", "everyone here, and no mind"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"a mind, {s.get('model') or 'no model'}"] for m, s in minds.items()), *([p, ""] for p in look(paths=so))]
 
 @complete("/model")
 def models(_):
@@ -408,7 +410,7 @@ def typed():
   a, to = turned(), aimed(draft.text)[0]
   goes = to.get("for") or to["to"]
   if now.seek is not None: return box(edit(now.seek, len(now.seek), hint="Find in this session"), title=(" find ", "warn"), edge="round", style="warn", lead=("› ", "warn"))
-  return box(edit(draft.text, draft.caret, hint="Say what you want done" if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=(f" answer {a.mind} ", "warn") if a else (f" to {goes} ", "accent") if goes else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
+  return box(edit(draft.text, draft.caret, hint=("You read along here" if me.may == "read" else "Say what you want done") if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=(f" answer {a.mind} ", "warn") if a else (f" to {goes} ", "accent") if goes else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
 
 @part("foot")
 def foot():
@@ -629,6 +631,35 @@ def help():
   """Say what each command does."""
   put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- `/{n}` {about}" for n, (_, about) in usage().items()))
 
+
+RIGHTS = {"read": "reads along", "speak": "speaks to people and minds", "command": "gives commands too"}
+
+@command
+def people_():
+  """Say who takes part, who is here, since when each other one is gone, and what each may do."""
+  gone = lambda p: "is here" if p["here"] else f"is gone for {seconds(me.now - p['gone'])}" if p["gone"] else "never came"
+  put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- **{p['name']}** {gone(p)}, {RIGHTS[p['may']]}" + ", owns this machine" * p["owner"] for p in me.people))
+
+@command
+def invite(who, *, may="speak"):
+  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may=read lets him only look on."""
+  send(invite=who, may=may)
+
+@command
+def allow(who, may):
+  """Change what somebody may do, at once: read, speak, command, or nothing, which ends his invitation."""
+  send(allow=who, may=may)
+
+@complete("/invite")
+def guests(so):
+  name, space, _ = so.partition(" ")
+  return [[f"{name} github:{name}", "with the keys that GitHub knows of him"], [f"{name} ssh-ed25519 ", "with a public key that he gave you"]] if name and space else []
+
+@complete("/allow")
+def rights(so):
+  name, space, _ = so.partition(" ")
+  if space: return [[f"{name} {r}", about] for r, about in {**RIGHTS, "nothing": "ends his invitation and closes his windows"}.items()]
+  return [[p["name"][1:], RIGHTS[p["may"]]] for p in others() if not p["owner"]]
 
 # The settings: every key with its value, where it comes from, and a change of it in its place.
 

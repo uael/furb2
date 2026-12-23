@@ -4,11 +4,12 @@
   uv run --no-project --with pyte python -B check/window.py draft      some of them, by name
 
 Each scenario starts the real `furb` in a folder of its own, with a script in place of a model, and reads the screen that its bytes draw."""
-import fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+import fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
 import pyte
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
+ME = getpass.getuser()
 SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
 ask = json.load(open("ask.json"))
@@ -17,11 +18,20 @@ print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in 
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
+SSHD = '''#!/usr/bin/env python3
+import os, re, sys
+lines = open("{keys}").read().splitlines() if os.path.exists("{keys}") else []
+line = next((line for line in lines if "{key}" in line.split()), None)
+if not line: sys.exit("Permission denied (publickey).")
+order = re.match(r'restrict,command="((?:[^"\\\\]|\\\\.)*)" ', line)[1].replace('\\\\"', '"')
+os.execve("/bin/sh", ["sh", "-c", order], {{"HOME": os.environ["HOME"], "USER": os.environ["USER"], "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "SSH_ORIGINAL_COMMAND": " ".join(sys.argv[2:])}})
+'''
+
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  def __init__(self, base, wide=100, high=30, who="ada"):
+  def __init__(self, base, wide=100, high=30, env={}, place=None):
     self.base, self.size = base, (wide, high)
-    self.room, self.who = base / "room", who
+    self.room, self.env, self.words = base / "room", env, ["furb", *[place] * bool(place)]
     self.open()
   def open(self):
     wide, high = self.size
@@ -30,7 +40,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
+      os.execve(FURB, self.words, {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -65,11 +75,29 @@ class Window:
     done = subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
     assert not must or not done.returncode, "no daemon ran"
   def kill(self):
-    os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
-  def said(self):
-    """What people said, as the log holds it."""
+    # First the terminal: a Mac lets no program end whose last output nobody took.
+    os.kill(self.pid, signal.SIGKILL); os.close(self.fd); os.waitpid(self.pid, 0)
+  def said(self, word=4):
+    """What people said, or who did, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
-    return [json.loads(line)[4] for line in got.splitlines()]
+    return [json.loads(line)[word] for line in got.splitlines()]
+
+class Link:
+  """What stands between two machines, in place of ssh: it finds the key of a person in the file of keys and runs what stands before it, with
+  the little that a login brings, as sshd does. The sshd of a Mac serves root alone, so check/far.py proves the real one."""
+  def __init__(self, base):
+    self.base, self.ssh = base, base / "ssh"
+    self.ssh.mkdir()
+  def key(self, name): subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", self.ssh / name], check=True)
+  def person(self, name):
+    """His public key, and what his programs run with."""
+    self.key(name)
+    public = (self.ssh / f"{name}.pub").read_text().strip()
+    tools = self.ssh / f"{name}-bin"
+    tools.mkdir()
+    (tools / "ssh").write_text(SSHD.format(keys=self.base / "home/authorized_keys", key=public.split()[1])); (tools / "ssh").chmod(0o755)
+    (self.base / name).mkdir()
+    return public, {"PATH": f"{tools}:{os.environ['PATH']}", "FURB_HOME": str(self.base / name)}
 
 def draft(w):
   """A daemon that is killed takes no key, and a window that is killed gives the draft back."""
@@ -118,7 +146,7 @@ def fill(w, many):
   import socket
   link = socket.socket(socket.AF_UNIX)
   back = os.getcwd(); os.chdir(w.session()); link.connect("door"); os.chdir(back)
-  link.sendall(b'{"who":"bob"}\n' + b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
+  link.sendall(b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
 
@@ -280,22 +308,44 @@ def pi(w):
   w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi", 10)
 
 def people(w):
-  """Two people in one session: each sees who said what, what one says to the other wakes no model, and each keeps a draft of his own."""
+  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away acts at once, and each
+  window of a person keeps a draft of its own."""
   w.until("● script")
-  bob = Window(w.base, who="bob")
+  link = Link(w.base)
+  (key, his), (_, other) = link.person("bob"), link.person("eve")
+  w.type(f"/invite bob {key}\r")
+  w.until("bob comes in with")
+  far = lambda env, *words, say=b"": subprocess.run(["ssh", "far", *words], env={**os.environ, **env}, input=say, capture_output=True, timeout=30)
+  got = far(his, "echo a shell", say=b'{"open": "/"}\n')
+  assert b"nobody invited bob to /" in got.stdout and b"a shell" not in got.stdout, got
+  assert b"Permission denied" in far(other, "true").stderr, "a key that nobody invited opens the door"
+  bob, two = Window(w.base, env=his, place=f"far:{w.room}"), Window(w.base)
   try:
-    bob.until("● script")
+    bob.until("● script", 20); two.until("● script")
+    w.until("@bob is here"); bob.until(f"● {ME}")
     bob.type("@people lunch?\r")
     w.until(r"@bob to @people"); w.until("lunch\\?")
-    w.type("mine"); bob.type("his")
-    w.until("│ mine"); bob.until("│ his")
-    w.rest(0.8); bob.rest(0.3)
+    w.type("mine"); two.type("second"); bob.type("his")
+    w.until("│ mine"); two.until("│ second"); bob.until("│ his")
+    for one in w, two, bob: one.rest(0.8)
     assert "heard" not in w.text(), w.text()
-    bob.kill(); bob.open()
-    bob.until("│ his")
-    w.type("\x15hello\r")
-    w.until("heard"); bob.until("@ada"); bob.until("heard")
-  finally: bob.kill()
+    for one in w, two, bob: one.kill()
+    w.open(); w.until("● script"); two.open(); two.until("● script"); bob.open(); bob.until("│ his", 20)
+    assert sorted(re.findall("│ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()
+    bob.until("● script", 20)
+    bob.type("\x15hello\r")
+    w.until("@bob +\\d"); w.until("heard"); bob.until("heard")
+    assert w.said(1)[-1] == "@bob", w.said(1)
+    w.type("\x15/allow bob read\r"); bob.until("You read along here", 5)
+    bob.type("more\r"); bob.until("you may read here, and not speak"); bob.until("│ more")
+    w.type("/allow bob nothing\r")
+    print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob', 5) * 1000:.0f} ms")
+    w.rest(1)
+    assert b"Permission denied" in far(his, "true").stderr, "the key of a guest stays"
+  finally:
+    for one in bob, two:
+      try: one.kill()
+      except OSError: pass
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""

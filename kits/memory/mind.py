@@ -13,7 +13,7 @@ def _places():
 @on("born", "kit", "prompt", "say", "forget")
 async def look(*words):
   """Ask for those that are new, changed or gone from your past."""
-  if words[1:2] == ("@people",): return
+  if str(words[1:2])[2:3] == "@": return
   whole = {name for name, text in turns + news if text[:15] != "now changed by\n"}
   for path in held.keys() - whole: del held[path]
   for path, text in await files(_places(), {path: hashlib.sha256(text.encode()).hexdigest() for path, text in held.items()}, first=True):

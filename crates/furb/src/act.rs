@@ -46,4 +46,7 @@ acts! {
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
+  "people" People {}
+  "invite" Invite { who: String, may: String }
+  "allow" Allow { who: String, may: String }
 }

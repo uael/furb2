@@ -13,12 +13,19 @@ const STARTS: u32 = 20;
 
 /// The daemon that this process started last, if it did, and how many it has started.
 #[derive(Default)]
-struct Daemon {
+pub(crate) struct Daemon {
   child: Option<process::Child>,
   starts: u32,
+  /// Whether it starts none, since who asks wants only what runs already.
+  never: bool,
 }
 
 impl Daemon {
+  /// The one for a word that nobody waits for. The daemon of a run ends with who started it, so such a word starts none there.
+  fn of(here: &Here) -> Self {
+    Self { never: here.once.is_some(), ..Self::default() }
+  }
+
   /// Let go of the daemon of a run: its stdin ends, so it stops its jobs and ends. One that does not is killed.
   #[expect(clippy::disallowed_methods, reason = "this process has nothing else to do while its daemon ends")]
   fn end(self) -> io::Result<()> {
@@ -35,7 +42,7 @@ impl Daemon {
   }
 }
 
-fn note(text: &str) -> Result<()> {
+pub(crate) fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
 }
 
@@ -65,7 +72,7 @@ fn served(here: &Here) -> Result<bool> {
 
 /// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
-fn join(here: &Here, daemon: &mut Daemon) -> Result<UnixStream> {
+pub(crate) fn join(here: &Here, daemon: &mut Daemon) -> Result<UnixStream> {
   for tries in 0..TRIES {
     if let Ok(stream) = UnixStream::connect(here.door()) {
       return Ok(stream);
@@ -75,6 +82,9 @@ fn join(here: &Here, daemon: &mut Daemon) -> Result<UnixStream> {
       None => false,
     };
     if !runs && !served(here)? {
+      if daemon.never {
+        return Err(Fault::Refused(format!("nothing of {} runs", here.session.file_name().unwrap_or_default().display())));
+      }
       if daemon.starts == STARTS {
         break;
       }
@@ -95,12 +105,11 @@ fn join(here: &Here, daemon: &mut Daemon) -> Result<UnixStream> {
 /// Say one event, and give each fact from its own row on to `each` until that one is content. With no event it gives all facts. A lost
 /// connection is made again, and the key of the event lets the door know it again.
 fn talk(here: &Here, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
-  let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
   let mut from = 0;
   loop {
     let mut stream = join(here, daemon)?;
     // An event asks for facts from the end, so a mind that cannot go on is told also before the log keeps the event.
-    let said = event.map_or_else(|| format!("{}\n", json!({"who": who, "facts": from})), |event| format!("{}\n{event}\n", json!({"who": who, "facts": 0, "last": 0})));
+    let said = event.map_or_else(|| format!("{}\n", json!({"facts": from})), |event| format!("{}\n{event}\n", json!({"facts": 0, "last": 0})));
     let Ok(lines) = stream.try_clone() else { continue };
     if stream.write_all(said.as_bytes()).is_err() {
       continue;
@@ -127,6 +136,13 @@ fn talk(here: &Here, daemon: &mut Daemon, event: Option<&Value>, mut each: impl 
   }
 }
 
+const STOPPED: &str = "it was stopped, so no answer comes";
+
+/// Whether these words stop a request: those of a person name it first, and those of a mind after what did it.
+fn stopped(said: &[Value], id: &str) -> bool {
+  matches!(said, [Value::String(kind), .., Value::String(name)] if kind == "stop" && name == id)
+}
+
 /// A key that no other message has.
 fn key() -> String {
   format!("{:016x}", RandomState::new().build_hasher().finish())
@@ -139,7 +155,11 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("prompt{row}");
     }
-    let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    let said = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice);
+    if said.is_some_and(|said| stopped(said, &id)) {
+      return Err(io::Error::other(STOPPED));
+    }
+    let Some([Value::String(kind), _, Value::String(name), value]) = said else { return Ok(false) };
     if kind != "close" || *name != id {
       return Ok(false);
     }
@@ -151,10 +171,10 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
 /// Say something in the room, or give a command and print its answer.
 pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
   if !text.starts_with('/') {
-    return talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()));
+    return talk(here, &mut Daemon::of(here), Some(&json!({"key": key(), "to": "", "say": text})), |line| Ok(line.get("kept").is_some()));
   }
   let mut id = String::new();
-  talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+  talk(here, &mut Daemon::of(here), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("command{row}");
     }
@@ -169,7 +189,37 @@ pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
 
 /// Print each fact as it comes.
 pub(crate) fn watch(here: &Here) -> Result<()> {
-  talk(here, &mut Daemon::default(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))
+  talk(here, &mut Daemon::of(here), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))
+}
+
+/// Stop all that goes on in a session: each request, and each act that belongs to none. What was done stays, and so does the session.
+pub(crate) fn stop(here: &Here) -> Result<()> {
+  let mut daemon = Daemon { never: true, ..Daemon::default() };
+  let (mut prompts, mut acts) = (Vec::new(), Vec::new());
+  // The settings come after what is open and what waits, so all of it was told by then.
+  talk(here, &mut daemon, Some(&json!({})), |line| {
+    for fact in line.get("open").and_then(Value::as_array).into_iter().flatten() {
+      if let Ok(fact) = Told::deserialize(fact) {
+        acts.push((fact.mind.clone(), fact.word(1), format!("{}{}", fact.word(0), fact.row)));
+      }
+    }
+    for (mind, waits) in line.get("waits").and_then(Value::as_object).into_iter().flatten() {
+      prompts.extend(waits.as_object().into_iter().flatten().filter(|(name, _)| *name != "room").map(|(name, _)| (mind.clone(), name.clone())));
+    }
+    Ok(line.get("config").is_some())
+  })?;
+  acts.retain(|(mind, by, _)| !prompts.iter().any(|(of, name)| of == mind && name == by));
+  let all: Vec<(String, String)> = prompts.into_iter().chain(acts.into_iter().map(|(mind, _, name)| (mind, name))).collect();
+  for (at, (mind, name)) in all.iter().enumerate() {
+    let got = talk(here, &mut daemon, Some(&json!({"key": key(), "to": mind, "stop": name})), |line| Ok(line.get("kept").is_some()));
+    // A run ends once its task is stopped, and all that was left of it ends with it.
+    if at > 0 && got.is_err() && !served(here)? {
+      break;
+    }
+    got?;
+  }
+  let names: Vec<&str> = all.iter().map(|(_, name)| name.as_str()).collect();
+  writeln!(io::stdout(), "{}", if names.is_empty() { "nothing goes on there".to_owned() } else { format!("stopped {}", names.join(", ")) }).map_err(|why| Fault::File("stdout".to_owned(), why))
 }
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
@@ -178,7 +228,7 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut key = key();
   key.truncate(8);
   let here = Here::new(Path::new("."), Some(&key), model)?;
-  note(&format!("the session is {}", here.session.display()))?;
+  note(&format!("the session is {}. Reach it with furb --in {key}", here.session.display()))?;
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
   daemon.end().map_err(Fault::at(&here.session))?;
@@ -210,6 +260,8 @@ struct Look {
 #[derive(serde::Deserialize)]
 struct Told {
   n: i64,
+  #[serde(default)]
+  row: i64,
   mind: String,
   cause: i64,
   said: Vec<Value>,
@@ -240,6 +292,9 @@ impl Look {
     if act && kind == "prompt" && fact.word(2).starts_with('@') {
       let after = if self.fault.is_empty() { String::new() } else { format!("\nThe last fault: {}", self.fault) };
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", fact.word(4)))));
+    }
+    if fact.mind == MAIN && stopped(&fact.said, &self.id) {
+      return Ok(Some(Err(STOPPED.to_owned())));
     }
     if act && kind == "close" && fact.mind == MAIN && fact.word(2) == self.id {
       return Ok(Some(Ok(fact.word(3))));

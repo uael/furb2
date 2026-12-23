@@ -5,10 +5,10 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, inspect, json, os, shutil, signal, socket, struct, sys, time
+import concurrent.futures, contextlib, getpass, hashlib, inspect, json, os, shutil, signal, socket, struct, sys, time
 from kills import TMP, Session
 
-CASES = {}
+CASES, ME = {}, getpass.getuser()
 def case(f):
   CASES[f.__name__] = f
   return f
@@ -44,11 +44,12 @@ class Play(Session):
     door.close()
     return True
 
-  def send(self, *lines, who="check", most=20):
-    """Say lines, and give what the door says to each key, in the order in which it answers."""
+  def send(self, *lines, who=None, most=20):
+    """Say lines, and give what the door says to each key, in the order in which it answers. `who` is a guest, whom his login names."""
     door, got, rest = socket.socket(socket.AF_UNIX), [], b""
+    lines = ({"login": who},) * bool(who) + lines
     door.connect(str(self.place / "door")); door.settimeout(most)
-    door.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
+    door.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
     while len(got) < len(lines):
       try: more = door.recv(65536)
       except TimeoutError: break
@@ -58,7 +59,17 @@ class Play(Session):
       got += [json.loads(line) for line in whole]
     door.close()
     law(len(got) == len(lines), "the door answers", got, "to", lines)
-    return got
+    return got[bool(who):]
+
+  def invite(self, who, may="speak"):
+    """Let a guest in, with a key of his own that nobody holds."""
+    [got] = self.send({"key": f"invite {who} {may}", "invite": f"{who} ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}", "may": may})
+    law("kept" in got, got)
+    return got["text"]
+
+  def allow(self, who, may):
+    [got] = self.send({"key": f"allow {who} {may} {time.monotonic()}", "allow": who, "may": may})
+    law("kept" in got, got)
 
   def ask(self, key, *craft, to="main", shape="typing.Any"):
     """Ask a mind with its programs, and give the name of the prompt."""
@@ -160,6 +171,7 @@ def wrong(s):
   id = s.ask("b", "close(await prompt(str, 'Q', 'kid', craft=[\"await asyncio.sleep(1); close('kid')\"]))")
   got = s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "ada"})
   law("refused" in got[0] and s.answer(id) == "kid", "a person answered for a mind:", got, s.said("close"))
+  s.invite("ada"); s.invite("bob")
   id = s.ask("c", "close([await prompt(int, 'P', '@people'), await prompt(str, 'R', '@ada')])")
   name = s.question("P")
   got = s.send({"key": "y", "to": "main", "answer": name, "value": "nine"})
@@ -226,6 +238,76 @@ def people(s):
   got = s.send({"key": "same", "to": "main", "say": "one"}, {"key": "same", "to": "main", "say": "two"}, {"key": "same", "to": "main", "say": "one"})
   law(sorted([*one][0] for one in got) == ["kept", "kept", "refused"], "one key for two messages:", got)
   law("kept" in s.send({"key": "born", "to": "main", "say": "mine"})[0], "a key of furb stands in the way of a person")
+
+@case
+def unknown(s):
+  """A client that waits for a request which this furb does not know waits for ever, unless it is refused by its name."""
+  [got] = s.send({"key": "x", "cancel": "reply1", "to": "main"}, most=5)
+  law(got.get("refused") == "x" and "cancel" in got["why"], "the door says", got)
+
+@case
+def rights(s):
+  """Each right lets a person do what it names and nothing more, and no line of a guest gives him another name."""
+  wants = {"say": 1, "prompt": 1, "command": 2, "stop": 1, "invite": 2, "allow": 2}
+  words = {"say": "x", "prompt": "x", "command": "/config order", "stop": "none", "invite": "eve", "allow": "eve"}
+  for level, may in enumerate(("read", "speak", "command")):
+    s.invite("bob", may) if not level else s.allow("bob", may)
+    for kind, needs in wants.items():
+      [got] = s.send({"key": f"{may} {kind}", "to": "main", kind: words[kind], "may": "read"}, who="bob")
+      why = got.get("why", "")
+      law(("you may " in why) == (level < needs), f"with the right {may}, {kind} gives", got)
+  law({said[1] for said in s.said("say", acts=False)} == {"@bob"}, "the authors are", s.said("say", acts=False))
+  got = s.send({"login": ME}, {"key": "forged", "to": "main", "say": "as the owner"}, who="bob")
+  law("only a login" in got[0].get("why", "") and s.said("say", acts=False)[-1][1] == "@bob", "a guest took a name:", got)
+  for name in "eve", ME, "people", "a b":
+    [got] = s.send({"login": name})
+    law("why" in got, f"the login {name} gives", got)
+  asks = lambda call: s.answer(s.ask(call, f"try: got = await {call}\nexcept Refused as why: got = str(why)\nclose(got)"))
+  law("may read now" in asks("allow('bob', 'read')"), "a mind takes no right")
+  for call in "allow('bob', 'command')", "invite('bob', may='speak')": law("only a person gives a right" in asks(call), "a mind gave a right:", call)
+  law("may command now" in s.send({"key": "back", "allow": "bob", "may": "command"})[0].get("text", ""), "the owner gives it back")
+  [got] = s.send({"key": "o", "allow": ME, "may": "read"})
+  law("refused" in got, "the owner lost a right:", got)
+  s.again()
+  law("kept" in s.send({"key": "later", "to": "main", "say": "y"}, who="bob")[0], "a right is gone after a kill")
+
+@case
+def revoked(s):
+  """A right that is taken away acts at once: on an open connection, on a command that runs, and on a question that waits for him."""
+  s.invite("bob", "command")
+  s.send({"key": "run", "to": "main", "command": "/bash echo begun > begun; sleep 5; echo late > late"}, who="bob")
+  id = s.ask("a", "try: got = await prompt(str, 'Q', '@bob')\nexcept Refused as why: got = str(why)\nclose(got)"); s.question("Q")
+  s.until("command", 20, lambda: s.file("begun"))
+  door = socket.socket(socket.AF_UNIX); door.connect(str(s.place / "door")); door.settimeout(5)
+  door.sendall(b'{"login": "bob"}\n{"facts": 0, "window": true}\n')
+  s.until("window", 20, lambda: s.rows("select 1 from log where mind = '' and kind = 'came'"))
+  began = time.monotonic()
+  s.allow("bob", "nothing")
+  got = b""
+  while more := door.recv(1 << 16): got += more
+  law(b"your invitation to this session ended" in got.splitlines()[-1] and time.monotonic() - began < 1, "his window heard", got[-300:], time.monotonic() - began)
+  law("may not answer any more" in s.answer(id), "the question gave", s.answer(id))
+  s.rest(); time.sleep(5)
+  law(s.file("late") is None, "his command went on")
+  law("why" in s.send({"login": "bob"})[0], "he came in again")
+  law("furb:bob" not in (s.folder / "h/authorized_keys").read_text(), "his key stays")
+
+@case
+def presence(s):
+  """Who has a window open is here, a link that comes back at once is no news, and the log says since when somebody is gone, also after a kill."""
+  s.invite("bob")
+  def window():
+    door = socket.socket(socket.AF_UNIX); door.connect(str(s.place / "door"))
+    door.sendall(b'{"login": "bob"}\n{"facts": 0, "window": true}\n')
+    return door
+  news = lambda: [kind for kind, in s.rows("select kind from log where mind = '' and kind != 'right' order by n")]
+  door = window(); s.until("arrival", 20, lambda: news() == ["came"])
+  door.close(); time.sleep(1); door = window(); time.sleep(11)
+  law(news() == ["came"], "a short loss of the link is told:", news())
+  s.end(); left = time.time(); door.close(); time.sleep(2); s.begin_again()
+  said, = s.until("departure", 20, lambda: s.rows("select said from fact where mind = '' and kind = 'gone'"))[0]
+  law(abs(json.loads(said)[2] - left) < 5, "he is gone since", said, "and the daemon ended at", left)
+  law("model" not in "".join(news()) and not s.said("reply"), "a model was asked")
 
 @case
 def bad(s):

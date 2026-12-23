@@ -2,18 +2,22 @@
 mod act;
 mod config;
 mod door;
+mod far;
 mod fault;
 mod files;
 mod guest;
 mod job;
+mod keys;
 mod log;
 mod look;
+mod people;
 mod session;
+mod sessions;
 mod shipped;
 mod talk;
 mod window;
 
-use crate::{config::{Config, Known}, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
+use crate::{config::{Config, Known}, far::Far, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
 use serde_json::json;
 use std::{env, fs, io::{self, Write as _}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
@@ -26,6 +30,8 @@ pub(crate) struct Here {
   session: PathBuf,
   /// What names the session of one run, whose daemon ends with the process that started it.
   once: Option<String>,
+  /// The session on another machine that this one only shows. Its folder here holds what a window keeps, and no log.
+  far: Option<Far>,
 }
 
 /// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
@@ -38,7 +44,26 @@ fn own() -> Result<PathBuf> {
 }
 
 impl Here {
+  /// The place of a session, with its folder.
   fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
+    let here = Self::find(folder, once, model)?;
+    fs::create_dir_all(&here.session).map_err(Fault::at(&here.session))?;
+    Ok(here)
+  }
+
+  /// What shows a session of another machine.
+  fn far(far: Far) -> Result<Self> {
+    let mut here = Self::find(Path::new("/"), None, None)?;
+    let mut name = log::digest(far.name().as_bytes());
+    name.truncate(12);
+    here.session = here.shipped.home.join("far").join(name);
+    fs::create_dir_all(&here.session).map_err(Fault::at(&here.session))?;
+    (here.folder, here.far) = (here.session.clone(), Some(far));
+    Ok(here)
+  }
+
+  /// The place of a session, whether one stands there or not. It makes nothing.
+  fn find(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault::Refused("HOME names no folder".to_owned()))?);
     let place = env::var_os("FURB_HOME").map_or_else(|| home.join(".furb"), PathBuf::from);
     let root = match env::var_os("FURB_ROOT") {
@@ -52,10 +77,9 @@ impl Here {
       name = format!("{name}-{once}");
     }
     let session = place.join("sessions").join(name);
-    fs::create_dir_all(&session).map_err(Fault::at(&session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, folder, session, once: once.map(str::to_owned) })
+    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, folder, session, once: once.map(str::to_owned), far: None })
   }
 
   fn places(&self) -> Places {
@@ -95,6 +119,8 @@ fn serve(here: &Here) -> Result<()> {
     if door.exists() {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
+    sessions::keep(here)?;
+    keys::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
     session::live(session, listener, here.once.is_some()).await?;
     job::quit(&here.session.join("jobs")).map_err(Fault::at(&here.session))
@@ -120,12 +146,39 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   writeln!(io::stdout(), "{}", told.map_err(Fault::Refused)?.trim_end()).map_err(|why| Fault::File("the terminal".to_owned(), why))
 }
 
+const USAGE: &str = "furb                                  open the window of the session of this folder
+furb <machine>:<folder>               open one on another machine, by ssh
+furb ask <text>                       ask, and print the answer
+furb say <text>, furb say /<command>  say something, or give a command
+furb watch                            print each fact as it comes
+furb stop                             stop all that goes on
+furb sessions                         list the sessions of this machine
+furb --in <session> [...]             the same with a session of that name, from any folder
+furb run [--model <model>] <text>     do one task in a session of its own, and print its answer
+furb config [--here | --project] [<key> [<value>]]
+furb serve <folder>";
+
 fn act() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
-  let here = || Here::new(Path::new("."), None, None);
-  match words.as_slice() {
+  let (named, words) = match words.as_slice() {
+    ["--in", name, rest @ ..] => (Some(*name), rest),
+    all => (None, all),
+  };
+  // What is said without a name goes to the session of this folder, and says when that is not the only one.
+  let meant = || named.map_or_else(sessions::meant, sessions::named);
+  let here = || named.map_or_else(|| Here::new(Path::new("."), None, None), sessions::named);
+  match words {
     [] => window::open(&here()?),
+    ["ask", text @ ..] if !text.is_empty() => talk::ask(&meant()?, &text.join(" ")),
+    ["say", text @ ..] if !text.is_empty() => talk::say(&meant()?, &text.join(" ")),
+    ["watch"] => talk::watch(&meant()?),
+    ["stop"] => talk::stop(&meant()?),
+    ["config", words @ ..] => config(&here()?, words),
+    _ if named.is_some() => Err(Fault::Refused(USAGE.to_owned())),
+    ["sessions"] => writeln!(io::stdout(), "{}", sessions::list()?).map_err(|why| Fault::File("the terminal".to_owned(), why)),
+    ["door"] => far::door(None),
+    ["door", name] => far::door(Some(name)),
     ["keep", folder] => {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
@@ -134,13 +187,10 @@ fn act() -> Result<()> {
     ["serve", folder] => serve(&Here::new(Path::new(folder), None, None)?),
     ["serve", folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
     ["serve", folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),
-    ["config", words @ ..] => config(&here()?, words),
     ["run", "--model", model, text @ ..] if !text.is_empty() => talk::run(Some(model), &text.join(" ")),
     ["run", text @ ..] if text.first().is_some_and(|word| !word.starts_with("--")) => talk::run(None, &text.join(" ")),
-    ["ask", text @ ..] => talk::ask(&here()?, &text.join(" ")),
-    ["say", text @ ..] => talk::say(&here()?, &text.join(" ")),
-    ["watch"] => talk::watch(&here()?),
-    _ => Err(Fault::Refused("furb | furb run [--model <model>] <text> | furb ask <text> | furb say <text> | furb say /<command> | furb watch | furb config [--here | --project] [<key> [<value>]] | furb serve <folder>".to_owned())),
+    [place] if let Some(far) = Far::of(place) => window::open(&Here::far(far)?),
+    _ => Err(Fault::Refused(USAGE.to_owned())),
   }
 }
 

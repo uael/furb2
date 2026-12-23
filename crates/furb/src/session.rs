@@ -1,21 +1,26 @@
 //! session: one thread owns a session whole. Its loop takes one thing that ended at a time, keeps it in the log, and starts what follows.
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
+mod people;
+
+use self::people::Asker;
 use crate::{
   act::{self, Act},
   config::{Config, Known, near},
-  door::{self, Asked, Client},
+  door::{self, Asked, Asks, Client, Stage},
   fault::{Fault, Result},
   files::{self, Answer, Change, Got, Places},
   guest::{Guest, Heap, Said, Stopped},
   job::{self, How, Spec},
+  keys::{Keys, account},
   log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind},
   look::{self, Look},
+  people::People,
   shipped::{self, Run, Shipped, Texts},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io::{self, Write as _}, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The mind that a person speaks to when he names nobody.
 pub(crate) const MAIN: &str = "main";
@@ -39,7 +44,9 @@ pub(crate) enum Task {
   Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, one: act::Setting },
   Accept(Rc<UnixListener>),
   Hear { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
-  Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
+  Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
+  Admit { asker: Asker, right: Value, keys: Keys, name: String, key: String },
+  Sweep(Keys),
   Look { client: u64, key: String, places: Places, config: Box<Config>, look: Look },
 }
 
@@ -76,6 +83,8 @@ pub(crate) enum Done {
   Came { door: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(Vec<String>, Vec<u8>)> },
   Sent { client: u64, well: bool },
+  Admitted { asker: Asker, right: Value, got: Answer<String> },
+  Swept(Answer<()>),
   Looked { client: u64, key: String, got: Answer<(&'static str, Value)> },
 }
 
@@ -117,10 +126,14 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  people: People,
+  keys: Keys,
+  /// When this daemon last said that it lives.
+  beat: f64,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
-fn now() -> f64 {
+pub(crate) fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
 }
 
@@ -208,7 +221,9 @@ async fn run(task: Task) -> Done {
       Done::Came { door, stream }
     }
     Task::Hear { client, stream, rest } => Done::Heard { client, lines: door::lines(&stream, rest).await },
-    Task::Send { client, stream, bytes } => Done::Sent { client, well: door::send(&stream, bytes).await },
+    Task::Send { client, stream, bytes, last } => Done::Sent { client, well: door::send(&stream, bytes, last).await && !last },
+    Task::Admit { asker, right, keys, name, key } => Done::Admitted { asker, right, got: apart(move || keys.admit(&name, &key)).await },
+    Task::Sweep(keys) => Done::Swept(apart(move || keys.sweep()).await),
     Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || look::look(&places, &config, look)).await },
   }
 }
@@ -274,7 +289,10 @@ impl Session {
       known.insert(key, (value, file.zip(line)));
     }
     let config = Config::read(&shipped, &places, None, &known);
+    let (owner, (rows, last)) = (format!("@{}", account()?), log.people()?);
+    let (people, keys) = (People::new(owner.clone(), &rows, last.max(people::lived(&folder)), now())?, Keys::new(&shipped, &places, &owner));
     Ok(Self {
+      people, keys, beat: 0.0,
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
       commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
     })
@@ -464,6 +482,10 @@ impl Session {
       if self.known(&event)? {
         continue;
       }
+      if let Some(why) = self.denied(&event) {
+        self.tell(&event, Err(why));
+        continue;
+      }
       if event.settles.is_empty() || event.settles.iter().any(|act| self.open.contains_key(act)) {
         return Ok(Some((event, cuts)));
       }
@@ -495,13 +517,14 @@ impl Session {
         tasks.push(Task::Step { heap, step: Step { event, row, at } });
       }
     }
+    self.presence()?;
     tasks.extend(self.sends()?);
     Ok(tasks)
   }
 
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
-    let due = self.minds.values().filter(|life| life.heap.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
+    let due = self.minds.values().filter(|life| life.heap.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(self.people.due(), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.from.is_some()), self.open.values().any(|said| flows(said)));
     Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
@@ -534,12 +557,15 @@ impl Session {
         if let Some(stream) = stream {
           self.came += 1;
           let stream = Rc::new(stream);
-          self.clients.insert(self.came, Client::new(Rc::clone(&stream)));
+          self.clients.insert(self.came, Client::new(Rc::clone(&stream), self.people.owner()));
           tasks.push(Task::Hear { client: self.came, stream, rest: Vec::new() });
         }
         Ok(tasks)
       }
       Done::Heard { client, lines } => self.heard(client, lines),
+      Done::Admitted { asker, right, got } => self.admitted(&asker, &right, got).map(|()| Vec::new()),
+      // A key that stays opens nothing, since each login asks the log, and the next change of the people tries again.
+      Done::Swept(got) => got.map(|()| Vec::new()).or_else(|why| writeln!(io::stderr(), "furb: {why}").map(|()| Vec::new()).map_err(|why| Fault::File("stderr".to_owned(), why))),
       Done::Looked { client, key, got } => {
         if let Some(one) = self.clients.get_mut(&client) {
           match got {
@@ -614,6 +640,9 @@ impl Session {
       }
     }
     self.known(event)?;
+    if kind(&event.said) == "command" && self.denied(event).is_some() {
+      self.hear(&event.mind, Event { mind: event.mind.clone(), said: json!(["stop", format!("command{}", step.row)]).to_string(), ..Event::default() });
+    }
     let mut tasks = Vec::new();
     for act in acts {
       tasks.extend(self.start(act)?);
@@ -745,8 +774,7 @@ impl Session {
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
       Ok(Act::Tell(one)) => {
         if one.to != act.0 && self.minds.contains_key(&one.to) {
-          let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
-          let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
+          let who = self.author(&act)?.unwrap_or_else(|| act.0.clone());
           let said = json!(["say", who, "", one.about, one.text]).to_string();
           self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act], client: None });
         } else {
@@ -767,6 +795,7 @@ impl Session {
           return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
         }
       }
+      Ok(asked @ (Act::People(_) | Act::Invite(_) | Act::Allow(_))) => return self.peopled(act, &asked),
       Ok(Act::Reload(_)) => {
         self.look()?;
         let minds: Vec<String> = self.minds.keys().cloned().collect();
@@ -856,6 +885,9 @@ impl Session {
   fn pass(&mut self, act: &Name, one: &act::Prompt) {
     let to = &one.to;
     if to.starts_with('@') {
+      if let Err(why) = if to == "@people" { Ok(()) } else { self.people.known(to) } {
+        self.end(act, Err(why), None);
+      }
       return;
     }
     if self.minds.contains_key(to) {
@@ -931,8 +963,16 @@ impl Session {
     let mut tasks = Vec::new();
     for line in lines {
       let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
-      let (to, key, words, settles) = match one.asked(&line) {
+      let (to, key, words, settles) = match one.asked(&line, &self.people) {
         Ok(Asked::Nothing) => continue,
+        Ok(Asked::People { key, asks, who, may }) => {
+          let asker = Asker::Client { client, key, who: one.who().to_owned() };
+          tasks.extend(match asks {
+            Asks::Invite => self.invite(asker, &who, &may)?,
+            Asks::Allow => self.allow(&asker, &who, &may)?,
+          });
+          continue;
+        }
         Ok(Asked::Look { key, look }) => {
           tasks.push(Task::Look { client, key, places: self.places.clone(), config: Box::new(self.config.clone()), look });
           continue;
@@ -943,12 +983,12 @@ impl Session {
         }
         Ok(Asked::Event { to, key, words }) => (to, key, Value::Array(words), Vec::new()),
         Ok(Asked::Answer { to, name, key, value }) => match self.log.question(&to, &name)?.map(|said| Act::of(&said)) {
-          Some(Ok(Act::Prompt(asked))) if asked.to == "@people" || asked.to == one.who => {
-            let words = json!(["answer", one.who, name, value, asked.shape]);
+          Some(Ok(Act::Prompt(asked))) if asked.to == "@people" || asked.to == one.who() => {
+            let words = json!(["answer", one.who(), name, value, asked.shape]);
             (to.clone(), key, words, vec![(to, name)])
           }
           Some(Ok(Act::Prompt(asked))) => {
-            one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.who));
+            one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.who()));
             continue;
           }
           _ => {
@@ -956,8 +996,8 @@ impl Session {
             continue;
           }
         },
-        Err(why) => {
-          one.refuse("", &why);
+        Err((key, why)) => {
+          one.refuse(&key, &why);
           continue;
         }
       };
@@ -966,7 +1006,7 @@ impl Session {
         continue;
       }
       // The key names the person too, so nobody takes the key of another or one of furb.
-      let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)) };
+      let event = Event { mind: to, key: Some(format!("{} {key}", one.who())), said: words.to_string(), settles, client: Some((client, key)) };
       if self.known(&event)? {
         continue;
       }
@@ -991,6 +1031,9 @@ impl Session {
       if let (Some(from), Some(last)) = (client.from, client.last.take()) {
         client.from = Some(from.max(self.log.head()?.saturating_sub(last)));
         line(&mut bytes, &json!({"open": self.log.open_facts()?}));
+      }
+      if let Some(told) = client.news(&self.people) {
+        line(&mut bytes, &told);
       }
       if let Some(from) = client.from {
         for fact in self.log.facts(from, 500)? {
@@ -1034,7 +1077,7 @@ impl Session {
       }
       if !bytes.is_empty() {
         client.sending = true;
-        tasks.push(Task::Send { client: *id, stream: Rc::clone(&client.stream), bytes });
+        tasks.push(Task::Send { client: *id, stream: Rc::clone(&client.stream), bytes, last: client.stage == Stage::Ends });
       }
     }
     Ok(tasks)
