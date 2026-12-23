@@ -53,7 +53,7 @@ def _unlooked(tops):
 
 def _ours_here():
   """The files of this project that this agent read, and those of the folders below that it knows of."""
-  return [path for path in dict.fromkeys([*(path for path, text in _seen.items() if text), *_homes]) if not path.startswith(("~/.agents/", "~/.claude/", "~/.codex/"))]
+  return [path for path in dict.fromkeys([*(path for path, text in _seen.items() if text), *_homes]) if path[0] not in "/~"]
 
 def _files(top): return _named([top]) + [path for path, by in _brought.items() if by == top]
 
