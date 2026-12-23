@@ -958,7 +958,7 @@ answer([at, got])""", to=to), to) for who, one, to in (("a", s, "main"), ("b", o
     law(s.answer(s.ask("again", "answer(await bash('cat \"$TMPDIR/ask8/cases.py\"'))")).strip() == "a", "after a start it holds", s.said("answer")[-1])
     s.answer(s.ask("shut", "await bash('mkdir \"$TMPDIR/shut\" && touch \"$TMPDIR/shut/in\" && chmod 500 \"$TMPDIR/shut\"')\nanswer(1)", to="kid"), "kid"); s.rest()
     s.answer(s.ask("end", "await retire('kid', delete=True)\nanswer(1)"))
-    s.until("end of the folder of the agent", 20, lambda: not (s.place / "kid").exists())
+    s.until("end of the folder of the agent", 20, lambda: not (s.place / "kid").is_dir())
   finally:
     over(other); shutil.rmtree(other.folder, ignore_errors=True)
 
@@ -1388,7 +1388,7 @@ def spare_kid(s):
 
 @case
 def deleted(s):
-  """An agent that was deleted could stand there in part, and its spares would bring it back."""
+  """An agent that was deleted could stand there in part, and its spares would bring it back. A new one got its name, and with it its keys."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"), most=40)
   s.answer(s.ask("b", "await bash('mkdir -p $TMPDIR/keeps && touch $TMPDIR/keeps/one')\nanswer(1)", to="kid"), "kid", 40)
   s.until("spare of kid", 40, lambda: [p for p in (s.place / "kid/spares").glob("*") if p.name.isdigit()])
@@ -1396,10 +1396,12 @@ def deleted(s):
   os.chflags(one, stat.UF_IMMUTABLE) if hasattr(os, "chflags") else None
   try:
     s.answer(s.ask("c", "await retire('kid', delete=True)\nanswer(1)"), most=40)
-    s.until("end of the folder", 20, lambda: not (s.place / "kid").exists())
+    s.until("end of the folder", 20, lambda: not (s.place / "kid").is_dir())
+    law(s.answer(s.ask("d", "answer(await start_agent('kid'))"), most=40) == "kid2", "a new agent of that name", s.said("answer"))
+    s.answer(s.ask("e", "await retire('kid2', delete=True)\nanswer(1)"), most=40); s.until("end of the second folder", 20, lambda: not (s.place / "kid2").is_dir())
     s.again()
     law(s.agents() == ["main"], "after a restart there stand", s.agents())
-    law(s.answer(s.ask("d", "answer(await start_agent('kid'))"), most=40) == "kid", "a new agent of that name", s.said("answer"))
+    law(s.answer(s.ask("f", "answer(await start_agent('kid'))"), most=40) == "kid3", "after it a new agent of that name", s.said("answer"))
   finally:
     for left in s.place.glob(".gone/*/tmp/keeps/one"): os.chflags(left, 0)
   s.again()

@@ -61,7 +61,7 @@
 //! # Agents
 //!
 //! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is
-//! taken gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in
+//! taken, or was once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in
 //! the place of `row` it is what that one was before the step of r.
 //! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. An agent speaks to another one by these same lines.
 //! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.

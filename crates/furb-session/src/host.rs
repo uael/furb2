@@ -22,7 +22,7 @@ use furb_machine::{files::{Outcome, Places}, job, now};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::BTreeMap, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
+use std::{collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -110,12 +110,22 @@ fn lost(folder: &Path) -> bool {
   !Log::stands(&folder.join("log")) && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
 }
 
-/// Delete what is left of an agent. What a command made can refuse to go, such as a file of another account: that alone stays, and each start
-/// tries again.
-fn left(gone: &Path) {
-  if gone.exists() && let Err(why) = clear(gone) {
-    disk::note(&format!("{} stays until the next start: {why}", gone.display()));
+/// Delete what is left of the agents that are gone. What a command made can refuse to go, such as a file of another account: that alone stays,
+/// and each start tries again.
+///
+/// An empty file takes the place of each, so its name is never given again: the keys of a new agent of that name would be those of the old
+/// one, and who heard the old one would take what it says for heard.
+fn bury(folder: &Path) -> Result<()> {
+  for one in fs::read_dir(folder.join(GONE)).into_iter().flatten().flatten() {
+    let (gone, place) = (one.path(), folder.join(one.file_name()));
+    if fs::symlink_metadata(&place).is_err() {
+      File::create_new(&place).map_err(Fault::at(&place))?;
+    }
+    if let Err(why) = clear(&gone) {
+      disk::note(&format!("{} stays until the next start: {why}", gone.display()));
+    }
   }
+  Ok(())
 }
 
 /// Delete a folder, also one in which a command took away its own right to write, as a cache of modules does.
@@ -153,7 +163,7 @@ impl Host {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
     }
-    left(&host.folder.join(GONE));
+    bury(&host.folder)?;
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       let one = one.map_err(Fault::at(&host.folder))?;
       let log = one.path().join("log");
@@ -241,12 +251,8 @@ impl Host {
       // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
       let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
-      let mut to = gone.join(&name);
-      while to.exists() {
-        to.add_extension("again");
-      }
-      fs::rename(&folder, &to).map_err(Fault::at(&folder))?;
-      left(&to);
+      fs::rename(&folder, gone.join(&name)).map_err(Fault::at(&folder))?;
+      bury(&self.folder)?;
     }
     Ok(())
   }

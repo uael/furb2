@@ -732,8 +732,8 @@ impl Session {
   }
 
   /// Whether each open ask waits for something that can come: a call that is open after this step, or a moment. A step that leaves one with
-  /// nothing would leave it silent for ever, so it is undone.
-  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<(Said<'a>, Vec<&'a RawValue>), Stopped> {
+  /// nothing would leave it silent for ever, so it is undone. It gives the calls of the step, and what people can call when one of them says so.
+  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<(Said<'a>, Vec<&'a RawValue>, Option<Value>), Stopped> {
     let raised = |why: serde_json::Error| Stopped::Raised(why.to_string());
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(raised)?;
     let waits: BTreeMap<Word, Vec<Word>> = serde_json::from_str(said.waits.get()).map_err(raised)?;
@@ -744,11 +744,16 @@ impl Session {
       let names: Vec<&str> = names.iter().map(|Word(name)| &**name).collect();
       return Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}")));
     }
-    Ok((said, calls))
+    // A program can make this call too, and each start reads the last one again. So the log takes none of another form.
+    let can = calls.iter().rev().find(|call| kind(call.get()) == "commands").map(|call| match serde_json::from_str(call.get()) {
+      Ok((IgnoredAny, IgnoredAny, can)) if Value::as_array(&can).is_some_and(|all| all.iter().all(|one| one.get("name").is_some_and(Value::is_string))) => Ok(can),
+      _ => Err(Stopped::Raised("commands takes a list of what people can call, each with its name".to_owned())),
+    });
+    Ok((said, calls, can.transpose()?))
   }
 
   fn stepped(&mut self, sandbox: Box<Sandbox>, step: Step, done: Result<(), Stopped>) -> Result<()> {
-    let (said, says) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
+    let (said, says, can) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
       Ok(said) => said,
       Err(why) => {
         drop(sandbox);
@@ -768,8 +773,7 @@ impl Session {
     if self.waits.now != waits {
       self.waits.note(waits.to_owned(), &mut self.news);
     }
-    if let Some(can) = says.iter().rev().find(|call| kind(call.get()) == "commands") {
-      let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
+    if let Some(can) = can {
       self.commands.note(can, &mut self.news);
     }
     let another = (matches!(kind(&event.said), "created" | "done" | "set" | "back") || says.iter().any(|call| kind(call.get()) == "reply")) && self.know()?;
