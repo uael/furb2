@@ -12,7 +12,7 @@ import base64, hashlib, json, os, queue, re, subprocess, sys, threading, time, u
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, tidy
+from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, signs, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -33,6 +33,8 @@ HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)',
 IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
 IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
+# What a program writes for a terminal alone: links, colors and moves.
+STEERS = re.compile(r'\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]')
 
 SAID = [None]  # the last line, so that a wait that goes on after a try is not told again
 
@@ -369,7 +371,7 @@ def who():
   first = accounts.pick()
   if first is None:
     full = ', '.join('%s is %s' % (called(one['name']), accounts.why(one['name'])) for one in accounts.all)
-    way = '/account NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: make its token with `claude setup-token`, put it in a file and say /account NAME FILE'
+    way = '/account NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: /sign_in NAME adds one'
     return print(json.dumps(dict.fromkeys(ask['models'], {'who': None, 'why': '%s. %s' % (full, way)})))
   for account in sorted(accounts.all, key=lambda one: one is not first):
     try:
@@ -377,6 +379,71 @@ def who():
     except Fault as no:
       lost.append(str(no))
   print(json.dumps(dict.fromkeys(ask['models'], {'who': ', then '.join(told) or None, 'why': None if told else '; '.join(lost)})))
+
+
+def sign_in(name, given):
+  """Sign in to an account through Claude Code, which opens the browser. The code of the page comes in the file `given`, when that browser stands on another machine.
+  It prints the address first, since the window shows it, and at its end who is signed in, or why nobody is."""
+  settings = json.load(sys.stdin)
+  account, said, ends, told, gone = dict(settings['account'], name=name), [], time.time() + 900, False, None
+  account.get('folder') and os.makedirs(os.path.expanduser(account['folder']), mode=0o700, exist_ok=True)
+  os.path.exists(given) and os.remove(given)  # a code of an older try
+  try:
+    child = subprocess.Popen(settings['command'] + ['auth', 'login'], env=signs(account), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  except OSError as no:
+    sys.exit('%s: %s. Install Claude Code, or name it in kits.claude.command' % (no.filename, no.strerror))
+
+  def listens():
+    for some in iter(lambda: os.read(child.stdout.fileno(), 65536), b''):  # its question for a code ends no line
+      said.append(some)
+  ear = threading.Thread(target=listens, daemon=True)
+  ear.start()
+  try:
+    while gone is None and time.time() < ends:
+      gone = child.poll()
+      words = STEERS.sub('', b''.join(said).decode(errors='replace'))
+      address = re.search(r'(https://\S+)\s', words)
+      if address and not told:
+        told = True
+        print('%s\nyour browser asks you to sign in' % address[1], flush=True)
+      if os.path.exists(given):
+        with open(given) as file:
+          code = file.read().strip()
+        os.remove(given)
+        print('Claude looks at the code', flush=True)
+        try:
+          child.stdin.write(code.encode() + b'\n')
+          child.stdin.flush()
+        except OSError:
+          pass  # it ended meanwhile, and says why
+      gone is None and time.sleep(0.1)
+  finally:
+    child.poll() is None and child.kill()
+  if gone is None:
+    sys.exit('nobody signed in within 15 minutes')
+  ear.join(5)
+  accounts = Accounts('', dict(settings, accounts=[account], order='list'), '', [])
+  login = accounts.login(account)
+  if gone or not login.get('loggedIn'):
+    rows = [row.strip() for row in STEERS.sub('', b''.join(said).decode(errors='replace')).splitlines() if row.strip()]
+    sys.exit(re.sub(r"^(Paste code here if prompted >\s*)?(Couldn't log in: )?| Run the command again\.$", '', rows[-1]) if rows and gone else 'Claude Code says that nobody is signed in')
+  tidy(lambda: accounts.who(account))  # the window and what waits for this account read it there
+  print('%s is signed in%s' % (called(name), ' as ' + login['email'] if login.get('email') else ''))
+
+
+def signed():
+  """Wait until one of the accounts that were signed out has a login, by whatever way the person took."""
+  settings, began, looked = json.load(sys.stdin), time.time(), time.time()
+  accounts = Accounts('', settings, '', [])
+  while True:
+    for one in accounts.all:
+      path = accounts.path(one['name'], 'payer.json')
+      if os.path.exists(path) and os.path.getmtime(path) > began and 'out' not in (load(path) or {'out': 0}):
+        return
+      if 'token' not in one and time.time() - looked > 60 and accounts.login(one).get('loggedIn'):
+        return
+    looked = time.time() if time.time() - looked > 60 else looked
+    time.sleep(1)
 
 
 def show(name=None):
@@ -397,4 +464,4 @@ def show(name=None):
 
 
 if __name__ == '__main__':
-  {'who': who, 'accounts': show}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()
+  {'who': who, 'accounts': show, 'sign_in': sign_in, 'signed': signed}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()

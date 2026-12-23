@@ -82,6 +82,11 @@ def play(case):
     return time.sleep(60)
   if case in ('signed out', 'nobody signed in', 'one signed out') and account == 'a':
     return tell(type='result', is_error=True, result='Please run /login')
+  if case == 'signs':
+    if not os.path.exists(os.path.join(signed_at(), 'signed')):
+      return tell(type='result', is_error=True, result='Not logged in \u00b7 Please run /login')
+    begin('say("I am back")\n')
+    return end()
   if case in ('signed in since', 'signed out elsewhere') and first:
     return tell(type='result', is_error=True, result='Failed to authenticate. API Error: 401 OAuth access token is invalid.', api_error_status=401)
   if case in WORDS and (first or case in ('too long', 'no model')):
@@ -117,6 +122,28 @@ def play(case):
   end('refusal' if case == 'refusal' else 'end_turn')
 
 
+def signed_at():
+  """The folder that holds a login: the one that Claude Code was given, or that of the person."""
+  return os.environ.get('CLAUDE_SECURESTORAGE_CONFIG_DIR', os.environ.get('CLAUDE_CONFIG_DIR')) or os.path.expanduser('~/.claude')
+
+
+def signs_in():
+  """What `claude auth login` of 2.1.357 does with no terminal. The browser of the person is a file here: once it stands, he signed in there."""
+  at = 'https://claude.com/cai/oauth/authorize?code=true&client_id=x'
+  print("Opening browser to sign in\u2026\nIf the browser didn't open, visit: \x1b]8;;%s\x07%s\x1b]8;;\x07" % (at, at), end='\nPaste code here if prompted > ', flush=True)
+  os.makedirs(signed_at(), exist_ok=True)
+  code = []
+  threading.Thread(target=lambda: code.append(sys.stdin.readline().strip()), daemon=True).start()
+  while not code and not os.path.exists(os.path.join(signed_at(), 'browser')):
+    time.sleep(0.02)
+  if code and code != ['right#1']:
+    print("Couldn't log in: That code wasn't accepted. Run the command again.", flush=True)
+    os._exit(1)
+  open(os.path.join(signed_at(), 'signed'), 'w').close()
+  print('Login successful.', flush=True)
+  os._exit(0)
+
+
 # What a model makes up, in pieces. A line inside a text of the program is none of it.
 MADE_UP = {
   'a result': ('x = """\n#turn\n"""\n# a note\n#ba', 'sh12\nok\n'),
@@ -147,9 +174,9 @@ CASES = {
     ("[known['until'][key] for key", "[known['until'][key] + 60 for key")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
-  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] * 3, 'needs a person: .*a is signed out.*`claude ', ("(0,))[0] > 3", "(0,))[0] > 2")),
-  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
-  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
+  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] * 3, 'needs a person: .*a is signed out.*/sign_in a', ("(0,))[0] > 3", "(0,))[0] > 2")),
+  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
+  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/sign_in a'] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
@@ -290,6 +317,36 @@ def payers(folder, program):
   return read(*os.path.split(older)) != '{"at": 0}' and 'the file of a build before was written over'
 
 
+def enters(folder, program):
+  """What is wrong with a sign-in, by the browser, by a code and by a wrong one, or nothing."""
+  shows = ['https://claude.com/cai/oauth/authorize?code=true&client_id=x', 'your browser asks you to sign in']
+  no = "That code wasn't accepted."
+  for at, (how, code, want) in enumerate([('browser', '', (0, shows + ['a is signed in as ada@x.org'], '')), ('code', 'right#1', (0, shows + ['Claude looks at the code', 'a is signed in as ada@x.org'], '')),
+      ('wrong', 'wrong', (1, shows + ['Claude looks at the code'], no)), ('none', '', (1, [], '/no/claude: No such file or directory. Install Claude Code, or name it in kits.claude.command'))]):
+    here = os.path.join(folder, how)
+    login, given = os.path.join(here, 'login'), os.path.join(here, 'claude.code')
+    os.makedirs(here)
+    with open(given, 'w') as file:
+      file.write('of an older try')
+    command = ['/no/claude'] if how == 'none' else [sys.executable, os.path.abspath(__file__), 'play', 'signs']
+    child = subprocess.Popen([sys.executable, program, 'sign_in', 'a', given], env=dict(os.environ, XDG_STATE_HOME=os.path.join(here, 'state')), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    child.stdin.write(json.dumps({'command': command, 'account': {'name': 'a', 'folder': login}}))
+    child.stdin.close()
+    said = [child.stdout.readline().strip() for _ in shows if how != 'none']
+    if how == 'browser':
+      open(os.path.join(login, 'browser'), 'w').close()
+    if code:
+      with open(given + '.part', 'w') as file:
+        file.write(code + '\n')
+      os.replace(given + '.part', given)
+    said += child.stdout.read().splitlines()
+    got = child.wait(), said, child.stderr.read().strip()
+    if got != want:
+      return 'with %s it gives %s and not %s' % (how, got, want)
+    if how == 'browser' and not os.path.exists(os.path.join(here, 'state/furb/claude/accounts/a/payer.json')):
+      return 'nobody else reads that he signed in'
+
+
 def left(folder, program):
   """What is wrong with what is said of each account, and with one that a person has tried again, or nothing."""
   state, now = os.path.join(folder, 'left'), time.time()
@@ -319,7 +376,7 @@ def doors(source, **more):
   bare = lambda *_: lambda part: part
   flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
   space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
-    types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), dialogs=[], agents={}, again=lambda wait: None, calls={},
+    types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
     view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
     text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
     column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
@@ -376,12 +433,12 @@ def listed(source):
       return ''.join(map(marked, x))
     return x[0].replace('━', '─') if x[1] == 'line' else '<%s %s>' % (x[1], x[0]) if x[0] and x[1] in ('bad', 'warn', 'accent') else x[0]
 
-  def play(names, order, model='opus', last=None, high=40, **more):
+  def play(names, order, model='opus', last=None, high=40, ran=(), **more):
     files = [('/x/%s/%s.json' % (name, part), json.dumps(known)) for name in names for part, known in KNOWN[name].items()] + [('/x/a/other.json', '{"wind')]
     space = doors(source, look=lambda **what: files, agents={'main': {'who': last, 'model': model}}, sent=[], notice=lambda *said: None, state=lambda name, **first: types.SimpleNamespace(**first, text=''),
-      text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right)],
+      text=lambda *said, lead='', right=(), **_: [marked(lead) + ''.join(map(marked, said)) + ' |' * bool(marked(right).strip()) + marked(right).rstrip()],
       me=types.SimpleNamespace(now=1e6, width=60, height=high, offset=0, tip=None, config=keyed(names, order=order, **more)))
-    space.update(send=lambda **said: space['sent'].append(said))
+    space.update(send=lambda **said: space['sent'].append(said), calls={one.name: one for one in ran}, live={('main', one.name): one for one in ran})
     space['account']()
     return space
   for names, order, model, last, more, want in LISTS:
@@ -397,6 +454,17 @@ def listed(source):
   space['panel']('up'), space['panel']('enter'), space['account']('a', '~/new.token')
   if space['sent'] != [{'command': '/account d', 'to': 'main'}, {'command': '/account a ~/new.token', 'to': 'main'}]:
     return 'a press says %s' % space['sent']
+  ran = lambda name, end=None, value=None: types.SimpleNamespace(agent='main', name='bash3', kind='bash', words=['python3 -B /k/claude.py sign_in %s "$TMPDIR/claude.code"' % name, '{}'], at=1e6 - 9, end=end, error=None, value=value, text='https://x.y\nyour browser asks you to sign in\n')
+  signing = ['     Sign in on the page that your browser shows.', '     <accent open the page again>   <accent write the code that it shows>']
+  for name, end, want in ('b', None, ['  1  b |  <accent signing in>'] + signing), ('b', 1e6 - 1, ['  1  b |  <bad signed out>', '     It did not sign in: the code is wrong']), ('b', 1e6 - 9000, ['  1  b |  <bad signed out>', '     no token in file ~/b']), ('new', None, ['  1  b |  <bad signed out>', '     no token in file ~/b', '', '  2  new |  <accent signing in>'] + signing):
+    one = play('b', 'list', ran=[ran(name, end, end and [1, 'https://x.y\nthe code is wrong'])])
+    got = one['listed']('')[3:-2]
+    if got != want + ['']:
+      return 'while %s signs in it shows\n%s\nand not\n%s' % (name, '\n'.join(got), '\n'.join(want))
+    pressed = one['puts']('b')
+    hasattr(pressed, 'close') and pressed.close()  # it asks for a code, and nobody gives one here
+    if end and one['sent'] != [{'command': '/sign_in b', 'to': 'main'}]:
+      return 'a press on an account that is signed out says %s' % one['sent']
   space['panel']('esc')
   return space['listed']('the talk') != 'the talk' and 'esc does not close it'
 
@@ -408,7 +476,7 @@ def offers(folder, program):
     os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
     with open(os.path.join(state, 'furb/claude/accounts', name, 'limits.json'), 'w') as file:
       json.dump({'resets': 0, 'until': {'all': time.time() + 60}, 'why': 'at its limit until X'}, file)
-  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: .*/account NAME FILE'), ([A], 'a is at its limit until X. /account NAME tries one now'), ([A, B], None):
+  for accounts, want in ([], 'Claude is at its limit until X. Another account goes on at once: /sign_in NAME adds one'), ([A], 'a is at its limit until X. /account NAME tries one now'), ([A, B], None):
     said = json.dumps({'models': ['opus'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
     env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
     got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)['opus']
@@ -708,6 +776,14 @@ def main():
         bad = str(no)
     if bool(bad) != bool(old):
       failed.append('who answers: %s' % (bad or 'the planted fault %r was not seen' % new))
+  for old, new in ('', ''), ("os.path.exists(given) and os.remove(given)  #", 'None  #'), ("STEERS.sub('', b''.join(said).decode(errors='replace'))\n      address", "b''.join(said).decode(errors='replace')\n      address"), ('  tidy(lambda: accounts.who(account))  #', '  None  #'), ('    sys.exit(re.sub(', '    print(re.sub('):
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new) if old else text)
+      bad = (not old or old in sources['claude.py']) and enters(folder, os.path.join(folder, 'claude.py'))
+      if bool(bad) != bool(old):
+        failed.append('a sign-in: %s' % (bad or 'the planted fault %r was not seen' % new))
   for old, new in ('', ''), ('if first is None:', 'if False:'), ("if ask['settings']['accounts'] else", 'if True else'):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
@@ -737,6 +813,8 @@ def main():
 
 if __name__ == '__main__':
   if sys.argv[-1] == 'status':
-    print(json.dumps(LOGIN))
+    print(json.dumps(LOGIN if 'signs' not in sys.argv or os.path.exists(os.path.join(signed_at(), 'signed')) else {'loggedIn': False}))
+  elif sys.argv[-2:] == ['auth', 'login']:
+    signs_in()
   else:
     play(sys.argv[2]) if sys.argv[1:2] == ['play'] else main()

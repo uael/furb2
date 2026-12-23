@@ -3,7 +3,7 @@ import hashlib, json
 
 PLANTS = [
   ("the model before never comes back", "elif back and now > back[1]", "elif False"),
-  ("a new account wakes nobody", " and re.match(", " and False and re.match("),
+  ("a new account wakes nobody", "(who[0]) and re.match(", "(who[0]) and False and re.match("),
   ("each setting asks again", "if who in (None, me.claude): return", "if who is None: return"),
   ("a new account does not bring the model back", 'if not _returns(who[0]) and', "if"),
   ("an account that opens does not bring the model back", "elif name: _returns(", "elif False: _returns("),
@@ -17,6 +17,12 @@ PLANTS = [
   ("a past that was cut is kept", "_same() == len(sent) > 0", "sent"),
   ("another model is asked to keep a past", 'if re.match(_CLAUDE, me.model) and not busy', "if not busy"),
   ("a past is still kept while its agent asks", "one.cancel()  # the", "pass  # the"),
+  ("a sign-in leaves the question", '  _goes_on("signed out")\n  return', "  return"),
+  ("a sign-in elsewhere leaves the question", '  await looks\n  _goes_on("signed out")', "  await looks"),
+  ("who failed to sign in is told that he did", "if said.code: raise", "if False: raise"),
+  ("a new account replaces the others", "[mine, *own]", "[mine]"),
+  ("an account keeps its old token", 'known if known and "token" not in known', "known if known"),
+  ("a code goes to nobody", "if not waits: raise", "if False: raise"),
   ("the model that a person took is taken away again", 'if back and me.model != settings.get("fallback")', "if False"),
 ]
 
@@ -102,8 +108,35 @@ def keeps(texts, Walk):
   if got := at(rests(code="forget([], 'short'); answer(1)"), 600): return f"a past that was cut is kept by {got}"
   if got := at(rests("other/x"), 600) or at(rests(keep=0), 600): return f"it is kept all the same by {got}"
 
+def signs(texts, Walk):
+  """A person signs in: the question of who could not go on goes away and it asks again, also in an agent that only waited. A new account comes first, and one with a token gets a folder in its place."""
+  a, b = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}
+  def out():
+    w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k", "command": ["claude"], "order": "reset", "accounts": [a, b]}); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask99", "int", "work", [])  # a question of the agent itself can be ask9
+    w.all = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
+    w.give(w.all("reply")[0][0], None, "needs a person: a is signed out: say /sign_in a, b is signed out: say /sign_in b"); return w
+  w = out(); [(looks, words)] = w.all("bash")
+  if len(w.all("ask")) != 1 or w.all("reply") or not words[0].endswith("/claude.py signed"): return f"signed out, there are open {w.open}"
+  w.give(looks, [0, ""])
+  if w.all("ask") or len(w.all("reply")) != 1: return f"once somebody signed in elsewhere there are open {w.open}"
+  def says(line, account, *changes, code=0):
+    w = out(); w.command(line)
+    [_, (name, (run, stdin, *_))] = w.all("bash")
+    if f"/claude.py sign_in {account['name']} " not in run or json.loads(stdin)["account"] != account: return f"{line} runs {run} on {stdin}"
+    w.command("/sign_in code=x#y"); [*_, (given, (_, stdin, *_))] = w.all("bash"); w.give(given, [0, ""])
+    if stdin != "x#y": return f"the code goes out as {stdin}"
+    w.give(name, [code, "https://x\n" + ("the code is wrong" if code else "b is signed in")]); made = []
+    while w.all("config"): (one, words), *_ = w.all("config"); made.append(words[:2]); w.give(one, "it was changed")
+    if made != [*changes]: return f"{line} changes {made}"
+    if bool(w.all("ask")) != bool(code) or len(w.all("reply")) != (not code) or code and "is not signed in: the code is wrong" not in str(w.furb.inbox): return f"after {line} there are open {w.open}, and it read {w.furb.inbox}"
+  new, moved = {"name": "New one", "folder": "~/.claude-new-one"}, {"name": "a", "folder": "~/.claude-a"}
+  if bad := says("/sign_in b", b) or says("/sign_in b", b, code=1) or says("/sign_in", b) or says("/sign_in a", moved, ["kits.claude.accounts", [moved, b]]): return bad
+  if bad := says("/sign_in c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
+  w = out(); w.command("/sign_in code=x")
+  if len(w.all("bash")) != 1 or "no sign-in waits" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
+
 LINES = {"/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
-SCENES = {"a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
+SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):
   """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
@@ -116,6 +149,18 @@ def lists(w):
   assert "organization" not in w.text() and "n1" not in w.text(), w.text()
   w.type("\x1b"); w.until("What shall we do|goes first now")
 
+def signs_in(w):
+  """He signs in from the window: a wrong code says why, and after the page of his browser what he said is answered with nothing more to press."""
+  from kills import ROOT
+  w.until("to main +script"); w.kill()
+  toml = w.base / "home/furb.toml"
+  toml.write_text(toml.read_text().replace('"script"', '"opus"') + f'kits.claude.command = ["python3", "-B", "{ROOT}/kits/claude/try.py", "play", "signs"]\n')
+  w.open(); w.until("Claude is signed out: say /sign_in"); w.type("are you there?\r"); w.until("are you there")
+  w.type("/sign_in\r"); w.until("1  Claude .*signing in"); w.until("Sign in on the page")
+  w.press(*w.find("write the code")); w.until("Which code does the page show"); w.type("wrong\r")
+  w.until("It did not sign in: That code wasn't accepted"); w.type("\r"); w.until("Sign in on the page")
+  (w.base / "person/.claude/browser").touch(); w.until("1  Claude +ada@x.org"); w.type("\x1b"); w.until("I am back")
+
 kept = lambda name, used, org, why="": {f".local/state/furb/claude/accounts/{name}/limits.json": json.dumps({"resets": 4e9, "until": {"all": 4e9} if why else {}, "why": why, "windows": {"five_hour": [used, 4e9], "seven_day": [0.12, 4e9]}}),
   f".local/state/furb/claude/accounts/{name}/payer.json": json.dumps({"org": org, "at": 4e9, "mark": hashlib.sha256(name.encode()).hexdigest()[:16]}), name: name}
-WINDOWS = {"accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.3, "")})}
+WINDOWS = {"signs_in": ('say("heard")', signs_in, {".claude/.keep": ""}), "accounts": ('say("heard")', lists, {**kept("work", 1, "Acme", "at its limit until Thu 14:00"), **kept("spare", 0.3, "")})}

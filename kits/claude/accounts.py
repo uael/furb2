@@ -54,6 +54,17 @@ def tidy(*calls):
       print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
 
 
+def door(account):
+  """What a person says to sign in again."""
+  return 'say /sign_in' + (' ' + account['name']) * (account['name'] != 'login')
+
+
+def signs(account):
+  """The environment in which Claude Code signs in: the one of the person, or the folder of the account, with no key."""
+  ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
+  return dict(ours, CLAUDE_CONFIG_DIR=os.path.expanduser(account['folder'])) if account.get('folder') else ours
+
+
 class Beside(threading.Thread):
   """Work beside a reply, which waits for it no longer than it says."""
   got = None
@@ -187,8 +198,7 @@ class Accounts:
 
   def signed_out(self, name, why, count=1):
     """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
-    times, token = self.out.get(name, (0,))[0] + count, any(one['name'] == name and 'token' in one for one in self.all)
-    how = 'make another token with `claude setup-token`' if token else 'run `claude /login` in a terminal'
+    times, how = self.out.get(name, (0,))[0] + count, door({'name': name})
     self.out[name] = times, time.time() + min(600, 2 ** times), '%s%s: %s' % (SIGNED_OUT, '' if '/login' in why else ' (%s)' % why, how)
 
   def lost(self):
@@ -262,10 +272,8 @@ class Accounts:
 
   def login(self, account):
     """What Claude Code says of a sign-in: whether there is one, its email and its organization."""
-    ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
-    ours.update({'CLAUDE_CONFIG_DIR': os.path.expanduser(account['folder'])} if account.get('folder') else {})
     try:
-      return json.loads(subprocess.run(self.settings['command'] + ['auth', 'status'], env=ours, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20).stdout)
+      return json.loads(subprocess.run(self.settings['command'] + ['auth', 'status'], env=signs(account), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20).stdout)
     except (OSError, ValueError, subprocess.TimeoutExpired):
       return {}
 
@@ -291,7 +299,7 @@ class Accounts:
     if 'token' not in account:
       login = self.login(account)
       if not login.get('loggedIn'):
-        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login` in a terminal' % called(account['name']))
+        raise Fault(SIGNED_OUT, '%s is signed out: %s' % (called(account['name']), door(account)))
       return {'org': ', '.join(login[key] for key in ('email', 'orgName') if login.get(key))}
     token = self.token(account)
     mark = hashlib.sha256(token.encode()).hexdigest()[:16]
@@ -303,7 +311,7 @@ class Accounts:
         number = got.headers.get('anthropic-organization-id') or ''
     except urllib.error.HTTPError as no:
       if no.code == 401:
-        raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: make another with `claude setup-token`' % account['name'])
+        raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: %s' % (account['name'], door(account)))
       number = ''
     except OSError:
       number = ''

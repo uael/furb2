@@ -6,19 +6,59 @@ import json as _json, shlex as _shlex
 
 _CLAUDE, _KEEP = "claude-|haiku|sonnet|opus|fable", [["keep", ""]]
 
+def _own(): return [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
+def _runs(*words): return _shlex.join(["python3", "-B", settings["folder"] + "/claude.py", *words])
+
 async def account(name="", token=""):
   """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added."""
-  own = [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
+  own = _own()
   if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
   first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
-  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. To add one, make its token with `claude setup-token`, put it in a file and say /account {name} FILE")
+  if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /sign_in {name} adds it, and so does /account {name} FILE with a token of `claude setup-token`")
   now = {"order": settings.get("order"), "accounts": own}
   new = {"order": "list", "accounts": first + [one for one in own if one["name"] != name]} if name else now
-  said = await bash(_shlex.join(["python3", "-B", settings["folder"] + "/claude.py", "accounts", *filter(None, [name])]), _json.dumps({**settings, **new}))
+  said = await bash(_runs("accounts", *filter(None, [name])), _json.dumps({**settings, **new}))
   if changed := [k for k in new if new[k] != now[k]]:
     for k in changed: await config(f"kits.claude.{k}", new[k])  # _other hears of it
   elif name: _returns(settings.get("fallback"))  # what waits for a limit looks each second whether it is gone
   return f"{name} goes first now.\n" * bool(name) + (said.strip().split("\n")[0] if name else said.strip())
+
+async def sign_in(name="", code=""):
+  """For a person who asks: sign in to an account of Claude on a page of his browser, or add one by a new name. code is what that page shows when the browser stands on another machine than furb."""
+  own = _own()
+  if code and any(one["name"] == f"{name} {code}" for one in own): name, code = f"{name} {code}", ""  # a name of two words
+  waits = calls.get(getattr(me, "signs", ""))
+  if code:
+    if not waits: raise Refused("no sign-in waits for a code: /sign_in begins one")
+    await bash('umask 077; cat > "$TMPDIR/claude.part" && mv "$TMPDIR/claude.part" "$TMPDIR/claude.code"', code.strip())
+    return "Claude looks at the code."
+  open_ = [one["name"] for one in own if "token" not in one]
+  if not name and len(open_) != 1: raise Refused(f"which account? /sign_in NAME takes one of {', '.join(one['name'] for one in own)}, or adds a new one")
+  name = name or open_[0]
+  known = next((one for one in own if one["name"] == name), None)
+  mine = known if known and "token" not in known else {"name": name, "folder": "~/.claude-" + re.sub(r"\W+", "-", name).strip("-").lower()}
+  if waits: waits.cancel("since another sign-in began")
+  signs = bash(_runs("sign_in", name) + ' "$TMPDIR/claude.code"', _json.dumps({"command": settings.get("command") or ["claude"], "account": mine}), timeout=1000, ok=(0, 1))
+  me.signs = signs.id
+  said = await signs
+  last = (said.strip().split("\n") or [""])[-1]
+  if said.code: raise Refused(f"{'Claude' if name == 'login' else name} is not signed in: {last}")
+  new = [mine if one is known else one for one in own] if known else [mine, *own]
+  if new != own:
+    if not known: await config("kits.claude.order", "list")
+    await config("kits.claude.accounts", new)  # _other hears of it
+  elif re.match(_CLAUDE, me.model): _again()
+  _goes_on("signed out")
+  return f"{last}."
+
+@on("done")
+async def _signed(id, value=None, error=None):
+  """A person signs in once, and each agent that could not go on without it does."""
+  if not re.match("needs a person: .*signed out", error or "", re.S) or getattr(me, "looks", "") in calls: return
+  looks = bash(_runs("signed"), _json.dumps(settings), timeout=7 * 86400)
+  me.looks = looks.id
+  await looks
+  _goes_on("signed out")
 
 @on("done")
 def _full(id, value=None, error=None):

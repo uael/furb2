@@ -10,7 +10,7 @@ How the program of Claude serves an ask, where it differs from the extension of 
 | A process that stays open for each agent | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
 | A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
 
-With Sonnet at high effort the first word came after 2.3 s here and 3.1 s in Pi, and each ask wrote 1,060 tokens to the cache here and 1,455 in Pi. `HISTORY` in `try.py` names each old fault and what shows it gone.
+`HISTORY` in `try.py` names each old fault and what shows it gone.
 
 The kit counts what the API says: on 618 replies `total_cost_usd` was the price of the four numbers of `done` to $0.00002, and a proxy saw one request
 for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku.
@@ -53,6 +53,7 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 | A state beside the limits | 55 | `furb config` could not say why an account answers. |
 
 `claude auth login` needs no terminal: it opens the browser by `BROWSER`, prints the address inside signs of a link, takes the code of the page on stdin, and ends with 1 and the reason. `CLAUDE_CONFIG_DIR` gives each account a login of its own. Play it with a folder, a `BROWSER` of your own and a wrong code: nobody is signed in then.
+`/sign_in NAME` runs it as a command of the agent, whose first line is the address (88): a kill of the daemon cuts no sign-in, and the list reads the page and the reason there. A terminal beside furb (30) takes him out of the window. A login of our own (0) is a second truth beside that of Claude Code. An agent that asked for a login keeps `claude.py signed` running, so a sign-in elsewhere takes its question away too.
 
 It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
 of the agent (50) would stand in the past of the model and cost each later request, and the foot alone (20) says no reason.
