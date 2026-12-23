@@ -65,7 +65,7 @@ core is one agent on file, and that multi agent is built whole in the kit".
 | A log from before | It is refused with what to do, and stays as it is: 80 | A step that cuts one file into many: 60. It is used once, and no session of a person rests on it yet [inferred] |
 | What `agents()` lists | Those that live, and those that have ended when asked: 85 | All, with a mark: 60. The list of a long session grows for ever in the turns of who reads it |
 
-The file carries the version of its tables (93). It refuses a log of a newer furb, and one that held a whole session. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+The file carries the version of its tables (93). It refuses a log of a newer furb, and each older one: that held a whole session, or says nothing of what its replies cost. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
 furb writes over no file that it did not make, and deletes none that it cannot read.
@@ -227,6 +227,40 @@ A provider is a kit with a program, and an ask is a job: the turns come in as a 
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
 
+How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A new process for each ask, which brings the whole past** | 88 | No state to lose: a kill, another account and a copy of an agent are the same case. Its first word comes 0.7 to 0.8 s later than that of an open process. |
+| A process that stays open for each agent | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
+| A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
+
+Measured on Sonnet at high effort, two runs of 6 asks with each, on a busy Mac: after the first ask the first word came after 2.3 s
+here and 3.1 s in Pi (medians of 10), and each ask wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
+back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
+reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
+
+What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
+the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once.
+A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
+engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
+When the accounts, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
+A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
+
+One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
+`kits.openai.services`, and no new program. A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
+
+The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
+a compaction of each agent at rest from 150,000 tokens on 383 M.
+
+A task that cannot be done ends with `answer(Refused(why))`:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A last word of `close` that holds the reason** | 85 | Who asked raises it, as each call that fails. An older engine sends none, and nothing changes. |
+| A call of its own | 60 | Each reader of `close` would need a second one. |
+| The reason inside the value | 0 | A value can look like it. |
+
 A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
 the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
 the instructions alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
@@ -277,6 +311,14 @@ at a press and ends after a rest (85), since it would hold memory all day. Each 
 
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
+Only a key or a click of a person speaks in his name, and the host alone knows which step holds one: `sent.rs` lets a line out in such a step, or
+when that very line began in one before (90). The state of the widgets as the proof (30) can be written by any widget. Words that come after
+the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
+moves, a wheel, a focus or a key that goes up is no act of his.
+
+Frames, plates and tables are Python in `window.py`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
+needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
+
 The price is about 32 MB for each window.
 
 ### 13. How v2 improves itself
@@ -297,7 +339,7 @@ a case in `check/cases/` and the repair, the judge takes it, and `/reload` bring
 
 ### 14. What stays out until the core holds
 
-Old sessions, a second language, furb as a library, going back in time, a sandbox for commands, MCP and web in the core, and Windows.
+Old sessions, a second language, furb as a library, a sandbox for commands, MCP and web in the core, and Windows.
 A shape carries its version from the start, so a reader for an older one has a place to stand later.
 
 ### 15. Time
@@ -366,6 +408,8 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | A mistake | The key keeps its last good value and all others hold. furb names the file, the line, what it expects and the closest known key | 90. Refuse the file (40): one typo stops all |
 | When it acts | At once, with no restart. The change is an event of the log, so a session that plays again never reads the file of today | 90 |
 | Kits | `kit.toml` gives each setting its type, default and meaning, and the window makes the form from it. Your values stand under `[kits.<name>]` | 90 |
+| For some models | `[models."opus*".kits.compact]` holds a value for the models that the pattern names. In one file it wins over the general one, and a later file wins over both. `on`, `model` and `order` are refused there. When the model of an agent changes, the daemon gives it each kit again with its settings, as an event of the log | 84. The sandbox resolves the patterns itself (78): a second place that knows them |
+| For one session | `config(key, value, place="session")`, `/config ... place=session` or `furb config --session` writes the `furb.toml` in the folder of the session, which wins over all others | 88. In the log alone (60): a second way to read a value and to name its place |
 | Secrets | Never a value: `{ file = "..." }`, `{ env = "..." }` or `{ keychain = "..." }` | 92 |
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
@@ -381,6 +425,7 @@ What the build added:
   another project any name of a kit passes, since that folder can hold kits of its own.
 - The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
   the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  A file there that lacks the title of its schema is not of furb: it stays, and is told as a wrong setting is.
   Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
 - The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
   would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
@@ -531,7 +576,7 @@ of its own.
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
 | `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, keys.rs, the connection of talk.rs |
 | `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, call.rs, look.rs, people.rs, build.rs |
-| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, sent.rs, term.rs, lines.rs, program.rs |
 | `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
 
 How each ring opens:
@@ -710,6 +755,35 @@ socket, so what is said stands in the log like what is typed.
 | When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
 | How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
 
+### 32. Going back
+
+A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
+
+| Option | Weight | Why |
+|---|---|---|
+| **The same agent, by an event in its log** | 88 | Its name, its open asks and its links stay. What was left stays in the log, so going back is undone by going back. |
+| A new agent at that moment | 55 | Each link to the old one breaks, and the person has to follow to another name. |
+| Cut the log there | 0 | It loses what was left. |
+
+- What the agent began since is stopped first (80), then the sandbox plays the log again from its first event (65 for a saved snapshot of each
+  moment: play took 0.06 to 0.6 ms an event, and 1.92 s for 30,012 events). It hears in an event what is over and what still stands.
+- The programs of that time are let go, and what a kit does for itself goes on (88). To let go of all (40) lost a skill that a message named.
+- An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
+- An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90). The core does it,
+  since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
+- The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
+  to them. The kit is not named back (40), since that is the word of the event.
+
+The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
+
+- They are kept before anybody is asked, for at most 5 s (85). Beside the work (60) the first change of a program stood in the tree already.
+  At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
+- Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
+- What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
+- Limits: nothing collects the store yet, a file that is new and over 20 MB is left out, and a file that only git holds can go with its gc.
+
+A copy at a moment is the file of the agent up to that row. The agent itself goes back by an event and not by such a copy (88), since its name, its open asks and the way to undo it stay.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
@@ -793,6 +867,12 @@ One entry for each belief that a run or a question overturned: what was believed
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
+- **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
+- **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
+- **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.
+- **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.
+- **One timer can stand for the patience of an ask.** Two calls at once left the timer of the first behind, and since a timer can wake a program, `cancel_deadlocked()` never ended one that nothing could wake. Each wait now takes its own timer away.
+- **Credits are one entry of an ask.** One flag said that a reply was billed, so the reply of one account was told as paid by the credits of another. The program now keeps the names of the accounts that are billed.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
 - **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
 - **A word between two agents needs one transaction over both.** That was the reason for one file for all of them. The old store already took two: one for the sender, one for the reader. In a probe of two files with 500 kills, the key of the call lost no word and doubled none. The same run without a key doubled 132. Each agent now has a file of its own.

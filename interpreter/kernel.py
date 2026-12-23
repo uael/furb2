@@ -12,8 +12,10 @@ out, lines = [], []
 program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
-  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one."""
+  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one.
+  A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
+  if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
   out.append([kind, p and p.id, *words]); lines.append(line())
   return f"{kind}{loop.row + len(out)}"
 
@@ -53,7 +55,7 @@ class Program(asyncio.Task):
     return got
 
 class Loop(asyncio.AbstractEventLoop):
-  now, row, made, runs = 0.0, 0, 0, ""
+  now, row, made, runs, works = 0.0, 0, 0, "", False
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
@@ -166,6 +168,37 @@ def undone(text, which=None):
     furb.asks["room"].unread = True
     for p in [*furb.asks.values()]: furb.wake(p)
 
+def back(to, model, stands, given):
+  """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
+  over = {id for id in furb.calls if id not in stands} | {id for id, p in furb.asks.items() if p.asker[:1] not in "@" and p.asker != furb.me.name and id not in stands}
+  left = [x for x in (furb.running | furb.calls).values() if x.by and (x.id in furb.running or x.id in over)]
+  detach(lambda context: context.get(program, ""))
+  for x in left:
+    if x.id in furb.calls and x.id not in over: x.cancel()  # nothing runs what its model still writes
+  for id in over:
+    a = furb.calls.pop(id, None)
+    if id in furb.asks: furb.end(furb.asks[id])
+    if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
+      if a.what[0] in ("files", "read"): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
+      else: a.cancel()
+  for a in furb.calls.values():
+    if a.by:  # who awaited it is gone, so its end is told
+      a.heard = False
+      for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
+  furb.me.model = model or furb.me.model  # a person who takes back an agent that cannot go on names none
+  furb._offered.clear()
+  for x in left:
+    if not getattr(x, "who", ""): furb.hearer(x.by).unread = True  # nobody else goes on with it
+  furb.to_inbox("back", f"You are back where you stood before row {to} of your log. What came since is set aside, and you read none of it." + f" What ran for you then is over, so begin again what you still need: {', '.join(x.id for x in left)}." * bool(left))
+  furb.receive("back", to, given)
+
+def rested():
+  """Whether the last thing that ran for an ask has just ended. Each hook of "rest" hears so once."""
+  was, loop.works = loop.works, bool(furb.running) or any(a.by for a in furb.calls.values())
+  if was and not loop.works:
+    for f in furb.hooks["rest"]: furb.start(f)
+    return True
+
 def fault(rows):
   """The line at which these lines stop being a program, or None."""
   try: compile("\n".join(rows), "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
@@ -241,9 +274,10 @@ def step(data):
     event = "done", id, value, None
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
+  elif event[0] == "back": back(*event[1:])
   else: furb.receive(*event)
   rest()
-  while furb.ask_model(): loop.drain()
+  while furb.ask_model() or rested(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
@@ -314,14 +348,18 @@ def typed(s):
   raise furb.Refused(f"no answer can be {s!r:.200}, since it travels as JSON. Ask for str, int, float, bool, None, list[...], tuple[...], dict[str, ...], typing.Literal[...], a union of them, or the fields of a class as {{'path': str, 'line': int}}, and make your own value from what comes")
 
 def fits(v, s):
-  """Whether a value has the type that an ask asks for."""
+  """Whether a value answers an ask that asks for a type. A Refused answers each one."""
+  return isinstance(v, furb.Refused) or shaped(v, s)
+
+def shaped(v, s):
+  """Whether a value has a type."""
   o, a = typing.get_origin(s), typing.get_args(s)
-  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
+  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(shaped(v[k], s[k]) for k in s)
   if o is typing.Literal: return v in a
-  if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
-  if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
-  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
-  if o: return isinstance(v, (list, tuple)) and all(fits(x, a[0]) for x in v)
+  if o in (typing.Union, types.UnionType): return any(shaped(v, x) for x in a)
+  if o is dict: return isinstance(v, dict) and all(shaped(k, a[0]) and shaped(x, a[1]) for k, x in v.items())
+  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(shaped, v, a))
+  if o: return isinstance(v, (list, tuple)) and all(shaped(x, a[0]) for x in v)
   if s is float and isinstance(v, bool): return False
   return s is typing.Any or isinstance(v, {None: types.NoneType, float: (float, int), list: (list, tuple), tuple: (list, tuple)}.get(s, s))  # JSON writes 1.0 as 1 too, and a tuple as a list
 
