@@ -157,7 +157,7 @@ def end(p):
   del prompts[p.id]
   for a in acts.values(): a.by = heir(a.by)
   room = prompts["room"]
-  if p.called: room.called, room.news, room.idle = True, True, 0
+  if p.called: room.called, room.news, room.idle, room.why = True, True, 0, ""
 
 def stop(name):
   """End one program, one act, or a prompt with all that runs for it, by its name. All else goes on."""
@@ -177,7 +177,7 @@ def tell(text, to="", about=""):
   send("tell", to, about, text)
   if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
-def forget(keep, text):
+def forget(keep: list, text):
   """Your past changes only here: the parts that keep names, or that a function picks from turns, stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
   own = {id(t) for t in _picked(keep)}
   _leave([t for t in turns if id(t) in own or t[0] in prompts or t[0][0] == "@"], text)
@@ -221,14 +221,7 @@ def start(f, *x):
 def hear(kind, *words):
   """The one way in: the same events always make the same you."""
   match [kind, *words]:
-    case ["born", name, model, *given]:
-      me.name, me.model = name, model
-      random.seed(name)
-      for old in acts, prompts, news: old.clear()
-      for id in running: say(f"from {id}", "goes on in your source alone")
-      detach()
-      prompts["room"] = Prompt("room", None)
-      _setup(*given)
+    case ["born", *how]: _born(*how)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
       say(id, f"{text}\n[close with {shape}]")
@@ -365,9 +358,14 @@ def _leave(stay, text):
   send("forget", [t[0] for t in stay], text)
   for f in hooks["forget"]: start(f)
 
-def _setup(given=None):
-  """A new mind runs the programs that its maker wrote for it before anybody asks it, so minds that begin alike read the same at their start."""
-  me.given = given or {}
+def _born(name, model, given=None):
+  """A mind begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so minds that begin alike read the same at their start."""
+  was, me.name, me.model, me.given = me.name, name, model, given or {}
+  random.seed(name)
+  for old in acts, prompts, news: old.clear()
+  if was: say("born", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
+  detach()
+  prompts["room"] = Prompt("room", None)
   if craft := me.given.get("craft"): hear("prompt", "setup", "None", "Your setup, by who made you.", [*craft, "close()"])
 
 def mind(name, source="", model="", given=None, made=None):
@@ -397,9 +395,10 @@ def _new(p, *what):
   _seen.add(key)
 
 def _stuck(p, idle):
-  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of the people."""
+  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of who gave the task: another mind, or the people."""
   if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
-    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", "@people")
+    asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
+    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: say("idle", "Three replies brought nothing new. Try another way, wait in one program, or close(Refused(why)).")
@@ -463,11 +462,12 @@ def _change(name, code, settings=None):
 
 def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its acts. What it kept in me stays, for when it comes back."""
-  gone = getattr(kits[name], "__all__", [])
+  old, gone = kits[name], getattr(kits[name], "__all__", [])
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   _drop(name)
   for t in _tasks():
     if name in (getattr(t, "kit", None), getattr(t.get_coro().cr_frame, "f_globals", {}).get("__name__")): t.cancel()
+  vars(old)["__name__"] = ""  # what its programs still do as they stop, such as the end of a mind, is not taken from them
   for a in [a for a in acts.values() if a.kit == name]:
     send("stop", a.id)
     done(acts.pop(a.id), None, f"the kit {name} was turned off")
