@@ -13,6 +13,7 @@ PLANTS = [
   ("the rules of a person for each folder are lost", ', "~/.claude"', ""),
   ("one text is told under two names", "new not in held.values()", "True"),
   ("a text is taken as held while the one that gave it changes", "[*held, *paths]", "paths"),
+  ("an older look answers after a newer one, and its texts win", " and mine > last.get(path, 0)", ""),
   ("a file that goes between the two looks is a fault", "seen.get(path)", "seen[path]"),
 ]
 

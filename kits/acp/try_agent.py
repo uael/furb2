@@ -12,13 +12,18 @@ FURB = next((one for one in (os.path.join(ROOT, 'target', kind, 'furb') for kind
 LIMIT = 40
 # The model: the last word of the last question names the play, and the reply after n replies to it is part n.
 MODEL = r'''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 turns = json.load(open('ask.json'))['turns']
 at = max(n for n, (name, _) in enumerate(turns) if name.startswith('prompt'))
 plays = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'plays.json')))
 play = plays[turns[at][1].split('\n[close with')[0].split()[-1]]
 n = sum(name.startswith('reply') for name, _ in turns[at:])
 text = play[min(n, len(play) - 1)]
+if text[0] == '!':
+  for _ in range(2):
+    print(json.dumps({'waits': 'The limit is reached.', 'until': time.time() + 60}), flush=True)
+  time.sleep(1)
+  text = text[1:]
 for part in text.splitlines(True):
   print(json.dumps({'text': part}), flush=True)
 print(json.dumps({'done': {'used': 1000 + n}}), flush=True)
@@ -31,6 +36,7 @@ PLAYS = {
   'yes': ['x = await prompt(bool, "Shall I go on?", "@people")\nclose(f"got {x}")'],
   'colour': ['x = await prompt(str, "Which colour?", "@people")\nclose(f"got {x}")'],
   'number': ['x = await prompt(int, "How many?", "@people")\nclose(f"got {x + 1}")'],
+  'late': ['!close("came late")'],
   'slow': ['await bash("sleep 61.5")', 'close("slept")'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'close("went on")'],
 }
@@ -232,6 +238,16 @@ def message(place):
   assert one.ends('A short') == 'end_turn' and one.text().endswith('short answer'), one.text()
 
 
+def late(place):
+  """A model that cannot answer yet says why, once, while the prompt is still open."""
+  one = place.editor()
+  one.opens()
+  turn = one.says('Come late')
+  one.wait(lambda got: 'The limit is reached.' in json.dumps(got), 'reason of the wait')
+  one.answer(turn)
+  assert one.text().count('The limit is reached.') == 1 and 'The next try is at ' in one.text() and one.text().endswith('came late'), one.text()
+
+
 def elsewhere(place):
   """A person answers in another place, so the question of the editor goes."""
   one = place.editor(elicitation={'form': {}})
@@ -384,7 +400,7 @@ def asleep(place):
   assert [update['status'] for update in one.updates('tool')][-1] == 'completed', one.updates('tool')
 
 
-CASES = handshake, work, form, choice, message, elsewhere, cancel, closed, again, two, command, option, killed, asleep
+CASES = handshake, work, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
 PLANTED = [  # the case that sees it, what stands in agent.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "log")): return []', ''),
@@ -393,6 +409,7 @@ PLANTED = [  # the case that sees it, what stands in agent.py, and what stands t
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
   (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
   (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
+  (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'),
   (elsewhere, 'elif kind == "answer": self.settled(words[1])', ''), (elsewhere, '"method": "$/cancel_request"', '"method": "$/cancel"'),
   (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"prompt"', 'self.event({"prompt"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
   (again, 'mind, method == "session/load")', 'mind, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),
@@ -428,7 +445,7 @@ def main(names):
         file.write(source.replace(old, new))
       return old in source and fails(case, copy)
 
-  with concurrent.futures.ThreadPoolExecutor(4) as pool:
+  with concurrent.futures.ThreadPoolExecutor(8) as pool:
     for case, why in zip(cases, pool.map(lambda case: fails(case, program), cases)):
       bad += bool(why)
       print(case.__name__, why or 'holds', flush=True)

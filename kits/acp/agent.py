@@ -137,7 +137,7 @@ class Session:
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
     self.n, self.until, self.seen, self.family = 0, None, False, {mind} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
-    self.turns, self.commands, self.models, self.model, self.titled = [], {}, None, "", False
+    self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (mind, shape, text), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.last, self.held, self.calls = {}, {}, {}, "", [], {}
 
@@ -316,6 +316,7 @@ class Session:
     if not own: return
     if name in self.flows:
       _, told = self.flows.pop(name)
+      self.why = ""
       code = value[0] if value and isinstance(value[0], str) else ""
       rest = code[len(told):] if code.startswith(told) else ""
       self.chunk("agent_thought", ("" if told or not rest else "```python\n") + rest + ("\n```\n" if told or rest else ""))
@@ -339,13 +340,22 @@ class Session:
       *whole, rest = (rest + text).split("\n")
       more = ""
       for line in whole:
-        try: more += json.loads(line).get("text") or ""
-        except (ValueError, AttributeError, TypeError): pass
+        try: said = json.loads(line)
+        except ValueError: continue
+        if not isinstance(said, dict): continue
+        if isinstance(said.get("text"), str): more += said["text"]
+        if said.get("waits"): self.late(said["waits"], said.get("until"))
       self.flows[name] = [rest, told + more]
       if more: self.chunk("agent_thought", ("" if told else "```python\n") + more)
     elif self.tools.get(name) is not None:
       self.texts[name] = (self.texts.get(name, "") + text)[-TAIL:]
       self.tell("tool_call_update", toolCallId=name, status="in_progress", **self.shown(self.texts[name]))
+
+  def late(self, why, until):
+    """The model cannot answer yet. The person reads each reason once, since a provider says it again at each try."""
+    if why == self.why: return
+    self.why = why
+    self.chunk("agent_message", f"No model answers yet. {why}" + (f"\nThe next try is at {time.strftime('%H:%M', time.localtime(until))}." if isinstance(until, (int, float)) else ""))
 
   # What the editor says, and what it is asked.
 

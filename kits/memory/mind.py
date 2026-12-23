@@ -1,6 +1,9 @@
 """memory: the AGENTS.md, else CLAUDE.md, of each folder that you work in and of those above. You read each whole once, then what changed of it."""
-import hashlib, pathlib
+
+# What follows is in no text that you read at your start. await read("furb:kits/memory/mind.py", span()) shows it.
+import hashlib, itertools, pathlib
 held, seen, tops = vars(me).setdefault("memory", ({}, {}, {}))
+order, last = itertools.count(1), {}  # two looks can run at once, so each text has the number of the look that asked for it
 
 @on("born", "kit", "prompt", "say", "forget")
 async def look(*words):
@@ -10,7 +13,10 @@ async def look(*words):
   places = [f"{top}/{name}.md" for top in ("~/.agents", "~/.claude", *tops) for name in ("CLAUDE", "AGENTS", "CLAUDE.local", "AGENTS.local")]
   there = dict(await files([path + "*" for path in places], most=1, first=True))  # a star minds the case
   paths = [*{path.replace("CLAUDE.", "AGENTS."): path for path in places if path in there}.values()]
-  seen.update(await files(paths, {path: hashlib.sha256(text.encode()).hexdigest() for path, text in seen.items()}, first=True))
+  mine, known = next(order), {**seen}
+  known.update(await files(paths, {path: hashlib.sha256(text.encode()).hexdigest() for path, text in known.items()}, first=True))
+  for path in paths:
+    if path in known and mine > last.get(path, 0): seen[path], last[path] = known[path], mine
   for path in [*held]:
     if not holds(path): del held[path]
   for path in [*held, *paths]:
