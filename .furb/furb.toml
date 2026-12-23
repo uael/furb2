@@ -2,7 +2,7 @@
 [kits.team]
 on = true
 land = "cargo xtask land"
-heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run))\b|\b(python[\d.]*|uv)\b[^;|&\n]*\bcheck/(all|open|night|kills|window|breaks|far|better|again)\.py'
+heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run))\b|\b(python[\d.]*|uv)\b[^;|&\n]*\b(check/(?!(stories|log|lessons|size|skills|kit|commands|orders|eye|smooth|names|contracts|apart|replies|shows)\b)\w+\.py|check/orders\.py[^;|&\n]*(--plants|\b\d{3,}\b)|kits/\w+/try\w*\.py|(trial|mutants)\.py)'
 places = 4
 
 [[kits.team.experts]]
