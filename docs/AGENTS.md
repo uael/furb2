@@ -15,6 +15,13 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
 - Nothing here says who said it. What is true of one person or one machine stands in `AGENTS.local.md` beside this file, which git ignores.
 - People who use furb have its window, `furb --help` and, once the repository opens, one `README.md`. A page more is written when somebody was stuck and the product itself could not have told him.
 
+## Play it as a person works
+
+- **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`. Then `check/eye.py up NAME 200x57`, and each `check/eye.py NAME STEP...` is one act of his. It asks his accounts, so one such session at a time.
+- **On a long session with many agents**: `check/eye.py bed NAME SESSION ROOM` holds a real one still, to look at and to press on. It reads its whole log first, so wait for `more is on its way` to go.
+- With `FURB_ROOT` and `FURB_BIN` at `target/ready` you play what landed, and nothing that is half written.
+- Ask while it thinks, and read the clock: a reply on its way ends before a message is read, so the answer to a question came after 48 s.
+
 ## Where furb goes
 
 **What it is.** A room in which people and models work on the same thing. Each reply of a model is a program that runs at once and whose names live on, so it does in one reply what others do in ten, and he can look into it while it runs.

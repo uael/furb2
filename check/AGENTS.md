@@ -16,3 +16,4 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - Whoever makes a check faster changes how it proves and never what: its first line and its laws stay, and its planted fault is still seen. The skill `testing` says when the owner is asked.
 - A check starts what it needs with a `stdin` of its own, `DEVNULL` when it reads none. One that took the open one of its caller failed only in the background.
 - When a check stands still, end its Python with `faulthandler.dump_traceback_later(45, exit=True)` in place of a longer wait: it names the line at which it waits.
+- A daemon is found by `serve <room>` and never by its program: `check/eye.py` runs a link named `furb-<time>`, so `furb serve` matched none, and ten daemons outlived their windows. In a shell write `pkill -f 'serve [/]tmp/x'`: the shell that runs it holds the same words and ends itself.
