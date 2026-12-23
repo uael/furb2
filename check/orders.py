@@ -32,7 +32,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
 It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -298,11 +298,11 @@ class Walk:
     can = []
     for name, (kind, by, words) in self.open.items():
       if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(self.programs), rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
-      elif kind == "prompt" and words[0] != "@people":
+      elif kind == "prompt" and words[0][:1] != "@":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
-        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
+        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1])))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
         can.append(lambda n=name, k=kind, w=words: self.give(n, self.good(k, w)))
         if kind == "bash": can.append(lambda n=name: self.give(n, [1, "it failed"]))
         elif kind not in ("craft", "files", "prompt"): can.append(lambda n=name: self.give(n, None, "there is none"))
@@ -358,7 +358,7 @@ class Walk:
     """From here the model answers each prompt at once and each act ends. All must come to rest."""
     before, most = self.replies, 6 * (len(self.shapes) + len(self.open) + len(self.said) + 4)
     first = lambda which: next((n for n, a in self.open.items() if which(n, *a)), None)
-    mind = lambda n, kind, by, words: kind == "prompt" and words[0] != "@people"
+    mind = lambda n, kind, by, words: kind == "prompt" and words[0][:1] != "@"
     while self.open or self.clock is not None:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):

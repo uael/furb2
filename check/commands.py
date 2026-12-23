@@ -5,7 +5,7 @@ each way to write its command, on every kit, and all must send the same events a
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
 words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS."""
-import inspect, json, os, re, sys
+import inspect, json, os, re, sys, typing
 from collections import Counter
 from orders import LATER, TEXTS, Broken, Walk
 
@@ -13,6 +13,7 @@ ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5",
 OURS = {  # what is written, and what the function takes: a text stands for the name of what runs in the walk
   ("prompt", "shape"): ("int", "int"), ("prompt", "craft"): ("['close(7)']", ["close(7)"]), ("close", "value"): ("7", 7), ("close", "id"): "prompt", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
   ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("tell", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
+  ("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob"),
 }
 NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
@@ -49,7 +50,7 @@ def settle(walk, keep):
     for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
-      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {}))))
+      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return

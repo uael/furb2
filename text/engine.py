@@ -267,7 +267,7 @@ def wake(p):
   for a in p.ended:
     if not a.heard:
       heir(p).news, p.loud = True, False
-      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()))
+      if a.exception() or not a.show: say(a.id, (cut(a.what[1][2], 400) + "\n" if a.what[0] == "prompt" else "") + str(a.exception() or a.result()))
   p.ended.clear()
 
 def outside():
