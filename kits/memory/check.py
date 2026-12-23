@@ -55,3 +55,13 @@ def asked(walk):
   if len(getattr(walk, "looked", ())) == 1: judge(walk, *walk.looked)
 
 def finish(walk): judge(walk, walk.rule)
+
+def forgot(texts, Walk):
+  """A mind lets go of all that it read. It reads the rules again with nothing else to wake it."""
+  w = Walk(texts, ["memory"]); w.step("prompt", "prompt9", "int", "work", []); w.rest()
+  w.step("prompt", "prompt9", "int", "more", [])
+  while name := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(name, w.good("files", w.open[name][2]))
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nclose(0)", 100]); w.rest()
+  if not w.furb.holds("./AGENTS.md"): return "the rules that it forgot come no more"
+
+SCENES = {"a mind that forgets its rules": forgot}

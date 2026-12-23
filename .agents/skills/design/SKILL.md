@@ -136,6 +136,33 @@ A skill can bring code too. Its frontmatter names a file of its folder under `me
 chain runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
 of skills marks such a skill, so nobody loads code without seeing it. Other programs that read skills should pass over `metadata`.
 
+#### Chains, all of them in the kit `chains`
+
+His words: "chains are way too poor and just one functions to impl whole chains mechanism looks weird, the impl might havz leaked in the rust
+code, which is bad. where are filters and forks and all superpowers ?" The core knows minds, since it must open, copy and end heaps. What a
+mind is for stands in the kit alone.
+
+| Option | Weight | Why |
+|---|---|---|
+| **A verb for each intent: `chain` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh chain cannot be written. |
+| One `chain(label, source, model, keep, craft)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
+| `consult` with the words of both | 58 | Six words, and each new word of a chain comes twice. It takes a chain instead: `consult(bool, question, fork(keep=...))`. |
+| `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `turns` says each, and a name for it costs tokens in every mind. |
+
+| Power of furb-land | Its place here |
+|---|---|
+| A fork with a filter | `fork(keep=lambda turns: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
+| A fork of another chain | `fork(source="reader")`: one mind reads much, and each fork of it starts from that for the price of a cached read |
+| Setup turns | `craft=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
+| A jump to a fresh chain | `forget(keep, text)` in place: names, prompts and programs stay, so nothing has to move. `handover()` when someone else goes on |
+| Names, and who made it | The name is given once in a session and never again. `minds()` gives the source and the maker |
+| Answers to who asked | `prompt(shape, message, name)`: who waits hears the answer, or that the chain ended or cannot go on |
+| A prompt on another chain with another model | `chain(label, "haiku")`. A fork keeps the model of its source unless told |
+| The past of a chain, also of one that ended | `read("mind:reader", show)` |
+
+A `consult` that is stopped before its chain is born still ends that chain, since nobody else knows its name. `check/apart.py` holds that no
+Rust spells a verb of a kit.
+
 ### 10. Providers of models
 
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
@@ -377,6 +404,65 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 - A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   `check/all.py` leaves it out.
+
+### 23. The crates
+
+His words: "split in crates also help my own understanding of it (and any other reader) I want the code to be readable by humans", then
+"have a bit less crates".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Eight, one for each subject that a reader looks for** | 90 | The name says the subject, and the dependencies give the order in which to read them. A crate can reach only what the contract of another one offers. |
+| Twelve, one for each job | 68 | He asked for fewer. Files and commands, or a door and its keys, are one subject to a reader. |
+| Four by layer: core, daemon, window, program | 60 | A name such as core says nothing, and it holds five subjects. |
+| One crate with the same contracts as modules | 42 | Nothing stops one module from reaching into another. |
+
+In the order in which to read them. Each one uses only those above it. A crate with two parts has a public module for each, with a contract
+of its own.
+
+| Crate | Its subject | What it takes in |
+|---|---|---|
+| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
+| `furb-log` | The one truth of a session, on the disk | Stands |
+| `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
+| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, keys.rs, the connection of talk.rs |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
+
+How each ring opens:
+
+| Ring | Way out | Weight, and the strongest other |
+|---|---|---|
+| files and act | `files` has a type of its own for what is sought, and the session fills it from the act | 86. The acts below the files (55): files would then know what a mind says |
+| config and shipped | One crate, since the texts that a mind runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
+| config and act | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
+| door and session | The name of the main mind and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
+| session and trial | What opens a heap goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
+| job and build | A job is given the program of its keeper as a value | 86. The builds below the jobs (60): a job would then know of builds |
+| window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
+
+- Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
+  each crate and tells no reader what can fail.
+- `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+
+### 24. A choice put to people
+
+The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
+the first right answer are those of each prompt.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the answers stand | In the shape, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
+| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the shape, in the place of the first replies | 85. A new kind of act (30), which Rust would have to know |
+| Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
+| The name | `choose` | 84. `question` (60), a word that the core needs for other things |
+| When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
+| What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
+| When an answer goes out | One by one, so the mind goes on with the first at once | 85. All at the end (60) |
+| Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
 ## The ladder of proof
 
