@@ -91,7 +91,7 @@ PROGRAMS = [
 ]
 COMMANDS = {  # each with its answer, or with nothing when that depends on the moment
   "/model opus/high": "opus/high", "/cost": None, "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/say hello to=@ada": "done", "/read a": "a text",
-  "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": None, "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
+  "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": "/bash needs command", "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here", "glob.glob('*')": "does not work here"}
@@ -104,6 +104,11 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a command says in Python which word lacks", "  if lacks: raise", "  if False: raise"),
+  ("what came of a failure is bound to nothing", "if (came := _came(x)) is None: raise", "raise"),
+  ("a program goes on past what failed", "    if late: raise late[0]", "    pass"),
+  ("what a gather still waited for never comes", "    if not c.done(): c.add_done_callback(", "    if False: c.add_done_callback("),
+  ("a function that raised gives what it never returned", "  if isinstance(x, Call): return getattr(x.exception(), \"out\", None)", "  return Text('', 'none')"),
   ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
   ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, True, True, 0, \"\"", "room.idle = True, True, True, True, 0"),
@@ -165,7 +170,7 @@ PLANTS = [
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
-  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
   ("a text made by hand has no base", " or _bases.get(path)", ""),
   ("a text that was shown is printed whole again", " if getattr(v, \"told\", 0) else str(v)", " if False else str(v)"),
   ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
@@ -196,7 +201,8 @@ KERNEL_PLANTS = [
   ("a fault of form lets the model write on", "and broken(rest)", "and False"),
   ("the collector runs in the middle of a step", "  gc.disable()  # it runs", "  # it runs"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
-  ("nobody reads why a step was undone", 'furb.to_inbox("furb", text); furb', "furb"),
+  ("nobody reads why a step was undone", '    furb.to_inbox("furb", text)\n', ""),
+  ("what failed while a program waits is read once that ends", 'furb.asks["room"].now = True', 'True'),
   ("a program is undone and its agent stands still", "    t.cancel(text)\n    furb.hearer(t.by).unread = True\n", "    t.cancel(text)\n"),
   ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
   ("the code of furb is read as it was before its change", '  furb.source = code\n  source("furb", code)\n', "  furb.source = code\n"),
@@ -325,7 +331,7 @@ class Walk:
         case "say" if by in self.asks and words[:2] == ["@ada", by]:
           line, answers = self.asks[by]
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
-          answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
+          answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2], words[2].partition(": ")[0]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "say" | "forget": pass
         case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
@@ -508,7 +514,7 @@ class Walk:
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
-    if which not in self.asks: self.law(any(said in t[1] for t in furb.history) or any(a.before_reply or a.what[1][:1] == ("@people",) for a in furb.calls.values()), "undone", "nobody is asked what now")
+    if which not in self.asks and "setup" not in furb.asks: self.law(any(said in t[1] for t in furb.history) or any(a.before_reply or a.what[1][:1] == ("@people",) for a in furb.calls.values()), "undone", "nobody is asked what now")
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
@@ -658,6 +664,13 @@ def cutoff(texts, Walk):
   w.undone(name)
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
 
+@own("a step fails while a program waits")
+def meanwhile(texts, Walk):
+  """A program of the room waits for a command that can take hours, and the step of what a person says fails. The agent reads so at once."""
+  w = Walk(texts, []); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('hours')", 100]); w.undone("")
+  if not any(a[0] == "reply" for a in w.open.values()): return "the agent reads it once the command ends"
+
 @own("news while a program runs")
 def behind(texts, Walk):
   """A command that ended while a reply was on its way had each later reply asked before the end of the program before it, so its model never read what that did."""
@@ -697,6 +710,29 @@ def printed(texts, Walk):
   give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
   if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
   if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"
+
+@own("what came of a statement that failed")
+def comes(texts, Walk):
+  """A model reads what a failing command wrote, so the name that should hold it holds it, alone and among what a gather brought. The program ends there all the same."""
+  w = Walk(texts, []); w.say("")
+  open_ = lambda *kinds: [n for n, a in w.open.items() if a[0] in kinds]
+  def give(code, *ends):
+    was = len(w.furb.history)
+    w.give(open_("reply")[0], [code, 100])
+    for end in ends: w.give(open_("read", "bash")[0], end)
+    return "\n".join(t[1] for t in (w.furb.history + w.furb.inbox)[was:])
+  told = give("r = await asyncio.gather(read('a'), bash('npm test'))\nprint('went on')", "one\n", [2, "1 failed"])
+  if "exit 2" not in told or "line 1" not in told or "r is bound" not in told: return f"the fault tells {told}"
+  if "\nwent on" in told: return "the program went on past the failure"
+  if "has 4 2 1 failed" not in give("print('has', len(r[0]), r[1].code, r[1])"): return "a gather that failed binds nothing"
+  give("out = await bash('make')", [1, "bad"])
+  if "has 1 bad" not in give("print('has', out.code, out)"): return "a command that failed binds nothing"
+  give("async def f(): return await bash('make')\nx = await f()", [1, "bad"])
+  if "NameError" not in give("print(x)"): return "a function that raised gives what it never returned"
+  if "exit 1" not in give("a, b, c = await asyncio.gather(bash('p'), bash('q'))", [1, "bad"], [0, "good"]): return "a failure is hidden by the names that do not fit"
+  give("r = await asyncio.gather(bash('slow'), read('gone'), bash('p'))"); slow, gone, p = open_("read", "bash")
+  w.give(gone, None, "no such file"); w.give(p, [0, "good"]); w.give(slow, [0, "late"])
+  if "has late Refused good" not in give("print('has', r[0], type(r[1]).__name__, r[2])"): return "what a gather still waited for never comes"
 
 @own("a copy of a program that waits")
 def left(texts, Walk):

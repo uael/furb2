@@ -465,7 +465,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         mine = line[1:].split(" ")[0] in sorts("command")
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
-      case "say", [to, about, text]:
+      case "say", [to, about, text, *_]:
         put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
       case "answer", [id, value, *why]:
@@ -580,7 +580,7 @@ def line(said):
       me.dirty = True
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
-    case {"agents": now}:
+    case {"agents": dict(now)}:
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about)

@@ -129,8 +129,14 @@ pub struct Call<'a> {
   pub line: Option<&'a str>,
 }
 
-/// A call that something outside must still do.
-#[derive(Clone, Debug)]
+/// A call that something outside must still do. Only a log gives one, once the call is kept, so nothing starts that a kill could forget:
+///
+/// ```compile_fail,E0639
+/// let made_up = furb_log::Open { name: "bash1".to_owned(), said: r#"["bash","ls"]"#.to_owned(), state: None };
+/// ```
+#[derive(Debug)]
+#[must_use = "a call that nobody starts stays open for ever"]
+#[non_exhaustive]
 pub struct Open {
   /// Its name, such as `bash12`.
   pub name: String,
@@ -325,7 +331,12 @@ impl Log {
     calls::answer(&self.db, name)
   }
 
-  /// Whether the agent went back to before a question that it was asked, by its name.
+  /// What a command came to, by its name: the text of its answer, or why it failed.
+  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> {
+    calls::told(&self.db, name)
+  }
+
+  /// Whether the agent went back to before a question or a command that it was given, by its name.
   pub fn left(&self, name: &str) -> Result<bool> {
     calls::left(&self.db, name)
   }

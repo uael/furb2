@@ -141,7 +141,7 @@ def one(i, f, s, on):
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", cut=not on, on=f"choice pick {i}")
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", on=f"choice pick {i}")
 
 def body(a, f, s, on):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
@@ -152,7 +152,7 @@ def body(a, f, s, on):
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint="Type your own answer", most=max(3, me.height // 4), lead=pieces((f"› {n + 1}  ", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {n + 1}  ", "dim"), cut=True, on=f"choice pick {n}"))
-  shown = f.looks.get(f.names[s.at], ["", ""])[1] if on and s.at < n else ""
+  shown = f.looks.get(f.names[s.at], ["", ""])[1] if s.at < n else ""
   if not shown: return rows
   shown = box(column(markdown(shown), most=max(4, me.height // 3)), title=(f" {short(f.names[s.at], 40)} ", "dim"), edge="round", style="line")
   if width() < 82: return [*rows, shown]
@@ -180,18 +180,18 @@ def cards():
   wide = max(6, min(24, width() // len(those) - 5))
   title = lambda b: short(re.sub(r"[*`#]", "", str(b.words[2])).strip().split("\n")[0], wide)
   tabs = [row(*[text(("● " if b is a else "○ ", "warn" if b is a else "faint"), (title(b) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
-  left = (f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (f"{seconds(int(a.lasted))}", "dim")
-  how = None if on else text(("tab or a click answers", "faint"))
+  left = [] if on else [("tab or a press answers it   ", "faint")]  # in the head, so the card keeps its height when it takes the keys
+  left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (f"{seconds(int(a.lasted))}", "dim")]
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
-  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *parts, *body(a, f, s, on), how), "fill", edge="bar", style="warn", on="choice on"))
+  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *parts, *body(a, f, s, on)), "fill", edge="bar", style="warn", on="choice on"))
 
 @wrap("input")
 def rests(below):
-  """While he answers, his message waits."""
+  """While he answers, his message waits. Its place stays, so no choice moves away between two presses."""
   if not takes.on: return below
   draft = state("draft").text
-  return text(("your message waits: ", "faint"), (short(draft), "dim"), lead="  ", cut=True) if draft else None
+  return plate(text(*[("your message waits: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number", "faint")], cut=True), "fill", edge="bar", style="warn")
 
 @wrap("foot")
 def hints(below):

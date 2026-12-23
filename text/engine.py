@@ -1,6 +1,6 @@
 """furb: you, with a living Python. This is the code that runs under you."""
 import ast, asyncio, contextvars, difflib, hashlib, inspect, linecache, random, re, traceback, types, typing
-from collections import defaultdict
+from collections import ChainMap, defaultdict
 
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 history, inbox, sent = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
@@ -296,8 +296,7 @@ async def run(p, name, parts):
     while (part := await parts.get()) is not None:
       line, code = code.count("\n"), code + part
       _source(name, code)
-      got = eval(compile("\n" * line + part, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
-      if got: await got
+      await _statement("\n" * line + part, name)
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
     if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
@@ -311,6 +310,42 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+async def _statement(text, name):
+  """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""
+  tree, late = ast.parse(text, name), []
+  async def _kept(x):
+    try: return await x
+    except Exception as why:
+      if (came := _came(x)) is None: raise
+      late.append(why)
+      why.add_note(f"{ast.unparse(tree.body[0].targets[0])} is bound all the same, to what came")
+      return came
+  def _fails():
+    if late: raise late[0]
+  match tree.body:
+    case [ast.Assign(value=ast.Await() as one) as whole]:
+      one.value = ast.Call(ast.Name("_kept", ast.Load()), [one.value], [])
+      tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("_fails", ast.Load()), [], [])), whole))
+      ast.fix_missing_locations(tree)
+  try:
+    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"_kept": _kept, "_fails": _fails})): await got
+  except Exception:
+    _fails()  # also when what came does not fit the names
+    raise
+
+def _came(x):
+  """What came of something that failed: what a command wrote, or a list of all that a gather waited for, where one that still runs is put in once it ends."""
+  if isinstance(x, Call): return getattr(x.exception(), "out", None)
+  if not hasattr(x, "_children"): return None
+  def came(c):
+    if not c.done() or c.cancelled(): return c
+    why, call = c.exception(), getattr(c.get_coro(), "__name__", "") == "_wrap_awaitable"
+    return c.result() if not why else getattr(why, "out", why) if call else why
+  got = [came(c) for c in x._children]
+  for n, c in enumerate(x._children):
+    if not c.done(): c.add_done_callback(lambda c, n=n: got.__setitem__(n, came(c)))
+  return got
 
 def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
@@ -692,19 +727,19 @@ def _order(who, line, why=""):
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
-  own, (name, rest) = program.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
+  failed, own, (name, rest) = True, program.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
   try:
     if why: raise Refused(why)
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
-    told = "" if got is None else got if isinstance(got, str) else repr(got)
+    told, failed = "" if got is None else got if isinstance(got, str) else repr(got), False
   except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
   if told: to_inbox(f"from {own}", shorten(told, 2000))
   said = shorten("\n".join([*seen, told]).strip())
-  if said or who[0] == "@": send("say", who, own, said or "done")  # an agent knows by its call that it came
+  if said or who[0] == "@": send("say", who, own, said or "done", failed)  # an agent knows by its call that it came
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""
@@ -730,6 +765,8 @@ def _call(name, rest):
     (p, t), *plain = plain
     more = any(q.default is q.empty or q.default is None and k is str for q, k in plain) or plain and plain[0][1] in (str, int, float) and (t in (bool, int, float) or p.name in ("id", "to", "name", "key", "label"))
     given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
+  lacks = [p.name for p, _ in all_ if p.default is p.empty and p.name not in given and p.kind not in (p.VAR_POSITIONAL, p.VAR_KEYWORD)]
+  if lacks: raise Refused(f"/{name} needs {' and '.join(lacks)}: {(inspect.getdoc(f) or '').partition(chr(10))[0]}")
   return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
 
 def _typed(name, kind, said):

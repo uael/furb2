@@ -1,0 +1,181 @@
+---
+name: rust-futures
+description: Use before you write or review Rust that waits, such as an async fn, a select, a timeout, a loop over many pieces of work, a channel or a spawn, and wherever something can be dropped, stopped or late.
+---
+
+# Futures of one thread
+
+One thread owns a room. `host::live` is the only future of `Runtime::block_on`, which asks for neither `Send` nor `'static`.
+What this gives: a future borrows what it needs, state needs no `Arc`, no lock and no channel, and between two awaits nobody else runs, so a plain `fn` is a transaction.
+What it asks: whoever computes for long holds everybody up, and each `await` is a place where the future can end for ever.
+So the craft is one sentence: **decide in plain functions, wait in futures, and know at each wait what a drop loses.**
+
+## 1. Take the first form that fits
+
+| The work | Its form | See |
+|---|---|---|
+| A fixed number of waits for one result | `join!`, `try_join!` or `select_biased!` in one `async fn` | `bounded` in the supervisor |
+| A changing number of pieces that each end as a value | A `Pool` of one future type, which the loop awaits as `work.next()` | `serve` in `host.rs`, whose pieces are `Job` |
+| It blocks, or computes for longer than a frame takes | `spawn_blocking`, by value, as `apart` does | `Task::Plan` |
+| It must outlive the process | No future: a job with a folder | `rust-io` |
+
+A spawned task is no form here. It borrows nothing, nobody hears its end or its panic, and nobody can stop it. `clippy.toml` refuses it.
+
+## 2. One loop decides
+
+This is the whole loop of the daemon:
+
+```rust
+async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> {
+  let mut work = Pool::new();
+  work.push(run(Job::Accept(Rc::new(socket))));
+  let mut gone = pin!(alone(once).fuse());
+  loop {
+    for job in host.due()? {
+      work.push(run(job));
+    }
+    let came = select_biased! {
+      end = gone => return end,
+      came = work.next().fuse() => Some(came),
+      () = sleep(host.rest()).fuse() => None,
+    };
+    if let Some(came) = came {
+      host.came(came)?;
+    }
+  }
+}
+```
+
+- `due` says what must begin and `came` hears what ended. Both are plain functions on `&mut Host`, so each change is whole, and a test calls them in any order with no runtime.
+- A piece owns what it needs and ends as a value that brings it back: `Task::Step` takes the sandbox along, `Done::Stepped` returns it. The return value is the message, so no channel stands between two parts, and its type names all that can happen.
+- The arms await nothing. A future moves only while its parent polls it: when an arm waits, no piece goes on, and when it waits for one of the pieces, nothing ever goes on again.
+- `select_biased!` drops the losers at each turn. So an arm holds what may be dropped (`work.next()` leaves its pieces in the pool), what is made anew on purpose (`host.rest()` computes the time to the next timer), or something pinned outside (`gone`).
+- The first ready arm wins, so the stop stands first. A source that is always ready starves the arms below it. `Pool` asks its pieces in turn, and a long step of an agent gives up its turn after each slice of fuel, so nobody waits for one agent.
+
+The same loop as one usually writes it, with a fault in each line:
+
+```rust
+loop {
+  select_biased! {
+    line = read_line(&mut stream).fuse() => {        // the drop of a loser throws away the bytes that it had read
+      let got = ask(&machine, line).await;           // each other piece stands still, and so does the stop
+      reply(&mut stream, got).await?;                // a client that does not read holds the daemon
+    }
+    () = sleep(LIMIT).fuse() => return Err(late()),  // begins again at each turn, so a peer that sends one byte now and then never meets it
+    () = stop.wait().fuse() => return Ok(()),        // comes last, so a busy client keeps it out
+  }
+}
+```
+
+The repair is always the same: reading, asking and replying become three pieces of the pool that give their stream and buffer back, the state says which one follows, and the limit is pinned outside.
+
+## 3. The awaits are the states
+
+One thing that goes through phases is one `async fn`, not an enum of phases with a `tick`. The phase is the line where it waits, its fields are the locals that live there, and a drop ends all of it.
+
+```rust
+// Bad: each reader must know which field holds in which phase, and each turn asks all of them.
+struct Ending { phase: Phase, limit: Option<f64>, told_at: Option<f64>, how: Option<How> }
+
+// Good: it runs, then it is told to end, then it is ended. No other order can be written down.
+async fn bounded<T>(
+  claim: &File, limit: Option<f64>, told: impl Future<Output = io::Result<How>>, wait: impl Future<Output = io::Result<T>>,
+) -> io::Result<(How, T)> {
+  let (mut wait, mut told) = (pin!(wait.fuse()), pin!(told.fuse()));
+  let mut late = pin!(async {
+    if let Some(most) = limit { sleep(Duration::from_secs_f64(most.clamp(0.0, 1e9))).await } else { pending().await }
+  }.fuse());
+  let how = select_biased! {
+    got = wait => return Ok((How::Ended, got?)),     // first, so an end that comes with the limit still counts as an end
+    () = late => How::Late,
+    heard = told => heard?,
+  };
+  signalled(claim, Signal::TERM)?;
+  let ended = timeout(GRACE, wait.as_mut()).await;   // `as_mut`, since `timeout` drops what it takes, and this wait must go on
+  signalled(claim, Signal::KILL)?;                   // also when it ended: the group can hold what the leader left behind
+  Ok((how, if let Ok(got) = ended { got? } else { wait.await? }))
+}
+```
+
+- Take the event as a parameter, `impl Future` as `told` is here, and not the way that it comes. So a test gives `ready(..)`, `pending()` or a future that it wakes by hand.
+- Two limits: what must outlive a kill cannot be a local, so its phases are rows or files, and a new process begins at the one that it finds. And a future that holds `&mut` of the state keeps everybody else out until it ends, so it reads by `&`, or takes the part along and gives it back.
+
+## 4. What a drop loses
+
+`select_biased!`, `timeout`, `try_join!` and the end of the owner drop a future at its await. Ask at each one: what was done that nobody hears of now?
+
+| Dropped while it waits | What happens | So |
+|---|---|---|
+| `work.next()` | Nothing is lost | It may stand in an arm |
+| `accept`, `read`, `write` of `compio` | The kernel does it all the same as soon as the socket is ready, and the connection or the bytes go with the future | A piece of its own in the pool, or pinned outside and polled by `&mut` |
+| `write_all`, `read_exact`, a reader with a buffer of its own | It loses its place, so what follows on this stream is garbage | The same, or close the stream |
+| `spawn_blocking` | Before its first poll it never runs. After it, it runs on, and nobody hears its end | Let it end as a piece of work. At the end of the process it is cut, so what it writes must bear that |
+| `sleep` | Its start: it counts from its first poll | Pin a limit outside of the loop |
+| `Child::wait` that has begun | It still reaps the child | The child lives on: signal its group |
+| `unix::signal` | The signal does again what it does by default, and TERM ends the process | Poll it once before anything else, and keep it until the end |
+
+- A drop can come after the wake and before the next poll. The thing is done then, and the future that knew it is gone. So a value with a duty, as a commit, a lock or an answer that somebody waits for, never lives only in a future that another may drop.
+- `Drop` cannot wait. What needs a wait to end well is ended by its owner before, or found and ended by the next process.
+- A change of state has no await inside. Do what can fail or wait first, then change all fields in one plain block.
+- For each thing that a client asks, decide whether his going ends the work or only the wait. What the log holds goes on, and its answer stands there for whoever comes back. A look for him alone ends, and its late answer finds no client and is passed over.
+
+## 5. Bounds and limits
+
+- Each queue has a bound, and somebody who meets it. A client that does not read gets nothing more to read once `UNREAD` bytes wait for him. Nothing is lost by that: the log is his queue, and he goes on from the last row that he got.
+- A wait on a process, a peer or the network has a limit, or it is an open call that a person sees by its name and can stop. The error names what it waited for and how long.
+- Try again only after a failure that time can heal, and name it: `roomy` waits for `StorageFull` and gives each other error back at once.
+- Bound the tries within a span of time, never in a row. Where each new start succeeds before it meets the same fault, a success sets the count to zero, and it starts for ever and says nothing.
+- A timer stands still while the machine sleeps. A wait for a stored moment reads the clock again at least each minute. One function of the edge reads it, and all else takes `now` as a value.
+
+## 6. Another thread
+
+- `spawn_blocking` takes what blocks (a disk, a lock, a child) and what computes for long. A commit of one event is small and stays on the loop. A write that grows with the state can hold the loop for seconds: it goes over with a clone or with the thing itself.
+- Move the whole piece of work: the closure owns its input, or an `Arc` of what never changes, and gives a value. No lock is shared with the loop.
+- The pool has 256 threads. Each job that the daemon awaits holds one, and on macOS each `Child::wait`. When all are busy, the next `spawn_blocking` turns the loop itself round until one is free. So bound what can wait there for long.
+- Its panic comes back as an error. A panic in a piece of the pool ends the loop, and with it the daemon.
+
+## 7. Size
+
+- A future holds each local that lives across an await, and its caller holds that future. Read a large buffer into the owner, or let it end before the wait.
+- A helper that takes a future by value and pins it holds it a second time, and the clippy lint `large_futures` fires far away, in the caller. Take `Pin<&mut impl Future>`, and let the caller pin.
+- `Pool` sets the place of an ended piece again, so work that comes again and again takes no new memory. It polls each piece at each wake: good for tens, wrong for thousands. `FuturesUnordered` wakes only who is ready and allocates each piece.
+- Return `impl Future`. A box hides the type and allocates.
+
+## 8. When two futures that both live on must hand something over
+
+First ask whether one loop can own both ends, as above. Then nothing is needed. When it cannot, take queues for one thread, as the crate `unsync` has them, never those of `std::sync` or of another runtime. Know these before you do:
+- One answer: `oneshot`. The receiver gets `None` when the sender is dropped, so a lost asker is a case and no wait for ever.
+- Many things in order: `spsc` with a bound. A receiver that is dropped leaves what is queued in place until the sender is dropped too, so a queued request that holds the `oneshot` of its answer lets its asker wait for ever.
+- To all: `broadcast`. Its `try_send` can reach some and not the others, and so can a `send` that is dropped, so a repeat gives doubles. Send what may come twice.
+- A limit on how many at once: a permit of `Semaphore`. A dropped permit goes to whoever is polled first, `release_fair` to who waited longest.
+- Something that is made once: `OnceCell`. After an error or a drop the next one makes it again, so it never proves "exactly once".
+
+## 9. Test it with no runtime
+
+A future is a value: poll it by hand, and drop it where it hurts. This finds what no test of the good case finds:
+
+```rust
+/// Lets it wait so many times and drops it there. Gives what it said when it ended before that.
+fn dropped_after<F: Future>(waits: usize, work: F) -> Option<F::Output> {
+  let (mut work, mut again) = (pin!(work), Context::from_waker(Waker::noop()));
+  (0..=waits).find_map(|_| if let Poll::Ready(said) = work.as_mut().poll(&mut again) { Some(said) } else { None })
+}
+
+#[test]
+fn a_drop_at_any_wait_leaves_the_list_whole() {
+  for waits in 0.. {
+    let (mut from, mut to) = (vec![1, 2], Vec::new());
+    let ended = dropped_after(waits, moved(&mut from, &mut to, async || pending!()));   // `pending!` waits exactly once
+    assert_eq!(from.len() + to.len(), 2, "dropped after {waits} waits");
+    if ended.is_some() { break }
+  }
+}
+```
+
+- The decisions need no future at all: call `due` and `came` in each order of the ends, with a double, a late one and a stop between them.
+- For an event give `ready(..)` or `pending()`, and for a limit none or 0, in place of a sleep. A test that sleeps proves the speed of the machine.
+- To hold a disk still, put a fifo with no writer in the place of a file: whoever opens it waits. Open its other end before the test ends.
+
+## Before you call it done
+
+For each `await` of the diff: who polls it, what ends it when its event never comes, what is lost when it is dropped here, and what everybody else can do meanwhile. For each arm of a select: may it be dropped at each turn, and can one above it starve it?

@@ -27,6 +27,8 @@
 //! `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
+//! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
+//! size]], "cut": c}`: what stands before its turns, its turns by their names, and whether it let go of a part of them since its last reply.
 //!
 //! # Who a client is
 //!
@@ -70,7 +72,9 @@
 //! # Commands
 //!
 //! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.
-//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
+//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text, failed]`. Who gave it also hears
+//! `{"answered": k, "value": text}`, or `{"ended": k, "why": text}` when it failed or was stopped, or when its agent ended, cannot go on or
+//! went back to before it. So each command of a person that was kept ends with one of these two lines, as an ask does. What it starts
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a
 //! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
 //!
@@ -191,6 +195,8 @@ pub enum What<'a> {
   Agents,
   /// Who takes part.
   People,
+  /// How much of what the model of the agent reads is what.
+  Context,
   /// With 0 all that the model of the agent read and wrote, and with the number of a row the longest text in that row.
   Past(i64),
   /// A new agent.

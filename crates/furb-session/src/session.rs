@@ -6,13 +6,14 @@ use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use furb_protocol::May;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::PathBuf, rc::Rc, sync::Arc};
 
 mod back;
 mod past;
 mod stream;
+use stream::LOST;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
@@ -244,11 +245,20 @@ impl Session {
       return Ok(());
     }
     let home = Rc::clone(&self.home);
-    for (key, words) in home.config.changes(&mut self.known) {
-      self.queue.push_back((said(&words), 0));
-      let kit = key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")).filter(|kit| !home.config.runs(kit));
-      if let Some(kit) = kit && self.life.as_ref().is_some_and(|life| life.texts.kits.iter().any(|(name, ..)| name == kit)) {
-        self.give(&json!(["kit", kit, null]))?;
+    let changes = home.config.changes(&mut self.known);
+    // One that an agent loaded by hand was off before, so `off` in a file changes no value, and it goes all the same.
+    let off = |kit: &str| home.config.wanted(kit).is_err() || changes.iter().any(|(key, _)| key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")) == Some(kit)) && !home.config.runs(kit);
+    let gone: Vec<String> = self.life.iter().flat_map(|life| &life.texts.kits).map(|(name, ..)| name).filter(|name| off(name)).cloned().collect();
+    let some = !changes.is_empty();
+    self.queue.extend(changes.iter().map(|(_, words)| (said(words), 0)));
+    for kit in gone {
+      self.give(&json!(["kit", kit, null]))?;
+    }
+    if some {
+      // What was turned off writes no more, also when it was asked before.
+      let asked: Vec<(String, String)> = self.open.iter().filter_map(|(call, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((call.clone(), home.config.takes(&one.model).err()?)) } else { None }).collect();
+      for (call, why) in asked {
+        self.cut(&call, why)?;
       }
     }
     self.renew().map(drop)
@@ -274,7 +284,7 @@ impl Session {
   /// Give the agent each text of furb that changed since it last ran, and name them.
   pub(crate) fn renew(&mut self) -> Result<Vec<String>> {
     let (home, model) = (Rc::clone(&self.home), self.model().into_owned());
-    let new = home.shipped.texts(&home.config, &model)?;
+    let new = home.config.texts(&model)?;
     let Some(Life { texts, .. }) = &self.life else { return Ok(Vec::new()) };
     let mut events = Vec::new();
     let kernel = texts.kernel != new.kernel;
@@ -286,7 +296,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !texts.kits.contains(kit)).map(took));
     for old in texts.kits.iter().filter(|(kit, ..)| !home.config.runs(kit)) {
-      match home.config.kit(&old.0).map(|kit| furb_config::run(&home.config, kit, &model)).transpose()?.flatten() {
+      match home.config.kit(&old.0).map(|kit| home.config.run(kit, &model)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -393,7 +403,7 @@ impl Session {
     if one.value.is_null() || one.value == "" {
       return self.end(&call, home.config.told(&one.key).map(|told| json!(told)));
     }
-    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places: Arc::clone(&home.places), wish: one.into() }));
+    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), wish: one.into() }));
     Ok(())
   }
 
@@ -458,29 +468,46 @@ impl Session {
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
     // By the command `/back` a person can take it back himself, and then its row says that it came back.
-    let got = self.log.place(key, |row, said| if said == named(&event.said, row) || kind(said) == "back" { Ok((row, kind(said) == "ask")) } else { Err(format!("this key stands for another event already: {said:.200}")) })?;
-    let Some(got) = got else { return Ok(false) };
-    if let (Some((client, key)), Ok((row, true))) = (&event.client, &got) {
-      self.asked.push((*client, key.clone(), format!("ask{row}")));
+    let got = self.log.place(key, |row, said| match kind(said) {
+      "back" => Ok((row, "back")),
+      _ if said != named(&event.said, row) => Err(format!("this key stands for another event already: {said:.200}")),
+      "ask" => Ok((row, "ask")),
+      // A command of an agent is answered by its call alone.
+      "command" if key.starts_with('@') => Ok((row, "command")),
+      _ => Ok((row, "")),
+    })?;
+    let (ends, got) = match got {
+      Some(Ok((row, word))) => (Some((row, word)), Ok(row)),
+      Some(Err(why)) => (None, Err(why)),
+      None => return Ok(false),
+    };
+    self.tell(event, got);
+    if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
+      match word {
+        "" => {}
+        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} came back", self.name)}).to_string())),
+        word => self.asked.push((*client, key.clone(), format!("{word}{row}"))),
+      }
     }
-    self.tell(event, got.map(|(row, _)| row));
     Ok(true)
   }
 
-  /// Tell each client the answer to its question, or that none comes. The log says so at any moment: a question that is open waits for
-  /// something, and an answer has its row.
+  /// Tell each client what came of its question or its command, or that nothing comes. The log says so at any moment: a question that is open
+  /// waits for something, a command goes on until it said how it ended, and what came has its row.
   fn answered(&mut self) -> Result<()> {
     if self.asked.is_empty() {
       return Ok(());
     }
     let waits: Value = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
-      // A question that it came back to waits again, also when it had an answer before.
-      if waits.get(&name).is_some() && self.halted.is_none() {
+      let command = name.starts_with("command");
+      let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
+      // A question that it came back to waits again, also when it had an answer before. A command has its answer although a part of it still runs.
+      if waits.get(&name).is_some() && self.halted.is_none() && !(command && got.is_some()) {
         self.asked.push((client, key, name));
         continue;
       }
-      let line = match self.log.answer(&name)? {
+      let line = match got {
         Some(Ok(value)) => json!({"answered": key, "value": value}),
         Some(Err(why)) => json!({"ended": key, "why": why}),
         None => {
@@ -488,6 +515,10 @@ impl Session {
             Some(why) => format!("cannot go on: {why}"),
             None if self.ended() => "has ended before it answered this".to_owned(),
             None if self.log.left(&name)? => "went back to before this task, so nobody works on it".to_owned(),
+            None if command => {
+              self.asked.push((client, key, name));
+              continue;
+            }
             None => "was told to stop this ask before it had an answer".to_owned(),
           };
           json!({"ended": key, "why": format!("{} {why}", self.name)})
@@ -651,6 +682,7 @@ impl Session {
       self.log.stop(call, &text(&("done", call, got.value)))?;
       self.know().map(drop)
     } else if self.open.contains_key(call) {
+      let got = if self.lost(call, true)? { Err(LOST.to_owned()) } else { got };
       self.bring(call, got, None)
     } else {
       Ok(())
@@ -869,7 +901,7 @@ impl Session {
 impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
-    let Open { name: call, said, state } = open;
+    let Open { name: call, said, state, .. } = open;
     let asked = Call::of(&said);
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
@@ -923,7 +955,7 @@ impl Session {
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return if self.log.moment(one.to)?.is_some() { Ok(()) } else { self.end(&call, Err(self.nowhere(one.to))) },
       Ok(Call::Take(one)) => return self.take(&call, &one.name),
-      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|()| json!(one.name))),
+      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
       Ok(Call::Cost(_)) => Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() },
       Ok(Call::Reload(_)) => {
         self.wants.push(Want::Reload(call));
@@ -1060,6 +1092,13 @@ impl Session {
     Ok(true)
   }
 
+  /// End a reply that still runs, and tell the agent why. What it ran stands.
+  fn cut(&mut self, call: &str, why: String) -> Result<()> {
+    let folder = self.job(call);
+    job::stop(&folder).map_err(Fault::at(&folder))?;
+    self.end(call, Err(why))
+  }
+
   /// End a call that the agent gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts. A question to
   /// another agent stays open until that one has given it up.
   fn leave(&mut self, call: &str) -> Result<()> {
@@ -1107,6 +1146,40 @@ impl Session {
   }
 
   /// The folder of what a call runs.
+  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
+  /// whether it let go of a part of them since its last reply.
+  pub(crate) fn context(&self) -> Result<Value> {
+    let home = &self.home;
+    let rests;
+    let (texts, sent) = if let Some(life) = &self.life {
+      (&life.texts, &life.sent)
+    } else {
+      rests = (home.config.texts(&self.model())?, self.log.sent(None)?);
+      (&rests.0, &rests.1)
+    };
+    let part = |turn: &'_ Box<RawValue>| -> Result<(String, usize)> {
+      let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
+      Ok((name.into_owned(), turn.get().len()))
+    };
+    let (mut parts, mut cut) = (sent.iter().map(part).collect::<Result<Vec<_>>>()?, false);
+    for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
+      let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      parts.retain(|(name, _)| stay.contains(name));
+      parts.push(("past".to_owned(), text.len()));
+      cut = true;
+    }
+    let mut turns: Vec<(&str, usize)> = Vec::new();
+    for (name, size) in &parts {
+      let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
+      match turns.iter_mut().find(|(known, _)| *known == name) {
+        Some((_, sum)) => *sum += size,
+        None => turns.push((name, *size)),
+      }
+    }
+    let system: Vec<_> = home.config.parts(texts)?.into_iter().map(|(name, text)| (name, text.len())).collect();
+    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
+  }
+
   pub(crate) fn job(&self, call: &str) -> PathBuf {
     self.folder.join("jobs").join(call)
   }
@@ -1122,14 +1195,15 @@ impl Session {
       self.wake(None)?;
     }
     let home = Rc::clone(&self.home);
-    let Some(kit) = home.config.running().find(|kit| kit.answers(&one.model)) else {
-      return self.end(&call, Err(format!("no kit that is on answers for the model {}", one.model)));
+    let kit = match home.config.takes(&one.model) {
+      Ok(kit) => kit,
+      Err(why) => return self.end(&call, Err(why)),
     };
     let Some(life) = &mut self.life else { return Ok(()) };
     life.sent.truncate(one.same);
     let same = life.sent.len();
     life.sent.extend(one.new);
-    let system = home.shipped.system(&home.config, &life.texts)?;
+    let system: String = home.config.parts(&life.texts)?.into_iter().map(|(_, text)| text).collect();
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, reply: true }));
@@ -1145,7 +1219,7 @@ impl Session {
         Ok(kit) => kit,
         Err(why) => return self.end(call, Err(why)),
       };
-      runs.extend(furb_config::run(&home.config, kit, &self.model())?);
+      runs.extend(home.config.run(kit, &self.model())?);
       for need in &kit.needs {
         if !names.contains(need) {
           names.push(need.clone());

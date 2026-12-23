@@ -54,12 +54,16 @@ def tree(path):
 def land(branches):
   lock = open(ROOT / ".git/land.lock", "w")
   fcntl.flock(lock, fcntl.LOCK_EX)  # until this program ends: what one landing built is what it moves main to
+  gone = [branch for branch in branches if ran("git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}", at=ROOT)[0]]
+  for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
+  if not (branches := [branch for branch in branches if branch not in gone]): sys.exit("nothing moved")
   tree(TREE)
   for branch in branches:
-    if ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")[0]:
+    code, out = ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")
+    if code:
       files = must("git", "diff", "--name-only", "--diff-filter=U")
       ran("git", "merge", "--abort")
-      sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files}")
+      sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files or out.strip()}")
   code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   built, ready = TREE / "target/debug/furb", ROOT / "target/ready/furb"

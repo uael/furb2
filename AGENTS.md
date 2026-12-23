@@ -16,8 +16,12 @@ A harness in which each reply of a model is a Python program that runs at once, 
   work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
 - `uv run --no-project -p 3.14 python -B check/lessons.py <file or word>` (`python3` of macOS is 3.9 and lacks `tomllib`), before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
-- Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
-- Load the skill `window` before you design, change or judge what a person sees or does there.
+- Load a skill of `.agents/skills` before the first edit that it is for:
+  - `design` for any part that you design, change or judge. It names the skill `design-<part>` that holds each decision on it with its weights, and what proved false.
+  - `rust` for any Rust, and `rust-io` too when it awaits, starts a process or writes a file. `sqlite` for the log of an agent.
+  - `window` for what a person sees or does there.
+  - `testing` for a test or the proof of a change, `measure` before you say that something is fast, small or unused, `review` before a change lands.
+- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
@@ -66,7 +70,7 @@ judge any other design. A check has a control that must fail, and says that it s
 1. When a criterion fails, find the cause before a repair. A second failure with the same cause sends the decision behind it back, not the code.
 2. Try the strongest other option on the criterion that failed and on each one that held. The one that holds more wins, whatever was built.
 3. A probe that costs little comes before the code that rests on it, the most doubtful decision first.
-4. What was believed, what showed it false and what changed goes to the end of the skill `design`, so that no
+4. What was believed, what showed it false and what changed goes to the end of the skill `design-<part>` that holds it, so that no
    later turn believes it again.
 5. Before a part is built, take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once,
    restarted, replayed, grown too big. Weigh each case that no decision answers. Large questions alone leave the gaps between them.

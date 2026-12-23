@@ -87,7 +87,7 @@ class Loop(asyncio.AbstractEventLoop):
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
     t = (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
-    t.add_done_callback(self.ended.append)
+    t.add_done_callback(self.ended.append, context=context)  # in its own, so the host need not hear of another program
     return t
   def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
@@ -180,7 +180,9 @@ def undone(text, which=None):
   if t := furb.running.get(which):
     t.cancel(text)
     furb.hearer(t.by).unread = True
-  elif isinstance(which, str): furb.to_inbox("furb", text); furb.asks["room"].unread = True
+  elif isinstance(which, str):  # it may have been the word of a person, so a program that works or waits holds back none of it
+    furb.to_inbox("furb", text)
+    furb.asks["room"].unread = furb.asks["room"].now = True
   else:
     leave(text, *[lambda context: True] * (which is True))
     for a in furb.calls.values():  # who awaited it is gone, so its end is told
