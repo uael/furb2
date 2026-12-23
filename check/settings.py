@@ -87,13 +87,13 @@ class Open(Session):
   def value(self, key): return self.config[key]["value"]
 
 WRONG = [  # what the schema and furb must both refuse, each for the key that it names
-  ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
+  ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("memory", "memory = 0"), ("memory", "memory = 101"), ("memory", 'memory = "half"'), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
   ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
   ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ('models."scripted*".kits.greets.wrod', '[models."scripted*".kits.greets]\nwrod = "x"'),
   ('models."scripted*".kits.greets.on', '[models."scripted*".kits.greets]\non = false'), ('models."scripted*".kits.greets.word', '[models."scripted*".kits.greets]\nword = 7'), ('models."scripted*".model', '[models."scripted*"]\nmodel = "opus"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
-RIGHT = ['kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
+RIGHT = ["memory = 62.5", 'kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
 
 def toml(value):
   if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
@@ -234,7 +234,7 @@ def other(one):
   """A value that fits this key and that it does not have, or nothing for what only a file can say."""
   value, kind = one["value"], one["type"]
   if kind == "yes or no": return not value
-  if kind in ("number", "seconds"): return (value or 0) + 1
+  if kind in ("number", "percent", "seconds"): return (value or 0) + 1
   if kind == "text": return f"{value or ''}x"
   if kind.startswith("list of ") and kind.split()[-1] in ("text", "number"): return ["x"] if kind.endswith("text") else [1]
   if " or " in kind: return next(word for word in kind.split(" or ") if word != value)

@@ -1,5 +1,5 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
-//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb names its own two in `Config::read`.
+//! nothing else looks for a setting. A kit names its settings in its `kit.toml`, and furb names its own three in `Config::read`.
 use crate::{Kit, Known, Mark, Shipped, Stamp, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
@@ -13,9 +13,12 @@ const SCHEMA: &str = "furb.schema.json";
 const TITLE: &str = "furb.toml";
 const FOREIGN: &str = "furb did not make this file, so your editor cannot check furb.toml. Move it away, and furb writes its schema there";
 const SECRET: &str = "the place of a secret and never the secret: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
-const KINDS: &str = "text, number, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
+const KINDS: &str = "text, number, percent, seconds, secret, yes or no, words with \" or \" between them, or list of texts, numbers or tables";
 const SOME: &str = "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]";
 const PARTS: &str = "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone";
+
+/// How much of the memory of the machine one command may hold, in percent, when nobody says another share.
+const HALF: f64 = 50.0;
 
 /// A setting as furb or a kit names it.
 #[derive(Clone, Debug)]
@@ -187,7 +190,7 @@ impl Setting {
     let kind: String = given(item.get("type"))?;
     let mut one = Self::new(key, &kind, given(item.get("default"))?, given(item.get("about"))?);
     one.fields = Self::all(item.get("fields"), "")?;
-    let known = ["text", "number", "seconds", "secret", "list of texts", "list of numbers", "list of tables"];
+    let known = ["text", "number", "percent", "seconds", "secret", "list of texts", "list of numbers", "list of tables"];
     let why = if !known.contains(&kind.as_str()) && !kind.contains(" or ") {
       format!("has the type {kind:?}, and a type is {KINDS}")
     } else if kind == "list of tables" && one.fields.is_empty() {
@@ -211,6 +214,7 @@ impl Setting {
     let such = match (self.kind.as_str(), value) {
       ("text", Value::String(_)) | ("number", Value::Number(_)) | ("yes or no", Value::Bool(_)) => return Ok(()),
       ("seconds", Value::Number(number)) if number.as_f64().is_some_and(|number| number >= 0.0) => return Ok(()),
+      ("percent", Value::Number(number)) if number.as_f64().is_some_and(|number| number > 0.0 && number <= 100.0) => return Ok(()),
       ("secret", place) => {
         let named = |(key, one): (&String, &Value)| matches!(key.as_str(), "file" | "env" | "keychain") && one.is_string();
         let fits = place.as_object().is_some_and(|all| all.len() == 1 && all.iter().all(named));
@@ -229,6 +233,7 @@ impl Setting {
       ("yes or no", _) => ", as true or false",
       (words, Value::String(text)) if words.contains(" or ") && words.split(" or ").any(|word| word == text) => return Ok(()),
       ("seconds", _) => ", such as 30",
+      ("percent", _) => ", above 0 and at most 100",
       ("list of texts", _) => ", such as [\"one\", \"two\"]",
       ("table" | "list of tables", _) => ", such as [{ name = \"work\" }]",
       _ => "",
@@ -243,6 +248,7 @@ impl Setting {
       "text" => json!({"type": "string"}),
       "number" => json!({"type": "number"}),
       "seconds" => json!({"type": "number", "minimum": 0}),
+      "percent" => json!({"type": "number", "exclusiveMinimum": 0, "maximum": 100}),
       "yes or no" => json!({"type": "boolean"}),
       "secret" => {
         let place = json!({"file": {"type": "string"}, "env": {"type": "string"}, "keychain": {"type": "string"}});
@@ -338,7 +344,8 @@ impl Config {
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
-    let core = [Setting::new("model".to_owned(), "text", json!("sonnet"), model), Setting::new("order".to_owned(), "list of texts", json!([]), order)];
+    let memory = "How much of the memory of the machine, in percent, one command may hold with all that it started, before furb ends it. A third of that while the machine is critically short".to_owned();
+    let core = [("model", "text", json!("sonnet"), model), ("order", "list of texts", json!([]), order), ("memory", "percent", json!(HALF), memory)].map(|(key, kind, default, about)| Setting::new(key.to_owned(), kind, default, about));
     let each = core.into_iter().chain(all.kits.iter().flat_map(|kit| kit.settings.clone()));
     all.keys = each.map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, why: None }).collect();
     let schema = all.shipped.home.join(SCHEMA);
@@ -517,6 +524,10 @@ impl Config {
 
   pub(crate) fn text(&self, key: &str) -> &str {
     self.value(key).and_then(Value::as_str).unwrap_or_default()
+  }
+
+  pub(crate) fn memory(&self) -> f64 {
+    self.value("memory").and_then(Value::as_f64).unwrap_or(HALF) / 100.0
   }
 
   pub(crate) fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {

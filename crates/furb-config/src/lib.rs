@@ -180,6 +180,9 @@ impl Config {
   /// The value of a setting that is a text, or an empty one.
   pub fn text(&self, key: &str) -> &str { self.0.text(key) }
 
+  /// The share of the memory of the machine that one command may hold with all that it started, above 0 and at most 1.
+  pub fn memory(&self) -> f64 { self.0.memory() }
+
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
   pub fn told(&self, which: &str) -> Outcome<String> { self.0.told(which) }
 
