@@ -5,7 +5,7 @@ without = ["CLAUDE.local.md"]  # notes for another harness. Those for the agents
 [kits.team]
 on = true
 land = "cargo xtask land"
-heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run))\b|\b(python[\d.]*|uv)\b(?![^;|&\n]*\bpy_compile\b)[^;|&\n]*\b(check/(?!(stories|log|lessons|size|skills|kit|commands|orders|eye|smooth|frame|names|contracts|apart|replies|shows|cores|newest|used|trees|tries|cached|covers|used|room)\b)\w+\.py|check/orders\.py[^;|&\n]*(--plants|\b\d{3,}\b)|check/stories\.py[^;|&\n]*--play\b|kits/(?!(openai|codex)/)\w+/try\w*\.py(?! window\b)|mutants\.py)|\bxtask try\b[^\n]*\bcrates/'
+heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run))\b|\b(python[\d.]*|uv)\b(?![^;|&\n]*\bpy_compile\b)[^;|&\n]*\b(check/(?!(stories|log|lessons|size|skills|kit|commands|orders|eye|smooth|frame|names|contracts|apart|replies|shows|cores|newest|used|trees|tries|cached|covers|used|room|ready)\b)\w+\.py|check/orders\.py[^;|&\n]*(--plants|\b\d{3,}\b)|check/stories\.py[^;|&\n]*--play\b|kits/(?!(openai|codex)/)\w+/try\w*\.py(?! window\b)|mutants\.py)|\bxtask try\b[^\n]*\bcrates/'
 places = 4
 
 [[kits.team.experts]]
