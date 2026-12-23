@@ -25,6 +25,8 @@ const EVERY: u32 = 32;
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
 
+mod back;
+
 type Name = (String, String);
 
 /// What the loop waits for.
@@ -97,6 +99,13 @@ struct Life {
   texts: Texts,
   /// Why no more event enters it, until a person acts.
   halted: Option<String>,
+}
+
+impl Life {
+  /// Whether it is on its way to a moment of its past: the next thing that it hears is where it stands.
+  fn lands(&self) -> bool {
+    self.queue.front().is_some_and(|(event, _)| kind(&event.said) == "back")
+  }
 }
 
 pub(crate) struct Session {
@@ -321,7 +330,7 @@ impl Session {
     }
     for mind in self.log.minds()? {
       self.know(&mind.name)?;
-      tasks.push(self.wake(&mind.name)?);
+      tasks.push(self.wake(&mind.name, None)?);
     }
     self.hear(MAIN, Event { mind: MAIN.to_owned(), key: Some("born".to_owned()), said: json!(["born", MAIN, self.config.text("model")]).to_string(), ..Event::default() });
     self.turn()?;
@@ -338,9 +347,9 @@ impl Session {
   }
 
   /// Keep the texts that a new mind runs on, and the mind itself.
-  fn birth(&mut self, name: &str, copy: Option<&str>) -> Result<()> {
-    if let Some(source) = copy {
-      return Ok(self.log.copy(name, source)?);
+  fn birth(&mut self, name: &str, copy: Option<(&str, Option<i64>)>) -> Result<()> {
+    if let Some((source, before)) = copy {
+      return Ok(self.log.copy(name, source, before)?);
     }
     let texts = self.shipped.texts(&self.config)?;
     let path = self.shipped.home.join("images").join(texts.digest() + ".json");
@@ -356,18 +365,20 @@ impl Session {
     Ok(())
   }
 
-  /// Open the heap of a mind, at a start or after a step that was cut.
-  fn wake(&mut self, name: &str) -> Result<Task> {
+  /// Open the heap of a mind, at a start or after a step that was cut. With `before` it opens as it was before the event in that row, which
+  /// takes no saved page, since those are of a later moment.
+  fn wake(&mut self, name: &str, before: Option<i64>) -> Result<Task> {
     let mind = self.log.mind(name)?;
+    let saved = if before.is_some() { Saved { row: 0, size: 0, clock: None } } else { mind.saved };
     let images = self.shipped.home.join("images");
     let path = images.join(format!("{}.json", mind.base));
     let said = fs::read_to_string(&path).map_err(Fault::at(&path))?;
     let mut texts = Texts::of(&said)?;
-    for change in self.log.changes(name)? {
+    for change in self.log.changes(name, before)? {
       texts.after(&change)?;
     }
     let (row, at) = self.log.last(name)?;
-    let asked = self.log.asked(name)?;
+    let asked = self.log.asked(name, before)?;
     let old = self.minds.remove(name);
     let (queue, was) = old.map_or_else(|| (VecDeque::new(), 0), |life| (life.queue, life.stepping));
     for (event, _) in queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
@@ -379,11 +390,11 @@ impl Session {
       base: images.join(format!("{}.{}", mind.base, self.guest.name())),
       texts: said,
       guest: Rc::clone(&self.guest),
-      pages: self.log.pages(name)?,
-      size: usize::try_from(mind.saved.size).unwrap_or(0),
-      clock: mind.saved.clock,
+      pages: if before.is_some() { Vec::new() } else { self.log.pages(name)? },
+      size: usize::try_from(saved.size).unwrap_or(0),
+      clock: saved.clock,
       chance: mind.chance,
-      past: self.log.past(name, mind.saved.row)?,
+      past: self.log.past(name, saved.row, before)?,
     };
     Ok(Task::Open { mind: name.to_owned(), from })
   }
@@ -516,7 +527,7 @@ impl Session {
       self.look()?;
     }
     let mut tasks = Vec::new();
-    let rest: Vec<String> = self.minds.iter().filter(|(_, life)| life.heap.is_some() && life.halted.is_none()).map(|(name, _)| name.clone()).collect();
+    let rest: Vec<String> = self.minds.iter().filter(|(name, life)| self.steps(name, life)).map(|(name, _)| name.clone()).collect();
     for name in rest {
       let next = self.next(&name)?;
       let Some(life) = self.minds.get_mut(&name) else { continue };
@@ -536,19 +547,21 @@ impl Session {
     Ok(tasks)
   }
 
+  /// Whether a mind can take a step now. One that goes back takes none until it is there.
+  fn steps(&self, name: &str, life: &Life) -> bool {
+    life.heap.is_some() && life.halted.is_none() && (life.lands() || self.leaving(name).is_none())
+  }
+
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
-    let due = self.minds.values().filter(|life| life.heap.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
+    let due = self.minds.iter().filter(|(name, life)| self.steps(name, life)).filter_map(|(_, life)| life.clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.from.is_some()), self.open.values().any(|said| flows(said)));
     Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
-      Done::Opened { mind, got } => {
-        self.woke(&mind, got)?;
-        Ok(Vec::new())
-      }
+      Done::Opened { mind, got } => Ok(self.woke(&mind, got)?.into_iter().collect()),
       Done::Stepped { heap, step, said } => match said {
         Ok(said) => self.stepped(heap, &step, &said),
         Err(why) => {
@@ -600,14 +613,15 @@ impl Session {
   }
 
   /// A heap is open. When it cannot open, its mind stands still and says why, and one that was not born yet is not begun.
-  fn woke(&mut self, mind: &str, got: Result<Opened>) -> Result<()> {
+  fn woke(&mut self, mind: &str, got: Result<Opened>) -> Result<Option<Task>> {
     match (got, self.minds.get_mut(mind)) {
+      (Err(why), Some(life)) if life.lands() => return self.stays(mind, &format!("that moment does not open again: {why}")).map(Some),
       (Ok(Opened { heap, prints, clock }), Some(life)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
       (Err(why), Some(_)) if self.log.knows(mind, "born")? => self.halt(mind, &why.to_string()),
       (Err(why), Some(_)) => self.born(mind, Err(why.to_string()))?,
       (_, None) => {}
     }
-    Ok(())
+    self.leave(mind)
   }
 
   /// The world ended an act. Its mind hears so, unless it gave the act up. When it was a write, the next one of that file begins.
@@ -616,6 +630,7 @@ impl Session {
     if self.open.get(&act).is_some_and(|said| kind(said) == "config") {
       self.look()?;
     }
+    let mind = act.0.clone();
     if self.log.stopped(&act.0, &act.1)? {
       self.settle(&[act])?;
     } else if self.open.contains_key(&act) {
@@ -630,7 +645,7 @@ impl Session {
       };
       self.end(&act, got, None);
     }
-    Ok(next.into_iter().collect())
+    Ok(next.into_iter().chain(self.leave(&mind)?).collect())
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
@@ -641,7 +656,7 @@ impl Session {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
       self.commands.insert(event.mind.clone(), can);
     }
-    if matches!(kind(&event.said), "born" | "done") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
+    if matches!(kind(&event.said), "born" | "done" | "back") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
       self.know(&event.mind)?;
     }
     for act in &event.settles {
@@ -650,7 +665,8 @@ impl Session {
     if let Some(life) = self.minds.get_mut(&event.mind) {
       life.row = step.row + i64::try_from(said.acts.len()).unwrap_or(0);
       (life.at, life.clock, life.heap) = (step.at, said.clock, Some(heap));
-      life.since += 1;
+      // After a going back no page stands in the log, so a start would play all of its past again.
+      life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
       if life.since >= EVERY {
         self.save(&event.mind)?;
       }
@@ -727,12 +743,15 @@ impl Session {
     self.log.cut(&step, &why)?;
     let event = step.event;
     let mind = event.mind.clone();
+    if kind(&event.said) == "back" {
+      return Ok(vec![self.stays(&mind, &told)?]);
+    }
     let last = why.lines().last().unwrap_or_default();
     if kind(&event.said) == "born" && self.log.maker(&mind)?.is_some() {
       self.born(&mind, Err(format!("this mind could not begin: {last}")))?;
       return Ok(Vec::new());
     }
-    let task = self.wake(&mind)?;
+    let task = self.wake(&mind, None)?;
     if kind(&event.said) == "answer" && last.starts_with("furb.Refused: ") {
       self.tell(&event, Err(last.split_once(": ").map_or(last, |(_, why)| why).to_owned()));
       return Ok(vec![task]);
@@ -838,6 +857,7 @@ impl Session {
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
       Ok(Act::Tell(one)) => self.tells(act, &one)?,
       Ok(Act::Mind(one)) => return self.mind(&act, &one, state),
+      Ok(Act::Back(one)) => return self.goes(&act, one.to),
       Ok(Act::Take(one)) => self.take(&act, &one.name)?,
       Ok(Act::Model(one)) => {
         let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
@@ -1005,35 +1025,44 @@ impl Session {
     Ok(())
   }
 
-  /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts.
   fn stop(&mut self, act: Name, name: &str) -> Result<()> {
-    let which: Name = (act.0.clone(), name.to_owned());
+    self.give_up((act.0.clone(), name.to_owned()))?;
+    self.settle(&[act])
+  }
+
+  /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts.
+  fn give_up(&mut self, which: Name) -> Result<()> {
     match self.open.get(&which).map(|said| Act::of(said)) {
       Some(Ok(Act::Bash(_) | Act::Reply(_))) => {
         let folder = self.job(&which);
         self.log.state(&which.0, &which.1, STOP)?;
-        job::stop(&folder).map_err(Fault::at(&folder))?;
-        return self.settle(&[act]);
+        return job::stop(&folder).map_err(Fault::at(&folder));
       }
       // A birth goes to its end, since a mind that is not born yet cannot stand alone.
-      Some(Ok(Act::Mind(_))) => return self.settle(&[act]),
+      Some(Ok(Act::Mind(_))) => return Ok(()),
       Some(Ok(Act::Prompt(one))) if self.minds.contains_key(&one.to) => {
         let name = id(&which, &one.to);
         self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), ..Event::default() });
       }
       _ => {}
     }
-    self.settle(&[which, act])
+    self.settle(&[which])
   }
 
   /// A new mind, fresh or a copy of another one.
   fn mind(&mut self, act: &Name, one: &act::Mind, state: Option<String>) -> Result<Option<Task>> {
-    let source = &one.source;
-    let copy = (!source.is_empty()).then_some(source.as_str());
-    if let Some(source) = copy && !self.minds.contains_key(source) {
+    // `main@212` is main as it was before the event of its row 212.
+    let (source, row) = one.source.split_once('@').map_or((one.source.as_str(), None), |(source, row)| (source, Some(row)));
+    if !source.is_empty() && !self.minds.contains_key(source) {
       self.end(act, Err(format!("no mind is named {source}")), None);
       return Ok(None);
     }
+    let before = row.map(|row| row.parse().ok().map_or(Ok(None), |row| self.log.moment(source, row))).transpose()?.flatten();
+    if row.is_some() && before.is_none() {
+      self.end(act, Err(format!("{} names no moment that a copy can begin from", one.source)), None);
+      return Ok(None);
+    }
+    let copy = (!source.is_empty()).then_some((source, before));
     let name = state.unwrap_or_else(|| {
       let plain: String = one.label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
       (1..=self.minds.len() + 2).map(|n| if n == 1 { plain.clone() } else { format!("{plain}{n}") }).find(|name| !name.is_empty() && !self.minds.contains_key(name)).unwrap_or_default()
@@ -1042,7 +1071,7 @@ impl Session {
     let mut task = None;
     if !self.minds.contains_key(&name) {
       self.birth(&name, copy)?;
-      task = Some(self.wake(&name)?);
+      task = Some(self.wake(&name, None)?);
     }
     if self.log.knows(&name, "born")? {
       self.end(act, Ok(json!(name)), None);

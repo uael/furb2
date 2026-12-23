@@ -1,0 +1,142 @@
+"""back: any moment of yours again, with the files as they stood. What you leave stays in the log, so going back is undone by going back."""
+
+async def back(to="", note="", *, files=True, talk=True, copy=""):
+  """Go back to before a row or a name of yours: back("reply45", "that way fails, since ..."). You are again who you were there, and note is all that you know of what came after. Each file that you changed since is as it was too. copy="other" leaves you here and begins a chain of that name there. With no words: the moments at which someone spoke to you."""
+  if not to: return "\n".join(f"{row} {who}: {text}" for row, who, text in me.back["said"]) or "nobody spoke to you yet"
+  return await _go(f"{to}", note, files, talk, copy)
+
+# What follows is in no text that you read at your start. await read("furb:kits/back/mind.py", span()) shows it.
+import shlex
+# marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, and the folder
+vars(me).setdefault("back", {"said": [], "marks": [], "dirty": True, "git": {}, "off": {}, "since": 0})
+if "back" not in kits: me.back["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while a mind is made
+
+_HEAD = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
+set -e
+cd "$(git rev-parse --show-toplevel)"
+own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
+mkdir -p "$all/furb/objects"
+export GIT_OBJECT_DIRECTORY="$all/furb/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
+trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
+'''
+_KEEP = _HEAD + '''cp "$own/furb.index" "$GIT_INDEX_FILE" 2>/dev/null || cp "$own/index" "$GIT_INDEX_FILE" 2>/dev/null || true
+{ printf '.\\n'; git ls-files -oz --exclude-standard | xargs -0 -r du -k -- 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }'; } > "$GIT_INDEX_FILE.paths"
+git add -A --ignore-errors --pathspec-from-file="$GIT_INDEX_FILE.paths" >/dev/null 2>&1 || true
+tree=$(git write-tree)
+mv "$GIT_INDEX_FILE" "$own/furb.index"
+printf '\\n%s\\n%s\\n%s\\n' "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
+'''
+_DIFF = _HEAD + '''while [ $# -gt 1 ]; do git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
+'''
+_DROP = _HEAD + '''xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
+'''
+_PUT = _HEAD + '''git read-tree "$1"
+git checkout-index -f -z --stdin
+'''
+
+def _shell(text, place, *words, stdin="", first=False):
+  """Run a script of this kit for no prompt."""
+  def made(got):
+    if got[0]: raise Refused(got[1].strip()[-300:] or f"git ended with {got[0]}")
+    return got[1]
+  return act("bash", f"set -- {shlex.join(words)}\n{text}", stdin, 20 if text is _KEEP else 120, place, made=made, first=first)
+
+def _own(kind, command="", *_): return kind == "bash" and _HEAD in command
+
+async def _keep(kind, place="", row=0, first=False):
+  """Keep the files as they are now, when they can have changed since they were kept."""
+  b, row, place = me.back, row or loop().row, place or me.cwd
+  if place in b["off"]: return
+  last = b["marks"][-1] if b["marks"] else None
+  if not first and last and last[2][3] == place and not b["dirty"]:
+    if last[1] != kind: b["marks"].append([row, kind, last[2]])
+    return
+  b["dirty"] = any(a.what[0] in ("bash", "write") and not _own(a.what[0], *a.what[1]) for a in acts.values())
+  if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, first=first))
+  if not b["git"][place]: b["off"][place] = "no git repository holds them"; return
+  kept = ["", "", "", place]
+  b["marks"].append([row, kind, kept])
+  try:
+    got = (await _shell(_KEEP, place, first=first)).split("\n")
+    if len(got) < 5: raise Refused(got[0])
+    kept[:3] = got[-4:-1]
+  except Refused as why: b["off"][place] = f"git could not keep them: {why}"
+
+def _names(text):
+  """The state of each path that differs, from what git diff-tree -z writes."""
+  rows = text.split("\0")[:-1]
+  return dict(zip(rows[1::2], rows[::2]))
+
+async def _restore(to, undo):
+  """Put each file back that changed since a row while this mind worked, and say what came of it. What changed while it was at rest is of another hand, and stays."""
+  b = me.back
+  if to <= b["since"]: return "The files stay as they are, since furb did not keep them at that moment."
+  b["off"].clear()
+  for place in dict.fromkeys([me.cwd, *(kept[3] for *_, kept in b["marks"])]): await _keep("ask", place, undo, first=True)
+  told, marks = [], [m for m in b["marks"] if m[2][0]]
+  for top in dict.fromkeys(m[2][2] for m in marks):
+    here = [m for m in marks if m[2][2] == top]
+    at = max((i for i, m in enumerate(here) if m[0] <= to), default=0)
+    was, now = here[at][2], here[-1][2]
+    pairs = [tree for a, z in zip(here[at:], here[at + 1:]) if a[1] == "rest" and a[2][0] != z[2][0] for tree in (a[2][0], z[2][0])]
+    if was[0] == now[0]: continue
+    others = _names(await _shell(_DIFF, top, *pairs, first=True)) if pairs else {}
+    change = _names(await _shell(_DIFF, top, now[0], was[0], first=True))
+    mine = {path: how for path, how in change.items() if path not in others}
+    listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
+    if gone := listed(True): await _shell(_DROP, top, stdin=gone, first=True)
+    if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, first=True)
+    if mine: told.append(f"{len(mine)} files in {top} are as they were: {_few(mine)}.")
+    if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
+    if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
+  b["dirty"] = True
+  await _keep("ask", first=True)
+  if not told and b["off"].get(me.cwd): return f"The files stay as they are, since {b['off'][me.cwd]}."
+  return "\n".join(told) or "No file had changed."
+
+def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more" * (len(paths) > 12)
+
+async def _restored(to, undo):
+  try: return await _restore(to, undo)
+  except Refused as why: return f"The files may be between the two moments, since git failed: {why}"
+
+async def _go(to, note, files, talk, copy):
+  row, undo, own = re.search(r"\d+$", to), loop().row, word.get()
+  if not row or not 0 < int(row[0]) <= undo: raise Refused(f"{to} names no moment of yours. back() lists those at which someone spoke to you")
+  row = int(row[0])
+  if copy: return await act("mind", copy, f"{me.name}@{row}", me.model, None)
+  if not (files or talk): raise Refused("nothing is left to take back: files and talk are both off")
+  await asyncio.gather(*[a for a in acts.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
+  if not talk: return f"{await _restored(row, undo)}\nback({undo}, talk=False) undoes it."
+  marks = [m for m in me.back["marks"] if m[2][0]]
+  await act("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": getattr(running.get(own), "who", ""), "about": own, "by": mine.get().id})
+
+@on("back")
+async def _came(to, given):
+  """Here again: the files follow, and then who asked for it hears."""
+  if not given: return
+  me.back["marks"], me.back["dirty"] = given["marks"], True
+  told = (await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are.") + f"\nback({given['undo']}) undoes it."
+  say("back", f"{told}\n{given['note']}".strip())
+  if given["who"]: send("tell", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}")
+  if given["note"] or not given["who"]:
+    p = prompts.get(given["by"]) or prompts["room"]
+    p.news, p.idle = True, 0
+
+@on("say", "prompt")
+async def _said(who, to, about, *text):
+  """Each message is a moment of its own. A person can have changed files before it."""
+  if to == "@people": return
+  b = me.back
+  b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
+  b["dirty"] = True
+  b["off"].clear()
+  await _keep("ask")
+
+@on("act")
+async def _did(kind, *words):
+  if kind in ("bash", "write") and not _own(kind, *words): me.back["dirty"] = True
+  if kind in ("reply", "craft"): await _keep("ask")
+
+@on("rest")
+async def _rests(): await _keep("rest")

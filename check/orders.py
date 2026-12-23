@@ -28,6 +28,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   command  a command wakes no model, and who gave it gets one answer
   ring     no program waits for itself, also through another one
   undone   after a step was undone the mind reads why, and what was let go runs no more
+  back     a mind that went back reads so, and goes on from there under all the other laws, with what still stands outside
   model    no reply is asked of another model than the one that the mind has now
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
@@ -117,6 +118,11 @@ KERNEL_PLANTS = [
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
+  ("the programs of a moment go on in a mind that came back to it", "x.id in over)]\n  detach(False)\n", "x.id in over)]\n"),
+  ("what a kit was at is lost in a going back", "x.id in over)]\n  detach(False)\n", "x.id in over)]\n  detach()\n"),
+  ("an act that ended since still stands after a going back", "a = furb.acts.pop(id, None)", "a = furb.acts.get(id)"),
+  ("what was let go in a going back is nobody's", "furb.heir(x.by).news = True  # nobody", "pass  # nobody"),
+  ("a mind is not told that it went back", 'furb.say("back", f"You are', 'str(f"You are'),
   ("a person answers with a value of another shape", "    if not fits(value, eval(shape", "    if False and not fits(value, eval(shape"),
 ]
 
@@ -124,19 +130,25 @@ class Broken(Exception): pass
 
 class Walk:
   """One heap with a World made of plain values. rows counts the log, so each act takes the name that the log would give."""
-  def __init__(self, texts, kits, sweep=False):
+  def __init__(self, texts, kits, sweep=False, keeps=False):
     self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], GIVEN.get(n, {})] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
     self.on, self.asks, self.loose = {*kits}, {}, set()
     self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def tell(", "def newer(): return 1\n\ndef tell(")
-    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
-    self.source = texts.get("kernel", KERNEL)
-    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
-    self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
-    self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
+    self.source, self.first = texts.get("kernel", KERNEL), [*self.kits.values()]
+    self.heap()
+    self.rows, self.replies, self.rule, self.now, self.clock = 0, 0, 0, 0.0, None
+    self.keeps, self.deep, self.past, self.marks = keeps, 0, [], []
     self.said, self.read, self.told, self.ever = [], [], [], []
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
+
+  def heap(self):
+    """A fresh heap on the texts with which this one began."""
+    self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
+    exec(compiled(self.source, "kernel", "exec"), self.kernel.__dict__)
+    self.kernel.begin(self.engines[0], self.first, {"__name__": "words"})
+    self.furb = self.kernel.furb
 
   def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
 
@@ -152,11 +164,39 @@ class Walk:
       if found := getattr(c, name, None): found(self)
 
   def step(self, *event):
+    self.deep += 1
+    self.play(*event)
+    self.deep -= 1
+    if self.keeps and not self.deep: self.marks.append((len(self.past), self.state()))
+
+  def state(self):
+    """What this walk knows now, as a copy."""
+    deep = lambda v: {k: deep(x) for k, x in v.items()} if type(v) is dict else [*v] if type(v) is list else tuple(map(deep, v)) if type(v) is tuple else v.copy() if isinstance(v, (set, Counter)) else v
+    return {k: deep(v) for k, v in self.__dict__.items() if k not in ("kernel", "furb", "past", "marks", "rows", "rows_of", "now", "told", "replies", "deep", "keeps", "known", "programs", "engines", "source", "first", "sweep", "rule")}
+
+  def back(self, rnd):
+    """The mind goes back to before an event of its past. What it began since is stopped, and what still stands outside goes on."""
+    at, state = rnd.choice(self.marks[:-1])
+    _, row, _ = json.loads(self.past[at])
+    stands, model, self.past, self.marks = {*self.open}, self.furb.me.model, self.past[:at], [m for m in self.marks if m[0] < at]
+    self.heap()
+    sys.modules["kernel"] = self.kernel
+    for data in self.past: self.kernel.step(data)
+    self.__dict__.update(state)
+    for name in [name for name in self.open if name not in stands]: del self.open[name]; self.shapes.pop(name, None) and self.move(name)
+    self.ran.clear(); self.loose |= {*self.open}
+    self.asks = {name: one for name, one in self.asks.items() if one[1]}
+    self.step("back", row, model, sorted(stands), None)
+    self.law(any(f"before row {row} " in t[1] for t in self.furb.turns + self.furb.news), "back", "the mind reads nothing of it")
+
+  def play(self, *event):
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows_of = self.rows; self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
-    got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
+    data = json.dumps([self.now, self.rows, event])
+    got = json.loads(self.kernel.step(data))
+    if self.keeps: self.past.append(data)
     self.clock, ends = got["clock"], []
     if event[0] == "prompt": self.shapes[event[1]] = event[2]
     if event[0] == "stop":
@@ -317,6 +357,7 @@ class Walk:
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
     if rnd.random() < 0.1: can.append(lambda: self.undone(rnd.choice(["", None, None, *sorted(self.furb.running)])))
     if self.shapes and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.shapes))))
+    if len(self.marks) > 1 and rnd.random() < 0.2: can += [lambda: self.back(rnd)] * 3
     return can
 
   def renew(self):
@@ -437,7 +478,7 @@ def switched(texts, Walk):
 
 def walk(texts, seed, number, steps=30):
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
-  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
+  w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1, number % 3 == 0)
   try:
     for _ in range(rnd.randrange(3, steps)):
       if can := w.moves(rnd): rnd.choice(can)()

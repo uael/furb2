@@ -47,7 +47,7 @@ class Program(asyncio.Task):
     return got
 
 class Loop(asyncio.AbstractEventLoop):
-  now, row, made, runs = 0.0, 0, 0, ""
+  now, row, made, runs, works = 0.0, 0, 0, "", False
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
@@ -145,6 +145,35 @@ def undone(text, which=None):
     furb.prompts["room"].news = True
     for p in [*furb.prompts.values()]: furb.wake(p)
 
+def back(to, model, stands, given):
+  """The mind is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. An act or a prompt that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
+  over = {id for id in furb.acts if id not in stands} | {id for id in furb.prompts if "." in id and id not in stands}
+  left = [x for x in (furb.running | furb.acts).values() if x.by and (x.id in furb.running or x.id in over)]
+  detach(False)
+  for id in over:
+    a = furb.acts.pop(id, None)
+    if id in furb.prompts: furb.end(furb.prompts[id])
+    if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
+      if a.what[0] in ("files", "read"): a.id = send(a.what[0], *a.what[1]); furb.acts[a.id] = a
+      else: a.cancel()
+  for a in furb.acts.values():
+    if a.by:  # who awaited it is gone, so its end is told
+      a.heard = False
+      for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
+  furb.me.model = model
+  furb._offered.clear()
+  for x in left:
+    if not getattr(x, "who", ""): furb.heir(x.by).news = True  # nobody else goes on with it
+  furb.say("back", f"You are back where you stood before row {to} of your log. What came since is set aside, and you read none of it." + f" What ran for you then is over, so begin again what you still need: {', '.join(x.id for x in left)}." * bool(left))
+  furb.hear("back", to, given)
+
+def rests():
+  """Whether the last thing that ran for a prompt has just ended. Each hook of "rest" hears so once."""
+  was, loop.works = loop.works, bool(furb.running) or any(a.by for a in furb.acts.values())
+  if was and not loop.works:
+    for f in furb.hooks["rest"]: furb.start(f)
+    return True
+
 def fault(rows):
   """The line at which these lines stop being a program, or None."""
   try: compile("\n".join(rows), "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)
@@ -188,11 +217,12 @@ def step(data):
     event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
+  elif event[0] == "back": back(*event[1:])
   else: furb.hear(*event)
   loop.drain()
   furb.free()
   loop.drain()
-  while furb.turn(): loop.drain()
+  while furb.turn() or rests(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.prompts.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"acts": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})

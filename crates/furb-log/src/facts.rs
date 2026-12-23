@@ -34,7 +34,8 @@ pub(crate) fn settings(db: &Connection) -> Result<Vec<(String, String)>> {
 
 pub(crate) fn works(db: &Connection, mind: &str) -> Result<String> {
   let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
-  let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
+  // What the last reply read counts only while the mind still goes on from it, and after it went back no reply of its new line stands here yet.
+  let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' and row > coalesce((select max(row) from log where mind = ?1 and kind = 'back' and cause = 0 and cut is null), 0) order by row desc limit 1)";
   let mut ask = db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window')) from (select {last} as last)", word("reply"), word("born")))?;
   Ok(ask.query_row([mind], |r| r.get(0))?)
 }

@@ -1,0 +1,44 @@
+"""The files of a moment come back with it, and what another hand changed stays."""
+PROGRAMS = ["print(await back())", "await back('none')"]
+PLANTS = [
+  ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
+  ("the model is asked before its files are back", "stdin=there, first=True)", "stdin=there)"),
+  ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
+  ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
+  ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
+]
+
+def files(walk): return {".git/HEAD": "ref: refs/heads/main"}
+
+def follows(texts, Walk):
+  """A person speaks, the mind works, a person changes a file while it rests, the mind works again, and then it goes back to the start."""
+  w = Walk(texts, ["back"]); done = []
+  def git(tree, differs=()):
+    """Do what git does until none of it is asked any more."""
+    differs = [*differs]
+    while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb.index" in a[2][0]), None):
+      name, (what, given, *_) = one
+      if "write-tree" in what: got = f"\n{tree}\nhead\n/top\n"
+      elif "diff-tree" in what: got = differs.pop(0)
+      elif type(what) is list: w.give(name, w.good("files", w.open[name][2])); continue
+      else: got = ""
+      done.append(("keep" if "write-tree" in what else "differ" if "diff-tree" in what else "drop" if "rmdir" in what else "put", what.split("\n")[0][7:], given))
+      if done[-1][0] in ("drop", "put") and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are back"
+      w.give(name, [0, got])
+  def works(tree):
+    for code in "await bash('work')", "pass":
+      w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+      if work := next((n for n, a in w.open.items() if a[2][:1] == ["work"]), None): w.give(work, [0, "ok"])
+      git(tree)
+  first = w.rows + 1
+  w.say(""); git("t1"); works("t2"); w.say(""); git("t3"); works("t4")
+  if (kept := [what for what, *_ in done]) != ["keep"] * 4: return f"for four states of the files there ran {kept}"
+  done.clear()
+  w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.back["marks"], "who": "", "about": "", "by": "room"})
+  if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
+  want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
+  if done != want: return f"git is asked for {done}"
+  told = " ".join(text for name, text in w.furb.turns if name == "back")
+  if not all(one in told for one in ("that way fails", "a, made", "at rest: own")): return f"the mind reads {told}"
+
+SCENES = {"the files go back too": follows}

@@ -367,6 +367,10 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       over(mind, id, at, value)
       if (mind, id) in acts: acts[mind, id].answered = who
     case "stop", [id]: over(mind, id, at, error="stopped")
+    case "back", [_, _, stands, *_]:
+      minds.setdefault(mind, State())["work"] = None
+      for a in running(mind):
+        if a.name not in stands: over(mind, a.name, at, error="stopped")
     case "born", _: minds.setdefault(mind, State())
 
 def landed(text, at):

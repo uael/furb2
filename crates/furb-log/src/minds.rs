@@ -19,8 +19,14 @@ pub(crate) fn birth(db: &Connection, name: &str, base: &str) -> Result<()> {
   Ok(())
 }
 
-pub(crate) fn copy(db: &mut Connection, name: &str, source: &str) -> Result<()> {
+pub(crate) fn copy(db: &mut Connection, name: &str, source: &str, before: Option<i64>) -> Result<()> {
   let to = db.transaction()?;
+  if let Some(row) = before {
+    // The saved pages of the source are of a later moment, and so is what it knows of each file.
+    to.execute("insert or ignore into mind(name, base, chance, parent, born) select ?1, base, chance, name, ?3 from mind where name = ?2", params![name, source, row - 1])?;
+    to.commit()?;
+    return Ok(());
+  }
   to.execute("insert or ignore into mind(name, base, saved, size, clock, chance, parent, born) select ?1, base, saved, size, clock, chance, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
   to.execute("insert or ignore into seen(mind, path, digest) select ?1, path, digest from seen where mind = ?2", params![name, source])?;
   to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
@@ -38,11 +44,11 @@ pub(crate) fn unborn(db: &mut Connection, name: &str) -> Result<()> {
   Ok(())
 }
 
-pub(crate) fn past(db: &Connection, mind: &str, after: i64) -> Result<Vec<Past>> {
+pub(crate) fn past(db: &Connection, mind: &str, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
   let mut past: Vec<Past> = Vec::new();
-  for (name, upto) in line(db, mind)?.into_iter().rev() {
-    let mut ask = db.prepare_cached("select row, cause, at, said from fact where mind = ? and row > ? and row <= ? and cut is null order by row")?;
-    let mut rows = ask.query(params![name, after, upto])?;
+  for (name, from, upto) in line(db, mind, before)?.into_iter().rev() {
+    let mut ask = db.prepare_cached("select row, cause, at, said from fact where mind = ? and row > ? and row >= ? and row <= ? and cut is null order by row")?;
+    let mut rows = ask.query(params![name, after, from, upto])?;
     while let Some(r) = rows.next()? {
       let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
       if cause == 0 {
@@ -57,21 +63,21 @@ pub(crate) fn past(db: &Connection, mind: &str, after: i64) -> Result<Vec<Past>>
   Ok(past)
 }
 
-pub(crate) fn changes(db: &Connection, mind: &str) -> Result<Vec<String>> {
+pub(crate) fn changes(db: &Connection, mind: &str, before: Option<i64>) -> Result<Vec<String>> {
   let mut changes = Vec::new();
-  for (name, upto) in line(db, mind)?.into_iter().rev() {
-    let mut ask = db.prepare_cached("select said from fact where mind = ? and row <= ? and kind in ('furb', 'kit') and cause = 0 and cut is null order by row")?;
-    let got = ask.query_map(params![name, upto], |r| r.get(0))?;
+  for (name, from, upto) in line(db, mind, before)?.into_iter().rev() {
+    let mut ask = db.prepare_cached("select said from fact where mind = ? and row between ? and ? and kind in ('furb', 'kit') and cause = 0 and cut is null order by row")?;
+    let got = ask.query_map(params![name, from, upto], |r| r.get(0))?;
     changes.extend(got.collect::<rusqlite::Result<Vec<String>>>()?);
   }
   Ok(changes)
 }
 
-pub(crate) fn asked(db: &Connection, mind: &str) -> Result<Vec<Box<RawValue>>> {
+pub(crate) fn asked(db: &Connection, mind: &str, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
   let (mut turns, mut need): (Vec<Box<RawValue>>, usize) = (Vec::new(), usize::MAX);
-  for (name, upto) in line(db, mind)? {
-    let mut ask = db.prepare_cached("select said from fact where mind = ? and row <= ? and kind = 'reply' and cause > 0 order by row desc")?;
-    let mut rows = ask.query(params![name, upto])?;
+  for (name, from, upto) in line(db, mind, before)? {
+    let mut ask = db.prepare_cached("select said from fact where mind = ? and row between ? and ? and kind = 'reply' and cause > 0 order by row desc")?;
+    let mut rows = ask.query(params![name, from, upto])?;
     while need > 0 && let Some(r) = rows.next()? {
       let (_, _, _, same, mut new): (String, Option<String>, String, usize, Vec<Box<RawValue>>) = serde_json::from_str(&r.get::<_, String>(0)?)?;
       new.truncate(need.saturating_sub(same));
@@ -110,9 +116,25 @@ pub(crate) fn seen(db: &Connection, mind: &str, path: &str) -> Result<Option<Str
   Ok(db.prepare_cached("select digest from seen where mind = ? and path = ?")?.query_row(params![mind, path], |r| r.get(0)).optional()?)
 }
 
-/// A mind and each one that it was copied from, with the last row that it has of each.
-fn line(db: &Connection, mind: &str) -> Result<Vec<(String, i64)>> {
-  let mut ask = db.prepare_cached("with recursive line(name, upto) as (select ?1, 9223372036854775807 union all select parent, born from line join mind using(name) where parent is not null) select name, upto from line")?;
-  let got = ask.query_map([mind], |r| Ok((r.get(0)?, r.get(1)?)))?;
-  Ok(got.collect::<rusqlite::Result<_>>()?)
+/// The rows that a mind goes on from, the newest first: the name in which they stand, the first and the last. A mind that went back has a
+/// part of its own rows for each time, and a copy has parts of its source.
+pub(crate) fn line(db: &Connection, mind: &str, before: Option<i64>) -> Result<Vec<(String, i64, i64)>> {
+  let mut back = db.prepare_cached("select row, json_extract(said, '$[1]') from fact where mind = ? and kind = 'back' and cause = 0 and cut is null and row <= ? order by row desc limit 1")?;
+  let mut source = db.prepare_cached("select parent, born from mind where name = ? and parent is not null")?;
+  let (mut parts, mut name, mut upto) = (Vec::new(), mind.to_owned(), before.map_or(i64::MAX, |row| row - 1));
+  loop {
+    if let Some((row, to)) = back.query_row(params![name, upto], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).optional()? {
+      parts.push((name.clone(), row, upto));
+      upto = to - 1;
+      continue;
+    }
+    parts.push((name.clone(), 0, upto));
+    let Some((parent, born)) = source.query_row([&name], |r| Ok((r.get(0)?, r.get::<_, i64>(1)?))).optional()? else { return Ok(parts) };
+    (name, upto) = (parent, upto.min(born));
+  }
+}
+
+pub(crate) fn moment(db: &Connection, mind: &str, row: i64) -> Result<Option<i64>> {
+  let mut ask = db.prepare_cached("select coalesce(nullif(log.cause, 0), log.row) as event from log join log as born on born.mind = log.mind and born.key = 'born' where log.mind = ? and log.row = ? and event > born.row")?;
+  Ok(ask.query_row(params![mind, row], |r| r.get(0)).optional()?)
 }

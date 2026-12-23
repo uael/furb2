@@ -208,7 +208,9 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 # What goes on now.
 
-def going(): return [a for a in running() if a.kind != "prompt"]
+def going():
+  """What runs for somebody. What a kit does for itself is seen once it lasts."""
+  return [a for a in running() if a.kind != "prompt" and (a.by or a.lasted > 1)]
 
 def named(mind, name):
   if name == "clock": return "a timer"

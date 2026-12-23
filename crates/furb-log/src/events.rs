@@ -24,6 +24,12 @@ pub(crate) fn took(db: &mut Connection, step: &Step, acts: &[Box<RawValue>], wai
   let mind = event.mind.as_str();
   put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
   spend(&to, mind, &event.said)?;
+  if kind(&event.said) == "back" {
+    // The saved pages, and what the mind knows of each file, are of a moment that it left.
+    to.execute("delete from page where mind = ?", [mind])?;
+    to.execute("delete from seen where mind = ?", [mind])?;
+    to.execute("update mind set saved = 0, size = 0, clock = null where name = ?", [mind])?;
+  }
   settled(&to, &event.settles)?;
   let mut open = Vec::new();
   for (act, place) in acts.iter().zip(row + 1..) {

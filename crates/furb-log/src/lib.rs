@@ -16,6 +16,13 @@
 //! `n` numbers all rows of a session, in the order in which they came. `row` numbers those of one mind. An act is named by its kind and
 //! its row, such as `bash12`, so no two acts of a mind share a name.
 //!
+//! # Going back
+//!
+//! A mind can go back to the moment before any event that it heard. That is an event too, `["back", row, ...]`, and it takes the next row as
+//! each event does. From there on the mind is what it was before `row`, and then heard this. The rows between the two stay in the log
+//! and are no part of its past any more, until it goes back to a moment among them. So nothing that happened is lost, and to undo a going
+//! back is to go back once more.
+//!
 //! # What is kept for speed alone
 //!
 //! The file also holds the memory of each mind, in pages. Without them a start would play every event again from the first one. With them
@@ -257,9 +264,9 @@ impl Log {
 
   /// Keeps a new mind that begins as `source` stands now, also while that one takes a step. It gets the saved pages, and
   /// [`Log::past`] gives it the events of its source up to this moment. Its own rows go on from there, so no two acts that it knows
-  /// share a name.
-  pub fn copy(&mut self, name: &str, source: &str) -> Result<()> {
-    minds::copy(&mut self.db, name, source)
+  /// share a name. With `before` it begins as `source` was before the event in that row.
+  pub fn copy(&mut self, name: &str, source: &str, before: Option<i64>) -> Result<()> {
+    minds::copy(&mut self.db, name, source, before)
   }
 
   /// Takes back a mind whose birth failed.
@@ -267,21 +274,28 @@ impl Log {
     minds::unborn(&mut self.db, name)
   }
 
-  /// The events of a mind after a row, each with its acts. A step that was cut is not among them. A copy gets those of its source
-  /// too, up to the moment of the copy.
-  pub fn past(&self, mind: &str, after: i64) -> Result<Vec<Past>> {
-    minds::past(&self.db, mind, after)
+  /// The moment to which a row of a mind belongs, as the row of its event: the row itself, or that of the event which caused the act in it.
+  /// It is none for a row that the mind does not have, and for its birth and what came before that.
+  pub fn moment(&self, mind: &str, row: i64) -> Result<Option<i64>> {
+    minds::moment(&self.db, mind, row)
   }
 
-  /// Each change of the engine or of a kit that a mind heard, the oldest first.
-  pub fn changes(&self, mind: &str) -> Result<Vec<String>> {
-    minds::changes(&self.db, mind)
+  /// The events of a mind after a row, each with its acts. A step that was cut is not among them, and neither is what the mind left when
+  /// it went back. A copy gets those of its source too, up to the moment of the copy. With `before` they are those that it had before the
+  /// event in that row.
+  pub fn past(&self, mind: &str, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
+    minds::past(&self.db, mind, after, before)
+  }
+
+  /// Each change of the engine or of a kit that a mind heard, the oldest first, `before` as in [`Log::past`].
+  pub fn changes(&self, mind: &str, before: Option<i64>) -> Result<Vec<String>> {
+    minds::changes(&self.db, mind, before)
   }
 
   /// The turns with which the model of a mind was last asked. The next request begins with the same ones, so its provider finds them
-  /// in its cache.
-  pub fn asked(&self, mind: &str) -> Result<Vec<Box<RawValue>>> {
-    minds::asked(&self.db, mind)
+  /// in its cache. `before` is as in [`Log::past`].
+  pub fn asked(&self, mind: &str, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
+    minds::asked(&self.db, mind, before)
   }
 
   /// The saved pages of a mind, each with its place in the memory, counted in [`PAGE`].

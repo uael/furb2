@@ -44,6 +44,7 @@ acts! {
   "stop" Stop { id: String }
   "tell" Tell { to: String, about: Value, text: Value }
   "mind" Mind { label: String, source: String, model: Value }
+  "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }

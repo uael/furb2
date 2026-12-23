@@ -15,6 +15,9 @@
 //! `{"halted": [[mind, why]]}` names each mind that cannot go on. `{"minds": {name: {"model": m, "used": n, "window": w}}}` says what model each mind
 //! has, how many tokens its last reply read and how many that model can read, at each change.
 //!
+//! The event `["back", row, model, [names], given]` in a mind says that it is again what it was before that row, and that of its acts only those
+//! names still stand. The facts from that row up to this event are no part of its past any more, and stay in the log.
+//!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}` and `{"look": k, "models": true}` ask for what no log holds, and
 //! `{"seen": k, "files": [[path, text]]}`, or `paths` or `models` in its place, answers once.
 //!

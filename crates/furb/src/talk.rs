@@ -212,6 +212,7 @@ struct Look {
 #[derive(serde::Deserialize)]
 struct Told {
   n: i64,
+  row: i64,
   mind: String,
   cause: i64,
   said: Vec<Value>,
@@ -242,6 +243,9 @@ impl Look {
     if act && kind == "prompt" && fact.word(2).starts_with('@') {
       let after = if self.fault.is_empty() { String::new() } else { format!("\nThe last fault: {}", self.fault) };
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", fact.word(4)))));
+    }
+    if !act && kind == "back" && fact.mind == MAIN && fact.cut.is_none() && let (Some(to), Ok(asked)) = (fact.said.get(1).and_then(Value::as_i64), self.id.trim_start_matches("prompt").parse::<i64>()) && to <= asked && asked < fact.row {
+      return Ok(Some(Err(format!("{MAIN} went back to before this task, so nobody works on it: /back {} takes it up again", fact.row - 1))));
     }
     if act && kind == "close" && fact.mind == MAIN && fact.word(2) == self.id {
       return Ok(Some(Ok(fact.word(3))));

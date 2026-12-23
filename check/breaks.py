@@ -6,7 +6,7 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, inspect, json, os, re, shutil, signal, socket, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -543,6 +543,68 @@ def between(s):
   s.again()
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
+
+def repository(s):
+  """Make the folder of a session a repository of git with two files."""
+  (s.work / "a").write_text("one\n"); (s.work / "own").write_text("mine\n")
+  subprocess.run("git init -q && git add -A && git -c user.name=ada -c user.email=ada@example.com commit -qm first", shell=True, cwd=s.work, check=True, capture_output=True)
+
+def goes(s, key, line, to="main"):
+  """Send a mind back, and give what it says to who asked."""
+  was = len(s.said("back", to, acts=False))
+  s.send({"key": key, "to": to, "command": f"/back {line}"})
+  s.until("going back", 30, lambda: len(s.said("back", to, acts=False)) > was); s.rest()
+  return s.said("tell", to)[-1][4]
+
+@case
+def back(s):
+  """A mind that went back kept what it had done since, erased what another hand had changed, or had no way to where it had been."""
+  repository(s)
+  s.answer(s.ask("a", "x = 1\nclose(1)")); s.rest()
+  here = s.ask("b", "x = 2\nawait bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nclose(2)")
+  s.answer(here); s.rest()
+  (s.work / "own").write_text("changed\n")
+  s.answer(s.ask("c", "x = 3\nlate = bash('sleep 2; echo late > late')\nclose(3)"))
+  files = lambda: [s.file(name) for name in ("a", "made", "deep/er/f", "own", "late")]
+  told = goes(s, "back", here[6:])
+  law(files() == ["one\n", None, None, "changed\n", None] and not (s.work / "deep").exists(), "after the going back the files are", files(), told)
+  law("own" in told.split("These stay")[-1], "who asked reads", told)
+  law(s.answer(s.ask("d", "close(x)")) == 1, "x is", s.said("close")[-1])
+  copied = s.answer(s.ask("e", f"close(await chain('old', source='main@{here[6:]}'))"))
+  law(s.answer(s.ask("f", "close([me.name, x])", to=copied), copied) == ["old", 1], "the copy of that moment is", s.said("close", copied))
+  s.rest(); s.again()
+  law(s.answer(s.ask("g", "close(x)")) == 1, "after a start x is", s.said("close")[-1])
+  s.rest()
+  told = goes(s, "undo", re.search(r"back\((\d+)\) undoes", told)[1])
+  law(files() == ["two\n", "new\n", "d\n", "changed\n", None], "after the undo the files are", files(), told)
+  law(s.answer(s.ask("h", "close(x)")) == 3, "after the undo x is", s.said("close")[-1])
+  time.sleep(2)
+  law(s.file("late") is None, "a command that was left ran to its end")
+  law(not s.rows("select 1 from log where cut is not null"), "steps were cut", s.rows("select kind, cut from log where cut is not null"))
+
+@case
+def itself_back(s):
+  """A mind that takes itself back goes on with its note, and a kill on the way neither loses the going back nor does it twice."""
+  repository(s)
+  first = s.ask("a", "way = 1\nawait bash('echo two > a')\nslow = bash('trap \"\" TERM; echo runs > runs; sleep 2')\nawait bash('while ! test -f runs; do sleep 0.01; done')\nway = 2\nawait back(PROMPT, 'the note')".replace("PROMPT", "word.get()"), "close([globals().get('way'), [t[1] for t in turns if t[0] == 'back']])")
+  s.until("way back", 20, lambda: any(name.startswith("back") for _, name in s.acts()))
+  s.end()
+  law(not s.said("back", acts=False), "it was there before the kill, so this proves nothing")
+  s.begin_again()
+  way, told = s.answer(first, most=30)
+  s.rest()
+  law(way is None and any("the note" in text for text in told), "the mind that came back has", way, "and reads", told)
+  law(s.file("a") == "one\n" and s.file("runs") is None and len(s.said("back", acts=False)) == 1, "the files are", s.file("a"), s.file("runs"), "after", s.said("back", acts=False))
+
+@case
+def asked_back(s):
+  """A mind went back to before a question of another one, which waited for its answer for ever."""
+  s.answer(s.ask("a", "close(await chain('kid'))"))
+  s.answer(here := s.ask("b", "close(1)", to="kid"), "kid")
+  id = s.ask("c", "try: got = await prompt(str, 'Q', 'kid', craft=['await asyncio.sleep(60)'])\nexcept Refused as why: got = f'refused: {why}'\nclose(got)")
+  s.until("sleep", 20, lambda: "clock" in str(s.rows("select said from waits where mind = 'kid'")))
+  s.send({"key": "back", "to": "kid", "command": f"/back {here[6:]}"})
+  law(str(s.answer(id, most=20)).startswith("refused: "), "the asker got", s.said("close"))
 
 def play(name):
   began, s = time.monotonic(), None
