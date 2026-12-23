@@ -9,6 +9,7 @@ PLANTS = [
   ("an account that opens does not bring the model back", "elif name: _returns(", "elif False: _returns("),
   ("a name that no account has passes", "if name and not first: raise", "if False: raise"),
   ("the order stays with the limits", '{"order": "list", "accounts": first', '{"order": now["order"], "accounts": first'),
+  ("a free reset changes the order", "  if free:", "  if False:"),
   ("the other accounts are lost", 'first + [one for one in own if one["name"] != name]}', "first}"),
   ("a look changes the settings", "if name else now", "if True else now"),
   ("another order asks nothing again", '"credits", "order")]', '"credits")]'),
@@ -77,6 +78,10 @@ def switches(texts, Walk):
   if (between, w.furb.me.model) != ("other", "opus"): return f"after the limit {between} answers, and once its account is lifted {w.furb.me.model}"
   given(accounts=[], order="list"); w.command("/account c ~/c"); w.give(open_("bash")[0][0], [0, ""])
   if [words[:2] for _, words in open_("config")] != [["kits.claude.accounts", [c, {"name": "login"}]]]: return f"an account that is added gives {open_('config')}"
+  given(accounts=[a, b]); w.command("/account b free=2026-12-31")
+  if open_("config")[-1][1][:2] != ["kits.claude.accounts", [a, {**b, "free": "2026-12-31"}]]: return f"a free reset gives {open_('config')}"
+  w.command("/account b free=soon")
+  if "soon is no day" not in str(w.furb.inbox): return f"a day that is none gives {w.furb.inbox}"
 
 def keeps(texts, Walk):
   """An agent at rest reads its past again before Claude lets go of it, twice and no more, and never while it works, after its past was cut, or with another model."""
@@ -138,7 +143,7 @@ def signs(texts, Walk):
   w = out(); w.command("/sign_in code=x")
   if len(w.all("bash")) != 1 or "no sign-in waits" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
-LINES = {"/sign_in work abc#def": {"name": "work", "code": "abc#def"}, "/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
+LINES = {"/sign_in work abc#def": {"name": "work", "code": "abc#def"}, "/account b ~/b.token": {"name": "b", "token": "~/b.token"}, "/account b free=2026-12-31": {"name": "b", "free": "2026-12-31"}}
 SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):

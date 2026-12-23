@@ -3,18 +3,26 @@
 # What follows is in no text that you read at your start. await read("furb:kits/claude/agent.py", span()) shows it.
 
 import json as _json, shlex as _shlex
+from datetime import date as _date
 
 _CLAUDE, _KEEP = "claude-|haiku|sonnet|opus|fable", [["keep", ""]]
 
 def _own(): return [{**one, "name": one.get("name") or f"account {n}"} for n, one in enumerate(settings.get("accounts") or [{"name": "login"}], 1)]
 def _runs(*words): return _shlex.join(["python3", "-B", settings["folder"] + "/claude.py", *words])
 
-async def account(name="", token=""):
-  """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added."""
+async def account(name="", token="", free=""):
+  """For a person who asks: say what each account of Claude has left and when it opens, or put one first: it is tried now, and the others come after it. With the file of a token it is added.
+  free="2026-12-31" is the last day of a free reset that he still has there: the order stays, and with `reset` that account is used up before that day. free="none" once it is used."""
   own = _own()
   if token and any(one["name"] == f"{name} {token}" for one in own): name, token = f"{name} {token}", ""  # a name of two words
   first = [{"name": name, "token": {"file": token}}] if token else [one for one in own if one["name"] == name]
   if name and not first: raise Refused(f"no account of Claude has the name {name}. Here are {', '.join(one['name'] for one in own)}. /sign_in {name} adds it, and so does /account {name} FILE with a token of `claude setup-token`")
+  if free:
+    if not name or token: raise Refused("which account has the free reset? /account NAME free=2026-12-31")
+    try: day = free != "none" and _date.fromisoformat(free)
+    except ValueError: raise Refused(f"{free} is no day such as 2026-12-31, and no `none`") from None
+    await config("kits.claude.accounts", [{**{k: v for k, v in one.items() if k != "free"}, **({"free": free} if day else {})} if one is first[0] else one for one in own])
+    return f"{name} has a free reset until {day:%a %d %b}." if day else f"{name} has no free reset any more."
   now = {"order": settings.get("order"), "accounts": own}
   new = {"order": "list", "accounts": first + [one for one in own if one["name"] != name]} if name else now
   said = await bash(_runs("accounts", *filter(None, [name])), _json.dumps({**settings, **new}))

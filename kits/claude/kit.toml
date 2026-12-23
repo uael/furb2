@@ -21,11 +21,12 @@ about = "Your accounts of Claude. With none, the login of Claude Code serves. Ea
 name = { type = "text", about = "What you call it" }
 token = { type = "secret", about = "Where a token stands that `claude setup-token` made: { file = \"~/a.token\" }, { env = \"NAME\" } or { keychain = \"service\" }" }
 folder = { type = "text", about = "In place of a token: a folder of settings where Claude Code is signed in, such as ~/.claude-work" }
+free = { type = "text", about = "The last day of a free reset that this account still has, such as 2026-12-31. Claude tells it in its own window alone, so you say it, here or by /account NAME free=2026-12-31" }
 
 [settings.order]
 type = "reset or list"
 default = "reset"
-about = "Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose limit resets first, and a conversation stays with the account that has it in its cache"
+about = "Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose rest is lost first, as its week or a free reset ends, and a conversation stays with the account that has it in its cache"
 
 [settings.credits]
 type = "yes or no"

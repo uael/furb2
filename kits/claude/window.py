@@ -9,6 +9,11 @@ def called(name): return "Claude" if name == "login" else name  # the one login 
 def hour(at): return time.strftime("%a %H:%M" if at - me.now < 6 * 86400 else "%d %b %H:%M", time.localtime(at + me.offset))
 def ink(share): return "bad" if share >= 0.95 else "warn" if share >= 0.8 else "dim"
 
+def freed(one):
+  """Until when an account has a free reset, as he said it, or 0."""
+  try: return time.mktime(time.strptime(one.get("free") or "", "%Y-%m-%d")) + 86400 - me.offset
+  except ValueError: return 0
+
 signing = types.SimpleNamespace(key=None, those={})
 def signs():
   """The last sign-in of each account, by its name: the call that runs it, or that ended not long ago."""
@@ -27,8 +32,8 @@ def failed(a):
 def accounts():
   """Each account in the order in which they are asked, with what is known of it: its limits, why it does not answer now, and when it does again."""
   kept = {}
-  for path, said in look(files=KEPT, most=4000):
-    try: known = loads(said)
+  for path, held in look(files=KEPT, most=4000):
+    try: known = loads(held)
     except ValueError: continue
     if isinstance(known, dict): kept[tuple(path.split("/")[-2:])] = known
   model = (agents.get(view.agent, {}).get("model") or "").split("/")[0]
@@ -43,16 +48,19 @@ def accounts():
     elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
     elif full: a.state = f"full until {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", tried again {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
+    a.spare = freed(said.get(name, {}))
+    a.lost = min(a.resets, a.spare) if a.spare > me.now else a.resets  # when what it still holds is lost, as lost_at() of accounts.py has it
     a.sign = signed.get(name)
     if a.sign and a.sign.end is None: a.state, a.why = "signing in", ""
     elif a.sign and (no := failed(a.sign)) and not a.free: a.why = f"It did not sign in: {no}"
     return a
   signed = signs()
-  those = [one(each.get("name") or f"account {n}") for n, each in enumerate(given("accounts", [{"name": "login"}]), 1)]
+  said = {each.get("name") or f"account {n}": each for n, each in enumerate(given("accounts", [{"name": "login"}]), 1)}
+  those = [*map(one, said)]
   known = {a.name for a in those}
   added = [one(name) for name, a in signed.items() if name not in known and (a.end is None or failed(a))]  # it stands among the others once he is signed in
   for a in added: a.free, a.why, a.state = False, f"It did not sign in: {failed(a.sign)}" if a.sign.end else "", "signing in" if a.sign.end is None else "not signed in"
-  return (those if given("order") == "list" else sorted(those, key=lambda a: a.resets)) + added
+  return (those if given("order") == "list" else sorted(those, key=lambda a: a.lost)) + added
 
 @wrap("foot")
 def limits(foot):
@@ -68,9 +76,10 @@ def limits(foot):
     if most < 0.8 and 78 + long(told) + len(f"  {called(a.name)}{said}") > me.width: continue
     told += [(f"  {called(a.name)}", "dim", "accounts"), (said, "faint" if most < 0.8 else ink(most), "accounts")]
   if not told or foot[0] != "r": return foot  # what the pointer tells has the whole row
-  keys = foot[2][:-1]
-  while len(keys) > 3 and sum(long(one[2]) for one in keys) + long(told) + 6 > me.width: keys.pop()
-  return row(*keys, text("", grow=True), text(*told, w=long(told), cut=True), text("  "))
+  at = next((n for n, one in enumerate(foot[2]) if one[1].get("grow")), len(foot[2]) - 1)
+  keys, beside = foot[2][:at], foot[2][at + 1:-1]  # and what another kit put there stays
+  while len(keys) > 3 and sum(long(one[2]) for one in keys + beside) + long(told) + 6 > me.width: keys.pop()
+  return row(*keys, text("", grow=True), *beside, text(*told, w=long(told), cut=True), text("  "))
 
 def serves(those):
   """Who gave the last answer to the agent on the page, and who gives the next: with an order of his own the first that is free, else the same one as long as it can."""
@@ -93,6 +102,7 @@ def rows_of(a, n, on, wide, last, after):
   return [text((called(a.name), "bold"), *[(f"  {a.org}", soft)] * bool(a.org), lead=(f"{n:>3}  ", soft), right=["  ", *state, "   " * bool(state and now), *now, "  "], cut=True, **o),
     *(asks_him(a, o) if runs else []),
     *[limit(kind, *known) for kind, known in a.windows.items()],
+    *[text((f"A free reset until {time.strftime('%a %d %b', time.localtime(a.spare - 1 + me.offset))}", "warn" if a.spare < me.now + 3 * 86400 else "dim"), lead="     ", cut=True, **o)] * (a.spare > me.now),
     *[text((a.why, "dim"), lead="     ", most=3, **o)] * bool(a.why),
     *[text(("Its limits come with its first answer.", soft), lead="     ", cut=True, **o)] * (not a.windows and not a.why and not runs)]
 
@@ -115,7 +125,7 @@ def listed(room):
   every = [rows_of(a, n + 1, n == here, me.width, last, after) for n, a in enumerate(those)]
   every += [[text(("Add an account", "dim"), ("  you sign in on a page of your browser" if me.width >= 70 else "  on a page of your browser", "faint"), lead="  +  ", cut=True, rest=" ", on="account +", fill="mark" if own.on == "+" else "")]]
   shut = after is None and min((a for a in those if a.opens), key=lambda a: a.opens, default=None)
-  how = "the first free one answers" if given("order") == "list" else "the one that resets first answers"
+  how = "the first free one answers" if given("order") == "list" else "the one that ends first answers"
   head = [text(("Accounts  ", "bold"), (str(len(those)), "dim"), right=(how, "faint") if me.width >= 70 else (), cut=True)]
   if after is None: head += [text((f"{called(shut.name)} opens first, {hour(shut.opens)}. " + (f"{given('fallback')} answers until then." if given("fallback") else "The work goes on by itself then.") if shut else "None can answer before you sign in.", "warn"))]
   high = max(4, me.height - 8 - len(head))  # what the top, the head, the foot and the least of middle("") leave
@@ -198,9 +208,9 @@ def fails(line, said):
   if panel in dialogs and line.startswith("/account ") and " goes first now." not in said: notice(said, "bad", 20)
 
 @command
-def account(name="", token=""):
-  """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added."""
-  if name: return send(command=f"/account {name} {token}".strip(), to=view.agent)
+def account(name="", token="", free=""):
+  """Look at each account of Claude and its limits, or put one first by its name. With the file of a token it is added, and free=2026-12-31 says until when it has a free reset."""
+  if name: return send(command=f"/account {name} {token}".strip() + f" free={free}" * bool(free), to=view.agent)
   if panel not in dialogs: dialogs.append(panel); own.on, own.first = "", 0
 
 @command

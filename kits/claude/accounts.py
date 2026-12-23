@@ -54,6 +54,14 @@ def tidy(*calls):
       print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
 
 
+def freed(account):
+  """Until when an account has a free reset, or 0. Claude tells that in its own window alone, so a person says the day."""
+  try:
+    return time.mktime(time.strptime(account.get('free') or '', '%Y-%m-%d')) + 86400
+  except ValueError:
+    return 0
+
+
 def door(account):
   """What a person says to sign in again."""
   return 'say /sign_in' + (' ' + account['name']) * (account['name'] != 'login')
@@ -215,12 +223,12 @@ class Accounts:
     return all(self.shut(one['name']) or self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
   def pick(self, full=False):
-    """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one that resets first."""
+    """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one whose rest is lost first."""
     free = [one for one in self.all if self.until(one['name']) <= time.time()]
     if full and not free:
       free = [one for one in self.all if self.soon(one['name'])]
     if self.settings['order'] == 'reset':
-      free.sort(key=lambda one: self.limits(one['name'])['resets'])
+      free.sort(key=self.lost_at)
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
     warm = [one for one in warm if isinstance(one, dict)]
     names = [one.get('name') for one in warm if self.settings['order'] == 'reset']  # to leave a cache writes the whole past once in another one
@@ -228,9 +236,14 @@ class Accounts:
     self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
     return taken
 
+  def lost_at(self, account):
+    """When what an account still holds is lost: as its week ends, or before that as its free reset does, since one helps only an account that is used up."""
+    resets, free = self.limits(account['name'])['resets'], freed(account)
+    return min(resets, free) if free > time.time() else resets
+
   def line(self):
     """All accounts, the one that is taken first at the top."""
-    return sorted(self.all, key=lambda one: self.limits(one['name'])['resets'] if self.settings['order'] == 'reset' else 0)
+    return sorted(self.all, key=self.lost_at if self.settings['order'] == 'reset' else lambda one: 0)
 
   def passed(self, name):
     """Why each account that comes before this one does not answer, for the feed."""
@@ -249,7 +262,9 @@ class Accounts:
     windows = ['%s %d%% left%s' % (WINDOWS.get(kind, kind.replace('_', ' ')), 100 - 100 * used * (ends > time.time()), ' until ' + hour(ends) if ends > time.time() else '')
       for kind, (used, ends) in (known.get('windows') or {}).items()]
     full = ['%s%s. It is tried again %s' % (known['why'], '' if 'all' in shut else ' for ' + ' and '.join(shut), hour(max(shut.values())))] if shut else []
-    return '; '.join(full + windows) or 'nothing is known of its limits yet'
+    free = freed(next((one for one in self.all if one['name'] == name), {}))
+    free = ['a free reset until ' + time.strftime('%a %d %b', time.localtime(free - 1))] if free > time.time() else []
+    return '; '.join((full + windows or ['nothing is known of its limits yet']) + free)
 
   def first(self, name, say):
     """Wait for the start that this ask shares with others: the text of the system, and all of a first ask, since agents that begin at once often get the same one."""

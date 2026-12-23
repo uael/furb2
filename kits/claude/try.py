@@ -8,7 +8,7 @@ Each case has the lines that must come out, and a fault that is planted in a cop
 # when = "after"
 # reads = []
 # ///
-import base64, functools, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
+import base64, calendar, functools, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -288,6 +288,12 @@ def order(source):
       os.utime(one, (now - 301, now - 301))
     if pick('reset', [['user', 'other']]).pick()['name'] != 'b':
       return 'a cache that has ended still holds the conversation'
+    for name, resets in ('a', now + 9 * 86400), ('b', now + 5 * 86400):
+      space['save'](pick('list').path(name, 'limits.json'), json.dumps({'resets': resets, 'until': {}, 'why': ''}))
+    for days, want in (2, 'a'), (-2, 'b'), (7, 'b'):  # it ends before each week does, it is over, and it ends after the week of the other
+      spare = time.strftime('%Y-%m-%d', time.localtime(now + days * 86400))
+      if space['Accounts']('m', {'order': 'reset', 'accounts': [dict(A, free=spare), B]}, 's', [['user', 'fresh']]).pick()['name'] != want:
+        return 'with a free reset of a that ends in %d days, %s does not answer first' % (days, want)
 
 
 class Api(http.server.BaseHTTPRequestHandler):
@@ -375,11 +381,12 @@ def left(folder, program):
       json.dump(one, file)
 
   def says(order, *name):
-    said = json.dumps(dict(SETTINGS, order=order, accounts=[A, B, {'name': 'c', 'token': {'env': 'NOT_SET'}}], command=['false']))
+    said = json.dumps(dict(SETTINGS, order=order, accounts=[A, dict(B, free=time.strftime('%Y-%m-%d', time.localtime(now + 5 * 86400))), {'name': 'c', 'token': {'env': 'NOT_SET'}}], command=['false']))
     env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
     return subprocess.run([sys.executable, program, 'accounts', *name], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()
   windows = '5 h 0%% left until %s; week 75%% left until %s' % (hour(now + 9000), hour(now + 90000))
-  a, b, c = 'at its limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left' % hour(now + 60), 'c: no token in env NOT_SET'
+  spare = time.localtime(now + 5 * 86400)
+  a, b, c = 'at its limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left; a free reset until %s' % (hour(now + 60), time.strftime('%a %d %b', spare)), 'c: no token in env NOT_SET'
   wants = [(('list',), [a + windows, b, c]), (('reset',), [c, b, a + windows]), (('list', 'a'), [windows, b, c]), (('list',), [windows, b, c])]
   for how, want in wants:
     got = [re.sub(r'^(a|b)( \([^)]*\))?: ', '', line) for line in says(*how)]
@@ -392,7 +399,7 @@ def doors(source, **more):
   bare = lambda *_: lambda part: part
   flat = lambda x: x if isinstance(x, str) else ''.join(map(flat, x[:1] if len(x) in (2, 3) and all(isinstance(one, str) for one in x) else x)) if x else ''
   space = dict(dict.fromkeys(('wrap', 'click', 'tip', 'wheel', 'on'), bare), command=lambda part: part, state=lambda name, **first: types.SimpleNamespace(**first), functools=functools,
-    types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
+    types=types, re=re, json=json, time=types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime, strptime=time.strptime, mktime=calendar.timegm), dialogs=[], agents={}, again=lambda wait: None, calls={}, live={}, running=lambda: [],
     view=types.SimpleNamespace(agent='main'), pieces=lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x], paged=lambda x: x, middle=lambda x: [],
     text=lambda *said, lead='', right='', **_: [flat(lead) + flat(said) + (' |' + flat(right) if flat(right).strip() else '')],
     column=lambda *rows: [row for one in rows for row in (one if isinstance(one, list) else [one])])
@@ -402,7 +409,7 @@ def doors(source, **more):
 
 
 def keyed(accounts, **more):
-  return {'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in dict(more, accounts=[{'name': name} for name in accounts]).items()]}
+  return {'keys': [{'key': 'kits.claude.' + key, 'value': value} for key, value in dict(more, accounts=[dict({'name': name}, **FREE.get(name, {})) for name in accounts]).items()]}
 
 
 def feed(source):
@@ -421,12 +428,14 @@ def feed(source):
   return got != want and 'the feed says %s and not %s' % (got, want)
 
 
+FREE = {'g': {'free': '1970-01-12'}, 'c': {'free': '1970-01-11'}}  # the free resets that he named: one ends today, and one is over
 KNOWN = {  # what the files of an account hold, at 1e6: Monday 13:46
   'a': {'limits': {'resets': 1015200, 'until': {'all': 1000900}, 'why': 'at its limit until Mon 18:00', 'windows': {'five_hour': [1, 1015200], 'seven_day': [0.25, 1090000]}}, 'payer': {'org': 'Acme'}},
   'b': {'payer': {'out': 'no token in file ~/b'}},
   'c': {'limits': {'resets': 1000009, 'until': {'opus': 1000060}, 'why': 'at its limit: You are out of credits', 'windows': {'five_hour': [0.62, 999999], 'seven_day': [0.85, 1080000]}}},
   'd': {}, 'e': {'limits': {'until': 5}},
   'f': {'limits': {'resets': 0, 'until': {'all': 1080000}, 'why': 'shut by Claude: Your account is on hold. Appeal: https://x.y'}},
+  'g': {'limits': {'resets': 1200000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1200000]}}}, 'h': {'limits': {'resets': 1100000, 'until': {}, 'why': '', 'windows': {'seven_day': [0.5, 1100000]}}},
 }
 LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets Mon 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
 SPENT = ['     5 h   ' + '─' * 14 + '   0% used  is whole again', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
@@ -437,6 +446,7 @@ LISTS = [  # the accounts, their order, the model, who gave the last answer, mor
   ('b', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
   ('f', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  f |  <bad shut by Claude>', '     Your account is on hold. Appeal: https://x.y']),
   ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, tried again Mon 13:47>   <accent answers now>', *SPENT, '', '  2  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
+  ('hg', 'reset', 'opus', None, {}, ['', '  1  g |  <accent answers next>', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Wed 21:20', '     <warn A free reset until Mon 12 Jan>', '', '  2  h', '     week  ' + '━' * 7 + '─' * 7 + '  50% used  resets Tue 17:33']),
   ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent answers next>', NEW, '', '  2  c |  <warn full for opus, tried again Mon 13:47>   gave the last answer', *SPENT]),
   ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, tried again Mon 13:47>', *SPENT, '', '  2  d |  <accent answers next>', NEW]),
 ]
@@ -747,7 +757,7 @@ def window(shown):
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
-  for old, new in (('', ''), ('min(bar, max(share > 0, round(bar * share)))', 'bar'), ('if last in free and given("order") != "list" else', 'if last in free else'), ('key=lambda a: a.resets)', 'key=lambda a: 0)'),
+  for old, new in (('', ''), ('min(bar, max(share > 0, round(bar * share)))', 'bar'), ('if last in free and given("order") != "list" else', 'if last in free else'), ('key=lambda a: a.lost)', 'key=lambda a: 0)'), ('min(a.resets, a.spare) if a.spare > me.now else a.resets', 'a.resets'), ('* (a.spare > me.now)', '* bool(a.spare)'),
       (' or who.get("out"))', ')'), ('while own.first < here and', 'while False and'), ('"warn" if share >= 0.8', '"dim" if share >= 0.8'), ('if of in ("all", model)', 'if of == "all"'), ('0 if ends < me.now else share', 'share')):
     try:
       bad = (not old or old in shown) and listed(shown.replace(old, new) if old else shown)
@@ -793,7 +803,7 @@ def main():
   failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   bad = order(sources['accounts.py'])
   bad and failed.append('order: ' + bad)
-  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'):
+  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
   for old, new in ('', ''), ("    new = self.of(self.token(account))\n", "    new = self.of(self.token(account))\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
     with tempfile.TemporaryDirectory() as folder:
@@ -823,7 +833,7 @@ def main():
       if bool(bad) != bool(old):
         failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
   failed += window(shown)
-  for old, new in ('', ''), ("until=dict.fromkeys(known['until'], 0), ", ''), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
+  for old, new in ('', ''), ("until=dict.fromkeys(known['until'], 0), ", ''), ("if self.settings['order'] == 'reset' else lambda", "if False else lambda"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"), ('yet\']) + free)', 'yet\']))'):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:
