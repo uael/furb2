@@ -1,0 +1,611 @@
+#!/usr/bin/env python3
+"""try: a phone made of code talks with a real session through the server of this kit. Nothing is paid and no model is asked: `say` of macOS speaks for
+the person, and stand-ins write down what he says, read aloud, answer in the place of the agents, and serve in the place of Tailscale.
+
+  uv run kits/voice/try.py               each case, then each planted fault, which its case must see
+  uv run kits/voice/try.py over lost     some cases by name, with no planted fault
+  uv run kits/voice/try.py over+         a case with the faults that are planted for it: what to run after a change of either
+  uv run kits/voice/try.py page [folder] the page itself in real browsers that hear speech, with a model on this Mac that writes the words down:
+                                         2 GB, and pictures in the folder
+
+It leaves unproven what only the real services and a real phone show: how well he is understood, how the voice sounds, how fast both are, how an
+iPhone gives and takes its microphone, and Tailscale itself."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["aiohttp", "playwright==1.65.0"]
+# [tool.furb.voice]
+# when = "after"
+# builds = true
+# [tool.furb.voice-page]
+# when = "asked"
+# builds = true
+# args = ["page"]
+# ///
+import array, asyncio, contextlib, json, math, os, pathlib, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+
+import aiohttp
+from aiohttp import web
+
+HERE = pathlib.Path(__file__).resolve().parent
+ROOT = HERE.parent.parent
+sys.path[:0] = [str(HERE), str(ROOT / "check")]
+import sound
+from kills import FURB, TMP
+
+BASE = TMP / f"furb-voice/{os.getpid()}"
+SECOND = array.array("h", [int(3000 * math.sin(i / 9)) for i in range(24000)]).tobytes()
+STORY = " ".join(f"In month {n} the team added part {n} and tested it." for n in range(1, 12))
+FRAME = 1600
+KEPT = {"Je n'ai plus": 22050, "C'est bon, le": 22000, "Je suis bloqué": 21000}  # what the page keeps has a rate each, so its sound tells which one it is
+SCRIPT = '''#!/usr/bin/env python3
+"""The reply after n replies of an agent is part n of its file, and what follows the last part says nothing."""
+import json, pathlib, sys
+ask = json.loads(pathlib.Path("ask.json").read_text())
+words = pathlib.Path(sys.argv[0]).resolve().with_name("words.json")
+words = json.loads(words.read_text()).get(ask["agent"], [])
+n = sum(name.startswith("reply") for name, _ in ask["history"])
+print(json.dumps({"text": words[n] if n < len(words) else "pass"}), flush=True)
+print(json.dumps({"done": {"used": 1000 + n}}), flush=True)
+'''
+TAILSCALE = '''#!/bin/sh
+cd "$(dirname "$0")"
+[ "$1" = status ] && echo '{"Self": {"DNSName": "mac.tail.ts.net.", "UserID": 7}, "User": {"7": {"LoginName": "ada@example.com"}}}' && exit
+echo "$@" >> served; echo $$ > serving; exec sleep 600
+'''
+
+
+def free():
+  with socket.socket() as one:
+    one.bind(("127.0.0.1", 0))
+    return one.getsockname()[1]
+
+
+async def until(what, holds, most=60):
+  end = time.monotonic() + most
+  while not (got := holds()):
+    assert time.monotonic() < end, f"this never came: {what}"
+    await asyncio.sleep(0.05)
+  return got
+
+
+def speech(text):
+  """Somebody says a text, as samples at 16 kHz with no quiet around it."""
+  path = BASE / f"{uuid.uuid4()}.wav"
+  subprocess.run(["say", "-v", "Samantha", "-o", path, "--file-format=WAVE", "--data-format=LEI16@16000", text], check=True)
+  with wave.open(str(path)) as said:
+    pcm = array.array("h", said.readframes(said.getnframes()))
+  loud = [at for at, one in enumerate(pcm) if abs(one) > 300]
+  return pcm[loud[0]:loud[-1]].tobytes()
+
+
+class Services:
+  """The two models of speech. The first one writes the next text of its list for each piece, or asks `model` for it."""
+
+  def __init__(self, texts, model=None):
+    self.texts, self.model, self.heard, self.read, self.port = [*texts], model, [], [], free()
+
+  async def start(self):
+    app = web.Application(client_max_size=1 << 26)
+    app.router.add_post("/audio/transcriptions", self.hears)
+    app.router.add_post("/audio/speech", self.reads)
+    self.runner = web.AppRunner(app, access_log=None)
+    await self.runner.setup()
+    await web.TCPSite(self.runner, "127.0.0.1", self.port).start()
+
+  async def hears(self, request):
+    asked = await request.json()
+    if request.headers.get("Authorization") != "Bearer fake" or len(asked.get("keyterms", [])) > 300:
+      return web.json_response({"error": {"message": "a wrong request"}}, status=401)
+    if self.model:
+      async with aiohttp.ClientSession() as client, client.post(self.model, json=asked, headers={"Authorization": "Bearer fake"}) as got:
+        text = (await got.json())["text"]
+    else:
+      text = self.texts.pop(0) if self.texts else "One more."
+    asked["seconds"] = (len(asked.pop("input_audio")["data"]) * 3 / 4 - 44) / 32000
+    self.heard.append({**asked, "text": text})
+    return web.json_response({"text": text})
+
+  async def reads(self, request):
+    asked = await request.json()
+    for start, rate in KEPT.items():
+      if asked["input"].startswith(start):
+        return web.Response(body=SECOND[:rate * 2], headers={"Content-Type": f"audio/pcm;rate={rate};channels=1"})
+    self.read.append([asked["voice"], asked["input"]])
+    return web.Response(body=SECOND * (30 if len(asked["input"]) > 300 else 1), headers={"Content-Type": "audio/pcm;rate=24000;channels=1"})
+
+
+class Yard:
+  """A session of its own with the kit on, and all that stands around it."""
+
+  def __init__(self, name, texts, voice, main=(), plant=None, model=None):
+    self.base, self.port, self.services = BASE / name, free(), Services(texts, model)
+    self.room, self.home, kit = self.base / "room", self.base / "h", self.base / "h/kits/voice"
+    shutil.copytree(HERE, kit, ignore=shutil.ignore_patterns("__pycache__"))
+    for path in self.room, self.base / "bin", self.home / "kits/scripted":
+      path.mkdir(parents=True)
+    if plant:
+      file, old, new = plant
+      (kit / file).write_text((kit / file).read_text().replace(old, new))
+    shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
+    (self.home / "kits/scripted/words.json").write_text(json.dumps({"voice": voice, "main": main}))
+    for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE):
+      path.write_text(text)
+      path.chmod(0o755)
+    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
+      f'kits.voice.url = "http://127.0.0.1:{self.services.port}"\nkits.openrouter.key = {{ env = "FAKE_KEY" }}\n')
+    self.env = {**os.environ, "FURB_HOME": str(self.home), "FURB_ROOT": str(ROOT), "FAKE_KEY": "fake", "USER": "ada", "LOGNAME": "ada", "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}"}
+
+  async def __aenter__(self):
+    await self.services.start()
+    self.serve()
+    try:
+      self.session = (await until("a session", lambda: next(self.home.glob("sessions/*/socket"), None))).parent
+      await until("the page", self.stands)
+    except BaseException:
+      await self.__aexit__()
+      raise
+    return self
+
+  async def __aexit__(self, *_):
+    for word in "voice.py", " keep ", " serve ", "bin/tailscale":  # the server first, since it starts a daemon that ends
+      self.kill(word)
+    await self.services.runner.cleanup()
+
+  def serve(self):
+    subprocess.Popen([FURB, "serve", self.room], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+
+  def stands(self):
+    with socket.socket() as one:
+      return one.connect_ex(("127.0.0.1", self.port)) == 0
+
+  def pids(self, word):
+    lines = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
+    return [int(line.split()[0]) for line in lines if str(self.base) in line and word in line]
+
+  def kill(self, word):
+    for pid in self.pids(word):
+      with contextlib.suppress(ProcessLookupError):
+        os.kill(pid, signal.SIGKILL)
+
+  def furb(self, *words):
+    return subprocess.run([FURB, *words], cwd=self.room, env=self.env, capture_output=True, text=True, timeout=60).stdout
+
+  def log(self, kind, cause=False):
+    """The words of each entry of a kind of the agent that speaks: what it heard, or with cause what it did."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'log'}?mode=ro", uri=True)) as db:
+      rows = db.execute("select said from entry where agent = 'voice' and kind = ? and (cause > 0) = ? and undone is null order by n", [kind, cause])
+      return [json.loads(said)[1:] for said, in rows]
+
+
+class Phone:
+  """The page in few words: it numbers what it sends, keeps it until the server has it, and goes on from there."""
+
+  def __init__(self, yard):
+    self.yard, self.client, self.queue, self.count, self.epoch, self.got = yard, uuid.uuid4().hex[:8], [], 0, "", 0
+    self.events, self.states, self.seconds, self.socket, self.rate = [], [], 0, None, 24000
+
+  async def call(self):
+    self.http = aiohttp.ClientSession()
+    words = {"client": self.client, "page": "p", "voice": "Marie", "call": "1", "epoch": self.epoch, "got": str(self.got)}
+    self.socket = await self.http.ws_connect(f"http://127.0.0.1:{self.yard.port}/live", params=words)
+    self.reads = asyncio.ensure_future(self.read())
+
+  async def drop(self):
+    self.reads.cancel()
+    await self.socket.close()
+    await self.http.close()
+    self.socket = None
+
+  async def read(self):
+    async for message in self.socket:
+      if message.type == aiohttp.WSMsgType.BINARY:
+        number, kind = struct.unpack_from("<IB", message.data)
+        if number > self.got:
+          self.got = number
+          if kind == 1:
+            event = json.loads(message.data[5:])
+            self.events.append((time.monotonic(), event))
+            self.rate = event.get("rate", self.rate)
+          else:
+            self.seconds += len(sound.unpack(message.data[5:])) / self.rate
+        await self.socket.send_json({"ack": self.got})
+        continue
+      state = message.json()
+      self.states.append((time.monotonic(), state))
+      if state.get("is_") == "beat":
+        await self.socket.send_json({"ack": self.got})
+      if state.get("is_") == "ready":
+        if state["epoch"] != self.epoch:
+          self.epoch, self.got = state["epoch"], 0
+        self.queue = [one for one in self.queue if one[0] > state["got"]]
+        for one in self.queue:
+          await self.socket.send_bytes(one[1])
+      if "ack" in state:
+        self.queue = [one for one in self.queue if one[0] > state["ack"]]
+
+  async def speak(self, pcm, quiet=3):
+    """Send sound at the pace of a microphone, with some quiet after it."""
+    pcm += bytes(int(quiet * 32000))
+    for at in range(0, len(pcm) - 2 * FRAME, 2 * FRAME):
+      self.count += 1
+      packet = struct.pack("<IB", self.count, 0) + sound.pack(array.array("h", pcm[at:at + 2 * FRAME]))[0]
+      self.queue.append((self.count, packet))
+      if self.socket:
+        with contextlib.suppress(ConnectionError):
+          await self.socket.send_bytes(packet)
+      await asyncio.sleep(0.1)
+
+  def told(self, kind):
+    return [event for _, event in self.events if event["is_"] == kind]
+
+  def texts(self, kind):
+    return [event["text"] for event in self.told(kind)]
+
+  def pulses(self):
+    return [at for at, state in self.states if state.get("is_") == "works"]
+
+
+async def answers(yard, phone):
+  """What he says reaches the session once and whole, in his name, and its answer comes back as sound, in the voice that he chose."""
+  said = speech("Please count all the files of the project.")
+  await phone.speak(said)
+  await until("the voice", lambda: phone.told("rests"))
+  assert yard.log("message") == [["@ada", "", "voice", "Count the files."]], yard.log("message")
+  assert phone.texts("furb") == ["There are forty two files."] and phone.seconds == 1, (phone.texts("furb"), phone.seconds)
+  assert yard.services.read == [["fr_marie_neutral", "There are forty two files."]], yard.services.read
+  assert yard.services.heard[0]["seconds"] > len(said) / 32000 - 0.5, "a part of what he said is lost"
+  await phone.drop()
+  yard.kill("voice.py")
+  await until("the end of the server", lambda: not yard.stands(), 5)
+  await until("another server", yard.stands)
+  await phone.call()
+  await asyncio.sleep(2)
+  assert len(yard.services.read) == 1, "the answer is read twice"
+
+
+async def pauses(yard, phone):
+  """What he says with a pause inside is one message, and gets one answer."""
+  one, two = speech("Count the files of the project."), speech("Then run all the tests.")
+  await phone.speak(one + bytes(44800) + two)  # 1.4 s
+  await until("the voice", lambda: phone.told("rests"))
+  assert [one[3] for one in yard.log("message")] == ["Count the files. Then run the tests."], yard.log("message")
+  assert phone.texts("furb") == ["Both are done."], phone.texts("furb")
+
+
+async def works(yard, phone):
+  """He is answered at once while another agent works. Until that one is done a sound comes back, and none after it."""
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the first answer", lambda: phone.told("rests"))
+  assert phone.texts("furb") == ["I count them."], phone.texts("furb")
+  await phone.speak(speech("And how are you today my friend?"))
+  await until("a second answer beside the work", lambda: len(phone.told("rests")) == 2)
+  assert phone.texts("furb")[1] == "Very well.", phone.texts("furb")
+  await until("a sound of work", lambda: len(phone.pulses()) > 1)
+  await until("what came of it", lambda: len(phone.told("rests")) == 3)
+  assert phone.texts("furb")[2] == "There are forty two.", phone.texts("furb")
+  await asyncio.sleep(1)
+  many = len(phone.pulses())
+  await asyncio.sleep(6)
+  assert len(phone.pulses()) == many, "it sounds of work and nothing works"
+
+
+async def over(yard, phone):
+  """He speaks over the voice: it stops, and the agent reads what he did not hear with his next words."""
+  await phone.speak(speech("Tell me the whole story of the project."))
+  await until("the voice", lambda: phone.seconds > 1)
+  await phone.speak(speech("Stop now. That is enough for today."))
+  await until("the next answer", lambda: "I stop." in phone.texts("furb") and phone.told("rests"))
+  about = yard.log("message")[1][2]
+  assert about.startswith('voice, before he heard: "') and "month 1 the" not in about and "month 5 the" in about, about
+
+
+async def lost(yard, phone):
+  """The connection is cut in his sentence, the server is killed, and then the daemon: his words come once and whole, and so does the answer."""
+  said = speech("Please count all the files of the project, and tell me which one of them is the largest.")
+  half = len(said) // 6400 * 3200
+  await phone.speak(said[:half], 0)
+  await phone.drop()
+  yard.kill("voice.py")
+  await until("the end of the server", lambda: not yard.stands(), 5)
+  await phone.speak(said[half:])
+  await until("another server", yard.stands)
+  await phone.call()
+  await until("his words", lambda: phone.told("sent") or phone.told("waits"))
+  yard.kill(" serve ")
+  await until("the voice", lambda: phone.told("rests"))
+  assert [one[3] for one in yard.log("message")] == ["Count the files."], yard.log("message")
+  assert yard.services.heard[-1]["seconds"] > len(said) / 32000 - 0.5, f"a part of what he said is lost: {yard.services.heard}"
+  assert [text for _, text in yard.services.read] == ["There are forty two files."], yard.services.read
+
+
+async def away(yard, phone):
+  """He hangs up before the answer comes, and the server ends. The answer waits for his next call."""
+  await phone.speak(speech("Please count all the files of the project."), 2.5)
+  await until("his words", lambda: yard.log("message"))
+  await phone.drop()
+  await until("an answer", lambda: yard.log("say", True))
+  yard.kill("voice.py")
+  await until("another server", lambda: not yard.stands(), 5)
+  await until("another server", yard.stands)
+  assert not yard.services.read, "it speaks to nobody"
+  await phone.call()
+  await until("the voice", lambda: phone.told("rests"))
+  assert phone.texts("furb")[-1] == "There are forty two files.", phone.texts("furb")
+
+
+async def typed(yard, phone):
+  """The same session in writing: what answers words that he typed is not read aloud when he calls later."""
+  await phone.drop()
+  reader, writer = await asyncio.open_unix_connection(yard.session / "socket")
+  writer.write(b'{"who": "ada"}\n{"key": "k", "to": "voice", "say": "How many files?"}\n')
+  await until("an answer", lambda: yard.log("say", True))
+  await phone.call()
+  await asyncio.sleep(3)
+  writer.close()
+  assert not phone.told("furb") and not yard.services.read, phone.events
+
+
+async def stranger(yard, phone):
+  """Only the owner of the machine speaks here, also in a network that he shares, and only through this page."""
+  mine = {"X-Forwarded-For": "100.64.0.9", "X-Forwarded-Host": f"mac.tail.ts.net:{yard.port}"}
+  served = await until("Tailscale", lambda: (yard.base / "bin/served").exists() and (yard.base / "bin/served").read_text())
+  assert served == f"serve --https={yard.port} http://127.0.0.1:{yard.port}\n", served
+  for heads, wants in (
+    ({}, 200), ({**mine, "Tailscale-User-Login": "ada@example.com"}, 200), ({**mine, "Tailscale-User-Login": "bob@example.com"}, 403), (mine, 403),
+    ({"Origin": "https://evil.example"}, 403), ({"Host": "evil.example"}, 403), ({"Origin": f"http://127.0.0.1:{yard.port}"}, 200),
+  ):
+    async with phone.http.get(f"http://127.0.0.1:{yard.port}/", headers=heads) as got:
+      assert got.status == wants, f"{heads} gets {got.status}"
+  told = yard.furb("say", "/voice")
+  assert f"https://mac.tail.ts.net:{yard.port}" in told and "ada@example.com" in told, told
+
+
+async def off(yard, phone):
+  """The kit turned off takes the page and its place in the network along. Turned on again, the same agent speaks."""
+  await until("Tailscale", (yard.base / "bin/serving").exists)
+  serving = int((yard.base / "bin/serving").read_text())
+  window = await asyncio.open_unix_connection(yard.session / "socket")  # with nobody there, furb looks for new settings once a minute
+  window[1].write(b'{"who": "ada", "entries": 0, "last": 0}\n')
+  yard.furb("config", "kits.voice.on", "false")
+  await until("the end of the page", lambda: not yard.stands(), 20)
+  await until("the end of its place in the network", lambda: subprocess.run(["kill", "-0", str(serving)], capture_output=True).returncode, 5)
+  yard.furb("config", "kits.voice.on", "true")
+  await until("the page again", yard.stands)
+  window[1].close()
+  await phone.drop()
+  phone.epoch = ""
+  await phone.call()
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("the voice", lambda: phone.told("rests"))
+  assert len(yard.log("message")) == 1, yard.log("message")
+
+
+FILES = ['say("There are forty two files.")']
+CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
+  answers: (["Count the files."], FILES), pauses: (["Count the files.", "Then run the tests."], ['say("Both are done.")']),
+  works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("sleep 18")\nanswer("42")']),
+  over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
+  away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
+}
+PLANTS = [
+  (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last', 'self.store["told"] = 1'),
+  (pauses, "voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 0.9, 0.9"),
+  (works, "room.py", 'return any(self.open[name][0] != "ask"', 'return True or any(self.open[name][0] != "ask"'),
+  (works, "room.py", "waited + own + replies if", "own + replies if"),
+  (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
+  (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
+  (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
+  (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
+  (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.last", "self.room.last"),
+  (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
+  (stranger, "voice.py", "or login != self.owner", ""),
+  (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),
+]
+
+
+# Each sound that the page plays, as its kind, its seconds and what the page says of itself then.
+PLAYED = """window.played = [];
+for (const node of [AudioBufferSourceNode, OscillatorNode]) {
+  const start = node.prototype.start;
+  node.prototype.start = function (...given) {
+    const kind = this.buffer ? { 24000: "voice", 22050: "lost", 22000: "back", 21000: "stuck" }[this.buffer.sampleRate] : "soft";
+    if (kind) played.push([kind, this.buffer?.duration ?? 0]);
+    return start.apply(this, given);
+  };
+}"""
+# WebKit takes no file for its microphone, so there the page gets a stream that plays the speech. A call of the phone does what WebKit does on iOS:
+# it mutes the microphone and stops each sound, and at its end it brings back all that the page did not stop.
+MICROPHONE = """{
+  const Sound = AudioContext, sounds = [], tracks = [];
+  let busy = false, talk;
+  window.AudioContext = class extends Sound {
+    constructor(...given) { super(...given); sounds.push(this); }
+    suspend() { this.back = false; return super.suspend(); }
+    resume() { this.back = true; return busy ? new Promise(() => {}) : super.resume(); }
+  };
+  const play = async () => {
+    const audio = new Sound(), source = audio.createBufferSource(), stream = audio.createMediaStreamDestination();
+    source.buffer = await audio.decodeAudioData(await (await fetch("/talk.wav")).arrayBuffer());
+    source.connect(stream); source.start(); await audio.resume();
+    return stream.stream;
+  };
+  // On the prototype, since WebKit can drop the object of navigator.mediaDevices, and what a page wrote on it, between two uses.
+  MediaDevices.prototype.getUserMedia = async () => {
+    const stream = (await (talk ??= play())).clone(), [track] = stream.getAudioTracks();
+    Object.defineProperty(track, "muted", { get: () => busy });
+    track.enabled = !busy;
+    tracks.push(track);
+    return stream;
+  };
+  window.phone = taken => {
+    busy = taken;
+    for (const one of sounds.filter(one => one.state !== "closed")) {
+      if (taken) { one.back = one.state === "running"; Sound.prototype.suspend.call(one); }
+      else if (one.back) Sound.prototype.resume.call(one);
+    }
+    for (const one of tracks.filter(one => one.readyState === "live")) {
+      one.enabled = !taken;
+      one.dispatchEvent(new Event(taken ? "mute" : "unmute"));
+    }
+  };
+}"""
+
+
+class Network:
+  """What stands between the page and the server, and can be gone."""
+
+  def __init__(self, to):
+    self.port, self.to, self.up, self.open = free(), to, True, set()
+
+  async def start(self):
+    self.server = await asyncio.start_server(self.join, "127.0.0.1", self.port)
+
+  def turn(self, up):
+    self.up = up
+    for one in () if up else [*self.open]:
+      one.transport.abort()
+
+  async def join(self, reader, writer):
+    if not self.up:
+      return writer.transport.abort()
+    there = await asyncio.open_connection("127.0.0.1", self.to)
+    self.open |= {writer, there[1]}
+
+    async def carry(source, target):
+      with contextlib.suppress(OSError):
+        while data := await source.read(1 << 16):
+          target.write(data)
+          await target.drain()
+      target.close()
+
+    await asyncio.gather(carry(reader, there[1]), carry(there[0], writer))
+    self.open -= {writer, there[1]}
+
+
+async def seen(yard, browser, talk, folder, webkit):
+  """The page itself, with a microphone that plays a talk."""
+  network, errors = Network(yard.port), []
+  await network.start()
+  page = await browser.new_page(viewport={"width": 393, "height": 852}, device_scale_factor=2, service_workers="block")
+  page.on("pageerror", lambda one: errors.append(str(one)))
+  await page.add_init_script(PLAYED)
+  if webkit:
+    await page.add_init_script(MICROPHONE)
+    await page.route("**/talk.wav", lambda route: route.fulfill(path=talk, content_type="audio/wav"))
+  state = lambda word: page.wait_for_function("word => document.querySelector('#state').textContent.includes(word)", arg=word, timeout=60000)
+  sounds = lambda kind: page.wait_for_function("kind => played.some(one => one[0] === kind)", arg=kind, timeout=60000)
+  says = lambda text: page.wait_for_function("text => [...document.querySelectorAll('#feed .furb')].some(one => one.innerText.includes(text))", arg=text, timeout=60000)
+  shot = lambda name: page.screenshot(path=folder / f"{name}.png")
+  await page.goto(f"http://127.0.0.1:{network.port}/")
+  await page.click("#main")
+  if webkit:
+    await says("forty two")
+    await sounds("voice")
+    await page.evaluate("phone(true)")
+    await state("Paused")
+    await shot("call")
+    await page.evaluate("phone(false)")
+    await asyncio.sleep(1)
+    await state("Paused")  # a page that went on by itself would hear what he says to others
+    await page.click("#main")
+    await state("Listening")
+  else:
+    await state("Hearing you")
+    await says("I count them.")
+    await sounds("soft")
+    await shot("works")
+    await says("There are forty two.")
+    network.turn(False)
+    await sounds("lost")
+    await state("No connection")
+    await page.wait_for_function("document.querySelector('#life').textContent.includes('s wait on this phone')", timeout=60000)
+    await asyncio.sleep(4)
+    await shot("lost")
+    network.turn(True)
+    await sounds("back")
+    await says("The tests pass.")
+    await state("Listening")
+    await shot("back")
+    said = [one[3].lower() for one in yard.log("message")]
+    assert len(said) == 2 and "count all the files of the project" in said[0] and "run all the tests again" in said[1], said
+  played, whole = await page.evaluate("played"), len(yard.services.read)
+  voice = sum(seconds for kind, seconds in played if kind == "voice")
+  assert abs(voice - whole) < 0.05, f"{voice} s of the voice sound, and {whole} s were read"
+  assert not errors and not await page.query_selector("#feed .error"), errors or await page.text_content("#feed")
+  network.server.close()
+
+
+async def pages(folder):
+  from playwright.async_api import async_playwright
+  folder.mkdir(parents=True, exist_ok=True)
+  hears = free()
+  model = await asyncio.create_subprocess_exec("uv", "run", "-q", "--script", HERE / "fake_hearing.py", str(hears), stdout=subprocess.PIPE, start_new_session=True)
+  try:
+    assert await model.stdout.readline() == b"ready\n", "the model that writes speech down does not start"
+    quiet = lambda seconds: bytes(int(seconds * 16000) * 2)
+    talk = quiet(3) + speech("Please count all the files of the project.") + quiet(32) + speech("And now run all the tests again.") + quiet(60)
+    with wave.open(str(BASE / "talk.wav"), "wb") as file:
+      file.setparams((1, 2, 16000, 0, "NONE", None))
+      file.writeframes(talk)
+    async with async_playwright() as play:
+      for name, webkit in ("Chromium", False), ("WebKit", True):
+        words = FILES if webkit else ['say("I count them.")\nask(str, "count the files", "main")', 'say("There are forty two.")', 'say("The tests pass.")']
+        flags = ["--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", f"--use-file-for-fake-audio-capture={BASE / 'talk.wav'}%noloop", "--autoplay-policy=no-user-gesture-required"]
+        browser = await (play.webkit.launch() if webkit else play.chromium.launch(args=flags))
+        async with Yard(name, [], words, ['await bash("sleep 9")\nanswer("42")'], model=f"http://127.0.0.1:{hears}/") as yard:
+          await seen(yard, browser, BASE / "talk.wav", folder, webkit)
+        await browser.close()
+        print(f"the page in {name}: holds", flush=True)
+  finally:
+    os.killpg(model.pid, signal.SIGTERM)
+    await model.wait()
+  print(f"pictures: {folder}")
+
+
+async def played(case, name, plant=None):
+  """Play a case, and give why it broke."""
+  try:
+    async with Yard(name, *CASES[case], plant=plant) as yard:
+      phone = Phone(yard)
+      await phone.call()
+      try:
+        await case(yard, phone)
+      finally:
+        await phone.drop()
+  except Exception as why:
+    return f"{type(why).__name__} {why}"[:900]
+
+
+async def main(names):
+  known = {case.__name__: case for case in CASES}
+  plants = [plant for plant in PLANTS if not names or f"{plant[0].__name__}+" in names]
+  names = [name.rstrip("+") for name in names]
+  if wrong := set(names) - {*known}:
+    return f"no case {sorted(wrong)}: they are {[*known]}"
+  if gone := [old for _, file, old, _ in PLANTS if (HERE / file).read_text().count(old) != 1]:
+    return f"the place of these planted faults is gone: {gone}"
+  few, bad = asyncio.Semaphore(5), 0
+
+  async def one(case, name, plant=None):
+    nonlocal bad
+    async with few:
+      began, why = time.monotonic(), await played(case, name, plant)
+    good = bool(why) == bool(plant)
+    bad += not good
+    label = f"planted in {plant[0]}: {plant[2].strip()[:60] or 'nothing'!r}" if plant else "holds" if good else why
+    print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
+
+  await asyncio.gather(*[one(known[name], name) for name in names or known])
+  await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
+  if not bad:
+    shutil.rmtree(BASE)
+  return f"{bad} faults, see {BASE}" if bad else 0
+
+
+if __name__ == "__main__":
+  if not os.path.exists(FURB):
+    sys.exit(f"{FURB} is not built")
+  BASE.mkdir(parents=True)
+  if "page" in sys.argv:
+    sys.exit(asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else BASE / "pictures"))))
+  sys.exit(asyncio.run(main(sys.argv[1:])))

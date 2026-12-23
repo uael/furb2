@@ -1,0 +1,575 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>furb</title>
+<link rel="icon" href="data:,">
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1b1a18, #eeebe5); --dim: light-dark(#6b665e, #a09a90);
+    --page: light-dark(#f7f5f1, #161513); --card: light-dark(#fff, #211f1c); --live: light-dark(#b3401f, #f08a62);
+    --bad: light-dark(#a3182b, #ff8b98); }
+  * { box-sizing: border-box; }
+  body { margin: 0; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--page);
+    color: var(--ink); font: 17px/1.45 system-ui, sans-serif; }
+  header { padding: calc(env(safe-area-inset-top) + 16px) 20px 12px; }
+  #state { font-size: 22px; font-weight: 600; }
+  #state.works::before { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin: 0 0.4em 0.08em 0; border-radius: 50%; background: var(--live); }
+  @media (prefers-reduced-motion: no-preference) { #state.works::before { animation: works 0.7s ease-in-out infinite alternate; } }
+  @keyframes works { to { opacity: 0.2; } }
+  #life { color: var(--dim); font-size: 15px; overflow-wrap: anywhere; }
+  #feed { overflow-y: auto; padding: 4px 20px 16px; display: flex; flex-direction: column; gap: 14px; }
+  #feed p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+  #feed small { display: block; color: var(--dim); font-size: 13px; }
+  .furb { background: var(--card); padding: 10px 14px; border-radius: 10px; max-height: 40dvh; overflow-y: auto; }
+  .error { color: var(--bad); }
+  footer { display: flex; gap: 12px; padding: 12px 20px calc(env(safe-area-inset-bottom) + 16px); }
+  button { flex: 1; min-height: 56px; border: 0; border-radius: 14px; font: inherit; font-weight: 600;
+    background: var(--card); color: var(--ink); }
+  button.main { background: var(--live); color: var(--page); }
+  button:focus-visible, select:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .waits { opacity: 0.75; font-style: italic; }
+  label { display: block; margin-top: 8px; color: var(--dim); font-size: 15px; }
+  select { min-height: 44px; padding: 0 12px; border: 0; border-radius: 10px; font: inherit; font-size: 17px; background: var(--card); color: var(--ink); }
+  meter { width: 100%; height: 8px; margin-top: 8px; }
+</style>
+<header>
+  <div id="state" role="status">Not connected</div>
+  <div id="life">Tap Start, then talk.</div>
+  <label>Voice <select id="voice">{{voices}}</select></label>
+  <meter id="level" max="0.3" aria-label="Microphone level" hidden></meter>
+</header>
+<main id="feed"></main>
+<footer>
+  <button id="update" hidden>Update</button>
+  <button id="mute" hidden>Mute</button>
+  <button id="main" class="main">Start</button>
+</footer>
+<script>
+const $ = id => document.getElementById(id);
+const VERSION = "{{version}}", HEARS = 16000, FRAME = 1600;
+// The kinds of a message, as voice.py names them. BEHIND is a sound after which more waits here to be sent.
+const SOUND = 0, EVENT = 1, BEHIND = 2;
+
+// 4 bits a sample (IMA ADPCM), as sound.py writes and reads it.
+const STEPS = [7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 19, 21, 23, 25, 28, 31, 34, 37, 41, 45, 50, 55, 60, 66, 73, 80, 88, 97, 107,
+  118, 130, 143, 157, 173, 190, 209, 230, 253, 279, 307, 337, 371, 408, 449, 494, 544, 598, 658, 724, 796, 876, 963, 1060, 1166,
+  1282, 1411, 1552, 1707, 1878, 2066, 2272, 2499, 2749, 3024, 3327, 3660, 4026, 4428, 4871, 5358, 5894, 6484, 7132, 7845, 8630,
+  9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767];
+const MOVES = [-1, -1, -1, -1, 2, 4, 6, 8];
+const shift = (guess, move) => Math.max(-32768, Math.min(32767, guess + move));
+const next = (index, code) => Math.max(0, Math.min(88, index + MOVES[code & 7]));
+let packing = 0;
+
+function pack(pcm) {
+  const out = new Uint8Array(4 + pcm.length / 2);
+  let guess = pcm[0], index = packing;
+  new DataView(out.buffer).setInt16(0, guess, true);
+  out[2] = index;
+  for (let i = 0; i < pcm.length; i++) {
+    const step = STEPS[index];
+    let gap = pcm[i] - guess, code = 0, move = step >> 3;
+    if (gap < 0) { code = 8; gap = -gap; }
+    if (gap >= step) { code |= 4; gap -= step; move += step; }
+    if (gap >= step >> 1) { code |= 2; gap -= step >> 1; move += step >> 1; }
+    if (gap >= step >> 2) { code |= 1; move += step >> 2; }
+    guess = shift(guess, code & 8 ? -move : move);
+    index = next(index, code);
+    out[4 + (i >> 1)] |= i & 1 ? code << 4 : code;
+  }
+  packing = index;
+  return out;
+}
+
+function unpack(packet) {
+  const out = new Float32Array((packet.length - 4) * 2);
+  let guess = new DataView(packet.buffer, packet.byteOffset).getInt16(0, true), index = packet[2];
+  for (let i = 0; i < out.length; i++) {
+    const code = i & 1 ? packet[4 + (i >> 1)] >> 4 : packet[4 + (i >> 1)] & 15, step = STEPS[index];
+    const move = (step >> 3) + (code & 4 ? step : 0) + (code & 2 ? step >> 1 : 0) + (code & 1 ? step >> 2 : 0);
+    guess = shift(guess, code & 8 ? -move : move);
+    index = next(index, code);
+    out[i] = guess / 32768;
+  }
+  return out;
+}
+
+// The microphone runs at the rate of the phone. Each sample sent is the mean of those that it stands for.
+const MIC = URL.createObjectURL(new Blob([`
+  registerProcessor("mic", class extends AudioWorkletProcessor {
+    sum = 0; count = 0; phase = 0; out = new Int16Array(${FRAME}); at = 0; peak = 0;
+    process([[input]]) {
+      for (const sample of input ?? []) {
+        this.sum += sample; this.count++; this.phase += ${HEARS} / sampleRate;
+        if (this.phase < 1) continue;
+        this.phase -= 1;
+        const mean = Math.max(-1, Math.min(1, this.sum / this.count));
+        this.sum = this.count = 0;
+        this.peak = Math.max(this.peak, Math.abs(mean));
+        this.out[this.at++] = mean * 32767;
+        if (this.at < this.out.length) continue;
+        this.port.postMessage({ pcm: this.out.slice(), peak: this.peak });
+        this.at = this.peak = 0;
+      }
+      return true;
+    }
+  });`], { type: "text/javascript" }));
+
+navigator.serviceWorker?.register("/worker.js").catch(() => {});
+let call = null;
+
+// What the page shows follows from what is true now.
+function paint() {
+  const now = call, kept = Math.round(line.queue.filter(one => one.kind !== EVENT).length * FRAME / HEARS);
+  $("state").textContent = !now ? (line.queue.length ? "Sending what you said" : "Not connected")
+    : !now.ready ? "Asking for the microphone"
+    : now.paused ? "Paused"
+    : now.sources.size && !now.hearing ? "Speaking"
+    : now.muted ? "Muted"
+    : !line.on ? (line.lost ? "No connection" : "Connecting")
+    : now.hearing && !now.thinking ? "Hearing you"
+    : now.stuck ? "furb gives no sign. It tries again"
+    : now.thinking ? "Heard you"
+    : now.asked ? (line.waits ? "Heard you. It waits for furb" : "Heard you. furb is working") : "Listening";
+  $("state").classList.toggle("works", Boolean(now && !now.paused && !now.stuck && line.on && (now.thinking || now.asked || line.works)));
+  $("main").textContent = !now ? "Start" : now.paused ? "Go on" : "Stop";
+  $("mute").textContent = now?.muted ? "Unmute" : "Mute";
+  $("mute").hidden = $("level").hidden = !now?.ready || Boolean(now.paused);
+  const wait = kept > 1 ? ` ${kept} s wait on this phone.` : "";
+  $("life").textContent = now?.paused ? now.paused
+    : now?.stuck && line.on ? "What you say is kept."
+    : now && line.on ? line.life + (kept > 3 ? `. Sending what you said:${wait}` : "")
+    : now && line.lost ? `Keep talking. I record it, and send it when the connection is back.${wait}`
+    : line.queue.length ? `It goes to furb as soon as there is a connection.${wait}` : line.life;
+}
+setInterval(paint, 500);
+
+function add(kind, label, text) {
+  const line = document.createElement("p");
+  line.className = kind;
+  if (label) line.append(Object.assign(document.createElement("small"), { textContent: label }));
+  line.append(text);
+  $("feed").append(line);
+  line.scrollIntoView({ block: "end" });
+  return line;
+}
+
+// What goes to the server stands in this queue, and on the disk of the phone, until the server says that it has it.
+const line = { queue: [], socket: null, on: false, lost: false, wait: 500, epoch: "", got: 0, life: "Tap Start, then talk." };
+const page = crypto.randomUUID();
+const client = localStorage.client ??= page.slice(0, 8);
+
+const disk = new Promise((done, fail) => {
+  const open = indexedDB.open("voice", 1);
+  open.onupgradeneeded = () => open.result.createObjectStore("line");
+  open.onsuccess = () => done(open.result);
+  open.onerror = () => fail(open.error);
+});
+
+async function stored(name, mode, run) {
+  const store = (await disk).transaction(name, mode).objectStore(name);
+  const asked = run(store);
+  return new Promise((done, fail) => {
+    store.transaction.oncomplete = () => done(asked?.result);
+    store.transaction.onabort = () => fail(store.transaction.error);
+  });
+}
+
+function put(kind, bytes) {
+  const number = Number(localStorage.last ?? 0) + 1;
+  localStorage.last = number;
+  line.queue.push({ number, kind, bytes });
+  send();
+}
+const tell = event => put(EVENT, new TextEncoder().encode(JSON.stringify(event)));
+
+// With a connection most of the queue leaves within a second, so only what stays longer costs a write.
+let gone = [];
+async function keep() {
+  const fresh = line.queue.filter(one => !one.kept), done = gone;
+  if (!fresh.length && !done.length) return;
+  gone = [];
+  fresh.forEach(one => { one.kept = true; });
+  await stored("line", "readwrite", store => {
+    fresh.forEach(({ number, kind, bytes }) => store.put({ kind, bytes }, number));
+    done.forEach(number => store.delete(number));
+  });
+}
+setInterval(keep, 1000);
+addEventListener("pagehide", keep);
+
+function has(number) {
+  while (line.queue.length && line.queue[0].number <= number) {
+    const one = line.queue.shift();
+    if (one.kept) gone.push(one.number);
+  }
+  if (line.queue.length) return;
+  if (line.said > 0.5) add("", "", `Sent the ${Math.round(line.said)} s that you said with no connection.`);
+  line.said = 0;
+  if (!call) hang();
+}
+
+function send() {
+  if (!line.on) return;
+  const fresh = line.queue.filter(one => !one.sent);
+  fresh.forEach((one, at) => {
+    const message = new Uint8Array(5 + one.bytes.length), kind = one.kind === SOUND && at < fresh.length - 1 ? BEHIND : one.kind;
+    new DataView(message.buffer).setUint32(0, one.number, true);
+    message[4] = kind;
+    message.set(one.bytes, 5);
+    line.socket.send(message);
+    one.sent = true;
+  });
+}
+
+// The line stands while he talks, and with no call as long as something waits to be sent.
+function dial() {
+  clearTimeout(line.timer);
+  if (line.socket || !(call?.ready || line.queue.length)) return;
+  const words = new URLSearchParams({ client, page, voice: $("voice").value, ...(call && { call: 1, epoch: line.epoch, got: line.got }) });
+  const socket = line.socket = new WebSocket(`${location.protocol === "https:" ? "wss" : "ws"}://${location.host}/live?${words}`);
+  line.call = call;
+  line.seen = Date.now();
+  socket.binaryType = "arraybuffer";
+  socket.onmessage = ({ data }) => {
+    if (line.socket !== socket) return;
+    line.seen = Date.now();
+    typeof data === "string" ? control(JSON.parse(data)) : arrives(data);
+    paint();
+  };
+  socket.onclose = ({ code }) => {
+    if (line.socket !== socket) return;
+    code === 4000 && call ? stop("The call goes on in another window.") : drop();
+  };
+}
+
+function hang() {
+  const socket = line.socket;
+  line.socket = null;
+  line.on = false;
+  line.queue.forEach(one => { one.sent = false; });
+  socket?.close();
+}
+
+function drop() {
+  hang();
+  line.lost = true;
+  line.since ??= Date.now();
+  line.timer = setTimeout(dial, line.wait);
+  line.wait = Math.min(line.wait * 1.5, 5000);
+  paint();
+}
+
+setInterval(() => {
+  if (line.socket && Date.now() - line.seen > (line.on ? 10000 : 8000)) drop();
+  // He may not look at the phone, so he hears that the connection is gone, and that it is back.
+  if (call?.ready && line.since && !line.told && Date.now() - line.since > 4000 && call.hang <= 0) {
+    line.told = true;
+    // The server cannot say now that he stopped, and the microphone just showed it.
+    call.hearing = false;
+    flow(call);
+    say(call, "lost");
+  }
+  if (call) slept(call);
+}, 1000);
+addEventListener("online", () => { line.wait = 500; dial(); });
+
+// What stands only now has no number.
+function control(event) {
+  if (event.ack) return has(event.ack);
+  if (event.is_ === "beat") return line.socket.send(JSON.stringify({ ack: line.got }));
+  if (event.is_ === "life") {
+    line.life = (event.down ? `furb is away: ${event.down}` : event.works ? event.why || "furb is working" : "furb is ready")
+      + (event.waits ? `. Messages that wait for it: ${event.waits}` : "");
+    const owes = event.owes && !event.down;
+    // A message can end with no word to him, and then nothing is on its way, though other work can go on.
+    if (call && line.owes && !owes) call.asked = false;
+    line.owes = owes;
+    line.works = event.works && !event.down;
+    line.waits = event.waits;
+    return;
+  }
+  if (event.is_ === "works") return call && soft(call, event.owes);
+  if (event.is_ === "stuck") { if (call) { call.stuck = true; say(call, "stuck"); } return; }
+  if (event.is_ !== "ready") return;
+  learn();
+  $("update").hidden = event.version === VERSION;
+  if (event.epoch !== line.epoch) { line.epoch = event.epoch; line.got = 0; }
+  localStorage.last = Math.max(Number(localStorage.last ?? 0), event.got);
+  line.on = true;
+  line.lost = false;
+  line.since = null;
+  line.wait = 500;
+  if (line.told) { line.told = false; if (call) say(call, "back"); }
+  line.life = "Connected";
+  has(event.got);
+  if (line.on) send();
+}
+
+function arrives(data) {
+  const number = new DataView(data).getUint32(0, true), bytes = new Uint8Array(data, 5);
+  if (number <= line.got) return;
+  line.got = number;
+  line.socket.send(JSON.stringify({ ack: number }));
+  if (!call) return;
+  new Uint8Array(data)[4] === SOUND ? play(call, unpack(bytes)) : hear(call, JSON.parse(new TextDecoder().decode(bytes)));
+}
+
+async function start() {
+  const now = call = { sources: new Set(), until: 0, items: [], before: [], hang: 0 };
+  paint();
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
+    now.audio = new AudioContext();
+    // The voice has a context of its own, so a pause of it leaves the microphone on.
+    now.out = new AudioContext();
+    now.out.resume().catch(() => {});
+    const resumed = now.audio.resume();
+    resumed.catch(() => {});
+    await listen(now);
+    await resumed;
+  } catch (no) {
+    return stop(no.name === "NotAllowedError"
+      ? "The microphone is refused. Allow it for this page in the settings of the browser, then tap Start."
+      : `The microphone does not start: ${no.message}`);
+  }
+  if (call !== now) return release(now);
+  now.audio.onstatechange = () => now.audio.state !== "running" && pause(now);
+  now.out.onstatechange = () => call === now && (now.out.state === "running") === waits(now) && flow(now);
+  awake(now);
+  now.ready = true;
+  now.seen = Date.now();
+  hang();
+  dial();
+  paint();
+}
+
+async function listen(now) {
+  now.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
+  if (!now.node) {
+    await now.audio.audioWorklet.addModule(MIC);
+    now.node = new AudioWorkletNode(now.audio, "mic", { numberOfOutputs: 0 });
+    now.node.port.onmessage = ({ data }) => call === now && heard(now, data);
+  }
+  now.audio.createMediaStreamSource(now.mic).connect(now.node);
+  const [track] = now.mic.getAudioTracks();
+  track.onmute = track.onended = () => pause(now);
+}
+
+// A phone call or another app takes the sound. The phone gives it back by itself, and names neither who took it nor why, so
+// a page that went on would hear what he says after a call, or in one that he took elsewhere. Only his tap opens it again.
+function pause(now) {
+  if (call !== now || !now.ready || now.paused) return;
+  now.paused = "A phone call or another app took the sound. I hear nothing until you tap Go on.";
+  rest(now);
+  now.before = [];
+  now.mic.getTracks().forEach(track => track.stop());
+  flow(now);
+  now.lock?.release();
+  paint();
+}
+
+// A page that the phone puts to sleep gets no event, only a gap in the sound.
+function slept(now) {
+  if (Date.now() - now.seen > 3000) pause(now);
+}
+
+async function goOn(now) {
+  if (now.opens) return;
+  now.opens = true;
+  try {
+    const resumed = now.audio.resume();
+    resumed.catch(() => {});
+    await listen(now);
+    await Promise.race([resumed, new Promise(done => setTimeout(done, 3000))]);
+    if (now.audio.state !== "running" || now.mic.getAudioTracks()[0].muted) throw new Error("the sound is taken");
+    if (call !== now) return now.mic.getTracks().forEach(track => track.stop());
+    now.paused = now.muted = false;
+    now.seen = Date.now();
+    awake(now);
+    flow(now);
+  } catch (no) {
+    now.mic.getTracks().forEach(track => track.stop());
+    now.paused = "The phone does not give the microphone back yet. End the call, then tap Go on.";
+  } finally {
+    now.opens = false;
+    paint();
+  }
+}
+
+// The voice waits while he speaks, and while the page is paused, and goes on from there.
+const waits = now => Boolean(now.hearing || now.paused);
+function flow(now) {
+  still(now);
+  (waits(now) ? now.out.suspend() : now.out.resume()).catch(() => {});
+}
+
+function awake(now) {
+  navigator.wakeLock?.request("screen").then(lock => { now.lock = lock; if (call !== now) lock.release(); }, () => {});
+}
+
+// The phone takes the lock of the screen from a page that it hides.
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) return keep();
+  dial();
+  if (call?.ready && !call.paused) awake(call);
+});
+
+// Only speech is kept, with a little of what stood before it, and enough quiet after it for the server to hear its end.
+function heard(now, { pcm, peak }) {
+  $("level").value = now.muted ? 0 : peak;
+  slept(now);
+  now.seen = Date.now();
+  if (now.muted || now.paused || !now.ready) return;
+  now.hang = peak > 0.02 ? 12 : now.hang - 1;
+  if (now.hang > 0) {
+    const fresh = [...now.before.splice(0), pcm];
+    fresh.forEach(one => put(SOUND, pack(one)));
+    if (!line.on) line.said = (line.said ?? 0) + (line.lost ? fresh.length * FRAME / HEARS : 0);
+  } else if (now.before.push(pcm) > 4) now.before.shift();
+}
+
+function release(old) {
+  old.mic?.getTracks().forEach(track => track.stop());
+  old.audio?.close();
+  old.out?.close();
+  old.lock?.release();
+}
+
+// The model ends a turn only after some quiet, which a closed microphone does not send.
+function rest(now) {
+  if (now.hang > 0) for (let i = 0; i < 10; i++) put(SOUND, pack(new Int16Array(FRAME)));
+  now.hang = 0;
+}
+
+function stop(why) {
+  const old = call;
+  rest(old);
+  call = null;
+  release(old);
+  hang();
+  keep();
+  if (why) add("error", "", why);
+  // What still waits is sent with no call. Another window that took the call has the line.
+  else dial();
+  paint();
+}
+
+// The soft sound of work, each few seconds. It comes only when the server just heard from furb that it works for him, so a
+// quiet page means that something stopped. SOFT is its level, where the voice goes to about 0.5.
+const SOFT = 0.03;
+function soft(now, owes) {
+  now.asked ||= owes;
+  now.stuck = false;
+  paint();
+  if (now.paused || now.muted || now.hearing || now.thinking || now.sources.size) return;
+  const wave = now.soft = now.out.createOscillator(), loud = now.out.createGain(), from = now.out.currentTime + 0.02;
+  wave.frequency.value = 330;
+  loud.gain.setValueAtTime(0, from);
+  loud.gain.linearRampToValueAtTime(SOFT, from + 0.08);
+  loud.gain.exponentialRampToValueAtTime(SOFT / 100, from + 0.7);
+  wave.connect(loud).connect(now.out.destination);
+  wave.start(from);
+  wave.stop(from + 0.7);
+}
+
+function still(now) {
+  now.soft?.stop();
+  now.soft = null;
+}
+
+// The sentences that the page says when the voice of furb cannot. The phone keeps them, so they sound with no network too.
+let phrases = {};
+async function learn() {
+  const name = $("voice").value;
+  if (phrases.name === name) return;
+  try {
+    const cache = await caches.open("app"), got = await fetch(`/phrases/${encodeURIComponent(name)}`).catch(() => null);
+    if (got?.ok) await cache.put("/phrases", got);
+    const kept = await cache.match("/phrases");
+    if (kept) phrases = { ...await kept.json(), name: got?.ok && name };
+  } catch (no) { console.warn("no sentences:", no); }
+}
+learn();
+
+function say(now, name) {
+  if (now.paused) return;
+  for (const packet of phrases[name]?.packets ?? []) sounds(now, unpack(Uint8Array.from(atob(packet), one => one.charCodeAt(0))), phrases[name].rate);
+}
+
+function play(now, pcm) {
+  const item = now.items.at(-1);
+  if (!item) return;
+  now.thinking = false;
+  sounds(now, pcm, item.rate);
+}
+
+function sounds(now, pcm, rate) {
+  still(now);
+  const buffer = now.out.createBuffer(1, pcm.length, rate);
+  buffer.copyToChannel(pcm, 0);
+  const source = now.out.createBufferSource();
+  source.buffer = buffer;
+  source.connect(now.out.destination);
+  const at = Math.max(now.until, now.out.currentTime + 0.15);
+  now.until = at + buffer.duration;
+  now.sources.add(source);
+  source.onended = () => {
+    now.sources.delete(source);
+    paint();
+  };
+  source.start(at);
+}
+
+// He spoke over the answer, so the rest of it is dropped.
+function cut(now) {
+  for (const source of now.sources) { source.onended = null; source.stop(); }
+  now.sources.clear();
+  now.items = [];
+  now.until = 0;
+}
+
+function hear(now, event) {
+  const text = event.text;
+  switch (event.is_) {
+    case "item": now.items = [{ rate: event.rate }]; break;
+    // The voice pauses while he speaks. A noise lets it go on, and words end what it said.
+    case "hears": now.hearing = true; now.thinking = false; flow(now); break;
+    // He stopped. The voice still waits, until his words are written down.
+    case "writes": now.thinking = true; break;
+    case "goes": now.hearing = now.thinking = false; flow(now); break;
+    case "cut": cut(now); now.hearing = false; now.thinking = true; flow(now); break;
+    case "sent": now.asked = true; now.stuck = false; now.thinking = false; add("", "You", text); break;
+    case "waits": now.asked = true; now.thinking = false; line.waits ||= 1; add("waits", "Waits for furb", text); break;
+    case "furb": now.asked = now.stuck = false; add("furb", "furb", text); break;
+    // His words can still wait to be written down.
+    case "error": now.thinking = Boolean(now.hearing); add("error", "", text); break;
+  }
+}
+
+$("main").onclick = () => !call ? start() : call.paused ? goOn(call) : stop();
+$("update").onclick = () => location.reload();
+$("mute").onclick = () => {
+  call.muted = !call.muted;
+  if (call.muted) { rest(call); still(call); }
+  paint();
+};
+if ([...$("voice").options].some(one => one.value === localStorage.voice)) $("voice").value = localStorage.voice;
+$("voice").onchange = () => {
+  localStorage.voice = $("voice").value;
+  // With no call the next one takes it from the address.
+  if (call) tell({ voice: $("voice").value });
+  learn();
+};
+
+// What an earlier page left goes first.
+async function resume() {
+  const numbers = await stored("line", "readonly", store => store.getAllKeys());
+  const parts = await stored("line", "readonly", store => store.getAll());
+  line.queue.unshift(...parts.map((part, at) => ({ ...part, number: numbers[at], kept: true })));
+  if (line.queue.length) dial();
+  paint();
+}
+resume();
+</script>
+</html>
