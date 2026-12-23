@@ -9,7 +9,8 @@ PLANTS = [
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
-  ("an agent stays when who asked it was stopped before its creation", "await asyncio.shield(created)", "await created"),
+  ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
+  ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
   ("an ask that is handed on is answered by nobody", "    if p.id in asks: answer(got, p.id)\n", "    pass\n"),
   ("a copy that fails leaves its ask in silence", "    if p.id in asks: to_inbox(p.id, f\"{name} gave", "    if p.id in asks: str(f\"{name} gave"),
 ]
@@ -58,6 +59,9 @@ def once(texts, Walk):
   if not waiting(w, "agent"): return "a stop before the creation leaves nobody who ends the agent"
   [(name, _)] = waiting(w, "agent"); w.give(name, "consult3")
   if waiting(w, "ask") or [words for _, words in waiting(w, "retire")] != [["consult3"]]: return f"after a stop before the creation these end: {waiting(w, 'retire')}"
+  w, give = begun(texts, Walk); give("await consult(int, 'how many')"); w.step("stop", next(iter(w.furb.running)))
+  [(name, _)] = waiting(w, "agent"); w.give(name, None, "there is none")
+  if (told := [t[1] for t in w.furb.history + w.furb.inbox if "there is none" in t[1]]): return f"of an agent that is not created after a stop it reads {told}"
 
 def hands(texts, Walk):
   """What the copy answers is the answer of its source. When the copy gives none, the source is asked again and reads why."""
