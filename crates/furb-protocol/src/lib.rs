@@ -47,9 +47,13 @@
 //! # Agents
 //!
 //! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is
-//! taken gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r.
+//! taken gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in the
+//! place of `row` it is what that one was before the step of r.
 //! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. An agent speaks to another one by these same lines.
 //! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
+//!
+//! The event `["back", row, model, [names], given]` in an agent says that it is again what it was before that row, and that of its calls only those
+//! names still stand. The entries from that row up to this event are no part of its past any more, and stay in the log.
 //!
 //! # Commands
 //!
@@ -73,7 +77,9 @@
 //! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
-//! it back. Its answer names the file, the line, the old value and the new one.
+//! it back. Its answer names the file, the line, the old value and the new one. `place=session` sets it for this session alone, `place=project` in
+//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
+//! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
 use compio::net::UnixStream;
 use serde::Deserialize;
@@ -218,6 +224,9 @@ pub struct Begin {
   /// The event of the source with whose step the copy ends, or 0 for the last one.
   #[serde(default)]
   pub row: i64,
+  /// The event of the source before which the copy ends, or a call of its step, or 0 for none.
+  #[serde(default)]
+  pub before: i64,
 }
 
 /// A line that cannot be, or that asks for nothing.
@@ -314,9 +323,10 @@ pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
 
 /// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
 /// and the rest of what the provider says of them. That is `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
-/// the model, and for how many seconds the cache `keeps` it.
+/// the model, for how many seconds the cache `keeps` it, what it costs at list price in `usd`, and whether a subscription covers it, as `plan`.
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
+/// A line with `again` takes back the text before it: the reply broke off, and the provider asks once more.
 pub fn replied(out: &str) -> result::Result<Value, String> {
   socket::replied(out)
 }

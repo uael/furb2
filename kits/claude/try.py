@@ -8,13 +8,13 @@ Each case has the lines that must come out, and a fault that is planted in a cop
 # when = "after"
 # reads = []
 # ///
-import base64, glob, hashlib, json, os, re, signal, subprocess, sys, tempfile, threading, time
+import base64, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60}
 USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
-DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300}}
+DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300, 'usd': 0.25, 'plan': True}}
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
   'too long': ('Prompt is too long', None),
@@ -23,6 +23,9 @@ WORDS = {
   'busy': ('API Error: 529', 529),
 }
 THOUGHT = {'type': 'thinking', 'thinking': '', 'signature': 'c2lnbmVk'}
+LOGIN = {'loggedIn': True, 'email': 'ada@x.org', 'orgName': 'Acme', 'orgId': 'n1'}
+NUMBERS = {'secret-a': 'n1', 'secret-b': 'n2345678-9'}  # the organization of each token, as the API gives it
+PAYERS = 'login (ada@x.org, Acme)', 'a (Acme)', 'b (organization n2345678)'
 A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
 
 
@@ -30,6 +33,8 @@ def play(case):
   """What the stand-in writes. It counts its starts in a file of the job, so a second try can go another way."""
   with open('starts', 'a') as file:
     file.write(os.environ.get('CLAUDE_CODE_OAUTH_TOKEN', '-')[-1] + '%d\n' % os.getpid())
+  with open('models', 'a') as file:
+    file.write(sys.argv[sys.argv.index('--model') + 1] + '\n')
   with open('starts') as file:
     starts = file.read().split()
   first, account = len(starts) == 1, starts[-1][0]
@@ -41,15 +46,26 @@ def play(case):
     tell(type='rate_limit_event', rate_limit_info=dict(window, unifiedWindows={'five_hour': window}, **more))
 
   def begin(*pieces):
-    stream(type='message_start', message={'usage': USED})
+    stream(type='message_start', message={'usage': USED, 'model': 'claude-x-1'})
     for piece in pieces:
       stream(type='content_block_delta', delta={'type': 'text_delta', 'text': piece})
 
   def end(why='end_turn'):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
-    tell(type='result', is_error=False, modelUsage={'m': {'contextWindow': 200000}})
+    tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
-  if case == 'lifted' and first or case == 'another model':
+  if case == 'the same start':
+    with open('times', 'a') as file:
+      file.write('%f\n' % time.time())
+    time.sleep(1)
+  if case == 'lines that are none':
+    tell(note='of a kind that nobody knows')
+    print('{"type": "stream_ev', flush=True)
+  if case == 'a torn text' and first:
+    begin('x = 1\n')
+    print('{"type": "stream_event", "event": {"type": "content_block_delta", "delta": {"type": "text_delta", "te', flush=True)
+    return end()
+  if case == 'lifted' and first or case == 'another model' or case == 'one signed out' and account == 'b':
     limits('rejected', int(time.time()) + 90000)
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'no secret') and account == 'a':
@@ -58,7 +74,7 @@ def play(case):
   if case == 'credits' and account == 'a':
     limits('allowed', int(time.time()) + 60, isUsingOverage=True)
     return time.sleep(60)
-  if case in ('signed out', 'nobody signed in') and account == 'a':
+  if case in ('signed out', 'nobody signed in', 'one signed out') and account == 'a':
     return tell(type='result', is_error=True, result='Please run /login')
   if case in ('signed in since', 'signed out elsewhere') and first:
     return tell(type='result', is_error=True, result='Failed to authenticate. API Error: 401 OAuth access token is invalid.', api_error_status=401)
@@ -72,14 +88,14 @@ def play(case):
     return time.sleep(60)
   if case == 'error':
     return print('error: unknown option', file=sys.stderr) or sys.exit(1)
-  if case == 'cut':
+  if case == 'cut' and first:
     return begin('x = 1\n', 'y =')
-  if case == 'login':
+  if case in ('login', 'a torn file'):
     folder = os.path.join(os.environ['CLAUDE_CONFIG_DIR'], 'projects', 'x')
     os.makedirs(folder, exist_ok=True)
     session = sys.argv[sys.argv.index('--session-id') + 1] if first else 'none'
     with open(os.path.join(folder, session + '.jsonl'), 'w') as file:
-      file.write(json.dumps({'type': 'attachment', 'attachment': {'type': 'session_context', 'context': {'userEmail': 'x'}}}) + '\n')
+      file.write(json.dumps({'type': 'attachment', 'attachment': {'type': 'session_context', 'context': {'userEmail': 'x'}}})[:70 if case == 'a torn file' else None] + '\n')
   if case == 'thought':
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [THOUGHT]})
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [{'type': 'text', 'text': 'x = 1'}]})
@@ -90,6 +106,8 @@ def play(case):
     return time.sleep(3)  # it would write on
   else:
     begin('x = 1\n', 'y = 2')
+  if case == 'a closed folder':
+    os.chmod(os.path.normpath(os.path.join(os.environ['CLAUDE_CONFIG_DIR'], '../../../held')), 0o500)
   end('refusal' if case == 'refusal' else 'end_turn')
 
 
@@ -100,7 +118,7 @@ MADE_UP = {
   'a result alone': ('#turn\nask1 is', ' yours'),
   'a tool': ('I look.\n<invoke name="Ba', 'sh">\nls\n'),
 }
-ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None)}
+ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None, usd=None)}
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
@@ -124,7 +142,7 @@ CASES = {
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
   'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] * 3, 'needs a person: .*a is signed out.*/login', ("(0,))[0] > 3", "(0,))[0] > 2")),
   'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
-  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("accounts.signed_out(name, why)", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why)")),
+  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
@@ -132,8 +150,8 @@ CASES = {
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
-  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], r'\Acut: ', ("    if reply.sent:\n      sys", "    if False:\n      sys")),
-  'refusal': ({}, REPLY[:2], r'\Acut: .*safety check', ("if why not in (", "if why in ('x', ")),
+  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
+  'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check', ("if why not in (", "if why in ('x', ")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
@@ -144,10 +162,111 @@ CASES = {
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
+  'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
+  'lines that are none': ({}, REPLY, None, ("except (ValueError, KeyError, TypeError, AttributeError):", "except ZeroDivisionError:")),
+  'a torn text': ({}, [{'text': 'x = 1\n'}, {'again': True}, 'cut: '] + REPLY, None, ("if b'text_delta' in line:", "if False:")),
+  'a torn file': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
+  'a closed folder': ({}, REPLY, None, ("    except Exception as no:", "    except ZeroDivisionError as no:")),
+  'limits of another build': ({'accounts': [A]}, REPLY, None, ("return known if fits else", "return known if known else")),
+  'no program': ({'command': ['/nowhere/claude']}, ['odd: .*No such file'] * 2, 'needs a person: .*Install Claude Code', ("(2 if 'No such", "(1 if 'No such")),
+  'a keychain that asks': ({'accounts': [dict(A, token={'keychain': 'x'})]}, ['keychain of this machine asks'] + REPLY, None, ("(1, 60) if say", "(9, 60) if say")),
+  'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+\]', ("resets and min(resets) > time", "until > time")),
+  'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
+
+
+# Each fault that the providers before this one had, by its commit in furb-land or in pi-claude-session, with what shows that it is gone:
+# cases of this file, what wire.py looks at, or the reason why it has no place here.
+HISTORY = {
+  'Claude Code was away while it updated itself (14722a78d, 6c820d9f2)': ['updated'],
+  'the conversation that Claude Code keeps was lost, or cut at another place (f8c3bfe68, b202a69, 465b52d, b5b3142, bd93047)': ['same bytes', 'nothing is kept there: each ask brings the whole past'],
+  'a login ended, or one process alone could not read it (741bfb4f1)': ['signed out', 'nobody signed in', 'signed in since', 'signed out elsewhere'],
+  'the thoughts of the model were lost, or refused under another name of it (ef39f3781, 2a78dd58d, 648a9d9e3, 1c7248246)': ['thought', 'wire: thought'],
+  'a request had more marks for the cache than Claude takes (e2ded4f32)': ['wire: cache'],
+  'what stood before the newest message changed, so nothing came from the cache (db6bb9682, 0ed49a8d9, 3df4e60cc, 440cc2bee)': ['same bytes', 'wire: past'],
+  'the email of the login moved with the newest message (f9981698d)': ['login'],
+  'Claude Code answered for the model where a reply was cut (a40c65a65)': ['wire: words'],
+  'a reply that was cut was not in the cost (7b452637b, 536a0959c, 16b4b3a76)': ['open: /cost counts whole replies alone'],
+  'the list of the models was old, or two processes wrote it (52042774b, 9a52bb9e1)': ['no list is kept: kit.toml holds patterns, and Claude refuses what it does not have'],
+  'the account with the later reset went first, or one with no cache (5886a1ecb, eee4a1f)': ['order'],
+  'a large result was cut (181feb4)': ['wire: words'],
+  'a tool ran that Claude had refused, or twice (5f8f08f)': ['wire: tools', 'Claude has no tool here'],
+  'a request that was tried again counted twice in the context (4c1ee9d)': ['network', 'busy'],
+  'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits'],
+  'a reply was charged to credits (eee4a1f)': ['credits'],
+  'the cache was asked for an hour, which costs more (4a27b23)': ['wire: cache'],
+  'a change of the system text joined two lines (2640cbf)': ['wire: system', 'it goes whole with each ask'],
+  'a new release changed the model of an open conversation and wrote its whole cache again': ['a new release'],
+  'the model was not known yet at the start (0d7c594)': ['kit.toml names it before any process runs'],
+}
+
+
+def order(source):
+  """What is wrong with the account that a conversation takes, or nothing."""
+  with tempfile.TemporaryDirectory() as folder:
+    space = {'__name__': 'accounts'}
+    exec(source, space)
+    space['STATE'] = folder
+    now, said = time.time(), [['user', 'one'], ['assistant', 'x'], ['user', 'two']]
+    pick = lambda how, said=said: space['Accounts']('m', {'order': how, 'accounts': [A, B]}, 's', said)
+    for name, resets in ('a', now + 9000), ('b', now + 60):
+      space['save'](pick('list').path(name, 'limits.json'), json.dumps({'resets': resets, 'until': {}, 'why': ''}))
+    if (pick('list').pick()['name'], pick('reset').pick()['name']) != ('a', 'b'):
+      return 'a new conversation takes another account than its setting says'
+    pick('list', said[:1]).held('b', None, 'm-1')
+    if [(one.pick() and one.asked) for one in (pick('list'), pick('list', [['user', 'new']]))] != ['m-1', 'm']:
+      return 'a conversation in the cache leaves its model, or a new one takes an old model'
+    pick('reset', [['user', 'other']]).held('a')
+    if pick('list').pick()['name'] != 'b' or pick('reset', [['user', 'other']]).pick()['name'] != 'a':
+      return 'a conversation leaves the account that has it in its cache'
+    for one in glob.glob(os.path.join(folder, 'held', '*')):
+      os.utime(one, (now - 301, now - 301))
+    if pick('list').pick()['name'] != 'a':
+      return 'a cache that has ended still holds the conversation'
+
+
+class Api(http.server.BaseHTTPRequestHandler):
+  """What the API says of a token: the number of its organization."""
+  def log_message(self, *_):
+    pass
+
+  def do_GET(self):
+    number = NUMBERS.get(self.headers['Authorization'].partition(' ')[2])
+    self.send_response(200 if number else 401)
+    self.send_header('anthropic-organization-id', number or '')
+    self.send_header('Content-Length', '0')
+    self.end_headers()
+
+
+def payers(folder, program):
+  """What is wrong with who is said to answer before anybody asks, or nothing."""
+  def told(accounts, **more):
+    env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'who'), TOKEN_A='secret-a', TOKEN_B='secret-b', **more)
+    said = json.dumps({'models': ['opus', 'haiku'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
+    got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)
+    return got['haiku'] == got['opus'] and got['opus']
+  for accounts, more, who, why in ([], {}, PAYERS[0], None), ([A, B], {}, '%s, then %s' % PAYERS[1:], None), ([A, B], {'TOKEN_A': ''}, PAYERS[2], None), ([A], {'TOKEN_A': 'old'}, None, 'refuses the token of a'), ([A], {'TOKEN_A': ''}, None, 'no token in env TOKEN_A'):
+    env = dict(more)
+    got = told(accounts, **env) if not env else told_with(told, accounts, env)
+    if not got or got['who'] != who or (why or '') not in (got['why'] or '') or bool(why) != bool(got['why']):
+      return '%s answer as %s' % ([one['name'] for one in accounts], got)
+
+
+def told_with(told, accounts, env):
+  """The same with another token in the environment."""
+  names, was = [dict(one, token={'env': 'OTHER_' + one['name']}) if 'TOKEN_' + one['name'].upper() in env else one for one in accounts], dict(os.environ)
+  os.environ['OTHER_a'] = env['TOKEN_A']
+  try:
+    got = told(names)
+  finally:
+    os.environ.clear()
+    os.environ.update(was)
+  if got and got['why']:
+    got['why'] = got['why'].replace('OTHER_a', 'TOKEN_A')
+  return got
 
 
 def ask(folder, program, case, history):
@@ -159,14 +278,23 @@ def ask(folder, program, case, history):
     link = os.path.join(folder, 'claude')
     settings['command'] = [link, os.path.abspath(__file__), 'play', case]
     threading.Timer(1, lambda: os.path.isdir(folder) and os.symlink(sys.executable, link)).start()
-  with open(os.path.join(folder, 'ask.json'), 'w') as file:
+  if case == 'a keychain that asks':
+    with open(os.open(os.path.join(folder, 'security'), os.O_WRONLY | os.O_CREAT, 0o700), 'w') as file:
+      file.write('#!/bin/sh\nsleep 2\necho secret-a\n')
+  if case == 'limits of another build':
+    os.makedirs(os.path.join(folder, 'state/furb/claude/accounts/a'))
+    with open(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), 'w') as file:
+      file.write('{"until": 7}')
+  part = os.path.join(folder, 'ask.json.new')  # another ask of the case can read it at this moment
+  with open(part, 'w') as file:
     json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
+  os.replace(part, os.path.join(folder, 'ask.json'))
   if 'image' in case:
     os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
     for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
       with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
         file.write(IMAGE * size)
-  env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
+  env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
   return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
@@ -189,7 +317,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -203,7 +331,9 @@ def wrong(folder, program, case):
   except subprocess.TimeoutExpired:
     os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
-  got = [json.loads(line) for line in out.splitlines()]
+  got, err = [json.loads(line) for line in out.splitlines()], re.sub(r'(?m)^note: .*\n', '', err)
+  if any(one['done'].pop('who', None) not in PAYERS for one in got if 'done' in one):
+    return 'nobody reads who paid for the reply'
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
@@ -235,6 +365,16 @@ def wrong(folder, program, case):
   if case == 'heads':
     text = json.loads(read(folder, 'last.jsonl'))['message']['content'][0]['text']
     return '\n #@ada\n# two' not in text and 'a line of a file reads as what a person says'
+  if case == 'the same start':  # two at once: the second begins once the first has its first words, and then nobody waits
+    shutil.rmtree(os.path.join(folder, 'state'))
+    os.remove(os.path.join(folder, 'times'))
+    for child in [ask(folder, program, case, GROWN[:1]) for _ in range(2)]:
+      child.communicate(timeout=12)
+    one, two = sorted(map(float, read(folder, 'times').split()))
+    return two - one < 0.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
+  if case == 'a new release':
+    ask(folder, program, case, GROWN).communicate(timeout=8)
+    return read(folder, 'models').split() != ['haiku', 'claude-x-1'] and 'the models that were asked are %s' % read(folder, 'models').split()
   if 'image' in case:
     content = json.loads(read(folder, 'last.jsonl'))['message']['content']
     shown = [hashlib.sha256(base64.b64decode(one['source']['data'])).hexdigest() + '.png' for one in content if one['type'] == 'image']
@@ -250,7 +390,35 @@ def wrong(folder, program, case):
     return (after[:len(before)] != before or len(after) != 4) and 'the past changed'
 
 
+FEET = [  # width, the share used of each window of a and of b, whether the week of b was reset since, and what stands at the right
+  (120, (0.12, 0.01), None, False, '  a 5h 12% week 1% '),
+  (90, (0.12, 0.01), None, False, ''),
+  (90, (0.12, 0.85), None, False, '  a 5h 12% week 85% '),
+  (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b 5h 20% week 99% until Tue 00:16 '),
+  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 0%  b 5h 20% week 0% '),
+]
+
+
+def foot(source):
+  """What is wrong with what the window shows of the limits, or nothing."""
+  for wide, a, b, reset, want in FEET:
+    now, ends = 1e6, [1015200 + 2160, 900000 if reset else 1036800 + 960]
+    kept = {'~/s/accounts/%s/limits.json' % name: json.dumps({'windows': dict(zip(('five_hour', 'seven_day'), zip(used, ends)))}) for name, used in (('a', a), ('b', b)) if used}
+    kept['~/s/accounts/c/limits.json'] = '{"windo'  # cut by `most`
+    clock = types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime)
+    pieces = lambda x: [[x, '']] if isinstance(x, str) else [list(one) for one in x]
+    space = {'wrap': lambda name: lambda part: part, 'look': lambda **what: list(kept.items()), 'pieces': pieces, 'json': json, 'time': clock,
+      'me': types.SimpleNamespace(now=now, width=wide, offset=0)}
+    exec(source, space)
+    got = ''.join(said for said, _ in space['limits'](['t', {}, []])[1].get('right', []))
+    if got != want:
+      return 'at %s columns the foot shows %r and not %r' % (wide, got, want)
+
+
 def main():
+  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  os.environ['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:%d' % server.server_port
   sources, failed = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, []
 
   def both(case):
@@ -267,9 +435,45 @@ def main():
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
-  print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  shown = read(HERE, 'window.py')
+  known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
+  failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
+  failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
+  bad = order(sources['accounts.py'])
+  bad and failed.append('order: ' + bad)
+  for old, new in ("if self.settings['order'] == 'reset':", 'if False:'), ('else len(names), default', 'else 0, default'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'):
+    old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
+  for old, new in ('', ''), ("login.get('orgId') == number and ", ''), ('one is not first)', 'one is first)'), ('if no.code == 401:', 'if False:'):
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new) if old else text)
+      try:
+        bad = payers(folder, os.path.join(folder, 'claude.py'))
+      except ValueError as no:
+        bad = str(no)
+    if bool(bad) != bool(old):
+      failed.append('who answers: %s' % (bad or 'the planted fault %r was not seen' % new))
+  bad = foot(shown)
+  bad and failed.append('foot: ' + bad)
+  for old, new in ('0 if resets < me.now else used', 'used'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('if used[kind] >= 0.95 else ""', 'if False else ""'):
+    try:
+      seen = old in shown and foot(shown.replace(old, new))
+    except ValueError:
+      seen = True
+    seen or failed.append('foot: the planted fault %r was not seen' % new)
+  here = shutil.which('claude')
+  if here:
+    sys.path.insert(0, HERE)
+    sys.dont_write_bytecode = True
+    import wire
+    failed += wire.check()
+  print('%d cases, the foot%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 
 if __name__ == '__main__':
-  play(sys.argv[2]) if sys.argv[1:2] == ['play'] else main()
+  if sys.argv[-1] == 'status':
+    print(json.dumps(LOGIN))
+  else:
+    play(sys.argv[2]) if sys.argv[1:2] == ['play'] else main()

@@ -31,8 +31,8 @@ impl<F: Future<Output = Came>> Room<F> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     fs::create_dir_all(folder.join("w")).unwrap();
     replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
-    let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone() };
-    let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), model: None };
+    let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone(), kept: folder.join("h") };
+    let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), own: folder.join("s/furb.toml"), model: None };
     let host = Host::new(folder.join("s"), places, shipped, interpreter).unwrap();
     let socket = folder.join("s/socket");
     drop(fs::remove_file(&socket));
@@ -125,11 +125,11 @@ fn an_open() {
       let before = count::now();
       let mut room = Room::open(&folder, Rc::clone(&interpreter), run).await;
       if let Some(main) = room.host.agents.get_mut(MAIN).filter(|main| main.born.is_some()) {
-        main.wake().unwrap();  // it opens at its first event otherwise
+        main.wake(None).unwrap();  // it opens at its first event otherwise
       }
       room.turn(|room| room.host.agents.values().all(|session| session.born.is_some() && session.rests())).await;
       let took = before.since();
-      let since = room.host.agents[MAIN].log.past(room.host.agents[MAIN].log.life().unwrap().saved).unwrap().len();
+      let since = room.host.agents[MAIN].log.past(room.host.agents[MAIN].log.life().unwrap().saved, None).unwrap().len();
       count::told("open", 1);
       println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
       room.client.write_all(b"{\"who\":\"ada\",\"entries\":{}}\n").unwrap();

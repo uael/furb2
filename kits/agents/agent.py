@@ -18,11 +18,17 @@ async def consult(answer_type, message, who=""):
   finally: created.add_done_callback(_ended)
 
 async def handover(label="work", keep=None):
-  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours."""
+  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours. Do so when the room gives you work of more than a few replies."""
   name = await fork(label, keep)
   for p in [*asks.values()]:
     if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
   return name
+
+def pause(name=""):
+  """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on."""
+  return _pause(name, "/pause")
+
+def wake(name=""): return _pause(name, "/wake")
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
 async def agents(ended=False):
@@ -39,6 +45,15 @@ async def cost():
 
 _cuts = vars(me).setdefault("cuts", {})
 
+def _pause(name, command):
+  """A pause is a question to people that holds the next reply, so the window shows who is paused, since when, and that anyone can end it."""
+  if name not in ("", me.name): return talk(name, command=command)
+  held = (a := getattr(me, "paused", None)) and not a.done()
+  if held and command == "/wake": a.cancel()
+  if not held and command == "/pause":
+    me.paused = ask(None, f"{me.name} is paused, and /wake goes on. Answer to wake it", "@people")
+    me.paused.before_reply = True
+
 def _begin(label, source, model, keep, first_programs):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
   given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {})
@@ -53,6 +68,7 @@ def _begin(label, source, model, keep, first_programs):
 @on("created")
 def _begun(*_):
   """A copy lets go of what its source left out for it, before anybody asks it."""
+  me.paused = None
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")

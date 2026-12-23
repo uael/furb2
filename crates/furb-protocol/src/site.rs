@@ -95,8 +95,13 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
     if stream.write_all(said.as_bytes()).is_err() {
       continue;
     }
-    for line in BufReader::new(lines).lines() {
-      let Ok(line) = line else { break };
+    let mut lines = BufReader::new(lines);
+    loop {
+      // A link that is cut can leave a part of a line, which the next connection gives whole.
+      let mut line = String::new();
+      if !lines.read_line(&mut line).is_ok_and(|_| line.ends_with('\n')) {
+        break;
+      }
       let line: Value = serde_json::from_str(&line)?;
       let halted = line.get("halted").and_then(Value::as_array).and_then(|all| all.iter().find(|one| one.get(0).is_some_and(|name| name == MAIN)));
       if let Some(why) = line.get("why").or_else(|| halted?.get(1)).and_then(Value::as_str) {

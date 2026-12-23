@@ -4,6 +4,9 @@ PROGRAMS = [
   "await agents()", "await retire('kid')", "await cost()", "await consult(int, 'myself')", "await consult(int, 'both', fork(keep=lambda history: history[:4]))", "await handover()", "fork('x', keep=len, source='other')",
 ]
 WORDS = {("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
+LINES = {
+  "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
+}
 PLANTS = [
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
@@ -86,6 +89,17 @@ def hands(texts, Walk):
     if ("ask99" in w.answer_types) != bool(error): return f"after {value or error} the open asks are {[*w.answer_types]}"
     if error and not any(error in t[1] for t in w.furb.history + w.furb.inbox): return "it does not read why"
 
+def paused(texts, Walk):
+  """A pause asks no model until somebody wakes the agent, and what runs goes on. A second one changes nothing."""
+  w, give = begun(texts, Walk); give("job = bash('make')\npause(); pause()")
+  if [words[0] for _, words in waiting(w, "ask")] != ["@people"]: return f"nobody sees that it is paused: {waiting(w, 'ask')}"
+  [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.say("")
+  if waiting(w, "reply"): return "a model is asked while it is paused"
+  [(held, _)] = waiting(w, "ask"); w.give(held, None)
+  if not waiting(w, "reply"): return "it does not go on once a person answers"
+  give("wake('kid')")
+  if not any(kind == "talk" and words[1:] == ["kid", {"command": "/wake"}] or words[:2] == ["kid", {"command": "/wake"}] for kind, _, words in w.open.values()): return f"another agent hears no wake: {w.open}"
+
 def together(texts, Walk):
   """The cost is of all agents and the list of those that live, and an end keeps the past unless it says otherwise."""
   w, give = begun(texts, Walk); give("print(await cost())")
@@ -96,4 +110,4 @@ def together(texts, Walk):
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
-SCENES = {"all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}
+SCENES = {"a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}

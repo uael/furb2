@@ -5,12 +5,13 @@ It reads ask.json in its folder and writes JSON lines: text, waits, and done at 
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time, and so is `signed out`, four times. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`.
+each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times.
+The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
 import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, SIGNED_OUT, Accounts, Fault, load, save
+from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, load, save, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -23,6 +24,7 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   ('no network', 'connect|network|socket|fetch failed|ENOTFOUND|ECONN'),
   ('busy', 'timed? ?out|overloaded|internal server error|unavailable'))]
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
+FINAL = 'too long', 'too much', 'refused', 'needs a person'  # what the same ask would only meet again
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 
@@ -87,7 +89,7 @@ def blocks(text, seen):
 
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
-  rows = [{'type': 'attachment', 'attachment': context}] * bool(context)
+  rows = [{'type': 'attachment', 'attachment': context}] * isinstance(context, dict)
   seen = images(text for role, text in said if role == 'user')
   for at, (role, text) in enumerate(said[:-1]):
     kept = thought(at // 2) if role == 'assistant' else {}
@@ -154,13 +156,26 @@ def fault(said, status=None):
   return Fault(found if found == 'limit' else STATUS.get(status, found), said)
 
 
+def parsed(line):
+  """A line as an event, or nothing when it is none. One that was torn within the text of the reply would leave a hole in the program."""
+  try:
+    event = json.loads(line)
+    of = {'assistant': 'message', 'stream_event': 'event'}.get(event['type'])
+    if not of or of == 'message' and event[of].keys() or event[of]['type']:
+      return event
+  except (ValueError, KeyError, TypeError, AttributeError):
+    if b'text_delta' in line:
+      raise Fault('cut', 'a line of Claude Code came torn')
+  print('note: Claude Code wrote a line that is no event: %.200s' % line.decode(errors='replace').strip(), file=sys.stderr)
+
+
 def events(child, quiet, stall):
   """Each event of Claude Code as it comes. Silence is told, and a long one is a fault."""
   box, silent = queue.Queue(), 0
   threading.Thread(target=lambda: [box.put(line) for line in child.stdout] + [box.put(None)], daemon=True).start()
   while True:
     try:
-      line = box.get(timeout=stall - silent if silent else quiet)
+      line = box.get(timeout=max(0.01, stall - silent) if silent else min(quiet, stall))
     except queue.Empty:
       if silent:
         raise Fault('hangs', 'Claude said nothing for %g seconds' % stall)
@@ -170,14 +185,15 @@ def events(child, quiet, stall):
     silent = 0
     if line is None:
       return
-    if line.startswith(b'{'):
-      yield json.loads(line)
+    event = line.startswith(b'{') and parsed(line)
+    if event:
+      yield event
 
 
-def listen(child, reply, settings, told):
+def listen(child, reply, settings, told, begun):
   """Say the reply of one process as it comes, and give what it used and what the model thought."""
   thought = {'blocks': []}
-  used, window, whole = {}, None, False
+  used, window, usd, whole = {}, None, None, False
   for event in events(child, settings['quiet'], settings['stall']):
     if event['type'] == 'rate_limit_event':
       if told(event.get('rate_limit_info') or {}) and not reply.sent:
@@ -192,6 +208,7 @@ def listen(child, reply, settings, told):
       thought.update(model=event['message'].get('model'), blocks=thought['blocks'] + blocks)
     elif event['type'] == 'result':
       window = max([one.get('contextWindow') or 0 for one in (event.get('modelUsage') or {}).values()] or [0]) or None
+      usd = event.get('total_cost_usd')
       if event.get('is_error') and not whole:
         raise fault(str(event.get('result') or event.get('errors') or event.get('subtype')), event.get('api_error_status'))
       break
@@ -200,7 +217,8 @@ def listen(child, reply, settings, told):
       if event['type'] == 'message_start':
         if reply.sent:
           raise Fault('cut', 'Claude Code began another reply')
-        used = dict(event['message'].get('usage') or {})
+        used, thought['by'] = dict(event['message'].get('usage') or {}), event['message'].get('model')
+        begun()
       elif event['type'] == 'content_block_start' and 'thinking' in event['content_block']['type']:
         say(waits='Claude thinks', until=None)
       elif event['type'] == 'content_block_delta' and event['delta']['type'] == 'text_delta':
@@ -214,7 +232,7 @@ def listen(child, reply, settings, told):
         why = event['delta'].get('stop_reason')
         if why not in ('end_turn', 'stop_sequence'):
           words = {'max_tokens': 'longer than Claude may write', 'refusal': 'stopped by a safety check of Claude'}
-          raise Fault('refused', words.get(why, str(why)))
+          raise Fault('too much' if why == 'max_tokens' else 'refused', words.get(why, str(why)))
         whole = True
         threading.Thread(target=lambda: time.sleep(5) or child.kill(), daemon=True).start()  # only its last words are still to come
   if not whole:
@@ -222,7 +240,7 @@ def listen(child, reply, settings, told):
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}, thought
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}, thought
 
 
 def main():
@@ -236,46 +254,63 @@ def main():
       why = 'no account of Claude can answer: %s' % ', '.join('%s is %s' % one for one in states.items())
       if accounts.lost():
         sys.exit('needs a person: ' + why)
-      kind, until = SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', min(map(accounts.until, states))
-      if settings.get('fallback') and kind == 'limit' and until > time.time() + 60:
-        sys.exit('limit: %s [%d]' % (why, until))  # agent.py takes the other model until then
+      resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
+      kind = 'limit' if resets else SIGNED_OUT
+      if settings.get('fallback') and resets and min(resets) > time.time() + 60:
+        sys.exit('limit: %s [%d]' % (why, min(resets)))  # agent.py takes the other model until then
       wait('%s: %s. It is asked again then' % (kind, why), until, accounts.pick)
       continue
-    name, session, child = account['name'], str(uuid.uuid4()), None
+    name, session, child, begun = account['name'], str(uuid.uuid4()), None, lambda came: None
     if before not in (None, name):
       say(waits='The account %s goes on in place of %s, which is %s' % (name, before, accounts.why(before)), until=None)
     before = name
-    words = settings['command'] + FLAGS + ['--model', model] + ['--effort', effort] * bool(effort)
+    words = settings['command'] + FLAGS + ['--model', accounts.asked] + ['--effort', effort] * bool(effort)
     words += ['--no-session-persistence'] * ('token' in account)  # a login leaves its conversation for learn(), which removes it
     words += hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')), accounts.thought)
     try:
+      env = accounts.environment(account, say)
+      payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
-        child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=accounts.environment(account))
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info))
-      say(done=done)
-      return accounts.held(name, thought if thought['blocks'] else None)
+        child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda: tidy(begun))
+      say(done=dict(done, plan=name not in accounts.billed, who=payer.within(2) or name))
+      return tidy(lambda: accounts.held(name, thought if thought['blocks'] else None, thought.get('by')))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
     except Fault as no:
       problem = no
     finally:
       child and child.kill()
-      accounts.learn(name, session)
+      tidy(lambda: begun(False), lambda: accounts.learn(name, session))
     tries += 1
     why = str(problem) or 'Claude Code stopped with no word'
-    if reply.sent:
-      sys.exit('cut: the reply has no end: ' + why)
-    if problem.kind == 'odd' and tries > 5:
-      sys.exit('needs a person: ' + why)
-    if problem.kind in ('too long', 'refused', 'needs a person'):
+    if reply.sent and problem.kind not in FINAL:
+      say(again=True)
+      reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
+    if problem.kind == 'odd' and tries > (2 if 'No such file' in why else 5):
+      sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if 'No such file' in why else 'needs a person: ' + why)
+    if problem.kind in FINAL:
       sys.exit('%s: %s' % (problem.kind, why))
-    if problem.kind == SIGNED_OUT:
-      accounts.signed_out(name, why)
+    if problem.kind in (SIGNED_OUT, LOCKED):
+      accounts.signed_out(name, why, 4 if problem.kind == LOCKED else 1)
     elif problem.kind == 'limit':
       accounts.until(name) > time.time() or accounts.park(name, 'at its limit', time.time() + 300)
     else:
       wait('%s: %s. It is asked again then' % (problem.kind, why), time.time() + min(60, 2 ** tries))
 
 
+def who():
+  """Say who answers for each model that stdin names, before anybody asks one: the account that a new conversation takes, and those after it."""
+  ask = json.load(sys.stdin)
+  accounts, told, lost = Accounts('', ask['settings'], '', []), [], []
+  first = accounts.pick()
+  for account in sorted(accounts.all, key=lambda one: one is not first):
+    try:
+      told.append(accounts.who(account))
+    except Fault as no:
+      lost.append(str(no))
+  print(json.dumps(dict.fromkeys(ask['models'], {'who': ', then '.join(told) or None, 'why': None if told else '; '.join(lost)})))
+
+
 if __name__ == '__main__':
-  main()
+  who() if sys.argv[1:] == ['who'] else main()
