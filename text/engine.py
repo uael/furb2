@@ -316,10 +316,11 @@ def _replace(self, old, new, *count, **named):
 _replace.__wrapped__, _replace.__doc__, Text.replace = _exact, _exact.__doc__, _replace
 
 def start(f, *x):
-  """Run a hook: its calls belong to no ask, and its fault stops nothing."""
+  """Run a hook: its calls belong to no ask, and its fault stops nothing. It gets as many words as it takes, so an event that gets one more breaks no kit that was written before."""
   async def safe():
     try:
-      got = f(*x)
+      takes, rest = [p.kind for p in inspect.signature(f).parameters.values()], inspect.Parameter.VAR_POSITIONAL
+      got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])
       if asyncio.iscoroutine(got): await got
     except Exception as e: to_inbox(f.__name__, _fault(e))
   back = asking.set(None)

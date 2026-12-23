@@ -115,6 +115,7 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a hook gets words that it does not take", "got = f(*x[:None if rest in takes else sum(k < rest for k in takes)])", "got = f(*x)"),
   ("a kit that comes first holds a person", "if not self.called and not self.first and", "if not self.first and"),
   ("what comes first waits for what it asks itself", "(p := calls[id].by) and p.first)", "False)"),
   ("a look that keeps a past runs what comes", "if id in calls and calls[id].by: _write", "if id in calls: _write"),
@@ -1061,6 +1062,14 @@ def tells(texts, Walk):
   if any(a[0] == "reply" for a in w.open.values()): return f"before it there runs {w.open}"
   w.undone(name)
   if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
+
+@own("an event with more words than a hook takes")
+def grows(texts, Walk):
+  """An event gets one word more in a later furb. A kit that was written before takes those that it knows, and one that takes all gets each."""
+  w = Walk(texts, [])
+  w.kits["lent"] = ["lent", "@on('message')\ndef _none(): to_inbox('lent', 'none')\n\n@on('message')\ndef _two(who, to='', *, late=0): to_inbox('lent', f'two {who} {to}')\n\n@on('message')\ndef _all(who, *words): to_inbox('lent', f'all {len(words)}')", {}]
+  w.step("kit", *w.kits["lent"]); w.step("message", "@ada", "@people", "", "hi")
+  if (told := "\n".join(text for who, text in w.furb.history + w.furb.inbox if who == "lent").split("\n")) != ["none", "two @ada @people", "all 3"]: return f"the hooks tell {told} of {w.furb.inbox[-3:]}"
 
 @own("what waits at that moment")
 def waited(texts, Walk):
