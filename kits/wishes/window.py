@@ -1,8 +1,8 @@
-"""wishes in the window: the open ones in one line over the input, what became of each message under it, and the whole list in /wishes."""
+"""wishes in the window: what a message led to under it once it ended, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "good"), "dropped": ("✗", "faint")}
-own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="")
+own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", heard=((), False))
 
 def flat(said): return " ".join(said.split())
 
@@ -29,29 +29,41 @@ def written(said):
     case {"entry": {"agent": agent, "said": ["done", id, *_]}} if (a := calls.get((agent, id))) and a.kind == "write" and a.words[0] in paths() and (key := json.dumps({"files": paths()})) in seen: seen[key]["at"] = 0
 
 @wrap("hides")
-def housekeeping(below, a): return below or a.kind in ("write", "files") and any(path.rpartition("/")[0] in str(a.words[0]) for path in (PATH, RULES))
+def housekeeping(below, a):
+  """The files of the list, and the question whether a wish is done, which he saw as a question and sees the end of under his words."""
+  return below or a.kind in ("write", "files") and any(path.rpartition("/")[0] in str(a.words[0]) for path in (PATH, RULES)) or a.kind == "ask" and any(str(said).startswith("Is this done? ") for said in a.words)
+
+@wrap("program")
+def sorts(node, i):
+  """A program that only asked whether a wish is done has nothing to show: he saw the question."""
+  a = i.call
+  return None if a.value and not a.error and not programs.get((a.agent, a.name)) and re.fullmatch(r"\s*(\w+ = )?(await )?prove\([^\n]*\)\s*", str(a.value[0])) else node
 
 def of(state): return [r for r in those() if r["state"] == state]
 
+def says(i, r): return i.who[:1] == "@" and not getattr(i, "plain", False) and any(all(p.strip() in flat(i.text) for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))
+
+def heard(r):
+  """Whether his words for it stand in the room, so that no line has to say them again."""
+  if own.heard[0] != (now := (r["id"], own.text, len(items))): own.heard = now, any(says(i, r) for i in items if hasattr(i, "who") and hasattr(i, "text"))
+  return own.heard[1]
+
 @wrap("requests")
 def line(below):
-  """What is open, over the input. A click opens the list."""
-  open_, rules, done = of("open"), of("rule"), of("done")
+  """What is open, over the input, when it is more than his last words above it say. A click opens the list."""
+  open_ = of("open")
   if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
-  if not open_ and not rules or panel in dialogs: return below
-  count = [(f"{len(open_)} open", "accent")] * bool(open_) + [("  " * bool(open_) + many(len(rules), "rule"), "dim")] * bool(rules) + [(f"  {len(done)} done", "good")] * bool(done)
-  return column(below, "", text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=("  ☐ ", "accent") if open_ else ("  ∞ ", "you"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
+  if not open_ or panel in dialogs or len(open_) == 1 and heard(open_[0]): return below
+  return column(below, "", text((f"{len(open_)} open  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", "accent"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
 
 @wrap("talk")
 def became(node, i):
-  """Under what a person said stands what became of it."""
+  """Under what a person said stands what became of it: what is done, was dropped or holds from now on. What is open is there in his own words already."""
   if i.who[:1] != "@" or getattr(i, "plain", False): return node
   rows = those()
-  if i.key not in own.under:
-    said = flat(i.text)
-    own.under[i.key] = [r for r in rows if r["who"] == i.who and any(all(p.strip() in said for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))]
+  if i.key not in own.under: own.under[i.key] = [r for r in rows if r["state"] != "open" and r["who"] == i.who and says(i, r)]
   if not own.under[i.key]: return node
-  return column(node, *[text((f"{r['id']} ", "faint"), (flat(r["words"]), "faint" if r["state"] in ("done", "dropped") else "dim"), lead=["  ", (SIGNS[r["state"]][0] + " ", SIGNS[r["state"]][1])], cut=True, on="wishes") for r in own.under[i.key]])
+  return column(node, *[text(*inline(flat(r["words"]), "faint" if r["state"] in ("done", "dropped") else "dim"), lead=["  ", (SIGNS[r["state"]][0] + " ", SIGNS[r["state"]][1])], cut=True, on="wishes") for r in own.under[i.key]])
 
 def order_(): return of("open") + of("rule") + of("done")[::-1] + of("dropped")[::-1]
 
@@ -69,10 +81,10 @@ def whole(room):
   for n, r in enumerate(rows[lo:lo + high], lo):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
     how = r.get("proof") or r.get("saw") or ""
-    shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[("" if on else short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
+    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=("" if on else short(how, 40) + "  ", "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
-    shown += [text((flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
-    shown.append(text((f"{r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
+    shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
+    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
   return column(paged(column(text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))

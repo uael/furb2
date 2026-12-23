@@ -49,7 +49,9 @@ fn a_key() {
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
   let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
+  let path = env::temp_dir().join(format!("furb-window-counts-{}", process::id()));
+  let sandbox = block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &base, chance: 0 })).unwrap();
+  fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/widgets.py") + "\u{c}side.py\n" + &text("window/side.py"), 0)).unwrap();

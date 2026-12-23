@@ -243,10 +243,11 @@ def apple(base):
   swift, listen = base / "bin/swift", base / "listen"
   swift.write_text(f"#!/bin/sh\nmkdir -p listen/.build/release && cp {listen} listen/.build/release/listen\n")
   listen.write_text(f"""#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 def out(**line): print(json.dumps(line), flush=True)
 out(waits="gets the speech model")
 if os.path.exists("{base}/broken"): out(fault="no room for it"); sys.exit(1)
+if os.path.exists("{base}/slow"): time.sleep(5)
 out(ready=True)
 for line in sys.stdin:
   ask = json.loads(line)
@@ -261,6 +262,8 @@ def case_local(w, fake):
   (w.base / "broken").unlink(); w.type("\x00"); ready(w)
   hold(w, 1.6); w.type(UP); w.until("ALPHA BRAVO"); done(w)
   assert input_(w) == "ALPHA BRAVO" and not fake.asked, (input_(w), fake.asked)
+  (w.base / "slow").touch(); subprocess.run(["pkill", "-KILL", "-f", f"release/listen .*{w.base.name}"])  # its model loads for long: that is told, and no word is lost
+  w.type("\x15"); hold(w, 1.6); w.type(UP); w.until("fits the speech model"); w.until("ALPHA BRAVO"); done(w)
 
 CASES = {name[5:]: f for name, f in globals().items() if name.startswith("case_")}
 FAULTS = [
@@ -281,6 +284,7 @@ FAULTS = [
   ("keyless", "window.py", "or not its.ready: its.down", "or False: its.down"),
   ("drops", "window.py", 'ask("text", name)\n  else: teach', 'pass\n  else: teach'),
   ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),
+  ("local", "hear.py", "while not ready.wait(3):", "while False:"),
   ("local", "window.py", 'and given("kits.dictation.local")', "and False"),
   ("teaches", "terms.py", "for term, forms in taught(words).items() for form in forms]", "for term, forms in taught(words).items() for form in []]"),
   ("spells", "terms.py", "for term, forms in taught(HEARD).items() for form in forms]", "for term, forms in taught(HEARD).items() for form in []]"),

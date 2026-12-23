@@ -10,7 +10,7 @@ A law stands on one of three things:
   at = "<path>", line = "<exact text>"         a line, wherever it stands in that file or folder, that makes the fault impossible. Name a crate and not its file, so a move
                                                inside it breaks nothing. With `instead` and `case`, --plant proves that the case sees its loss
   never = "<regex>", in = ["<path>"...]        code that must not exist. `sample` is a line that the regex must find, so a dead one is seen
-A law with none of them is refused, and so is a gap that names no lane."""
+A law with none of them is refused, and so is a gap that names no place, `where`, whose owner repairs it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.lessons]
@@ -33,12 +33,18 @@ def holds(law, root=ROOT):
   """The files at the place of a law that hold its line."""
   return [p for p in files([root / law["at"]]) if law["line"] in p.read_text()]
 
+def strays(names):
+  """The Markdown that is no memory file, no skill and no text for models."""
+  return [name for name in names if name.endswith(".md") and not re.search(r"(^|/)(AGENTS|SKILL)\.md$|^text/", name)]
+
 def missing(law):
   """Why a law stands on nothing, or nothing when it stands."""
   told = []
   if case := law.get("case"):
     check, _, name = case.partition(" ")
     text = (ROOT / check).read_text() if (ROOT / check).is_file() else ""
+    own = ROOT / "check/cases" / f"{name}.py"
+    if check == "check/breaks.py" and own.is_file(): text += "\n" + own.read_text()
     if not text: told.append(f"no check stands at {check}")
     elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
     elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
@@ -86,18 +92,21 @@ def main():
     for _, one in every:
       if laws := [law for law in one.get("held", []) + one.get("gap", []) if hit(one, law)]:
         print(f"{one['name']}: {one.get('cause') or one['what']}")
-        for law in laws: print(f"  {law['law']}  [{law.get('case') or law.get('at') or law.get('lane') or 'no ' + law['never']}]")
+        for law in laws: print(f"  {law['law']}  [{law.get('case') or law.get('at') or law.get('where') or 'no ' + law['never']}]")
     return False
   wrong = [f"{one['name']}: {law.get('law')}: {why}" for _, one in every for law in one.get("held", []) for why in missing(law)]
   gaps = [(one["name"], gap) for _, one in every for gap in one.get("gap", [])]
-  wrong += [f"{name}: a gap needs its law, how to see it and its lane: {gap}" for name, gap in gaps if not {"law", "see", "lane"} <= gap.keys()]
+  wrong += [f"{name}: a gap needs its law, how to see it and a place that stands: {gap}" for name, gap in gaps if not {"law", "see", "where"} <= gap.keys() or not (ROOT / gap["where"]).exists()]
+  tracked = subprocess.run(["git", "ls-files"], cwd=ROOT, capture_output=True, text=True).stdout.splitlines()
+  wrong += [f"{name} is a loose Markdown file" for name in strays(tracked)]
+  if strays(["a/SKILL.md", "notes.md"]) != ["notes.md"]: wrong.append("strays does not see its planted file")
   wrong += [f"{one['name']}: nothing holds it and no gap says so" for _, one in every if not one.get("held") and not one.get("gap")]
   names = [one["name"] for _, one in every]
   wrong += [f"{name} stands twice" for name in {n for n in names if names.count(n) > 1}]
-  if only: wrong += [f"{name}, lane {gap['lane']}: {gap['law']}" for name, gap in gaps]; gaps = []
+  if only: wrong += [f"{name}, at {gap['where']}: {gap['law']}" for name, gap in gaps]; gaps = []
   if only and not every: wrong.append(f"no list is named {only}")
   held = [law for _, one in every for law in one.get("held", [])]
-  for name, gap in gaps: print(f"gap of {name}, lane {gap['lane']}: {gap['law']}")
+  for name, gap in gaps: print(f"gap of {name}, at {gap['where']}: {gap['law']}")
   print(*wrong, f"{len(every)} entries: {len(held)} laws stand, {len(gaps)} gaps, {len(wrong)} faults", sep="\n")
   return bool(wrong)
 

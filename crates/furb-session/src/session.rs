@@ -876,7 +876,7 @@ impl Session {
 impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
-    let Open { name: call, said, state } = open;
+    let Open { name: call, said, state, .. } = open;
     let (asked, stopped) = (Call::of(&said), state.as_deref() == Some(STOP));
     self.open.insert(call.clone(), said);
     let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
