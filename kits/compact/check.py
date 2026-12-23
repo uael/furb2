@@ -20,7 +20,8 @@ def laws(walk):
   asked = [n for n, (kind, by, words) in walk.open.items() if kind == "ask" and by is None and (words[1].startswith("tuple") or "your past teach" in words[2])]
   chosen = any(kind == "ask" and (words[1].startswith("tuple") or "your past teach" in words[2]) for kind, _, words in walk.open.values())
   limit = min(300_000, 0.6 * (getattr(me, "window", None) or 1e9))
-  walk.law(len(asked) == 1 or me.used <= limit or chosen, "compact", "at", me.used, "tokens of", limit, "the compactions are", asked)
+  walk.left = last[0] == "done" and last[1].startswith("ask") and last[-1] or getattr(walk, "left", None) and last[0] not in ("created", "done", "stop", "kit")  # who stopped the choice is asked for it again at the next end of something, and not in the same breath
+  walk.law(len(asked) == 1 or me.used <= limit or chosen or walk.left, "compact", "at", me.used, "tokens of", limit, "the compactions are", asked)
   replies = any(kind in ("reply", "first_programs") for kind, *_ in walk.open.values())
   if last[0] == "done" and last[1].startswith("reply") and last[2] and last[2][2:]:
     ends = getattr(me, "asked", walk.now) + (last[2][2]["keeps"] or 0) - 30

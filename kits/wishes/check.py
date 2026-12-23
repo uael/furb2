@@ -42,7 +42,7 @@ def laws(walk):
   law(not faults, "wishes", "a hook fails:", faults)
   law(len(now) == len(rows(walk)), "wishes", "two have one name", [r["id"] for r in rows(walk)])
   law(not was.keys() - now.keys(), "wishes", "gone from the list are", was.keys() - now.keys())
-  heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "message"] + [e[2] for e in walk.told if e[0] == "command"]]
+  heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "message"] + [e[2] for e in walk.told if e[0] == "command"] + [str(e[3]) for e in walk.told if e[0] == "answered"]]
   spoke = lambda words: any(all(p.strip() in text for p in words.split("…")) for text in heard)
   for id, r in now.items():
     law(r.get("source") or spoke(r["words"]), "wishes", "nobody said", r["words"])
