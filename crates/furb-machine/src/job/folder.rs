@@ -87,6 +87,10 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   Ok(())
 }
 
+pub(crate) fn clear(folder: &Path) -> io::Result<()> {
+  if free(folder, "lock")? && free(folder, "alive")? { fs::remove_dir_all(folder) } else { Ok(()) }
+}
+
 pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   if !jobs.exists() {
     return Ok(());

@@ -906,6 +906,20 @@ def full(s):
   s.env, s.place = own; s.begin_again()
 
 @case
+def folders(s):
+  """The folder of each job stayed for ever, and that of a reply held its whole conversation: 64 of the 118 MB of a session of 80 minutes."""
+  (s.folder / "h/kits/scripted/words").write_text("\n---\n".join(['await bash("true")'] * 6 + ['answer("done")']))
+  [got] = s.send({"key": "r", "to": "main", "ask": "r"})
+  law(s.answer(f"ask{got['row']}", most=60) == "done", "six replies give", s.said("answer"))
+  law(s.answer(s.ask("a", "await bash('sleep 300 & echo $! > pid')\nfor _ in range(70): await bash('true')\nanswer('done')"), most=120) == "done", "the commands give", s.said("answer"))
+  s.rest(); stand = lambda kind: sorted(int(p.name.removeprefix(kind)) for p in s.jobs.iterdir() if p.name.startswith(kind))
+  left = [p for p in s.jobs.iterdir() if "sleep 300" in (p / "job.json").read_text()]
+  law(len(stand("bash")) == 65 and left and len(stand("reply")) == 4, "after 77 commands, of which one still runs in part, and 7 replies there stand", stand("bash"), left, stand("reply"))
+  os.kill(int(s.file("pid")), signal.SIGKILL); s.again()
+  law(s.answer(s.ask("b", "await bash('true')\nanswer('done')")) == "done", "the next command gives", s.said("answer")); s.rest()
+  law(len(stand("bash")) == 64 and not left[0].exists(), "once nothing of it runs there stand", stand("bash"))
+
+@case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
   git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True)

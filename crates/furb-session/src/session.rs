@@ -7,7 +7,7 @@ use furb_log::{Event, Log, Open, PAGE, Pages, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, fs, mem, path::PathBuf, rc::Rc, sync::Arc};
 
 mod back;
 mod past;
@@ -15,6 +15,8 @@ mod stream;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
+/// So many jobs of each kind keep their folder after their end. That of a reply holds its whole conversation.
+const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 /// So much of what an agent is asked stands beside its name.
 const SHORT: usize = 200;
 /// The key of the first event of an agent that nobody asked for.
@@ -643,6 +645,9 @@ impl Session {
     for call in &event.settles {
       self.open.remove(call);
     }
+    if !event.settles.is_empty() {
+      self.sweep();
+    }
     if let Some(life) = &mut self.life {
       life.sandbox = Some(sandbox);
       // After it went back no page stands in the log, so a start would play all of its past again.
@@ -662,6 +667,21 @@ impl Session {
     }
     self.dropped()?;
     self.answered()
+  }
+
+  /// Remove the folder of each job whose end the log holds, but the last ones, where a person finds what went wrong, and the agent the whole of an
+  /// output that was cut. It goes by the folders that stand, so it takes one that a kill or a part that still ran had left. One that cannot go
+  /// stops nobody, and is tried again.
+  fn sweep(&self) {
+    let jobs: Vec<PathBuf> = fs::read_dir(self.folder.join("jobs")).into_iter().flatten().filter_map(|one| Some(one.ok()?.path())).collect();
+    for (kind, most) in LAST {
+      let row = |path: &PathBuf| path.file_stem()?.to_str().filter(|name| !self.open.contains_key(*name))?.strip_prefix(kind)?.parse::<i64>().ok();
+      let mut ended: Vec<(i64, &PathBuf)> = jobs.iter().filter_map(|path| Some((row(path)?, path))).collect();
+      ended.sort_unstable_by(|one, other| other.cmp(one));
+      for (_, folder) in ended.into_iter().skip(most) {
+        drop(job::clear(folder));
+      }
+    }
   }
 
   /// A question of the agent to itself that it took away with no answer, since a person stopped it or its step was cut, ends for who asked

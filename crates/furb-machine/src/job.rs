@@ -148,6 +148,11 @@ pub fn stop(folder: &Path) -> io::Result<()> {
   folder::stop(folder)
 }
 
+/// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
+pub fn clear(folder: &Path) -> io::Result<()> {
+  folder::clear(folder)
+}
+
 /// Stops each job in the folder `jobs`, and waits until all of them have ended.
 ///
 /// It does not reach what a command left behind when it ended, which is [`End::left`].
