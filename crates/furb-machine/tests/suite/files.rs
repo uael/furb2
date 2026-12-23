@@ -174,7 +174,7 @@ fn a_star_finds_the_names_under_each_beginning() {
   let many = format!("{}b", "*a".repeat(40));
   for (pattern, wanted) in [
     ("*.rs", &["one.rs", "two.rs"][..]), ("o*e*", &["one.rs"]), ("*n*e*s", &["one.rs"]), ("*ne.rs*rs", &[]), (".h*", &[".hidden"]), ("furb:*", &["furb:one"]), ("furb:o*", &["furb:one"]),
-    ("furb:kits/*.py", &["furb:kits/look.py"]), ("furb:*/look.py", &["furb:kits/look.py"]), ("~/*", &["~/one"]), ("$FURB_HOME/*", &["$FURB_HOME/one"]), (&many, &[]),
+    ("furb:kits/*.py", &["furb:kits/look.py"]), ("furb:*/look.py", &["furb:kits/look.py"]), ("furb://*/look.py", &["furb://kits/look.py"]), ("~/*", &["~/one"]), ("$FURB_HOME/*", &["$FURB_HOME/one"]), (&many, &[]),
   ] {
     let got = find(&places(&folder), &Wanted { patterns: vec![pattern.to_owned()], known: HashMap::new(), most: 0, cwd: ".".to_owned() });
     let names: Vec<&str> = got.value.as_array().unwrap().iter().map(|one| one[0].as_str().unwrap()).collect();
