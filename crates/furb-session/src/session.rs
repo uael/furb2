@@ -353,7 +353,8 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
+    let rest = rest.split_whitespace().filter(|word| !word.starts_with("place=")).collect::<Vec<_>>().join(" ");
+    let (key, value) = rest.split_once(char::is_whitespace)?;
     if name == "config" { self.home.config.wants(key, &json!(value)).err() } else { None }
   }
 

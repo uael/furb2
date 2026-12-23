@@ -43,12 +43,29 @@ patches from inside, where here the host gives each import of the interpreter. R
 
 ### 2. The one truth
 
-One SQLite file for each session. Its log holds each event that an agent heard, and each call that this event caused. The pages of a
+One SQLite file for each agent. Its log holds each event that the agent heard, and each call that this event caused. The pages of its
 sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
-once, by its digest. Everything else derives from the log.
+once in a file, by its digest. Everything else derives from the log.
 
-The file carries the version of its tables (93). A start brings an older log up in one transaction. It refuses a log of a newer furb, and
-one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+His words: "re weigh one transcript/session per agent, because its the biggest lever to simplifications", and "what is important is that the
+core is one agent on file, and that multi agent is built whole in the kit".
+
+| Option | Weight | Why |
+|---|---|---|
+| **One file for each agent. One daemon serves the folder, and each session in it is one agent** | 92 | No row, table or function of the log names an agent. An agent that nobody uses goes with its folder. A fork is a copy of a file and owes its source nothing. |
+| One file for a session, with three doors in the core: begin, deliver, end | 75 | The core still knows several agents, under other names, and what is unused stays in the file. |
+| One file for a session, with facts named by agent and row | 55 | It frees the clients of a number over all agents, and simplifies nothing below them. |
+| One daemon for each agent | 45 | Each one has a socket, a lock and a start of its own, and a list of agents has to ask all of them. |
+
+| Question | Taken | The strongest other |
+|---|---|---|
+| How a word reaches another agent | As the line of a client, whose name is the agent, with the key of the call, inside the daemon: 88. The call stays open in the log of the sender until the receipt or the answer. A start says it again, and a known key gives the same receipt | `furb ask` through `bash`: 80. A judge gave it 90, since it takes each door out of the core. It costs a process for each open ask, of 1.5 to 3.7 MB, and the key does the same work in both |
+| Where `ask(to=)` and `say(to=)` stand | In the engine, since `to` is an address, as `@people` is: 85 | The kit says both verbs again: 75. Two forms of one verb |
+| How a fork is made | The WAL goes into the file, then the file is cloned: 90. When a reader holds that up, `vacuum into` makes the copy | Always `vacuum into`: 60. It writes the whole past again |
+| A log from before | It is refused with what to do, and stays as it is: 80 | A step that cuts one file into many: 60. It is used once, and no session of a person rests on it yet [inferred] |
+| What `agents()` lists | Those that live, and those that have ended when asked: 85 | All, with a mark: 60. The list of a long session grows for ever in the turns of who reads it |
+
+The file carries the version of its tables (93). It refuses a log of a newer furb, and one that held a whole session. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
@@ -85,12 +102,14 @@ has it (35), one stop ended all that it waited for, and the program itself went 
 
 ### 4. The name of a call
 
-The place of its row in the log (90). No counter exists, so two calls can never share a name, also across agents and copies.
+The place of its row in the log of its agent (90). No counter exists, so two calls of one agent can never share a name. Outside its log a
+call is named with its agent, as the key of a word to another agent is.
 Refused: a counter in the sandbox (70), since a copy repeats it. The word, the task and the place (60), since it is long and only needed
 where programs run again.
 
-A call that makes an agent stays open until the creation of that agent stands in the log, and the creation is the first event that the agent hears.
-A kill between the two brings the creation with the next start, so no copy ever takes itself for its source.
+A call that makes an agent stays open until the creation of that agent stands in its log, and the creation is the first event that the agent hears.
+A kill between the two says the call again at the next start, and its key finds the file that was made. So one call makes one agent, and no
+copy ever takes itself for its source.
 
 ### 5. Where the rules of a session live
 
@@ -160,8 +179,9 @@ of skills marks such a skill, so nobody loads code without seeing it. Other prog
 #### Agents, all of them in the kit `agents`
 
 His words: "chains are way too poor and just one functions to impl whole agents mechanism looks weird, the impl might havz leaked in the rust
-code, which is bad. where are filters and forks and all superpowers ?" The core knows agents, since it must open, copy and end sandboxes. What an
-agent is for stands in the kit alone.
+code, which is bad. where are filters and forks and all superpowers ?" A session is one agent and knows no other. The host of the
+daemon alone maps a name to an open file: it brings a line there, copies the file and ends it. What several agents are for stands in the kit alone,
+over one verb of the engine, `talk(to, ...)`, which says the lines that any client says.
 
 | Option | Weight | Why |
 |---|---|---|
@@ -196,7 +216,7 @@ the instructions alone (45), since models do it all the same. To run what follow
 
 ### 11. The socket
 
-One socket. A client asks for the entries from a number on, and says events. Fields are only added, an unknown one is ignored, and an
+One socket. A client asks for the entries of each agent from a row on, and says events. Fields are only added, an unknown one is ignored, and an
 unknown request is refused alone by its name. No version ends a connection. The socket carries entries and never a layout.
 
 ### 12. The window
@@ -227,6 +247,16 @@ In the input, one sign opens each kind of name, and completes it as it is typed:
 | `@` | A person, an agent, or a file with its lines |
 
 `$` counts only before the name of a skill that the agent can load, so a text such as `$HOME` stays a text.
+
+A widget can start a program of its kit beside the window, where the person sits, since his microphone is there and the session can run
+elsewhere (88). Refused: a job of the session (50), which runs on the machine of the session. Both speak in lines of JSON, and the end of what
+it reads ends it. While it says that it is busy, no newer furb cuts it. A kit that came with a folder starts one only once the person turned
+it on for that folder (86), since a folder that he only opened would else hear him.
+
+Dictation is a kit on that door. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
+to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
+`local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
+at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing.
 
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
@@ -581,6 +611,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
   10,000 lines of Rust is for what a person runs.
 - **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+- **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
+  into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  held it for 187 s while five commands waited, at a load of 18 on 14 cores.
 
 ### 28. Memory
 
@@ -644,7 +677,7 @@ A law is held at the first of these steps that can hold it:
 | A past program reads nothing of the present | The interpreter links to no clock, chance or file | 1 |
 | No call starts before it is committed | Only a commit makes `Kept<Call>`, and the World takes it by value | 2 |
 | A sandbox steps only in a transaction | The step borrows the open transaction | 2 |
-| One daemon writes a session | The lock gives the only value that opens the log | 2 |
+| One daemon writes the logs of a session | The lock gives the only value that opens the log | 2 |
 | Nobody speaks for another | Only the login makes an author | 2 |
 | The turns that a model read only grow | A list with no way to change its past, but for a compaction | 2 |
 | An event counts once | A unique key of the log | 3 |
@@ -713,3 +746,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
 - **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
+- **A word between two agents needs one transaction over both.** That was the reason for one file for all of them. The old store already took two: one for the sender, one for the reader. In a probe of two files with 500 kills, the key of the call lost no word and doubled none. The same run without a key doubled 132. Each agent now has a file of its own.
+- **What stands in the queue of an agent is heard.** A word of one agent to another lay in a queue that nothing woke, and three cases of `check/breaks.py` stood still. The daemon now steps each agent until none of them wants more.

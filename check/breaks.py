@@ -1066,9 +1066,7 @@ def broke(revision, names):
     # The texts come after the copy of target and with the time of now, or cargo takes the build of this folder for that of the revision.
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
-    with open(TMP / "furb-v2-build.lock", "a") as lock:
-      fcntl.flock(lock, fcntl.LOCK_EX)
-      subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+    subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)

@@ -11,7 +11,8 @@ PLANTS = [
   ("a copy is taken from its source at another moment", "loop().row if source == me.name else 0", "0"),
   ("nobody knows who made an agent", '{"by": me.name} | ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
-  ("the cost is told of one agent alone", "for one in await agents()}", "for one in (await agents())[:1]}"),
+  ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
+  ("an agent that has ended is told as one that works", ' if ended or not one.get("ended")]', "]"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
   ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
   ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
@@ -86,10 +87,12 @@ def hands(texts, Walk):
     if error and not any(error in t[1] for t in w.furb.history + w.furb.inbox): return "it does not read why"
 
 def together(texts, Walk):
-  """The list and the cost are of all agents, and an end keeps the past unless it says otherwise."""
+  """The cost is of all agents and the list of those that live, and an end keeps the past unless it says otherwise."""
   w, give = begun(texts, Walk); give("print(await cost())")
-  [(name, _)] = waiting(w, "agents"); w.give(name, [{"name": "main", "spent": {"a": 1}}, {"name": "judge", "spent": {"b": 2}}])
+  [(name, _)] = waiting(w, "agents"); w.give(name, all := [{"name": "main", "spent": {"a": 1}}, {"name": "judge", "spent": {"b": 2}, "ended": True}])
   if not any("{'main': {'a': 1}, 'judge': {'b': 2}}" in t[1] for t in w.furb.history + w.furb.inbox): return "the cost is not of both"
+  give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
+  if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 

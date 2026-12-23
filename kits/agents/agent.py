@@ -25,9 +25,9 @@ async def handover(label="work", keep=None):
   return name
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
-def agents():
-  """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for."""
-  return talk("", look="", agents=True)
+async def agents(ended=False):
+  """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
+  return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
 
 def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
@@ -35,7 +35,7 @@ def retire(name, delete=False):
 
 async def cost():
   """What each agent of the session spent on each model, in tokens."""
-  return {one["name"]: one["spent"] for one in await agents()}
+  return {one["name"]: one["spent"] for one in await agents(ended=True)}
 
 _cuts = vars(me).setdefault("cuts", {})
 
