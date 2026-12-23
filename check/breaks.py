@@ -11,7 +11,7 @@ that breaks with what it saw, and exits 1. A case waits for what the log or a fi
 # [tool.furb.breaks]
 # when = "after"
 # builds = true
-# reads = ["check/scripted", "check/log.py"]
+# reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
@@ -27,10 +27,12 @@ class Broken(Exception): pass
 def law(holds, *seen):
   if not holds: raise Broken(" ".join(map(str, seen))[:900])
 
-def hung(side):
-  """The other end of a pipe, once a read hangs on it. `side` is a second hard link, since the first name can go to another file."""
-  try: return os.open(side, os.O_WRONLY | os.O_NONBLOCK)
-  except OSError: return None
+@contextlib.contextmanager
+def turn(folder):
+  """The turn of all writes in a folder, as furb takes it: a write that is planned waits for its end."""
+  held = os.open(folder, os.O_RDONLY)
+  try: fcntl.flock(held, fcntl.LOCK_EX); yield
+  finally: os.close(held)
 
 class Play(Session):
   """A session whose model never has anything to say: each ask brings its own first programs."""
@@ -512,18 +514,32 @@ answer(1)"""))
 @case
 def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
-  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
-  whole = snapshot.read_bytes()
-  snapshot.write_bytes(b"no snapshot" * 9999)
+  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if "window" not in p.name]
+  snapshot.unlink(); snapshot.mkdir()  # so none can be kept there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
-  snapshot.write_bytes(whole)
+  snapshot.rmdir()
   law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
 @case
+def damaged(s):
+  """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
+  s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
+  at = s.folder / "h/snapshots"
+  def one():
+    [path] = [p for p in at.iterdir() if "window" not in p.name]
+    return path
+  whole = one().read_bytes()
+  harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
+  for how, harm in harms.items():
+    s.end(); harm(); s.begin_again()
+    law(s.answer(s.ask(how, "answer(x + 1)"), most=40) == 42, "with a snapshot that is", how, "the agent says", s.said("answer"))
+    law(one().read_bytes() == whole, "a snapshot that was", how, "is made as another one")
+
+@case
 def history(s):
-  """A write that was stopped kept the next one of its file from its turn, and two names of one file were two files. One that hangs keeps no other from it."""
+  """A write that was stopped kept the next one of its file from its turn, and two names of one file were two files."""
   law(s.answer(s.ask("a", "a = write('g', '1'); stop(a.id)\nawait write('g', '2')\nanswer('written')")) == "written" and s.file("g") == "2", "after a stopped write the file holds", s.file("g"))
   (s.work / "f").write_text("AB"); (s.work / "l").symlink_to("f")
   for n in range(6):
@@ -531,20 +547,6 @@ def history(s):
 got = await asyncio.gather(write(t.replace("A", "A{n}")), write(u.replace("B", "B{n}")), return_exceptions=True)
 answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got) == 1, "of two writes by two names there held", got)
-  pipe, side = s.work / "p", s.work / "side"
-  os.mkfifo(pipe); os.link(pipe, side); (s.work / "q").symlink_to("p")
-  id = s.ask("b", """a = write('p', 'mine')
-await bash('while ! test -f swapped; do sleep 0.01; done')
-b = write((await read('q')).replace('theirs', 'yours'))
-await bash('sleep 0.5; echo > known')
-await asyncio.gather(a, b, return_exceptions=True)
-answer([a.id, b.id])""")
-  fd = s.until("reader of the pipe", 20, lambda: hung(side))
-  pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
-  s.until("second write", 20, lambda: s.file("known"))
-  os.write(fd, b"A"); os.close(fd)
-  s.answer(id)
-  law(s.file("p") == "yours", "after both the file holds", s.file("p"))
 
 @case
 def tables(s):
@@ -568,25 +570,24 @@ def tables(s):
 @case
 def between(s):
   """A write put its text over one that came while it waited or while it was made."""
-  pipe, side = s.work / "p", s.work / "side"
-  def give(text):
-    """Let the read that hangs on the pipe end with this text."""
-    fd = s.until("reader of the pipe", 20, lambda: hung(side))
-    os.write(fd, text); os.close(fd)
-  os.mkfifo(pipe); os.link(pipe, side)
-  id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)")
-  calls = lambda: [state for name, state in s.rows("select name, state from call") if name.startswith("write")]
-  for text, after in (b"A", calls), (b"A", lambda: any("[" in (state or "") for state in calls())), (b"theirs", lambda: True):
-    give(text)
-    s.until("next look at the pipe", 20, after)  # the look before it can still hold the pipe
+  planned = lambda: [name for name, state in s.rows("select name, state from call") if name.startswith("write") and (state or "")[:1] == "["]
+  (s.work / "p").write_text("A")
+  with turn(s.work):
+    id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)")
+    s.until("plan of the write", 20, planned)
+    (s.work / "p").write_text("theirs")
   law("changed while it was written" in s.answer(id), "a text that came between the plan and the write:", s.said("answer"))
-  pipe.unlink(); side.unlink()
-  os.mkfifo(pipe); os.link(pipe, side)
-  id = s.ask("b", "a = write('p', 'mine')\nawait bash('while ! test -f swapped; do sleep 0.01; done')\nseen = str(await read('p'))\nawait bash('echo > known')\ntry: await a; got = 'written'\nexcept Refused as why: got = str(why)\nanswer([seen, got])")
-  s.until("write", 20, lambda: any(name.startswith("write") and state for name, state in s.rows("select name, state from call")))
-  pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
-  s.until("look at the new text", 20, lambda: s.file("known"))
-  s.again()
+  (s.work / "p").write_text("A")
+  with turn(s.work):
+    id = s.ask("b", "await read('p')\na = write('p', 'mine')\nawait bash('while ! test -f swapped; do sleep 0.01; done')\nseen = str(await read('p'))\nawait bash('echo > known')\ntry: await a; got = 'written'\nexcept Refused as why: got = str(why)\nanswer([seen, got])")
+    [name] = s.until("plan of the write", 20, planned)
+    (s.work / "p").write_text("theirs"); (s.work / "swapped").touch()
+    s.until("look at the new text", 20, lambda: s.file("known"))
+    s.end()
+  db = sqlite3.connect(s.place / "log")
+  with db: db.execute("update call set state = ? where name = ?", (json.dumps(json.loads(dict(db.execute("select name, state from call"))[name])[1]), name))  # as a kill before the plan leaves it
+  db.close()
+  s.begin_again()
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its agent saw the text of another:", seen, got, "and the file holds", s.file("p"))
 @case
@@ -752,6 +753,51 @@ def protocol(s):
   law(sum("kept" in one for one in got) == 2 and any("seen" in one for one in got), "a message with an unknown field, a look with one and a message give", got)
 
 @case
+def misspelled(s):
+  """A line whose words nobody knows got no answer, so who wrote it took it for heard."""
+  [got] = s.send({"key": "k", "to": "main", "sya": "hi"}, most=5)
+  law(got.get("refused") == "k" and "sya" in got["why"], "the line gives", got)
+  law("kept" in s.send({"key": "k", "to": "main", "say": "hi"})[0], "its key is taken after that")
+
+@case
+def deaf(s):
+  """A client that asked again and again and read nothing filled the memory of the daemon."""
+  s.answer(s.ask("a", "for n in range(8): await bash(f\"head -c 900000 /dev/zero | tr '\\\\0' {n}\")\nanswer(1)"), most=60); s.rest()
+  size = lambda: int(subprocess.run(["ps", "-o", "rss=", "-p", str(s.daemon.pid)], capture_output=True, text=True, check=True).stdout) / 1024
+  was, link = size(), socket.socket(socket.AF_UNIX)
+  link.connect(str(s.place / "socket")); link.settimeout(30)
+  link.sendall(b'{"who": "deaf"}\n' + b'{"before": 1000000000, "most": 4000}\n' * 80)
+  for n in range(5): s.send({"key": f"n{n}", "to": "main", "say": "still here"}); time.sleep(0.3)
+  law(size() < was + 100, "the daemon takes", size(), "MB, and took", was)
+  got = 0
+  while got < 80: got += link.recv(1 << 20).count(b'{"older"')
+  link.close()
+
+@case
+def private(s):
+  """Each user of the machine could read what people and models said."""
+  law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
+
+@case
+def foreign(s):
+  """The database of another program was taken for a log, and got the tables of furb."""
+  s.end(); log = s.place / "log"
+  for path in s.place.glob("log*"): path.rename(path.with_name("own" + path.name[3:]))
+  db = sqlite3.connect(log); db.execute("create table notes(text)"); db.commit(); db.close()
+  was = log.read_bytes()
+  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+  law(asked.returncode and "another program" in asked.stderr and log.read_bytes() == was, "furb says", asked)
+  for path in s.place.glob("own*"): path.rename(path.with_name("log" + path.name[3:]))
+  s.begin_again(); s.answer(s.ask("a", "answer(1)"))
+
+@case
+def waiting(s):
+  """Reads of a pipe that nobody wrote to waited for ever, and took the place of all other work."""
+  os.mkfifo(s.work / "pipe")
+  got = s.answer(s.ask("a", "answer({str(x) for x in await asyncio.gather(*[read('pipe') for _ in range(300)], return_exceptions=True)} and [str(x) for x in await asyncio.gather(read('pipe'), write('pipe', 'x'), return_exceptions=True)])"), most=15)
+  law(all("a pipe" in x for x in got), "a read of a pipe and a write of one give", got)
+
+@case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
   own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
@@ -819,6 +865,21 @@ def unread(s):
   law(s.file("x") == "v2", "the file holds", s.file("x"))
   s.answer(s.ask("d", "await read('x')\nawait write('x', 'mine')\nanswer(1)"))
   law(s.file("x") == "mine", "after a read a write leaves", s.file("x"))
+  (s.work / "y").write_text("theirs")
+  got = s.answer(s.ask("e", "try: await write('y', 'stale'); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("never read it" in got and s.file("y") == "theirs", "a write over a file that nobody read is", got, "and leaves", s.file("y"))
+
+@case
+def shown(s):
+  """A pattern as a show raised a TypeError, and a change of a text that is not there did not say where it may be meant."""
+  (s.work / "d/sub").mkdir(parents=True); (s.work / "d/a.md").write_text("# One\ntext\n## Two\nmore\n")
+  got = s.answer(s.ask("a", """t = await read('d/a.md', 'te.t')
+await bash('echo one; echo two', show='two')
+try: t.replace('mores', 'x')
+except Refused as why: got = str(why)
+answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+  law(got == want, "the agent read", got)
 
 @case
 def gone(s):
@@ -885,6 +946,10 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+for path in sorted((ROOT / "check/cases").glob("*.py")):  # each one is a fault that a session met and check/repair.py repaired
+  exec(compile(path.read_text(), str(path), "exec"), found := {"law": law, "json": json, "os": os, "time": time})
+  case(found[path.stem])
+
 def play(name):
   began, s = time.monotonic(), None
   try:
@@ -911,7 +976,7 @@ def broke(revision, names):
     with open(TMP / "furb-v2-build.lock", "a") as lock:
       fcntl.flock(lock, fcntl.LOCK_EX)
       subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
-  shutil.copy(__file__, old / "check/breaks.py")
+  shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)
   out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)

@@ -12,6 +12,8 @@ from orders import TEXTS, Walk
 
 PY = "import os\nLIMIT = 3\n\n@wraps\ndef receive(a,\n  b,\n):\n  x = LIMIT\n\n  return x\n\nclass Walk:\n  def receive(self): return 1\n  def tell(self): return receive(2, 3)\n"
 RS = "/// Reads.\n#[test]\npub(crate) fn read(a: Walk) -> u8 {\n  1\n}\n\nimpl Drop for Walk {\n  fn drop(&mut self) {\n  }\n}\n"
+TS = "export class Two {\n  @log\n  three(cb: () => void): void {\n    if (x(1)) {\n      run(1)\n    }\n  }\n  async four<T>(\n    a: T,\n  ): Promise<T> {\n    describe('x', () => {\n    })\n  }\n}\n"
+MD = "# One\ntext\n## Two words\nclass of its own\n```sh\n# three\n```\n### Four\nmore\n## Five\nend\n"
 A = "Text('a', 'one\\ntwo\\nthree\\n')"
 CASES = [
   (f"{A}.lines", ["one", "two", "three"]), ("Text('a').lines", []), ("Text('a', 'x\\n\\n').lines", ["x", ""]),
@@ -25,21 +27,36 @@ CASES = [
   (f"sorted(defined()(Text('', {PY!r}).lines))", [5, 12, 13, 14]), (f"sorted(defined('receive')(Text('', {PY!r}).lines))", [4, 5, 6, 7, 8, 9, 10, 13]),
   (f"sorted(defined('LIMIT')(Text('', {PY!r}).lines))", [2]), (f"sorted(defined('Walk')(Text('', {PY!r}).lines))", [12, 13, 14]),
   (f"sorted(defined('read')(Text('', {RS!r}).lines))", [1, 2, 3, 4, 5]), (f"sorted(defined('Walk')(Text('', {RS!r}).lines))", [7, 8, 9, 10]), (f"sorted(defined('drop')(Text('', {RS!r}).lines))", [8, 9]),
+  (f"sorted(defined()(Text('a.ts', {TS!r}).lines))", [1, 3, 8]), (f"sorted(defined('three')(Text('a.ts', {TS!r}).lines))", [2, 3, 4, 5, 6, 7]), (f"sorted(defined('four')(Text('a.ts', {TS!r}).lines))", [*range(8, 14)]),
+  (f"sorted(defined('run', 'describe', 'x')(Text('a.ts', {TS!r}).lines))", []), ("[*defined()(['if run(1) {', 'pub(crate) use log::{a};', 'run(1), {2}'])]", []),
+  (f"sorted(defined()(Text('a.md', {MD!r}).lines))", [1, 3, 8, 10]), (f"sorted(defined('Two words')(Text('a.md', {MD!r}).lines))", [*range(3, 10)]), (f"sorted(defined('Four', 'Five')(Text('a.md', {MD!r}).lines))", [8, 9, 10, 11]),
+  ("sorted(defined()(Text('a.py', '# One\\ndef two(): 1\\n').lines))", [2]),
+  (f"said(lambda: {A}.replace('  thre', ''))", "a: this stands there 0 times: '  thre'. The nearest is line 3: 'three'"), (f"said(lambda: {A}.replace('one\\ntwi', ''))", "a: this stands there 0 times: 'one\\ntwi'. The nearest is line 2: 'two'"),
+  (f"said(lambda: {A}.replace('zzz', ''))", "a: this stands there 0 times: 'zzz'"), (f"said(lambda: {A}.replace('t', ''))", "a: this stands there 2 times: 't'"),
+  (f"{A}.show('^t')", "a, 2 of 3 lines\n@2\ntwo\nthree"),
   (f"{A}.show(grep('o'))", "a, 2 of 3 lines\none\ntwo"), (f"{A}.show(grep('three'))", "a, 1 of 3 lines\n@3\nthree"), (f"{A}.show(lambda rows: [1, 3, 9])", "a, 2 of 3 lines\none\n@3\nthree"),
 ]
 PLANTS = [
   ("a replace takes any number", "if not seen or count and seen != count:", "if not seen:"), ("an edit past the end is taken", "<= len(rows) + 1: raise", "<= len(rows) + 9: raise"),
   ("undo keeps the change", "return self if self.before is None else self.before", "return self"), ("grep shows nothing around", "range(n - around, n + around + 1)", "range(n, n + 1)"),
   ("a decorator is left out", "(@|#\\[|///)", "(#!)"), ("a definition ends at its bracket", 'not in ")]}"', 'not in "!"'), ("a definition runs into its outer end", "if depth(rows[m]) < depth(row) +", "if depth(rows[m]) + 1 == depth(row) +"),
+  ("a method with no word such as def is not found", '[^()=;?]*\\{{"', '[^()=;?]*!"'), ("parameters on lines of their own hide a method", 'if head.endswith("("):', "if 0:"), ("a call that opens a block is a definition", "(?!(pub|if|for", "(?!(pub|for"),
+  ("Markdown has no headings", "and _sections(rows, names) or", "and"), ("a comment in a fence is a heading", "elif head and not fence:", "elif head:"), ("a section runs into the next", "if len(head[1]) <= inner:", "if len(head[1]) < inner:"),
+  ("no line is near", "'' if seen else _nearest(self, old)", "''"), ("a pattern is no show", "grep(how) if isinstance(how, str) else how", "how"),
   ("a gap has no number", "(n - 1 not in picked)", "0"), ("a line that moved differs", 'if op != "equal"', "if True"),
 ]
 
 def faults(engine):
   furb, bad = Walk({**TEXTS, "engine": engine}, []).furb, []
+  def said(f):
+    """The words with which a change is refused."""
+    try: f()
+    except furb.Refused as why: return str(why)
   for code, want in CASES:
     furb.inbox.clear()
-    try: got = eval(code, vars(furb))
+    try: got = eval(code, {**vars(furb), "said": said})
     except furb.Refused: got = "Refused"
+    except TypeError as why: got = repr(why)
     if furb.inbox: got = furb.inbox[0][1]
     if got != want: bad.append(f"{code[:120]}: {got!r} and not {want!r}")
   return bad

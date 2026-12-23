@@ -7,6 +7,7 @@ name = "loss"
 cause = "What matters stood where something else may delete it or write over it. Nobody had decided so, and nothing noticed."
 once = "Conversations in a temporary folder that a reboot emptied. A window that wrote 102 bytes of its own state over a record of 966 MB. A cleaner that removed the backup of an open fault. A draft that a reload dropped."
 held = [
+  { law = "A folder that looks like a cache holds nothing that cannot be made again.", case = "check/breaks.py damaged" },
   { law = "An event and the calls that it made enter the log in one transaction, on the disk before anybody is told.", at = "crates/furb-log/src/tables.rs", line = "pragma synchronous = full;" },
   { law = "A file is replaced whole or not at all.", at = "crates/furb-machine/src/files/whole.rs", line = "fs::rename(&new, &path)?;" },
   { law = "A write replaces only what its Text was made from.", case = "check/breaks.py older" },
@@ -17,7 +18,6 @@ held = [
 ]
 gap = [
   { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
-  { law = "A folder that looks like a cache holds nothing that cannot be made again.", see = "empty ~/.furb/snapshots: no session created on it opens", lane = "repair" },
   { law = "`kept` is said only of what stands in the file at its path.", see = "remove the folder of a session under its daemon, then speak", lane = "repair" },
   { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
   { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
@@ -28,6 +28,7 @@ name = "blank"
 cause = "What could not be read was taken for nothing: an error, a torn file, an unknown kind or an empty answer went on as a normal empty value."
 once = "A host took the record that it could not read for an empty life, and deleted its snapshot and its log. A command that a kill of macOS ended looked like one with no output. A reply with no text passed for an answer."
 held = [
+  { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged" },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor" },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol/src/socket.rs", line = "the provider ended before its reply did" },
@@ -36,7 +37,6 @@ held = [
   { law = "An agent that never began is told of and gives its name back.", case = "check/breaks.py stillborn" },
 ]
 gap = [
-  { law = "A damaged snapshot is made again, since it is only a cache.", see = "cut ~/.furb/snapshots/<digest>.<interpreter> to half: main stands with a wasm trap", lane = "repair" },
   { law = "A last line of a reply that does not parse is told, and never dropped as prose.", see = "a program that ends with `awiat bash('deploy')`", lane = "chains" },
   { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", lane = "window" },
   { law = "A reply with no program is a failure with its kind.", see = "a provider that says done with no text is asked 6 times in 0.5 s", lane = "limits" },
@@ -129,6 +129,7 @@ name = "growth"
 cause = "Memory, disk, time or tokens grow with the whole past or with what one side sends, and nothing bounds them."
 once = "A daemon of 21 GB, 137 s to open a session, a log of gigabytes, a crash of the Mac for memory, a listing of 60,000 tokens told to a model."
 held = [
+  { law = "A client that does not read cannot fill the memory.", case = "check/breaks.py deaf" },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent/src/host.rs", line = "config.consume_fuel(true)" },
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine/src/job/output.rs", line = "const MOST: u64 = 1 << 20;" },
   { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine/src/files/texts.rs", line = "const MOST: u64 = 4 << 20;" },
@@ -139,7 +140,6 @@ gap = [
   { law = "A session as large as the largest of furb-land opens with 500 MB at most.", see = "check/open.py of the branch accept: 4,850 MB", lane = "change" },
   { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", lane = "repair" },
   { law = "A command cannot fill the disk, and a full disk ends no daemon.", see = "bash('yes')", lane = "repair" },
-  { law = "A client that does not read cannot fill the memory.", see = "80 pages asked and none read: 432 MB", lane = "repair" },
   { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", lane = "back" },
 ]
 
@@ -164,14 +164,12 @@ name = "blocked"
 cause = "One slow or broken thing holds all others, since they share a loop, a lock, a process or a queue."
 once = "A window that stands while the daemon opens, a key that waits 900 ms beside large outputs, one agent at a limit that stops the others."
 held = [
+  { law = "Reads that hang take no place from the rest.", case = "check/breaks.py waiting" },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent/src/host.rs", line = "fuel_async_yield_interval(Some(SLICE))" },
   { law = "What a client looks at changes nothing in the folder of the person.", case = "check/breaks.py look" },
   { law = "Files are read and written beside the loop.", at = "crates/furb-session/src/session.rs", line = "spawn_blocking(work).await" },
   { law = "Keys are answered while a large output comes.", case = "check/window.py keys" },
-]
-gap = [
-  { law = "Reads that hang take no place from the rest.", see = "mkfifo pipe; for _ in range(300): read('pipe')", lane = "repair" },
 ]
 
 [[mistake]]
@@ -239,12 +237,12 @@ name = "ages"
 cause = "Two programs of different ages meet, and one refuses the other or reads it wrongly."
 once = "90 versions of the protocol in 50 days, windows that could not attach after an update, a daemon started by an old program, an old text that a new one took for its own."
 held = [
+  { law = "A line with a key and no known event is refused by name.", case = "check/breaks.py misspelled" },
   { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "check/breaks.py protocol" },
   { law = "A kernel of any age takes the next one.", at = "interpreter/renew.py", line = 'space["renewed"](old)' },
 ]
 gap = [
   { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", lane = "change" },
-  { law = "A line with a key and no known event is refused by name.", see = '{"key": "k", "to": "main", "sya": "hi"} gets no answer', lane = "repair" },
   { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", see = "limits.json in another form fails each reply", lane = "limits" },
 ]
 
@@ -253,6 +251,7 @@ name = "who"
 cause = "Who did or may do something is guessed and not known."
 once = "Agents that wrote in the name of the owner, keys sent into the window where he typed, a right that a removed person kept, a secret printed in a log."
 held = [
+  { law = "Only the person reads what furb keeps.", case = "check/breaks.py private" },
   { law = "No record of a real session stands in the repository.", case = "check/breaks.py records" },
   { law = "No client answers for an agent.", case = "check/breaks.py wrong" },
   { law = "Each person has his own name, draft and answers.", case = "check/window.py people" },
@@ -262,7 +261,6 @@ gap = [
   { law = "The kits and the programs of a cloned folder run only once the person accepted them.", see = "a folder with a kit named claude: `furb run hi` runs its program", lane = "limits" },
   { law = "A project cannot send the key of a person to an address of its choice.", see = "kits.openrouter.url in .furb/furb.toml of a cloned folder", lane = "limits" },
   { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", lane = "people" },
-  { law = "Only the person reads what furb keeps.", see = "ls -l ~/.furb/sessions/*: 0755 and 0644", lane = "repair" },
 ]
 
 [[mistake]]

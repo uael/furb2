@@ -20,12 +20,13 @@ def bound(path):
     elif isinstance(n, (ast.Import, ast.ImportFrom)): yield from (a.asname or a.name.split(".")[0] for a in n.names)
 
 def under(path):
-  """The names that this file finds bound already: those of the kernel and the engine, or those of the window."""
+  """The names that this file finds bound already: those of the kernel and the engine, those of the window, or those that breaks.py gives a case."""
+  if path.parent.name == "cases": return "case"
   if path.name in ("agent.py", "renew.py") or path.parent.name == "text": return "agent"
   return "window" if path.name == "window.py" and path.parent.name != "check" or path.parent.name == "window" else "nothing"
 
 def unbound(files):
-  names = {"nothing": set(), "agent": {"settings", "source"} | {x for p in ("text/engine.py", "interpreter/kernel.py") for x in bound(ROOT / p)},
+  names = {"nothing": set(), "case": {"law", "json", "os", "time"}, "agent": {"settings", "source"} | {x for p in ("text/engine.py", "interpreter/kernel.py") for x in bound(ROOT / p)},
     "window": {"settings", "source", "blame"} | {x for p in (*(ROOT / "window").glob("*.py"), ROOT / "interpreter/kernel.py") for x in bound(p)}}
   for kind, given in names.items():
     those = [str(p) for p in files if under(p) == kind]
@@ -34,11 +35,11 @@ def unbound(files):
     yield from (line.removeprefix(f"{ROOT}/") for line in got.stdout.splitlines() if "F821" in line or "invalid-syntax" in line)
 
 def main():
-  files = [ROOT / p for p in subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split() if (ROOT / p).is_file()]
-  faults, plants = [*unbound(files)], [next(p for p in files if under(p) == kind) for kind in ("nothing", "agent", "window")]
+  files = [ROOT / p for p in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split() if (ROOT / p).is_file()]
+  faults, plants = [*unbound(files)], [*{under(p): p for p in files}.values()]
   with tempfile.TemporaryDirectory() as box:
     for p in plants: (at := pathlib.Path(box) / p.parent.name / p.name).parent.mkdir(exist_ok=True); at.write_text(p.read_text() + PLANT)
-    if (seen := sum("nothing_binds_this" in line for line in unbound([*pathlib.Path(box).rglob("*.py")]))) != 3: faults.append(f"the planted name was seen in {seen} of 3 files")
+    if (seen := sum("nothing_binds_this" in line for line in unbound([*pathlib.Path(box).rglob("*.py")]))) != len(plants): faults.append(f"the planted name was seen in {seen} of {len(plants)} files")
   print(*faults[:20], f"{len(files)} files, {len(faults)} names that nothing binds", sep="\n")
   return bool(faults)
 
