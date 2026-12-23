@@ -46,6 +46,10 @@ os.execve("/bin/sh", ["sh", "-c", order], {{"HOME": os.environ["HOME"], "USER": 
 
 OPEN = {}  # each window that runs, by the terminal that shows it
 
+def around(base):
+  """The environment of a scenario. One that names files of a person has a HOME of its own, so nothing that it does reaches those of who runs it."""
+  return {**os.environ, "FURB_HOME": str(base / "home"), **({"HOME": str(base / "person")} if (base / "person").exists() else {})}
+
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw, film = None, b"", None
@@ -64,7 +68,7 @@ class Window:
     if not self.pid:
       if self.run: os.chdir("/"); os.execve(self.run[0], self.run, {**{k: v for k, v in os.environ.items() if k[:5] != "FURB_"}, "TERM": "xterm-256color"})
       os.chdir(self.room)
-      os.execve(self.furb, self.words, {**os.environ, "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
+      os.execve(self.furb, self.words, {**around(self.base), "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "TERM": "xterm-256color", **self.env})
     os.set_blocking(self.fd, False)
     OPEN[self.fd] = self
     self.resize(wide, high)
@@ -106,7 +110,7 @@ class Window:
     while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
-      if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise AssertionError(f"the window ended before {sought!r} came:\n{self.text()}")
+      if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.text()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
@@ -115,7 +119,7 @@ class Window:
   def guest(self, name, *words):
     """A window of somebody who is invited, on his own machine."""
     key, his = Link(self.base).person(name)
-    subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
+    subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env=around(self.base), check=True, capture_output=True, timeout=60)
     return Window(self.base, env=his, place=f"far:{self.room}", words=words)
   def find(self, sought):
     """Where a pattern stands on the screen, as its column and its row from 1."""
@@ -175,6 +179,11 @@ class Link:
     (tools / "ssh").write_text(SSHD.format(keys=self.base / "home/authorized_keys", key=public.split()[1])); (tools / "ssh").chmod(0o755)
     (self.base / name).mkdir()
     return public, {"PATH": f"{tools}:{os.environ['PATH']}", "FURB_HOME": str(self.base / name)}
+
+def homed(w):
+  """A scenario that names files of a person reads these, and never the home of who runs it."""
+  w.until("● script"); w.type("go\r"); w.until("the file says: of this home alone")
+HOMES = {"homed": {"told": "of this home alone"}}  # the files below the HOME of a scenario, for those that name some
 
 def draft(w):
   """A daemon that is killed takes no key, and a window that is killed gives the draft back."""
@@ -947,6 +956,7 @@ def model(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
   "agent": '@on("linked")\ndef leaves(): view.agent = "main"\n',
   "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
@@ -995,17 +1005,19 @@ say("heard")''',
   "context": 'say("All is said.")',
   "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
+  "homed": 'say("the file says: " + await bash("cat ~/told"))',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
-  for name, (words, f) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name] = words, f
+  for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
+  for name, (old, new) in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, old, new
 
 class Still(Exception): pass
 def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(traceback.format_stack(frame)[-4:])}")
@@ -1015,6 +1027,10 @@ def stage(name):
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
   (base / "room").mkdir()
   if name.rstrip("!") in ("newer", "trial", "agent"): shutil.copy2(FURB, base / "furb")  # its time tells a newer build
+  if files := HOMES.get(name):
+    (base / "person/.cache").mkdir(parents=True)
+    (base / "person/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")  # else no interpreter is found
+    for path, text in files.items(): (at := base / "person" / path).parent.mkdir(parents=True, exist_ok=True); at.write_text(text)
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
@@ -1055,9 +1071,14 @@ def main():
     name, planted = name.rstrip("!"), name[-1] == "!"
     base = stage(name)
     if planted:
-      kit = base / "home/kits/zz"
-      kit.mkdir()
-      (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
+      if name == "homed": shutil.rmtree(base / "person")
+      if name not in PLANTS: print(f"{name}: no fault is planted for it"); return True
+      if isinstance(PLANTS[name], tuple):  # a kit plants into its own window.py: a copy of it takes its place
+        folder, old, new = PLANTS[name]
+        shutil.copytree(folder, kit := base / "home/kits" / folder.name, ignore=shutil.ignore_patterns("__pycache__"))
+        assert (said := (kit / "window.py").read_text()).count(old) == 1, f"the place of the planted fault of {name} is gone"
+        (kit / "window.py").write_text(said.replace(old, new))
+      else: (kit := base / "home/kits/zz").mkdir(); (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
     began, w = time.monotonic(), Window(base)
     try:
       signal.signal(signal.SIGALRM, still); signal.alarm(STILL)
