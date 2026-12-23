@@ -496,18 +496,23 @@ def owed(texts, Walk):
   w.does("await wish('Burn the house')")
   if rows(w): return f"an agent speaks as a person: {rows(w)}"
 
-def played(texts, Walk):
+def played(texts, Walk, heavy=False):
   """A proof has a short limit first, so it waits for no long command. What needs longer is played again with the whole limit and holds, and one that fails by itself is played once."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
-  plays = lambda: [(n, a[2]) for n, a in w.open.items() if a[0] == "bash" and a[2][0] == "check"]
+  w = _begun(texts, Walk, *("agents", "git", "team") * heavy)
+  if heavy: w.kits["team"][2] = {**w.kits["team"][2], "heavy": "^check$", "folder": "/kits/team"}; w.step("kit", *w.kits["team"]); w.settle()
+  w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
+  def plays():
+    """Each proof that runs, with its limit, also where the kit team runs it in a place."""
+    those = [(n, a[2], re.search(r"team\.py'? heavy (\d+) ", a[2][0])) for n, a in w.open.items() if a[0] == "bash"]
+    return [(n, int(place[1]) if place else words[2]) for n, words, place in those if (json.loads(words[1])["command"] if place else words[0]) == "check"]
   def proof():
     while not plays(): name, (kind, _, words) = next((n, a) for n, a in w.open.items() if a[0] != "reply"); w.give(name, w.good(kind, words))
     return plays()[0]
   w.say(""); w.settle(); w.give(w.reply(), ["await prove('wish1', 'check', 'Open it')", 100])
-  name, words = proof()
-  if words[2] > 120: return f"it waits behind each short command: {words}"
-  w.give(name, None, "it ran longer than its limit and was ended. It wrote:\n")
-  if not plays() or plays()[0][1][2] <= 120: return f"a long proof has no second play: {plays()}, {rows(w)}"
+  name, limit = proof()
+  if limit > 120: return f"it waits behind each short command: {limit}"
+  w.give(name, *([124, "began\n\nended after 120 s of its own time\n[it waited 11 s for a place]\n"],) if heavy else (None, "it ran longer than its limit and was ended. It wrote:\n"))
+  if not plays() or plays()[0][1] <= 120: return f"a long proof has no second play: {plays()}, {rows(w)}"
   w.give(plays()[0][0], [0, "it holds"]); w.settle()
   if rows(w)[0]["state"] != "done": return f"a long proof that holds stands as {rows(w)}"
   w.say(""); w.settle(); w.give(w.reply(), ["await prove()", 100]); w.give(proof()[0], [1, "it failed"])
@@ -558,4 +563,4 @@ else:
 say("noted")""", held)}
 WINDOW_PLANTS = {"closes": ('f"back {int(me.now)}" if k in late and len(late) > 1 else k', "k"), "held": ("name == \"main\" or works_(name)", "True")}
 
-SCENES = {"a person asks for work": owed, "a proof that lasts": played, "what ends says what can be tried": tells, "a goal is reached": reached, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a person asks for work": owed, "a proof that lasts": played, "a proof that lasts and has a place": lambda *x: played(*x, heavy=True), "what ends says what can be tried": tells, "a goal is reached": reached, "a goal that does not move": stuck, "a goal is stopped": halted, "what is no goal": idle_goals, "an answer frees a wish while the list is read": freed, "a wish is with another one before its agent rests": taken, "an agent has what its asks name": holds, "two have one wish": beside, "nobody works on a wish": lost, "a wish is given to another one": assigned, "two agents hear nearly the same": nearly, "an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

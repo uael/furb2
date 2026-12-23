@@ -104,6 +104,13 @@ def _bare(got):
   """What the command gave, without the lines that told a person of its wait."""
   return [got[0], re.sub(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?", "", got[1]), *got[2:]] if isinstance(got, list) else got
 
+def _gave(b):
+  """What came of a command that had a place, as a value or a fault. One that its limit ended says so in the words of the core, since who plays it again with more time looks for them."""
+  if b.exception(): return None, str(b.exception())
+  got = _bare(b.result())
+  if isinstance(got, list) and got[0] == 124 and re.search(r"\nended after \d+ s of its own time\n?(\[it waited [^\n]*\n)?\Z", got[1]): return None, f"it ran longer than its limit and was ended. It wrote:\n{got[1]}"
+  return got, None
+
 @on("call")
 def _watches(kind, *words):
   """An edit is timed, and a heavy command waits for a place, so no agent has to remember either."""
@@ -115,7 +122,7 @@ def _watches(kind, *words):
   b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin}), timeout + 7200, cwd, *rest)
   a.teamed, b.kit = True, a.kit
   del calls[a.id]; send("stop", a.id)
-  b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *((None, str(b.exception())) if b.exception() else (_bare(b.result()),)))))
+  b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *_gave(b))))
   def cancel(msg=None): b.cancel(msg); return Call.cancel(a, msg)
   a.cancel = cancel
 

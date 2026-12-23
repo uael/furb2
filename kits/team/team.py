@@ -114,7 +114,7 @@ def ran(command, most, stdin=""):
   except subprocess.TimeoutExpired:
     for pid in reversed(below(run.pid)):
       with contextlib.suppress(ProcessLookupError): os.kill(pid, signal.SIGKILL)
-    return 124, run.communicate()[0].decode(errors="replace") + f"\nended after {most:.0f} s of its own time"
+    return 124, run.communicate()[0].decode(errors="replace") + f"\nended after {most:.0f} s of its own time\n"
   return run.returncode, out.decode(errors="replace")
 
 def heavy(most, places, command, stdin=""):

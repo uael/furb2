@@ -18,6 +18,8 @@ PLANTS = [
   ("an edit that landed counts again", ": del _edits[p]", ": pass"),
   ("a landing that was refused is told as one that landed", "ok=ok)", "ok=True)"),
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
+  ("one that its limit ended reads as one that failed", "got[0] == 124 and", "got[0] == 1240 and"),
+  ("each command that ends with 124 is told as one that took too long", "got[0] == 124 and re.search(", "got[0] == 124 or re.search("),
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
   ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
   ("one that begins bare is told who the others are", ' or getattr(me, "given", {}).get("bare"): return  #', ": return  #"),
@@ -112,6 +114,9 @@ def waits(texts, Walk):
   if "heavy 90 4" not in command or json.loads(stdin) != {"command": "cargo test", "stdin": "in"} or timeout < 3600: return f"it runs {w.open[n][2]}"
   w.give(n, [0, "ok"])
   if "got 0" not in _all(w): return "what it gave is lost"
+  for code, wrote, says in (124, "began\n\nended after 90 s of its own time\n[it waited 11 s for a place]\n", "it ran longer than its limit"), (124, "ended after 90 s of its own time, says a test\nred\n", "exit 124"):
+    w.say(""); _does(w, "try: await bash('cargo test', timeout=90)\nexcept Refused as why: print('it raised', str(why)[:28])"); [n] = _open(w, "bash"); w.give(n, [code, wrote])
+    if f"it raised {says}" not in _all(w): return f"its end by {code} and {wrote!r} reads as {_all(w)[-300:]}"
   w.say(""); _does(w, "say('it runs'); c = bash('cargo test')"); w.say(""); _does(w, "c.cancel()")
   if _open(w, "bash"): return "a stop leaves the one that waits"
   w.say(""); _does(w, "say('once more'); c = bash('cargo test')"); w.say(""); _does(w, "stop(c.id)")
