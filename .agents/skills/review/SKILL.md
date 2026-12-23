@@ -109,6 +109,7 @@ Two agents then repaired this one within minutes of each other, in two ways, and
 ## Work that was made without its craft
 Judge it file by file, with the skill of that craft in hand, and one verdict for each: it stands, it needs a repair, it is written again. That its checks pass keeps nothing: they prove what it does, and never its form.
 After some twenty changes of `text/engine.py`, read it whole once, as a model does, and list each truth with two homes, each word with two meanings and each part that the wrong owner holds. Single repairs never show what the whole has lost.
+After each change of the engine or a kit, look at its whole file for what the change lets go, such as a branch, a parameter or two functions that are now one. Take that away in the same landing, and look again until you find nothing.
 When a small wish needs a large change of a part that stands, read the decision behind that part again before you review the lines.
 
 ## A design

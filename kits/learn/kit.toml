@@ -3,8 +3,8 @@ default = true  # whether each agent runs it from its start
 
 [settings.minutes]
 type = "number"
-default = 15
-about = "After how many minutes of work an agent is asked which step cost it the most, and to make it cheaper. 0 asks never. An agent at rest is not asked"
+default = 60
+about = "An agent is asked which step cost it the most, and to make it cheaper, before its past shrinks, and after so many minutes of work without that. 0 asks never. An agent at rest is not asked"
 
 [settings.skill]
 type = "text"

@@ -3,6 +3,8 @@ PLANTS = [
   ("the skill that says how is not brought", "  if brings: await own.skill(name)\n", ""),
   ("the skill that says how stays after the question", "    if brings and name in own._on(): own._let_go(name)", "    if False: own._let_go(name)"),
   ("a skill that was on before the question goes with it", "has and name not in own._on()\n", "has\n"),
+  ("what is asked before a past shrinks names no cost", "{_cost() * (_steps()['replies'] >= FEW and bool(settings['minutes']))}", ""),
+  ("the wait that a kit makes counts as a step", " and a.kit not in kits:", ":"),
   ("a question that somebody stopped counts as answered", "  me.learned = row  #", "  pass  #"),
   ("nobody says where this project keeps what it learned", "{places}. What holds", ". What holds"),
   ("the files of the person are named as those of the project", 'return "; ".join([*files', 'return "; ".join([*map(str, me.rules[0]), *files'),
@@ -53,7 +55,7 @@ def taught(texts, Walk):
     for turn, end in enumerate(([], None, [])):
       give("await bash('x')", 400_000 * (turn + 1))
       [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if asks(a)]
-      if sum(t[1].count("how he wants it") for t in w.furb.history + w.furb.inbox) != 1 or "the skill learn says" not in words[2]: return f"it is asked {words[2][:300]} and reads the skill {sum(t[1].count('how he wants it') for t in w.furb.history + w.furb.inbox)} times"
+      if sum(t[1].count("how he wants it") for t in w.furb.history + w.furb.inbox) != 1 or "The skill learn is in front of you" not in words[2]: return f"it is asked {words[2][:300]} and reads the skill {sum(t[1].count('how he wants it') for t in w.furb.history + w.furb.inbox)} times"
       since = int(words[2].partition("after row ")[2].split(" ")[0])
       if turn and (since == 0 or turn == 2 and since != sinces[-1]): return f"question {turn} is about what came after row {since}, and those before said {sinces}"
       sinces.append(since)
@@ -97,9 +99,23 @@ def steps(texts, Walk):
   if (n := sum(a[0] == "ask" for a in w.open.values())) != 1: return f"{n} questions are open at once"
   w.give(w.first("ask"), ["a def"]); ended = w.now / 60
   if not 15 <= w.work(20) - ended < 17: return f"the next question comes after {w.now / 60 - ended:.1f} minutes"
-  if "Last time you changed a def. Before it `build` took 900 s in 9 times, and since then 900 s in 9." not in (told := w.open[w.first("ask")][2][2]): return f"the next question says {told}"
+  if "Before your last change `build` took 900 s in 9 times, and since then 900 s in 9:" not in (told := w.open[w.first("ask")][2][2]): return f"the next question says {told}"
   w.give(w.first("ask"), None, "ada stopped it")
   if any("Traceback" in t[1] for t in w.furb.history + w.furb.inbox): return "a question that a person stops is told as a fault"
+
+def once(texts, Walk):
+  """The question before a past shrinks names what took the longest, but no wait that a kit made, and the hour begins anew after it."""
+  w = worker(texts, Walk); w.kits["compact"] = ["compact", texts["compact"], {"limit": 250_000, "keep": 50_000, "rest": 0, "start": 80_000}]; w.step("kit", *w.kits["compact"])
+  w.kits["waits"] = ["waits", "\"\"\"waits: waits.\"\"\"\n@on('call')\ndef _w(kind, *words):\n  if words[:1] == ('build',): [*names.values()][-1].space.run(bash, 'place')", {}]; w.step("kit", *w.kits["waits"])
+  w.step("ask", "ask9", "int", "work", [])
+  def work(n, used=100):
+    for _ in range(n):
+      w.give(w.first("reply"), ["await bash('build')", used]); w.now += 100
+      while w.first("bash"): w.give(w.first("bash"), [0, f"after {w.now} s"])
+  work(7); work(1, 400_000); told = w.open[w.first("ask")][2][2]
+  if "7 times `build`, 700 s in all" not in told or "`place`" in told: return f"before a compaction it is asked {told}"
+  w.give(w.first("ask"), ["a def"]); w.give(w.first("ask"), {"keep": [], "know": "in short"}); work(6)
+  if w.first("ask"): return f"10 minutes after that question the next one comes: {w.open[w.first('ask')][2][2][:300]}"
 
 def quiet(texts, Walk):
   """No question after a night with no work, for a copy, with 0 minutes, and after a model that failed."""
@@ -129,4 +145,4 @@ def talks(texts, Walk):
     w.say(""); w.work(1, "; say('done')")
   if not 15 <= w.now / 60 < 17: return f"with short talks alone a question comes after {w.now / 60:.1f} minutes, or never"
 
-SCENES = {"a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "no work": quiet, "a person talks": talks}
+SCENES = {"a past that teaches": before, "the skill of the person": taught, "the places of a project": placed, "an hour of work": steps, "one question for both": once, "no work": quiet, "a person talks": talks}

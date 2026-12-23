@@ -1,24 +1,29 @@
-"""learn: before your past shrinks you are asked what it taught, so that it stands where the next agent reads it, and after 15 minutes of work what cost you the most."""
+"""learn: before your past shrinks you are asked what it taught, so that it stands where the next agent reads it, and what cost you the most."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/learn/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/learn/agent.py", span()) shows it.
 async def learn():
   """Ask yourself what the work taught since the last time that stands in no text yet, and write it there. It starts by itself before your past shrinks."""
   name, row, own, since = settings["skill"], loop().row, kits.get("skills"), getattr(me, "learned", 0)
   has = bool(name and own and name in await own.listed())
   brings = has and name not in own._on()
   if brings: await own.skill(name)
-  try: got = await ask(list[str], _teaches(name * has, since, row))
+  try: got = await _asks(_teaches(name * has, since, row))
   finally:
     if brings and name in own._on(): own._let_go(name)  # it is for this question, so the past that comes does not hold it
   me.learned = row  # a question that failed or that somebody stopped leaves its span to the next one
   return got
 
 async def step_back():
-  """Ask yourself which step cost the most since the last time, and change what makes it cheaper. It starts by itself after each 15 minutes of work, or as settings say."""
-  question, took = _question(), {what: (len(each), sum(each)) for what, each in _steps()["took"].items() if what != "reply"}
+  """Ask yourself which step cost the most since the last time, and change what makes it cheaper. The question before a compaction holds it too, so it starts by itself only after an hour of work with none, or as settings say."""
+  return await _asks(f"Step back. {_cost()}Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
+    "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")
+
+async def _asks(question):
+  """Both questions name what took the longest since the last one, whichever that was."""
+  took = {what: (len(each), sum(each)) for what, each in _steps()["took"].items() if what != "reply"}
   try: changed = await ask(list[str], question)
   finally: me.steps = {}  # what this took is no part of the next one
-  me.stepped = {"of": me.name, "changed": changed, "took": took}
+  me.stepped = {"of": me.name, "took": took if changed else {}}
   return changed
 
 def _places():
@@ -27,15 +32,17 @@ def _places():
   return "; ".join([*files[-30:], *own[-60:]])
 
 def _teaches(skill, since, row):
-  how = f"Your past shrinks after this, so do now what the skill {skill} says for a capture before a compaction. It is in front of you. " if skill else (
-    "What did your past teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
-    "Read first what the texts say already: a line that is wrong is changed, and no second one joins it. ")
-  return (f"{how}What is new since the last time stands after row {since} of agent:{me.name}, and all of it is in your past{', but for what an earlier compaction took' * bool(since)}. A line `captured until` names {me.name}/{row}. "
+  how = f"The skill {skill} is in front of you, and says how it is written. " * bool(skill)
+  mark = f"A line `captured until` names {me.name}/{row}. " * bool(skill and "captured until" in _stood[f"skill {skill}"][-1][1])
+  return ("Your past shrinks after this. What did it teach that stands in no text yet? A rule, a wish or a correction that a person gave, in his words. A cause that was hard to find. A way that failed, and why. "
+    f"{how}Read first what the texts say already: a line that is wrong is changed, and no second one joins it. "
+    f"What is new since the last time stands after row {since} of agent://{me.name}, and all of it is in your past{', but for what an earlier compaction took' * bool(since)}. {mark}"
     f"Write each point at the lowest place that all who need it load, and in this project first{', where these stand: ' * bool(places := _places())}{places}. What holds for one folder goes to the AGENTS.md of that folder, "
     "also a new one, since each agent reads it as soon as it works there. What a kind of task needs goes to the skill of that, and what is private or under way to the AGENTS.local.md beside. "
     "Only what would still help if this project were gone goes to ~/.agents, and nothing there has the name of a project. "
-    "Other agents write there too, so read a file again right before you change it, and change it with write(). "
-    "Answer with the paths that you changed, or with none when it taught nothing new.")
+    "Other agents write there too, so read a file again right before you change it, and change it with write(). Commit nothing for these lines alone: they go with your next change. "
+    f"{_cost() * (_steps()['replies'] >= FEW and bool(settings['minutes']))}"
+    "Answer with the paths that you changed, or at once with [] when all of it stands already.")
 
 FEW = 5  # replies that show no cost which comes again, and in which a person has his answer
 
@@ -47,17 +54,15 @@ def _steps():
 def _helped():
   """What the change of the last question did to the command that had cost the most."""
   last, took = getattr(me, "stepped", {}), _steps()["took"]
-  if me.name != last.get("of") or not last["changed"] or not last["took"]: return ""
+  if me.name != last.get("of") or not last["took"]: return ""
   what, (times, seconds) = max(last["took"].items(), key=lambda one: one[1][1])
-  return f"Last time you changed {', '.join(last['changed'])[:300]}. Before it {what} took {seconds:.0f} s in {times} times, and since then {sum(took.get(what, ())):.0f} s in {len(took.get(what, ()))}. Mend it or take it back when it did not help. "
+  return f"Before your last change {what} took {seconds:.0f} s in {times} times, and since then {sum(took.get(what, ())):.0f} s in {len(took.get(what, ()))}: mend what you changed for it, or take it back, when it did not help. "
 
-def _question():
+def _cost():
   now, most = _steps(), sorted(_steps()["took"].items(), key=lambda one: -sum(one[1]))[:6]
   told = "; ".join(f"{len(took)} times {what}, {sum(took):.0f} s in all" for what, took in most)
-  return (f"Step back. {_helped()}In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told or 'nothing was counted'}. "
-    "Which step cost you the most, in seconds, tokens or tries, by what your past shows? Change now what makes it cheaper from here on: a def, a tool, a kit, a skill or a text that you may change. "
-    "Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
-    "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")
+  return (f"{_helped()}In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told or 'nothing was counted'}. "
+    "Which step cost you the most, in seconds, tokens or tries, by what your past shows? Change now what makes it cheaper from here on, when that pays for itself: a def, a tool, a kit, a skill or a text that you may change. ")
 
 @on("compact")
 def _before(): return learn()
@@ -73,7 +78,7 @@ def _spoke(who, to, *_):
 async def _due(id="", value=None, error=None):
   """No timer runs: only work that ends brings the question, so an agent at rest, or off for a night, is asked nothing. While it works, a person who just spoke comes first. At rest he has his answer."""
   now, a = _steps(), names.get(id)  # the end of a question is no work, and _steps() still holds what came before it
-  if isinstance(a, Call) and a.what[0] in ("bash", "reply"):
+  if isinstance(a, Call) and a.what[0] in ("bash", "reply") and a.kit not in kits:  # a wait that a kit makes is none that its agent can change
     now["took"].setdefault(a.what[0] if a.what[0] == "reply" else f"`{' '.join(a.what[1][0].split())[:80]}`", []).append(loop().time() - a.since)
   if error or id.startswith("ask") or id.startswith("reply") and not a or not settings["minutes"] or loop().time() - now["at"] < 60 * settings["minutes"] or now["replies"] - (now["spoke"] if id else 0) < FEW: return
   if any(a.what[0] == "ask" and a.what[1][0] == me.name and a.kit in kits for a in calls.values()): return  # one question of a kit at a time, also of the one that shrinks the past
