@@ -110,20 +110,13 @@ pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<bool> {
   texts::stands(path, before, after)
 }
 
-/// The same words for each way to name a file: by a link, in capitals or by a longer path. Changes of the same file wait for each other
-/// by it.
-///
-/// Two files whose names differ only in capitals get the same words too. They wait without need, which does no harm.
-pub fn identity(real: &Path) -> String {
-  place::identity(real)
-}
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///
 /// Once this returns, the new text is on the disk. Missing folders are made, a link is followed to the file that it names, and that
 /// file keeps its permissions.
 ///
-/// Two writes of the same path in one process must not overlap, since both would use the same file beside it.
+/// The writes of furb in one folder take turns, also those of two sessions.
 pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   whole::replace(path, text)
 }
@@ -144,7 +137,8 @@ impl Change {
   /// Writes the new text, and gives its length for the mind.
   ///
   /// It refuses when a command or a person changed the file after [`plan`], at any moment up to the end of the write, and their text
-  /// stays. A disk that cannot exchange two files in one step leaves a gap of some microseconds.
+  /// stays. Of two sessions that change one text at once, one holds and the other is refused. A disk that cannot exchange two files in one
+  /// step leaves a gap of some microseconds.
   pub fn make(&self) -> Answer<Got> {
     texts::make(self)
   }

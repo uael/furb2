@@ -123,8 +123,6 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
-  /// Each file that is written now, so two writes of one file never meet.
-  writes: BTreeMap<String, Turns>,
 }
 
 /// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
@@ -135,11 +133,6 @@ struct Undone {
   told: String,
 }
 
-/// The writes of one file, one after the other.
-struct Turns {
-  now: Name,
-  later: VecDeque<(Name, Task)>,
-}
 
 /// The state of a write.
 #[derive(Debug, Serialize, Deserialize)]
@@ -287,7 +280,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
       How::Ended | How::Failed => Ok(ended(json!([code, out + more]))),
-      How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code, and it may have been cut. It runs no more. It wrote:\n{out}{more}")),
+      How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code. It may have been cut, or never have begun. It runs no more. It wrote:\n{out}{more}")),
       How::Late => Err(format!("it ran longer than its limit and was ended. It wrote:\n{out}")),
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),
     }
@@ -307,7 +300,7 @@ impl Session {
     let config = Config::read(&shipped, &places, None, &known).kept(&shipped, &places);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0, writes: BTreeMap::new(),
+      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
     })
   }
 
@@ -572,7 +565,7 @@ impl Session {
       Done::Ended { act, got } => self.ended(act, got),
       Done::Planned { act, change } => {
         if !self.open.contains_key(&act) {
-          return Ok(self.follow(&act).into_iter().collect());
+          return Ok(Vec::new());
         }
         let state = Written::Planned(change.path.clone(), change.before.clone(), change.after.clone());
         self.log.state(&act.0, &act.1, &serde_json::to_string(&state)?)?;
@@ -621,9 +614,8 @@ impl Session {
     Ok(())
   }
 
-  /// The world ended an act. Its mind hears so, unless it gave the act up. When it was a write, the next one of that file begins.
+  /// The world ended an act. Its mind hears so, unless it gave the act up.
   fn ended(&mut self, act: Name, got: Answer<Got>) -> Result<Vec<Task>> {
-    let next = self.follow(&act);
     if self.open.get(&act).is_some_and(|said| kind(said) == "config") {
       self.look()?;
     }
@@ -635,7 +627,7 @@ impl Session {
         Err(why) => self.end(&act, Err(why), None),
       }
     }
-    Ok(next.into_iter().collect())
+    Ok(Vec::new())
   }
 
   /// Whether each open prompt of a mind waits for something that can come: an act that is open after this step, or a moment. A step that
@@ -862,7 +854,7 @@ impl Session {
       Ok(Act::Read(one)) if one.path.starts_with("mind:") => self.look_back(&act, one.path.trim_start_matches("mind:"))?,
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
       Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted: wanted.into() })),
-      Ok(Act::Write(one)) => return self.plan(act, one, state),
+      Ok(Act::Write(one)) => return Ok(Some(self.plan(act, one, state)?)),
       Ok(Act::Prompt(one)) if state.as_deref() == Some(STOP) => {
         if self.minds.contains_key(&one.to) {
           self.pass(&act, &one);
@@ -913,8 +905,8 @@ impl Session {
     Ok(())
   }
 
-  /// A change of a file. It replaces the text that it was made from and no other, and it takes its turn when that file is written now.
-  fn plan(&mut self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
+  /// A change of a file. It replaces the text that it was made from and no other, whoever else writes there at that moment.
+  fn plan(&mut self, act: Name, new: act::Write, state: Option<String>) -> Result<Task> {
     let real = self.places.real(&new.cwd, &new.path);
     let (basis, was) = match (state.map(|state| serde_json::from_str(&state)).transpose()?, new.base.clone()) {
       (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after))),
@@ -926,28 +918,7 @@ impl Session {
         (Basis::Seen(seen), None)
       }
     };
-    let at = files::identity(&real);
-    let task = Task::Plan { act: act.clone(), real, new, basis, was };
-    if let Some(turns) = self.writes.get_mut(&at) {
-      turns.later.push_back((act, task));
-      return Ok(None);
-    }
-    self.writes.insert(at, Turns { now: act, later: VecDeque::new() });
-    Ok(Some(task))
-  }
-
-  /// The next write of the file that this act wrote, when it was a write.
-  fn follow(&mut self, act: &Name) -> Option<Task> {
-    let at = self.writes.iter().find(|(_, turns)| turns.now == *act).map(|(at, _)| at.clone())?;
-    let turns = self.writes.get_mut(&at)?;
-    while let Some((next, task)) = turns.later.pop_front() {
-      if self.open.contains_key(&next) {
-        turns.now = next;
-        return Some(task);
-      }
-    }
-    self.writes.remove(&at);
-    None
+    Ok(Task::Plan { act, real, new, basis, was })
   }
 
   fn job(&self, (mind, name): &Name) -> PathBuf {

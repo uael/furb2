@@ -1,6 +1,7 @@
 //! Texts as a whole: how one takes the place of another, and what tells two of them apart.
 //!
-//! A file is written beside its place, synced, and then renamed into it, which the system does at once.
+//! A file is written beside its place, synced, and then renamed into it, which the system does at once. The rename stands in the folder,
+//! so the folder is synced after it, or a loss of power could take it back.
 
 use rustix::{fs::{CWD, RenameFlags, renameat_with}, io::Errno};
 use sha2::{Digest as _, Sha256};
@@ -8,9 +9,10 @@ use std::{fmt, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
 
 pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   let (path, new) = beside(path, &process::id().to_string())?;
+  let turn = turn(&path)?;
   lay(&path, &new, text)?;
   fs::rename(&new, &path)?;
-  synced(&path)
+  turn.sync_all()
 }
 
 /// Puts a text in the place of the one with the digest `before`, or where no file stands. When something else stands there, it stays, and
@@ -20,6 +22,7 @@ pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
 /// write: it is found in the file beside, and goes back.
 pub(crate) fn put(path: &Path, text: &[u8], before: Option<&str>, after: &str) -> io::Result<bool> {
   let (path, new) = beside(path, after)?;
+  let turn = turn(&path)?;
   lay(&path, &new, text)?;
   let Some(before) = before else {
     let done = match renameat_with(CWD, &new, CWD, &path, RenameFlags::NOREPLACE) {
@@ -28,14 +31,14 @@ pub(crate) fn put(path: &Path, text: &[u8], before: Option<&str>, after: &str) -
       Err(why) if lacks(why) || why == Errno::EXIST => fs::remove_file(&new).map(|()| false),
       Err(why) => Err(why.into()),
     };
-    synced(&path)?;
+    turn.sync_all()?;
     return done;
   };
   match exchange(&new, &path) {
     Ok(()) => {}
     Err(why) if lacks(why) && held(&path)? == before => {
       fs::rename(&new, &path)?;
-      synced(&path)?;
+      turn.sync_all()?;
       return Ok(true);
     }
     Err(why) if lacks(why) || why == Errno::NOENT => return fs::remove_file(&new).map(|()| false),
@@ -47,7 +50,7 @@ pub(crate) fn put(path: &Path, text: &[u8], before: Option<&str>, after: &str) -
     back(&path, &new, after.to_owned(), was)?;
   }
   fs::remove_file(&new)?;
-  synced(&path)?;
+  turn.sync_all()?;
   Ok(done)
 }
 
@@ -57,7 +60,11 @@ pub(crate) fn cleared(path: &Path, before: Option<&str>, after: &str) -> io::Res
   if !new.exists() {
     return Ok(());
   }
-  let was = held(&new)?;
+  let _turn = turn(&path)?;
+  let was = match held(&new) {
+    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(()),  // another session wrote the same text, and has ended
+    was => was?,
+  };
   // Beside the old text stands the new one, or the part of it that was written before the kill.
   if before.is_some_and(|before| before != was) && was != after && held(&path).is_ok_and(|now| now == after) {
     back(&path, &new, after.to_owned(), was)?;
@@ -85,9 +92,24 @@ fn exchange(new: &Path, path: &Path) -> Result<(), Errno> {
   renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE)
 }
 
-/// Whether a disk knows no such rename.
+/// Whether a disk knows no such rename, or no lock.
 fn lacks(why: Errno) -> bool {
-  why == Errno::NOTSUP || why == Errno::INVAL || why == Errno::NOSYS
+  [Errno::NOTSUP, Errno::OPNOTSUPP, Errno::INVAL, Errno::NOSYS].contains(&why)
+}
+
+/// The turn of one write among all that furb writes in a folder, in each session of this machine. It ends when the value is dropped, or
+/// with the process.
+///
+/// The folder itself holds the lock, so each name of a file finds it and no file of a lock stays behind. A disk with no locks goes
+/// without: [`put`] still finds the text of another, and only a reader can then see a text that is taken back.
+fn turn(path: &Path) -> io::Result<fs::File> {
+  let folder = path.parent().ok_or_else(|| io::Error::other("no name of a file"))?;
+  fs::create_dir_all(folder)?;
+  let turn = fs::File::open(folder)?;
+  match turn.lock() {
+    Err(why) if !Errno::from_io_error(&why).is_some_and(lacks) => Err(why),
+    _ => Ok(turn),
+  }
 }
 
 fn held(path: &Path) -> io::Result<String> {
@@ -103,9 +125,6 @@ fn beside(path: &Path, mark: &str) -> io::Result<(PathBuf, PathBuf)> {
 }
 
 fn lay(path: &Path, new: &Path, text: &[u8]) -> io::Result<()> {
-  if let Some(folder) = path.parent() {
-    fs::create_dir_all(folder)?;
-  }
   let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).open(new)?;
   file.write_all(text)?;
   if let Ok(old) = fs::metadata(path) {
@@ -114,10 +133,6 @@ fn lay(path: &Path, new: &Path, text: &[u8]) -> io::Result<()> {
   file.sync_all()
 }
 
-/// A rename stands in the folder, so a loss of power can take it back until the folder is synced too.
-fn synced(path: &Path) -> io::Result<()> {
-  path.parent().map_or(Ok(()), |folder| fs::File::open(folder)?.sync_all())
-}
 
 pub(crate) fn digest(text: &[u8]) -> String {
   let hash = Sha256::digest(text);
