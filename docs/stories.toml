@@ -774,22 +774,36 @@ way = [
   "In the evening he says what must stand in the morning.",
   "Limits, a lost network and kills come in the night.",
   "In the morning he reads what is done and what was decided, and takes one thing back.",
-  { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", at = "kits" },
-  { says = "He asks why something was decided, and reads the ways that there were, their weights and whether it is done.", at = "kits/choose" },
+]
+lines = [
+  { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
+  { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", run = "flows:goal + breaks:goals", at = "kits/wishes" },
+
+  { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", at = "kits/git" },
+  { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", at = "kits/git" },
   { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was, and when it stopped, why.", at = "kits/wishes" },
   { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", at = "kits/choose" },
   { says = "The window shows what furb begins by itself, when it comes next and how the last run ended, and a press starts, pauses or ends it.", at = "window" },
   { says = "At an hour that he sets an agent opens a report for him in a pane of its own, and takes no key from what he types.", at = "kits/rex" },
 ]
+
+[[story]]
+name = "what-was-done"
+when = "next"
+ruled = 2026-12-23
+wants = "I come back and see at once what was done and decided without me, and take back what I do not want."
+way = [
+  "he comes back after a night",
+  "he reads what was finished, what was decided and what waits for him",
+  "he asks why, and reads the ways that there were",
+  "one press takes a decision back, and the work goes on from there",
+]
 lines = [
-  { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
   { says = "What was decided while he was away stands on a list, and one press takes a decision back.", at = "kits/choose" },
-  { says = "He gives a goal, and the work goes on until its proof passes.", at = "kits/wishes", run = "flows:goal + breaks:goals" },
   { says = "After an absence each agent reads how long it was.", at = "text", run = "walks:a date" },
   { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory", run = "walks:an agent was away while others changed files" },
   { says = "After an absence an agent reads where git stands.", at = "kits/git", run = "walks:who comes back" },
-  { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", at = "kits/git" },
-  { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", at = "kits/git" },
+  { says = "He asks why something was decided, and reads the ways that there were, their weights and whether it is done.", at = "kits/choose" },
 ]
 
 # ---- later: more people, more places

@@ -195,6 +195,7 @@ def faults(text, known, rows, there):
     if who in names: bad.append(f"two stories have the name {who}")
     names.add(who)
     if story["when"] not in WHEN: bad.append(f"{who}: when is now, next or later")
+    if odd := [step for step in story["way"] if not isinstance(step, str)]: bad.append(f"{who}: {len(odd)} lines stand in its way and not in its lines, so --open shows them to nobody")
     if not 2 <= len(story["lines"]) <= 12: bad.append(f"{who} has {len(story['lines'])} lines. One with more than 12 is two stories")
     for line in story["lines"]:
       for name in (bare(one).partition(":")[0] for one in parts(line)):
@@ -209,7 +210,7 @@ def judge():
   known, rows, there = checks.found(checks.tree("stories")), criteria(), lambda at: bool(at) and (ROOT / at).exists()
   text = LIST.read_text()
   bad = faults(text, known, rows, there)
-  plants = {"a run that nothing has": ('run = "', 'run = "gone-'), "a folder that is gone": ('at = "', 'at = "gone/'), "an order that is none": ('when = "now"', 'when = "soon"'), "a story with no way": ("way = [", "path = [")}
+  plants = {"a run that nothing has": ('run = "', 'run = "gone-'), "a folder that is gone": ('at = "', 'at = "gone/'), "an order that is none": ('when = "now"', 'when = "soon"'), "a story with no way": ("way = [", "path = ["), "a line in a way": ("way = [\n", 'way = [\n  { says = "He sees it." },\n')}
   unseen = [what for what, (old, new) in plants.items() if old not in text or not faults(text.replace(old, new, 1), known, rows, there)]
   owners = [{"name": "one", "owns": ["a", "b/c.py"]}, {"name": "two", "owns": ["a/deep", "b"]}]
   if (got := {who: dict(parts) for who, parts in work(["a/x", "a/deep/y", "b/c.py", "b/d.py", "z"], owners).items()}) != {"one": {"a": ["a/x"], "b/c.py": ["b/c.py"]}, "two": {"a/deep": ["a/deep/y"], "b": ["b/d.py"]}, "nobody": {"z": ["z"]}}:
