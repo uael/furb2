@@ -120,7 +120,7 @@ def one(i, f, s, on):
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
-  return text((label, "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", cut=not on, on=f"choice pick {i}")
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", cut=not on, on=f"choice pick {i}")
 
 def body(a, f, s, on):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""

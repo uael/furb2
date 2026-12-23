@@ -118,12 +118,12 @@ def plain(w):
   w.until("● script"); w.type("Go\r")
   w.until("Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
   w.until("How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
-  w.until("Which one"); w.type("\t2\r"); w.until("got False 12 blue")
+  w.until("Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 WINDOWS = {
   "plain": ("""one = await prompt(bool, "Shall I?", to="@people")
 two = await prompt(int, "How many?", to="@people")
-three = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")
+three = await prompt(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
 tell(f"got {one} {two} {three}")""", plain),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
   "runs_out": ("""tell(f"got {await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)}")""", runs_out),
