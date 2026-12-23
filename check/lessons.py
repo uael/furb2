@@ -22,7 +22,7 @@ from kills import ROOT, TMP
 LIST = ROOT / "check/lessons.toml"
 
 def files(where):
-  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md")]
+  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md", ".yml")]
 
 def runs(path):
   """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
