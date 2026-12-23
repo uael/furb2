@@ -459,7 +459,30 @@ How each ring opens:
   each crate and tells no reader what can fail.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
-### 24. A choice put to people
+### 24. What a person wants
+
+His words: "because I asked for a lot of stuff that I feel like I need to repeat and I would rather not repeat please". The kit `wishes`
+keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The heap of one mind (70): it goes with its session, and no other mind or window reads it |
+| Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
+| What may stand there | Only words that a person said, which the kit finds in what the mind read. A person is free | 90. What the mind makes of them (35): his meaning goes with his words |
+| What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
+| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the mind (10): this is what made him repeat |
+| What takes it back | His words, or his own `/drop` | 90. A reason of the mind (20) |
+| A message that a mind passed over | It is told once, when the mind comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
+| A mind that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
+| A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
+| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what a mind makes of a wish |
+
+- `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
+- A file that a person broke by hand is never written over, and the mind and the window say what is wrong in it.
+- A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
+- `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
+
+### 25. A choice put to people
 
 The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
 the first right answer are those of each prompt.

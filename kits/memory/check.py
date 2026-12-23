@@ -56,12 +56,13 @@ def asked(walk):
 
 def finish(walk): judge(walk, walk.rule)
 
-def forgot(texts, Walk):
-  """A mind lets go of all that it read. It reads the rules again with nothing else to wake it."""
-  w = Walk(texts, ["memory"]); w.step("prompt", "prompt9", "int", "work", []); w.rest()
-  w.step("prompt", "prompt9", "int", "more", [])
-  while name := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(name, w.good("files", w.open[name][2]))
-  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nclose(0)", 100]); w.rest()
-  if not w.furb.holds("./AGENTS.md"): return "the rules that it forgot come no more"
+def forgets(texts, Walk):
+  """A mind that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
+  w = Walk(texts, ["memory"])
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.say(""); settle()
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
+  judge(w, w.rule)
 
-SCENES = {"a mind that forgets its rules": forgot}
+SCENES = {"rules outlive a compaction": forgets}
