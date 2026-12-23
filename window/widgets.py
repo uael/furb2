@@ -509,7 +509,7 @@ def picks(a):
   """What a question lets choose from, as [text, value]."""
   answer_type = a.words[1]
   if answer_type == "bool": return [["yes", True], ["no", False]]
-  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\]", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
+  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\](?: \| str)?", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
   return []
 
 def chosen(a, value): return next((t for t, v in picks(a) if v == value), short(value))
@@ -519,6 +519,7 @@ def meant(a, said):
   answer_type, said, those = a.words[1], said.strip(), picks(a)
   if those:
     near = [v for i, (t, v) in enumerate(those) if said == str(i + 1) or t.lower() == said.lower()] or [v for t, v in those if said and t.lower().startswith(said.lower())]
+    if not near and answer_type.endswith("| str"): return said
     if len(near) != 1: raise ValueError("choose " + ", ".join(t for t, _ in those))
     return near[0]
   if answer_type == "str": return said
