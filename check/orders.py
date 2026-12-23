@@ -143,7 +143,7 @@ PLANTS = [
   ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
   ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
   ("a print that was read wakes the agent again", "p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
-  ("news is told and wakes nobody", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
+  ("news is told and wakes nobody", '        p.unread, p.now, p.idle, p.why = True, True, 0, ""', '        p.idle, p.why = 0, ""'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
   ("what a person said is forgotten", ' or t[0][0] == "@" or', " or"),
@@ -557,6 +557,7 @@ class Walk:
     self.clear(); self.owed, self.got, self.looks = Counter(), Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.history)]
     self.step("created", f"agent{self.rows + 1}", "script", *[given] * (given is not None))
     if given: self.said = [text for text in self.said if any(text in t[1] for t in self.furb.history)]  # who made it may have left some of the past out for it
+    if self.marks: self.marks[-1] = len(self.events), self.state()  # a going back to here knows it too
     if box := self.kernel.names.get("box"): box.put_nowait(1)  # what a program of the source waits for comes in the copy too
 
   def rest(self):
@@ -991,7 +992,7 @@ def interrupts(texts, Walk):
   """While the model only thinks, the words of a person come first and what it thought of is asked again. What it writes goes on to its end, and the words of another agent wait."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", []); asked = lambda: next((n, a[1]) for n, a in w.open.items() if a[0] == "reply")
   for _ in range(2): w.give(asked()[0], ["print('x')", 100])
-  first = asked()[0]; w.step("message", "judge", "", "", "a word")
+  first = asked()[0]; w.step("message", "judge", "", "", "ok")
   if asked()[0] != first: return "the word of another agent stops what the model thinks"
   w.step("message", "@ada", "", "", "ok")
   if asked()[1] != "room" or first in w.open: return f"a person waits for {w.open}"
