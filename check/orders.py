@@ -143,6 +143,10 @@ PLANTS = [
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
+  ("a question stands when the kit that it waited for is there", '_goes_on("no kit ")', "pass"),
+  ("a question stands when another model answers", "    _goes_on()\n", ""),
+  ("each setting takes a question away", "a.needs and words in a.needs", "a.needs"),
+  ("a question goes away and nobody goes on", "    if a.by: hearer(a.by).unread = True\n    a.cancel()", "    a.cancel()"),
   ("a question goes back to who cannot answer it", "is not p), None)", "is not p), p)"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
@@ -1124,6 +1128,17 @@ def signed_out(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask90", "int", "work", [], "kid")
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, "needs a person: nobody is signed in")
   if (asked := [a[2][0] for a in w.open.values() if a[0] == "ask"]) != ["@people"]: return f"the login is asked of {asked}"
+
+@own("a question whose cause ends by itself")
+def goes_on(texts, Walk):
+  """The people are asked for what only they can do. Once that is there the work goes on and the question goes away, and nothing else takes it away."""
+  no_kit, login = "no kit that is on answers for the model x", "nobody is signed in"
+  for why, key, value, goes in (no_kit, "kits.x.on", True, True), (no_kit, "theme", "dark", False), (login, "kits.x.on", True, False), (login, "model", "other", True), (no_kit, "kits.y.on", True, True):
+    w = Walk(texts, []); w.say("") if key == "kits.y.on" else w.step("ask", "ask90", "int", "work", [], "@ada")
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, f"needs a person: {why}")
+    if [a[0] for a in w.open.values()] != ["ask"]: return f"after {why!r} there runs {w.open}"
+    w.step("set", key, value, None, "furb.toml", 1)
+    if (runs := [a[0] for a in w.open.values()]) != ["reply" if goes else "ask"]: return f"after {why!r} and {key} = {value} there runs {runs}"
 
 @own("a question of who cannot go on")
 def circles(texts, Walk):

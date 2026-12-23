@@ -68,7 +68,7 @@ class Out(Text):
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end."""
   heard, got, rest = False, "", ""
-  show = kit = what = parts = said = None
+  show = kit = what = parts = said = needs = None
   _asyncio_future_blocking = None  # so gather and wait_for go by __await__
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
@@ -654,7 +654,8 @@ def _stuck(p, idle):
     task = _task(p)
     asker = "@people" if not task or task.asker[:1] in "@" or task.asker == me.name or p.why.startswith("needs a person") else task.asker
     task = task or p
-    ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
+    a = ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
+    a.needs = p.why if p.why.startswith("needs a person") else None
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
@@ -662,13 +663,21 @@ def _stuck(p, idle):
 def _set(key, value):
   if key == "machine": me.machine = value
   if key == "model" and "by" not in me.given: _take(value)  # a task keeps its model
+  if key[:5] in ("kits.", "model"): _goes_on("no kit ")  # one may answer for the model now
 
 def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
+    _goes_on()
     _again()
   return name
+
+def _goes_on(words=""):
+  """What only the people could help with goes on by itself, since what it waited for is there, and its question goes away. words stand in why it could not."""
+  for a in [a for a in calls.values() if a.needs and words in a.needs]:
+    if a.by: hearer(a.by).unread = True
+    a.cancel()
 
 def _again(said=False):
   """Ask anew where a reply ran nothing yet. For words of a person only while none of it came, since the rest of one that is written comes soon."""

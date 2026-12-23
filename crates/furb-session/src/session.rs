@@ -1330,7 +1330,8 @@ impl Session {
     let home = Rc::clone(&self.home);
     let kit = match home.config.takes(&one.model) {
       Ok(kit) => kit,
-      Err(why) => return self.end(&call, Err(why)),
+      // The same ask would only meet it again, so the agent asks the people at once.
+      Err(why) => return self.end(&call, Err(format!("needs a person: {why}"))),
     };
     let Some(life) = &self.life else { return Ok(()) };
     // The log alone says what stands before a reply: one that no model answered, or that was stopped at once, stands there too.

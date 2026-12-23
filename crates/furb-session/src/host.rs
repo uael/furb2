@@ -676,7 +676,9 @@ impl Host {
     let due = self.agents.values().filter(|_| !holds).filter_map(Session::clock).fold(self.people.due(), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    // What a question to the people waits for can come by a file, with nobody who looks on.
+    let asks = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "ask"));
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else if asks { 5.0 } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.

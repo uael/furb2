@@ -582,10 +582,19 @@ impl Config {
     kit.models.iter().any(|one| names(one, model)) || self.services(kit).any(|name| model.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
   }
 
-  /// The first kit that is on and answers for a model, whatever its effort, or which models they answer for.
+  /// The first kit that is on and answers for a model, whatever its effort, or how one comes that does.
   fn answering(&self, model: &str) -> Outcome<&Kit> {
-    let models = || self.running().flat_map(|kit| self.answered(kit)).collect::<Vec<_>>();
-    self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| format!("no kit that is on answers for the model {}", other(model, &models())))
+    self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| {
+      let models: Vec<String> = self.running().flat_map(|kit| self.answered(kit)).collect();
+      let off = || self.kits.iter().filter(|kit| !self.runs(&kit.name) && !self.answered(kit).is_empty());
+      let known = if models.is_empty() { String::from(model) } else { other(model, &models) };
+      let one = off().find(|kit| self.answers(kit, model)).or_else(|| off().next().filter(|_| models.is_empty()));
+      let way = one.map_or(String::new(), |kit| {
+        let key = on(&kit.name);
+        format!(". Turn one on: /config {key} true, or `furb config {key} true` in a terminal")
+      });
+      format!("no kit that is on answers for the model {known}{way}")
+    })
   }
 
   pub(crate) fn effort(&self, model: &str, level: &str) -> Outcome<String> {

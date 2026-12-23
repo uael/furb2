@@ -52,6 +52,7 @@ held = [
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "check/breaks.py halts" },
+  { law = "What waits for a kit that asks models says once how to turn one on, and goes on by itself when it is there.", case = "check/breaks.py kitless" },
   { law = "An asker hears that its ask was stopped.", case = "check/breaks.py cancel" },
   { law = "A result that nobody awaited is told.", case = "check/orders.py a result that nobody awaited is lost" },
   { law = "An agent that gets nowhere is told so, then a person is asked with the cause.", case = "check/orders.py an agent that is stuck is not told" },
