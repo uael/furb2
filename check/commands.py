@@ -102,7 +102,7 @@ def faults(texts):
 PLANTS = [
   ("a word with = is lost", "    given[m[1]] = m[2]\n", "    pass\n"), ("a type is not taken", "  if kind is str: return said\n", "  return said\n"),
   ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", "rest.split(None, len(takes) - 1)", "rest[:3].split(None, len(takes) - 1)"),
-  ("a function has no first line", '  """Take each text of furb and its kits as its file is now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
+  ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
 ]
 
 if __name__ == "__main__":

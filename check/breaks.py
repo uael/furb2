@@ -6,7 +6,7 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -18,6 +18,11 @@ class Broken(Exception): pass
 
 def law(holds, *seen):
   if not holds: raise Broken(" ".join(map(str, seen))[:900])
+
+def hung(side):
+  """The other end of a pipe, once a read hangs on it. `side` is a second hard link, since the first name can go to another file."""
+  try: return os.open(side, os.O_WRONLY | os.O_NONBLOCK)
+  except OSError: return None
 
 class Play(Session):
   """A session whose model never has anything to say: each prompt brings its own first programs."""
@@ -515,6 +520,43 @@ def turns(s):
 got = await asyncio.gather(write(t.replace("A", "A{n}")), write(u.replace("B", "B{n}")), return_exceptions=True)
 close([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got) == 1, "of two writes by two names there held", got)
+  pipe, side = s.work / "p", s.work / "side"
+  os.mkfifo(pipe); os.link(pipe, side); (s.work / "q").symlink_to("p")
+  id = s.ask("b", """a = write('p', 'mine')
+await bash('while ! test -f swapped; do sleep 0.01; done')
+b = write((await read('q')).replace('theirs', 'yours'))
+await bash('sleep 0.5; echo > known')
+await asyncio.gather(a, b, return_exceptions=True)
+close([a.id, b.id])""")
+  fd = s.until("reader of the pipe", 20, lambda: hung(side))
+  pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
+  s.until("second write", 20, lambda: s.file("known"))
+  os.write(fd, b"A"); os.close(fd)
+  first, second = s.answer(id)
+  ended = [said[1] for said in s.said("done", acts=False) if said[1] in (first, second)]
+  law(ended == [first, second], "a write by a link did not wait for the one before it:", ended)
+  law(s.file("p") == "yours", "after both the file holds", s.file("p"))
+
+@case
+def tables(s):
+  """A log of an older build was changed with no version, and one of a newer build was opened as if it were known."""
+  law(s.answer(s.ask("a", "x = 41\nclose(x)")) == 41, "the first answer is", s.said("close")); s.rest()
+  def change(*asks):
+    db = sqlite3.connect(s.place / "log", isolation_level=None)
+    try: return [db.execute(ask).fetchall() for ask in asks]
+    finally: db.close()
+  shape = lambda: (s.rows("pragma user_version")[0][0], {name for name, in s.rows("select name from pragma_table_info('mind')")} >= {"clock", "chance"})
+  now, _ = shape()
+  law(now > 0, "the log has no version")
+  for n, gone in enumerate((["clock", "chance"], ["chance"], [])):  # the three logs that builds made before the first version
+    s.end(); change(*(f"alter table mind drop column {name}" for name in gone), "pragma user_version = 0"); s.begin_again()
+    law(s.answer(s.ask(f"b{n}", "close(x)")) == 41 and shape() == (now, True), "a log without", gone, "is now", shape(), s.said("close")); s.rest()
+  s.end(); change(f"pragma user_version = {now + 1}")
+  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+  law(asked.returncode and "a newer furb" in asked.stderr, "of a log of a newer build furb says", asked)
+  law(change("pragma user_version") == [[(now + 1,)]], "a log of a newer build has another version now")
+  change(f"pragma user_version = {now}"); s.begin_again()
+  law(s.answer(s.ask("c", "close(x)")) == 41, "after all of them", s.said("close"))
 
 @case
 def between(s):
@@ -522,11 +564,8 @@ def between(s):
   pipe, side = s.work / "p", s.work / "side"
   def give(text):
     """Let the read that hangs on the pipe end with this text."""
-    fd = s.until("reader of the pipe", 20, lambda: opened())
+    fd = s.until("reader of the pipe", 20, lambda: hung(side))
     os.write(fd, text); os.close(fd)
-  def opened():
-    try: return os.open(side, os.O_WRONLY | os.O_NONBLOCK)
-    except OSError: return None
   os.mkfifo(pipe); os.link(pipe, side)
   id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nclose(got)")
   acts = lambda: [state for name, state in s.rows("select name, state from act") if name.startswith("write")]
@@ -543,6 +582,13 @@ def between(s):
   s.again()
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
+
+@case
+def far(s):
+  """A home whose path is too long for a socket ended the daemon, and nobody was told why."""
+  env = {**s.env, "FURB_HOME": str(s.folder / ("deep" * 25))}
+  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=env, capture_output=True, text=True, timeout=60)
+  law(asked.returncode and "too long for a socket" in asked.stderr and "FURB_HOME" in asked.stderr, "furb says", asked)
 
 def ends(place):
   """The last rows of a session that broke, without the ticks of its clock, so nobody has to ask its log by hand."""
@@ -570,8 +616,9 @@ def broke(revision, names):
   old = TMP / f"furb-v2-at-{at}"
   if not (old / "target/debug/furb").exists():
     old.mkdir(parents=True, exist_ok=True)
-    subprocess.run(f"git archive {at} | tar -x -C '{old}'", shell=True, cwd=ROOT, check=True)
     if (ROOT / "target").exists() and not (old / "target").exists(): subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(ROOT / "target"), str(old / "target")], check=True)
+    # The texts come after the copy of target and with the time of now, or cargo takes the build of this folder for that of the revision.
+    subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
     with open(TMP / "furb-v2-build.lock", "a") as lock:
       fcntl.flock(lock, fcntl.LOCK_EX)

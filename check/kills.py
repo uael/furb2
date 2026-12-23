@@ -158,11 +158,13 @@ def main():
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
   unseen = {"bash", "reply", "write", "read", "no act", "a shut door"} - during.keys()
   if kills >= 500 and unseen: wrong.append(f"no kill met {sorted(unseen)}")
+  again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:
     seen = any("done twice" in w for w in wrong)
-    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}")
+    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
     return not seen
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
+  print(again)  # the last line, since a caller keeps the end
   return bool(wrong)
 
 if __name__ == "__main__": sys.exit(main())

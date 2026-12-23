@@ -66,6 +66,12 @@ def runs():
   code, out = ran(sys.executable, "-B", "check/run.py")
   return [out[-1500:]] if code else []
 
+def tries():
+  """Each program that a kit brings is proved by the try beside it, with nobody asked."""
+  found = sorted(ROOT.glob("kits/*/try*.py"))
+  told = [f"{path.relative_to(ROOT)}: {out[-1500:]}" for path in found for code, out in [ran(sys.executable, "-B", str(path))] if code]
+  return told if found else ["no kit brings a try"]
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -78,6 +84,7 @@ LANES = [
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
+  [("tries", tries)],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
 ]
