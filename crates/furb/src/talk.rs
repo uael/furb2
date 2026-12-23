@@ -133,12 +133,27 @@ fn key() -> String {
   format!("{:016x}", RandomState::new().build_hasher().finish())
 }
 
+/// Whether this line says that the main mind went back to before a task, so nobody works on it any more.
+fn left(line: &Value, task: &str) -> bool {
+  let number = |at: &str| line.pointer(at).and_then(Value::as_i64);
+  let word = |at: &str, sought: &str| line.pointer(at).is_some_and(|word| word == sought);
+  let (Some(to), Some(row), Ok(asked)) = (number("/fact/said/1"), number("/fact/row"), task.trim_start_matches("prompt").parse::<i64>()) else { return false };
+  word("/fact/said/0", "back") && word("/fact/mind", MAIN) && number("/fact/cause") == Some(0) && line.pointer("/fact/cut").is_none_or(Value::is_null) && to <= asked && asked < row
+}
+
+/// Why a task that was left has no answer.
+const LEFT: &str = "the main mind went back to before this task, so nobody works on it";
+
 /// Ask the main mind, and print its answer.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  let mut id = String::new();
+  let (mut id, mut gone) = (String::new(), false);
   talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "prompt": text})), |line| {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("prompt{row}");
+    }
+    gone = left(line, &id);
+    if gone {
+      return Ok(true);
     }
     let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
     // Each mind counts its own rows, so another one can have a prompt of the same name.
@@ -147,7 +162,8 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
     }
     writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;
     Ok(true)
-  })
+  })?;
+  if gone { Err(Fault::Refused(LEFT.to_owned())) } else { Ok(()) }
 }
 
 /// Say something in the room, or give a command and print its answer.
@@ -212,7 +228,6 @@ struct Look {
 #[derive(serde::Deserialize)]
 struct Told {
   n: i64,
-  row: i64,
   mind: String,
   cause: i64,
   said: Vec<Value>,
@@ -244,8 +259,8 @@ impl Look {
       let after = if self.fault.is_empty() { String::new() } else { format!("\nThe last fault: {}", self.fault) };
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", fact.word(4)))));
     }
-    if !act && kind == "back" && fact.mind == MAIN && fact.cut.is_none() && let (Some(to), Ok(asked)) = (fact.said.get(1).and_then(Value::as_i64), self.id.trim_start_matches("prompt").parse::<i64>()) && to <= asked && asked < fact.row {
-      return Ok(Some(Err(format!("{MAIN} went back to before this task, so nobody works on it"))));
+    if left(line, &self.id) {
+      return Ok(Some(Err(LEFT.to_owned())));
     }
     if act && kind == "close" && fact.mind == MAIN && fact.word(2) == self.id {
       return Ok(Some(Ok(fact.word(3))));
