@@ -66,7 +66,7 @@ pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {
 }
 
 pub(crate) fn last(db: &Connection) -> Result<(i64, f64)> {
-  Ok(db.query_row("select coalesce(max(row), 0), coalesce(max(at), 0.0) from log", [], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  Ok(db.query_row("select row, at from log order by row desc limit 1", [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?.unwrap_or_default())
 }
 
 /// Keep a text that others name by its digest.

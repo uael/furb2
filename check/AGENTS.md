@@ -3,7 +3,7 @@
 Load the skill `testing` before you write one, and `design-work` before you change when one runs.
 
 - A check is one file here, or a `try.py` of a kit. Its head says when it runs, what it reads and whether it needs a build, in the form that `check/all.py` explains. No list names it, so two branches never meet in one.
-- A fault that a session met gets `check/cases/<name>.py` with one function of that name, and its cause a line in `check/lessons.toml`. It sees `law`, `json`, `os` and `time`, and imports all else itself.
+- A fault that a session met gets `check/cases/<name>.py` with one function of that name, and its cause a line in `check/lessons.toml`. It sees `law`, `json`, `os` and `time`, and imports all else itself. The name is a folder with a socket below it, and `check/lessons.py --plant` plays it in a copy of the tree, 14 signs deeper, where a path past 103 bytes opens none: keep it at 9 letters, and that of a second session too. No other case has it, also none in `check/breaks.py`.
 - Each one has a control that must fail, planted at each run, and says that it saw it.
 - Read the log only through `Session.rows(ask, agent="main")` of `check/kills.py`. When each agent got a log of its own, five checks that opened the file themselves broke at once.
 - A check with a `HOME` of its own links `.cache/furb-v2` there to the real one, or no interpreter is found and the session ends with no reply. One with a real model keeps `XDG_STATE_HOME`, so that all know the limits of the account, and a stand-in gets a state folder of its own.

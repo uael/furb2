@@ -85,8 +85,11 @@ fn ready(path: &Path) -> Result<Log> {
     to.execute_batch(&format!("drop view if exists entry; {ENTRY};"))?;
   }
   to.execute_batch(TABLES)?;
-  to.pragma_update(None, "application_id", FURB)?;
-  to.pragma_update(None, "user_version", VERSION)?;
+  // To write them costs a sync of the disk, also when nothing changes, and a session opens each of its logs at each start.
+  if (version, to.query_row("pragma application_id", [], |r| r.get::<_, i32>(0))?) != (VERSION, FURB) {
+    to.pragma_update(None, "application_id", FURB)?;
+    to.pragma_update(None, "user_version", VERSION)?;
+  }
   to.commit()?;
   let file = fs::File::open(path).map_err(Fault::at(path))?;
   Ok(Log { db, file: Some(file), path: path.to_owned(), spared: spares::last(path) })

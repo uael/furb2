@@ -6,6 +6,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 
 - Keep `synchronous = full`. The common advice for WAL is `normal`, which can lose the last commits at a loss of power. A call starts right after its commit, so it would run twice.
 - On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. The log sets it (weight 84, against 72 for a full sync at checkpoints alone, which can lose the last commits, and 35 for none, which can tear the file). At a load of 40, a word of a person is then kept after 24 ms in place of 3, and a write of a program takes 74 ms in place of 44.
+- What an open does, each start does for each agent. `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands still costs a full sync. Without both a start of 12 agents and 1.5 GB took 1.4 s in place of 4.3 with nothing in the memory of the machine, and 0.2 in place of 0.9 with it. Take a `sample` of the daemon in its first seconds to see what is next.
 - The files of a job are not synced, so claim no safety from a loss of power for a command.
 
 ## Tables
