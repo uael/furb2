@@ -1,12 +1,11 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{Fault, Result, build, call, look};
+use crate::{Fault, Result, build, call};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_config::{Config, Wish};
 use furb_log::{Log, Memory, PAGE, Spare, Step};
-use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, End, How, Output, Spec}};
+use furb_machine::{files::{self, Basis, Change, Got, Outcome}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
-use std::{fs, hash::{DefaultHasher, Hasher as _}, path::{Path, PathBuf}, rc::Rc, sync::Arc};
+use std::{fs, hash::{DefaultHasher, Hasher as _}, path::{Path, PathBuf}, rc::Rc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
@@ -16,12 +15,9 @@ pub(crate) enum Task {
   Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, work: Work },
   Job { call: String, folder: PathBuf, work: Work },
-  Read { call: String, places: Arc<Places>, path: String, cwd: String },
-  Files { call: String, places: Arc<Places>, wanted: Wanted },
+  /// What holds up the thread that does it, and gives the end of a call.
+  Apart { call: String, work: Box<dyn FnOnce() -> Outcome<Got> + Send> },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
-  Make { call: String, change: Change },
-  Set { call: String, config: Arc<Config>, wish: Wish },
-  Cost { call: String, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
   Spare(Spare),
 }
 
@@ -49,24 +45,17 @@ pub(crate) enum Done {
 /// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.
 pub(crate) struct Snapshot {
   pub(crate) base: PathBuf,
-  pub(crate) texts: String,
+  pub(crate) life: furb_log::Life,
   pub(crate) interpreter: Rc<Interpreter>,
   pub(crate) log: PathBuf,
   /// The row of the event before which it opens, or none for the last moment.
   pub(crate) before: Option<i64>,
   /// Whether a save is on its way, so that soon another memory stands there than the one that it opens from.
   pub(crate) saves: bool,
-  /// When its next timer is due.
-  pub(crate) clock: Option<f64>,
-  pub(crate) chance: i64,
 }
 
-/// A sandbox at its last event.
-pub(crate) struct Opened {
-  pub(crate) sandbox: Box<Sandbox>,
-  pub(crate) prints: Vec<u64>,
-  pub(crate) clock: Option<f64>,
-}
+/// A sandbox at its last event, the prints of the pages that stand on the disk, and when its next timer is due.
+pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>);
 
 /// The folder of a job that does not stand yet.
 pub(crate) struct Made {
@@ -85,7 +74,7 @@ pub(crate) fn prints(memory: &[u8]) -> Vec<u64> {
   }).collect()
 }
 
-fn ended(value: Value) -> Got {
+pub(crate) fn ended(value: Value) -> Got {
   Got { value, seen: Vec::new() }
 }
 
@@ -116,8 +105,7 @@ pub(crate) async fn run(task: Task) -> Done {
     }
     Task::Spare(spare) => Done::Spared(apart(move || Log::prove(&spare).map_err(|why| why.to_string())).await),
     Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
-    Task::Read { call, places, path, cwd } => Done::Ended { call, got: apart(move || files::read(&places, &path, &cwd)).await },
-    Task::Files { call, places, wanted } => Done::Ended { call, got: apart(move || Ok(files::find(&places, &wanted))).await },
+    Task::Apart { call, work } => Done::Ended { call, got: apart(work).await },
     Task::Plan { call, real, new, basis, was } => {
       let planned = apart(move || {
         if let Some((path, before, after)) = was && files::stands(&path, before.as_deref(), &after)? {
@@ -131,18 +119,16 @@ pub(crate) async fn run(task: Task) -> Done {
         Err(why) => Done::Ended { call, got: Err(why) },
       }
     }
-    Task::Make { call, change } => Done::Ended { call, got: apart(move || change.make()).await },
-    Task::Set { call, config, wish } => Done::Ended { call, got: apart(move || config.set(&wish).map(|told| ended(json!(told)))).await },
-    Task::Cost { call, told, config, places, model } => Done::Ended { call, got: apart(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))).await },
   }
 }
 
 /// A sandbox from its saved memory, brought to its last event. Each call of the past must come out as the log holds it.
 pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
-  let Snapshot { base, texts, interpreter, log, before, saves, mut clock, chance } = from;
+  let Snapshot { base, life, interpreter, log, before, saves } = from;
+  let mut clock = life.clock.filter(|_| before.is_none());
   let by = interpreter.name().to_owned();
   let (saved, past) = apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string())).await.map_err(Fault)?;
-  let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &texts, chance }).await?);
+  let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
   // A save takes the pages that differ from the file, and each one when that file is not surely this memory.
   let prints = if saved.is_some() && !saves { prints(sandbox.memory()) } else { Vec::new() };
   for event in past {
@@ -156,7 +142,7 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
     }
     clock = said.clock;
   }
-  Ok(Opened { sandbox, prints, clock })
+  Ok((sandbox, prints, clock))
 }
 
 /// Why a program gave nothing, by what it wrote to stderr. A line that begins with `note: ` is for who repairs the program: it stays in the file and is no reason.

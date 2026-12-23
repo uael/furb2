@@ -188,7 +188,7 @@ pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[
     let (from, _) = snapshot(&log, snapshots, interpreter, Some(row + 1))?;
     let mut open: Vec<String> = log.open_calls()?.into_iter().filter(|call| serves(&call.said)).map(|call| call.name).collect();
     drop(log);
-    let mut sandbox = opened(from).await?.sandbox;
+    let mut sandbox = opened(from).await?.0;
     let mut last = Heard::default();
     for said in said {
       for call in &last.calls {
@@ -213,7 +213,7 @@ async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   let (texts, chance, past) = {
     let log = Log::look(log)?;
     let (from, texts) = snapshot(&log, snapshots, &interpreter, None)?;
-    (texts, from.chance, Memory::load(log.path(), "", None)?.1)
+    (texts, from.life.chance, Memory::load(log.path(), "", None)?.1)
   };
   let past: Vec<Past> = past.into_iter().filter(|event| !matches!(kind(&event.said), "furb" | "kit")).collect();
   let mut told = Told { past: past.len(), ..Told::default() };

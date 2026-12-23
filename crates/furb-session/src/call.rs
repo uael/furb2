@@ -1,6 +1,5 @@
 //! call: what an agent asks of the world. Each call is read from its text once, into a type that needs no second check.
-use furb_config::Wish;
-use furb_machine::files::{Outcome, Wanted};
+use furb_machine::files::Outcome;
 use furb_log::kind;
 use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
 use serde_json::{Map, Value, value::RawValue};
@@ -111,13 +110,3 @@ calls! {
   "cost" Cost {}
 }
 
-impl From<Files> for Wanted {
-  fn from(Files { patterns, known, most, cwd, .. }: Files) -> Self {
-    Self { patterns, known, most, cwd }
-  }
-}
-impl From<Setting> for Wish {
-  fn from(Setting { key, value, place, .. }: Setting) -> Self {
-    Self { key, value, place }
-  }
-}
