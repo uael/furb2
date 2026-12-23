@@ -338,8 +338,12 @@ impl Session {
 
   /// Give the agent these kits, but those that it has.
   pub(crate) fn gives(&mut self, runs: &[Run]) -> Result<()> {
+    // After a start it can be asleep still, and only its life says what it has.
+    if self.life.is_none() && self.halted.is_none() {
+      self.wake(None)?;
+    }
     for run in runs {
-      if self.life.as_ref().is_some_and(|life| !life.next.kits.contains(run)) {
+      if self.life.as_ref().is_none_or(|life| !life.next.kits.contains(run)) {
         self.give(&event(&run.0, &run.1, &run.2))?;
       }
     }
