@@ -66,7 +66,7 @@ class Call(asyncio.Future):
   A program that is stopped ends what it began and awaits, unless another one awaits it too."""
   heard, got, rest = False, "", ""
   show = kit = what = parts = said = None
-  _asyncio_future_blocking = None  # so gather and wait_for go by __await__, which knows who else awaits it
+  _asyncio_future_blocking = None  # so gather and wait_for go by __await__
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
@@ -75,7 +75,7 @@ class Call(asyncio.Future):
 
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
-  why = who = ""
+  why = who = last = now = ""
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
@@ -83,7 +83,7 @@ class Ask:
   @property
   def state(self):
     if "setup" in asks and self.id != "setup" and not self.called: return "waits"
-    if self.unread: return "asks"
+    if self.unread and (self.now or self.last not in running): return "asks"  # your last program ends first, but for a message
     if self.live(running): return "works"
     if self.live(calls): return "waits"
     return "rests" if self.id == "room" else "asks"
@@ -146,7 +146,7 @@ def end(p):
   del asks[p.id]
   for a in [*calls.values()]: a.by = hearer(a.by)
   room = asks["room"]
-  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""
+  if p.called: room.called, room.now, room.unread, room.idle, room.why = True, True, True, 0, ""
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
@@ -216,7 +216,7 @@ def receive(kind, *words):
       if to[:1] == "@": who += f" to {to}"
       else:
         p = asks.get(to) or asks["room"]
-        p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
+        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "", p.called or who[0] == "@"
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
@@ -288,7 +288,7 @@ def ask_model():
   p = next((p for p in sorted(asks.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.before_reply for a in calls.values()): return
   asks[p.id] = asks.pop(p.id)
-  back, idle, p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()
+  back, idle, p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()
   if not _stuck(p, idle):
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
@@ -305,7 +305,7 @@ def ask_model():
   return True
 
 async def run(p, name, parts):
-  """One program of yours. Each statement runs once you wrote it. A raise ends it alone, with what you still write, and your turn holds what ran."""
+  """One program of yours. A raise ends it alone, with what you still write, and your turn holds what ran."""
   asking.set(p)
   program.set(name)
   code = ""
@@ -352,6 +352,7 @@ def _write(a, at, text, last=False):
 def _begin(p, name):
   """A program begins, and takes its statements from the queue that this gives, up to a None."""
   parts = asyncio.Queue()
+  p.last = name
   running[name] = task = loop().create_task(run(p, name, parts))
   task.id, task.by, task.since = name, p, loop().time()
   return parts
@@ -516,7 +517,7 @@ def _nothing(p):
 def _stuck(p, idle):
   """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
   nothing = 0 if p.why else _nothing(p)
-  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, close {p.id} with its answer, or answer(Refused(why)).")
+  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer {p.id}, or answer(Refused(why)).")
   if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
     asker = "@people" if p.asker[:1] in "@" or p.asker == me.name or p.why.startswith("needs a person") else p.asker
     ask('typing.Literal["go on"] | str', f"{p.id if p.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
