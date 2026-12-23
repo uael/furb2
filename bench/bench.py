@@ -12,15 +12,16 @@
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
-Options: --model flash|sonnet, --tasks a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>
+Options: --model sonnet|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>
 
 flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness asks the meter of this program, which sets the model, the effort and the
-host, counts each call in calls.jsonl, and refuses more than BENCH_BOUND dollars in all. sonnet is Claude Sonnet at medium effort on a subscription,
+host, and counts each call in calls.jsonl. No round begins that could pass BENCH_BOUND dollars in all, those of a subscription at the price of the list among them. sonnet, which is
+taken when --model names none, is Claude Sonnet at medium effort on a subscription,
 which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep.
 
 The tasks are features of real repositories from DeepSWE, each with hidden tests. A harness gets a home, a TMPDIR and a clone of its own under /tmp.
 """
-import collections, concurrent.futures, contextlib, csv, gzip, io, http.client, http.server, itertools, json, math, os, pathlib, re, shutil, signal, sqlite3, statistics, subprocess, sys, threading, time, tomllib
+import base64, collections, concurrent.futures, contextlib, csv, gzip, io, http.client, http.server, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
 
 HOME = pathlib.Path.home()
 STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native"))
@@ -28,14 +29,14 @@ BASE, SPECS, ROOMS = STORE / "base", pathlib.Path(os.environ.get("BENCH_TASKS", 
 APPS, BOARD = STORE / "apps", pathlib.Path(__file__).resolve().with_name("board.json")
 RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
 BOUND, LONGEST = float(os.environ.get("BENCH_BOUND", "10")), 1800
-FLASH = {  # what makes each task ready, after its clone. All of them were chosen before any run
+FIVE = {  # what makes each task ready, after its clone. All of them were chosen before any run
   "httpx-streaming-json-iteration": "uv venv -q --seed --python 3.13 ../httpx-venv && ../httpx-venv/bin/python -m pip install -q -r requirements.txt",
   "ts-pattern-match-each": "npm ci --include=dev --no-audit --no-fund --ignore-scripts",
   "awilix-async-container-initialization": "npm install --include=dev --no-audit --no-fund --ignore-scripts && git checkout -- package-lock.json",
   "updo-policy-alerting": "go mod download && go build ./...",
   "anko-typed-variable-bindings": "go build ./...",
 }
-SONNET = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names, that a Mac plays with git, uv, npm, pnpm and go alone and whose judge holds both ways, one for each repository
+TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names, that a Mac plays with git, uv, npm, pnpm and go alone and whose judge holds both ways, one for each repository
   "clack-async-autocomplete-options": "pnpm install --no-frozen-lockfile",
   "fastapi-deprecation-response-headers": """uv venv -q --seed -p 3.13 ../fastapi-venv && UV_EXCLUDE_NEWER=2026-05-20T00:00:00Z uv pip install -q -p ../fastapi-venv/bin/python -e ".[all]" pytest pytest-timeout "pytest-xdist[psutil]" pytest-cov pytest-sugar "anyio[trio]" httpx "inline-snapshot[black]" dirty-equals orjson ujson python-multipart sqlmodel flask pyjwt "pwdlib[argon2]" a2wsgi pyyaml "strawberry-graphql<1" coverage sqlalchemy starlette==1.0.0""",
   "obsidian-linter-auto-table-of-contents": "pnpm install --ignore-scripts",
@@ -47,7 +48,8 @@ SONNET = {  # the first ten of DeepSWE, in the order of the SHA-256 of their nam
   "aiomonitor-task-snapshots-diff": "uv venv -q --seed -p 3.13 ../aiomonitor-venv && SETUPTOOLS_SCM_PRETEND_VERSION=0.7.1 uv pip install -q -p ../aiomonitor-venv/bin/python -e . pytest==8.3.3 pytest-asyncio==0.24.0 pytest-aiohttp==1.0.5 aioconsole==0.8.1 aiohttp==3.10.10 aiotools==1.7.0 attrs==24.2.0 setuptools",
   "task-task-graph-export": "go mod download",
 }
-SETS, TASKS = {"flash": FLASH, "sonnet": SONNET}, FLASH | SONNET
+SETS, TASKS = {"five": FIVE, "ten": TEN}, FIVE | TEN
+MAKER = ("api.anthropic.com",)  # the hosts to which a model on a subscription may speak
 MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "sonnet": ("claude-sonnet-5-6", "medium")}
 WINDOW, LONGEST_REPLY = 1048576, 393216
 HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
@@ -204,6 +206,29 @@ class Meter(http.server.BaseHTTPRequestHandler):
     note(CALLS, {**row, "s": round(took, 2), "first_s": head and round(head - began, 2), "input": whole, "cached": read, "output": out, "thought": (used.get("completion_tokens_details") or {}).get("reasoning_tokens"), "usd": used.get("cost") or price("flash", whole, read, out), "list_usd": price("flash", whole, read, out)})
 
 
+class Door(http.server.BaseHTTPRequestHandler):
+  """The one way out of a room whose model is on a subscription. It leads to the hosts of its maker and refuses each other, so no published solution comes in."""
+  protocol_version = "HTTP/1.1"
+
+  def log_message(self, *_): pass
+
+  def do_CONNECT(self):
+    host, run = self.path.rpartition(":")[0], base64.b64decode((self.headers.get("Proxy-Authorization") or " ").split(" ")[1]).decode().partition(":")[0]
+    row = {"trial": run, "t": round(time.time(), 2), "host": host}
+    if host not in MAKER: note(STORE / "door.jsonl", {**row, "open": False}); return self.send_error(403, "this room is closed")
+    try: up = socket.create_connection((host, 443), timeout=60)
+    except OSError as fault: note(STORE / "door.jsonl", {**row, "error": f"{type(fault).__name__}: {fault}"}); return self.send_error(502, "the host does not answer")
+    note(STORE / "door.jsonl", {**row, "open": True})
+    with up:
+      self.send_response(200, "Connection established"); self.end_headers(); self.close_connection = True
+      other = {self.connection: up, up: self.connection}
+      while ready := select.select([*other], [], [], LONGEST)[0]:
+        for one in ready:
+          try: data = one.recv(65536); other[one].sendall(data)
+          except OSError: return
+          if not data: return
+
+
 def price(model, whole, read, out): return round(((whole - read) * LIST[model][0] + read * LIST[model][1] + out * LIST[model][2]) / 1e6, 7)
 
 
@@ -223,7 +248,9 @@ def billed(name):
 
 
 def lines(path): return [json.loads(line) for line in open(path)] if path.exists() else []
-def spent(): return sum(row.get("usd") or 0 for row in lines(CALLS))
+def spent():
+  """The dollars of the bench since it began: what OpenRouter billed for each call, and the list price of each run on a subscription."""
+  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum(row.get("usd") or 0 for row in lines(RUNS) if row["model"] == "sonnet")
 def note(path, row):
   with ONE, open(path, "a") as file: file.write(json.dumps(row) + "\n")
 
@@ -304,9 +331,7 @@ def furb_land(run):
 def furb(run):
   env = {"FURB_HOME": str(run.home / "furb"), "FURB_ROOT": given["root"], "FURB_INTERPRETER": str(HOME / ".cache/furb-v2/interpreter")}
   if run.model == "flash": put(run.home / "furb/furb.toml", f'model = "bench/{run.name}/{run.effort}"\n[[kits.openai.services]]\nname = "bench"\nurl = "{run.url}/v1"\nwindow = {WINDOW}\n')
-  else:
-    own = [row.replace("~/", f"{HOME}/") for row in (HOME / "src/github.com/uael/tmp/furb-accounts/furb.toml").read_text().splitlines() if not row.startswith("model")]
-    put(run.home / "furb/furb.toml", "\n".join([f'model = "sonnet/{run.effort}"', *own, ""])); env["XDG_STATE_HOME"] = os.environ.get("XDG_STATE_HOME") or str(HOME / ".local/state")
+  else: put(run.room / "token", run.token); put(run.home / "furb/furb.toml", f'model = "sonnet/{run.effort}"\n[[kits.claude.accounts]]\nname = "main"\ntoken = {{ file = "{run.room}/token" }}\n')
   return [given["furb"], "run", run.text], env
 
 
@@ -316,15 +341,15 @@ VERSION = {  # what says the version of each. furb is the name of its tree
   "opencode": [HOME / ".opencode/bin/opencode", "--version"], "goose": [STORE / "bin/goose", "--version"], "hermes": ["git", "-C", APPS / "hermes", "log", "-1", "--format=1.1.0 of %h"], "bionic": ["echo", "llmster 0.1.6+1"]}
 
 
-def walls(room):
-  """What a harness may reach: the meter, its room and its programs, and neither the network, nor what this bench holds, nor what else stands on the machine. The tasks are public with
+def walls(run):
+  """What a harness may reach: the meter, its room and its programs, and neither the network but the door of a subscription, nor what this bench holds, nor what else stands on the machine. The tasks are public with
   their solutions, and with an open network others took them: goose laid the published solution over its clone and was judged as solved. With no network each one searched the whole disk
   for another copy, up to ten minutes, so the large folders are not listed and a search of all ends in seconds. Nothing is written in the home of the person, whatever HOME says."""
   under = lambda kind, *paths: " ".join(f'({kind} "{path}")' for path in paths)
   return (f'(version 1)(allow default)(deny network-outbound (remote ip "*:*"))(allow network-outbound (remote ip "localhost:*"))'
     f'(deny file-read-data {under("literal", "/private/tmp", "/private/var/run", "/Users", "/Applications", "/Library", "/System", "/System/Library")} {under("subpath", "/System/Volumes", "/Volumes", ROOMS, HOME)})(deny file-write* {under("subpath", ROOMS, HOME)})'
-    f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
-    f'(allow file-read-data file-write* {under("subpath", room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})')
+    f'(allow file-read-data {under("subpath", *[HOME / part for part in (".local", ".opencode", ".pi/agent/bin", ".pi/agent/install", ".pi/agent/git/github.com/uael/pi-claude-session", ".cache/uv", ".cache/furb-v2")])} {under("literal", pathlib.Path(__file__).resolve())})'
+    f'(allow file-read-data file-write* {under("subpath", run.room, *[STORE / part for part in ("base", "apps", "bin", "v2")])})')
 
 
 class Run:
@@ -339,36 +364,45 @@ class Run:
     if not name:
       shutil.rmtree(self.room, ignore_errors=True)
       for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
+    self.door = f"http://{self.id}:door@127.0.0.1:{given.get('door')}"
     self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", SMOKE if task == "smoke" else (SPECS / task / "instruction.md").read_text().strip()
     self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model == "sonnet" else ""
 
   def play(self):
     clone(self.task, self.room / "app"); words, more = HARNESSES[self.harness](self)
     env = near(self.task, self.home, self.room / "tmp", self.room / "app") | more
-    row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness], "closed": self.model == "flash"}; put(self.kept / "began.json", row); began = time.time()
+    if self.model == "sonnet": env |= {name: self.door for name in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")} | {"NO_PROXY": "localhost,127.0.0.1"}
+    row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness], "closed": True}; put(self.kept / "began.json", row); began = time.time()
     with open(self.kept / "said.txt", "wb") as said:
-      child = subprocess.Popen(["sandbox-exec", "-p", walls(self.room), *words] if row["closed"] else words, cwd=self.room / "app", env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
+      child = subprocess.Popen(["sandbox-exec", "-p", walls(self), *words], cwd=self.room / "app", env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
       try: row["code"] = child.wait(LONGEST)
       except subprocess.TimeoutExpired: row["code"] = "timeout"
     row["s"] = round(time.time() - began, 1); Meter.ended.add(self.id)
     try: os.killpg(child.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError): pass
+    if row["code"] in (126, 127): raise RuntimeError(f"it did not start: {(self.kept / 'said.txt').read_text(errors='replace')[-300:]}")
     return self.finish(row)
 
   def finish(self, row):
     """Counts and judges what the harness left, keeps its log and removes its room."""
     row.setdefault("s", round((self.kept / "said.txt").stat().st_mtime - row["t"], 1))
     sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
-    if self.task == "smoke": row |= used(self) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
+    if self.task == "smoke": row |= used(self, row["t"]) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
     base = tomllib.loads((SPECS / self.task / "task.toml").read_text())["metadata"]["base_commit_hash"]
     patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / "model.patch").write_bytes(patch)
     row["open_edits"] = len(sh("git", "status", "--porcelain", cwd=self.room / "app").stdout.splitlines())
     for n, path in enumerate(self.logs()): shutil.copy(path, self.kept / f"log{n or ''}")
-    row |= used(self); note(STORE / "unjudged.jsonl", row)
+    row |= used(self, row["t"]); why = self.broken(row); row |= {"broken": why} if why else {}; note(STORE / "unjudged.jsonl", row)
     row |= {k: v for k, v in judge(self.task, patch, ROOMS / "judge" / self.id).items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
     note(RUNS, row); shutil.copy(ROOMS / "judge" / self.id / "said.txt", self.kept / "judge.txt")
     for part in (self.room, ROOMS / "judge" / self.id): shutil.rmtree(part, ignore_errors=True)
     return row
+
+  def broken(self, row):
+    """What of the machine or the network ended a run, and not its model: it stands in no table and is played again."""
+    if not row["calls"]: return "it asked no model: " + (self.kept / "said.txt").read_text(errors="replace")[-300:]
+    ways = [way for way in lines(STORE / "door.jsonl" if self.model == "sonnet" else CALLS) if way["trial"] == self.id and way["t"] > row["t"] - 1]
+    if ways and (last := ways[-1]).get("error"): return f"its last call failed: {last['error']}"
 
   def logs(self): return sorted(path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path)))
 
@@ -402,9 +436,9 @@ def replies(log):
   return rows
 
 
-def used(run):
-  """The calls of a run with their tokens, at the price of the list."""
-  if run.model == "flash": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200]
+def used(run, since=0):
+  """The calls of a run with their tokens, at the price of the list. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
+  if run.model == "flash": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
   elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
   else:
     seen = {}
@@ -426,9 +460,18 @@ def served(names):
   """Opens the meter and asks each harness for its version."""
   if unknown := {*names} - {*HARNESSES}: sys.exit(f"no harness is named {sorted(unknown)}: {', '.join(HARNESSES)}")
   given["versions"] = {"furb": pathlib.Path(given["root"]).name} | {name: ((sh(*VERSION[name]).stdout or "").strip().splitlines()[-1:] or ["?"])[0].strip() for name in names if name != "furb"}
-  if given["model"] == "flash": Meter.key = json.loads((HOME / ".config/furb/auth/openrouter.json").read_text())["key"]
-  server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Meter); threading.Thread(target=server.serve_forever, daemon=True).start()
-  return server.server_port
+  if given["model"] == "flash":
+    if not (own := os.environ.get("BENCH_OPENROUTER")): sys.exit("flash is paid at OpenRouter for each call, so no round asks it by itself: let BENCH_OPENROUTER name a file with a key for it")
+    Meter.key = pathlib.Path(own).expanduser().read_text().strip()
+  servers = [http.server.ThreadingHTTPServer(("127.0.0.1", 0), one) for one in (Meter, Door)]
+  for server in servers: threading.Thread(target=server.serve_forever, daemon=True).start()
+  given["door"] = servers[1].server_port; return servers[0].server_port
+
+
+def dearest(names):
+  """What runs of these harnesses cost at most: each as the dearest of its harness on this model until now, and one that never ran as the dearest of all."""
+  seen = [(row["harness"], row["usd"]) for row in lines(RUNS) if row["model"] == given["model"] and row.get("usd")]; most = max((usd for _, usd in seen), default=1)
+  return sum(max((usd for one, usd in seen if one == name), default=most) for name in names)
 
 
 def smoke(harnesses):
@@ -441,10 +484,13 @@ def smoke(harnesses):
 
 
 def play(rounds, harnesses):
-  names, tasks = harnesses.split(","), chosen("tasks", TASKS) if given["tasks"] else [*SETS[given["model"]]]; port = served(names)
-  todo = [(name, task) for _ in range(int(rounds)) for task in tasks for name in names]
+  names, tasks = harnesses.split(","), asked(); todo = [(name, task) for _ in range(int(rounds)) for task in tasks for name in names]; cost, had = dearest([name for name, _ in todo]), spent()
+  if had + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {had:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
+  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {had:.2f} of {BOUND:g} are spent", flush=True); port = served(names)
   def one(pair):
-    try: row = Run(*pair, given["model"], port).play()
+    try:
+      for _ in range(2):
+        if not (row := Run(*pair, given["model"], port).play()).get("broken"): break
     except Exception as fault: row = {"harness": pair[0], "task": pair[1], "fault": f"{type(fault).__name__}: {fault}"[:900]}
     print(json.dumps({k: v for k, v in row.items() if k not in ("t", "label", "model", "version")}), flush=True); return row
   with concurrent.futures.ThreadPoolExecutor(int(given["at-once"])) as side: rows = [*side.map(one, todo)]
@@ -461,11 +507,11 @@ def board(results):
     whole[one.parent.name] = {key: json.loads((one / "summary.json").read_text())["board"][key] for key in ("macro", "ci", "rank")}
     release = json.loads((one / "deep-swe/summary.json").read_text())["release"]
     for row in own(one / "deep-swe/trials.csv"):
-      if row["task"] in FLASH: seen = tasks.setdefault(row["task"], {}).setdefault(one.parent.name, [0, 0]); seen[0] += row["verdict"] == "pass"; seen[1] += 1
+      if row["task"] in TASKS: seen = tasks.setdefault(row["task"], {}).setdefault(one.parent.name, [0, 0]); seen[0] += row["verdict"] == "pass"; seen[1] += 1
   put(BOARD, {"from": "https://huggingface.co/spaces/harness-hub/harness-leaderboard, Apache-2.0", "release": release, "whole": whole, "tasks": tasks})
 
 
-def shown(): return [row for row in lines(RUNS) if row.get("closed") and row["model"] == given["model"] and (row["harness"] != "furb" or not given["label"] or row["label"] == given["label"])]
+def shown(tasks): return [row for row in lines(RUNS) if row.get("closed") and not row.get("broken") and row["task"] in tasks and row["model"] == given["model"] and (row["harness"] != "furb" or not given["label"] or row["label"] == given["label"])]
 
 
 def lower(rows, tasks):
@@ -487,7 +533,7 @@ def verdict():
   cases = {"less and as many": ([less, *others], 0), "more tokens": ([run("furb", 1, 110, 0.9), *others], 2), "more money": ([run("furb", 1, 90, 1.1), *others], 2), "fewer solved": ([run("furb", 0, 90, 0.9), *others], 1), "no run of Pi": ([less, others[0]], 1), "no run of furb": (others, 1)}
   with contextlib.redirect_stdout(io.StringIO()): wrong = [f"the judge is wrong on a made run, {name}" for name, (rows, faults) in cases.items() if len(lower(rows, ["a"])) != faults]
   print(f"{len(cases)} made runs are judged right, so the control is seen" if not wrong else "the control is not seen")
-  wrong += lower(shown(), chosen("tasks", TASKS) if given["tasks"] else [*SETS[given["model"]]])
+  tasks = asked("ten"); wrong += lower(shown(tasks), tasks)
   print(*[f"FAULT {one}" for one in wrong] or ["furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money"], sep="\n"); sys.exit(bool(wrong))
 
 
@@ -512,7 +558,7 @@ def why(*runs):
 
 def table():
   """A row for each harness, also for one that was never played, then on what furb loses to each. It fails while a harness lacks a task."""
-  rows, tasks = shown(), [*SETS[given["model"]]]; known = json.loads(BOARD.read_text()) if given["model"] == "flash" else {"tasks": {}, "whole": {}}
+  tasks = asked(); rows = shown(tasks); known = json.loads(BOARD.read_text()) if given["model"] == "flash" else {"tasks": {}, "whole": {}}
   of = lambda name, task=None: [row for row in rows if row["harness"] == name and task in (None, row["task"])]
   def likely(k, n, z=1.96):
     """Between which rates k of n lies in 95 of 100 draws, by Wilson."""
@@ -540,6 +586,7 @@ def table():
   if every := {task: list(map(sum, zip(*known["tasks"][task].values()))) for task in tasks if task in known["tasks"]}:
     print(f"\nOf {len(known['whole'])} harnesses, three tries each, the board counted: " + ", ".join(f"{task} {k} of {n}" for task, (k, n) in every.items()))
     if ours := of("furb"): print(f"furb solved {sum(row['reward'] for row in ours)}, where a middling harness of the board would solve {sum(every[row['task']][0] / every[row['task']][1] for row in ours):.1f} with a spread of {math.sqrt(sum((lambda p: p * (1 - p))(every[row['task']][0] / every[row['task']][1]) for row in ours)):.1f}")
+  if ended := sum(row["model"] == given["model"] and bool(row.get("broken")) for row in lines(RUNS)): print(f"{ended} runs that the machine or the network ended are left out")
   if left := sum(row["model"] == given["model"] and not row.get("closed") for row in lines(RUNS)): print(f"{left} runs with an open network are left out, since the solutions are public")
   print("", *losses, *[f"FAULT {one}" for one in wrong], sep="\n"); sys.exit(bool(wrong))
 
@@ -579,13 +626,18 @@ def parts(*runs):
     print(run, dict(sums), "turns", len(body["messages"]), "tools", len(body.get("tools") or [])); [print("   ", *one) for one in sorted(most, reverse=True)[:8]]
 
 
+def asked(usual=""):
+  """The tasks of this call: five are played by the cheap model, and ten are those of the verdict."""
+  return [*SETS[given["tasks"]]] if given["tasks"] in SETS else chosen("tasks", TASKS) if given["tasks"] else [*SETS[usual or {"flash": "five", "sonnet": "ten"}[given["model"]]]]
+
+
 def chosen(option, known):
   names = [next((one for one in known if one.startswith(word)), None) for word in given[option].split(",")] if given[option] else [*known]
   if None in names: sys.exit(f"--{option} knows {', '.join(known)}")
   return names
 
 
-given = {"model": "flash", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token"}
+given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token"}
 if __name__ == "__main__":
   words, todo = [], sys.argv[1:]
   while todo:

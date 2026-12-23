@@ -8,7 +8,7 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 - **A search of the whole disk ends in seconds.** With no network each harness ran `find /` for another copy of its library, up to ten minutes each and 4 cores together, and pi stood on httpx for its whole 1,800 s. So `walls` refuses to list the large folders. It names them by `literal`, since programs load from below them. A wall that refuses `/` itself ends each program at its start with signal 6.
 - **Read how a run won before you count it**: search its last request in `bodies/` for what it fetched and which files outside of its room it read.
 - **A harness is in the table or its row says what was tried.** `smoke` proves a new one for less than a cent, before a task costs six.
-- **A run with 0 calls is no run of its harness.** One of furb had no interpreter and was judged 0 of 9.
+- **A run that the machine or the network ended is no run of its harness.** One of furb had no interpreter, asked no model and was judged 0 of 9. `broken` marks such a run in its line, no table counts it, and `play` begins it once more. One that did not start, or whose judge gave no verdict, is told as a fault and gets no line: repair its cause first.
 - **Copy the build before a round**: `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`. The folder of a build goes when nobody runs it.
 - What stands in `runs.jsonl` over all labels and tasks together is no table: each harness played other tasks and another number of times. Compare the means of each task.
 
