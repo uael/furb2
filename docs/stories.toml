@@ -477,7 +477,6 @@ lines = [
   { says = "A session with no folder says so in the top and in the list.", at = "window" },
   { says = "He keeps a session or an agent at the top of its list, and puts sessions into groups that he names.", at = "window" },
   { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
-  { says = "An agent that takes over the work of another session knows its name and can look up all of its past, also after it was closed.", at = "crates" },
 ]
 
 [[story]]
@@ -898,7 +897,6 @@ lines = [
   { says = "A setting of a project never sends his key to an address of its own.", at = "crates/furb-config" },
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
   { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
-  { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record and wherever it shows.", at = "crates" },
 ]
 
 [[story]]
