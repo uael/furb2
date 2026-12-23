@@ -163,7 +163,7 @@ PLANTS = [
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
-  ("a command has no answer", "  send(\"say\", who, own, shorten(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
+  ("a command has no answer", 'if said or who[0] == "@": send("say", who, own, said or "done")', "pass"),
   ("a command wakes the model", "  to_inbox(name, f\"{who} gave {line}\")\n", "  to_inbox(name, f\"{who} gave {line}\")\n  asks[\"room\"].unread = True\n"),
 ]
 
@@ -439,7 +439,7 @@ class Walk:
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
-        return [[path, text[:words[2] or None]] for where in words[0] for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
+        return [[path, text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
       case _: return 1
 
   def moves(self, rnd):
