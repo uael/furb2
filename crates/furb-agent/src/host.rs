@@ -1,8 +1,8 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
-use crate::{Fault, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
+use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
 use furb_machine::files::{digest, replace};
-use std::{collections::HashMap, fs::{self, File}, io::Read as _, path::Path, result, sync::Arc};
+use std::{collections::HashMap, fs::{self, File}, io::{ErrorKind, Read as _}, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
@@ -14,6 +14,8 @@ const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
 const WASM_PAGE: usize = 1 << 16;
+/// The length of a digest.
+const END: usize = 64;
 
 pub(crate) struct Interpreter {
   engine: Engine,
@@ -112,16 +114,36 @@ impl Interpreter {
     Ok(sandbox)
   }
 
-  /// A sandbox that goes on from the snapshot of a file, with room for at least so many bytes.
-  pub(crate) async fn load(&self, path: &Path, size: usize, chance: i64) -> Result<Sandbox> {
-    let mut file = File::open(path).map_err(at(path))?;
+  /// A sandbox that goes on from the snapshot of a file, which is made when it does not stand there whole.
+  pub(crate) async fn open(&self, from: &Start<'_>) -> Result<Sandbox> {
+    let path = from.snapshot;
+    if let Some(sandbox) = self.load(from).await? {
+      return Ok(sandbox);
+    }
+    let mut snapshot = self.boot(from.texts).await?;
+    let end = digest(&snapshot);
+    snapshot.extend_from_slice(end.as_bytes());
+    replace(path, &snapshot).map_err(at(path))?;
+    self.load(from).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
+  }
+
+  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. The file ends with the digest of the rest.
+  async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
+    let path = from.snapshot;
+    let mut file = match File::open(path) {
+      Err(why) if why.kind() == ErrorKind::NotFound => return Ok(None),
+      file => file.map_err(at(path))?,
+    };
     let long = usize::try_from(file.metadata().map_err(at(path))?.len()).unwrap_or(usize::MAX);
+    let Some(long) = long.checked_sub(END).filter(|long| *long <= MOST) else { return Ok(None) };
     let mut sandbox = self.fresh().await?;
-    sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    sandbox.store.data_mut().own = from.chance.cast_unsigned();
+    let more = from.size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
     sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
     let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..long).ok_or_else(|| interpreter("the snapshot has no room"))?;
-    file.read_exact(memory).map_err(at(path))?;
-    Ok(sandbox)
+    let mut end = [0; END];
+    file.read_exact(memory).and_then(|()| file.read_exact(&mut end)).map_err(at(path))?;
+    let whole = digest(memory).as_bytes() == end;
+    Ok(whole.then_some(sandbox))
   }
 }
