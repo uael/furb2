@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""A provider for checks: the reply after n replies is part n of the file `words` beside it, and the last part comes again. It writes each
+"""A provider for checks: the reply after n replies is part n of the file `words` beside it, and the last part comes again. n counts those that the
+history still holds, so after a forget() or a way back the parts begin again. It writes each
 piece after a form feed only once the file go<n>.<piece> stands in the folder of the session, so a check holds a reply where it wants."""
 import json, pathlib, sys, time
 

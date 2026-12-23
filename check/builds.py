@@ -73,7 +73,7 @@ def watched(s, over):
           try:
             if not (got := link.recv(1 << 16)): break
             s.halted |= b'"halted":[[' in got
-          except TimeoutError: pass
+          except (TimeoutError, socket.timeout): pass  # two kinds before Python 3.10: as one of them it ended the link, and that looked like a door that was shut
       except OSError: pass
       gone = time.monotonic()
 
