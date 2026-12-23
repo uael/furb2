@@ -22,7 +22,6 @@ use furb_protocol::Site;
 use std::{io, path::Path, result};
 
 mod arena;
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;
