@@ -40,8 +40,8 @@ PLANTS = [
   ("a command that looks brings the files", "_mentions(_changed(words[0]), words[3], False)", "_mentions(words[0], words[3])"),
   ("a command that changes a file brings nothing", "_mentions(_changed(words[0]), words[3], False)", "[]"),
   ("to go to a folder and write elsewhere is a change there", "    if to and not goes: continue\n", ""),
-  ("a folder is named at each look", "  _told_of.update(tops)\n", ""),
-  ("a folder that was named before a compaction is named no more", "  _told_of.clear()\n", ""),
+  ("a folder is named at each look", "  _told_of.update(new)\n", ""),
+  ("a folder that was named before a compaction is named no more", "  _told_of.clear(); ", "  "),
   ("the ledger of another agent is read", ' and not _mine(_top(path))\n', ' and False\n'),
   ("the files of a folder of another agent outlive a compaction", 'why == "wrote" and _mine(top)', 'why == "wrote"'),
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
@@ -57,6 +57,10 @@ PLANTS = [
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
   ("a file that is for this agent no more reads as deleted", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", "  gone += [path for path in _seen if _left_out(path) and _holds(path)]\n"),
+  ("its own change of a file is told back", "a.cancelled() or a.exception() or _wrote(path, words[1])", "None"),
+  ("a change is told at once where nobody works", "if text and _holds(path) and not keeps(path):", "if 0:"),
+  ("what changed since is never told", "    stand(path, _seen[path]); _late.discard(path)\n", ""),
+  ("each of many looks at once names the rules", "new = {*tops} - _told_of", "new = {*tops}"),
   ("what a file imports is not read", "for _ in range(4):", "for _ in range(0):"),
   ("a name in code is an import", """re.sub(r"(?s)```.*?```|`[^`\\n]*`", "", text)""", "text"),
 ]
@@ -83,9 +87,11 @@ def files(walk):
 
 def judge(walk, at):
   """What the model knows is worked out from its turns alone. Two looks at once, while files change, may tell a twin twice, which costs a little and misleads nobody."""
-  texts, knows, law, tops = stands(at), {}, walk.law, [*map(str, walk.furb.me.rules[2])]
+  texts, knows, law, tops, late = stands(at), {}, walk.law, [*map(str, walk.furb.me.rules[2])], set()
   for name, text in walk.furb.history + walk.furb.inbox:
     path = name.removeprefix("from ")
+    if name == "rules" and " changed since you read " in text: late |= {*text.partition(" changed since")[0].split(", ")}
+    late.discard(path)
     if path not in texts and path not in stands(0) and path not in stands(1) and "AGENTS.md" not in path: continue
     if text.startswith("rule"): law(path not in knows, "rules", path, "stands whole twice"); knows[path] = text
     elif text.startswith("It is gone"): knows.pop(path, None)  # a compaction can leave this news and take the text
@@ -98,7 +104,7 @@ def judge(walk, at):
   law(getattr(walk, "mixed", False) or {"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
   law(all(name != "look" for name, _ in walk.furb.history), "fault", [t for t in walk.furb.history if t[0] == "look"])
   for path in knows: law(path in texts, "gone", path, "is gone, and what it said is still known")
-  for path in must: law(texts[path] in knows.values(), "newest", path, "is not known at", at, knows)
+  for path in must: law(texts[path] in knows.values() or path in late, "newest", path, "is not known at", at, knows)
   for path in ["./AGENTS.md.old", "~/.agents/agents.md", "~/.agents/AGENTS.md"] + ["~/.claude/CLAUDE.md", "src/deep/AGENTS.md"] * (walk.rule == 0): law(path not in knows, "never", path, "is told")
 
 def asked(walk):
@@ -209,7 +215,7 @@ HOMES = {"crates/furb-x/AGENTS.md": "how x works", "crates/furb-x/AGENTS.local.m
 
 def commands(texts, Walk):
   """A command that works in a folder brings its files, by a path, as a package and after a cd. One that names no such folder brings nothing."""
-  if any("agent:kits/A" in f"{one}" for one in tree(texts, Walk, {"agent:kits/AGENTS.md": "no folder"}).do("await read('agent:kits/7')").items()): return "the past of an agent is taken for a folder"
+  if any("agent:/kits/A" in f"{one}" for one in tree(texts, Walk, {"agent:/kits/AGENTS.md": "no folder"}).do("await read('agent://kits/7')").items()): return "the past of an agent is taken for a folder"
   for command, want in {"echo a > kits/y/a": -1, "cd kits; mv a y/a": -1, "cp /tmp/a kits/y/a": -1, "cp kits/y/a /tmp/a": 1, "cd kits/y && ls > /tmp/o 2>&1": 1, "cargo test -p furb-x": 2, "cd crates/furb-x && cargo test": 2, "sed -i s/a/b/ crates/furb-x/src/lib.rs": -2, "cd kits; cat y/agent.py": 1, "cat 'lone/a'": 1, "ls lone": 1, "python3 -B crates/furb-x/a.py --seed 1": 0, "make; crates/furb-x/run.sh": 0, "nice uv run -q python -B kits/y/try.py crates/furb-x/src": 2, "sh -c 'cat kits/y/a'": 1, "python3 -B crates/furb-x/a.py; cat crates/furb-x/a.py": 2, "lone status; lone x": 0, "git status; echo furb-x y; cat a/kits.txt": 0, "curl https://a.b/kits/y": 0}.items():
     w = tree(texts, Walk, HOMES); got = w.do(f"await bash({command!r})"); held = {k: v for k, v in got.items() if k in HOMES}; named = [k for k in HOMES if k in got.get("rules", "")]
     if (len(held), len(named)) != (max(-want, 0), max(want, 0)) or any(HOMES[k] != v for k, v in held.items()): return f"after {command} the model reads {got}"
@@ -362,6 +368,37 @@ def works(texts, Walk):
   told = said(w, "lone/AGENTS.local.md")
   if len(told) != 2 or "+and more" not in told[1]: return f"the file changed 61 seconds ago, and the model reads {told}"
 
+def echo(texts, Walk):
+  """An agent changes a file of rules that it read, and nothing tells its own change back. What another one changes there after it comes alone."""
+  w = tree(texts, Walk, HOMES); w.do("await write('lone/a', 'x')")
+  w.do("t = await read('lone/AGENTS.local.md')\nawait write(t + chr(10) + 'of mine')")
+  if ("write", "lone/AGENTS.local.md") not in w.did: return f"its write did not go out: {w.did}"
+  w.disk["lone/AGENTS.local.md"] += "\nof mine"
+  w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")
+  if len(told := said(w, "lone/AGENTS.local.md")) != 1: return f"its own change is told back: {told}"
+  w.disk["lone/AGENTS.local.md"] += "\nof another"; w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")
+  told = said(w, "lone/AGENTS.local.md")
+  if len(told) != 2 or "+of another" not in told[1] or "+of mine" in told[1]: return f"another one changed it too, and the model reads {told}"
+  w.do("forget([], 'in short')")
+  if said(w, "lone/AGENTS.local.md") != [w.disk["lone/AGENTS.local.md"]]: return f"after a compaction it reads {said(w, 'lone/AGENTS.local.md')}"
+
+def later(texts, Walk):
+  """The rules of a folder change where an agent only looked. One line says so once, and its next change there tells all that changed since."""
+  w = tree(texts, Walk, HOMES); path = "crates/furb-x/AGENTS.md"; w.do(f"await read({path!r})")
+  lines = lambda: [text for name, text in w.furb.history + w.furb.inbox if name == "rules" and f"{path} changed since you read it" in text]
+  for more in "one", "two":
+    w.disk[path] += f"\nand {more}"; w.now += 61; w.do("await bash('x')"); w.do("await bash('y')")
+    if len(lines()) != 1 or len(said(w, path)) != 1: return f"after {more} the model reads {lines()} and {said(w, path)}"
+  w.do("await write('crates/furb-x/a', 'x')"); told = said(w, path)
+  if len(told) != 2 or "and one" not in told[1] or "and two" not in told[1]: return f"it changes a file there and reads {told}"
+
+def crowd(texts, Walk):
+  """One program reads many files of another project at once. One line names its rules, once."""
+  w = tree(texts, Walk, {"./AGENTS.md": "of this one", "/w/other/AGENTS.md": "of another", "/w/other/deep/AGENTS.md": "how deep works"})
+  got = w.do("await asyncio.gather(*[read(f'/w/other/deep/f{n}') for n in range(9)])")
+  told = [text for name, text in w.furb.history + w.furb.inbox if name == "rules"]
+  if "\n".join(told).count("/w/other/deep/AGENTS.md") != 1 or "\n".join(told).count("/w/other/AGENTS.md") != 1: return f"nine files are read at once, and the model reads {told} and {got}"
+
 def brings(texts, Walk):
   """A file names others as @path: each is read once, also when two name each other, and a name in code or of nothing is none."""
   files = {"p/CLAUDE.md": "see @how.md and `@code.md`\n```\n@fence.md\n```\n@none", "p/how.md": "how, see @deep/more.md", "p/deep/more.md": "more, see @../how.md", "p/code.md": "no", "p/fence.md": "no", "q/CLAUDE.md": "@AGENTS.md\n", "q/AGENTS.md": "of q"}
@@ -395,6 +432,6 @@ def away(texts, Walk):
   w.do("say('so far')"); comes(60)
   if len(told()) != 1: return f"it is told again: {told()}"
 
-SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "a build that keeps some folders": built, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "an agent changes a file of rules": echo, "rules change where an agent only looked": later, "many files of another project at once": crowd, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}
