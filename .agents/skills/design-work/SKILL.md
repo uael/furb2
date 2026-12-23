@@ -15,7 +15,8 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   word with 2, and `furb` keeps 1, which its callers read. A word that is no command stays one of `furb`, since `machine:folder` is one.
 - **What of clippy repairs itself.** `cargo xtask lint --fix`, 85, then says what is left.
 - **Where a check is declared.** In the head of its own file, which `uv run` reads too, 92. A table in Rust 58, one list in Python 40: nine of
-  fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` with no head is a fault that names it.
+  fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` whose head is missing or wrong is
+  red by itself, 90, and one with a dot in front is a try of its author and no check. To end the whole run there 25: many write in one folder, and one open file stopped the checks of all.
 - **What runs.** Each check with no proof for the digest of all that it reads, 90. The paths of the diff 60: they forget what a merge brought, and
   run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
   it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
@@ -60,6 +61,7 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **Which texts that program reads.** Those of its own commit, which stand beside it in `target/builds/<commit>`, and `target/ready` is a link that a landing moves by one rename, 88. A furb that
   began on the build of before keeps that whole until its daemon goes over to the new one, which it finds at the same link. The folder of a build goes once nobody runs it and no session begins again with it. The texts of the main folder 0: one half-written `text/engine.py` there stopped each new
   agent and session, and a landing changed the kits under a daemon that could not read them. One folder that each landing fills again 40: a reader meets the program of one commit with the texts of another.
+  A landing of texts alone keeps the time of the program, 92, since what is open knows another program by size and time: with a new time for each landing (20) each window and each session began again every few minutes. Another interpreter gives it a new time.
   To try an open edit on it, name its folder: `FURB_ROOT=$PWD target/ready/furb`. The checks do so by themselves.
 - **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
   each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
