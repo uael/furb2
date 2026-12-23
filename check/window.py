@@ -137,7 +137,7 @@ class Window:
   def daemon(self):
     """Kill the daemon as a crash does, once one stands: the screen can still show the link to the one before."""
     end = time.monotonic() + LAST
-    while subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"]).returncode:
+    while subprocess.run(["pkill", "-KILL", "-f", f"serve {self.room}"]).returncode:
       assert time.monotonic() < end, f"no daemon came in {LAST} s:\n{self.text()}"
       self.read(0.05)
   def kill(self):
@@ -148,7 +148,7 @@ class Window:
     """End the window and its daemon, and take away their folder."""
     try: self.kill()
     except OSError: pass
-    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
+    subprocess.run(["pkill", "-KILL", "-f", f"serve {self.room}"])
     shutil.rmtree(self.base, ignore_errors=True)
   def said(self, word=4):
     """What people said, or who did, as the log holds it."""
@@ -889,8 +889,16 @@ def colors(w):
     assert c.fg == "default" or (max(light(c.fg), light(paper[1:])) + 0.05) / (min(light(c.fg), light(paper[1:])) + 0.05) >= 4.5, (paper, c)
     w.type("\x15")
 
+def model(w):
+  """The top never says that an agent has no model before the session told who lives, as when a window opens or its link comes back: the agent works, and
+  a session that is busy tells it late."""
+  w.until("● script"); w.daemon()
+  w.type("go\r"); w.until("heard"); w.until("● script")
+  assert b"no model" not in w.raw, "the top said that an agent with a model has none"
+
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
   "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
@@ -942,7 +950,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, trial, model)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own

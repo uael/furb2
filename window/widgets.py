@@ -61,7 +61,7 @@ def top():
   before, _, last = me.folder.rstrip("/").rpartition("/")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   model, level = leveled(agent.get("model") or "")
-  right = [("● ", "good"), (model or "no model", "dim", "model"), (f" {level}" if level else "", "dim", "effort"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  right = [("● ", "good"), (model or "no model" * me.known, "dim", "model"), (f" {level}" if level else "", "dim", "effort"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
   if me.linked and me.wide < 110: right += brief(view.agent)
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))

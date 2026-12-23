@@ -19,7 +19,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False, known=False, told=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -393,6 +393,13 @@ def ends(name):
   for k in ("model", "used", "window"): agents.get(name, {}).pop(k, None)
   waits.pop(name, None)
 
+def lives(now):
+  """All agents that live, with their models. What stood here holds until then, since a session that is busy tells it late."""
+  those = {one["name"]: one for one in now if not one["ended"]}
+  for name in agents.keys() - those.keys(): ends(name)
+  for name, one in those.items(): agents.setdefault(name, State()).update({k: one[k] for k in ("model", "used", "window", "who", "usd", "plan") if k in one})
+  me.known = True
+
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
   if agent == view.agent or agent not in agents: return
@@ -581,6 +588,7 @@ def line(said):
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
     case {"agents": dict(now)}:
+      if not me.told: me.told = True; look(agents=True)  # so what comes before the first of them, such as its commands, is here before the model shows
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about)
@@ -588,6 +596,7 @@ def line(said):
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
       for kind, value in got.items(): seen[key]["got"] = seen[kind] = value
+      if "agents" in got: lives(got["agents"])
     case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
 
 
@@ -645,8 +654,8 @@ def receive(kind, *x):
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
-      for name in agents: ends(name)
       do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
+      me.told = False
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
