@@ -53,6 +53,8 @@ CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own tha
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
+  (r"session\.rs", "c", r"(?<=let )asked(?= = self\.log)", "sent"),
+  ("check/breaks", "cs", r"\bshape(?=\(\))|\bshape(?= = lambda: \(s\.rows)", "=tables_of"),
   ("kits/chains/mind", "p", r"minds beside yours", "=others beside you"),
   ("kits/chains/mind", "p", r"craft holds programs that it runs before anybody asks it: chains with one craft read it from one cache", "=first_programs run before anybody asks it: agents with the same ones read them from one cache"),
   ("text/engine", "p", r"once no word of its prompt runs", "=once no program of its ask runs"),
