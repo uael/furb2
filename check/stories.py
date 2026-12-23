@@ -129,15 +129,17 @@ def once(file, args, env):
   return not ran.returncode, (next((line for line in lines if checks.NAMED.search(line)), lines[-1]) if ran.returncode else lines[-1]).strip()
 
 def play(stories, paid=False, again=False, only=None):
-  """Play each run of these stories once, but those that hold on these very files, and keep what came of it."""
+  """Play each run of these stories once, but those that hold on these very files, and keep what came of it. False when there was nothing to play."""
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
   runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if only is None or one in only)]
   at, seen = ground(), kept()
   whole = [run for run in runs if bare(run) in rows]  # a criterion can take hours, so it is played by its own name alone, after all else and with nothing beside it
   runs = [run for run in runs if run not in whole]
+  held, played = [], []
   runs.sort(key=lambda run: -seen.get(run, {}).get("took", 999))  # the longest first, so that none of minutes begins when all others are done
   if whole and only is None: print(f"left out, since each plays by its own name alone: {', '.join(whole)}")
+  if not runs and (only is None or not whole): return False
   furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
   if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
     print(f"{len(held)} hold on these files already, and --again plays them too")
@@ -146,6 +148,7 @@ def play(stories, paid=False, again=False, only=None):
   lock = threading.Lock()
   def keep(run, good, said, began):
     with lock:
+      played.append(run)
       seen = kept()  # another player can have written since
       seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "took": round(time.monotonic() - began), "said": said[:400]}
       (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
@@ -167,6 +170,7 @@ def play(stories, paid=False, again=False, only=None):
     began, (good, said) = time.monotonic(), accept.judged(rows[bare(run)][3], ("asked", *["paid"] * paid), env=env)
     if good == "open": print(f"left out: {run}: {said}")
     else: keep(run, good == "holds", said, began)
+  return bool(played or held)
 
 def watch(every):
   was = {key: mark for key, (mark, _) in states(read(LIST.read_text())).items()}
@@ -210,6 +214,7 @@ def judge():
   owners = [{"name": "one", "owns": ["a", "b/c.py"]}, {"name": "two", "owns": ["a/deep", "b"]}]
   if (got := {who: dict(parts) for who, parts in work(["a/x", "a/deep/y", "b/c.py", "b/d.py", "z"], owners).items()}) != {"one": {"a": ["a/x"], "b/c.py": ["b/c.py"]}, "two": {"a/deep": ["a/deep/y"], "b": ["b/d.py"]}, "nobody": {"z": ["z"]}}:
     bad.append(f"what is in work goes to the wrong expert: {got}")
+  if play([]): bad.append("a play of nothing counts as one that held")
   print(*[f"FAULT {one}" for one in bad + [f"the judge does not see {what}" for what in unseen]] or [f"{len(read(text))} stories stand right, and each control is seen"], sep="\n")
   return bool(bad or unseen)
 
@@ -235,7 +240,8 @@ def main(words):
   if only is not None and not names: return print("no run fails, and each was played")
   if unknown := set(names) - {story["name"] for story in stories} - {*WHEN}: sys.exit(f"no story is named {', '.join(sorted(unknown))}. They are: {', '.join(story['name'] for story in stories)}")
   those = [story for story in stories if not names or {story["name"], story["when"]} & {*names}]
-  if "--play" in words: play(those, paid, "--again" in words, only)
+  if "--play" in words and not play(those, paid, "--again" in words, only) and names:
+    sys.exit(f"NOTHING WAS PLAYED for {', '.join(names)}. A line can have no run. A run that is a criterion plays by its own name alone, and one that asks a real model needs --paid")
   got = states(stories)
   if names and "--play" not in words: return [whole(story, got) for story in those] and 0
   short(those, got)
