@@ -10,6 +10,7 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 ## One tree, on main
 
 - All edit in the main folder, which stands on main. Commit nothing there by hand: `await land(title, paths)`, or `cargo xtask land '<title>' <path>..`, takes your paths as they stand at that moment, commits these alone, builds them with no open edit of the others, and moves main. Many can call it at once. Name each path that your change needs: the build fails on one that you forgot, and then nothing moved.
+- A landing takes whole files. When another has open edits in one of yours, ask him to land them first and to leave the file closed until he sees your landing. Meanwhile prove yours in a copy, then merge main into it file by file with `git merge-file`, prove again, and look once more for open edits right before you put the files over.
 - A landing waits for its build and for nothing else. The checks play on main afterwards: `dx` runs `cargo xtask land --after`, and sends each fault to the expert of what changed since that check last held. A check that takes long is a fault of that check, for `dx` to repair: nobody plays `--after --long` to wait for it.
 - Never stash, reset, check out or format there, since that takes the open edits of others.
 - When an open edit of another breaks your build, go on with `trial.py HEAD -- <command>` of the skill `testing`, which plays what is committed.

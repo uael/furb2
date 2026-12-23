@@ -56,7 +56,7 @@ Each step costs far more than the one above it and says less of where the fault 
 | Does my case fail without my repair? | `trial.py --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
 | Does a check see this fault? | `trial.py --plant <file> <old> <new> -- <command>` |
 | What in this function does no check see? | `mutants.py <file> <function>... -- <command>` |
-| Is this red mine or main's? | `trial.py main -- <command>` |
+| Is this red mine or main's? | `trial.py main -- <command>`. With no build it is `FURB=$PWD/target/ready/furb FURB_ROOT=$PWD/target/ready python3 check/breaks.py <case>`, which plays what landed last. Look at `git log -- <case>` too: words that a landing changed stay in a case that nobody played |
 | Do two branches break it only together? | `trial.py main <one> <other> -- <command>` |
 | Since when does this walk break? | `trial.py --since '3 hours ago' -- uv run --no-project check/orders.py --walk <number> <seed>` |
 | What happens in this walk? | `check/orders.py --walk <number> <seed> '--see=me.used'`: each event, its calls, and that value after each |
