@@ -172,8 +172,8 @@ class Yard:
 
   def log(self, kind, cause=False):
     """The words of each entry of a kind of the agent that speaks: what it heard, or with cause what it did."""
-    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'log'}?mode=ro", uri=True)) as db:
-      rows = db.execute("select said from entry where agent = 'voice' and kind = ? and (cause > 0) = ? and undone is null order by n", [kind, cause])
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
+      rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
 
 
@@ -365,7 +365,7 @@ async def off(yard, phone):
   await until("Tailscale", (yard.base / "bin/serving").exists)
   serving = int((yard.base / "bin/serving").read_text())
   window = await asyncio.open_unix_connection(yard.session / "socket")  # with nobody there, furb looks for new settings once a minute
-  window[1].write(b'{"who": "ada", "entries": 0, "last": 0}\n')
+  window[1].write(b'{"who": "ada", "entries": {}, "last": 0}\n')
   yard.furb("config", "kits.voice.on", "false")
   await until("the end of the page", lambda: not yard.stands(), 20)
   await until("the end of its place in the network", lambda: subprocess.run(["kill", "-0", str(serving)], capture_output=True).returncode, 5)
@@ -388,7 +388,7 @@ CASES = {  # each with what is written down, and the programs of the agent that 
   away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
 PLANTS = [
-  (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last', 'self.store["told"] = 1'),
+  (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
   (pauses, "voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 0.9, 0.9"),
   (works, "room.py", 'return any(self.open[name][0] != "ask"', 'return True or any(self.open[name][0] != "ask"'),
   (works, "room.py", "waited + own + replies if", "own + replies if"),
@@ -396,7 +396,7 @@ PLANTS = [
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
-  (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.last", "self.room.last"),
+  (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
   (stranger, "voice.py", "or login != self.owner", ""),
   (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),

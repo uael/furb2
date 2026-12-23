@@ -1,104 +1,92 @@
 //! How an event and its calls come into the log.
 
-use crate::{Open, Result, Step, agents::saw};
+use crate::{Call, Open, Rest, Result, Step, calls::settle};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde_json::value::RawValue;
 
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
 
 struct Line<'a> {
-  agent: &'a str,
   row: i64,
   cause: i64,
   at: f64,
   key: Option<&'a str>,
   said: &'a str,
   undone: Option<&'a str>,
+  asked_at: Option<&'a str>,
 }
 
-pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], waits: &str) -> Result<Vec<Open>> {
+pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
-  let agent = event.agent.as_str();
-  put(&to, &Line { agent, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None })?;
-  spend(&to, agent, &event.said)?;
-  settled(&to, &event.settles)?;
+  put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
+  spend(&to, &event.said)?;
+  for name in &event.settles {
+    settle(&to, name)?;
+  }
   for (path, digest) in &event.saw {
-    saw(&to, agent, path, digest)?;
+    to.prepare_cached("insert into seen values(?1, ?2) on conflict(path) do update set digest = ?2")?.execute([path, digest])?;
   }
   let mut open = Vec::new();
-  for (call, place) in calls.iter().zip(row + 1..) {
-    let said = call.get();
-    put(&to, &Line { agent, row: place, cause: row, at, key: None, said, undone: None })?;
+  for (Call { said, line }, place) in calls.zip(row + 1..) {
+    put(&to, &Line { row: place, cause: row, at, key: None, said, undone: None, asked_at: line })?;
     if asks(kind(said)) {
       let name = format!("{}{place}", kind(said));
-      to.prepare_cached("insert into call(agent, name, row) values(?, ?, ?)")?.execute(params![agent, name, place])?;
-      open.push(Open { agent: agent.to_owned(), name, said: said.to_owned(), state: None });
+      to.prepare_cached("insert into call(name, row) values(?, ?)")?.execute(params![name, place])?;
+      open.push(Open { name, said: said.to_owned(), state: None });
     }
   }
-  to.prepare_cached("insert into waits values(?1, ?2) on conflict(agent) do update set said = ?2")?.execute(params![agent, waits])?;
+  to.prepare_cached("update life set waits = ?, clock = ?")?.execute(params![rest.waits, rest.clock])?;
   to.commit()?;
   Ok(open)
 }
 
 pub(crate) fn record_undone(db: &mut Connection, step: &Step, why: &str) -> Result<()> {
-  let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
-  put(&to, &Line { agent: &event.agent, row, cause: 0, at, key: None, said: &event.said, undone: Some(why) })?;
+  put(&to, &Line { row: step.row, cause: 0, at: step.at, key: None, said: &step.event.said, undone: Some(why), asked_at: None })?;
   to.commit()?;
   Ok(())
 }
 
-pub(crate) fn knows(db: &Connection, agent: &str, key: &str) -> Result<bool> {
-  Ok(db.prepare_cached("select 1 from log where agent = ? and key = ?")?.exists(params![agent, key])?)
+pub(crate) fn place<T>(db: &Connection, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
+  Ok(db.prepare_cached("select row, said from entry where key = ?")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
 }
 
-pub(crate) fn place<T>(db: &Connection, agent: &str, key: &str, look: impl FnOnce(i64, i64, &str) -> T) -> Result<Option<T>> {
-  let mut ask = db.prepare_cached("select entry.n, entry.row, entry.said from log join entry on entry.n = log.n where log.agent = ? and log.key = ?")?;
-  Ok(ask.query_row(params![agent, key], |r| Ok(look(r.get(0)?, r.get(1)?, r.get_ref(2)?.as_str()?))).optional()?)
+pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {
+  Ok(db.prepare_cached("select said from entry where row = ?")?.query_row([row], |r| r.get(0)).optional()?)
 }
 
-pub(crate) fn said(db: &Connection, agent: &str, row: i64) -> Result<String> {
-  Ok(db.query_row("select said from entry where agent = ? and row = ?", params![agent, row], |r| r.get(0))?)
+pub(crate) fn last(db: &Connection) -> Result<(i64, f64)> {
+  Ok(db.query_row("select coalesce(max(row), 0), coalesce(max(at), 0.0) from log", [], |r| Ok((r.get(0)?, r.get(1)?)))?)
 }
 
-pub(crate) fn last(db: &Connection, agent: &str) -> Result<(i64, f64)> {
-  Ok(db.query_row(
-    "select max(created, coalesce((select max(row) from log where agent = name), 0)), coalesce((select max(at) from log where agent = name), (select max(at) from log where agent = parent and row <= created), 0.0) from agent where name = ?",
-    [agent],
-    |r| Ok((r.get(0)?, r.get(1)?)),
-  )?)
+/// Keep a text that others name by its digest.
+pub(crate) fn digested(db: &Connection, digest: &str, said: &str) -> Result<()> {
+  db.prepare_cached("insert or ignore into long values(?, ?)")?.execute([digest, said])?;
+  Ok(())
 }
 
 fn put(to: &Transaction, line: &Line) -> Result<()> {
   let long = (line.said.len() > LONG).then(|| digest(line.said.as_bytes()));
   if let Some(digest) = &long {
-    to.prepare_cached("insert or ignore into long values(?, ?)")?.execute(params![digest, line.said])?;
+    digested(to, digest, line.said)?;
   }
   let said = long.is_none().then_some(line.said);
-  to.prepare_cached("insert into log(agent, row, cause, at, kind, key, said, long, undone) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
-    .execute(params![line.agent, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone])?;
+  to.prepare_cached("insert into log(row, cause, at, kind, key, said, long, undone, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
+    .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone, line.asked_at])?;
   Ok(())
 }
 
-/// Add what a reply spent to what its agent spent on that model, in the transaction that keeps the reply, so each one counts once.
-fn spend(to: &Transaction, agent: &str, said: &str) -> Result<()> {
+/// Add what a reply spent to what was spent on that model, in the transaction that keeps the reply, so each one counts once.
+fn spend(to: &Transaction, said: &str) -> Result<()> {
   if kind(said) == "done" {
     to.prepare_cached("
-      insert into spent select ask.agent, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
-        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0)
-      from entry as ask where ask.agent = ?1 and ask.kind = 'reply' and 'reply' || ask.row = json_extract(?2, '$[1]') and ask.row = cast(substr(json_extract(?2, '$[1]'), 6) as integer) and json_type(?2, '$[2][2]') = 'object'
-      on conflict(agent, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
-      .execute(params![agent, said])?;
-  }
-  Ok(())
-}
-
-pub(crate) fn settled(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
-  for (agent, name) in settles {
-    to.prepare_cached("delete from call where agent = ? and name = ?")?.execute(params![agent, name])?;
+      insert into spent select json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?1, '$[2][2].read'), 0), coalesce(json_extract(?1, '$[2][2].written'), 0),
+        coalesce(json_extract(?1, '$[2][2].new'), 0), coalesce(json_extract(?1, '$[2][2].out'), 0)
+      from entry as ask where ask.kind = 'reply' and 'reply' || ask.row = json_extract(?1, '$[1]') and ask.row = cast(substr(json_extract(?1, '$[1]'), 6) as integer) and json_type(?1, '$[2][2]') = 'object'
+      on conflict(model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
+      .execute([said])?;
   }
   Ok(())
 }

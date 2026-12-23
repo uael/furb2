@@ -135,7 +135,7 @@ class Session:
   def __init__(self, editor, cwd, agent="", show=True):
     self.editor, self.cwd, self.agent, self.show, self.new = editor, cwd, agent, show, not agent
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
-    self.n, self.until, self.seen, self.family = 0, None, False, {agent} - {""}
+    self.rows, self.until, self.seen, self.family = {}, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
     self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
@@ -167,10 +167,10 @@ class Session:
         with self.lock:
           self.stream = stream
           self.put({"who": os.environ.get("USER") or "somebody"})
-          if self.n: self.put({"entries": self.n})
-          elif self.agent: self.put({"entries": 0}, {"before": 1 << 53, "most": 1})
+          if self.rows: self.put({"entries": self.rows})
+          elif self.agent: self.put({"entries": {}}, {"to": self.agent, "before": 1 << 53, "most": 1})
           else:
-            self.put({"entries": 0, "last": 0})
+            self.put({"entries": {}, "last": 0})
             # A main that begins knows no command yet, and one that never tells any refuses, which says why.
             late = threading.Timer(20, self.locked(lambda _: self.seek()), [None])
             late.daemon = True
@@ -214,7 +214,7 @@ class Session:
 
   def stand(self):
     """Tell the editor once that the session stands."""
-    if not self.begun or not self.agent or self.models is None or not (self.new or self.until is not None and self.n >= self.until): return
+    if not self.begun or not self.agent or self.models is None or not (self.new or self.until is not None and self.rows.get(self.agent, 0) >= self.until): return
     if not self.seen: raise Wrong(-32002, "Resource not found", {"sessionId": self.id})
     begun, self.begun = self.begun, None
     begun(None)
@@ -243,7 +243,7 @@ class Session:
       _, (_, refused) = self.unkept.pop(line["refused"])
       if not refused: raise Wrong(-32603, line["why"])
       refused(line["why"])
-    elif "older" in line: self.until = max([one["n"] for one in line["older"]], default=0)
+    elif "older" in line: self.until = max([one["row"] for one in line["older"]], default=0)
     elif line.get("seen") == "models": self.models = [one["name"] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]]
     elif "commands" in line:
       self.commands.update(line["commands"])
@@ -264,8 +264,10 @@ class Session:
   # What the log says.
 
   def entry(self, one):
-    self.n = one["n"]
+    self.rows[one["agent"]] = one["row"]
     kind, *words = one["said"]
+    if kind == "created":
+      if len(words) > 2 and words[2].get("by") in self.family: self.family.add(one["agent"])
     if kind == "say" and one["cause"] and words[0] == words[2] and words[0] in self.calls: return self.calls.pop(words[0])(words[3])
     if one["agent"] not in self.family: return
     self.seen = True
@@ -286,7 +288,6 @@ class Session:
       self.questions[name] = agent, words[2], words[3]
       return self.question(name) if self.ready else None
     if kind == "stop": return self.settled(words[1]) or self.done(own, words[1], None, "it was stopped")
-    if kind == "agent": self.tools[name] = "agent"
     if not own or kind in STILL: return
     if kind == "reply": self.flows[name] = ["", ""]
     elif kind == "say": self.chunk("agent_message", f"To {words[1]}: {words[3]}" if words[1] and words[1][0] != "@" else words[3])
@@ -312,7 +313,6 @@ class Session:
     """Something ended that ran outside."""
     if name in self.questions: return self.settled(name)
     tool = self.tools.pop(name, None)
-    if tool == "agent" and isinstance(value, str): self.family.add(value)
     if not own: return
     if name in self.flows:
       _, told = self.flows.pop(name)
@@ -485,18 +485,21 @@ class Session:
 
 def listed(cwd):
   """Each agent of a folder that a person asked something, the last one first. A folder where furb never ran starts no daemon."""
-  if not os.path.exists(os.path.join(place(cwd), "log")): return []
-  found, until, n = {}, None, 0
+  if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []
+  found, ends, rows = {}, None, {}  # ends are the last rows of all agents, once each is known
   with door(cwd) as stream:
-    stream.sendall(b'{"entries": 0}\n{"before": 9007199254740992, "most": 1}\n')
+    stream.sendall(b'{"entries": {}}\n{"look": "all", "agents": true}\n')
     for line in lines(stream):
-      if "older" in line: until = max([one["n"] for one in line["older"]], default=0)
+      if line.get("seen") == "all":
+        ends = {one["name"]: None for one in line["agents"]}
+        stream.sendall("".join(json.dumps({"to": name, "before": 1 << 53, "most": 1}) + "\n" for name in ends).encode())
+      if "older" in line: ends[line["agent"]] = max([one["row"] for one in line["older"]], default=0)
       if "entry" in line:
         one = line["entry"]
-        n = one["n"]
+        rows[one["agent"]] = one["row"]
         if not one["cause"] and one["said"][0] == "ask": found.setdefault(one["agent"], [first(one["said"][3]), 0])
         if one["agent"] in found: found[one["agent"]][1] = one["at"]
-      if until is not None and n >= until: break
+      if ends and all(end is not None and rows.get(name, 0) >= end for name, end in ends.items()): break
   at = lambda seconds: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
   return [{"sessionId": f"{os.path.basename(place(cwd))}.{agent}", "cwd": cwd, "title": title, "updatedAt": at(last)} for agent, (title, last) in sorted(found.items(), key=lambda one: -one[1][1])]
 
@@ -537,7 +540,7 @@ class Agent:
     if method in ("session/load", "session/resume"):
       cwd, name = self.folder(params), params.get("sessionId")
       home, _, agent = name.partition(".") if isinstance(name, str) else ("", "", "")
-      if not agent or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "log")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
+      if not agent or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "main", "log")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
       if name in self.sessions: self.sessions.pop(name).leave()
       return self.begin(id, params, agent, method == "session/load")
     if method == "session/list":

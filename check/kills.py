@@ -62,8 +62,10 @@ class Session:
 
   def told(self): return (self.folder / "daemon.log").read_text(errors="replace")[-600:]
 
-  def rows(self, ask):
-    db = sqlite3.connect(f"file:{self.place / 'log'}?mode=ro", uri=True, timeout=10)
+  def rows(self, ask, agent="main"):
+    """What the log of an agent says. One that its daemon closed has no file beside it, and only as one that never changes can it be read then."""
+    log = self.place / agent / "log"
+    db = sqlite3.connect(f"file:{log}?{'mode=ro' if log.with_name('log-wal').exists() else 'immutable=1'}", uri=True, timeout=10)
     try: return db.execute(ask).fetchall()
     finally: db.close()
 
@@ -77,15 +79,17 @@ class Session:
     except OSError: link.close()
 
   def until(self, what, most, check):
-    end = time.monotonic() + most
+    end, fault = time.monotonic() + most, ""
     while time.monotonic() < end:
       try:
         if got := check(): return got
+        fault = ""
       except sqlite3.OperationalError as why:
         if "no such table" not in str(why) and "unable to open" not in str(why): raise
+        fault = f". Its last look failed: {why}"  # right while a log begins, and else a fault of the check itself
       if self.daemon.poll() is not None: break
       time.sleep(0.01)
-    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}. It wrote: {self.told()}. Open: {self.rows('select agent, name from call')}")
+    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {self.rows('select name from call')}")
 
   def end(self):
     if self.daemon.poll() is not None: self.wrong.append(f"the daemon ended by itself: {self.told()}")
@@ -115,8 +119,8 @@ class Session:
   def plant(self):
     """Take away what says that a command ran, once it ended and before the daemon heard of it."""
     time.sleep(0.15)
-    for name, said in self.rows("select call.name, entry.said from call join entry on entry.agent = call.agent and entry.row = call.row where entry.kind = 'bash'"):
-      job = self.place / f"jobs/main.{name}"
+    for name, said in self.rows("select call.name, entry.said from call join entry on entry.row = call.row where entry.kind = 'bash'"):
+      job = self.place / f"main/jobs/{name}"
       if not self.planted and "echo" in said and (job / "end").exists():
         (job / "end").unlink()
         (job / "claim").unlink()
@@ -124,7 +128,7 @@ class Session:
 
   def finish(self):
     (self.work / "stop").touch()
-    [(said,)] = self.until("answered", 60, lambda: self.rows("select said from entry where agent = 'main' and kind = 'answer' and cause > 0"))
+    [(said,)] = self.until("answered", 60, lambda: self.rows("select said from entry where kind = 'answer' and cause > 0"))
     self.until("end of each call", 20, lambda: self.rows("select 1 where not exists (select 1 from call)"))
     self.end()
     self.judge(json.loads(said)[3])
@@ -139,13 +143,13 @@ class Session:
     for k in range(5):
       last = max((i for i in range(1, n + 1) if i % 5 == k), default=None)
       if last and (got := (self.work / f"f{k}.txt").read_text()) != f"{last}!\n": see(f"f{k}.txt holds {got!r} and not {last}!")
-    log = self.rows("select row, cause, at, kind, undone from entry where agent = 'main' order by row")
+    log = self.rows("select row, cause, at, kind, undone from entry order by row")
     if [r[0] for r in log] != list(range(1, len(log) + 1)): see("the rows of the log have a gap")
     if any(a[2] > b[2] for a, b in zip(log, log[1:])): see("the time of the log goes back")
     if cut := [r for r in log if r[4]]: see(f"{len(cut)} steps were cut, such as {cut[0]}")
     if (asked := sum(r[3] == "ask" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
-    jobs = {p.name: (p / "end").exists() for p in (self.place / "jobs").iterdir()}
-    calls = {f"main.{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
+    jobs = {p.name: (p / "end").exists() for p in (self.place / "main/jobs").iterdir()}
+    calls = {f"{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
     if jobs.keys() != calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() ^ calls)[:5]} {[k for k, v in jobs.items() if not v][:5]}")
 
 def run(folder, kills, seed, plant):
@@ -173,7 +177,7 @@ def main():
   with contextlib.suppress(OSError): base.rmdir()  # it stays when a session with a fault does
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
-  unseen = {"bash", "reply", "write", "read", "agent", "no call", "a shut socket"} - during.keys()
+  unseen = {"bash", "reply", "write", "read", "talk", "no call", "a shut socket"} - during.keys()
   if kills >= 500 and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:

@@ -1,6 +1,6 @@
 ---
 name: sqlite
-description: Use before you change the tables or the pragmas of the log of a session, or copy or open that log from outside the daemon.
+description: Use before you change the tables or the pragmas of the log of an agent, or copy or open that log from outside the daemon.
 ---
 
 # SQLite as the log
@@ -13,11 +13,13 @@ description: Use before you change the tables or the pragmas of the log of a ses
 
 ## Tables
 
-- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `open` there, and both stand in one transaction. A furb refuses a log of a higher version.
+- One file holds one agent, so no table has a column for an agent. The log of another agent is `<session>/<agent>/log`.
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `open` there that brings an older log up in the same transaction, or that says why none can. A furb refuses a log of a higher version.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
 
 ## From outside the daemon
 
+- The daemon forks an agent by a clone of its file, right after `wal_checkpoint(truncate)` took all of the WAL. It alone writes there, so nothing comes between the two. Nobody else can count on that.
 - Copy a log with `vacuum into` or the backup API. The last commits can stand in `log-wal` alone, so a copy of the file `log` lacks them, and a copy beside a writer can be torn.
 - A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
 - The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
