@@ -623,7 +623,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
   a snapshot is read straight into it.
 - One way leads to a sandbox (90): it opens from the file of its snapshot, which is made when it does not stand there whole, and its memory grows
   as its saved pages come back, since a page that is new is always saved. Three ways beside each other and a size from each caller (55) said twice
-  what the pages say, and cost 44 lines more.
+  what the pages say, and cost some 40 lines more.
 - A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
   calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
 
