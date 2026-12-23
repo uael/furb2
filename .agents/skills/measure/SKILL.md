@@ -12,4 +12,5 @@ description: Use before you measure, compare or speed up code, or claim that it 
 - Profile, change one cause, measure again. Take the change out when the number stays.
 - For memory, take the peak of the process and its growth over many repeats.
 - Guard a number with a count in a test, such as allocations, bytes or queries. Seconds change with the load of the machine.
+- To take allocations away, run `uv run check/counts.py <path>`: it names each line that takes one. Look first for the borrow that makes the copy needless, then for a list that keeps its room. When a merge raises a count, find its new line before you move the bound.
 - An empty search does not prove that code is unused. Start from each entry point and from records of real use, and say what neither covers.
