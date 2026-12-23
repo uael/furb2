@@ -12,3 +12,6 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - macOS examines each program that is new on the disk at its first start, one at a time, about a second for 100 MB. So many stand-in programs are links to one file by `os.link`, and the first run after a build says nothing of speed.
 - git gives a hook names such as `GIT_DIR`. A check drops them before it makes a repository of its own, as `check/kills.py` does, or it commits into the one that it judges.
 - Beside other work a check waits long for the processor. So it says each result as it ends, and a bound on its wait is one that a busy machine never meets.
+- When a check takes longer than its processor time, it waits: for a sleep, a timer or a machine that others use. Wait for the event itself, as `Play.dies` in `check/breaks.py` waits until a process is gone.
+- Whoever makes a check faster changes how it proves and never what: its first line and its laws stay, and its planted fault is still seen. The skill `testing` says when the owner is asked.
+- A check starts what it needs with a `stdin` of its own, `DEVNULL` when it reads none. One that took the open one of its caller failed only in the background.

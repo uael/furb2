@@ -1,0 +1,33 @@
+# xtask: the door for who works on furb
+
+Load the skill `dx` before you make a tool here faster or add one, `testing` before you change what a check proves, and `design-work` for what was decided and why.
+
+## The loop is the product
+
+What counts is the time from a saved file to the verdict of `cargo xtask check`. `cargo xtask bench loop` tells it for each kind of file, with the load beside it and the check that all waited for.
+
+| Changed | On 23 December 2026, before | After, on a busier machine | Bound |
+|---|---|---|---|
+| nothing | 60.0 s | 0.5 s | 1 s |
+| Markdown | 65.7 s | 0.8 s | 2 s |
+| a text for the model | 59.9 s | 11.5 s | 10 s |
+| a kit | 61.1 s | 9.1 s | 10 s |
+| a crate on which nothing stands | 62.0 s | 7.2 s | 10 s |
+| a crate on which all stand | 70.1 s | 10.1 s | 15 s |
+
+- **Where the time went.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor. When the seconds of a check are far above those of its processor, it waits for something: find what.
+- **What costs the most now.** For a text and a kit, the random orders and `commands`, some 9 s. For Rust, the link of the tests and of `furb`.
+- Beside these keep the time of `cargo xtask bench lands`, and how often `land --after` tells a fault that a second play does not show. `python3 check/steady.py` plays the whole check many times, at rest and under load.
+
+## What stands where
+
+- `src/main.rs` reads the words with clap, one variant for each task, and a task starts one program. What a task does stands in that program: in `check/` for a proof or a landing.
+- A new check needs no line here. A new task needs a variant and one function, and its first doc comment is its help.
+- `.cargo/config.toml` builds the door into `target/door`, so that it starts while a build runs.
+- `check/all.py` chooses what runs. Its laws stand in `check/door.py`: change both together, since a runner that skips too much says that all holds.
+
+## How a tool is changed
+
+1. Take what costs most over a day: seconds of a run times runs, from `target/xtask/*.log` and what `cargo xtask check` prints at the end of each line.
+2. Play the new one beside the old one on the same tree: the same verdicts, on a right tree and with a planted fault. The old one is `git worktree add` of main.
+3. Put the numbers of before and after, with the load, into the table above or into `design-work`.
