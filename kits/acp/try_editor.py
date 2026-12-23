@@ -16,7 +16,8 @@ import base64, concurrent.futures, json, os, queue, shutil, signal, socket, stru
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
-FURB = next((one for one in (os.path.join(ROOT, 'target', kind, 'furb') for kind in ('release', 'debug')) if os.path.exists(one)), 'furb')
+TEXTS = os.environ.get('FURB_ROOT') or ROOT  # who plays what landed names its folder
+FURB = next((one for one in (os.path.join(TEXTS, name) for name in ('furb', 'target/release/furb', 'target/debug/furb')) if os.path.isfile(one)), 'furb')  # where editor.py seeks it, also in a copy that landed
 LIMIT = 40
 # The model: the last word of the last question names the play, and the reply after n replies to it is part n.
 MODEL = r'''#!/usr/bin/env python3
@@ -84,7 +85,7 @@ class Place:
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
     self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
     self.put('a.txt', 'old\n')
-    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada', FURB_MCP_IDLE='20')
+    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=TEXTS, USER='ada', FURB_MCP_IDLE='20')
     self.env.pop('XDG_STATE_HOME', None)  # else an image goes to the home of the person
 
   def put(self, name, text):
