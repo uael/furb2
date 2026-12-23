@@ -1,7 +1,7 @@
-"""kernel: what stands under furb in the heap. A loop with no clock of its own, one door in, one door out, and the pinned library.
+"""kernel: what stands under furb in the sandbox. A loop with no clock of its own, one way in, one way out, and the pinned library.
 
-No model reads it. It holds what makes a heap a pure function of its events: time comes with the event, chance comes from the birth,
-an act is named by the row that the log gives it, and an import gives the same text for ever."""
+No model reads it. It holds what makes a sandbox a pure function of its events: time comes with the event, chance comes from the creation,
+a call is named by the row that the log gives it, and an import gives the same text for ever."""
 import ast, asyncio, contextvars, gc, heapq, keyword, warnings, importlib.machinery, importlib.util, json, sys, types
 import _furb
 from collections import deque
@@ -13,12 +13,12 @@ program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
   """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one."""
-  p = furb.mine.get()
+  p = furb.asking.get()
   out.append([kind, p and p.id, *words])
   return f"{kind}{loop.row + len(out)}"
 
 class Library:
-  """The import of a module that the image does not hold: its text is pinned with the guest, so no log needs it."""
+  """The import of a module that the snapshot does not hold: its text is pinned with the interpreter, so no log needs it."""
   @staticmethod
   def find_spec(name, path=None, target=None):
     got = _furb.library(name)
@@ -36,7 +36,7 @@ def loosed(t):
   return new
 
 class Program(asyncio.Task):
-  """A program of a mind. One that waits for others and is stopped ends alone and at once, where asyncio stops all that it waits for."""
+  """A program of an agent. One that waits for others and is stopped ends alone and at once, where asyncio stops all that it waits for."""
   others = None
   def cancel(self, msg=None):
     if Program.others is not None: Program.others.append(self); return False
@@ -69,7 +69,7 @@ class Loop(asyncio.AbstractEventLoop):
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
     return (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
-  def call_exception_handler(self, context): furb.say("furb", f"{context.get('message')}: {context.get('exception')!r}")
+  def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
     while True:
       while self.timers and (self.timers[0][2].cancelled() or self.timers[0][0] <= self.now):
@@ -99,20 +99,20 @@ def leave(text, own=lambda context: context.get(program, "")):
   """Let programs go with none of their code run, and say so to who waits for them."""
   left = [t for t in furb.running.values() if own(t.get_context())]
   detach(own)
-  furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
+  furb.to_inbox("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your calls go on")
   for t in left:
-    furb.heir(t.by).news = True
+    furb.hearer(t.by).unread = True
     if who := getattr(t, "who", ""):
-      back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
+      back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
 
 def rest():
   """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
   loop.drain()
   for _ in range(3):
-    stuck = furb.free()
+    stuck = furb.cancel_deadlocked()
     loop.drain()
     if not stuck: return
-  if stuck := {t.id for t in furb.free() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
+  if stuck := {t.id for t in furb.cancel_deadlocked() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
 
 def untied():
   """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
@@ -141,21 +141,21 @@ def untied():
   names = [t.id for t in tasks if hasattr(t, "id")]
   t = next((t for t in tasks if getattr(t, "id", None) == loop.runs), tasks[0])
   said = " and ".join(sorted(names)) or "a task"
-  loosed(t).set_exception(furb.Refused(f"{said} would wait for each other for ever" if len(names) > 1 else f"{said} would wait for itself for ever. running holds the program that reads it too: leave out running[word.get()]"))
+  loosed(t).set_exception(furb.Refused(f"{said} would wait for each other for ever" if len(names) > 1 else f"{said} would wait for itself for ever. running holds the program that reads it too: leave out running[program.get()]"))
   return True
 
 def undone(text, which=None):
-  """The host undid a step. The program that it names is stopped. With "" the mind only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
+  """The host undid a step. The program that it names is stopped. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
   if which in furb.running: furb.running[which].cancel(text)
-  elif isinstance(which, str): furb.say("furb", text); furb.prompts["room"].news = True
+  elif isinstance(which, str): furb.to_inbox("furb", text); furb.asks["room"].unread = True
   else:
     leave(text, *[lambda context: True] * (which is True))
-    for a in furb.acts.values():  # who awaited it is gone, so its end is told
+    for a in furb.calls.values():  # who awaited it is gone, so its end is told
       if a.by:
         a.heard = False
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
-    furb.prompts["room"].news = True
-    for p in [*furb.prompts.values()]: furb.wake(p)
+    furb.asks["room"].unread = True
+    for p in [*furb.asks.values()]: furb.wake(p)
 
 def fault(rows):
   """The line at which these lines stop being a program, or None."""
@@ -169,12 +169,12 @@ def prose(rows):
   return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
 
 def speech(rows):
-  """Whether a reply is words alone, as of one that speaks and forgot tell(). A sign of a program in any line makes it none, so its fault is told."""
+  """Whether a reply is words alone, as of one that speaks and forgot say(). A sign of a program in any line makes it none, so its fault is told."""
   plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
   return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
 
 def mended(text, room=False):
-  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other prompt they stay a fault, since they answer nothing."""
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
   if fault(rows) is None: return text
@@ -185,28 +185,28 @@ def mended(text, room=False):
     tail = len(body) if at is None else at - 1
     held = body[:tail]
     if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
-  return f"tell({text.strip()!r})" if room and speech(rows) else text
+  return f"say({text.strip()!r})" if room and speech(rows) else text
 
 def step(data):
-  """One event in, its effects out. Nothing else enters or leaves a heap."""
-  gc.disable()  # it runs the cleanup of lost programs at any line, which can start an act or a task. So it runs under words alone, never in a loop of this file
+  """One event in, its effects out. Nothing else enters or leaves a sandbox."""
+  gc.disable()  # it runs the cleanup of lost programs at any line, which can start a call or a task. So it runs under words alone, never in a loop of this file
   loop.now, loop.row, event = json.loads(data); loop.runs = ""
   asyncio._set_running_loop(loop)
-  if event[0] == "answer":  # of a person. close() asks the same of a mind. A value that does not fit raises here, and the host undoes the step
-    _, who, id, value, shape = event
-    if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
+  if event[0] == "answered":  # of a person. answer() asks the same of an agent. A value that does not fit raises here, and the host undoes the step
+    _, who, id, value, answer_type = event
+    if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
     event = "done", id, value, None
   if event[0] == "done" and event[1].startswith("reply") and event[2]:
-    a = furb.acts.get(event[1])
+    a = furb.calls.get(event[1])
     event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
-  else: furb.hear(*event)
+  else: furb.receive(*event)
   rest()
-  while furb.turn(): loop.drain()
-  waits = {p.id: furb.waits(p) for p in furb.prompts.values() if p.id != "room"}
+  while furb.ask_model(): loop.drain()
+  waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
-  text = json.dumps({"acts": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
+  text = json.dumps({"calls": out, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
   out.clear(); gc.enable()
   return text.encode()
 
@@ -230,15 +230,15 @@ def taken(space, old, held=None):
     space[k] = was
 
 def swap(code):
-  """Another text of furb in an open heap. The state stays, and a word that runs ends on the body that it began with."""
+  """Another text of furb in an open sandbox. The state stays, and a program that runs ends on the body that it began with."""
   space = vars(furb); old = dict(space)
   try: exec(compile(code, "furb", "exec"), space)
   except Exception as x:
-    space.clear(); space.update(old); furb.say("furb", f"this text of furb does not run, so the old one stays: {x!r}")
+    space.clear(); space.update(old); furb.to_inbox("furb", f"this text of furb does not run, so the old one stays: {x!r}")
     return
   fresh = space["hooks"]
   taken(space, old)
-  for a in furb.acts.values():  # the end of an act that runs is read by the code that began it, which knows the classes of its time
+  for a in furb.calls.values():  # the end of a call that runs is read by the code that began it, which knows the classes of its time
     f = a.made
     if f and f.__globals__ is space: a.made = types.FunctionType(f.__code__, old, f.__name__, f.__defaults__, f.__closure__)
   for k, v in space.items():
@@ -247,7 +247,7 @@ def swap(code):
   furb.source = code
 
 def renewed(old):
-  """Another text of this kernel ran in its place, sent by guest/renew.py. What lives stays."""
+  """Another text of this kernel ran in its place, sent by interpreter/renew.py. What lives stays."""
   taken(globals(), old, ("out", "program", "loop", "lost"))
   lend()
 
@@ -256,7 +256,7 @@ def lend():
   vars(furb).update(send=send, fits=fits, detach=detach)
 
 def fits(v, s):
-  """Whether a value has the shape that a prompt asks for."""
+  """Whether a value has the type that an ask asks for."""
   o, a = typing.get_origin(s), typing.get_args(s)
   if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
   if o is typing.Literal: return v in a
@@ -266,9 +266,9 @@ def fits(v, s):
   if o: return isinstance(v, o) and all(fits(x, a[0]) for x in v)
   return s is typing.Any or isinstance(v, s or types.NoneType)
 
-INSTEAD = {"open": "await read(path), or write(path, text)", "input": "await prompt(str, question, '@people')", "sleep": "await asyncio.sleep(seconds)"}
+INSTEAD = {"open": "await read(path), or write(path, text)", "input": "await ask(str, question, '@people')", "sleep": "await asyncio.sleep(seconds)"}
 def refuse(name):
-  """A call of Python that cannot work in a mind, or that would stop all of it, says what works."""
+  """A call of Python that cannot work in an agent, or that would stop all of it, says what works."""
   def refused(*a, **k): raise furb.Refused(f"{name}() does not work here. Use {INSTEAD[name]}")
   return refused
 
@@ -277,7 +277,7 @@ def warned(message, *a, **k):
   furb.print(f"{message}: write await before it, or it does not run")
 
 def begin(engine, kits, space):
-  """Put furb into a heap. kits holds a name, a text and the settings for each kit, and space is the module in which the words of the mind run."""
+  """Put furb into a sandbox. kits holds a name, a text and the settings for each kit, and space is the module in which the programs of the agent run."""
   global furb, names
   names = space
   furb = sys.modules["furb"] = types.ModuleType("furb")
@@ -293,7 +293,7 @@ def begin(engine, kits, space):
   for kit in kits: furb.load(*kit)
 
 def seal():
-  """Shut the image: each later import comes from the pinned library, and what stands here never moves."""
+  """Shut the snapshot: each later import comes from the pinned library, and what stands here never moves."""
   sys.meta_path[:] = [m for m in sys.meta_path if m is not importlib.machinery.PathFinder] + [Library]
   sys.path_importer_cache.clear()
   gc.collect(); gc.freeze()

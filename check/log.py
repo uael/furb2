@@ -3,7 +3,7 @@
   python3 check/log.py <a log, or a folder that holds sessions> [--last <rows>] [--since <row>] [--wide <letters>] [--faults]
 
 Each row has its number, its time, the seconds since the row before, and its words. "!!" marks what failed: a program that
-raised, an act that ended with a fault, a row that was cut. The last lines name each open act with its age. It writes nothing."""
+raised, a call that ended with a fault, a row that was cut. The last lines name each open call with its age. It writes nothing."""
 import argparse, json, pathlib, re, sqlite3, time
 
 
@@ -27,7 +27,7 @@ def faults(kind, words, cut):
 def told(path, last, since, wide, only):
   print(f"== {path}")
   db = sqlite3.connect(path)
-  try: rows = db.execute("select n, at, kind, said, cut from fact order by n").fetchall()
+  try: rows = db.execute("select n, at, kind, said, undone from entry order by n").fetchall()
   except sqlite3.OperationalError as why: return print(f"   {why}")
   before = rows[0][1] if rows else 0
   for i, (n, at, kind, said, cut) in enumerate(rows):
@@ -37,8 +37,8 @@ def told(path, last, since, wide, only):
     if not only: print(f"{n:>5} {clock(at)} {f'+{gap:.1f}' if gap >= 0.05 else '':>7} {said[:wide]}".replace("\\n", " / "))
     for one in wrong: print(f"   !! {f'{n} {clock(at)} ' if only else ''}{one[:4 * wide]}")
   begun = {f"{kind}{n}": at for n, at, kind, *_ in rows}
-  for mind, name in db.execute("select mind, name from act"):
-    print(f"   open: {name} of {mind}" + (f", since {clock(begun[name])}, {time.time() - begun[name]:.0f} s" if name in begun else ""))
+  for agent, name in db.execute("select agent, name from call"):
+    print(f"   open: {name} of {agent}" + (f", since {clock(begun[name])}, {time.time() - begun[name]:.0f} s" if name in begun else ""))
 
 
 parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

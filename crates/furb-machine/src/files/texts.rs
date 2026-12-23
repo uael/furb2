@@ -1,21 +1,21 @@
-//! The texts that go into a mind and come out of it.
+//! The texts that go into an agent and come out of it.
 
-use crate::files::{Answer, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole};
+use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole};
 use serde_json::json;
 use std::{fs, io, path::{Path, PathBuf}};
 
-/// A file larger than this enters no mind.
+/// A file larger than this enters no agent.
 const MOST: u64 = 4 << 20;
 
 /// The text of a file, or nothing when no file stands there.
-fn text(real: &Path) -> Answer<Option<String>> {
+fn text(real: &Path) -> Outcome<Option<String>> {
   let size = match fs::metadata(real) {
     Ok(found) => found.len(),
     Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
     Err(why) => return Err(why.to_string()),
   };
   if size > MOST {
-    return Err(format!("it holds {size} bytes, and at most {MOST} enter a mind: take the part that you need with bash"));
+    return Err(format!("it holds {size} bytes, and at most {MOST} enter an agent: take the part that you need with bash"));
   }
   let bytes = fs::read(real).map_err(|why| why.to_string())?;
   String::from_utf8(bytes).map(Some).map_err(|why| format!("it is no text: {why}"))
@@ -25,7 +25,7 @@ fn of(path: &str) -> impl Fn(String) -> String {
   move |why| format!("{path}: {why}")
 }
 
-pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Answer<Got> {
+pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   let real = places.real(cwd, path);
   if real.is_dir() {
     let list: Vec<String> = names(&real).into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
@@ -57,7 +57,7 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
   Got { value: json!(value), seen }
 }
 
-pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Answer<Change> {
+pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
   let after = digest(new.as_bytes());
   match (&before, basis) {
@@ -73,7 +73,7 @@ pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Ans
   Ok(Change { path: real, before, after, text: new })
 }
 
-pub(crate) fn make(change: &Change) -> Answer<Got> {
+pub(crate) fn make(change: &Change) -> Outcome<Got> {
   let path = change.path.display().to_string();
   // Something else than furb can write here too, such as a command.
   if whole::put(&change.path, change.text.as_bytes(), change.before.as_deref(), &change.after).map_err(|why| format!("{path}: {why}"))? {
@@ -87,7 +87,7 @@ pub(crate) fn made(change: &Change) -> Got {
   Got { value: json!(change.text.len()), seen: vec![(change.path.display().to_string(), change.after.clone())] }
 }
 
-pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<bool> {
+pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
   whole::cleared(path, before, after).map_err(|why| format!("{}: {why}", path.display()))?;
   let now = text(path)?.map(|text| digest(text.as_bytes()));
   if now.as_deref() == Some(after) {
