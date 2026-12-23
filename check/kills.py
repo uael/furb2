@@ -22,6 +22,8 @@ once, each file holds its last text, and the log holds the task once and leaves 
 import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
@@ -53,7 +55,7 @@ class Session:
     (kit / "words").write_text(WORDS)
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
-    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h")}
+    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "GIT_CEILING_DIRECTORIES": str(TMP)}
     self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
 
   def start(self):

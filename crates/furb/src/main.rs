@@ -53,7 +53,7 @@ impl Here {
     fs::set_permissions(&all, Permissions::from_mode(0o700)).map_err(Fault::at(&all))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site })
+    Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml"), model: model.map(str::to_owned) }, home, site })
   }
 
   fn places(&self) -> Places {
@@ -116,6 +116,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (place, words) = match words {
     ["--project", rest @ ..] => ("project", rest),
     ["--here", rest @ ..] => ("here", rest),
+    ["--session", rest @ ..] => ("session", rest),
     _ => ("", words),
   };
   let (places, all) = (here.places(), here.config());
@@ -180,7 +181,7 @@ const COMMANDS: &[Command] = &[
   },
   Command {
     name: "config",
-    takes: "[--here | --project] [<key> [<value>]] | --schema",
+    takes: "[--here | --project | --session] [<key> [<value>]] | --schema",
     about: "Tell each setting with its value and its source, or one of them, or change one. --schema gives the JSON Schema of them all.",
     example: "config model opus/high",
     call: |words| config(&here()?, words),
@@ -270,7 +271,7 @@ fn call() -> Result<()> {
     return Err(Fault::Refused(format!("no command has the name {name}{near}\nfurb --help lists each one")));
   };
   // Help counts in front of a text and never inside it, since a text may speak of it.
-  if let ["--here" | "--project", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
+  if let ["--here" | "--project" | "--session", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
     return print(&command.usage());
   }
   (command.call)(words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })
