@@ -15,7 +15,6 @@ use crate::{
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, select_biased};
-use serde::Serialize;
 use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
@@ -111,7 +110,7 @@ pub(crate) struct Session {
   /// What each open prompt of each mind waits for, as its heap last said it.
   waits: BTreeMap<String, News<String>>,
   /// The model of each mind and what its last reply read, as the log says it.
-  works: BTreeMap<String, News<Works>>,
+  works: BTreeMap<String, News<String>>,
   /// What each mind can be told as a command, as it last said it.
   commands: BTreeMap<String, News<Value>>,
   /// How often one of these three changed.
@@ -124,13 +123,6 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
-}
-
-/// What those who look on are told of a mind.
-#[derive(Default, PartialEq, Serialize)]
-struct Works {
-  model: Option<String>,
-  used: i64,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
@@ -279,7 +271,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
     let code = end.code.get();
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(job::output(&folder.join("err")) + &out) };
+      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
     }
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
@@ -350,8 +342,7 @@ impl Session {
 
   /// Look up what model a mind has, for those who look on.
   fn know(&mut self, mind: &str) -> Result<()> {
-    let (model, used) = self.log.works(mind)?;
-    note(&mut self.works, (mind, Works { model, used }), &mut self.news);
+    note(&mut self.works, (mind, self.log.works(mind)?), &mut self.news);
     Ok(())
   }
 
@@ -809,11 +800,11 @@ impl Session {
           return Ok(Some(Task::Set { act, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places, one }));
         }
       }
+      Ok(Act::Cost(_)) => self.end(&act, Ok(json!(self.log.cost()?)), None),
       Ok(Act::Reload(_)) => {
         self.look()?;
-        let minds: Vec<String> = self.minds.keys().cloned().collect();
         let mut changed = BTreeSet::new();
-        for mind in minds {
+        for mind in self.minds.keys().cloned().collect::<Vec<String>>() {
           changed.extend(self.renew(&mind)?);
         }
         let told = changed.into_iter().collect::<Vec<_>>().join(", ");
@@ -1054,7 +1045,7 @@ impl Session {
           }
         }
         for (mind, works) in self.works.iter().filter(|(_, works)| works.n > client.heard) {
-          line(&mut bytes, &One("minds", One(mind, &works.now)));
+          line(&mut bytes, &One("minds", One(mind, serde_json::from_str::<&RawValue>(&works.now)?)));
         }
         client.heard = self.news;
         if client.halted != halted {

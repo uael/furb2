@@ -25,6 +25,9 @@ create table if not exists act(mind text not null, name text not null, row integ
 create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
 create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
+create table if not exists spent(
+  mind text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
+  primary key(mind, model)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
@@ -134,6 +137,19 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
   let said = long.is_none().then_some(line.said);
   to.prepare_cached("insert into log(mind, row, cause, at, kind, key, said, long, cut) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
     .execute(params![line.mind, line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.cut])?;
+  Ok(())
+}
+
+/// Add what a reply spent to what its mind spent on that model, in the transaction that keeps the reply, so each one counts once.
+fn spend(to: &Transaction, mind: &str, said: &str) -> Result<()> {
+  if kind(said) == "done" {
+    to.prepare_cached("
+      insert into spent select ask.mind, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
+        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0)
+      from fact as ask where ask.mind = ?1 and ask.kind = 'reply' and 'reply' || ask.row = json_extract(?2, '$[1]') and ask.row = cast(substr(json_extract(?2, '$[1]'), 6) as integer) and json_type(?2, '$[2][2]') = 'object'
+      on conflict(mind, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
+      .execute(params![mind, said])?;
+  }
   Ok(())
 }
 
@@ -248,6 +264,7 @@ impl Log {
     let to = self.db.transaction()?;
     let mind = event.mind.as_str();
     put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
+    spend(&to, mind, &event.said)?;
     settle(&to, &event.settles)?;
     let mut open = Vec::new();
     for (act, place) in acts.iter().zip(row + 1..) {
@@ -363,14 +380,26 @@ impl Log {
     Ok(())
   }
 
-  /// The model that a mind was last asked with, else that of its birth, and what the last reply that ended had read.
-  pub(crate) fn works(&self, mind: &str) -> Result<(Option<String>, i64)> {
-    let mut ask = self.db.prepare_cached("select
-      coalesce(
-        (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'reply' order by row desc limit 1),
-        (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'born' order by row desc limit 1)),
-      coalesce((select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1), 0)")?;
-    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  /// As JSON: the model that a mind was last asked with, else that of its birth, what its last reply read, and the window that this one had.
+  pub(crate) fn works(&self, mind: &str) -> Result<String> {
+    let mut ask = self.db.prepare_cached("
+      select json_object(
+        'model', coalesce(
+          (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'reply' order by row desc limit 1),
+          (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'born' order by row desc limit 1)),
+        'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'))
+      from (select (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%'
+        and json_type(said, '$[2]') = 'array' order by row desc limit 1) as last)")?;
+    Ok(ask.query_row([mind], |r| r.get(0))?)
+  }
+
+  /// What each mind spent on each model, in the words of a person.
+  pub(crate) fn cost(&self) -> Result<String> {
+    let mut ask = self.db.prepare_cached("
+      select mind || ' on ' || model || ', ' || replies || ' replies: ' || printf('%,d', read) || ' tokens read from the cache, ' || printf('%,d', written) || ' written to it, ' || printf('%,d', new)
+        || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' from spent order by mind, model")?;
+    let lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
   }
 
   /// The number of the last row of all.
