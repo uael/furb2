@@ -25,6 +25,7 @@ Write the kills down as a table before the code. This is the one of a job, a com
 
 What makes each row short:
 - **A thing appears whole or not at all.** Make it under another name and rename it. For a file `files::replace` does this: a new file in the same folder, `sync_all`, `rename`, `sync_all` of the folder.
+- On macOS a write into a file that another thread syncs at that moment waits for the disk: 55 % of such writes, against 13 % with no sync. So a sync on another thread does not free a loop that goes on writing into that file: let what writes there wait for the end of the sync, and serve the others.
 - **The intent stands before the act, the end after it**: the row with its calls before the job, `claim` before the command, `stop` before the signal, `end` last. When an answer is lost, the effect can stand, so the next process looks for it under a name that it computes again, before it repeats anything.
 - **Who acts writes who he is, himself.** The command writes its own id between its birth and its program. When its parent writes it after the start, a kill between the two leaves a command that nobody can find.
 - **"I do not know" is an answer.** `How::Lost` says so. A guess of 0 would tell the model that its command worked.
