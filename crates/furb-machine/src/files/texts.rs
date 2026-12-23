@@ -31,7 +31,16 @@ fn of(path: &str) -> impl Fn(String) -> String {
   move |why| format!("{path}: {why}")
 }
 
+/// Refuses the form of a path before `furb://`, with the one of now: a write would make a file of that name.
+fn old(path: &str) -> Outcome<()> {
+  match path.split_once(':') {
+    Some((mark @ ("furb" | "agent"), rest)) if !rest.starts_with("//") => Err(format!("{path} is written {mark}://{rest} now")),
+    _ => Ok(()),
+  }
+}
+
 pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
+  old(path)?;
   let real = places.real(cwd, path);
   if real.is_dir() {
     let list: Vec<String> = names(&real).map_err(|why| of(path)(why.to_string()))?.into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
@@ -64,6 +73,7 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
 }
 
 pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
+  old(path)?;
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
   let after = digest(new.as_bytes());
   match (&before, basis) {

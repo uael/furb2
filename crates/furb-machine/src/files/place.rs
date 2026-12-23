@@ -4,7 +4,7 @@ use crate::files::Places;
 use std::{fs, io, path::{Path, PathBuf}};
 
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {
-  for (mark, root) in [("furb://", &places.furb), ("furb:", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)] {
+  for (mark, root) in [("furb://", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)] {
     if let Some(rest) = path.strip_prefix(mark) {
       return root.join(rest);
     }
@@ -27,7 +27,7 @@ pub(crate) fn short(home: &Path, path: &Path) -> String {
 /// The paths that a pattern names, in order. A star fits any part of one name, but no hidden name that it does not spell.
 /// One that goes up with `../` names each path by its real place, and nothing above the root.
 pub(crate) fn named(places: &Places, cwd: &str, pattern: &str) -> Vec<String> {
-  let (root, pattern) = ["furb://", "furb:"].into_iter().find_map(|mark| Some((mark, pattern.strip_prefix(mark)?))).unwrap_or(("", pattern));
+  let (root, pattern) = pattern.strip_prefix("furb://").map_or(("", pattern), |rest| ("furb://", rest));
   let up = pattern.split('/').take_while(|part| *part == "..").count();
   let mut found = vec![match real(places, cwd, root).ancestors().nth(up) {
     _ if up == 0 => root.to_owned(),

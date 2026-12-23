@@ -1073,7 +1073,7 @@ impl Session {
         Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
       Ok(Call::Reply(one)) => return self.reply(call, &one),
-      Ok(Call::Read(one)) => match one.path.strip_prefix("agent://").or_else(|| one.path.strip_prefix("agent:")) {
+      Ok(Call::Read(one)) => match one.path.strip_prefix("agent://") {
         Some(path) => {
           let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
           let (to, row, upto) = place('/').map(|(to, row)| (to, row, None)).or_else(|| place('@').map(|(to, row)| (to, 0, Some(row)))).unwrap_or((path, 0, None));

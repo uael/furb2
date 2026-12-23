@@ -1,6 +1,6 @@
 //! The files that an agent reads and writes, and how a kill leaves each of them whole.
 //!
-//! An *agent* is one model with its living Python. It names files by paths of its own, such as `~/notes.md` or `furb:kits/look.py`, and
+//! An *agent* is one model with its living Python. It names files by paths of its own, such as `~/notes.md` or `furb://kits/look.py`, and
 //! [`Places`] says where they are on the disk.
 //!
 //! # How an agent changes a file
@@ -45,7 +45,7 @@ pub struct Places {
   pub folder: PathBuf,
   /// The home of the person, for a path that begins with `~`.
   pub home: PathBuf,
-  /// The folder of the texts that furb is made of, for a path that begins with `furb:`.
+  /// The folder of the texts that furb is made of, for a path that begins with `furb://`.
   pub furb: PathBuf,
   /// The folder that furb keeps for the person, with his kits, for a path that begins with `$FURB_HOME/`, whether that variable is set or not.
   pub kept: PathBuf,

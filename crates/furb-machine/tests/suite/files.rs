@@ -161,7 +161,7 @@ fn places(folder: &Path) -> Places {
   Places { folder: folder.join("work"), home: folder.join("home"), furb: folder.join("furb"), kept: folder.join("kept") }
 }
 
-/// `furb:*` found nothing, and a pattern with many stars never came to an end.
+/// `furb://*` found nothing, and a pattern with many stars never came to an end.
 #[test]
 fn a_star_finds_the_names_under_each_beginning() {
   let folder = place("stars");
@@ -173,12 +173,23 @@ fn a_star_finds_the_names_under_each_beginning() {
   }
   let many = format!("{}b", "*a".repeat(40));
   for (pattern, wanted) in [
-    ("*.rs", &["one.rs", "two.rs"][..]), ("o*e*", &["one.rs"]), ("*n*e*s", &["one.rs"]), ("*ne.rs*rs", &[]), (".h*", &[".hidden"]), ("furb:*", &["furb:one"]), ("furb:o*", &["furb:one"]),
-    ("furb:kits/*.py", &["furb:kits/look.py"]), ("furb:*/look.py", &["furb:kits/look.py"]), ("furb://*/look.py", &["furb://kits/look.py"]), ("~/*", &["~/one"]), ("$FURB_HOME/*", &["$FURB_HOME/one"]), (&many, &[]),
+    ("*.rs", &["one.rs", "two.rs"][..]), ("o*e*", &["one.rs"]), ("*n*e*s", &["one.rs"]), ("*ne.rs*rs", &[]), (".h*", &[".hidden"]), ("furb://*", &["furb://one"]), ("furb://o*", &["furb://one"]),
+    ("furb://kits/*.py", &["furb://kits/look.py"]), ("furb://*/look.py", &["furb://kits/look.py"]), ("~/*", &["~/one"]), ("$FURB_HOME/*", &["$FURB_HOME/one"]), (&many, &[]),
   ] {
     let got = find(&places(&folder), &Wanted { patterns: vec![pattern.to_owned()], known: HashMap::new(), most: 0, cwd: ".".to_owned() });
     let names: Vec<&str> = got.value.as_array().unwrap().iter().map(|one| one[0].as_str().unwrap()).collect();
     assert_eq!(names, wanted, "{pattern}");
+  }
+}
+
+/// The form of a path before `furb://` ends with the one of now, and a write makes no file of that name.
+#[test]
+fn a_path_of_before_names_the_one_of_now() {
+  let folder = place("before");
+  for path in ["furb:one", "agent:main/3"] {
+    let now = path.replacen(':', "://", 1);
+    assert!(read(&places(&folder), path, ".").err().unwrap().contains(&now));
+    assert!(plan(folder.join("p"), path, String::new(), &Basis::Seen(None)).err().unwrap().contains(&now));
   }
 }
 
