@@ -1,5 +1,5 @@
 """names: each name in the Python of this repository is bound somewhere. No short check runs a try.py or a branch that only a fault takes, so a
-name that a change left behind there breaks long after it. A kit runs under the names of furb, and a part of the window under those of the window.
+name that a change left behind there breaks long after it. A kit runs under the names of furb, and its part of the window under those of window/window.py alone.
 
   python3 check/names.py         the control is planted at each run: a name that nothing binds must be seen in each kind of file"""
 # /// script
@@ -23,11 +23,12 @@ def under(path):
   """The names that this file finds bound already: those of the kernel and the engine, those of the window, or those that breaks.py gives a case."""
   if path.parent.name == "cases": return "case"
   if path.name in ("agent.py", "renew.py") or path.parent.name == "text": return "agent"
-  return "window" if path.name == "window.py" and path.parent.name != "check" or path.parent.name == "window" else "nothing"
+  if path.parent.name == "window": return "window"
+  return "part" if path.name == "window.py" and path.parent.name != "check" else "nothing"  # a kit sees window.py alone, and none of the files beside it
 
 def unbound(files):
   names = {"nothing": set(), "case": {"law", "json", "os", "time"}, "agent": {"settings", "source"} | {x for p in ("text/engine.py", "interpreter/kernel.py") for x in bound(ROOT / p)},
-    "window": {"settings", "source", "blame"} | {x for p in (*(ROOT / "window").glob("*.py"), ROOT / "interpreter/kernel.py") for x in bound(p)}}
+    **{kind: {"settings", "source", "blame"} | {x for p in (*(ROOT / "window").glob(which), ROOT / "interpreter/kernel.py") for x in bound(p)} for kind, which in (("window", "*.py"), ("part", "window.py"))}}
   for kind, given in names.items():
     those = [str(p) for p in files if under(p) == kind]
     got = subprocess.run(["uvx", "-q", "ruff", "check", "--isolated", "--no-cache", "--target-version", "py314", "--select", "F821", "--output-format", "concise", "--config", f"builtins = {json.dumps(sorted(given))}", *those], capture_output=True, text=True)
@@ -39,7 +40,10 @@ def main():
   faults, plants = [*unbound(files)], [*{under(p): p for p in files}.values()]
   with tempfile.TemporaryDirectory() as box:
     for p in plants: (at := pathlib.Path(box) / p.parent.name / p.name).parent.mkdir(exist_ok=True); at.write_text(p.read_text() + PLANT)
-    if (seen := sum("nothing_binds_this" in line for line in unbound([*pathlib.Path(box).rglob("*.py")]))) != len(plants): faults.append(f"the planted name was seen in {seen} of {len(plants)} files")
+    (at := pathlib.Path(box) / "beside/window.py").parent.mkdir(); at.write_text("def planted(): return clock()\n")  # a name of window/widgets.py
+    seen_all = [*unbound([*pathlib.Path(box).rglob("*.py")])]
+    if not any("clock" in line and "beside" in line for line in seen_all): faults.append("a kit that uses a name of window/widgets.py was not seen")
+    if (seen := sum("nothing_binds_this" in line for line in seen_all)) != len(plants): faults.append(f"the planted name was seen in {seen} of {len(plants)} files")
   print(*faults[:20], f"{len(files)} files, {len(faults)} names that nothing binds", sep="\n")
   return bool(faults)
 
