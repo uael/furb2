@@ -10,6 +10,9 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A run of minutes plays a copy of `target/ready/furb`, since each landing replaces that, named `furb` too, as `FURB` or `FURB_BIN` for the window.
 - A seed gives the same walk only with the hash seed that `orders.py` sets: in each process of Python a set of texts has another order.
 - macOS examines each program that is new on the disk at its first start, one at a time, about a second for 100 MB. So many stand-in programs are links to one file by `os.link`, and the first run after a build says nothing of speed.
+- What a check writes stands below `TMP` of `check/kills.py`, whose name begins with a dot. Spotlight indexed 12,000 files of each copy of `target` elsewhere and kept up to 4 cores busy beside the person. A file `.metadata_never_index` in a folder does not stop it. A dot in front of the name does, and so does `.noindex` behind it.
+- Each check imports `kills.py` or `orders.py`, so a line at their head runs behind `nice` too, and in Python 3.9. Before one lands, play `cargo xtask check` in a copy: `os.nice(0)` raises at a nice of 10 on macOS, and it ended every check on main for three minutes.
+- A load tells nothing of the processor on macOS: at a load of 40 to 48, 7.5 of 14 cores were busy. Take the processor time of each process twice, some seconds apart, by `ps -axo pid,ni,time,command`, and sum it by kind.
 - git gives a hook names such as `GIT_DIR`. A check drops them before it makes a repository of its own, as `check/kills.py` does, or it commits into the one that it judges.
 - Beside other work a check waits long for the processor. So it says each result as it ends, and a bound on its wait is one that a busy machine never meets.
 - When a check takes longer than its processor time, it waits: for a sleep, a timer or a machine that others use. Wait for the event itself, as `Play.dies` in `check/breaks.py` waits until a process is gone.
