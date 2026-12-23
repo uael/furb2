@@ -82,7 +82,7 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **A debt that is accepted for now** stands in its check as a number that may only fall, 88. As a red check (0) no whole run ends green, so its verdict says nothing.
 - **Before you take a wait away**, say what it proves. One that proves nothing goes. One that guards an open session stays, and goes on beside the work.
 - **A power that is new in the core**, or in a kit that is on for all, goes into the work that `check/kills.py` does, not beside it: what was proven before it came says nothing of a kill in the middle of it.
-- **What people outside see**, such as `cargo xtask release`, a package or a post, waits for the word of the owner. The version stays below 1.0.0 until furb is given to others and advertised.
+- **What people outside see**, such as `cargo xtask release`, a package or a post, waits for the word of the owner. The version stays below 1.0.0 until furb is given to others and advertised, and only from then on a release counts its number and lists its changes from the commits.
 
 ## How v2 improves itself
 

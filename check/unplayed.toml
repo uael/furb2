@@ -1,0 +1,17 @@
+# The lines of each text that nothing plays, by `python3 check/unplayed.py --keep`. A number only falls.
+"claude" = 1
+"codex" = 1
+"engine" = 22
+"git" = 3
+"improve" = 1
+"invite" = 9
+"kernel" = 24
+"mcp" = 10
+"rewind" = 5
+"rex" = 14
+"schedule" = 1
+"skills" = 3
+"store" = 8
+"voice" = 4
+"web" = 1
+"wishes" = 4

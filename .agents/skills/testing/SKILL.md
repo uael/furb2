@@ -104,7 +104,9 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 
 ## What no check sees
 
-The newest build is used as a person does, with no word from anybody. One expert who stays begins it, by `await schedule(landed, every="30m")`, where `async def landed(): return await bash("python3 check/used.py")`. It asks no model, and wakes him with a brief only when a build stands that nobody used. Each finding names the commit that brought it, and goes to the expert of its part.
+The newest build is used as a person does, with no word from anybody. One expert who stays begins it, by `await schedule(landed, every="30m")`, where `async def landed(): return await bash("python3 check/used.py")`. It asks no model, and wakes him with a brief only when a build stands that nobody used. Each finding names the commit that brought it, and goes to the expert of its part. After each hundred landings `check/direction.py` gives a brief in the same way, for one reader who made none of them: he says whether they go where furb is wanted.
+
+`python3 check/unplayed.py engine` names each line that no scene and no walk runs, of the engine, the kernel or a kit. Their number may only fall, and main says when it rose.
 
 ## A unit test: try them all, with values from the rule
 `sent.rs` in `crates/furb-window` remembers what a person sent, so that a click works once and still works after a restart:

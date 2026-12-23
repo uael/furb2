@@ -13,7 +13,7 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - macOS examines each new program at its first start, one at a time, a second for 100 MB: make stand-in programs links to one file by `os.link`, and measure no first run after a build.
 - What a check writes stands below `TMP` of `check/kills.py`, whose name begins with a dot. Elsewhere Spotlight reads each file and keeps up to 4 cores busy. Only a dot in front of the name or `.noindex` behind it stops that.
 - Each check imports `kills.py` or `orders.py`, so a line at their head runs behind `nice` too, and in Python 3.9. Before one lands, play `cargo xtask check` in a copy.
-- A load tells nothing of the processor on macOS: `python3 check/cores.py` says who uses it.
+- A load tells nothing of the processor on macOS: `top -l 2 -n 0` says how much is free, and `cargo xtask cores` who uses it. What cores.py finds is less than `top`: a program that lives for milliseconds under a parent that ended counts for nobody.
 - git gives a hook names such as `GIT_DIR`. A check drops them before it makes a repository of its own, as `check/kills.py` does, or it commits into the one that it judges.
 - Where two runs of a case wait for each other, the one that ends lets the other go, also when it failed: a planted fault that let one never begin held the other for 120 s, and nothing said which.
 - Play several windows at once each in a process of its own, as `main` of check/window.py does: two threads of one process mix what they read.
@@ -39,3 +39,4 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - A check that plays tests of a crate takes the programs of `FURB_TESTS`, as `check/counts.py`: `cargo test` waits while anybody builds here.
 - When each case needs an agent that just began, begin one and copy the process for each, as `apart` in `check/commands.py`. What goes back over a pipe is a plain str, `text[:]`, since a `Text` comes back with its words as its path.
 - The planted fault of a scenario is `check/window.py 'NAME!'`. `--plant NAME` takes away each kit of a person, the control of `widget` and `pi` alone.
+- Who works at this machine keeps his pointer, his keys and the front of his screen while a check runs: send no key or press through the system, and look at a session that no app shows, as `kits/rex/real.py`. `check/real.py` alone needs the front for a moment, so it begins after five minutes with no touch, and gives it back.
