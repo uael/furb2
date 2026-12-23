@@ -7,7 +7,7 @@ landed   {who, title, paths, first, seconds, ok}: keep one line on a change that
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
 All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
-import contextlib, fcntl, json, os, pathlib, re, signal, statistics, subprocess, sys, time
+import contextlib, fcntl, json, os, pathlib, re, resource, signal, statistics, subprocess, sys, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 FREE = .25  # the share of the processor that must be free before a place more is given
@@ -122,7 +122,8 @@ def heavy(most, places, command, stdin=""):
   with place(places, 1 + (most > 120), os.environ.get("TEAM_WHO", ""), what) as waited:
     began = time.time()
     code, out = ran(command, most, stdin)
-    line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), code=code)
+    used = resource.getrusage(resource.RUSAGE_CHILDREN)  # a place that waits and one that computes cost the others something else
+    line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), cpu=round(used.ru_utime + used.ru_stime, 1), code=code)
   sys.stdout.write(out)
   if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it' * (waited > 60 and most > 120)}]")
   return code
@@ -138,12 +139,12 @@ def causes():
   return sorted(lost.items(), key=lambda one: -one[1][0])
 
 def loud():
-  """The cause that took more than it may since its owner was last told, for the one that adds to it now."""
+  """The cause that took more than it may, or twice as much as when its owner was last told, for the one that adds to it now."""
   with alone("loud"):
     told_, found = kept("told"), None
     for what, (seconds, times, who) in causes():
       if seconds < told_.get(what, 0): told_[what] = 0  # it was repaired
-      if not found and seconds >= told_.get(what, 0) + LOUD: found = f"{what}: {seconds / 60:.0f} minutes in {times} times, of {', '.join(sorted(who))}"; told_[what] = seconds
+      if not found and seconds >= max(LOUD, 2 * told_.get(what, 0)): found = f"{what}: {seconds / 60:.0f} minutes in {times} times, of {', '.join(sorted(who))}"; told_[what] = seconds
     kept("told", told_)
   return found
 

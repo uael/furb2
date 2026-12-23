@@ -7,7 +7,7 @@ Each case names what must hold. With a planted fault in a copy of team.py the sa
 # when = "after"
 # reads = ["kits/team"]
 # ///
-import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile, threading, time
+import concurrent.futures, json, os, pathlib, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
@@ -82,7 +82,7 @@ def crowd(room):
 
 def bound(room):
   """The bound counts from the start of the command, ends all that it began, and says so."""
-  hold = [room.begin("heavy", 600, 1, command="sleep 2")]; time.sleep(.4)
+  _hold = [room.begin("heavy", 600, 1, command="sleep 2")]; time.sleep(.4)
   long = f"sleep 77.{os.getpid()}"
   run = room.begin("heavy", 1.5, 1, command=f"sleep .4; echo began; {long} & {long}")
   try: out = run.communicate(timeout=30)[0]
@@ -92,12 +92,12 @@ def bound(room):
   if run.returncode != 124 or "began" not in out or left: return f"exit {run.returncode}, {out!r}, {len(left)} left"
 
 def loudest(room):
-  """One cause that took 15 minutes is told once, to who adds to it, and again only after 15 more or after its repair failed."""
+  """One cause that took 15 minutes is told once, to who adds to it, and again only once it took twice as much or after its repair failed."""
   slow = lambda seconds: got(room.begin("slow", who="p0", what="the build", seconds=seconds))["loud"]
-  told = [bool(slow(600)), bool(slow(400)), bool(slow(100)), bool(slow(900))]
+  told = [bool(slow(600)), bool(slow(400)), bool(slow(100)), bool(slow(900)), bool(slow(900))]
   subprocess.run([sys.executable, str(room.program), "pace", "the build"], cwd=room.at, env=ENV, stdout=subprocess.DEVNULL)
   told += [bool(slow(100)), bool(slow(850))]
-  if told != [False, True, False, True, False, True]: return f"it is told {told}"
+  if told != [False, True, False, True, False, False, True]: return f"it is told {told}"
 
 def quality(room):
   """A repair of what landed a day ago counts as work done again. A repair of an old part, and a new thing, do not."""
@@ -122,7 +122,7 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
   (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
-  (loudest, "it is told each time", "seconds >= told_.get(what, 0) + LOUD", "seconds >= LOUD"),
+  (loudest, "it is told each time", "max(LOUD, 2 * told_.get(what, 0))", "LOUD"),
 ]
 
 def play(case, text):
