@@ -21,12 +21,12 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | You want to | Do | It takes |
 |---|---|---|
 | use furb as it stands | `target/ready/furb`, the newest that landed, with the texts that landed with it. `FURB_ROOT=$PWD target/ready/furb` takes the texts of your tree, and `cargo xtask run` its Rust too | none, or a build |
-| know what is wanted next in your part, and what holds | `python3 check/stories.py --open <folder>` | 1 s |
-| see what an agent reads of a kit | `uv run -q --no-project -p 3.15 python -B check/kit.py NAME --play "<program>" "/<command>"` | 2 s, no build |
-| ask the real program a question | a function in a file, by `.agents/skills/testing/probe.py` | seconds, no build |
-| know what a session did, and what it waits for | `python3 check/log.py <its folder>` | 1 s |
-| know what broke here before, and what holds it now | `uv run -q --no-project -p 3.14 python -B check/lessons.py <file or word>` | 1 s |
-| look at the window | `check/eye.py`, whose head gives its words | 5 s |
+| know what is wanted next in your part, and what holds | `cargo xtask stories --open <folder>` | 1 s |
+| see what an agent reads of a kit | `cargo xtask kit NAME --play "<program>" "/<command>"` | 2 s, no build |
+| ask the real program a question | `cargo xtask probe <file>`, with a function in it for each question | seconds, no build |
+| know what a session did, and what it waits for | `cargo xtask log <its folder>` | 1 s |
+| know what broke here before, and what holds it now | `cargo xtask lessons <file or word>` | 1 s |
+| look at the window | `cargo xtask eye`, which says its words | 5 s |
 | prove your change | `cargo xtask try <your paths> -- <command>`, on main with your files alone, so no open edit of another breaks it. The command is a check of your part, as the skill `testing` names them, such as `cargo xtask check walks window:mouse`. With no name it plays all that differs from main, the open edits of others too | 1 to 15 s |
 | bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build and for nothing else, and the checks run on main after it | 10 to 60 s |
 

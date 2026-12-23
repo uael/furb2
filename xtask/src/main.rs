@@ -41,6 +41,22 @@ enum Task {
   },
   /// Measure what must be fast, each against its bound
   Bench { names: Vec<String> },
+  /// Play the same real tasks in furb and in other harnesses, judged by hidden tests
+  Compare(Words),
+  /// Prove one kit, or see what an agent and a person read of it: `kit NAME --play "PROGRAM" "/COMMAND"`
+  Kit(Words),
+  /// Say what is wanted next and what holds: `stories --open FOLDER`
+  Stories(Words),
+  /// Look at the window, and press and type in it
+  Eye(Words),
+  /// Ask the real program a question by a function in a file
+  Probe(Words),
+  /// Say what a session did and what it waits for: `log FOLDER`
+  Log(Words),
+  /// Say what broke before at a file or a word, and what holds it now
+  Lessons(Words),
+  /// Say who uses the processor of this machine and who begins programs
+  Cores(Words),
   /// Begin a part of furb from a form that holds each check from its first line
   New {
     #[command(subcommand)]
@@ -51,6 +67,13 @@ enum Task {
     /// Where it goes [default: target/linux]
     out: Option<String>,
   },
+}
+
+/// The words of a program in Python, whose head says what it takes.
+#[derive(Args)]
+struct Words {
+  #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+  words: Vec<String>,
 }
 
 /// Each option gives itself as the word that the program of `check/` takes.
@@ -122,6 +145,11 @@ impl Repo {
     Ok(self.python(file, words).status().context("uv")?.success())
   }
 
+  /// Goes on as such a program, so the exit code is its own.
+  fn becomes(&self, file: &str, words: impl IntoIterator<Item = String>) -> Result<bool> {
+    bail!("uv: {}", self.python(file, words).exec())
+  }
+
   /// Runs cargo on this tree behind all that a person does, and says whether it held.
   fn cargo(&self, words: &[&str]) -> Result<bool> {
     let mut cargo = Command::new("nice");
@@ -141,8 +169,16 @@ impl Repo {
       Task::Land(Land { what, after, long, look }) => self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what)),
       Task::Try { .. } => {
         let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
-        bail!("uv: {}", self.python(".agents/skills/testing/trial.py", words).exec()) // so the exit code is that of the command
+        self.becomes(".agents/skills/testing/trial.py", words)
       }
+      Task::Compare(Words { words }) => self.becomes("bench/bench.py", words),
+      Task::Kit(Words { words }) => self.becomes("check/kit.py", words),
+      Task::Stories(Words { words }) => self.becomes("check/stories.py", words),
+      Task::Eye(Words { words }) => self.becomes("check/eye.py", words),
+      Task::Probe(Words { words }) => self.becomes(".agents/skills/testing/probe.py", words),
+      Task::Log(Words { words }) => self.becomes("check/log.py", words),
+      Task::Lessons(Words { words }) => self.becomes("check/lessons.py", words),
+      Task::Cores(Words { words }) => self.becomes("check/cores.py", words),
       Task::Run { words } => {
         if !self.cargo(&["build", "-q", "-j", "4", "-p", "furb"])? {
           return Ok(false);

@@ -1,6 +1,6 @@
 # bench
 
-The same real tasks in furb and in other harnesses, on one model, judged by hidden tests. The head of `bench.py` says each command, and the skill `measure` how to compare.
+The same real tasks in furb and in other harnesses, on one model, judged by hidden tests. `cargo xtask compare` says each command, and the skill `measure` how to compare.
 
 ## What must hold
 - **Each harness gets the same facts and no more**: the model, its effort, its window, its longest reply and that it sees images, by its own settings. The meter sets the model, the effort and the host on each call. Web search is off in each one that has it. All else stays as it ships.
