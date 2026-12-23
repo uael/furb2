@@ -702,7 +702,7 @@ and the one that both read right stayed. A close call went to the more common wo
 | the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
 | kit | the same | The owner likes it |
 
-`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
 ### 27. The one door for who works on furb
@@ -725,6 +725,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
+- **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
+  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
+  it dropped a part of its store: measure again before it is taken for cold builds.
 - **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. The owner: "this
   new command fail if it go above 60s, always". By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
