@@ -1,0 +1,16 @@
+goal = "He opens a part of what fills the context, reads the whole of it in the place of the talk, and comes back to where he was."
+model = """
+say("The sum is right now.")
+"""
+steps = [
+  "size=140x50",
+  "keys=go<enter>",
+  "until=The sum is right now",
+  "press=Context",
+  "until=Instructions",
+  "press=Instructions",
+  "until=Your reply is one",
+  "gone=The sum is right now",
+  "keys=<esc>",
+  "until=The sum is right now",
+]

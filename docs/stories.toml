@@ -88,7 +88,9 @@ lines = [
   { says = "A stop takes the question of that work with it, and nothing of the program goes on.", run = "flows:halts", at = "kits/choose" },
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
   { says = "He leaves the next task in sight for when this one is done.", at = "window" },
-  { says = "He pauses all agents, or all but one, and none goes on before he says so: what he said meanwhile is answered then.", run = "flows:pauses + walks:a pause", at = "kits/agents" },
+  { says = "He pauses all agents, or all but one, and none of them goes on by itself.", run = "walks:a pause", at = "kits/agents" },
+  { says = "What he says to a paused agent wakes that one at once, with a short notice and no command more, and the others stay paused.", run = "flows:pauses", at = "kits/agents" },
+  { says = "With an empty input the key up takes back the last message that still waits, and he can change it.", at = "window" },
   { says = "He lets an agent that is paused take a single step.", at = "kits/agents", run = "walks:a pause" },
 ]
 
@@ -243,6 +245,7 @@ lines = [
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "window" },
   { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "window" },
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "window" },
+  { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "window" },
   { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
 ]
 
@@ -260,6 +263,7 @@ lines = [
   { says = "He reads a long answer from its first line.", run = "flows:begins", at = "window" },
   { says = "What the mouse takes is what was said, with no mark and no gutter.", run = "window:copies", at = "window" },
   { says = "He finds each past session by its words or its name, and opens, pauses or ends it from that list.", at = "window" },
+  { says = "The list has the sessions of each project under its name, also those that work with no window, and on its row he renames, archives or removes one.", at = "window" },
   { says = "A session gets a short name by itself, he can give it another, and it needs no folder.", at = "crates/furb-session" },
   { says = "Two sessions can stand in one folder, and to open a window never ends, wakes or takes over another.", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", at = "crates/furb-window" },
@@ -284,6 +288,7 @@ lines = [
   { says = "A long paste stands as a few rows and slows no key.", run = "window:pasted", at = "window" },
   { says = "He pastes or drops an image: the model sees it, and the window shows it.", at = "kits/sight" },
   { says = "He puts a draft away and brings it back, or writes it in his own editor.", at = "window" },
+  { says = "The input has two ways, words and Python: he changes it by a press or a key, and Python runs at once with its result below.", run = "flows:runs-python", at = "window" },
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
 ]
 
@@ -298,7 +303,7 @@ way = [
 ]
 lines = [
   { says = "He goes back to an earlier moment with the files as they were, and what another hand changed stays.", run = "breaks:back,itself_back,asked_back", at = "kits/rewind" },
-  { says = "Before he goes back, he reads how many commands ran since, for what they did elsewhere stays.", at = "kits/rewind" },
+  { says = "Before he goes back, he reads how many commands ran since, for what they did elsewhere stays.", at = "kits/rewind", run = "walks:the files go back too + window:rewinds" },
   { says = "He reads the changes in the window, leaves a word at a line, and the agent has it with its place.", at = "kits/git", run = "flows:reads + window:reads_changes" },
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session" },
@@ -433,9 +438,13 @@ way = [
 lines = [
   { says = "His servers of MCP work, also one that asks him to sign in.", run = "mcp", at = "kits/mcp" },
   { says = "The web is searched and read.", run = "web", at = "kits/web" },
-  { says = "Agents of other makers work in it, and an editor can use it, by the Agent Client Protocol.", run = "acp", at = "kits/acp" },
+  { says = "What he reads of the web comes as text, with what the page is about first, also a PDF, a page that a program draws and one behind a wall.", run = "web", at = "kits/web" },
+  { says = "Agents of other makers work in it, by the Agent Client Protocol.", run = "acp", at = "kits/acp" },
+  { says = "An editor uses it by the same protocol: it sends images, sets the effort beside the model, sees how full the context is and deletes a session.", run = "editor", at = "kits/acp" },
   { says = "Rex shows furb with its state.", run = "rex", at = "kits/rex" },
-  { says = "The skills and the settings of Claude Code and Codex are offered.", at = "kits/skills" },
+  { says = "The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered.", run = "walks:what a person has in Claude Code and Codex", at = "kits/skills" },
+  { says = "The servers of tools that he set up in Codex are offered.", at = "kits/mcp" },
+  { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", at = "crates/furb-config" },
   { says = "Work that comes again at a time of day is begun by furb itself.", at = "kits" },
 ]
 
@@ -454,7 +463,7 @@ lines = [
   { says = "What was decided while he was away stands on a list, and one press takes a decision back.", at = "kits/choose" },
   { says = "He gives a goal, and the work goes on until its proof passes.", at = "kits/wishes" },
   { says = "After an absence each agent reads how long it was.", at = "text", run = "walks:a date" },
-  { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory" },
+  { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory", run = "walks:an agent was away while others changed files" },
   { says = "After an absence an agent reads where git stands.", at = "kits/git", run = "walks:who comes back" },
 ]
 

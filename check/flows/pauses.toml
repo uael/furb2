@@ -1,4 +1,4 @@
-goal = "He pauses all agents: what he says waits and is not lost, and it is answered once he lets them go on."
+goal = "He pauses all agents: what he then says to one of them wakes it and is answered, with no command more."
 model = """
 say("I am here again.")
 """
@@ -7,8 +7,5 @@ steps = [
   "until=(?i)paused",
   "keys=are you there ?<enter>",
   "until=are you there",
-  "wait=2",
-  "gone=I am here again",
-  "keys=/wake<enter>",
   "until=I am here again",
 ]

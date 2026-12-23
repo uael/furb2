@@ -1,0 +1,12 @@
+goal = "He changes the input from words to Python by a press, runs a line there and reads what it gives, and goes back to words."
+model = """
+say("You are welcome.")
+"""
+steps = [
+  "press=\\bPython\\b",
+  "keys=print(6 * 7)<enter>",
+  "until=\\b42\\b",
+  "press=\\bPrompt\\b",
+  "keys=thank you<enter>",
+  "until=You are welcome",
+]
