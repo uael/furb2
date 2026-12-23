@@ -160,12 +160,21 @@ def reads_on(w):
   w.until("old.row"); w.until("1 to .* of 68 lines")
   w.type("\x1b[B"); w.until("REASONS 1$|REASONS 1 "); w.type("\x1b[6~" * 30); w.until("REASONS 40"); w.type("\r"); w.until("got Leave it")
 
+def reads_low(w):
+  """In a window of 24 rows the answers stand whole, and pagedown reads the rest in their place. The key that ends the reading answers nothing."""
+  w.resize(80, 24); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("2  Leave it"); w.until("3  Type your own")
+  w.type("\t"); w.until("↵ +answers"); w.until("pagedown reads on")
+  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.until("↵ +to the answers")
+  w.type("\x1b[6~" * 40); w.until("to 68 of 68 lines"); w.type("\r"); w.until("2  Leave it"); w.rest(0.3)
+  assert "got Take it" not in w.text(), w.text()
+  w.type("\x1b[6~"); w.until("1 to .* of 68 lines"); w.type("2"); w.until("› 2  Leave it"); w.type("\x1b[6~"); w.until("1 to .* of 14. lines"); w.type("\x1b[6~" * 150); w.until("REASONS 40"); w.type("\r"); w.until("› 2  Leave it"); w.type("\r"); w.until("got Leave it")
+
 LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
 got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
 say(f"got {got}")"""
 
 WINDOWS = {
-  "reads_on": (LONG, reads_on),
+  "reads_on": (LONG, reads_on), "reads_low": (LONG, reads_low),
   "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")
 say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
   "plain": ("""one = await ask(bool, "Shall I?", to="@people")
@@ -178,4 +187,4 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
   say(f"got {won}")""", runs_out),
 }
-WINDOW_PLANTS = {"reads_on": ("if sum(rows) <= high: return", "if 1: return")}
+WINDOW_PLANTS = {"reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}
