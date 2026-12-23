@@ -342,7 +342,7 @@ impl Painter {
 
   /// The text that is marked, as it was written: without what stands beside it, and a line that takes several rows is one line again.
   pub(crate) fn picked(&self) -> String {
-    let mut rows: Vec<(String, u16)> = Vec::new();
+    let mut rows: Vec<(String, u16, usize, usize)> = Vec::new();
     for (id, line) in self.drag.iter().flat_map(|drag| &drag.rows) {
       let marks = self.marks(id);
       let mut text = String::new();
@@ -357,17 +357,19 @@ impl Painter {
         }
         on |= cell.style.marks & (ON | SPACED);
       }
+      let lead = line.iter().filter(|cell| cell.glyph != HALF).take_while(|cell| cell.glyph == SPACE || cell.style.marks & ASIDE != 0).count();
       if !marks.is_empty() && !(aside && text.trim().is_empty()) {
-        rows.push((text.trim_end().to_owned(), on));
+        rows.push((text.trim_end().to_owned(), on, lead, marks.start));
       }
     }
-    let inset = rows.iter().filter(|(row, _)| !row.is_empty()).map(|(row, _)| row.len() - row.trim_start().len()).min().unwrap_or(0);
+    // The rows of a text begin at one edge, also where the drag began inside of the first one.
+    let inset = rows.iter().filter(|(row, ..)| !row.is_empty()).map(|(_, _, lead, _)| *lead).min().unwrap_or(0);
     let (mut all, mut before) = (String::new(), None);
-    for (row, on) in &rows {
+    for (row, on, _, start) in &rows {
       match before {
         None | Some(0) => {
           all.push_str(if before.is_some() { "\n" } else { "" });
-          all.push_str(row.get(inset..).unwrap_or_default());
+          all.push_str(row.get(inset.saturating_sub(*start)..).unwrap_or_default());
         }
         Some(how) => {
           all.push_str(if how & SPACED == 0 { "" } else { " " });
@@ -967,7 +969,7 @@ mod tests {
   fn rows_that_do_not_fit_are_counted_and_the_caret_stays() {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
-    assert_eq!(rows, ["", "", "said", "1", "2", "3", "… 7 more rows", "me"]);
+    assert_eq!(rows, ["said", "", "", "1", "2", "3", "… 7 more rows", "me"]);
   }
 
   #[test]

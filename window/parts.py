@@ -35,7 +35,7 @@ def theme():
   return hues | {"dim": seen_on(mix(me.paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(me.paper, ink, 0.45), panel, 3.1), "line": mix(me.paper, ink, 0.2),
     "fill": "on:" + panel, "quiet": "on:" + quiet, "mark": "on:" + mark, "pick": "on:" + mix(me.paper, hues["accent"], 0.3), "over": "on:" + mix(me.paper, ink, 0.13 if dark else 0.1),
     "plus": tint("good", 0.13), "minus": tint("bad", 0.13), "plusword": tint("good", 0.32), "minusword": tint("bad", 0.32), "live": tint("accent", 0.13),
-    "float": "on:" + mix(me.paper, ink, 0.2 if dark else 0.16), "found": f"{me.paper} on:{hues['warn']}", "code": hues["string"], "link": hues["link"] + " under"}
+    "float": "on:" + mix(me.paper, ink, 0.15 if dark else 0.11), "found": f"{me.paper} on:{hues['warn']}", "code": hues["string"], "link": hues["link"] + " under"}
 
 def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than a page."""
@@ -51,7 +51,7 @@ def screen():
 def top():
   mind = minds.get("main", {})
   before, _, last = me.folder.rstrip("/").rpartition("/")
-  right = [("● ", "good"), (mind.get("model") or "no model", "dim", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn")]
+  right = [("● ", "good"), (mind.get("model") or "no model", "dim", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if me.linked and mind.get("used"): right.append((f"  {mind['used'] / 1000:.0f}k", "faint", "model"))
   return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=("furb  ", "bold accent"), right=right, cut=True)
 
@@ -83,13 +83,16 @@ def hold(which):
   now.hold, me.dirty, room = which, True, 0
   while where.at is not None and where.at < len(items) - 1 and room < me.height: where.at += 1; room += me.laid.get(items[where.at].key, 4); where.skip += me.laid.get(items[where.at].key, 4)
 
+def usual(): return max(1, round(sum(me.laid.values()) / len(me.laid))) if me.laid else 4  # how tall an item is that was never drawn, by those that were
+
 def scroll(rows):
   """Move by rows, up when it is above zero."""
   last = len(items) - 1
   if last < 0: return
   if where.at is None: where.at, where.skip = last, 0
   where.skip += rows
-  tall = lambda i: me.laid.get(items[i].key, 3)  # what was never drawn has no height yet
+  most = usual()
+  tall = lambda i: me.laid.get(items[i].key, most)
   while where.skip >= tall(where.at) and where.at > 0: where.skip -= tall(where.at); where.at -= 1
   while where.skip < 0 and where.at < last: where.at += 1; where.skip += tall(where.at)
   if where.skip <= 0 and where.at == last: where.at, where.skip = None, 0
@@ -139,7 +142,7 @@ def talked(i):
   named = to or about or (crowd() if person else i.who != "main")
   head = text((me.who if mine else i.who, "bold you" if mine else "bold good" if person else "bold accent"), *to, *about, right=mark, cut=True) if named else None
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
-  body = text((i.text, "bold" if getattr(i, "plain", False) else ""), right=None if head else mark) if getattr(i, "plain", False) or "\n" not in i.text else column(None if head else text("", right=mark), markdown(i.text))
+  body = text(*([(i.text, "bold")] if getattr(i, "plain", False) else inline(i.text)), right=None if head else mark) if getattr(i, "plain", False) or "\n" not in i.text else column(None if head else text("", right=mark), markdown(i.text))
   return column("" if not items or i is not items[0] else None, plate(column(head, body), "fill", edge="bar", style="you" if mine else "good"))
 
 folds = state("folds")
@@ -166,7 +169,7 @@ def program(i):
   who = [] if a.mind == "main" else [(a.mind + "  ", "bold")]
   lasted = ends - a.end
   took = f"{int(lasted)}s" if live_ else seconds(lasted) if lasted >= 0.1 else ""
-  head = text(*who, *summed(those, bad, how == "shut"), lead=sign, right=[(f"{plan['shown']} of {plan['of']} lines  " if how == "short" and plan["shown"] < plan["of"] else "", "faint"), (took, "dim"), *([("  ■ stop", "faint", f"halt {a.mind}")] if live_ else []), (" ▸" if how == "shut" else " ▾", "faint")], cut=True, on=f"fold {i.key}")
+  head = text(*who, *summed(those, bad, how == "shut"), lead=sign, right=[(f"{plan['shown']} of {plan['of']} lines  " if how == "short" and plan["shown"] < plan["of"] and me.width >= 90 else "", "faint"), (took, "dim"), *([("  ■ stop", "faint", f"halt {a.mind}")] if live_ else []), (" ▸" if how == "shut" else " ▾", "faint")], cut=True, on=f"fold {i.key}")
   if how == "shut": return box(head, edge="none", pad=2)
   return plate(column(head, *coded(a, code, those, bad, plan["whole"] if how == "whole" else plan["rows"], how == "whole", i.key), *said_last(a, those, bad, how == "whole")))
 
@@ -196,7 +199,8 @@ def fell(a):
   """The fault that ended a program as (line, what it said), or None."""
   if not (m := re.search(r'^(Traceback \(most recent call last\):\n)?  File "[\w.-]+", line \d+', a.printed, re.M)): return None  # that of a test names a path
   at = re.findall(rf'File "{a.name}", line (\d+)', a.printed[m.start():])
-  return int(at[-1]) if at else 0, a.printed.strip().split("\n")[-1]
+  line = int(at[-1]) if at else next((b.line for b in sorted(programs.get((a.mind, a.name), []), key=lambda b: -(b.end or 0)) if b.line and (b.error or b.kind == "bash" and b.value and b.value[0])), 0)  # what an act raised names no line of its own
+  return line, a.printed.strip().split("\n")[-1]
 
 plans = {}
 def planned(a, code, those, bad):
@@ -234,7 +238,7 @@ def coded(a, code, those, bad, shown, whole, key):
     line = plain(rows[n - 1]) if whole else plain(rows[n - 1]).lstrip()
     made.append(text(*python(line), lead=lead, right=(seconds(lasted) if not runs_ else f"{int(lasted)}s", "accent aside" if runs_ else "faint aside") if lasted >= 0.1 else None, cut=not wide_, char=True, fill="live" if runs_ else "", on=f"line {a.mind} {a.name} {n}" if here else ""))
     if here: made += [box(x, edge="none", left=wide + 2) for x in came(here, line, wide_, key)]
-    if fails: made.append(text((bad[1], "bad"), lead=[(" " * (wide + 2), "aside"), ("└ ", "bad aside")], most=6))
+    if fails and not any(b.error or b.kind == "bash" and b.value and b.value[0] for b in here): made.append(text((bad[1], "bad"), lead=[(" " * (wide + 2), "aside"), ("└ ", "bad aside")], most=6))
   if bad and bad[0] not in shown: made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=6))
   return made
 
@@ -295,6 +299,7 @@ def summed(those, bad, alone):
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(re.sub(r"^(set -e\s+)?(\w+=\S+;? *)?cd \S+ *(&&|;) *", "", of[0].words[0]), 90), "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), (of[0].words[0], "bold")]
     elif k == "mind": made += [("started ", ""), (", ".join(str(b.words[0]) for b in of), "bold")]
+    elif k == "prompt" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "prompt": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
     else: verb, noun = NAMES.get(k, ("did", k)); made.append((f"{verb.lower()} {many(len(of), noun)}", ""))
   if not made: made = [("computed", "")]
@@ -536,9 +541,10 @@ def dialog():
     if not isinstance(d, Dialog): continue
     if not d.on: shown.append(text((d.title, "warn"), ("  tab or a click answers", "faint"), lead="  ", on="dialog")); continue
     those = d.found() if d.options else []
-    lo = max(0, min(d.pick % len(those) - 4, len(those) - 9)) if those else 0
-    rows = [text(str(o), lead=("› " if i == d.pick % len(those) else "  ", "bold accent"), fill="mark" if i == d.pick % len(those) else "", on=f"choose {i}", cut=True) for i, o in enumerate(those[lo:lo + 9], lo)]
-    shown.append(plate(column(text((d.title, "bold"), right=(f"{d.pick % len(those) + 1} of {len(those)}" if len(those) > 9 else "", "faint")), *rows, edit(d.value, d.caret, hint=d.hint or ("Type to find one" if d.options else "Type it, then enter"), most=max(3, me.height // 3))), "fill", edge="bar", style="accent"))
+    fit = max(1, min(9, me.height - 8))  # the chosen one stays on a screen of any height
+    lo = max(0, min(d.pick % len(those) - fit // 2, len(those) - fit)) if those else 0
+    rows = [text(str(o), lead=("› " if i == d.pick % len(those) else "  ", "bold accent"), fill="mark" if i == d.pick % len(those) else "", on=f"choose {i}", cut=True) for i, o in enumerate(those[lo:lo + fit], lo)]
+    shown.append(plate(column(text((d.title, "bold"), right=(f"{d.pick % len(those) + 1} of {len(those)}" if len(those) > fit else "", "faint")), *rows, edit(d.value, d.caret, hint=d.hint or ("Type to find one" if d.options else "Type it, then enter"), most=max(3, me.height // 3))), "fill", edge="bar", style="accent"))
   return column(*shown) if shown else None
 
 @part("status")
@@ -643,7 +649,7 @@ def listed():
   of = word()[0] if len(word()[0]) == 1 else ""
   wide = min(max(len(g[0]) for g in got) + 4, me.width // 2)
   rows = [row(text((of + name, "bold" if i == now.pick else ""), w=wide, cut=True), text((about, "dim"), grow=True, cut=True), fill="pick" if i == now.pick else "", on=f"take {i}") for i, (name, about) in enumerate(got[lo:lo + 8], lo)]
-  return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}", "faint")) if len(got) > 8 else None), "float", soft=False)
+  return plate(column(*rows, text((f"{now.pick + 1} of {len(got)}", "dim")) if len(got) > 8 else None), "float", soft=False)
 
 @part("input")
 def typed():
@@ -1009,7 +1015,8 @@ def pulled(rows_): scroll(rows_)
 
 def spanned():
   """How tall all of the room is, and how much of it is below the screen."""
-  tall = [me.laid.get(i.key, 4) for i in items]
+  most = usual()
+  tall = [me.laid.get(i.key, most) for i in items]
   return tall, 0 if where.at is None else sum(tall[where.at + 1:]) + where.skip
 
 @on("bar")
@@ -1135,27 +1142,32 @@ def settings():
   f, those = now.form, formed()
   if not me.config["keys"]: return middle(text(("this session tells no settings", "dim")))
   if those: f.pick %= len(those)
-  high = max(3, me.height - 20)
-  lo = max(0, min(f.pick - high // 2, len(those) - high))
+  space, high = [1 + k["key"].endswith(".on") for k in those], max(3, me.height - 12 - len(me.config["wrong"]))
+  lo, hi = f.pick, min(f.pick + 1, len(those))
+  while lo > 0 or hi < len(those):
+    up = lo > 0 and (hi == len(those) or f.pick - lo <= hi - f.pick)
+    if sum(space[lo - up:hi + (not up)]) > high: break
+    lo, hi = lo - up, hi + (not up)
   heads = {k["key"][:-2] for k in those if re.fullmatch(r"kits\.[^.]+\.on", k["key"])}
   names = [k["key"][5:-3] if k["key"][:-2] in heads and k["key"].endswith(".on") else "  " + k["key"].rsplit(".", 1)[1] if k["key"].rpartition(".")[0] + "." in heads else k["key"] for k in those]
   wide = min(max(map(len, names), default=0) + 3, me.width // 3)
   worth = min(max([len(valued(k)) for k in those], default=0) + 3, me.width // 4)
-  rows = []
-  for i, k in enumerate(those[lo:lo + high], lo):
+  rows, full = [], []
+  for i, k in enumerate(those[lo:hi], lo):
     on, own = i == f.pick, k["file"] is not None
     from_ = f"{k['file'].rsplit('/', 1)[-1]}:{k['line']}" if own else ""
     head = names[i][:1] != " "
     if head and rows and k["key"].endswith(".on"): rows.append("")
-    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), w=worth, cut=True)
-    says = None if on and f.edit is not None else text((k["about"].split("\n")[0], "dim"), right=(from_, "faint", f"file {k['file']}") if own else None, grow=True, cut=True)
-    rows.append(row(text((names[i], "bold" if head else ""), w=wide, cut=True), value, *[says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
+    value = edit(f.edit, f.caret, grow=True) if on and f.edit is not None else text((valued(k), "accent" if own else ""), w=worth - 2, cut=True)
+    says = None if on and f.edit is not None else text((k["about"].split("\n")[0], "dim"), right=(from_, "dim", f"file {k['file']}") if own else None, grow=True, cut=True)
+    rows.append(row(text((names[i], "bold" if head else ""), w=wide, cut=True), value, *[text(" ", w=2), says] * bool(says), fill="pick" if on else "", on=f"set {i}"))
     if on:
-      if len(k["about"]) > me.width - wide - worth - 20: rows.append(text((k["about"], "dim"), lead="  ", most=5, measure=READS))
-      rows.append(text((f"takes {k['type']}, and is {valued({**k, 'value': k['default']})} when nobody sets it", "faint"), lead="  ", cut=True))
-      if f.sure == k["key"]: rows.append(text((f"With it go: {', '.join(k['with'])}. Enter again turns all of them off.", "warn"), lead="  "))
+      kind = {"list of tables": "a list, each with keys of its own"}.get(k["type"], k["type"])
+      held = "\n" in k["about"].strip() or len(k["about"]) > min(me.width, 116) - 8 - wide - worth - len(from_)
+      full = ["", text((k["about"], ""), most=4, measure=READS) if held else None, text((f"Takes {kind}. It is {valued({**k, 'value': k['default']})} when nobody sets it.", "dim"), cut=True)]
+      if f.sure == k["key"]: full.append(text((f"With it go: {', '.join(k['with'])}. Enter again turns all of them off.", "warn")))
   wrong = [text((f"{w['file']}:{w['line']} {w['key']}: {w['why']}", "bad"), most=3) for w in me.config["wrong"]]
-  return box(column(text(("Settings  ", "bold"), (f.so or "type to find one", "" if f.so else "faint"), right=(f"{f.pick % len(those) + 1} of {len(those)}" if those else "none holds that", "faint"), cut=True), *wrong, "", *rows), edge="none", left=2, inset=2)
+  return box(column(text(("Settings  ", "bold"), (f.so or "type to find one", "" if f.so else "faint"), right=(f"{f.pick % len(those) + 1} of {len(those)}" if those else "none holds that", "faint"), cut=True), *wrong, "", *rows, *full), edge="none", left=2, inset=2)
 
 @on("told")
 def settled(line, said):

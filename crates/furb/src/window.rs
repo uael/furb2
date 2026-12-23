@@ -194,7 +194,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
   let started = talk::start(here);
   let why = match (&started, ended) {
     (Err(why), _) => Some(why.to_string()),
-    (Ok(_), Some(())) => Some(last(here)),
+    (Ok(_), Some(())) => last(here),
     (Ok(_), None) => None,
   };
   *child = started.ok();
@@ -204,10 +204,14 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
   why.map(|why| json!(["lost", why]).to_string())
 }
 
-/// What a daemon that ended wrote last.
-fn last(here: &Here) -> String {
+/// What a daemon that ended wrote last. One that met another at work ended for it, so the window waits for that one and tells no fault.
+fn last(here: &Here) -> Option<String> {
   let said = fs::read_to_string(here.session.join("daemon.log")).unwrap_or_default();
-  said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
+  let line = said.lines().last();
+  if line.is_some_and(|line| line.ends_with("another daemon serves this session")) {
+    return None;
+  }
+  Some(line.map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}")))
 }
 
 /// Give a link or a file to the program that this machine opens it with.

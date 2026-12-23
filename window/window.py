@@ -16,7 +16,7 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, tip=None, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -501,7 +501,9 @@ def hear(kind, *x):
       live.clear(); seen.clear()
       do("send", {"who": me.who, "facts": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
-    case ["lost", why]: me.linked, me.why, me.asking = False, why, False
+    case ["lost", why]:
+      if me.linked or not me.since: me.since = me.now
+      me.linked, me.why, me.asking = False, why, False
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)
