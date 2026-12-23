@@ -36,6 +36,11 @@ Decide alone what stays inside your part. When it touches others, `await decide(
 
 ## Give work
 
+**The expert does the work of his part himself.** Only he keeps what is learned there, so work that comes back goes to the one who knows it, and no copy or helper takes an item of his list. When it is too much for one, the part has two subjects: give the second one an expert who stays.
+An agent for one job is the exception, for two cases alone: a judge who must not have made the thing, and a reading too large for the past of an expert. Then begin a few, never one for each piece: each takes one piece after the other, answers once with what it found, and ends with that answer, as `consult()` ends it.
+- Good: three readers share 45 files through one list, give back what they found, and are gone. The expert writes what follows from it.
+- Bad: 45 readers begin at once and stay. Nobody can see who works, each paid for its own start, and what they learned is in no expert.
+
 An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. It sets no list of steps before the first landing. He answers once, when it stands or when something blocks him. To see how far he is, read `agent:<name>`: that wakes nobody.
 
 Let one who did not write it judge what a person will see or what others build on, before or after it lands: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`.
