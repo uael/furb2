@@ -17,6 +17,7 @@ PLANTS = [
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" in is_on: continue', "if False: continue"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
   ("a look that began first tells its old list last", "if mine < me.looks: return found", "if False: return found"),
+  ("a reload takes the answer of the machine from a look that waits", "{machine.get('here', '')}", "{me.about.get('here', '')}"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
   ("a skill that is off comes back after a compaction", '  del stays[f"skill {name}"]\n', ""),
   ("the code of a skill that is off runs on", "in kits: _off(code)", "in kits: pass"),
@@ -244,4 +245,11 @@ def once(texts, Walk):
   w.about = '{"plugins": {"plug": "/plug"}, "here": ""}'; w.has["/plug/skills/p/SKILL.md"] = place("p", "Use when plug."); w.settle()
   if "plug:p" not in w.furb.me.skills: return f"the list misses what the machine told: {[*w.furb.me.skills]}"
 
-SCENES = {"what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def meets(texts, Walk):
+  """A kit goes on and the reload comes at once, as make_kit() does it. The look that waits then goes on with what the machine told it."""
+  w = stood(texts, Walk, {**two(), A: place("a", "Use when a.", "metadata:\n  github: github.com/o/r\n")})
+  w.step("set", "kits.one.on", True, False, "furb.toml", 1); w.command("/reload"); w.settle(lambda a: a[0] == "bash"); w.settle()
+  if faults := [t[1] for t in w.furb.history + w.furb.inbox if "Traceback" in t[1]]: return f"a look that a reload met fails: {faults[0][-300:]}"
+  if not {"a", "b"} <= {*w.furb.me.skills}: return f"the list has {[*w.furb.me.skills]}"
+
+SCENES = {"a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

@@ -75,7 +75,8 @@ async def listed(*event):
   here = lambda path: path if path[0] in "/~$" or path[:5] == "furb:" else _os.path.normpath(f"{me.cwd}/{path}")
   there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
-  tops = {top: name for name, top in me.about.get("plugins", {}).items()}
+  machine = me.about  # a reload takes it from me while this look waits
+  tops = {top: name for name, top in machine.get("plugins", {}).items()}
   more = [path for path, _ in await _files([f"{top}/{one}.md" for one in ("commands/*", "skills/*/SKILL") for top in tops], most=1)] if tops else []
   paths = {f"{tops[re.sub(r'/(skills/[^/]+|commands)/[^/]+$', '', path)]}:{_called(path)}": path for path in more} | {_called(path): here(path) for path in _ours([path for path, _ in await there])}
   found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
@@ -91,7 +92,7 @@ async def listed(*event):
     if f"kits.{kit}.on = false" in is_on: continue
     about = front["description"] or next((row.strip() for row in re.sub(r"(?s)^---.*?\n---", "", text).split("\n") if row.strip() and row[0] != "#"), "")  # a command may say nothing of itself
     found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
-    own = any(f"{me.about.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
+    own = any(f"{machine.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
     ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(HOMES) else 1
   if mine < me.looks: return found  # a look that began later knows more
   me.skills = found
