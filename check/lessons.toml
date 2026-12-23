@@ -412,7 +412,7 @@ held = [
   { law = "No file of the core names a kit.", case = "check/apart.py" },
   { law = "What no other crate uses is not public.", case = "check/contracts.py" },
   { law = "What a model reads has a wall, with the kits in it.", case = "check/size.py" },
-  { law = "All Rust that ships has a wall of 12,000 lines.", case = "check/size.py WALLS" },
+  { law = "All Rust that ships has a wall of 12,000 lines.", case = "check/size.py" },
 ]
 gap = [
   { law = "A part that nobody uses is found.", see = "nothing measures use", lane = "accept" },
