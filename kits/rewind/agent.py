@@ -8,34 +8,46 @@ async def rewind(to="", note="", *, files=True, talk=True, copy=""):
   return await _go(f"{to}", note, files, talk, copy)
 
 import shlex
-# marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, and the folder
+# marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, the folder, and the time and size of each file too large to keep
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "git": {}, "off": {}, "since": 0, "works": 0})
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
-_HEAD = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
+_MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
 set -e
+'''
+_HEAD = _MARK + '''
 cd "$(git rev-parse --show-toplevel)"
 own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
-mkdir -p "$all/furb/objects"
-export GIT_OBJECT_DIRECTORY="$all/furb/objects" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
+export GIT_OBJECT_DIRECTORY="$all/furb/$(date +%G-%V)" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
+mkdir -p "$GIT_OBJECT_DIRECTORY"
 trap 'rm -f "$GIT_INDEX_FILE" "$GIT_INDEX_FILE".*' EXIT
 '''
-_KEEP = _HEAD + '''# -p, since git reads a file again only when it is no older than the index
-cp -p "$own/furb.index" "$GIT_INDEX_FILE" 2>/dev/null || cp -p "$own/index" "$GIT_INDEX_FILE" 2>/dev/null || true
+_KEEP = _HEAD + '''# Each week has a store that needs no other one, so the oldest goes whole. The four last that had work stay.
+began="$GIT_OBJECT_DIRECTORY/began"
+[ -e "$began" ] || { touch "$began"; ls -dr "$all"/furb/2* | tail -n +5 | tr '\\n' '\\0' | xargs -0 rm -rf --; }
+# -p, since git reads a file again only when it is no older than the index
+{ [ "$own/furb.index" -nt "$began" ] && cp -p "$own/furb.index" "$GIT_INDEX_FILE" || cp -p "$own/index" "$GIT_INDEX_FILE"; } 2>/dev/null || true
 git ls-files -oz --exclude-standard > "$GIT_INDEX_FILE.new"
 many=$(tr -dc '\\0' < "$GIT_INDEX_FILE.new" | wc -c | tr -d ' ')
 [ "$many" -le 20000 ] || { echo "$many files there are new to it. Name those that need no keeping in .gitignore"; exit 1; }
 { printf '.\\n'; xargs -0 -r du -k -- < "$GIT_INDEX_FILE.new" 2>/dev/null | awk -F '\\t' '$1 > 20000 { print ":(exclude,top,literal)" $2 }'; } > "$GIT_INDEX_FILE.paths"
 git add -A --ignore-errors --pathspec-from-file="$GIT_INDEX_FILE.paths" >/dev/null 2>&1 || true
+big=$(sed -n 's/^:(exclude,top,literal)//p' "$GIT_INDEX_FILE.paths" | tr '\\n' '\\0' | xargs -0 -r sh -c 'stat -c "%Y %s %n" -- "$@" 2>/dev/null || stat -f "%m %z %N" -- "$@"' sh | tr '\\n' '\\t')
 tree=$(git write-tree)
 mv "$GIT_INDEX_FILE" "$own/furb.index"
-printf '\\n%s\\n%s\\n%s\\n' "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
+printf '\\n%s\\n%s\\n%s\\n%s\\n' "$big" "$tree" "$(git rev-parse -q --verify HEAD || true)" "$(pwd)"
 '''
-_DIFF = _HEAD + '''while [ $# -gt 1 ]; do git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
+_ALL = _HEAD + '''for week in "$all"/furb/2*; do GIT_ALTERNATE_OBJECT_DIRECTORIES="$GIT_ALTERNATE_OBJECT_DIRECTORIES:$week"; done
 '''
-_DROP = _HEAD + '''xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
+_DIFF = _ALL + '''while [ $# -gt 1 ]; do
+git cat-file -e "$1" 2>/dev/null && git cat-file -e "$2" 2>/dev/null || { echo "furb keeps files for four weeks of work, and that is longer ago"; exit 1; }
+git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
 '''
-_PUT = _HEAD + '''git read-tree "$1"
+_DROP = _MARK + '''here=$(pwd); cd "$1"
+xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
+mkdir -p -- "$here"
+'''
+_PUT = _ALL + '''git read-tree "$1"
 git checkout-index -f -z --stdin
 '''
 
@@ -46,7 +58,7 @@ def _shell(text, place, *words, stdin="", before_reply=False, most=120):
     return got[1]
   return call("bash", f"set -- {shlex.join(words)}\n{text}", stdin, most, place, made=made, before_reply=before_reply)
 
-def _own(kind, command="", *_): return kind == "bash" and _HEAD in command
+def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 
 async def _keep(kind, place="", row=0, before_reply=False, most=20):
   """Keep the files as they are now, when they can have changed since they were kept. What takes long is not tried again at once, so it takes a small part of the time."""
@@ -63,11 +75,11 @@ async def _keep(kind, place="", row=0, before_reply=False, most=20):
     if not b["git"].get(place): b["git"][place] = bool(await files([up + one for up in ("../" * n for n in range(9)) for one in (".git", ".git/HEAD")], most=1, before_reply=before_reply))
     if not b["git"][place]: raise Refused("no git repository holds them")
     got = (await _shell(_KEEP, place, before_reply=before_reply, most=most)).split("\n")
-    if len(got) < 5: raise Refused(got[0])
+    if len(got) < 6: raise Refused(got[0])
   except Refused as why: b["dirty"], b["off"][place] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began))]
   else:
     b["off"].pop(place, None)
-    if before_reply or works == b["works"]: kept[:3] = got[-4:-1]
+    if before_reply or works == b["works"]: kept[:] = [*got[-4:-1], place, got[-5]]
     else: b["dirty"] = True  # work began before they were kept, so they are of no moment
 
 def _names(text):
@@ -87,14 +99,16 @@ async def _restore(to, undo):
     at = max((i for i, m in enumerate(here) if m[0] <= to), default=0)
     was, now = here[at][2], here[-1][2]
     pairs = [tree for a, z in zip(here[at:], here[at + 1:]) if a[1] == "rest" and a[2][0] != z[2][0] for tree in (a[2][0], z[2][0])]
+    large = {one.split(" ", 2)[2] for one in {*"".join(was[4:]).split("\t")} ^ {*"".join(now[4:]).split("\t")}}
+    if large: told.append(f"These are new to git and over 20 MB, so furb keeps no copy of them, and they stay as they are: {_few(sorted(large))}.")
     if was[0] == now[0]: continue
     others = _names(await _shell(_DIFF, top, *pairs, before_reply=True)) if pairs else {}
     change = _names(await _shell(_DIFF, top, now[0], was[0], before_reply=True))
     mine = {path: how for path, how in change.items() if path not in others}
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
-    if gone := listed(True): await _shell(_DROP, top, stdin=gone, before_reply=True)
+    if gone := listed(True): await _shell(_DROP, me.cwd, top, stdin=gone, before_reply=True)
     if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, before_reply=True)
-    if mine: told.append(f"{len(mine)} files in {top} are as they were: {_few(mine)}.")
+    if mine: told.append(f"In {top} these are as they were: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   b["dirty"] = True
@@ -106,16 +120,16 @@ def _few(paths): return ", ".join([*paths][:12]) + f" and {len(paths) - 12} more
 
 async def _restored(to, undo):
   try: return await _restore(to, undo)
-  except Refused as why: return f"The files may be between the two moments, since git failed: {why}"
+  except Refused as why: return f"Not each file is as it was then: {why}"
 
-async def _go(to, note, files, talk, copy):
+async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   row, undo, own = re.search(r"\d+$", to), loop().row, program.get()
   if not row or not 0 < int(row[0]) <= undo: raise Refused(f"{to} names no moment of yours. rewind() lists those at which someone spoke to you")
   row = int(row[0])
   if copy: return await talk(copy, begin={"model": me.model, "given": {"by": me.name}, "source": me.name, "before": row})
-  if not (files or talk): raise Refused("nothing is left to take back: files and talk are both off")
+  if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
-  if not talk: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
+  if not past: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
   marks = [m for m in me.rewind["marks"] if m[2][0]]
   await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": asking.get().who, "about": own, "by": asking.get().id})
 
