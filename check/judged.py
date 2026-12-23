@@ -33,7 +33,7 @@ PLANTS = [  # what is wrong, the measure and the function that must be named, th
 """),
   ("a key reads each call", "key", "receive", "window/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
   ("a frame reads each call", "rest", "drawn", "window/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
-  ("each row that comes reads each second call again", "restart", "entry", "window/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()][::2]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
+  ("each row that comes reads each call again", "restart", "entry", "window/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
 ]
 
 class Unjudged(Exception):
@@ -53,7 +53,7 @@ def work(pid):
 
 class Life:
   """What the daemon of the session of a folder answers to a window. It asks each thing once, so each build gets the same lines, and it passes on only what asks and changes nothing."""
-  cut = False
+  cut, most = False, 25  # seconds for all of its past
   def __init__(self, folder, program, home=None):
     home = pathlib.Path(home or os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
     door = socket.socket(socket.AF_UNIX)
@@ -91,7 +91,7 @@ class Life:
             if said[:8] == b'{"past":': return True
             if said[:8] == b'{"entry"' and json.loads(said)["entry"]["at"] < begun: old.append(when)
           return len(old) >= 100 and time.monotonic() - max(asked, *old[-20:-19]) > 2
-        all_here = self.held(whole, 25)
+        all_here = self.held(whole, self.most)
         got = [said for _, said in self.lines[at:]]
         self.cut = not all_here
         self.first = got
@@ -105,7 +105,7 @@ class Life:
 class Made:
   """A life from SHAPE alone: programs of several agents, with commands that wrote much and programs that printed much."""
   folder, cut = None, False
-  def __init__(self):
+  def __init__(self, part=1):
     self.told, self.rows, self.open, row, at = {}, [], [], 0, time.time() - 86400
     names = ["main", *(f"agent{n}" for n in range(1, SHAPE["agents"]))]
     self.agents, printed = {name: {"model": "script", "used": 90000, "window": 200000} for name in names}, {}
@@ -116,7 +116,7 @@ class Made:
       one = {"agent": agent, "row": row, "cause": cause, "at": at, "undone": None, "line": line, "said": [*said]}
       self.rows.append(one)
       return one
-    for n in range(SHAPE["programs"]):
+    for n in range(SHAPE["programs"] // part):
       agent, (many, gave, prints) = names[n % len(names) if n % 3 else 0], SHAPE["of"][n * 7 % len(SHAPE["of"])]
       reply = f"reply{row + 1}"
       tell(agent, "reply", "room", "script", 1, [[f"from {printed[agent][0]}", printed[agent][1]]] if agent in printed else [["@ada", "go on"]], cause=1)
@@ -179,8 +179,8 @@ def serves(path, life):
   threading.Thread(target=all_, daemon=True).start()
   return door, asked
 
-def played(program, life, name, root=None):
-  """What each of the four costs a window of this program."""
+def played(program, life, name, root=None, these=(*BOUNDS,)):
+  """What each of these costs a window of this program."""
   box = BASE / name
   home, folder, cost = box / "h", box / "w", {}
   place = home / "sessions" / hashlib.sha256(os.fsencode(folder)).hexdigest()[:12]
@@ -217,15 +217,14 @@ def played(program, life, name, root=None):
     end = time.monotonic() + 45
     while SIGN not in re.sub(rb"\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", drawn).decode(errors="replace"):
       reads(.2)
-      if life.cut: raise Unjudged("the session gave no 100 rows of its past in 25 s, or did not come to their end")
+      if life.cut: raise Unjudged("the session gave no 100 rows of its past in time, or did not come to their end")
       if work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
       if time.monotonic() > end: raise Unjudged(f"the window did not show the end of the past in 45 s. It asked for: {'; '.join(asked)}")
     cost["restart"] = work(pid)
     for _ in range(3): turn()  # what it asks once it stands comes in here
-    cost["rest"] = statistics.median(turn() for _ in range(9))
-    cost["key"] = statistics.median(turn(b"x") for _ in range(15))
-    wheels = sorted(turn(b"\x1b[<64;60;20M") for _ in range(50))
-    cost["wheel"] = wheels[45]  # one of ten may bring a page of the past
+    if "rest" in these: cost["rest"] = statistics.median(turn() for _ in range(9))
+    if "key" in these: cost["key"] = statistics.median(turn(b"x") for _ in range(15))
+    if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<64;60;20M") for _ in range(50))[45]  # one of ten may bring a page of the past
     return cost
   except OSError: raise Unjudged("the window ended by itself")
   finally:
@@ -305,15 +304,18 @@ def relayed(there, name):
   place.mkdir(parents=True); folder.mkdir()
   door, _ = serves(place / "socket", there)
   life = Life(folder, FURB, home)
+  if isinstance(there, Mute): life.most = 3
   try: got = life.answers({"window": True, "entries": {}, "last": 400})
   finally: life.end(); door.close()
   return None if life.cut else sum(said[:8] == b'{"entry"' for said in got)
 
 def control():
-  life, trees, bad = Made(), BASE / "trees", 0
+  """The whole life is for this tree. The faults play on half of it, each for its own measure, since they prove the judge and not the window."""
+  whole, life, trees, bad = Made(), Made(2), BASE / "trees", 0
   def tree(n, *plant):
     at = trees / str(n); at.mkdir(parents=True)
-    for name in ("text", "kits", "window", "interpreter"): shutil.copytree(ROOT / name, at / name, ignore=shutil.ignore_patterns("__pycache__"))
+    for name in ("text", "kits", "interpreter"): (at / name).symlink_to(ROOT / name)
+    shutil.copytree(ROOT / "window", at / "window", ignore=shutil.ignore_patterns("__pycache__"))
     for path, old, new in plant:
       if (whole := (at / path).read_text()).count(old) != 1: raise SystemExit(f"FAULT {old!r} stands {whole.count(old)} times in {path}, so nothing was planted")
       (at / path).write_text(whole.replace(old, new))
@@ -323,12 +325,14 @@ def control():
     with ThreadPoolExecutor() as pool:
       rows, none = pool.submit(relayed, life, "whole"), pool.submit(relayed, Mute(), "mute")
       names = [pool.submit(named, plant[1], life, root, roots[0]) for plant, root in zip(PLANTS, roots[1:])]
-      right, *wrong = pool.map(lambda root: played(FURB, life, root.name, root), roots)
-    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {right[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS), flush=True)
+      own = pool.submit(played, FURB, whole, "own", roots[0])
+      right, *wrong = pool.map(lambda root, these: played(FURB, life, root.name, root, these), roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
+      own = own.result()
+    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS), flush=True)
     told = len([1 for said in life.answers({"entries": {}, "last": 400}) if said[:8] == b'{"entry"'])
     says = [name.result() if plant[1] in slow(cost, right) else "" for name, plant, cost in zip(names, PLANTS, wrong)]
     if (got := rows.result()) != told + 1 or none.result() is not None: bad += 1; print(f"FAULT the judge took {got} of {told + 1} rows from a session, and of one with no past {none.result()}")
-    if over := [what for what in BOUNDS if right[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
+    if over := [what for what in BOUNDS if own[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
     for (fault, what, name, *_), cost, said in zip(PLANTS, wrong, says):
       seen = said.startswith(f"{name} at "); bad += not seen
       print(f"  {'seen' if seen else 'NOT SEEN'}: {fault}: {SAYS[what]} costs {cost.get(what, 0):.0f} in place of {right[what]:.0f}. {said}", flush=True)
