@@ -80,6 +80,8 @@ LANES = [
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
+  # The program of a kit answers for itself, with the Python that a machine has, since it runs outside of furb.
+  *[[(path.parent.name, plain(sys.executable, "-B", str(path)))] for path in sorted(ROOT.glob("kits/*/try.py"))],
 ]
 
 def lane(checks):

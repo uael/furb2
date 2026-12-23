@@ -201,7 +201,7 @@ def main():
     if reply.sent:
       sys.exit('cut: the reply has no end: ' + why)
     if problem.kind == 'odd' and tries > 5:
-      sys.exit('needs a person: ' + why)
+      sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if 'No such file' in why else 'needs a person: ' + why)
     if problem.kind in ('too long', 'refused', 'needs a person'):
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind == SIGNED_OUT:

@@ -3,7 +3,7 @@
 
 Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
 """
-import glob, json, os, re, signal, subprocess, sys, tempfile, threading, time, types
+import glob, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -214,7 +214,7 @@ FEET = [  # width, the share used of each window of a and of b, whether the week
   (90, (0.12, 0.01), None, False, ''),
   (90, (0.12, 0.85), None, False, '  a 5h 12% week 85% '),
   (120, (0.12, 0.01), (0.2, 0.99), False, '  a 5h 12% week 1%  b 5h 20% week 99% until Tue 00:16 '),
-  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 1%  b 5h 20% week 0% '),
+  (130, (0.12, 0.01), (0.2, 0.99), True, '  a 5h 12% week 0%  b 5h 20% week 0% '),
 ]
 
 
@@ -260,7 +260,13 @@ def main():
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
-  print('%d cases and the foot, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  here = shutil.which('claude')
+  if here:
+    sys.path.insert(0, HERE)
+    sys.dont_write_bytecode = True
+    import wire
+    failed += wire.check()
+  print('%d cases, the foot%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 
