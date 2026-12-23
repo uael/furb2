@@ -133,9 +133,11 @@ def case_click(w, fake):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
   click("● hold"); w.until("ctrl\\+space ends"); w.until("ALPHA"); click("■ ends"); done(w)
-  click("dictates"); w.until("Settings kits.dictation"); w.type("\x1b"); w.until("dictates")
-  hold(w, 1.6); w.type(FOCUS); done(w)
-  all_(input_(w).split("ALPHA", 1)[1].join(("ALPHA", "")) if input_(w).count("ALPHA") == 1 else input_(w)[input_(w).rindex("ALPHA"):], 2)
+  click("dictates"); w.until("Settings kits.dictation"); w.type("\x1b"); w.until("ALPHA")
+  hold(w, 2.4); w.type(FOCUS); done(w)
+  twice = re.split(" (?=ALPHA)", input_(w))
+  assert len(twice) == 2, w.text()
+  for one, least in zip(twice, (1, 2)): all_(one, least)
 
 def case_parts(w, fake):
   """A long speech is written part by part while he speaks, so at the release little is left, and no word is lost or said twice at a cut."""
