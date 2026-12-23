@@ -38,9 +38,9 @@ def _begun(*_): me.compact = None  # a copy has none of the programs of its sour
 def _asked(kind, *_):
   if kind == "reply": me.asked = asyncio.get_running_loop().time()
 
-@on("created", "done", "stop")
+@on("created", "done", "stop", "kit")
 async def _grown(id, value=None, error=None):
-  """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
+  """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again. This kit can come while the past is long already."""
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None: me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
   if id.startswith("reply") and error and error.startswith("too long"):

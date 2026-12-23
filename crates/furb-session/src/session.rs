@@ -293,6 +293,9 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
     let Output { text: out, cut } = job::output(&place);
     let code = end.code;
     if reply {
+      if end.how == How::Stopped {
+        return furb_protocol::spent(&fs::read_to_string(&place).unwrap_or_default()).map(ended).ok_or_else(|| "it was stopped".to_owned());
+      }
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { furb_protocol::replied(&fs::read_to_string(&place).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
     }
@@ -663,6 +666,9 @@ impl Session {
       self.look()?;
     }
     if self.log.stopped(&call.0, &call.1)? {
+      if let Ok(got) = got {
+        self.log.stop(&call, &said(&("done", &call.1, got.value)))?;
+      }
       self.settle(&[call])?;
     } else if self.open.contains_key(&call) {
       self.bring(&call, got, None);
@@ -863,15 +869,21 @@ impl Session {
     })
   }
 
+  /// Tell each person whose words still wait for an agent why it does not take them. What furb itself brings waits on.
+  fn refuse(&mut self, agent: &str, why: &str) {
+    let Some(life) = self.agents.get_mut(agent) else { return };
+    let (waits, rest): (VecDeque<_>, VecDeque<_>) = mem::take(&mut life.queue).into_iter().partition(|(event, _)| event.client.is_some());
+    life.queue = rest;
+    for (event, _) in waits {
+      self.tell(&event, Err(why.to_owned()));
+    }
+  }
+
   /// An agent that cannot go on stands still and says why, also to each person whose words still wait for it.
   fn halt(&mut self, agent: &str, why: &str) {
     let Some(life) = self.agents.get_mut(agent) else { return };
     life.halted = Some(why.to_owned());
-    let (waits, rest): (VecDeque<_>, VecDeque<_>) = mem::take(&mut life.queue).into_iter().partition(|(event, _)| event.client.is_some());
-    life.queue = rest;
-    for (event, _) in waits {
-      self.tell(&event, Err(format!("{agent} cannot go on: {why}")));
-    }
+    self.refuse(agent, &format!("{agent} cannot go on: {why}"));
     // Another agent that waits for its answer decides itself what to do, since a new build can bring this one back.
     let asks: Vec<(Name, String)> = self.open.iter().filter(|(which, said)| which.0 != agent && matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == agent)).map(|(which, said)| (which.clone(), call::by(said).unwrap_or_default())).collect();
     for ((asker, name), by) in asks {

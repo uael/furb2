@@ -201,6 +201,7 @@ def listen(child, reply, settings, told):
         if reply.sent:
           raise Fault('cut', 'Claude Code began another reply')
         used = dict(event['message'].get('usage') or {})
+        say(spent=spent(used))
       elif event['type'] == 'content_block_start' and 'thinking' in event['content_block']['type']:
         say(waits='Claude thinks', until=None)
       elif event['type'] == 'content_block_delta' and event['delta']['type'] == 'text_delta':
@@ -221,8 +222,12 @@ def listen(child, reply, settings, told):
     with open('claude.err') as file:
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
+  return spent(used, window), thought
+
+
+def spent(used, window=None):
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}, thought
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}
 
 
 def main():

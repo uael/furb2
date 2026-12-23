@@ -1,7 +1,8 @@
 //! The calls that something outside must do.
 
-use crate::{Open, Result, STOP, events::settled};
+use crate::{Open, Result, STOP, events::{settled, spend}};
 use rusqlite::{Connection, OptionalExtension as _, params};
+use std::slice;
 
 pub(crate) fn open_calls(db: &Connection) -> Result<Vec<Open>> {
   let mut ask = db.prepare("select call.agent, call.name, entry.said, call.state from call join entry on entry.agent = call.agent and entry.row = call.row order by entry.n")?;
@@ -21,6 +22,14 @@ pub(crate) fn stopped(db: &Connection, agent: &str, name: &str) -> Result<bool> 
 pub(crate) fn settle(db: &mut Connection, settles: &[(String, String)]) -> Result<()> {
   let to = db.transaction()?;
   settled(&to, settles)?;
+  to.commit()?;
+  Ok(())
+}
+
+pub(crate) fn stop(db: &mut Connection, call: &(String, String), said: &str) -> Result<()> {
+  let to = db.transaction()?;
+  spend(&to, &call.0, said)?;
+  settled(&to, slice::from_ref(call))?;
   to.commit()?;
   Ok(())
 }

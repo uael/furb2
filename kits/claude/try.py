@@ -204,6 +204,10 @@ def wrong(folder, program, case):
     os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
   got = [json.loads(line) for line in out.splitlines()]
+  spent = [one for one in got if 'spent' in one]
+  got = [one for one in got if 'spent' not in one]
+  if any(one['spent'] != SHORT['done'] for one in spent) or case == 'pieces' and not spent:
+    return 'a reply that is stopped would count %s' % spent
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one

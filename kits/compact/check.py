@@ -1,6 +1,7 @@
 """Past the limit exactly one compaction is asked, also in a copy, and at rest one comes before the cache ends."""
 PROGRAMS = ["answer([[], 'in short'])", "answer([[t[0] for t in history[:4]], 'in short'])", "await compact()"]
 PLANTS = [
+  ("a kit that comes to a long past waits for the next reply", '"done", "stop", "kit")', '"done", "stop")'),
   ("a copy never compacts", "def _begun(*_): me.compact = None", "def _begun(*_): pass"),
   ("a past is asked twice what stays", ' and (not (one := getattr(me, "compact", None)) or one.done())', ""),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
@@ -72,4 +73,13 @@ def fault(texts, Walk):
   if asked != ["tuple[list[str], str]"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a smaller model": small}
+def late(texts, Walk):
+  """A past that grew too long while the kit was off shrinks as soon as a person turns it on, and not one reply later."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  w.on.remove("compact"); w.step("kit", "compact", None)
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["b = bash('x')", 300_000, {"window": 1_000_000, "keeps": 300}])
+  w.on.add("compact"); w.step("kit", *w.kits["compact"])
+  asked = [a[2][1] for a in w.open.values() if a[0] == "ask"]
+  if asked != ["tuple[list[str], str]"]: return f"the kit came to a past of 300,000 tokens and asks {asked}"
+
+SCENES = {"the kit comes to a long past": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a smaller model": small}

@@ -2,6 +2,7 @@
 CLAUDE.md, by their exact names, and no text that it holds already under another name."""
 PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')", "forget(['./AGENTS.md'], 'in short')"]
 PLANTS = [
+  ("a copy holds for read what only its source was told", "history): held[path] = old", "history): pass"),
   ("a compaction loses the rules", '"message", "forget")', '"message")'),
   ("a copy trusts what it never read", "    if not in_history(path): del held[path]\n", "    pass\n"),
   ("a compaction keeps a text and loses its change", '"from " * bool(old)', '"new " * bool(old)'),
@@ -77,4 +78,15 @@ def forgets(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
   judge(w, w.rule)
 
-SCENES = {"an older look answers last": late, "rules outlive a compaction": forgets}
+def copied(texts, Walk):
+  """A change that waits for the next turn of an agent is not read yet. A copy that begins there reads it too."""
+  w = Walk(texts, ["memory"])
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.say(""); settle()  # a reply is asked, so its model reads the rules
+  w.rule = 1; w.say(""); settle()
+  if not any(name == "from ./AGENTS.md" for name, _ in w.furb.inbox): return f"no change waits for the next turn: {w.furb.inbox}"
+  w.copy(); settle(); w.say(""); settle()
+  judge(w, 1)
+
+SCENES = {"a copy reads what its source had not read": copied, "an older look answers last": late, "rules outlive a compaction": forgets}

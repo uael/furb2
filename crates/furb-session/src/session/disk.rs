@@ -41,6 +41,11 @@ impl Session {
     self.disk.stands()?;
     let room = files::room(&self.folder).map_err(Fault::at(&self.folder))?;
     self.disk.full = (room < ROOM).then(|| format!("the disk of {} has less than {} MB left, so nothing more can be kept. It goes on by itself once there is room", self.folder.display(), ROOM >> 20));
+    if let Some(why) = self.disk.full.clone() {
+      for agent in self.agents.keys().cloned().collect::<Vec<_>>() {
+        self.refuse(&agent, &why);
+      }
+    }
     Ok(())
   }
 }
