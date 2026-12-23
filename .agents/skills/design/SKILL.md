@@ -607,7 +607,13 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
   it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
 - **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
   10,000 lines of Rust is for what a person runs.
-- **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+- **What a landing waits for.** Its build alone, 95. The owner: "vouloir tout le temps prouver et vérifier, on perd énormément de temps" and "il vaut mieux
+  ship fast to learn". Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then
+  nobody could use the rest.
+- **When the checks run.** All of them on main after a landing, by `land --after`, 92. It says of each fault what changed since that check last held, and the
+  owner of that repairs it before his next step. Three of the long ones at once at most, since they wait by the clock.
+- **Which program others use.** `target/ready/furb` of the main folder, the newest that was built, 90. Each landing puts it there whole, by one rename, so a kit and
+  the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
 - **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
   each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
   any more would stand. That each one still has its place costs nothing, so the short check says it.

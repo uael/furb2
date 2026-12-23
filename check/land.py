@@ -1,27 +1,29 @@
-"""land.py [BRANCH...] [--free] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main and the tag `ready` to it.
+"""land.py BRANCH... | --after | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check.
 
-The proof is cargo xtask check, then check/ready.py, which does a real task on Sonnet and costs real use of it: --free leaves that out, takes the short checks alone, and then
-the tag stays where it was. The long checks run on main after it, once for all that landed: land.py --free with no branch. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
+The program that it built is then target/ready/furb of the main folder: the newest there is, and whole at each moment. A conflict or a build that fails moves nothing, and says where.
+
+--after plays every check on main of now, in another tree. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
+changed since it last held on main: the owner of that repairs it. When all hold, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
 
 --look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import pathlib, re, subprocess, sys
+import fcntl, pathlib, re, subprocess, sys
 sys.dont_write_bytecode = True
 from kills import TMP
 
-ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
+ROOT, TREE, AFTER = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land", TMP / "furb-v2-after"
 
-def ran(*command, at=TREE, told=False):
-  """The exit code and the output of a command. told prints it as it comes."""
-  got = subprocess.run(command, cwd=at, text=True, stdout=None if told else subprocess.PIPE, stderr=subprocess.STDOUT)
-  return got.returncode, got.stdout or ""
+def ran(*command, at=TREE):
+  """The exit code and the output of a command."""
+  got = subprocess.run(command, cwd=at, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+  return got.returncode, got.stdout
 
 def must(*command, at=TREE):
   code, out = ran(*command, at=at)
-  if code: sys.exit(f"{' '.join(command)}: {out.strip()}")
+  if code: sys.exit(f"{' '.join(map(str, command))}: {out.strip()}")
   return out.strip()
 
 def clash(one, other):
@@ -32,7 +34,7 @@ def clash(one, other):
 
 def look(names):
   """What waits to land. It moves nothing."""
-  heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:short)", "refs/heads", at=ROOT).split()
+  heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:lstrip=2)", "refs/heads", at=ROOT).split()
   names = names or [name for name in heads if name != "land"]
   for n, name in enumerate(names):
     ahead, behind = must("git", "rev-list", "--left-right", "--count", f"refs/heads/{name}...main", at=ROOT).split()
@@ -40,37 +42,66 @@ def look(names):
     for other in ["main", *names[n + 1:]]:
       if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files)}")
 
-def prove(whole):
-  """Prove the tree by `cargo xtask check` of its own: what the branches change and nothing that held on the same files, or whole. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks. Both move nothing."""
-  code, out = ran("cargo", "xtask", "check", *["--all"] * whole)
-  print(out.rstrip(), flush=True)
-  if not code: return
-  for name in re.findall(r"(?m)^(\w+): fails", out):
-    again = ran("cargo", "xtask", "check", name)[0]
-    print(f"{name}, once more by itself: {'fails again' if again else 'holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close'}", flush=True)
-  sys.exit("nothing moved: a check does not hold")
+def tree(path):
+  """A working copy that only this file moves, on main of now, with what the main folder has built."""
+  if not path.exists():
+    must("git", "worktree", "add", "-q", "--detach", path, "main", at=ROOT)
+    must("cp", "-Rc", ROOT / "target", path / "target", at=ROOT)
+  ran("git", "merge", "--abort", at=path)
+  must("git", "checkout", "-q", "--detach", "main", at=path)
 
-def main():
-  words = sys.argv[1:]
-  if "--look" in words: return look([word for word in words if word != "--look"])
-  branches, free = [word for word in words if word != "--free"], "--free" in words
-  if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
-  if not TREE.exists():
-    must("git", "worktree", "add", "-q", "-B", "land", str(TREE), "main", at=ROOT)
-    must("cp", "-Rc", str(ROOT / "target"), str(TREE / "target"), at=ROOT)
-  ran("git", "merge", "--abort")
-  must("git", "checkout", "-q", "-B", "land", "main")
+def land(branches):
+  lock = open(ROOT / ".git/land.lock", "w")
+  fcntl.flock(lock, fcntl.LOCK_EX)  # until this program ends: what one landing built is what it moves main to
+  tree(TREE)
   for branch in branches:
     if ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")[0]:
       files = must("git", "diff", "--name-only", "--diff-filter=U")
       ran("git", "merge", "--abort")
       sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files}")
-  prove(whole=not branches or not free)
-  if not free and ran("uv", "run", "-q", "--no-project", "check/ready.py", told=True)[0]: sys.exit("nothing moved: the real task does not hold")
-  must("git", "merge", "-q", "--ff-only", "land", at=ROOT)
-  if not free: must("git", "tag", "-f", "ready", at=ROOT)
+  code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace")
+  if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
+  built, ready = TREE / "target/debug/furb", ROOT / "target/ready/furb"
+  must(built, "--help")  # macOS reads a new program whole before its first run
+  must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
+  ready.parent.mkdir(parents=True, exist_ok=True)
+  must("cp", "-c", built, ready.with_name("new"))
+  ready.with_name("new").replace(ready)
   must("git", "push", "-q", "origin", "main", at=ROOT)
-  if not free: must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
-  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), "" if free else "and the tag ready names it")
+  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT))
+
+def after():
+  """Play all checks on main, and say of each fault since when it stands."""
+  tree(AFTER)
+  now, faults = must("git", "rev-parse", "HEAD", at=AFTER), 0
+  print("on", must("git", "log", "-1", "--format=%h %s", at=AFTER), flush=True)
+  out = ran("cargo", "xtask", "check", "--all", at=AFTER)[1]
+  print(out.rstrip(), flush=True)
+  verdicts = dict(re.findall(r"(?m)^(\w+): (holds|fails)", out)) | dict.fromkeys(" ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split(), "holds")
+  if not verdicts: sys.exit("no check ran")
+  for name, verdict in verdicts.items():
+    held = ROOT / f".git/xtask/{name}.main"  # the last main on which it held
+    if verdict == "fails" and not ran("cargo", "xtask", "check", name, at=AFTER)[0]: print(f"{name}, once more by itself: holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close")
+    elif verdict == "fails":
+      faults += 1
+      since = held.read_text() if held.exists() else ""
+      changed = sorted({"/".join(path.split("/")[:2]) for path in must("git", "diff", "--name-only", since, now, at=AFTER).split()}) if since else []
+      print(f"{name}, once more by itself: fails again. {f'Since {since[:8]}, where it held, these changed: ' + ' '.join(changed) if since else 'It never held on main'}", flush=True)
+      continue
+    held.write_text(now)
+  if faults or ran("uv", "run", "-q", "--no-project", "check/ready.py", at=AFTER)[0]: sys.exit("the tag ready stays: a check or the real task does not hold")
+  must("git", "tag", "-f", "ready", now, at=ROOT)
+  must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
+  print("all hold, and the tag ready names this main")
+
+def main():
+  words = sys.argv[1:]
+  names = [word for word in words if word[:2] != "--"]
+  if "--look" in words: return look(names)
+  if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
+  if words == ["--after"]: return after()
+  if not names or names != words: sys.exit(__doc__)
+  land(names)
 
 if __name__ == "__main__": main()
+
