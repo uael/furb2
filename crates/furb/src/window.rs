@@ -82,7 +82,7 @@ struct Window<'a> {
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
   slot: Slot,
-  /// When it next says to another machine that it still stands, and how often in a row that machine was not reached.
+  /// When it next says to its session that it still stands, and how often in a row that machine was not reached.
   ping: f64,
   missed: u32,
   /// The text of each kit that was cut. It stays out until it has another text.
@@ -314,7 +314,7 @@ impl Window<'_> {
       if now >= self.watch {
         self.look(now)?;
       }
-      if self.here.far.is_some() && now >= self.ping && let Link::Up { out, .. } = &mut self.link {
+      if now >= self.ping && let Link::Up { out, .. } = &mut self.link {
         out.extend_from_slice(b"{}\n");
         self.ping = now + PING;
       }

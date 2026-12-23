@@ -2,16 +2,11 @@
 //! door of a session at home, and there `furb door` joins that door to the login.
 use crate::{Here, fault::{Fault, Result}, people, talk};
 use furb_log::Log;
-use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Value, json};
-use std::{env, fs, io::{self, BufRead as _, BufReader, Read as _, Write as _}, os::{fd::OwnedFd, unix::net::UnixStream}, path::PathBuf, process::{Child, Command, Stdio}, thread, time::Duration};
+use std::{env, fs, io::{self, BufRead as _, BufReader, Read as _, Write as _}, net::Shutdown, os::{fd::OwnedFd, unix::{fs::symlink, net::UnixStream}}, path::{Path, PathBuf}, process::{Child, Command, Stdio, id}, thread};
 
 /// How often a window says that it still stands, in seconds.
 pub(crate) const PING: f64 = 10.0;
-/// After so many seconds with no word of a window, its machine is gone.
-const SILENT: u32 = 35;
-/// How often the end of the session is looked for.
-const TURN: Duration = Duration::from_millis(250);
 /// What a login that is no guest runs. It has no PATH of a person, so the link that each daemon keeps stands in.
 const REMOTE: &str = r#"exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran on that machine yet: install it there and start it once" >&2; exit 127; }; exec "$f" door'"#;
 
@@ -137,38 +132,21 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
   Ok((lines, folder))
 }
 
-/// Carry each side to the other until one ends. A window says something every few seconds, so a machine that is gone is known by its silence.
-#[expect(clippy::disallowed_methods, reason = "one thread for each way, and this process ends with the first of them")]
+/// Carry each side to the other until the session ends. It ends when the login does, and when a window says nothing for long.
+#[expect(clippy::disallowed_methods, reason = "one thread for each way, and this process ends with the session")]
 fn pump(mut from: BufReader<io::Stdin>, mut session: BufReader<UnixStream>) -> io::Result<()> {
   let mut to = session.get_ref().try_clone()?;
-  let back = thread::spawn(move || -> io::Result<()> {
-    let mut out = io::stdout();
-    loop {
-      let size = match session.fill_buf() {
-        Ok(some) if !some.is_empty() => out.write_all(some).and_then(|()| out.flush()).map(|()| some.len()),
-        Ok(_) => return Ok(()),
-        Err(why) => Err(why),
-      };
-      session.consume(size?);
-    }
-  });
-  let (turn, mut quiet) = (Timespec::try_from(TURN).map_err(io::Error::other)?, Duration::ZERO);
-  while !back.is_finished() && quiet.as_secs() < u64::from(SILENT) {
-    if from.buffer().is_empty() {
-      let stdin = io::stdin();
-      if poll(&mut [PollFd::new(&stdin, PollFlags::IN)], Some(&turn))? == 0 {
-        quiet += TURN;
-        continue;
-      }
-    }
-    quiet = Duration::ZERO;
-    let some = from.fill_buf()?;
-    let size = some.len();
-    if size == 0 {
-      return Ok(());
-    }
-    to.write_all(some)?;
-    from.consume(size);
+  thread::spawn(move || io::copy(&mut from, &mut to).and_then(|_| to.shutdown(Shutdown::Write)));
+  io::copy(&mut session, &mut io::stdout()).map(|_| ())
+}
+
+/// Keep a link to this program beside the sessions, so a login that has no PATH of a person finds the furb that ran last.
+pub(crate) fn link(home: &Path) -> io::Result<()> {
+  let (link, program) = (home.join("furb"), fs::canonicalize(env::current_exe()?)?);
+  if fs::read_link(&link).is_ok_and(|now| now == program) {
+    return Ok(());
   }
-  Ok(())
+  let new = home.join(format!(".furb.{}.new", id()));
+  symlink(&program, &new)?;
+  fs::rename(&new, &link)
 }

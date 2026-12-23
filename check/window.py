@@ -370,7 +370,8 @@ def people(w):
     w.type("/allow bob nothing\r")
     print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob', 5) * 1000:.0f} ms")
     w.rest(1)
-    assert b"Permission denied" in far(his, "true").stderr, "the key of a guest stays"
+    got = far(his, "true", say=json.dumps({"open": str(w.room)}).encode() + b"\n")
+    assert b"nobody invited bob to" in got.stdout, ("a guest comes in again", got)
   finally:
     for one in bob, two:
       try: one.kill()

@@ -1,7 +1,7 @@
 //! The log as people look at it.
 
 use crate::{Fact, Result, people::who, tables::beside};
-use rusqlite::{Connection, Params, Row, params};
+use rusqlite::{Connection, OptionalExtension as _, Params, Row, params};
 use serde_json::value::RawValue;
 use std::path::Path;
 
@@ -15,6 +15,18 @@ pub(crate) fn older(db: &Connection, before: i64, most: i64) -> Result<Vec<Fact>
 
 pub(crate) fn open_facts(db: &Connection) -> Result<Vec<Fact>> {
   list(db, "where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
+}
+
+pub(crate) fn heard(db: &Connection, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
+  let row = name.strip_prefix("prompt").and_then(|row| row.parse::<i64>().ok());
+  let mut ask = db.prepare_cached("select json_extract(fact.said, '$[3]') from log join fact on fact.n = log.n where log.mind = ?1 and log.kind = 'prompt' and log.cause = 0 and (log.key = ?2 or log.row = ?3) limit 1")?;
+  Ok(ask.query_row(params![mind, key, row], |r| r.get(0)).optional()?.flatten())
+}
+
+pub(crate) fn since(db: &Connection, mind: &str) -> Result<Vec<(i64, String)>> {
+  let mut ask = db.prepare_cached("select row, said from fact where mind = ?1 and cut is null and kind in ('prompt', 'say', 'command', 'answer', 'done', 'bash', 'write', 'close') and row > coalesce((select max(row) from log where mind = ?1 and kind = 'reply' and cause > 0), 0) order by row")?;
+  let got = ask.query_map([mind], |r| Ok((r.get(0)?, r.get(1)?)))?;
+  Ok(got.collect::<rusqlite::Result<_>>()?)
 }
 
 pub(crate) fn head(db: &Connection) -> Result<i64> {

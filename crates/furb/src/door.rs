@@ -6,8 +6,8 @@
 //! the key of a guest runs at his login, says `{"login": name}` before anything of him, and no later line can. Each client hears
 //! `{"you": "@bob", "may": "speak", "people": [{"name": "@bob", "may": "speak", "owner": false, "here": false, "gone": at}]}` at each change. A
 //! right is read, speak or command, each with those before it, and each line is held against the right of that moment. With `"window": true`
-//! beside `facts` the person counts as here. `{"key": k, "invite": "bob github:bob", "may": "speak"}` lets somebody in and
-//! `{"key": k, "allow": "bob", "may": "nothing"}` changes what he may do. No mind is asked for either, and `kept` holds what to tell as `text`.
+//! beside `facts` the person counts as here, until such a client says nothing for 35 seconds, not even `{}`. The command `/allow bob read`
+//! changes what somebody may do, and no mind is asked for it: `{"kept": k, "text": t}` is its answer.
 //!
 //! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
 //! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
@@ -30,12 +30,12 @@
 //! `{"key": k, "to": mind, "command": "/model opus"}` is an event as well: it calls the function `model` of that mind with no model between.
 //! After `kept` with the row r, its answer is the fact `["tell", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
-//! `{"commands": {mind: [{"name": "chain", "about": text, "words": [{"name": "label", "type": "text", "must": true}, {"name": "source",
-//! "type": "text", "must": false, "default": ""}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
-//! their order and the last of them takes the rest of the line. The others are given as `source=main`, before or after those. A command
+//! `{"commands": {mind: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
+//! "type": "number", "must": false, "default": 600}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
+//! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command
 //! where none must be there takes all in their order.
 //!
-//! `{"config": {"keys": [{"key": "kits.claude.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
+//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
 //! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line`
 //! are null when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of
 //! these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it
@@ -84,17 +84,12 @@ pub(crate) struct Client {
   /// How far it was told who takes part.
   pub(crate) people: u64,
   pub(crate) stage: Stage,
+  /// When its last line came.
+  pub(crate) heard: f64,
   who: String,
 }
 
-/// What a client asks about the people.
-pub(crate) enum Asks {
-  Invite,
-  Allow,
-}
-
 pub(crate) enum Asked {
-  People { key: String, asks: Asks, who: String, may: String },
   Nothing,
   Older { before: i64, most: i64 },
   Look { key: String, look: Look },
@@ -107,10 +102,6 @@ struct Line {
   login: Option<String>,
   #[serde(default)]
   window: bool,
-  invite: Option<String>,
-  allow: Option<String>,
-  #[serde(default)]
-  may: String,
   facts: Option<i64>,
   last: Option<i64>,
   before: Option<i64>,
@@ -144,7 +135,7 @@ struct Line {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, owner: &str) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, stage: Stage::Fresh, who: owner.to_owned() }
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, stage: Stage::Fresh, heard: f64::INFINITY, who: owner.to_owned() }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {
@@ -160,10 +151,11 @@ impl Client {
     &self.who
   }
 
-  /// Who takes part, when that changed since it was told last.
-  pub(crate) fn news(&mut self, people: &People) -> Option<Value> {
-    let new = self.from.is_some() && mem::replace(&mut self.people, people.changed) != people.changed;
-    new.then(|| people.told(&self.who))
+  /// Tell who takes part, when that changed since it was told last.
+  pub(crate) fn news(&mut self, people: &People) {
+    if self.from.is_some() && mem::replace(&mut self.people, people.changed) != people.changed {
+      self.put(&people.told(&self.who));
+    }
   }
 
   /// Say a last thing, and end the connection.
@@ -201,7 +193,7 @@ impl Client {
       self.stage = Stage::Speaks;
     }
     let may = people.may(&self.who);
-    let needs = if line.command.is_some() || line.invite.is_some() || line.allow.is_some() {
+    let needs = if line.command.is_some() {
       May::Command
     } else if line.prompt.is_some() {
       May::asking(&line.shape, !line.craft.is_empty())
@@ -234,14 +226,9 @@ impl Client {
       return Ok(Asked::Look { key, look });
     }
     let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, invite, allow, may, facts, more, .. } = line;
-    if key.is_empty() && [&say, &prompt, &command, &stop, &answer, &invite, &allow].iter().any(|one| one.is_some()) {
+    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, facts, more, .. } = line;
+    if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
-    }
-    for (asks, who) in [(Asks::Invite, invite), (Asks::Allow, allow)] {
-      if let Some(who) = who {
-        return Ok(Asked::People { key, asks, who, may });
-      }
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name, key, value });

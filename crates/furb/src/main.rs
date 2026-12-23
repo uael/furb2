@@ -4,7 +4,6 @@ mod config;
 mod door;
 mod far;
 mod fault;
-mod keys;
 mod look;
 mod people;
 mod session;
@@ -118,7 +117,7 @@ fn serve(here: &Here) -> Result<()> {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
     sessions::keep(here)?;
-    keys::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
+    far::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
     session::live(session, listener, here.once.is_some()).await?;
     env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))

@@ -443,7 +443,7 @@ def line(said):
     case {"kept": key, **more}:
       if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
       if one := state("sent").get(key):
-        if one["text"]: one["got"] = True
+        if one["text"] and not more.get("text"): one["got"] = True
         else: del state("sent")[key]
         me.dirty = True
     case {"refused": key, "why": why}:

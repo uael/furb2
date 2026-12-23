@@ -6,7 +6,7 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES, ME = {}, getpass.getuser()
@@ -62,15 +62,16 @@ class Play(Session):
     law(len(got) == len(lines), "the door answers", got, "to", lines)
     return got[bool(who):]
 
-  def invite(self, who, may="speak"):
-    """Let a guest in, with a key of his own that nobody holds."""
-    [got] = self.send({"key": f"invite {who} {may}", "invite": f"{who} ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}", "may": may})
-    law("kept" in got, got)
-    return got["text"]
+  def allow(self, who, may="speak"):
+    """Say what a guest may do. This door asks for no key: a login does, and check/window.py and check/far.py go through one."""
+    [got] = self.send({"key": f"allow {who} {may} {time.monotonic()}", "to": "main", "command": f"/allow {who} {may}"})
+    law(got.get("text") == f"@{who} may {may} now", got)
 
-  def allow(self, who, may):
-    [got] = self.send({"key": f"allow {who} {may} {time.monotonic()}", "allow": who, "may": may})
-    law("kept" in got, got)
+  def told(self, line):
+    """Give a command, for its answer."""
+    [got] = self.send({"key": f"{line} {time.monotonic()}", "to": "main", "command": line})
+    law("row" in got, got)
+    return self.until(line, 30, lambda: self.rows(f"select json_extract(said, '$[4]') from fact where kind = 'tell' and json_extract(said, '$[3]') = 'command{got['row']}'"))[0][0]
 
   def ask(self, key, *craft, to="main", shape="typing.Any"):
     """Ask a mind with its programs, and give the name of the prompt."""
@@ -104,7 +105,7 @@ async def waits():
   try: await q.get()
   finally: await bash(f"echo {me.name} task >> effect")
 t = asyncio.create_task(waits())
-try: child = await chain("twin", source=me.name)
+try: child = await fork("twin")
 finally: await bash(f"echo {me.name} word >> effect")
 q.put_nowait(1)
 await t
@@ -140,7 +141,7 @@ def stops(s):
 @case
 def unborn(s):
   """A kill after a copy was named and before its birth left a mind that took itself for its source."""
-  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await chain('kid', source=me.name))")
+  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await fork('kid'))")
   s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
   time.sleep(0.3)
   s.end()
@@ -228,7 +229,7 @@ def build(s):
   s.end(); s.env = new; s.begin_again()
   (s.work / "go").touch()
   law(s.answer(runs) == "ran", "a command of the older build gave", s.said("close"))
-  copied = s.ask("d", "try: child = await chain('twin', source=me.name)\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
+  copied = s.ask("d", "try: child = await fork('twin')\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
   law(s.answer(copied) == "twin" and s.answer(s.ask("e", "close([me.name, x])", to="twin"), "twin") == ["twin", 41], "the copy says", s.said("close", "twin"))
   law("refused" in s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "nine"})[0], "a value of another shape is taken")
   s.send({"key": "y", "to": "main", "answer": s.question("Q"), "value": 9})
@@ -244,7 +245,7 @@ def build(s):
 def young(s):
   """A copy of a mind that computes at that moment was that mind as it had been long before."""
   s.answer(s.ask("a", "close(await chain('kid'))"))
-  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nclose(await chain('late', source='main'))", to="kid")
+  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nclose(await fork('late', source='main'))", to="kid")
   main = s.ask("c", "x = 41\nawait bash('touch go')\nn = 0\nfor i in range(12_000_000): n += i\nclose(n)")
   law(s.answer(kid, "kid", 60) == "late", "the copy has another name")
   law(not [1 for said in s.said("close") if said[2] == main], "main was not computing any more, so this proves nothing")
@@ -293,7 +294,7 @@ def wrong(s):
   id = s.ask("b", "close(await prompt(str, 'Q', 'kid', craft=[\"await asyncio.sleep(1); close('kid')\"]))")
   got = s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "ada"})
   law("refused" in got[0] and s.answer(id) == "kid", "a person answered for a mind:", got, s.said("close"))
-  s.invite("ada"); s.invite("bob")
+  s.allow("ada"); s.allow("bob")
   id = s.ask("c", "close([await prompt(int, 'P', '@people'), await prompt(str, 'R', '@ada')])")
   name = s.question("P")
   got = s.send({"key": "y", "to": "main", "answer": name, "value": "nine"})
@@ -390,14 +391,13 @@ def unknown(s):
 @case
 def rights(s):
   """Each right lets a person do what it names and nothing more, and no line of a guest gives him another name."""
-  wants = {"say": 1, "prompt": 1, "command": 2, "stop": 1, "invite": 2, "allow": 2}
-  words = {"say": "x", "prompt": "x", "command": "/config order", "stop": "none", "invite": "eve", "allow": "eve"}
+  wants = [("say", "x", 1), ("prompt", "x", 1), ("command", "/config order", 2), ("command", "/allow carl read", 2), ("stop", "none", 1)]
   for level, may in enumerate(("read", "speak", "command")):
-    s.invite("bob", may) if not level else s.allow("bob", may)
-    for kind, needs in wants.items():
-      [got] = s.send({"key": f"{may} {kind}", "to": "main", kind: words[kind], "may": "read"}, who="bob")
+    s.allow("bob", may)
+    for kind, words, needs in wants:
+      [got] = s.send({"key": f"{may} {words}", "to": "main", kind: words}, who="bob")
       why = got.get("why", "")
-      law(("you may " in why) == (level < needs), f"with the right {may}, {kind} gives", got)
+      law(("you may " in why) == (level < needs), f"with the right {may}, {kind} {words} gives", got)
   law({said[1] for said in s.said("say", acts=False)} == {"@bob"}, "the authors are", s.said("say", acts=False))
   s.allow("bob", "speak")
   for how in {"craft": ["await bash('echo x > crafted')"]}, {"shape": "__import__('os').getcwd()"}:
@@ -411,17 +411,38 @@ def rights(s):
     law("why" in got, f"the login {name} gives", got)
   asks = lambda call: s.answer(s.ask(call, f"try: got = await {call}\nexcept Refused as why: got = str(why)\nclose(got)"))
   law("may read now" in asks("allow('bob', 'read')"), "a mind takes no right")
-  for call in "allow('bob', 'command')", "invite('bob', may='speak')": law("only a person gives a right" in asks(call), "a mind gave a right:", call)
-  law("may command now" in s.send({"key": "back", "allow": "bob", "may": "command"})[0].get("text", ""), "the owner gives it back")
-  [got] = s.send({"key": "o", "allow": ME, "may": "read"})
+  for call in "allow('bob', 'command')", "allow('eve', 'speak')": law("only a person gives a right" in asks(call), "a mind gave a right:", call)
+  law("may command now" in s.send({"key": "back", "to": "main", "command": "/allow bob command"})[0].get("text", ""), "the owner gives it back")
+  [got] = s.send({"key": "o", "to": "main", "command": f"/allow {ME} read"})
   law("refused" in got, "the owner lost a right:", got)
   s.again()
   law("kept" in s.send({"key": "later", "to": "main", "say": "y"}, who="bob")[0], "a right is gone after a kill")
 
 @case
+def keys(s):
+  """A key of a guest opens this session alone and names one person, nobody is invited with a key that cannot be his, and his key goes once no session wants him."""
+  file, key = s.folder / "h/authorized_keys", lambda who: f"ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}"
+  for line, why in ("bob", "give his public key"), ("bob ssh-ed25519 short", "no public key"): law(why in s.told(f"/invite {line}"), line, s.said("tell"))
+  law(not file.exists() and not s.rows("select 1 from fact where kind = 'right'"), "a wrong key let somebody in")
+  got = s.told(f"/invite bob {key('bob')} bob@home may=read")
+  law("bob comes in with:\n    furb " in got and f":{s.work.resolve()}\n" in got, got)
+  text = file.read_text()
+  law(text.startswith('restrict,command="env FURB_HOME=') and text.endswith(f"/furb' door bob\" {key('bob')} furb:bob\n") and text.count("\n") == 1 and file.stat().st_mode & 0o777 == 0o600, text)
+  law("comes in" in s.told("/invite bob") and "comes in" in s.told(f"/invite bob {key('bob')}") and file.read_text() == text, "the same key again gives", file.read_text())
+  law("that of bob" in s.told(f"/invite eve {key('bob')}"), "one key names two")
+  mine = f"# mine\n{key('ada')} laptop\n"
+  file.write_text(mine + text)
+  law("whole account" in s.told(f"/invite eve {key('ada')}"), "a guest comes in as the owner")
+  got = s.answer(s.ask("a", f"try: got = await invite('dan {key('dan')}')\nexcept Refused as why: got = str(why)\nclose(got)"))
+  law("only a person gives a right" in got and file.read_text() == mine + text, "a mind let somebody in:", got)
+  s.allow("bob", "nothing")
+  law("eve comes in" in s.told(f"/invite eve {key('eve')}"), "no key comes after another")
+  law("furb:bob" not in file.read_text() and file.read_text().startswith(mine) and file.read_text().endswith("furb:eve\n"), "the file of keys holds", file.read_text())
+
+@case
 def revoked(s):
   """A right that is taken away acts at once: on an open connection, on a command that runs, and on a question that waits for him."""
-  s.invite("bob", "command")
+  s.allow("bob", "command")
   s.send({"key": "run", "to": "main", "command": "/bash echo begun > begun; sleep 5; echo late > late"}, who="bob")
   s.send({"key": "asks", "to": "main", "prompt": "work", "craft": ["await bash('echo begun > asked; sleep 5; echo late > answered')\nclose('done')"]}, who="bob")
   s.until("work of his prompt", 20, lambda: s.file("asked"))
@@ -440,12 +461,11 @@ def revoked(s):
   law(s.file("late") is None, "his command went on")
   law(s.file("answered") is None, "the work of his prompt went on")
   law("why" in s.send({"login": "bob"})[0], "he came in again")
-  law("furb:bob" not in (s.folder / "h/authorized_keys").read_text(), "his key stays")
 
 @case
 def presence(s):
   """Who has a window open is here, a link that comes back at once is no news, and the log says since when somebody is gone, also after a kill."""
-  s.invite("bob")
+  s.allow("bob")
   def window():
     door = socket.socket(socket.AF_UNIX); door.connect(str(s.place / "door"))
     door.sendall(b'{"login": "bob"}\n{"facts": 0, "window": true}\n')
@@ -534,7 +554,7 @@ def chance(s):
   try: its = other.answer(other.ask("a", word))
   finally: other.daemon.kill(); other.daemon.wait(); shutil.rmtree(other.folder, ignore_errors=True)
   law(not {*mine} & {*its}, "two sessions draw", mine, its)
-  law(s.answer(s.ask("b", "close(await chain('kid', source=me.name))")) == "kid", "the copy has another name")
+  law(s.answer(s.ask("b", "close(await fork('kid'))")) == "kid", "the copy has another name")
   s.rest()
   got = [s.answer(s.ask(f"c{mind}", draw, to=mind), mind) for mind in ("main", "kid")]
   law(not {*got[0]} & {*got[1]}, "a mind and its copy draw", got)
@@ -561,7 +581,7 @@ async def later():
   await asyncio.sleep(1)
   await bash(f'echo {me.name} >> effect')
 task = asyncio.create_task(later())
-a = chain('kid', source=me.name)
+a = fork('kid')
 stop(a.id)
 close(1)"""))
   s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
@@ -633,6 +653,94 @@ def between(s):
   s.again()
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
+@case
+def retired(s):
+  """A chain that was ended went on with its command, left its asker waiting for ever, or gave its name to the next one."""
+  id = s.ask("a", """kid = await chain('kid')
+asked = prompt(str, 'work', kid, craft=["bash('echo begun > begun; sleep 2; echo ran > late')\\nawait prompt(str, 'Q', '@people')"])
+await bash('while ! test -f begun; do sleep 0.01; done')
+before = [m['name'] for m in await minds()]
+await retire(kid)
+try: got = await asked
+except Refused as why: got = str(why)
+close([before, got, [m['name'] for m in await minds()], 'work' in await read('mind:kid'), await chain('kid')])""")
+  law(s.answer(id, most=40) == [["kid", "main"], "kid was retired before it answered this", ["main"], True, "kid2"], "the asker got", s.said("close"))
+  got = s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
+  law("refused" in got[0], "a chain that has ended was asked:", got)
+  s.rest(); s.again(); s.rest()
+  time.sleep(2.2)
+  law(s.file("late") is None, "its command went on")
+  law(s.answer(s.ask("b", "close([m['name'] for m in await minds()])")) == ["kid2", "main"], "after a start there live", s.said("close"))
+
+@case
+def leaves(s):
+  """A chain that ends itself has nobody left who hears that it did, so its act stayed open."""
+  id = s.ask("a", "try: got = await prompt(str, 'end', await chain('kid'), craft=['await retire(me.name)'])\nexcept Refused as why: got = str(why)\nclose(got)")
+  law(s.answer(id, most=40) == "kid was retired before it answered this", "the asker got", s.said("close"))
+  s.rest(); s.again(); s.rest()
+
+@case
+def halfway(s):
+  """A kill in the middle of the end of a chain left some of its acts open."""
+  met = 0
+  for n in range(12):
+    id = s.ask(f"r{n}", f"""kid = await chain('kid')
+asked = prompt(str, 'work', kid, craft=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
+await bash('while ! test -f up{n}; do sleep 0.01; done')
+await retire(kid)
+try: await asked
+except Refused: close({n})""")
+    s.until("work of the chain", 40, lambda: s.file(f"up{n}") is not None)
+    s.until("retire", 20, lambda: s.said("retire")[n:])
+    time.sleep(0.002 * n)
+    s.end()
+    met += any(name.startswith("retire") for _, name in s.acts())
+    s.begin_again()
+    law(s.answer(id, most=40) == n, "the asker got", s.said("close"))
+    s.rest()
+    law(s.rows("select name from mind where base != ''") == [("main",)], "there live", s.rows("select name, base from mind"))
+  law(met, "no kill met an end under way, so this proves nothing")
+
+@case
+def filtered(s):
+  """A copy that was killed between its making and its birth read what its filter had left out, or a filter that fails left a chain behind."""
+  s.answer(s.ask("old", "close(1)"))
+  id = s.ask("a", """n = 0
+for i in range(1_500_000): n += i
+other = asyncio.create_task(asyncio.sleep(0.5))
+close(await fork('kid', keep=[]))""")
+  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+  s.end()
+  law(not s.rows("select 1 from log where mind = 'kid' and key = 'born'"), "the copy was born before the kill, so this proves nothing")
+  s.begin_again()
+  law(s.answer(id, most=60) == "kid", "the copy is named", s.said("close"))
+  seen = "close([me.name, any(t[0] == 'past' for t in turns), any('[close with' in t[1] and t[1].startswith('old') for t in turns)])"
+  law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("close", "kid"))
+  law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("close"))
+  law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda turns: 1 / 0)\nexcept ZeroDivisionError: close('raised')")) == "raised", "the fault of a filter", s.said("close"))
+  law(not s.rows("select 1 from mind where name = 'bad'"), "a filter that fails left a chain")
+
+@case
+def setup(s):
+  """A chain was asked before the programs of its setup had ended, and a copy of another chain took the model of who made it."""
+  got = s.answer(s.ask("a", """kid = await chain('kid', model='scripted/kid', craft=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
+got = await prompt(int, 'ready', kid, craft=['close(ready)'])
+twin = await fork('twin', source=kid)
+close([got, await prompt(str, 'model', twin, craft=['close(me.model)'])])"""), most=60)
+  law(got == [7, "scripted/kid"], "the chains gave", got)
+@case
+def halts(s):
+  """A chain that could not go on left who asked it waiting, with no word of it."""
+  id = s.ask("a", "kid = await chain('kid')\nawait prompt(str, 'work', kid, craft=[\"await bash('touch up; sleep 60')\"])")
+  s.until("work of the chain", 40, lambda: s.file("up") is not None)
+  s.end()
+  db = sqlite3.connect(s.place / "log")
+  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where mind = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
+  db.close()
+  s.begin_again()
+  s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
+  s.until("word of it", 30, lambda: [1 for said in s.said("say", acts=False) if said[1] == "kid" and "cannot go on" in said[4]])
+  law([m["halted"] is not None for m in s.answer(s.ask("b", "close(await minds())")) if m["name"] == "kid"] == [True], "minds() shows", s.said("close"))
 
 def play(name):
   began, s = time.monotonic(), None

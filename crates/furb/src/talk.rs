@@ -178,6 +178,9 @@ pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
   }
   let mut id = String::new();
   talk(here, &mut Daemon::of(here), Some(&json!({"key": key(), "to": "", "command": text})), |line| {
+    if line.get("kept").is_some() && let Some(done) = line.get("text").and_then(Value::as_str) {
+      return writeln!(io::stdout(), "{done}").map(|()| true);
+    }
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("command{row}");
     }

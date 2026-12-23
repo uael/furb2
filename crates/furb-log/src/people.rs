@@ -1,7 +1,7 @@
 //! The people of a session, in rows of no mind.
 
 use crate::{Result, events::{Line, put}, tables::beside};
-use rusqlite::{Connection, OptionalExtension as _, params};
+use rusqlite::{Connection, OptionalExtension as _};
 use std::path::Path;
 
 pub(crate) fn who(key: &str) -> Option<&str> {
@@ -23,15 +23,10 @@ pub(crate) fn people(db: &Connection) -> Result<(Vec<String>, f64)> {
   Ok((got, db.query_row("select coalesce((select at from log order by n desc limit 1), 0.0)", [], |r| r.get(0))?))
 }
 
-pub(crate) fn asked_by(db: &Connection, mind: &str, row: i64) -> Result<Option<(String, String)>> {
-  let mut ask = db.prepare_cached("select log.key, fact.said from log join fact on fact.n = log.n where log.mind = ? and log.row = ? and log.kind = 'prompt' and log.cause = 0 and log.key is not null")?;
-  let got: Option<(String, String)> = ask.query_row(params![mind, row], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
-  Ok(got.and_then(|(key, said)| Some((who(&key)?.to_owned(), said))))
-}
-
-pub(crate) fn commanded(db: &Connection, who: &str) -> Result<Vec<(String, String)>> {
-  let mut ask = db.prepare("select mind, 'command' || row from fact as one where kind = 'command' and cause = 0 and cut is null and json_extract(said, '$[1]') = ? and not exists (select 1 from fact where mind = one.mind and row > one.row and kind = 'tell' and json_extract(said, '$[1]') = 'command' || one.row)")?;
-  let got = ask.query_map([who], |r| Ok((r.get(0)?, r.get(1)?)))?;
+pub(crate) fn unfinished(db: &Connection, who: &str) -> Result<Vec<(String, String, String)>> {
+  let ended = "select 1 from fact as done where done.mind = log.mind and done.row > log.row and done.kind = iif(log.kind = 'command', 'tell', 'close') and json_extract(done.said, iif(log.kind = 'command', '$[1]', '$[2]')) = log.kind || log.row";
+  let mut ask = db.prepare(&format!("select log.mind, log.kind || log.row, fact.said from log join fact on fact.n = log.n where log.kind in ('command', 'prompt') and log.cause = 0 and log.cut is null and log.key glob ? || ' *' and not exists ({ended})"))?;
+  let got = ask.query_map([who], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
   Ok(got.collect::<rusqlite::Result<_>>()?)
 }
 

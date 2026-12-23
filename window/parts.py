@@ -640,21 +640,6 @@ def people_():
   gone = lambda p: "is here" if p["here"] else f"is gone for {seconds(me.now - p['gone'])}" if p["gone"] else "never came"
   put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- **{p['name']}** {gone(p)}, {RIGHTS[p['may']]}" + ", owns this machine" * p["owner"] for p in me.people))
 
-@command
-def invite(who, *, may="speak"):
-  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may=read lets him only look on."""
-  send(invite=who, may=may)
-
-@command
-def allow(who, may):
-  """Change what somebody may do, at once: read, speak, command, or nothing, which ends his invitation."""
-  send(allow=who, may=may)
-
-@complete("/invite")
-def guests(so):
-  name, space, _ = so.partition(" ")
-  return [[f"{name} github:{name}", "with the keys that GitHub knows of him"], [f"{name} ssh-ed25519 ", "with a public key that he gave you"]] if name and space else []
-
 @complete("/allow")
 def rights(so):
   name, space, _ = so.partition(" ")
