@@ -6,6 +6,13 @@
                                                                              real speech, heard by this Mac alone. The folder keeps its model
 
 Each word of the file is a tone of its own, and the server hears which ones came, so a word that is lost or said twice shows."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte"]
+# [tool.furb.dictation]
+# when = "after"
+# builds = true
+# ///
 import array, base64, http.server, importlib.util, io, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, wave
 
 HERE = pathlib.Path(__file__).resolve().parent

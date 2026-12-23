@@ -13,7 +13,7 @@ the widgets of furb: top, room, talk, work, call, requests, runs, questions, not
   Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
-import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, difflib, fnmatch, functools, inspect, json, re, time, traceback, types
 
 me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
@@ -81,6 +81,7 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
+@functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def markdown(said):
   """A text as people and models write it: headings, lists, quotes, tables and code."""
   made, lines = [], said.expandtabs(4).split("\n")
@@ -234,7 +235,7 @@ def words(f, rest):
 
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
-  name, _, rest = line[1:].partition(" ")
+  name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
   known = sorts("command")
   if name not in known and any(c["name"] == name for c in me.commands.get("main", [])): return send(command=line, to="main") or True
   if name not in known:
@@ -295,7 +296,7 @@ class Program:
     me.count += 1
     self.name = f"program{me.count}"
     programs[self.name] = self
-    do("start", self.name, self.kit, file, [str(w) for w in words])
+    do("start", self.name, {"kit": self.kit, "file": file, "words": [str(w) for w in words]})
   def say(self, **line): do("give", self.name, line)
   def end(self): do("give", self.name)  # no line follows
 
@@ -337,9 +338,16 @@ def talk(agent, at, key, **o):
   if agent in agents: agents[agent]["work"] = None
   return put("talk", at, key, **o)
 
+def ending(wrote, most=400):
+  """The last rows of what a command wrote, which is all that is ever shown: a widget reads them at each frame, and the whole can be millions of letters."""
+  if len(wrote) < 20000: return wrote
+  end = wrote[-200 * most:].split("\n")[-most:]
+  return f"… {wrote.count(chr(10)) - len(end) + 1} rows above, which the log holds\n" + "\n".join(end)
+
 def over(agent, id, at, value=None, error=None):
   """A call ended. One that is older than what is here is kept for the day that it comes."""
   a = calls.get((agent, id))
+  if a and a.kind == "bash" and value: value = [value[0], ending(value[1])]
   if not a: ended[agent, id] = at, value, error
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((agent, id), None)

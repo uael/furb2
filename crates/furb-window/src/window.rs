@@ -1,21 +1,25 @@
 //! window: what a person sees when he types `furb`. Its widgets are Python in a sandbox of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
+#[cfg(test)]
+mod counts;
 mod draw;
 mod lines;
 mod program;
 mod term;
 
-use crate::{Fault, Here, Result};
-use furb_config::{Config, Known, Shipped};
-use furb_machine::files;
+use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
+use bumpalo::Bump;
+use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Stopped};
-use compio::runtime::Runtime;
+use furb_machine::files;
+use futures_executor::block_on;
 use draw::Painter;
 use lines::Lines;
 use program::Program;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
-use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use serde::Serialize;
+use serde_json::{json, value::RawValue};
+use std::{collections::BTreeMap, env, fmt::{self, Write as _}, fs, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -24,10 +28,12 @@ const WATCH: f64 = 0.25;
 const PAUSE: f64 = 0.5;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
-/// A step of the widgets that computes longer than this is cut: about half a second.
-const FUEL: u64 = 2_000_000_000;
+/// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
+const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
+/// A fault that comes this many seconds after another one is of the same row.
+const CALM: f64 = 30.0;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
@@ -41,6 +47,39 @@ struct Texts {
   kits: BTreeMap<String, String>,
 }
 
+/// A file with its mark.
+type Stamp = (PathBuf, Mark);
+
+/// What the widgets ask of the window: a kind and two words, of which some are null.
+type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
+
+/// What the widgets must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
+#[derive(Default)]
+struct Events(Vec<u8>);
+
+impl Events {
+  fn add(&mut self, event: &impl Serialize) -> Result<()> {
+    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    Ok(serde_json::to_writer(&mut self.0, event)?)
+  }
+
+  /// An event that is JSON already.
+  fn made(&mut self, event: &[&[u8]]) {
+    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    for part in event {
+      self.0.extend_from_slice(part);
+    }
+  }
+
+  fn whole(&mut self) -> &[u8] {
+    if self.0.is_empty() {
+      self.0.push(b'[');
+    }
+    self.0.push(b']');
+    &self.0
+  }
+}
+
 #[derive(PartialEq, Eq)]
 enum Goes {
   On,
@@ -51,10 +90,12 @@ enum Goes {
 
 struct Window<'a> {
   here: &'a Here<'a>,
-  runtime: Runtime,
   interpreter: Interpreter,
   sandbox: Sandbox,
   texts: Texts,
+  config: Config,
+  /// Each file of the texts, as it stood when they were read.
+  stamps: Vec<Stamp>,
   term: Term,
   painter: Painter,
   link: Link,
@@ -63,10 +104,13 @@ struct Window<'a> {
   row: i64,
   clock: Option<f64>,
   watch: f64,
-  /// What the widgets keep, and when it goes to the disk.
-  state: Option<(Value, f64)>,
-  next: Vec<String>,
+  /// What the widgets keep, as JSON, and when it goes to the disk.
+  state: String,
+  due: f64,
+  next: Events,
   faults: u32,
+  /// When its sandbox failed last. A new sandbox lives a few steps before it meets the same fault, so a step that holds proves nothing.
+  failed: f64,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
   /// The file that holds what the widgets of this person keep.
@@ -77,6 +121,7 @@ struct Window<'a> {
   /// What the widgets of the kits started here, by the name that they gave it.
   programs: BTreeMap<String, Program>,
   /// The build that this process runs, by the time of its file.
+  program: PathBuf,
   build: Option<SystemTime>,
 }
 
@@ -97,46 +142,61 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
-fn texts(here: &Here<'_>) -> Result<Texts> {
-  let text = |name: &str| {
-    let path = here.shipped.root.join(name);
-    fs::read_to_string(&path).map_err(Fault::at(&path))
-  };
-  let base = json!([text("interpreter/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/widgets.py")?)].into_iter().chain(Shipped::windows(&Config::read(here.shipped, here.places, &Known::new()))?).collect();
-  Ok(Texts { base, kits })
+/// The settings, as the files say them now.
+fn settings(here: &Here<'_>) -> Config {
+  Config::read(here.shipped, here.places, &Known::new())
+}
+
+/// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
+fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
+  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py", "window/widgets.py"].map(|name| here.shipped.root.join(name));
+  let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
+  let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
+  let base = json!([kernel? + &over?, window?, []]).to_string();
+  let kits = [("furb".to_owned(), parts?)].into_iter().chain(Shipped::windows(config)?).collect();
+  Ok((Texts { base, kits }, stamps))
 }
 
 /// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
-fn fresh(here: &Here<'_>, runtime: &Runtime, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
+fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
-  runtime.block_on(async {
-    let snapshot = match fs::read(&path) {
-      Ok(snapshot) => snapshot,
-      Err(_) => {
-        let snapshot = interpreter.boot(&texts.base).await?;
-        files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
-        snapshot
-      }
-    };
-    Ok(interpreter.wake(&snapshot, 0).await?.with_fuel(FUEL))
-  })
+  let snapshot = match fs::read(&path) {
+    Ok(snapshot) => snapshot,
+    Err(_) => {
+      let snapshot = block_on(interpreter.boot(&texts.base))?;
+      files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
+      snapshot
+    }
+  };
+  Ok(block_on(interpreter.wake(&snapshot, 0))?.with_fuel(FUEL))
+}
+
+/// What the widgets kept when they last ran, or nothing.
+fn old(here: &Here<'_>, kept: &str) -> Box<RawValue> {
+  fs::read(here.site.session.join(kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_else(|| RawValue::NULL.to_owned())
 }
 
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
-  let texts = texts(here)?;
+  let config = settings(here);
+  let (texts, stamps) = texts(here, &config)?;
   let term = Term::enter()?;
-  let runtime = Runtime::new().map_err(Fault::at(&here.site.session))?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
-  let sandbox = fresh(here, &runtime, &interpreter, &texts)?;
+  let sandbox = fresh(here, &interpreter, &texts)?;
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
-  let size = term.size();
-  let old = fs::read(here.site.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, interpreter, sandbox, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, programs: BTreeMap::new(), build: built() };
+  let (size, old) = (term.size(), old(here, &kept));
+  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let build = built(&program);
+  let mut window = Window {
+    here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
+    next: Events::default(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, programs: BTreeMap::new(), program, build,
+  };
+  if let Some(said) = early {
+    window.next.made(&[said.as_bytes()]);
+  }
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -146,8 +206,13 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
 }
 
 /// When the file of this program was built. A file that is not old enough can still be half written.
-fn built() -> Option<SystemTime> {
-  env::current_exe().ok().and_then(|path| fs::metadata(path).ok()).and_then(|file| file.modified().ok())
+fn built(program: &Path) -> Option<SystemTime> {
+  fs::metadata(program).ok().and_then(|file| file.modified().ok())
+}
+
+/// The signs of a text that fit.
+fn only(text: &str, fits: impl Fn(char) -> bool) -> impl fmt::Display {
+  fmt::from_fn(move |to| text.chars().filter(|sign| fits(*sign)).try_for_each(|sign| to.write_char(sign)))
 }
 
 /// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
@@ -196,48 +261,55 @@ fn last(here: &Here<'_>) -> String {
 
 impl Window<'_> {
   /// Give a new sandbox what it needs before its first frame.
-  fn begin(&mut self, old: &Value) -> Result<()> {
+  fn begin(&mut self, old: &RawValue) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
-    self.state = Some((old.clone(), f64::INFINITY));
+    (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
-    let mut events = vec![json!(["open", about, old]).to_string()];
+    let mut events = Events::default();
+    events.add(&("open", about, old))?;
     let mut kits: Vec<_> = self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).collect();
     kits.sort_by_key(|(name, _)| *name != "furb"); // each kit builds on the widgets of furb
-    events.extend(kits.into_iter().map(|(name, code)| json!(["kit", name, code]).to_string()));
-    events.append(&mut self.next);
-    self.step(false, &events)
+    for (name, code) in kits {
+      events.add(&("kit", name, code))?;
+    }
+    let next = mem::take(&mut self.next);
+    if let Some(next) = next.0.get(1..) {
+      events.made(&[next]);
+    }
+    self.step(false, &mut events, Arena::of(&Bump::new()))
   }
 
   fn live(&mut self) -> Result<()> {
+    let (mut bump, mut events, mut typed) = (Bump::new(), Events::default(), Events::default());
     while self.goes == Goes::On {
-      let now = now();
+      bump.reset();
+      let (arena, now) = (Arena::of(&bump), now());
       if let Some(said) = join(self.here, &mut self.link, now) {
-        self.next.push(said);
+        self.next.made(&[said.as_bytes()]);
       }
       if now >= self.watch {
         self.look(now)?;
       }
       self.keep(now)?;
-      let (typed, heard) = self.wait(now)?;
-      let mut events = mem::take(&mut self.next);
-      events.extend(heard);
+      self.wait(now, &mut typed, arena)?;
+      mem::swap(&mut events, &mut self.next);
       // What a session says and what a person does never share a step, since only the second one may speak for him.
-      if !events.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
-        self.step(false, &events)?;
+      if !events.0.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
+        self.step(false, &mut events, arena)?;
       }
-      if !typed.is_empty() {
-        self.step(true, &typed)?;
+      if !typed.0.is_empty() {
+        self.step(true, &mut typed, arena)?;
       }
     }
     Ok(())
   }
 
   /// Wait for a key, for the session or for the next moment at which something is due.
-  fn wait(&mut self, now: f64) -> Result<(Vec<String>, Vec<String>)> {
+  fn wait(&mut self, now: f64, typed: &mut Events, arena: Arena<'_>) -> Result<()> {
     let mut due = self.clock.unwrap_or(f64::INFINITY).min(self.watch);
-    if !self.next.is_empty() {
+    if !self.next.0.is_empty() {
       due = now;
     }
     if self.term.halves() {
@@ -247,7 +319,7 @@ impl Window<'_> {
       due = due.min(*next);
     }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
-    let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
+    let mut both = arena.all([PollFd::new(self.term.stdin(), PollFlags::IN)]);
     if let Link::Up(lines) = &self.link {
       both.push(lines.waits());
     }
@@ -256,47 +328,53 @@ impl Window<'_> {
       Ok(_) | Err(Errno::INTR) => {}
       Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
     }
-    let typed = both.first().is_some_and(|one| !one.revents().is_empty());
+    let mut ready = both.iter().map(|one| !one.revents().is_empty());
+    let (key, line) = (ready.next() == Some(true), ready.next() == Some(true));
     drop(both);
-    let typed = if typed {
-      self.term.read().unwrap_or_else(|| {
+    let inputs = if key {
+      self.term.read(arena).unwrap_or_else(|| {
         self.goes = Goes::Out;
-        Vec::new()
+        arena.list()
       })
     } else if self.term.halves() {
-      vec![self.term.escape()]
+      arena.all([self.term.escape()])
     } else {
-      Vec::new()
+      arena.list()
     };
     // A terminal that does not tell when it turns light or dark is asked each time that a person comes back to it.
-    if typed.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
+    if inputs.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
       self.term.ask()?;
     }
-    let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
-    let mut heard = self.receive();
-    self.programs.retain(|name, one| {
-      let (said, ended) = one.receive(name);
-      heard.extend(said);
-      !ended
+    for input in inputs {
+      self.said(&input, typed)?;
+    }
+    let mut told = Ok(());
+    self.programs.retain(|name, one| match one.receive(name, &mut self.next) {
+      Ok(lost) => !lost,
+      Err(why) => {
+        told = Err(why);
+        false
+      }
     });
-    Ok((typed, heard))
+    told?;
+    if line { self.receive() } else { Ok(()) }
   }
 
-  fn said(&mut self, input: Input) -> Value {
-    match input {
-      Input::Key(name) => json!(["key", name]),
-      Input::Release(name) => json!(["release", name]),
-      Input::Text(text) => json!(["type", text]),
-      Input::Paste(text) => json!(["paste", text]),
-      Input::Mouse { what, x, y } => self.moused(what, x, y),
-      Input::Focus(here) => json!(["focused", here]),
-      Input::Paper(color) => json!(["paper", color]),
-      Input::Turned | Input::Nothing => json!(["nothing"]),
+  fn said(&mut self, input: &Input<'_>, typed: &mut Events) -> Result<()> {
+    match *input {
+      Input::Key(name) => typed.add(&("key", name)),
+      Input::Release(name) => typed.add(&("release", name)),
+      Input::Text(text) => typed.add(&("type", text)),
+      Input::Paste(text) => typed.add(&("paste", text)),
+      Input::Mouse { what, x, y } => self.moused(what, (x, y), typed),
+      Input::Focus(here) => typed.add(&("focused", here)),
+      Input::Paper(color) => typed.add(&("paper", color)),
+      Input::Turned | Input::Nothing => typed.add(&["nothing"]),
     }
   }
 
   /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text.
-  fn moused(&mut self, what: &str, x: usize, y: usize) -> Value {
+  fn moused(&mut self, what: &str, (x, y): (usize, usize), typed: &mut Events) -> Result<()> {
     match (what, self.held) {
       ("down", _) => {
         self.held = Some((y, x));
@@ -307,52 +385,58 @@ impl Window<'_> {
         self.held = None;
         let text = self.painter.picked();
         self.painter.mark(None);
-        if from == (y, x) || text.is_empty() {
-          return json!(["click", self.painter.at(x, y)]);
-        }
-        return json!(["marked", text]);
+        return if from == (y, x) || text.is_empty() { typed.add(&("click", self.painter.at(x, y))) } else { typed.add(&("marked", text)) };
       }
-      (wheel, _) if wheel.starts_with("wheel") => return json!(["key", wheel]),
+      (wheel, _) if wheel.starts_with("wheel") => return typed.add(&("key", wheel)),
       _ => {}
     }
-    json!(["nothing"])
+    typed.add(&["nothing"])
   }
 
   /// What the session said.
-  fn receive(&mut self) -> Vec<String> {
-    let Link::Up(lines) = &mut self.link else { return Vec::new() };
-    let (said, lost) = lines.receive();
-    let mut events: Vec<String> = said.lines().map(|line| format!("[\"line\",{line}]")).collect();
+  fn receive(&mut self) -> Result<()> {
+    let Link::Up(lines) = &mut self.link else { return Ok(()) };
+    let lost = lines.receive(|line| {
+      self.next.made(&[b"[\"line\",", line, b"]"]);
+      Ok(())
+    })?;
     if lost {
       self.link = Link::Down { child: None, next: 0.0 };
-      events.push(json!(["lost", "connecting again"]).to_string());
+      self.next.add(&("lost", "connecting again"))?;
     }
-    events
+    Ok(())
   }
 
   /// Take each text of a widget that changed, and the size of the terminal.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
-    let new = built();
+    let new = built(&self.program);
     let busy = self.programs.values().any(|one| one.busy);
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
       if !busy {
         self.goes = Goes::Over;
         return Ok(());
       }
-      self.next.push(json!(["newer"]).to_string());
+      self.next.add(&["newer"])?;
     }
     let size = self.term.size();
     if size != self.size {
       self.size = size;
       self.painter.forget();
-      self.next.push(json!(["size", size.0, size.1]).to_string());
+      self.next.add(&("size", size.0, size.1))?;
     }
-    let new = match texts(self.here) {
-      Ok(new) if new != self.texts && (!busy || new.base == self.texts.base) => new,
-      Ok(_) => return Ok(()),
+    if !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
+      return Ok(());
+    }
+    let config = settings(self.here);
+    let new = match texts(self.here, &config) {
+      Ok((new, _)) if busy && new.base != self.texts.base => return Ok(()),
+      Ok((new, stamps)) => {
+        (self.config, self.stamps) = (config, stamps);
+        new
+      }
       Err(why) => {
-        self.next.push(json!(["note", why.to_string()]).to_string());
+        self.next.add(&("note", why.to_string()))?;
         self.watch = now + 5.0;
         return Ok(());
       }
@@ -362,10 +446,10 @@ impl Window<'_> {
       return self.again("");
     }
     for (name, code) in self.texts.kits.iter().filter(|(name, code)| old.kits.get(*name) != Some(code)) {
-      self.next.push(json!(["kit", name, code]).to_string());
+      self.next.add(&("kit", name, code))?;
     }
     for name in old.kits.keys().filter(|name| !self.texts.kits.contains_key(*name)) {
-      self.next.push(json!(["kit", name, ""]).to_string());
+      self.next.add(&("kit", name, ""))?;
     }
     Ok(())
   }
@@ -373,116 +457,127 @@ impl Window<'_> {
   /// Begin again in a new sandbox, which reads the session anew. What the widgets kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = fs::read(self.here.site.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-    self.sandbox = fresh(self.here, &self.runtime, &self.interpreter, &self.texts)?;
-    self.next.clear();
+    let old = old(self.here, &self.kept);
+    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
+    self.next.0.clear();
     self.programs.clear();
     if matches!(self.link, Link::Up(_)) {
       self.link = Link::Down { child: None, next: 0.0 };
     }
     if !why.is_empty() {
-      self.next.push(json!(["note", why]).to_string());
+      self.next.add(&("note", why))?;
     }
     self.begin(&old)
   }
 
   /// Give the events of one moment to the widgets, do what they ask, and show what they give.
-  fn step(&mut self, acting: bool, events: &[String]) -> Result<()> {
+  fn step(&mut self, acting: bool, events: &mut Events, arena: Arena<'_>) -> Result<()> {
     self.row += 1;
-    let said = match self.runtime.block_on(self.sandbox.step(now(), self.row, &format!("[{}]", events.join(",")))) {
+    let done = block_on(self.sandbox.step(now(), self.row, events.whole()));
+    events.0.clear();
+    let said = done.and_then(|()| self.sandbox.said()).map(|said| (said.clock, arena.copy(said.calls.get()), arena.copy(said.waits.get())));
+    let (clock, calls, tree) = match said {
       Ok(said) => said,
-      Err(why) => {
-        self.faults += 1;
-        let (guilty, why) = match why {
-          Stopped::Cut { program, why } => (program, why),
-          Stopped::Raised(why) => (String::new(), why),
-        };
-        if let Some(code) = self.texts.kits.get(&guilty) {
-          self.shut.insert(guilty.clone(), code.clone());
-          self.faults = 0;
-          return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
-        }
-        if self.faults >= FAULTS {
-          return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
-        }
-        return self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()));
-      }
+      Err(why) => return self.failed(why),
     };
-    self.faults = 0;
-    self.clock = said.clock;
-    for call in &said.calls {
-      self.call(acting, &serde_json::from_str(call.get())?)?;
+    self.clock = clock;
+    for call in serde_json::from_str::<Vec<Ask>>(calls)? {
+      self.call(acting, call, arena)?;
     }
-    let bytes = self.painter.frame(&said.waits, self.size.0, self.size.1);
-    self.term.write(&bytes)?;
-    self.next.extend(self.painter.news().map(|news| news.to_string()));
+    let text = self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?;
+    self.term.write(text.as_bytes())?;
+    if let Some(news) = self.painter.news() {
+      self.next.made(&[news]);
+    }
     Ok(())
   }
 
-  fn call(&mut self, acting: bool, call: &Value) -> Result<()> {
-    let one = call.get(1).unwrap_or(&Value::Null);
-    let word = |at: usize| call.get(at).and_then(Value::as_str).unwrap_or_default();
-    match word(0) {
+  /// A step that has no answer: shut the kit whose widget ran, or begin again in a new sandbox.
+  fn failed(&mut self, why: Stopped) -> Result<()> {
+    self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+    self.failed = now();
+    let (guilty, why) = match why {
+      Stopped::Cut { program, why } => (program, why),
+      Stopped::Raised(why) => (String::new(), why),
+    };
+    if let Some(code) = self.texts.kits.get(&guilty) {
+      self.shut.insert(guilty.clone(), code.clone());
+      self.faults = 0;
+      return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
+    }
+    if self.faults >= FAULTS {
+      return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
+    }
+    self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
+  }
+
+  fn call(&mut self, acting: bool, (kind, one, more): Ask<'_>, arena: Arena<'_>) -> Result<()> {
+    let (one, tree) = (one.get(), |json| Tree::of(json, arena));
+    match tree(kind.get())?.text() {
       "send" => {
         // An event has a key. One that the state holds already began with a key press of an earlier step.
-        let key = one.get("key").and_then(Value::as_str).unwrap_or_default();
-        let known = self.state.as_ref().and_then(|(state, _)| state.pointer("/sent")?.get(key)).is_some();
-        if !key.is_empty() && !acting && !known {
-          self.next.push(json!(["note", "a widget tried to speak for you with no key or click of yours"]).to_string());
+        let key = tree(one)?.get("key").text();
+        if !key.is_empty() && !acting && matches!(tree(&self.state)?.get("sent").get(key), Tree::Nothing) {
+          self.next.add(&("note", "a widget tried to speak for you with no key or click of yours"))?;
         } else if let Link::Up(lines) = &mut self.link {
-          lines.give(Some(one));
+          lines.give(one);
         }
       }
       "keep" => {
-        let at = if call.get(2) == Some(&Value::Bool(true)) { 0.0 } else { now() + PAUSE };
-        let at = self.state.as_ref().map_or(at, |(_, before)| before.min(at));
-        self.state = Some((one.clone(), at));
-        if at == 0.0 {
+        one.clone_into(&mut self.state);
+        if more.get() == "true" {
+          self.due = 0.0;
           self.keep(f64::INFINITY)?;
+        } else {
+          self.due = self.due.min(now() + PAUSE);
         }
       }
       "theme" => {
-        self.painter.dress(one);
+        self.painter.dress(tree(one)?);
         self.painter.forget();
       }
       "copy" => {
-        let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
-        self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
+        let text = only(tree(one)?.text(), |sign| sign.is_ascii_alphanumeric() || "+/=".contains(sign));
+        self.term.write(arena.text(format_args!("\x1b]52;c;{text}\x07")).as_bytes())?;
       }
-      "title" | "status" => {
-        let plain: String = one.as_str().unwrap_or_default().chars().filter(|sign| !sign.is_control()).collect();
-        let said = if call.get(0) == Some(&json!("title")) {
-          format!("\x1b]2;{plain}\x07")
-        } else {
-          format!("\x1b]7501;app=furb:state={plain}{}\x1b\\", if plain == "blocked" { ":kind=question" } else { "" })
-        };
-        self.term.write(said.as_bytes())?;
+      "title" => {
+        let plain = only(tree(one)?.text(), |sign| !sign.is_control());
+        self.term.write(arena.text(format_args!("\x1b]2;{plain}\x07")).as_bytes())?;
+      }
+      "status" => {
+        let said = tree(one)?.text();
+        let (plain, kind) = (only(said, |sign| !sign.is_control()), if said == "blocked" { ":kind=question" } else { "" });
+        self.term.write(arena.text(format_args!("\x1b]7501;app=furb:state={plain}{kind}\x1b\\")).as_bytes())?;
       }
       "quit" => self.goes = Goes::Out,
-      "start" => match self.start(word(2), word(3), call.get(4).and_then(Value::as_array).map_or(&[], Vec::as_slice)) {
-        Ok(program) => drop(self.programs.insert(word(1).to_owned(), program)),
-        Err(why) => self.next.push(json!(["ended", word(1), why.to_string()]).to_string()),
+      "start" => {
+        let name = tree(one)?.text();
+        match self.start(tree(more.get())?) {
+          Ok(program) => drop(self.programs.insert(name.to_owned(), program)),
+          Err(why) => self.next.add(&("ended", name, why.to_string()))?,
+        }
+      }
+      "give" => if let Some(program) = self.programs.get_mut(tree(one)?.text()) {
+        if more.get() == "null" { program.lines.end() } else { program.lines.give(more.get()) }
       },
-      "give" => if let Some(program) = self.programs.get_mut(word(1)) { program.lines.give(call.get(2)) },
-      other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
+      other => self.next.add(&("note", arena.text(format_args!("a window cannot do {other}"))))?,
     }
     Ok(())
   }
 
   /// Start a program of a kit beside this window.
-  fn start(&self, kit: &str, file: &str, words: &[Value]) -> Result<Program> {
-    let Here { shipped, places, .. } = self.here;
-    let config = Config::read(shipped, places, &Known::new());
-    let program = config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(file);
-    Program::start(&program, words, &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
+  fn start(&self, asked: Tree<'_>) -> Result<Program> {
+    let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
+    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
+    Program::start(&program, asked.get("words"), &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
   }
 
   /// Write what the widgets keep once its time came. It stays in memory too, since it says what a person sent.
   fn keep(&mut self, now: f64) -> Result<()> {
-    if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
-      *at = f64::INFINITY;
+    if self.due <= now && self.due.is_finite() {
+      self.due = f64::INFINITY;
       let path = self.here.site.session.join(&self.kept);
-      files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
+      files::replace(&path, self.state.as_bytes()).map_err(Fault::at(&path))?;
     }
     Ok(())
   }

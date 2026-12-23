@@ -1,0 +1,4 @@
+# A program that runs others one after another and ends: it may block, start threads and read the clock, which the daemon may not.
+# So none of the rules of the daemon stands here, and this file takes the place of the one above.
+absolute-paths-max-segments = 2
+too-many-lines-threshold = 60

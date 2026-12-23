@@ -37,7 +37,8 @@
 //!
 //! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.
 //! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
-//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
+//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a
+//! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
 //!
 //! `{"commands": {agent: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
 //! "type": "number", "must": false, "default": 600}]}]}}` says what an agent can be told so, at each change. Words that must be there come in
@@ -57,8 +58,8 @@
 //! it back. Its answer names the file, the line, the old value and the new one.
 
 use compio::net::UnixStream;
-use serde_json::Value;
-use std::{fs, io, path::PathBuf, process::Child, result};
+use serde_json::{Value, value::RawValue};
+use std::{borrow::Cow, fs, io, path::PathBuf, process::Child, result};
 
 mod socket;
 mod fault;
@@ -66,6 +67,9 @@ mod site;
 
 /// The agent that a person speaks to when he names nobody.
 pub const MAIN: &str = "main";
+
+/// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
+pub const KEPT: usize = 256 << 10;
 
 /// Why no session can be reached, or why it refused, in words for a person.
 #[derive(Debug, thiserror::Error)]
@@ -104,8 +108,8 @@ pub struct Caller {
   pub last: Option<i64>,
 }
 
-/// What a line of a client asks of a session.
-pub enum Asked {
+/// What a line of a client asks of a session. It borrows from the line, so what is refused or known already takes no memory.
+pub enum Asked<'a> {
   /// Nothing more than what the [`Caller`] holds now.
   Nothing,
   /// The last `most` rows before the row `before`.
@@ -125,22 +129,24 @@ pub enum Asked {
   /// An event for the agent `to`, such as `["message", "@ada", "", "", "hello"]`.
   Event {
     /// The agent.
-    to: String,
+    to: Cow<'a, str>,
     /// The key of the client, by which the event counts once.
-    key: String,
-    /// The event.
-    words: Vec<Value>,
+    key: Cow<'a, str>,
+    /// The event, as JSON.
+    said: String,
+    /// The line of it, when it is a command.
+    command: Option<Cow<'a, str>>,
   },
   /// An answer to the ask `name` that the agent `to` asked people.
   Answer {
     /// The agent.
-    to: String,
+    to: Cow<'a, str>,
     /// The ask, such as `ask7`.
-    name: String,
+    name: Cow<'a, str>,
     /// The key of the client, by which the answer counts once.
-    key: String,
+    key: Cow<'a, str>,
     /// The answer.
-    value: Value,
+    value: &'a RawValue,
   },
 }
 
@@ -206,7 +212,7 @@ impl Caller {
   }
 
   /// Reads one line of this client, or says why it cannot be. What it tells of himself stands in the fields after it.
-  pub fn asked(&mut self, line: &str) -> result::Result<Asked, String> {
+  pub fn asked<'a>(&mut self, line: &'a str) -> result::Result<Asked<'a>, String> {
     self.read(line)
   }
 }
@@ -217,13 +223,14 @@ impl Default for Caller {
   }
 }
 
-/// The next whole lines of a client, with the start of the one after them, or nothing once he left. Give that start back as `rest`.
-pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
+/// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left. Take the lines away, and give what is
+/// left back as `rest`: it is the start of the next line, and the same memory takes what comes.
+pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(usize, Vec<u8>)> {
   socket::lines(stream, rest).await
 }
 
-/// Writes to a client, and says whether he is still there.
-pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
+/// Writes to a client, and says whether he is still there. It gives the memory of the bytes back.
+pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
   socket::send(stream, bytes).await
 }
 

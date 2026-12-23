@@ -7,6 +7,10 @@ Without --write it only says what it would do. It ends with a fault while one ol
 A file is read as code, strings and prose. A rule takes a word where its pattern finds it, the first rule wins, and all changes come at once,
 so `tell` can become `say` while `say` becomes `to_inbox`. STRICT words are old wherever they stand. Others are plain English too, so
 they are old only in the forms of a name: called where the file has no function of that name, quoted alone, or read from furb. After --write, `sh interpreter/build.sh --lock` builds the interpreter, whose lock names its files."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb]  # no check: a person or a program calls it
+# ///
 import collections, contextlib, io, pathlib, re, subprocess, sys, tokenize
 
 RUST = re.compile(r"""(?P<p>//[^\n]*|/\*.*?\*/)|(?P<s>\bb?r(?P<h>\#*)".*?"(?P=h)|\bb?"(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*")|(?P<k>'(?:\\[^\n]+?|[^\\'\n])'|'\w+)|(?P<c>[^\W\d]\w*)""", re.S)
@@ -53,6 +57,11 @@ CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own tha
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
+  ("check/breaks", "s", r"\"(?P<w>guest/kernel\.py|/mind\.py)\"", None),  # the paths of an older build
+  ("check/breaks", "s", r"(?<=row = \{)id\[6:\]", "=id.removeprefix('ask')"),
+  ("check/orders", "s", r"(?<=\")/clos(?=\")", "=/answ"),
+  ("claude/|limits", "", r"Prompt is too long", None),  # what Claude Code says
+  ("openrouter/try", "c", r"\bmine\b", None),
   ("check/window", "s", r"(?<=def )widget(?=\(box\))", "=framed"),
   ("/tests/", "s", r"(?<=\[\")close(?=\()", "answer"),
   (r"session\.rs", "c", r"(?<=let )asked(?= = self\.log)", "sent"),
@@ -104,6 +113,7 @@ RULES = [
   ("check/shows", "s", r"\bhear\b", "receive"),
   ("window/window.py|window/parts.py|window/kernel.py", "c", r"(?:(?<![.\w])|(?<=\\n))tell(?=\()", "emit"),
   ("check/teach", "c", r"\bholds\b", None),
+  ("claude/try", "s", r"\bsay(?=\(text=piece\))", None),
   ("check/(guest|settings|kills)|claude/claude|claude/accounts|claude/try|openrouter/", "c", r"\b(?:tell|say|close|answer|cut|done|holds|word)\b", None),
   ("", "sp", r"prompt close stop tell forget", "=ask answer stop say forget"),
   ("", "sp", r"in end close hear;", "=in end answer receive;"),
@@ -119,7 +129,7 @@ RULES = [
   ("acp/try", "c", r"\bholds\b", None),
   ("check/orders", "s", r"(?<=int, ')part(?=')", None),
   (MIND + r"|kits/\w+/check", "csp", CALLED % "holds" + r"|(?<=furb\.)holds(?=\()", "in_history"),
-  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word)|(?<=furb\.)mine\b", "asking"),
+  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word| = contextvars)|(?<=furb\.)mine\b", "asking"),
   (PY, "csp", r"(?<!\w)word(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")word|(?<=^mine, )word|(?<=furb\.)word\b", "program"),
   ("", "p", r"(?<=`)turn(?=\(\)`)", "ask_model"),
   (PY, "csp", r"(?<=def )turn(?=\(\))|(?<=furb\.)turn(?=\(\))", "ask_model"),
@@ -127,7 +137,7 @@ RULES = [
   ("kits/|check/|SKILL|AGENTS", "csp", r"(?<!\w)shrink(?=\()|(?<=me\.)shrink|(?<=[\"'])shrink(?=[\"'])", "compact"),
   ("", "csp", r"(?:(?<![.\w])|(?<=\\n))trial(?=\()|(?<=[\"'])trial(?=[\"'])", "test_on_past"),
   ("kits/|text/", "csp", r"(?:(?<![.\w])|(?<=\\n))mind(?=\((?:name|label|source))", "create_agent"),
-  (MIND + "|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
+  (MIND + "|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, (?:loop\(\)|asyncio\.get_running))", "before_reply"),
   ("kits/|check/", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False))", "before_reply"),
   ("text/engine", "p", r"while a first act runs", "=while one with before_reply runs"),
   # what the engine keeps

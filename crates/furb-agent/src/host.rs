@@ -2,13 +2,13 @@
 
 use crate::{Fault, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
 use furb_machine::files::{digest, replace};
-use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
+use std::{collections::HashMap, fs::{self, File}, io::Read as _, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
-const FUEL: u64 = 12_000_000_000;
+const FUEL: u64 = 40_000_000_000;
 /// After so much of it, the thread looks at what else waits.
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
@@ -91,14 +91,14 @@ impl Interpreter {
     let boot = made.get_typed_func(&mut store, "boot").map_err(interpreter)?;
     let exports = Exports { memory, room, said };
     store.data_mut().exports = Some(exports.clone());
-    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot })
+    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
   /// The snapshot of an agent that has lived nothing yet: the kernel, the engine and the kits as `[kernel, engine, [[name, text]]]`.
   pub(crate) async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
     let mut sandbox = self.fresh().await?;
     let export = sandbox.boot.clone();
-    sandbox.call(&export, texts.as_bytes()).await.map_err(interpreter)?;
+    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
     Ok(sandbox.memory().to_vec())
   }
 
@@ -109,6 +109,19 @@ impl Interpreter {
     let more = snapshot.len().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
     sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
     sandbox.exports.memory.write(&mut sandbox.store, 0, snapshot).map_err(interpreter)?;
+    Ok(sandbox)
+  }
+
+  /// A sandbox that goes on from the snapshot of a file, with room for at least so many bytes.
+  pub(crate) async fn load(&self, path: &Path, size: usize, chance: i64) -> Result<Sandbox> {
+    let mut file = File::open(path).map_err(at(path))?;
+    let long = usize::try_from(file.metadata().map_err(at(path))?.len()).unwrap_or(usize::MAX);
+    let mut sandbox = self.fresh().await?;
+    sandbox.store.data_mut().own = chance.cast_unsigned();
+    let more = size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..long).ok_or_else(|| interpreter("the snapshot has no room"))?;
+    file.read_exact(memory).map_err(at(path))?;
     Ok(sandbox)
   }
 }
