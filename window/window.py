@@ -30,10 +30,12 @@ def pieces(x):
   if isinstance(x, tuple): return [list(x)]
   return [p for y in x for p in (pieces(y) if not (isinstance(y, list) and len(y) in (2, 3) and all(isinstance(z, str) for z in y)) else [y])]
 
-def text(*x, lead=None, right=None, **o):
-  """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, cut=True keeps one row, on="name" takes a click."""
+def text(*x, lead=None, right=None, rest=None, **o):
+  """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, rest=("─", style) fills what is
+  free before it, cut=True keeps one row, on="name" takes a click."""
   if lead: o["lead"] = pieces(lead)
   if right: o["right"] = pieces(right)
+  if rest: o["rest"] = pieces(rest)
   return ["t", o, pieces(list(x))]
 
 def nodes(xs): return [text(x) if isinstance(x, (str, tuple)) else x for x in xs if x is not None and x is not False]
@@ -41,11 +43,22 @@ def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
   """Parts side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
-def box(x, title=None, foot=None, **o):
-  """A frame around a part: edge is round, bar or none."""
-  if title: o["title"] = pieces(title)
-  if foot: o["foot"] = pieces(foot)
-  return ["b", o, *nodes([x])]
+def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
+  """A frame around a part: edge is round, bar or none, and pad is the air inside of the last two."""
+  beside = lambda sign: [[sign, style + " aside"]]
+  if edge != "round": return ["b", {**o, "before": beside("▎ " if edge == "bar" else " " * pad), "after": beside(" " * pad)}, *nodes([x])]
+  rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
+  return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
+def aired(x, fill, **o):
+  """A box on a paper of its own, with half a row of that paper above and below."""
+  air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
+  return column(air("▄"), box(x, fill=fill, **o), air("▀"))
+WIDE = re.compile("[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\U0001f300-\U0001faff]")  # the signs that take two columns
+def table(rows):
+  """Rows of cells, each cell a list of pieces, with the first row as the head. What a column cannot hold goes on below."""
+  wide = [max(1, *(sum(len(p[0]) + len(WIDE.findall(p[0])) for p in cell) for cell in cells)) + 2 for cells in zip(*rows)]
+  head, *rest = [row(*[text(*([p[0], p[1] + " bold" * (n == 0), *p[2:]] for p in cell), w=w, inset=2) for cell, w in zip(cells, wide)]) for n, cells in enumerate(rows)]
+  return column(head, row(text(rest=("─", "line"), w=sum(wide) - 2)), *rest)
 def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
   """Named parts, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
@@ -101,7 +114,7 @@ def markdown(said):
       code = "\n".join(code)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(box(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), edge="none", fill="quiet", pad=2, soft=True))
+      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
     elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
@@ -110,7 +123,7 @@ def markdown(said):
       while lines and re.match(r"\s*\|.*\|\s*$", lines[0]): rows.append(lines.pop(0))
       rows = [[c.strip() for c in r.strip().strip("|").split("|")] for r in rows if not re.match(r"[\s|:-]+$", r)]
       wide = max(map(len, rows)) if rows else 0
-      made.append(["g", {"head": "bold"}, [[inline(c) for c in r + [""] * (wide - len(r))] for r in rows]])
+      if rows: made.append(table([[inline(c) for c in r + [""] * (wide - len(r))] for r in rows]))
     elif re.match(r"\s*([-*_])(\s*\1){2,}\s*$", line): made.append(text(("─" * 12, "faint")))
     else: made.append(text(*inline(line), measure=READS))
   return column(*made)
@@ -542,7 +555,7 @@ def draw():
   tree = show("screen") or text("no part shows a screen")
   if (theme := show("theme")) != me.theme:
     me.theme = theme
-    do("theme", theme)
+    do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
   if (status := show("status")) != me.status:
     me.status = status
     do("status", *status)

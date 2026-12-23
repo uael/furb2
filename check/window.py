@@ -527,6 +527,24 @@ def codes(w):
   assert "✗" not in w.text(), w.text()
   w.type("go\r"); w.until("✗ .*stopped at line 1"); w.until("exit 4")
 
+def draws(w):
+  """A table keeps its columns in line, also with a cell that is too long and with signs that take two columns, and a frame closes on each side."""
+  kit = w.base / "home/kits/mine"
+  kit.mkdir()
+  (kit / "window.py").write_text('@wrap("top")\ndef framed(top): return column(top, box("inside", title="A TITLE", foot="its foot"))\n')
+  (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
+  w.resize(70, 30); w.until("● script"); w.until("inside")
+  w.type("go\r"); w.until("short"); w.rest(0.5)
+  rows = w.text().split("\n")
+  at = w.find("what it is")[0]
+  assert w.find("short")[0] == at and w.find("a long text")[0] == at - 2, w.text()  # the two signs before it are four columns wide
+  (_, first), (_, last) = w.find("a long text"), w.find("FINIS")
+  assert last > first and all(not row[:at - 1].strip() and row[at - 1:at].strip() for row in rows[first:last]), w.text()
+  top, side, foot = (next(row for row in rows if word in row) for word in ("A TITLE", "inside", "its foot"))
+  assert [(row.index(a), len(row)) for row, a in ((top, "╭"), (side, "│"), (foot, "╰"))] == [(top.index("╭"), len(top))] * 3 and (top[-1], side[-1], foot[-1]) == ("╮", "│", "╯"), w.text()
+  w.drag((1, first), (69, last)); w.rest(0.4)
+  assert w.copied().count("\n") == last - first, repr(w.copied())
+
 def light(color): return sum(k * (v / 12.92 if v <= 0.04045 else ((v + 0.055) / 1.055) ** 2.4) for k, v in zip((0.2126, 0.7152, 0.0722), (int(color[i:i + 2], 16) / 255 for i in (0, 2, 4))))
 
 def colors(w):
@@ -555,6 +573,7 @@ def colors(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@part("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
@@ -565,6 +584,7 @@ PLANTS = {
 }
 
 WORDS = {
+  "draws": "tell(" + repr("| name | what it is |\n|---|---|\n| 日本 | a long text " + "of many words " * 10 + "FINIS |\n| b | short |") + ")",
   "mouse": 'got = await bash("echo one; echo two")\ntell("All is said.")',
   "colors": 'got = await bash("echo one; echo two")\ntell("All is said.")',
   "copies": "tell(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
@@ -572,7 +592,7 @@ WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, pi, mouse, copies, tall, order, codes, colors)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, pi, mouse, copies, tall, order, codes, draws, colors)}
 
 class Still(Exception): pass
 def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(traceback.format_stack(frame)[-4:])}")

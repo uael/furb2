@@ -60,21 +60,10 @@ enum Goes {
 struct Pointer {
   /// Its column and its row.
   at: (usize, usize),
-  rest: Rest,
   /// It goes by keys: alt with up and down take it to each thing that takes a press.
   by_key: bool,
   /// The shape that it has.
   shape: &'static str,
-}
-
-/// Whether the pointer rests on a thing, and whether the parts know.
-#[derive(Default)]
-enum Rest {
-  #[default]
-  Nowhere,
-  /// The parts hear of it at this time.
-  Due(f64),
-  Told,
 }
 
 struct Window<'a> {
@@ -95,15 +84,16 @@ struct Window<'a> {
   state: Option<(Value, f64)>,
   next: Vec<String>,
   faults: u32,
-  /// Where a button of the mouse went down, as a row and a column, with the name that stands there.
-  held: Option<(usize, usize, String)>,
+  /// The name that stands where a button of the mouse went down.
+  held: Option<String>,
   /// The presses that came one after another in one place: how many, where and when.
   presses: (u32, (usize, usize), f64),
   pointer: Pointer,
   /// The color of the paper, which a new heap must know too.
   paper: Option<String>,
-  /// How the feed moves while a drag stands at an edge of it, and when it moves next.
-  pull: Option<(i32, f64)>,
+  /// What time alone brings, and when: the pointer rests on a thing, or a drag at an edge pulls the feed on. What never comes due goes out
+  /// when the pointer leaves.
+  later: Option<(Value, f64)>,
   /// The pointer changed what a frame shows, and no part has to run for it.
   redraw: bool,
   /// The file that holds what the parts of this person keep.
@@ -177,7 +167,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.session.join(format!("sent.{}.json", who())), who()) };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.session.join(format!("sent.{}.json", who())), who()) };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -307,11 +297,8 @@ impl Window<'_> {
     if let Link::Down { next, .. } = &self.link {
       due = due.min(*next);
     }
-    if let Rest::Due(at) = self.pointer.rest {
-      due = due.min(at);
-    }
-    if let Some((_, at)) = self.pull {
-      due = due.min(at);
+    if let Some((_, at)) = &self.later {
+      due = due.min(*at);
     }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
@@ -338,9 +325,8 @@ impl Window<'_> {
     if typed.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
       self.term.ask()?;
     }
-    let mut said: Vec<String> = typed.into_iter().filter_map(|input| self.said(input)).map(|said| said.to_string()).collect();
-    said.extend(self.moved().map(|said| said.to_string()));
-    let typed = said;
+    let mut typed: Vec<String> = typed.into_iter().filter_map(|input| self.said(input)).map(|said| said.to_string()).collect();
+    typed.extend(self.moved().map(|said| said.to_string()));
     Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
   }
 
@@ -349,17 +335,16 @@ impl Window<'_> {
       self.painter.mark(None);
     }
     if let Input::Key(name) = &input {
-      let by = mem::take(&mut self.pointer.by_key);
+      let (by, (x, y)) = (mem::take(&mut self.pointer.by_key), self.pointer.at);
       match name.as_str() {
         "alt+up" | "alt+down" => {
+          let down = name == "alt+down";
           self.pointer.by_key = true;
-          let (x, y) = if by { self.pointer.at } else { (0, if name == "alt+up" { self.painter.end() } else { 0 }) };
-          let found = self.painter.beside(x, y, name == "alt+down");
+          let found = self.painter.beside(by.then_some((x, y)), down);
           self.pointer.at = found.unwrap_or(self.pointer.at);
-          return found.is_none().then(|| json!(["pull", if name == "alt+up" { 3 } else { -3 }]));
+          return found.is_none().then(|| json!(["pull", if down { -3 } else { 3 }]));
         }
-        "enter" if by => return Some(json!(["click", self.painter.at(self.pointer.at.0, self.pointer.at.1), self.pointer.at.0, self.pointer.at.1])),
-        "tab" if by => return Some(json!(["menu", self.painter.at(self.pointer.at.0, self.pointer.at.1), self.pointer.at.0, self.pointer.at.1])),
+        "enter" | "tab" if by => return Some(json!([if name == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y])),
         _ if by => {
           self.pointer.at = (usize::MAX, usize::MAX);
           if name == "esc" {
@@ -388,44 +373,36 @@ impl Window<'_> {
   fn moused(&mut self, what: &str, x: usize, y: usize) -> Option<Value> {
     self.pointer.at = (x, y);
     let name = self.painter.at(x, y).to_owned();
-    match (what, self.held.clone()) {
+    let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
+    let held = if what == "up" { self.held.take() } else { self.held.clone() };
+    match (what, held.as_deref()) {
       ("down", _) => {
         let (many, place, at) = self.presses;
-        self.presses = (if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 }, (y, x), now());
-        self.held = Some((y, x, name.clone()));
-        self.redraw = true;
-        if let Some(at) = name.strip_prefix("caret ") {
-          self.painter.mark(None);
-          return Some(json!(["caret", at.parse::<usize>().unwrap_or(0), (["down", "word", "line"]).get(self.presses.0 as usize - 1)]));
-        }
-        if self.presses.0 > 1 && (name.is_empty() || name.starts_with("tell ")) {
-          self.painter.take(y, x, self.presses.0 == 3);
+        let many = if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 };
+        self.presses = (many, (y, x), now());
+        if many > 1 && (name.is_empty() || name.starts_with("tell ")) {
+          self.painter.take(y, x, many == 3);
         } else {
-          self.painter.mark(Some((y, x)));
+          self.painter.mark(caret.is_none().then_some((y, x)));
         }
+        (self.held, self.redraw) = (Some(name), true);
+        return caret.map(|at| json!(["caret", at, (["down", "word", "line"]).get(many as usize - 1)]));
       }
-      ("drag", Some((_, _, from))) if from.starts_with("caret ") => return name.strip_prefix("caret ").map(|at| json!(["caret", at.parse::<usize>().unwrap_or(0), "drag"])),
-      ("drag", Some((_, _, from))) if from == "bar" => return self.painter.along(y).map(|(at, of)| json!(["bar", at, of])),
+      ("drag", Some(from)) if from.starts_with("caret ") => return caret.map(|at| json!(["caret", at, "drag"])),
+      ("drag" | "up", Some("bar")) => return self.painter.along(y).map(|(at, of)| json!(["bar", at, of])),
       ("drag", Some(_)) => {
         let pull = self.painter.drag(y, x);
-        self.pull = (pull != 0).then(|| (pull, self.pull.map_or_else(now, |(_, at)| at)));
+        self.later = (pull != 0).then(|| (json!(["pull", pull]), self.later.as_ref().map_or_else(now, |(_, at)| at.min(now() + PULL))));
         self.redraw = true;
       }
-      ("up", Some((_, _, from))) => {
-        (self.held, self.pull) = (None, None);
-        if from.starts_with("caret ") {
-          return None;
-        }
-        if from == "bar" {
-          return self.painter.along(y).map(|(at, of)| json!(["bar", at, of]));
-        }
-        let text = self.painter.picked();
-        self.redraw = true;
-        if text.trim().is_empty() {
+      ("up", Some(from)) if !from.starts_with("caret ") => {
+        let rows = self.painter.picked();
+        (self.later, self.redraw) = (None, true);
+        if rows.iter().all(|(row, ..)| row.is_empty()) {
           self.painter.mark(None);
           return Some(json!(["click", name, x, y]));
         }
-        return Some(json!(["marked", text]));
+        return Some(json!(["marked", rows]));
       }
       ("menu", _) => return Some(json!(["menu", name, x, y])),
       ("wheelup" | "wheeldown", _) => return Some(json!(["wheel", what, name])),
@@ -447,19 +424,17 @@ impl Window<'_> {
       return None;
     }
     self.redraw = true;
-    let rest = if name.is_empty() || name.starts_with("caret ") { Rest::Nowhere } else { Rest::Due(now() + REST) };
-    matches!(mem::replace(&mut self.pointer.rest, rest), Rest::Told).then(|| json!(["rest", ""]))
+    let left = self.later.take().filter(|(_, at)| at.is_infinite());
+    self.later = (!name.is_empty() && !name.starts_with("caret ")).then(|| (json!(["rest", name]), now() + REST));
+    left.map(|(said, _)| said)
   }
 
   /// What time alone brings: the pointer rests on something, or a drag at an edge pulls the feed on.
   fn passed(&mut self, now: f64) -> Option<Value> {
-    if let Rest::Due(at) = self.pointer.rest && at <= now {
-      self.pointer.rest = Rest::Told;
-      return Some(json!(["rest", self.painter.at(self.pointer.at.0, self.pointer.at.1)]));
-    }
-    let (rows, at) = self.pull.filter(|(_, at)| *at <= now)?;
-    self.pull = Some((rows, at.max(now - PULL) + PULL));
-    Some(json!(["pull", rows]))
+    let (said, at) = self.later.take_if(|(_, at)| *at <= now)?;
+    // a rest ends when the pointer leaves, and a pull comes again
+    self.later = Some(if said.get(0) == Some(&json!("pull")) { (said.clone(), at.max(now - PULL) + PULL) } else { (json!(["rest", ""]), f64::INFINITY) });
+    Some(said)
   }
 
   /// Send what waits, and read what the session said.

@@ -41,7 +41,7 @@ def edge():
   """How far the page stands from each side: two columns, and more where the window is wider than a page."""
   return max(2 if me.width >= 50 else 0, (me.width - 116) // 2)
 def paged(x, **o): return x and box(x, edge="none", left=edge(), inset=edge(), **o)
-def plate(x, fill="quiet", **o): return box(x, **{"edge": "none", "pad": 2, "fill": fill, "soft": True, **o})
+def plate(x, fill="quiet", soft=True, **o): return (aired if soft else box)(x, **{"edge": "none", "pad": 2, "fill": fill, **o})
 
 @part("screen")
 def screen():
@@ -832,7 +832,13 @@ def search():
   dialogs.append(dialog)
 
 @on("marked")
-def marked(said): copy(said)
+def marked(rows):
+  """Copy what a drag went over as it was written: a line that takes several rows is one line again, and all rows begin at one edge, also where the drag began inside of the first."""
+  edge_, said, joined = min((lead for row_, _, lead, _ in rows if row_), default=0), "", None
+  for n, (row_, joins, _, start) in enumerate(rows):
+    said += "\n" * (n > 0) + row_[max(edge_ - start, 0):] if joined is None else joined + row_.lstrip()
+    joined = joins
+  copy(said)
 
 @key("ctrl+c")
 def interrupt():
