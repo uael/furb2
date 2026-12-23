@@ -280,9 +280,13 @@ def verdict(new, before, life, where):
   if any(now[what] > 1.5 * SHAPE[what] for what in ("agents", "open", "programs")): print("this session has outgrown the made one: put what `python3 check/judged.py shape` says into SHAPE of check/judged.py")
   return 3 if bad else 0
 
+def home():
+  """The folder of this repository in which people work, also from a tree beside it."""
+  return pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()).parent
+
 def judge(new, before, folder=None):
   """The verdict of a landing, on the session of this folder or on the made one."""
-  folder = folder or pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout.strip()).parent
+  folder = folder or home()
   for where, begun in ("the session of this folder", lambda: Life(folder, before)), ("a made session", Made):
     life = None
     try:
@@ -312,6 +316,9 @@ def relayed(there, name):
 def control():
   """The whole life is for this tree. The faults play on half of it, each for its own measure, since they prove the judge and not the window."""
   whole, life, trees, bad = Made(), Made(2), BASE / "trees", 0
+  ready = home() / "target/ready/furb"
+  furb = str(ready.resolve()) if "FURB" not in os.environ and ready.exists() else FURB
+  used = "/debug/" not in furb  # a program with no optimization takes 2 to 5 times as much, and the bounds are for the one that people use
   def tree(n, *plant):
     at = trees / str(n); at.mkdir(parents=True)
     for name in ("text", "kits", "interpreter"): (at / name).symlink_to(ROOT / name)
@@ -325,14 +332,14 @@ def control():
     with ThreadPoolExecutor() as pool:
       rows, none = pool.submit(relayed, life, "whole"), pool.submit(relayed, Mute(), "mute")
       names = [pool.submit(named, plant[1], life, root, roots[0]) for plant, root in zip(PLANTS, roots[1:])]
-      own = pool.submit(played, FURB, whole, "own", roots[0])
-      right, *wrong = pool.map(lambda root, these: played(FURB, life, root.name, root, these), roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
+      own = pool.submit(played, furb, whole, "own", roots[0])
+      right, *wrong = pool.map(lambda root, these: played(furb, life, root.name, root, these), roots, [(*BOUNDS,), *((plant[1],) for plant in PLANTS)])
       own = own.result()
-    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS), flush=True)
+    print("this tree, in millions of instructions: " + "; ".join(f"{SAYS[what]} {own[what]:.0f} of {BOUNDS[what]}" for what in BOUNDS) + ". This program has no optimization, so no bound holds for it" * (not used), flush=True)
     told = len([1 for said in life.answers({"entries": {}, "last": 400}) if said[:8] == b'{"entry"'])
     says = [name.result() if plant[1] in slow(cost, right) else "" for name, plant, cost in zip(names, PLANTS, wrong)]
     if (got := rows.result()) != told + 1 or none.result() is not None: bad += 1; print(f"FAULT the judge took {got} of {told + 1} rows from a session, and of one with no past {none.result()}")
-    if over := [what for what in BOUNDS if own[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
+    if over := [what for what in BOUNDS if used and own[what] > BOUNDS[what]]: bad += 1; print(f"FAULT past its bound: {', '.join(SAYS[what] for what in over)}")
     for (fault, what, name, *_), cost, said in zip(PLANTS, wrong, says):
       seen = said.startswith(f"{name} at "); bad += not seen
       print(f"  {'seen' if seen else 'NOT SEEN'}: {fault}: {SAYS[what]} costs {cost.get(what, 0):.0f} in place of {right[what]:.0f}. {said}", flush=True)
