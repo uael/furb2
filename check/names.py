@@ -35,8 +35,8 @@ def unbound(files):
     yield from (line.removeprefix(f"{ROOT}/") for line in got.stdout.splitlines() if "F821" in line or "invalid-syntax" in line)
 
 def main():
-  files = [ROOT / p for p in subprocess.run(["git", "ls-files", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split() if (ROOT / p).is_file()]
-  faults, plants = [*unbound(files)], [next(p for p in files if under(p) == kind) for kind in ("nothing", "case", "agent", "window")]
+  files = [ROOT / p for p in subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "*.py"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split() if (ROOT / p).is_file()]
+  faults, plants = [*unbound(files)], [*{under(p): p for p in files}.values()]
   with tempfile.TemporaryDirectory() as box:
     for p in plants: (at := pathlib.Path(box) / p.parent.name / p.name).parent.mkdir(exist_ok=True); at.write_text(p.read_text() + PLANT)
     if (seen := sum("nothing_binds_this" in line for line in unbound([*pathlib.Path(box).rglob("*.py")]))) != len(plants): faults.append(f"the planted name was seen in {seen} of {len(plants)} files")
