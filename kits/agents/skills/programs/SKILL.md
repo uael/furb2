@@ -104,6 +104,7 @@ await bash("gh pr checks --watch", timeout=1800, ok=range(256))
 
 A sleep of ten minutes costs ten minutes when the thing took one. Give `timeout` two or three times what it took before, and say what happens then: an hour for safety hides a hang.
 While it runs, do what needs none of it. An end wakes you by itself.
+When several asks of yours rest on one thing, such as a landing, each of them is asked again until a program of its own waits. Bind `landed = asyncio.Event()`, let one program for each ask `await landed.wait()` and answer, and `landed.set()` where it is done.
 
 ## Habits from elsewhere that cost you here
 
