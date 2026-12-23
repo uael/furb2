@@ -52,7 +52,7 @@ class Play(Session):
     door.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
     while len(got) < len(lines):
       try: more = door.recv(65536)
-      except TimeoutError: break
+      except socket.timeout: break  # TimeoutError has this name only since Python 3.10
       if not more: break
       rest += more
       *whole, rest = rest.split(b"\n")
@@ -644,8 +644,8 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
-def broke(revision, names):
-  """Play cases on an older build, with the session of the checks of its time. It is built once, in a folder that stays."""
+def older(revision):
+  """The furb of an older revision, as its short name and its folder. It is built once, and the folder stays."""
   at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
   old = TMP / f"furb-v2-at-{at}"
   if not (old / "target/debug/furb").exists():
@@ -656,6 +656,11 @@ def broke(revision, names):
     with open(TMP / "furb-v2-build.lock", "a") as lock:
       fcntl.flock(lock, fcntl.LOCK_EX)
       subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+  return at, old
+
+def broke(revision, names):
+  """Play cases on an older build, with the session of the checks of its time."""
+  at, old = older(revision)
   shutil.copy(__file__, old / "check/breaks.py")
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)
