@@ -226,10 +226,11 @@ def receive(kind, *words):
       asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs)
       to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
-      if to[:1] != "@":
+      if to[:1] == "@": who += f" to {to}"
+      else:
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + f" to {to}" * (to[:1] == "@") + (about and f" about {about}"), text, row=loop().row)
+      to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)

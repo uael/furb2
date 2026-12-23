@@ -77,7 +77,7 @@ class Window:
   def guest(self, name):
     """A window of somebody who is invited, on his own machine."""
     key, his = Link(self.base).person(name)
-    subprocess.run([FURB, "message", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
+    subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
     return Window(self.base, env=his, place=f"far:{self.room}")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
   def daemon(self, must=True):

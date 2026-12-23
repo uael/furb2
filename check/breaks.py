@@ -399,7 +399,7 @@ def unknown(s):
 @case
 def rights(s):
   """Each right lets a person do what it names and nothing more, and no line of a guest gives him another name."""
-  wants = [("message", "x", 1), ("ask", "x", 1), ("command", "/config order", 2), ("command", "/allow carl read", 2), ("stop", "none", 1)]
+  wants = [("say", "x", 1), ("ask", "x", 1), ("command", "/config order", 2), ("command", "/allow carl read", 2), ("stop", "none", 1)]
   for level, may in enumerate(("read", "speak", "command")):
     s.allow("bob", may)
     for kind, words, needs in wants:

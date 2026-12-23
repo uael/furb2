@@ -1,5 +1,6 @@
-"""invite: people come in through ssh."""
+"""invite: a person lets somebody in through ssh, as /invite bob github:bob."""
 
+# What follows is in no text that you read at your start. await read("furb:kits/invite/agent.py", span()) shows it.
 async def invite(who, *, may="speak"):
   """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""
   name, _, key = who.partition(" ")
@@ -7,7 +8,6 @@ async def invite(who, *, may="speak"):
   await allow(name, may)
   return await _keys(name, key, True)
 
-# What follows is in no text that you read at your start. await read("furb:kits/invite/agent.py", span()) shows it.
 def _keys(name, key, lets):
   """Look whether these keys can be his, and give them. With lets, let them in and say how he comes: only once he has the right, since a key that no session wants goes."""
   words = name.removeprefix("@"), key, lets
@@ -36,7 +36,7 @@ def opens(name):
   words = [("env", "")] * bool(words) + words + [("", home + "/furb")]
   for _, word in words:
     if re.search(r"['\"\\\n]", word): sys.exit(f"no login can run {word!r}: a path with quotes or a backslash is lost on its way")
-  return " ".join(k + f"'{word}'" * bool(word) for k, word in words) + f" door {name}"
+  return " ".join(k + f"'{word}'" * bool(word) for k, word in words) + f" socket {name}"
 
 def wanted(guest):
   """Whether a session lets him in. One that cannot be read keeps him."""

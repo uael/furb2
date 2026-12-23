@@ -137,10 +137,10 @@ def reached(base, where, see, made):
 
   work, away = made("long", longs), made("away", 'answer("begun")')
   client, name = runs(work)
-  wants("a word in its folder", furb(work, "message", "hello"), 1, name, "--in")
+  wants("a word in its folder", furb(work, "say", "hello"), 1, name, "--in")
   wants("the list", furb(away, "sessions"), 0, name, "the task")
-  wants("a name that nobody has", furb(away, "--in", "nobody", "message", "hello"), 1, "nobody", name)
-  wants("a word from another folder", furb(away, "--in", name.split("-")[-1], "message", "a word from afar"), 0)
+  wants("a name that nobody has", furb(away, "--in", "nobody", "say", "hello"), 1, "nobody", name)
+  wants("a word from another folder", furb(away, "--in", name.split("-")[-1], "say", "a word from afar"), 0)
   watch = subprocess.Popen(**where.command([where.furb, "--in", name, "watch"], away, {}), stdout=subprocess.PIPE, text=True)
   seen = ""
   while "a word from afar" not in seen and (line := watch.stdout.readline()): seen += line
@@ -148,15 +148,15 @@ def reached(base, where, see, made):
   if "a word from afar" not in seen: see(f"reached: who watches from another folder reads {seen[-300:]!r}")
   wants("the end", furb(away, "--in", name, "stop"), 0, "stopped ask")
   stopped(client, name)
-  wants("a word after its end", furb(away, "--in", name, "message", "too late"), 1, "runs")
+  wants("a word after its end", furb(away, "--in", name, "say", "too late"), 1, "runs")
 
   early = made("early", 'answer("begun")')
-  wants("a command that nobody has, as the first word", furb(early, "message", "/nothing"), 1, "begins", "no command has the name /nothing")
-  wants("the first word of a folder", furb(away, "message", "hello"), 0, "begins")
-  wants("the second word of a folder", furb(away, "message", "hello again"), 0)
+  wants("a command that nobody has, as the first word", furb(early, "say", "/nothing"), 1, "begins", "no command has the name /nothing")
+  wants("the first word of a folder", furb(away, "say", "hello"), 0, "begins")
+  wants("the second word of a folder", furb(away, "say", "hello again"), 0)
   (away / "words").write_text(json.dumps(longs))
   client, name = runs(away)
-  wants("a word beside a run", furb(away, "message", "to the folder"), 0, name, "Others run there")
+  wants("a word beside a run", furb(away, "say", "to the folder"), 0, name, "Others run there")
   wants("the end of the second", furb(work, "--in", name, "stop"), 0, "stopped")
   stopped(client, name)
   end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ae]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ae]'"
