@@ -651,7 +651,7 @@ def main(names):
         file.write(source.replace(old, new))
       return old in source and fails(case, copy)
 
-  with concurrent.futures.ThreadPoolExecutor(8) as pool:
+  with concurrent.futures.ThreadPoolExecutor(20) as pool:
     for case, why in zip(cases, pool.map(lambda case: fails(case, program), cases)):
       bad += bool(why)
       print(case.__name__, why or 'holds', flush=True)
