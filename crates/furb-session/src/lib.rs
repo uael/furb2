@@ -31,8 +31,12 @@ use furb_machine::files::Places;
 use std::{io, path::PathBuf, rc::Rc, result};
 
 mod call;
+#[cfg(test)]
+#[path = "../../count.rs"]
+mod count;
 mod fault;
 mod look;
+mod pool;
 mod session;
 
 /// Why a session cannot begin or go on, in words for a person.

@@ -18,7 +18,7 @@ struct Line<'a> {
   undone: Option<&'a str>,
 }
 
-pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], waits: &str) -> Result<Vec<Open>> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
   let agent = event.agent.as_str();
@@ -55,9 +55,9 @@ pub(crate) fn knows(db: &Connection, agent: &str, key: &str) -> Result<bool> {
   Ok(db.prepare_cached("select 1 from log where agent = ? and key = ?")?.exists(params![agent, key])?)
 }
 
-pub(crate) fn place(db: &Connection, agent: &str, key: &str) -> Result<Option<(i64, i64, String)>> {
+pub(crate) fn place<T>(db: &Connection, agent: &str, key: &str, look: impl FnOnce(i64, i64, &str) -> T) -> Result<Option<T>> {
   let mut ask = db.prepare_cached("select entry.n, entry.row, entry.said from log join entry on entry.n = log.n where log.agent = ? and log.key = ?")?;
-  Ok(ask.query_row(params![agent, key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?)
+  Ok(ask.query_row(params![agent, key], |r| Ok(look(r.get(0)?, r.get(1)?, r.get_ref(2)?.as_str()?))).optional()?)
 }
 
 pub(crate) fn said(db: &Connection, agent: &str, row: i64) -> Result<String> {

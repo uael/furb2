@@ -2,6 +2,11 @@
 name that a change left behind there breaks long after it. A kit runs under the names of furb, and a part of the window under those of the window.
 
   python3 check/names.py         the control is planted at each run: a name that nothing binds must be seen in each kind of file"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.names]
+# when = "change"
+# ///
 import ast, json, pathlib, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

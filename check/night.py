@@ -10,6 +10,17 @@ asked again after 2 seconds of silence. In the morning the weather is clear, and
 
 The laws: at each moment each open ask names what it waits on, and a reply that has nothing says why and until when. In the morning each
 item is answered or a question to the people names it. Then each has its one right answer, and each line stands once."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.night]
+# when = "after"
+# builds = true
+# args = ["30", "6"]
+# [tool.furb.nightly]
+# when = "after"
+# builds = true
+# args = ["--plant"]
+# ///
 import collections, json, os, pathlib, random, re, shutil, signal, socket, subprocess, sys, time
 
 SILENT = 6  # the most seconds for which a reply may have nothing and say nothing, with what a busy machine takes to start two programs

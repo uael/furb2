@@ -94,6 +94,9 @@ pub struct Wish {
 /// The value of each setting as the log of a session last said it, with the file and the line that gave it.
 pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
+/// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
+pub type Mark = Option<(i64, i64, u64, u64)>;
+
 /// The code of a kit for an agent: the name of the kit, the code, and the settings of the kit.
 pub type Run = (String, String, Value);
 
@@ -111,6 +114,11 @@ pub struct Texts {
 /// What a wrong name may have meant, as the end of a sentence: `. Did you mean model?`, or nothing when no known name is near.
 pub fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
   config::near(name, known)
+}
+
+/// The mark of a file as it stands now. Take it before you read the file, so a change in between shows later.
+pub fn stamp(path: &Path) -> Mark {
+  config::stamp(path)
 }
 
 /// The text that gives an agent that lives already another kernel. The agent hears it as it hears another engine.

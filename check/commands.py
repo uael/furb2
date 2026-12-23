@@ -5,7 +5,13 @@ each way to write its command, on every kit, and all must send the same events a
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
 words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit."""
-import inspect, json, os, re, sys, typing
+# /// script
+# requires-python = "==3.15.*"
+# [tool.furb.commands]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# ///
+import inspect, json, multiprocessing, os, re, sys, typing
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
@@ -110,13 +116,18 @@ PLANTS = [
   ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
 ]
 
+def one(plant):
+  """The faults of the text as it stands, or whether a planted one is seen, in a process of its own."""
+  if plant is None: return faults(TEXTS)
+  name, old, new = plant
+  if TEXTS["engine"].count(old) != 1: return f"planted: {name}: its place is gone"
+  return None if faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)})[0] else f"planted: {name}: NOT SEEN"
+
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None
-  bad, seen, count = faults(TEXTS)
+  with multiprocessing.get_context("fork").Pool() as pool: (bad, seen, count), *missed = pool.map(one, [None, *PLANTS], 1)
   if count < 10 or seen["ends"] < count: bad.append(f"only {count} functions and {dict(seen)}")
-  print(f"{len(bad)} faults: {count} functions, and their programs: {dict(seen)}", *bad[:12], sep="\n")
-  for name, old, new in PLANTS:
-    there = TEXTS["engine"].count(old) == 1
-    if not there or not faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)})[0]: bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")
+  missed = [line for line in missed if line]
+  print(f"{len(bad)} faults: {count} functions, and their programs: {dict(seen)}", *bad[:12], *missed, sep="\n")
   sys.stdout.flush()
-  os._exit(bool(bad))
+  os._exit(bool(bad or missed))

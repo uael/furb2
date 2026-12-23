@@ -15,7 +15,7 @@ pragma synchronous = full;
 pragma fullfsync = on;
 ";
 
-const TABLES: &str = "
+const TABLES: &str = r#"
 create table if not exists agent(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, created integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, agent text not null, row integer not null, cause integer not null, at real not null, kind text not null,
@@ -31,7 +31,9 @@ create table if not exists spent(
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0, primary key(agent, model)) strict, without rowid;
 create view if not exists entry as
   select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
-";
+create temp view if not exists shown as
+  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"said":%s}', n, json_quote(agent), row, cause, at, json_quote(undone), coalesce(said, 'null')) as entry from entry;
+"#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   let mut db = Connection::open(path)?;

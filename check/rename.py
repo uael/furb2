@@ -7,6 +7,10 @@ Without --write it only says what it would do. It ends with a fault while one ol
 A file is read as code, strings and prose. A rule takes a word where its pattern finds it, the first rule wins, and all changes come at once,
 so `tell` can become `say` while `say` becomes `to_inbox`. STRICT words are old wherever they stand. Others are plain English too, so
 they are old only in the forms of a name: called where the file has no function of that name, quoted alone, or read from furb. After --write, `sh interpreter/build.sh --lock` builds the interpreter, whose lock names its files."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb]  # no check: a person or a program calls it
+# ///
 import collections, contextlib, io, pathlib, re, subprocess, sys, tokenize
 
 RUST = re.compile(r"""(?P<p>//[^\n]*|/\*.*?\*/)|(?P<s>\bb?r(?P<h>\#*)".*?"(?P=h)|\bb?"(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*")|(?P<k>'(?:\\[^\n]+?|[^\\'\n])'|'\w+)|(?P<c>[^\W\d]\w*)""", re.S)
