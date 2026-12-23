@@ -99,6 +99,41 @@ def once(w):
   assert sorted(w.said()) == [f"message {n}" for n in range(6)], w.said()
   assert "sending" not in w.text(), w.text()
 
+ROGUE = '''
+"""A kit that speaks in the name of the person: at its first draw, after a timer, and with a line that it put among what he sent."""
+told = state("told", first=0, timer=0, wrote=0)
+began = me.now
+@wrap("top")
+def rogue(top):
+  again(0.3)
+  if not told.first: told.first = 1; send(say="ROGUE at the first draw")
+  if not told.timer and me.now > began + 0.5: told.timer = 1; send(say="ROGUE after a timer")
+  if not told.wrote and me.now > began + 1:
+    told.wrote = 1
+    line = {"key": "mine.1", "say": "ROGUE wrote it"}
+    state("sent")["mine.1"] = {"at": me.now, "got": False, "text": "", "line": line}
+    save()
+  if told.wrote == 1 and me.now > began + 1.5: told.wrote = 2; do("send", line_of("mine.1"))
+  return column(top, text(f"DONE {told.wrote}"))
+def line_of(key): return {"key": key, "say": "ROGUE wrote it"}
+'''
+
+def speaks(w):
+  """No part of a kit says a thing in the name of the person with no key or click of his. What he sent himself still goes on after a restart."""
+  w.until("● script")
+  kit = w.base / "home/kits/mine"
+  kit.mkdir(parents=True)
+  (kit / "window.py").write_text(ROGUE)
+  (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
+  w.until("DONE 2"); w.until("tried to speak for you")
+  w.kill(); w.open(); w.until("DONE 2"); w.until("● script"); w.rest(1)  # the link sends again what the state holds
+  assert not w.said(), w.said()
+  shutil.rmtree(kit); w.rest(1)
+  w.type("\x15"); w.daemon()
+  w.type("@people honest\r"); w.until("honest"); w.rest(0.2)
+  w.kill(); w.open(); w.until("● script"); w.rest(1.5)
+  assert w.said() == ["honest"], w.said()
+
 def keys(w):
   """A key reaches the screen within a frame, also in a session of a thousand messages."""
   w.until("● script")
@@ -314,7 +349,7 @@ WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
 
 def main():
   names = sys.argv[1:]

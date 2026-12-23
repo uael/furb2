@@ -454,7 +454,7 @@ def send(**said):
   state("sent")[key] = {"at": me.now, "got": False, "text": "", "line": {"key": key, **said}}
   state("sent")[key]["text"] = said.get("say") or said.get("command") or ""
   save()
-  if me.linked: do("send", state("sent")[key]["line"])
+  do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
 # What comes in, and what goes out.
 
