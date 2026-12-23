@@ -261,7 +261,7 @@ def wake(p):
       heir(p).news, p.loud = True, False
       told = str(a.exception() or a.result())
       if a.exception() or not a.show: say(a.id, told)
-      if p.who: a.space.run(send, "tell", p.who, p.id, cut(f"{a.id}: {told}"))
+      if p.who: a.space.run(send, "tell", p.who, p.id, cut(f"{a.id}: {told}".strip()))
   p.ended.clear()
 
 def outside():

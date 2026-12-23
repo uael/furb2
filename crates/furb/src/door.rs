@@ -20,7 +20,8 @@
 //!
 //! `{"key": k, "to": mind, "command": "/model opus"}` is an event as well: it calls the function `model` of that mind with no model between.
 //! After `kept` with the row r, its answer is the fact `["tell", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
-//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
+//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such fact each, with a
+//! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
 //! `{"commands": {mind: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
 //! "type": "number", "must": false, "default": 600}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
 //! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command

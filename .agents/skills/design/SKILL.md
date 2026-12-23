@@ -312,6 +312,7 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | Who is asked | A prompt with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
 | A stop | `stop(name)` ends one program or one act. A person can do the same, or stop a whole prompt with all that runs for it | 88. Only a whole prompt (50): a change of course then ends good work too |
+| Several programs that await one act | Each has a wait of its own. The act belongs to the program that began it, then to one that still awaits it, and ends with the last of these | 93. One cancel that all share (20): a stop of one program ends the others and the act. Only a stop of the act ends it (45): the command of a stopped program runs on. The last that waits ends it (40): a timeout of one program ends what another left to run |
 | A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
 | A wait that nothing can end | The program is stopped and told why | 90. Wait for ever (0) |
@@ -372,6 +373,7 @@ clicks for the window, and each list lacked something of the others.
 - What belongs to furb as a whole, such as `reload`, a model, an account, a setting, a session or an update, is a function as well.
 - A mind can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what a mind
   does is signed by the mind.
+- What a command left to run belongs to its person to the end: he is told each end under the name of the command, and it wakes no model, which reads it in its next turn. 93, against the room as its owner (10): each background command of a person then paid for a reply.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
@@ -524,3 +526,4 @@ One entry for each belief that a run or a question overturned: what was believed
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.
+- **A reply asks with the turns that its mind has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the mind.
