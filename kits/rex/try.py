@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""try.py: does the kit ask Rex for what it says? A stand-in for the command rex writes down how it was called. Each case has a planted fault.
+"""try.py: does the kit ask Rex for what it says, and has each agent one pane? Two stand-ins for the command rex: one writes down how it was called, the other
+keeps tabs with panes as Rex does. Each case has a planted fault.
 
   python3 kits/rex/try.py          the cases
   python3 kits/rex/try.py --real   the same verbs on the Rex of this machine, in a session of their own that ends with it"""
@@ -8,7 +9,7 @@
 # when = "change"
 # reads = ["kits/rex"]
 # ///
-import asyncio, json, os, re, subprocess, sys, tempfile, types
+import asyncio, concurrent.futures, json, os, re, subprocess, sys, tempfile, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE = '''#!%s
@@ -119,12 +120,278 @@ async def real(rex, place):
       raise AssertionError('a pane that was closed ends with %r' % await pane.ended(30))
     except Refused as why:
       print('a pane that was closed:', why)
+    column(made['session_id'], place)
   finally:
     subprocess.run(['rex', 'session', 'kill', made['session_id']], check=True)
-  print('Rex ran it, took what was typed, and gave its end and its screen')
+  print('Rex ran it, took what was typed, and gave its end and its screen. The panes of agents stand as panes.py asks')
+
+
+def column(session, place):
+  """On the real Rex: the key opens a pane and goes there, the setting opens the next one below it and leaves the focus, and one that is closed is known as closed."""
+  def tab():
+    said = json.loads(subprocess.run(['rex', 'session', 'inspect', session, '--json'], stdout=subprocess.PIPE, check=True).stdout)
+    return next(one for one in said['windows'] if one['window_id'] == said['active_window_id'])
+  desk = types.SimpleNamespace(place=place, program=os.path.join(HERE, 'panes.py'), env=os.environ)
+  one = Beside(desk, os.environ['REX_BLOCK'], (200, 60))
+  try:
+    words = {name: ['sh', '-c', 'echo this is %s; exec cat' % name] for name in ('ada', 'bob')}
+    same(one.say(open='ada', words=words), [{'opened': 'ada', 'tab': False}], 'the key says')
+    with open(place + '/panes.json') as file:
+      ada = json.load(file)['home']['ada']['pane']
+    same(tab()['focused_block_id'], ada, 'the focus after the key')
+    same(one.say(auto=['ada', 'bob'], words=words), [{'opened': 'bob', 'tab': False}], 'the setting says')
+    same(tab()['focused_block_id'], ada, 'the focus after the setting')
+    same(tab()['layers'][0]['layout']['split']['after']['split']['direction'], 'vertical', 'the column')
+    subprocess.run(['rex', 'block', 'close', '-s', ada, ada], check=True)
+    one.hears({'shut': 'ada'})
+    same(one.say(auto=['ada', 'bob'], words=words), [], 'the setting says of a pane that he closed')
+  finally:
+    one.runs.kill()
+
+
+WORLD = '''#!%s
+import fcntl, json, os, sys, time
+words, at = sys.argv[1:], os.environ['WORLD']
+flag = lambda name, default='': next((word.split('=', 1)[1] for word in words if word.startswith('--' + name + '=')), default)
+after = lambda name: words[words.index(name) + 1]
+if os.path.exists(at + '/down'):
+  sys.exit('Error: cannot connect to the server')
+def world(change=None):
+  with open(at + '/turn', 'w') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    with open(at + '/world') as file:
+      now = json.load(file)
+    got = change and change(now)
+    if change:
+      with open(at + '/new', 'w') as file:
+        json.dump(now, file)
+      os.replace(at + '/new', at + '/world')
+    return got if change else now
+def stands(block):
+  if not any(block in tab for tab in world()['tabs']):
+    sys.stderr.write('Error: block target "%%s" not found' %% block)
+    sys.exit(3)
+def layout(tab):
+  if len(tab) == 1:
+    return {'rect': [0, 0, 1, 1], 'block_id': tab[0]}
+  part = lambda blocks, y, h: {'rect': [.5, y, .5, h], 'block_id': blocks[0]} if len(blocks) == 1 else {'rect': [.5, y, .5, h],
+    'split': {'before': part(blocks[:1], y, h / 2), 'after': part(blocks[1:], y + h / 2, h / 2)}}
+  return {'rect': [0, 0, 1, 1], 'split': {'before': {'rect': [0, 0, .5, 1], 'block_id': tab[0]}, 'after': part(tab[1:], 0, 1)}}
+def make(now):
+  new, beside = 'block:%%d' %% len(now['made']), words[0] == 'split'
+  if beside:
+    next(tab for tab in now['tabs'] if after('-b') in tab).append(new)
+  else:
+    now['tabs'].append([new])
+  if flag('focus') != 'false':
+    now['focus'] = new
+  now['made'].append([new, flag('split') if beside else 'tab', words[words.index('--') + 1:]])
+  return new
+def close(now):
+  for tab in now['tabs']:
+    if words[-1] in tab:
+      tab.remove(words[-1])
+  now['tabs'] = [tab for tab in now['tabs'] if tab]
+kind = ' '.join(word for word in words[:2] if word[:1] != '-' and ':' not in word)
+if kind == 'block inspect': stands(words[-1])
+elif kind == 'block call': print(json.dumps({'last_exit': {'exit_code': 1} if after('-b') in world()['dead'] else None}))
+elif kind == 'block close': stands(words[-1]); world(close)
+elif kind == 'session inspect': print(json.dumps({'windows': [{'layers': [{'layout': layout(tab)}]} for tab in world()['tabs']]}))
+elif kind in ('split', 'window new'): stands(after('-s')); print(json.dumps({'block_ids': [world(make)]}))
+elif kind == 'focus': stands(words[-1]); world(lambda now: now.update(focus=words[-1]))
+elif kind == 'wait':
+  while any(words[-1] in tab for tab in world()['tabs']):
+    time.sleep(.02)
+else: sys.exit('this stand-in knows no rex ' + ' '.join(words))
+''' % sys.executable
+
+
+class Desk:
+  """A Rex with one pane, block:me, in which the window of a person stands, and the folder where panes.py keeps what it knows."""
+  def __init__(self, place, program, rex):
+    self.place, self.program = place, program
+    self.env = {'PATH': rex + ':' + os.environ['PATH'], 'WORLD': place}
+    self.windows = []
+    self.put({'tabs': [['block:me']], 'focus': 'block:me', 'dead': [], 'made': []})
+  @property
+  def now(self):
+    with open(self.place + '/world') as file:
+      return json.load(file)
+  def put(self, now):
+    with open(self.place + '/new', 'w') as file:
+      json.dump(now, file)
+    os.replace(file.name, self.place + '/world')  # a rex that waits reads it at any moment
+  def close(self, *blocks):
+    """The person closes panes, all at one moment."""
+    now = self.now
+    now['tabs'] = [left for left in ([block for block in tab if block not in blocks] for tab in now['tabs']) if left]
+    self.put(now)
+  def window(self, block='block:me', cells=(200, 60)):
+    self.windows.append(one := Beside(self, block, cells))
+    return one
+
+
+class Beside:
+  """panes.py beside one window."""
+  def __init__(self, desk, block, cells):
+    self.cells = cells
+    self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+  def ask(self, **said):
+    names = said.get('auto') or [said.get('open') or said.get('shows')]
+    self.runs.stdin.write((json.dumps({'session': 'home', 'words': {name: ['furb', '--in', 'home', '--agent', name] for name in names}, 'cells': self.cells, 'folder': '~', **said}) + '\n').encode())
+    self.runs.stdin.flush()
+  def hears(self, last={'busy': False}):
+    """What it says up to such a line."""
+    said = []
+    for line in self.runs.stdout:
+      if json.loads(line) == last:
+        return [one for one in said if 'busy' not in one]
+      said.append(json.loads(line))
+    raise AssertionError('panes.py ended after %r' % said)
+  def say(self, **said):
+    self.ask(**said)
+    return self.hears()
+  def end(self):
+    self.runs.stdin.close()
+    self.runs.wait()
+
+
+words = lambda agent: ['furb', '--in', 'home', '--agent', agent]
+
+def same(got, want, what):
+  assert got == want, '%s: %r, and not %r' % (what, got, want)
+
+def pressed(desk):
+  """The key opens the agent at the right of the window and goes there, and a second press goes to that pane and opens none."""
+  one = desk.window()
+  same(one.say(open='ada'), [{'opened': 'ada', 'tab': False}], 'the first press says')
+  same((desk.now['made'], desk.now['focus']), ([['block:0', 'right', words('ada')]], 'block:0'), 'the first press')
+  desk.put({**desk.now, 'focus': 'block:me'})
+  same(one.say(open='ada'), [{'there': 'ada', 'here': False}], 'the second press says')
+  same((len(desk.now['made']), desk.now['focus']), (1, 'block:0'), 'the second press')
+
+def chosen(desk):
+  """The agents of the setting stand in one column beside the window, one that would be too low gets a tab, and the focus stays where he types."""
+  desk.window().say(auto=['ada', 'bob', 'cy'])
+  same([(way, said[-1]) for _, way, said in desk.now['made']], [('right', 'ada'), ('below', 'bob'), ('tab', 'cy')], 'the panes')
+  same((desk.now['tabs'], desk.now['focus']), ([['block:me', 'block:0', 'block:1'], ['block:2']], 'block:me'), 'the tabs and the focus')
+
+def narrow(desk):
+  """A narrow window is not cut."""
+  desk.window(cells=(100, 60)).say(open='ada')
+  same(desk.now['tabs'], [['block:me'], ['block:0']], 'the tabs')
+
+def closed(desk):
+  """A pane that he closed stays closed, also for the next window in another pane, until he asks for it."""
+  one = desk.window()
+  one.say(auto=['ada'])
+  desk.close('block:0')
+  one.hears({'shut': 'ada'})
+  desk.put({**desk.now, 'tabs': [['block:other']]})
+  two = desk.window('block:other')
+  two.say(auto=['ada', 'bob'])
+  same([said[-1] for _, _, said in desk.now['made']], ['ada', 'bob'], 'what opened')
+  two.say(open='ada')
+  same([said[-1] for _, _, said in desk.now['made']], ['ada', 'bob', 'ada'], 'what opened once he asked')
+
+def alone_closed(desk):
+  """He closed the pane while no window of furb was open, and the pane of his window stood on: that is his wish too."""
+  one = desk.window()
+  one.say(auto=['ada'])
+  one.end()
+  desk.close('block:0')
+  desk.window().say(auto=['ada'])
+  same(len(desk.now['made']), 1, 'how many opened')
+
+def ended_tab(desk):
+  """A pane that went with the tab of its window was not closed by him, so it stands again beside the next window."""
+  one = desk.window()
+  one.say(auto=['ada'])
+  desk.close('block:me', 'block:0')
+  one.runs.kill()
+  desk.put({**desk.now, 'tabs': [['block:other']]})
+  desk.window('block:other').say(auto=['ada'])
+  same(desk.now['tabs'], [['block:other', 'block:1']], 'the tabs')
+
+def together(desk):
+  """Two windows of a session that open at one moment give an agent one pane, and so does a window that begins again."""
+  those = [desk.window() for _ in range(4)]
+  for one in those: one.ask(auto=['ada', 'bob'])
+  for one in those: one.hears()
+  desk.window().say(auto=['ada', 'bob'])
+  same(sorted(said[-1] for _, _, said in desk.now['made']), ['ada', 'bob'], 'what opened')
+
+def moved(desk):
+  """A pane in which he went to another agent is the pane of that one."""
+  one = desk.window()
+  one.say(open='ada')
+  view = desk.window('block:0')
+  view.say(shows='ada')
+  same(view.say(open='ada'), [{'there': 'ada', 'here': True}], 'the pane says of itself')
+  view.say(shows='bob')
+  same(one.say(open='bob'), [{'there': 'bob', 'here': False}], 'the window says of bob')
+  one.say(open='ada')
+  same([said[-1] for _, _, said in desk.now['made']], ['ada', 'ada'], 'what opened')
+
+def failed(desk):
+  """A pane that Rex kept since its program failed is no view: the next press opens another in its place."""
+  one = desk.window()
+  one.say(open='ada')
+  desk.put({**desk.now, 'dead': ['block:0']})
+  one.say(open='ada')
+  same(desk.now['tabs'], [['block:me', 'block:1']], 'the tabs')
+
+def outside(desk):
+  """Outside of Rex, and when Rex does not answer, he reads why. A Rex that does not answer closed no pane."""
+  why = desk.window('').say(open='ada')
+  assert len(why) == 1 and 'in no pane of Rex' in why[0].get('fault', ''), why
+  why = desk.window('block:gone').say(open='ada')
+  assert len(why) == 1 and 'is gone' in why[0].get('fault', ''), why
+  one = desk.window()
+  one.say(auto=['ada'])
+  open(desk.place + '/down', 'w').close()
+  why = one.say(auto=['ada'])
+  assert len(why) == 1 and 'cannot connect' in why[0].get('fault', ''), why
+  os.remove(desk.place + '/down')
+  one.say(auto=['ada'])
+  same((len(desk.now['made']), desk.window().say(open='ada')), (1, [{'there': 'ada', 'here': False}]), 'after Rex came back')
+
+PANES = {  # each with a fault of panes.py as (old, new)
+  pressed: ('  if runs(one.get("pane", "")):', '  if False:'),
+  chosen: ('opens(known, agent, asked, False)', 'opens(known, agent, asked, True)'),
+  narrow: ('if cells[0] >= WIDE else None', ''),
+  closed: ('known[agent]["shut"] = True', 'pass'),
+  alone_closed: ('one["shut"] or not one["beside"] or lives(one["beside"])', 'one["shut"]'),
+  ended_tab: ('or lives(one["beside"])', 'or True'),
+  together: ('fcntl.flock(lock, fcntl.LOCK_EX)', 'pass'),
+  moved: ('one.update(pane="", shut=True)', 'pass'),
+  failed: ('return got.returncode != 0 or not json.loads(got.stdout).get("last_exit")', 'return True'),
+  outside: ('ok=(0, 3)).returncode == 0', 'ok=(0, 1, 3)).returncode == 0')}
+
+
+def breaks(case, source):
+  """What is wrong in a case of panes.py, or nothing."""
+  with tempfile.TemporaryDirectory() as place:
+    for name, text in (('rex', WORLD), ('panes.py', source)):
+      with open(os.path.join(place, name), 'w') as file:
+        file.write(text)
+      os.chmod(file.name, 0o700)
+    os.mkdir(place + '/state')
+    desk = Desk(place + '/state', place + '/panes.py', place)
+    try:
+      case(desk)
+    except Exception as why:
+      return repr(why)
+    finally:
+      for one in desk.windows:
+        one.runs.kill()
+        one.runs.wait()
+        one.runs.stdout.close()
 
 
 def main():
+  with open(os.path.join(HERE, 'panes.py')) as file:
+    panes = file.read()
   with open(os.path.join(HERE, 'agent.py')) as file:
     source = file.read()
   with tempfile.TemporaryDirectory() as place:
@@ -139,7 +406,14 @@ def main():
       bad, seen = wrong(case, source, place), old in source and wrong(case, source.replace(old, new), place)
       bad and failed.append('%s: %s' % (case.__name__, bad))
       seen or failed.append('%s: the planted fault was not seen' % case.__name__)
-  print('%d cases, each with a planted fault, %d wrong' % (len(CASES), len(failed)), *failed, sep='\n')
+  for case, (old, new) in PANES.items():
+    panes.count(old) == 1 or failed.append('%s: its planted fault has no place' % case.__name__)
+  with concurrent.futures.ThreadPoolExecutor(8) as pool:
+    tries = [(case, pool.submit(breaks, case, panes), pool.submit(breaks, case, panes.replace(*fault))) for case, fault in PANES.items()]
+    for case, right, planted in tries:
+      right.result() and failed.append('%s: %s' % (case.__name__, right.result()))
+      planted.result() or failed.append('%s: the planted fault was not seen' % case.__name__)
+  print('%d cases, each with a planted fault, %d wrong' % (len(CASES) + len(PANES), len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 

@@ -1,0 +1,71 @@
+"""rex in the window: ctrl+o, /beside and the menu of an agent open it in a pane of Rex beside this window, as one more view of the session. The setting
+kits.rex.agents names those whose pane opens by itself. panes.py of this kit asks Rex and knows which panes stand."""
+import re, types
+
+its = types.SimpleNamespace(panes=None, told=[], soon=False)
+
+def tell(names, **said):
+  """Give a wish to panes.py, with the words that open each of these agents."""
+  words = {name: opens(name) for name in names}
+  if not all(words.values()): return notice("This furb cannot open an agent in a pane yet: close the window and open it again", "bad", 20)
+  if not its.panes: its.panes = Program("panes.py", heard)
+  its.panes.say(session=words[names[0]][-3], words=words, cells=[me.wide, me.height], folder=me.folder, **said)  # the third last word names the session, at home and far
+
+def heard(line):
+  """A line of panes.py, or None when it ended."""
+  if line is None: its.panes = None
+  elif not isinstance(line, dict): return
+  elif "fault" in line: notice(f"No pane of Rex opens: {line['fault']}. A press on an agent in the list shows it here", "bad", 30)
+  elif line.get("tab"): notice(f"{line['opened']} stands in a tab of its own, since a pane here would be too small", stay=12)
+  elif line.get("here"): notice(f"this is the pane of {line['there']}")
+
+def pane(agent):
+  if agent not in living(): return notice(f"no agent {agent} lives here. These do: {', '.join(living())}", "bad", 12)
+  notice(f"{agent} opens in a pane", stay=2)
+  tell([agent], open=agent)
+
+@command
+async def beside(agent=""):
+  """Open an agent in a pane of Rex beside this window, or go to the pane that it has. With no name it is the one of this view."""
+  if not agent and view.agent == "main":
+    others = [name for name in living() if name != "main"]
+    if not others: return notice("main is the only agent here, and this window shows it. /beside main opens one more view of it", stay=12)
+    agent = await choose("Which agent opens in a pane?", [*others, "main"])
+  if agent or view.agent != "main": pane(agent or view.agent)
+
+@key("ctrl+o")
+def _(): return beside()
+@complete("/beside")
+def agent(_):
+  """The agents that live."""
+  return [[name, one.get("model") or ""] for name, one in living().items()]
+@menu("agent")
+def _(name): return [["open it in a pane" + "  ctrl+o" * (name == view.agent), lambda: pane(name)]] * (name in living())
+@wrap("offers")
+def _(those):
+  if me.width < 80 or len(living()) < 2 or me.opened == view.agent: return those
+  at = 1 if view.agent != "main" else len(those)
+  return [*those[:at], ("ctrl+o", "in a pane", "ctrl+o"), *those[at:]]
+
+# The panes that open by themselves. A window that is a pane opens none, and only says which agent it shows.
+
+@on("line")
+def _(said):
+  if me.opened or its.soon or not ("agents" in said or "config" in said): return
+  its.soon = True
+  loop.call_later(0.2, chosen)  # a window that opens hears of one agent after the other, and the setting gives their order
+
+def chosen():
+  its.soon = False
+  named = next((k["value"] for k in me.config["keys"] if k["key"] == "kits.rex.agents"), None) or []
+  wants = [name for one in named for name in living() if re.fullmatch(re.escape(one) + r"-?\d*", name)] if me.linked else its.told  # one that begins anew has a number behind its name
+  if wants == its.told: return
+  its.told = wants
+  if wants: tell(wants, auto=wants)
+
+@on("linked")
+def _():
+  if me.opened: tell([view.agent], shows=view.agent)
+@on("shows")
+def _(name):
+  if me.opened: tell([name], shows=name)

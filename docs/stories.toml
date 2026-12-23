@@ -15,12 +15,12 @@ way = [
   "He closes a pane, and the agent works on.",
 ]
 lines = [
-  { says = "In Rex one key opens any agent in a pane of its own beside his window.", at = "kits/rex" },
-  { says = "The pane is one more view of the same session: he sees the work of that agent and talks with it there, and his window shows the same.", at = "kits/rex" },
-  { says = "A setting names the agents, such as experts, whose pane opens by itself.", at = "kits/rex" },
-  { says = "A pane that opens by itself takes no key from what he types.", at = "kits/rex" },
-  { says = "A pane that he closes ends no work, and does not come back by itself while that agent goes on.", at = "kits/rex" },
-  { says = "Where no pane can open, as outside of Rex, he reads why at once.", at = "kits/rex" },
+  { says = "In Rex one key opens any agent in a pane of its own beside his window.", run = "window:in_a_pane", at = "kits/rex" },
+  { says = "The pane is one more view of the same session: he sees the work of that agent and talks with it there, and his window shows the same.", run = "window:in_a_pane", at = "kits/rex" },
+  { says = "A setting names the agents, such as experts, whose pane opens by itself.", run = "window:in_a_pane", at = "kits/rex" },
+  { says = "A pane that opens by itself takes no key from what he types.", run = "window:in_a_pane", at = "kits/rex" },
+  { says = "A pane that he closes ends no work, and does not come back by itself while that agent goes on.", run = "rex", at = "kits/rex" },
+  { says = "Where no pane can open, as outside of Rex, he reads why at once.", run = "rex", at = "kits/rex" },
 ]
 
 [[story]]
