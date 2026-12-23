@@ -5,6 +5,7 @@
   python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, then what check/lessons.toml says that nothing holds, of all or of who works in that folder
   python3 check/stories.py --play fails|RUN...  play again only the runs that failed or were never played, or those that you name as they stand in the list
   python3 check/stories.py --play [NAME|now|next|later]... [--paid] [--again]    play the runs of these stories, three at once, on the newest furb that landed. One that holds and reads nothing that changed since is left out, but for --again
+      A criterion, such as survive-kill, plays by its own name alone, whole and with nothing beside it, and that can take hours
   python3 check/stories.py --watch [SECONDS]   play what is now after each landing, and end as soon as a line changes its state. It asks no model
   python3 check/stories.py --judge             is the list right in itself? It runs with each commit
 
@@ -61,7 +62,7 @@ def ground():
   if root != ROOT:
     stood = {path: f"{mode} {number}" for mode, _, number, path in re.findall(r"(\d+) (\w+) (\w+)\t(.+)", checks.git("ls-tree", "-r", root.name))}
     stood = {path: digest for path, digest in stood.items() if not checks.within(path, "check")} | {path: digest for path, digest in files.items() if checks.within(path, "check")}
-  return lambda run: f"{at.split()[0]} {checks.number(stood, known[bare(run).partition(':')[0]]['places'])}"
+  return lambda run: f"{at.split()[0]} {checks.number(stood, known[name]['places'])}" if (name := bare(run).partition(":")[0]) in known else at  # a criterion judges the whole furb, so each landing makes its play older
 
 def criteria(): return {row[0]: row for row in accept.table((ROOT / "AGENTS.md").read_text())}
 def bare(run): return run.removeprefix("paid: ")
@@ -77,7 +78,7 @@ def stands(one_run, seen, at, rows, tree):
   run = bare(one_run)
   if run in rows:
     why = accept.lacks(tree, run, rows[run][3])
-    return ("fails" if why.startswith("FAULT") else "none" if why else "holds"), why or "proved on this tree"
+    if not why or why.startswith("FAULT") or one_run not in seen: return ("fails" if why.startswith("FAULT") else "none" if why else "holds"), why or "proved on this tree"
   if not (one := seen.get(one_run)): return "none", "its run was never played"
   if not one["good"]: return "fails", one["said"]
   return ("holds", f"played {one['when']}" + f". {one['said']}" * one["said"].startswith("NOT STEADY")) if same(one["at"], at(one_run)) else ("older", f"held on {one['at'].split()[0]}, {one['when']}, and furb changed since")
@@ -131,7 +132,10 @@ def play(stories, paid=False, again=False, only=None):
   """Play each run of these stories once, but those that hold on these very files, and keep what came of it."""
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
-  runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows and (only is None or one in only))]
+  runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if only is None or one in only)]
+  whole = [run for run in runs if bare(run) in rows]  # a criterion can take hours, so it is played by its own name alone, after all else and with nothing beside it
+  runs = [run for run in runs if run not in whole]
+  if whole and only is None: print(f"left out, since each plays by its own name alone: {', '.join(whole)}")
   furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
   at, seen = ground(), kept()
   if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
@@ -139,6 +143,13 @@ def play(stories, paid=False, again=False, only=None):
     runs = [run for run in runs if run not in held]
   env = {**os.environ, "FURB": furb, "FURB_BIN": furb, "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
   lock = threading.Lock()
+  def keep(run, good, said, began):
+    with lock:
+      seen = kept()  # another player can have written since
+      seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
+      (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
+      new.replace(folder() / "furb-stories.json")
+    print(f"{'holds' if good else 'FAILS'} {run} ({time.monotonic() - began:.0f} s)" + (f": {said[:300]}" if not good or said.startswith("NOT STEADY") else ""), flush=True)
   def each(run):
     if run.startswith("paid: ") and not paid: return print(f"left out, since it asks a real model: {run}")
     name, _, cases = bare(run).partition(":")
@@ -149,13 +160,12 @@ def play(stories, paid=False, again=False, only=None):
     args = cases.split(",") if cases else one["args"]
     good, said = once(file, args, env)
     if not good and (again := once(file, args, env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
-    with lock:
-      seen = kept()  # another player can have written since
-      seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
-      (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
-      new.replace(folder() / "furb-stories.json")
-    print(f"{'holds' if good else 'FAILS'} {run} ({time.monotonic() - began:.0f} s)" + (f": {said[:300]}" if not good or said.startswith("NOT STEADY") else ""), flush=True)
+    keep(run, good, said, began)
   with concurrent.futures.ThreadPoolExecutor(3) as pool: [*pool.map(each, runs)]
+  for run in whole if only is not None else ():
+    began, (good, said) = time.monotonic(), accept.judged(rows[bare(run)][3], ("asked", *["paid"] * paid), env=env)
+    if good == "open": print(f"left out: {run}: {said}")
+    else: keep(run, good == "holds", said, began)
 
 def watch(every):
   was = {key: mark for key, (mark, _) in states(read(LIST.read_text())).items()}
