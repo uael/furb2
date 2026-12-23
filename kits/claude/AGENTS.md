@@ -12,6 +12,8 @@ How the program of Claude serves an ask, where it differs from the extension of 
 The kit counts what the API says: on 618 replies `total_cost_usd` was the price of the four numbers of `done` to $0.00002, and a proxy saw one request
 for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku.
 **When requests write their past again**, `check/cached.py` says how much and why, and `python3 -B wire.py` here shows in 2 s, for nothing, whether the real Claude Code sends two requests of one past alike: put what you suspect into its `history`.
+It can fail with no fault here. A day in which two limits were reached and 159 agents began had 94.6 %, with 0.00 % for a past that changed. Count the first requests of new agents and the moves between accounts before you look into the program. Two agents with the same first_programs shared nothing, since the first turn names the agent.
+`check/covers.py` says what fills a limit in dollars. A share belongs to the moment when its reply was asked: read by the end of the reply, long ones told old shares late, and $196 became $121.
 To put a proxy there, set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()` of a copy, ask it for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
 The cache is asked for 5 minutes. An hour was believed better, but each write costs 2 times the input then: on 12,580 replies of three real records it cost 457 M of input, 5 minutes 412 M, and 5 minutes with

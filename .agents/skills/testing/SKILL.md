@@ -86,7 +86,7 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
-- Each test has a folder, a server and a port of its own, and ends its processes. Those that they began too: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Cases and planted faults of a `try.py` run at once.
+- Each test has a folder, a server and a port of its own, and ends its processes. Those that they began too: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each one that you killed before its folder goes, or it still writes there and `rmtree` raises. Cases and planted faults of a `try.py` run at once.
 - A check that runs others says each result as it ends, and gives each a limit. One that gathered them was silent for 20 minutes, and nobody could say which stood still.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 

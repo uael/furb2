@@ -28,6 +28,14 @@ When the accounts, their order, the credits or the fallback change, a reply that
 A sign-out is never shared between asks, and a limit always is. A person can lift a limit early, so a full account is tried again each half hour, and each minute by one ask alone while no other one serves (90): what Claude refuses costs no token. By each ask that waits (30), ten agents are refused at once.
 While every account is full the requests wait in the program, with no model asked, and go on by themselves (92). An agent that plans by what is left (0) holds back work that a reset, one press of a person, sets free.
 
+How a person knows which models there are, how much each reads and which one answered:
+
+| Option | Weight | Why |
+|---|---|---|
+| **`who` of a program gives `has` for each name, an object of whole model names with the tokens that each reads, and `done` gives `version`** | 88 | The program alone knows its service, and keeps the list for a day. With no network the last list stands. |
+| A row of its own for each model in `models()` | 45 | An agent that calls it reads hundreds of rows of OpenRouter. |
+| The list of Anthropic by a request of furb | 0 | The token of a subscription may leave only through Claude Code. So a name such as `opus` stands for the version that its last reply told. |
+
 A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
 The thinking of a reply is bound to the model, to the account and to each byte before it, the system text too. With another one the API drops it and
