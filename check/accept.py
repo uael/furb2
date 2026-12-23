@@ -1,6 +1,10 @@
 """accept.py [ID...]: run the check of each criterion of AGENTS.md and say what holds. It exits 1 when one fails.
 
 A criterion with no check is told as open and never as holding, so this list cannot claim more than a run has shown."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb]  # no check: a person or a program calls it
+# ///
 import pathlib, re, subprocess, sys, time
 
 root = pathlib.Path(__file__).resolve().parent.parent

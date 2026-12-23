@@ -67,7 +67,7 @@ pub(crate) async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, S
       return Ok(end);
     }
   }
-  Err(format!("{SUPERVISORS} keepers of it ended before it did, so a part of it may still run: {}\n{}", folder.display(), output(&folder.join("supervisor"))))
+  Err(format!("{SUPERVISORS} keepers of it ended before it did, so a part of it may still run: {}\n{}", folder.display(), output(&folder.join("supervisor")).text))
 }
 
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {

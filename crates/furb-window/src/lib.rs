@@ -23,7 +23,7 @@ use std::{io, path::Path, result};
 
 mod arena;
 #[cfg(test)]
-#[path = "../../../check/count.rs"]
+#[path = "../../count.rs"]
 mod count;
 mod fault;
 mod tree;

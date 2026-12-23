@@ -32,7 +32,7 @@ use std::{io, path::PathBuf, rc::Rc, result};
 
 mod call;
 #[cfg(test)]
-#[path = "../../../check/count.rs"]
+#[path = "../../count.rs"]
 mod count;
 mod fault;
 mod look;

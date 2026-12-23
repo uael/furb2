@@ -1,0 +1,2 @@
+about = "What NAME does for an agent, in one line."
+default = false  # whether each agent runs it from its start
