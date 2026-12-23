@@ -4,6 +4,7 @@ the person, and stand-ins write down what he says, read aloud, answer in the pla
 
   uv run kits/voice/try.py               each case, then each planted fault, which its case must see
   uv run kits/voice/try.py over lost     some cases by name, with no planted fault
+  uv run kits/voice/try.py over+         a case with the faults that are planted for it: what to run after a change of either
   uv run kits/voice/try.py page [folder] the page itself in real browsers that hear speech, with a model on this Mac that writes the words down:
                                          2 GB, and pictures in the folder
 
@@ -577,6 +578,8 @@ async def played(case, name, plant=None):
 
 async def main(names):
   known = {case.__name__: case for case in CASES}
+  plants = [plant for plant in PLANTS if not names or f"{plant[0].__name__}+" in names]
+  names = [name.rstrip("+") for name in names]
   if wrong := set(names) - {*known}:
     return f"no case {sorted(wrong)}: they are {[*known]}"
   if gone := [old for _, file, old, _ in PLANTS if (HERE / file).read_text().count(old) != 1]:
@@ -593,8 +596,7 @@ async def main(names):
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
-  if not names:
-    await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(PLANTS)])
+  await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
   if not bad:
     shutil.rmtree(BASE)
   return f"{bad} faults, see {BASE}" if bad else 0
