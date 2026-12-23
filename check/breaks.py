@@ -14,7 +14,7 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 # builds = true
 # reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
-import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, os, re, shutil, signal, socket, sqlite3, stat, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES, ME = {}, getpass.getuser()
@@ -152,6 +152,16 @@ await bash("echo twin own >> effect")
 answer("done")""", to="twin")
   s.answer(got, "twin"); s.rest()
   law(sorted(s.file("effect").splitlines()) == ["main task", "main word", "twin own"], "the effects are", s.file("effect").splitlines())
+
+@case
+def inherited(s):
+  """A copy held the keys of its source, so a question to it with a key that its source knew got the answer of the source."""
+  law(s.answer(s.ask("same", "answer(me.name)")) == "main", "main answered", s.said("answer"))
+  law(s.answer(s.ask("copy", "answer([await fork('twin'), await fork('done')])")) == ["twin", "done2"], "the copies are", s.said("answer"))
+  for more in range(2):
+    id = s.ask("same", "answer(me.name)", to="twin")
+    law(s.answer(id, "twin") == "twin" and id == s.ask("same", "answer(me.name)", to="twin"), "the copy answered", s.said("answer", "twin"))
+    s.rest(); s.again(); s.rest()
 
 @case
 def stops(s):
@@ -683,6 +693,15 @@ def stillborn(s):
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
 @case
+def named(s):
+  """An agent whose name was that of a file of the session, such as its socket, ended the daemon."""
+  for label in "socket", "lock":
+    law((s.place / label).exists(), "no file is named", label, "so this proves nothing")
+    law(s.answer(s.ask(label, f"answer(await start_agent({label!r}))")) == f"{label}2", "the agent is named", s.said("answer")[-1])
+  s.rest(); s.again()
+  law(s.answer(s.ask("a", "answer(me.name)", to="socket2"), "socket2") == "socket2", "after a start it says", s.said("answer", "socket2"))
+
+@case
 def damaged(s):
   """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
   s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
@@ -719,13 +738,15 @@ def tables(s):
   now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
   s.end()
-  for version, says in (*((old, "Begin a new") for old in range(now)), (now + 1, "a newer furb")):
+  for version, says in (*((old, "Begin a new") for old in range(5)), (now + 1, "a newer furb")):
     change(f"pragma user_version = {version}")
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
-  change(f"pragma user_version = {now}"); s.begin_again()
+  for sql in "create table page(one integer)", "alter table life add column saved integer", "alter table life add column size integer", "pragma user_version = 5": change(sql)  # the first form with one agent
+  s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
+  law(change("pragma user_version") == [(now,)], "the log of version 5 has the version", change("pragma user_version"))
 
 @case
 def between(s):
@@ -879,7 +900,13 @@ def halts(s):
   s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
   law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
   law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
-  s.send({"key": "end", "to": "main", "stop": id}); s.rest(); s.again()
+  s.send({"key": "end", "to": "main", "stop": id})
+  def asked():
+    """main has no answer for kid, and nothing waits for the whole, so a person is asked and nobody else."""
+    [of] = {said[1] for said in s.said("ask", calls=False) if said[5] == "kid"}
+    return s.calls() == [("main", s.question(f"{of} cannot go on: two replies did nothing. What now?"))]
+  s.until("one question to the people", 20, lambda: s.said("ask", calls=False)[-1][5] == "kid" and asked()); time.sleep(1); law(asked(), "after the question there runs", s.calls())
+  s.again()
   law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
 
 @case
@@ -1216,6 +1243,7 @@ def foreign(s):
   """A file that furb did not make stood where furb keeps one of its own, and furb took it for a new or a torn one and wrote over it."""
   id = s.ask("a", "answer(str(await bash('echo kept')))")
   s.answer(id); s.rest(); s.end()
+  shutil.rmtree(s.place / "main/spares")  # with a spare the session goes on, as the case spare shows
   log, beside, own, bad = s.place / "main/log", [s.place / "main/log-wal", s.place / "main/log-shm"], {}, []
   for one in (log, *beside): own[one] = one.read_bytes() if one.exists() else None
   def put(all_):
@@ -1248,6 +1276,105 @@ def foreign(s):
     s.end()
   s.begin_again()
   law(s.answer(s.ask("b", "answer(1)")) == 1, "the session does not go on")
+
+def spared(s, agent):
+  """Lose the log of an agent in each way, and see it go on from its last spare: it knows its past, hears once what was lost, and takes no name again."""
+  home = s.place / agent; log, spares = home / "log", home / "spares"
+  if agent != "main": s.answer(s.ask("begin", f"answer(await start_agent('{agent}'))"), most=40)
+  s.answer(s.ask("a", "x = 41\nwide = str(await bash('head -c 200000 /dev/zero | tr \"\\\\0\" x'))\nanswer(x)", to=agent), agent, 40); s.rest()
+  proven, pokes = lambda: sorted((p for p in spares.glob("*") if p.name.isdigit()), key=lambda p: int(p.name)), iter(range(10**6))
+  def poke(): s.send({"key": f"poke{next(pokes)}", "to": agent, "stop": "none"}); time.sleep(0.2)
+  def aged():
+    """Let ten minutes pass for the spares: each one that stands gets a time from an hour before."""
+    s.daemon.kill(); s.daemon.wait()
+    for p in proven(): p.rename(spares / str(int(p.name) - 3600))
+    s.begin_again()
+  def fresh():
+    aged()
+    def came(): poke(); return [p for p in proven() if int(p.name) > time.time() - 1800]
+    s.until("spare", 60, came); s.rest()
+  def told(): return [text for _, who, *_, text in s.said("message", agent, calls=False) if who == "@furb"]
+  def broken(keeps):
+    """Leave of the log what `keeps` gives. Its last writes go into it first, or they could heal it."""
+    db = sqlite3.connect(log); db.execute("pragma wal_checkpoint(truncate)").fetchall(); db.close()
+    whole = log.read_bytes(); log.write_bytes(keeps(whole))
+  def middle(whole):
+    at = whole.index(b"x" * 4000) // 4096 * 4096  # a page of a long text holds nothing else but the number of the next one
+    return whole[:at] + b"?" * 4096 + whole[at + 4096:]
+  def gone():
+    for p in home.glob("log*"):
+      if ".lost" not in p.name: p.unlink()
+  def twice(): gone(); last = proven()[-1]; last.write_bytes(last.read_bytes()[:6000])
+  def half(): log.rename(home / f"log.lost{int(proven()[-1].name) + 1}")
+  harms = {
+    "gone with its newest spare": twice, "written over": lambda: log.write_bytes(b"the state of a window\n" * 9000), "empty": lambda: log.write_bytes(b""), "cut": lambda: broken(lambda whole: whole[:9000]),
+    "damaged": lambda: broken(lambda whole: whole[:4096] + b"?" * (len(whole) - 4096)), "damaged in the middle": lambda: broken(middle), "gone": gone, "set aside just before a kill": half,
+  }
+  for n, (how, harm) in enumerate(harms.items(), 1):
+    fresh(); s.until("two spares", 20, lambda: len(proven()) == 2)
+    if how == "gone with its newest spare": fresh()
+    lost = s.ask(f"lost{n}", f"await bash('echo {n}')\nanswer({n})", to=agent); s.answer(lost, agent); s.rest(); s.daemon.kill(); s.daemon.wait()
+    harm()
+    was = log.read_bytes() if log.exists() else None
+    def goes():
+      """Start until the agent answers and has heard of its loss. A daemon that meets the damage as it runs ends, and the next one goes on."""
+      for turn in range(6):
+        with contextlib.suppress(TimeoutError, OSError, Broken, sqlite3.DatabaseError):
+          s.begin_again()
+          if turn == 0: s.daemon.kill(); s.daemon.wait(); continue  # a kill just after the spare took the place of the log
+          id = s.ask(f"b{n}", "answer(x + 1)", to=agent)
+          got = s.answer(id, agent, 40)
+          if len(told()) == n: return id, got
+          aged()  # nothing has read the damage yet, so the next spare finds it
+          for _ in range(50): poke()
+        s.daemon.kill(); s.daemon.wait()
+      law(False, "with a log that is", how, "the agent does not go on:", s.told())
+    id, got = goes()
+    law(got == 42, "with a log that is", how, "the agent says", s.said("answer", agent))
+    law(int(id[3:]) > int(lost[3:]), "with a log that is", how, "the name", id, "can be that of a lost call, after", lost)
+    heard = told()
+    law(len(heard) == n and str(home / "log.lost") in heard[-1], "with a log that is", how, "the agent hears", heard)
+    law(was is None or how in ("cut", "damaged", "damaged in the middle") or was in [p.read_bytes() for p in home.glob("log.lost*")], "with a log that is", how, "what stood in its place is gone")
+    law(f'lost{n}"' in (home / "words.jsonl").read_text(), "what a person said after the spare stands nowhere")
+    s.again(); s.answer(s.ask(f"c{n}", "answer(1)", to=agent), agent); law(len(told()) == n, "one more start tells it again", told())
+
+@case
+def spare(s):
+  """A log that was written over, lost or damaged was the end of its session, since no copy of it stood anywhere."""
+  spared(s, "main")
+
+@case
+def spare_kid(s):
+  """The same for an agent that is not the first one: a session began without it and said nothing."""
+  spared(s, "kid")
+
+@case
+def deleted(s):
+  """An agent that was deleted could stand there in part, and its spares would bring it back."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"), most=40)
+  s.answer(s.ask("b", "await bash('mkdir -p $TMPDIR/keeps && touch $TMPDIR/keeps/one')\nanswer(1)", to="kid"), "kid", 40)
+  s.until("spare of kid", 40, lambda: [p for p in (s.place / "kid/spares").glob("*") if p.name.isdigit()])
+  [one] = s.place.glob("kid/tmp/keeps/one")
+  os.chflags(one, stat.UF_IMMUTABLE) if hasattr(os, "chflags") else None
+  try:
+    s.answer(s.ask("c", "await retire('kid', delete=True)\nanswer(1)"), most=40)
+    s.until("end of the folder", 20, lambda: not (s.place / "kid").exists())
+    s.again()
+    law(s.agents() == ["main"], "after a restart there stand", s.agents())
+    law(s.answer(s.ask("d", "answer(await start_agent('kid'))"), most=40) == "kid", "a new agent of that name", s.said("answer"))
+  finally:
+    for left in s.place.glob(".gone/*/tmp/keeps/one"): os.chflags(left, 0)
+  s.again()
+  law(not [*s.place.glob(".gone/*")], "what could go now still stands")
+
+@case
+def reader(s):
+  """A copy of an agent closed a second handle on its log, and the system then took each lock from the log. SQLite calls that a way to corrupt it."""
+  look = "import fcntl, os, sys\ntry: fcntl.lockf(os.open(sys.argv[1], os.O_RDWR), fcntl.LOCK_EX | fcntl.LOCK_NB, 510, 0x40000002)\nexcept OSError: print('held')"
+  def held(): return subprocess.run([sys.executable, "-c", look, s.place / "main/log"], check=True, capture_output=True, text=True, timeout=60).stdout == "held\n"
+  law(held(), "the check itself finds no lock on a log that is open")
+  s.answer(s.ask("a", "answer(await fork('twin'))"), most=40); s.rest()
+  law(held(), "after a copy nobody holds the log")
 
 def over(s):
   """End a session and each command that it left."""
