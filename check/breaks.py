@@ -712,6 +712,14 @@ def halts(s):
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
+  why = next(said[4] for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4])
+  law(way := re.search(r"/back \d+", why), "no way on stands in", why)
+  s.send({"key": "far", "to": "kid", "command": "/back 9999"}, {"key": "on", "to": "kid", "command": way[0]})
+  s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
+  law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
+  law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
+  s.send({"key": "end", "to": "main", "stop": id}); s.rest(); s.again()
+  law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
 
 @case
 def shared(s):

@@ -104,8 +104,10 @@ struct Life {
   since: u32,
   sent: Vec<Box<RawValue>>,
   texts: Texts,
-  /// Why no more event enters it, until a person acts.
+  /// Why no more event enters it, until a person acts. It has no sandbox then, and none is on its way.
   halted: Option<String>,
+  /// The row to which a person takes it back from there, with his words.
+  freed: Option<(i64, Event)>,
 }
 
 impl Life {
@@ -282,11 +284,12 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   drop(pages);
   let prints = prints(sandbox.memory());
   for event in past {
-    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
+    let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
+    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
     let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
-      return Err(Fault::Refused(format!("row {} of the past gives other calls now: {calls:?} and not {:?}", event.row, event.calls)));
+      return Err(stuck(format!("gives other calls now: {calls:?} and not {:?}", event.calls)));
     }
     clock = said.clock;
   }
@@ -411,7 +414,7 @@ impl Session {
     for (event, _) in queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
       texts.after(&event.said)?;
     }
-    self.agents.insert(name.to_owned(), Life { sandbox: None, queue, stepping: was, row, at, clock: None, prints: Vec::new(), since: 0, sent, texts, halted: None });
+    self.agents.insert(name.to_owned(), Life { sandbox: None, queue, stepping: was, row, at, clock: None, prints: Vec::new(), since: 0, sent, texts, halted: None, freed: None });
     self.renew(name)?;
     let from = Snapshot {
       base: snapshots.join(format!("{}.{}", agent.base, self.interpreter.name())),
@@ -814,6 +817,9 @@ impl Session {
     let event = step.event;
     let agent = event.agent.clone();
     if kind(&event.said) == "back" {
+      if let Some(life) = self.agents.get_mut(&agent) {
+        life.queue.push_front((event, 0));
+      }
       return Ok(vec![self.stays(&agent, &told)?]);
     }
     let last = why.lines().last().unwrap_or_default();
@@ -829,8 +835,8 @@ impl Session {
     let cuts = self.agents.get(&agent).map_or(0, |life| life.stepping);
     if cuts > 3 {
       self.tell(&event, Err(told));
-      self.halt(&agent, &why);
-      return Ok(vec![task]);
+      self.halt(&agent, &format!("{why}\n/back {} goes on without it", step.row));
+      return Ok(Vec::new());
     }
     let next = self.again(event, &Undone { row: step.row, cuts, program, told })?;
     if let Some(life) = self.agents.get_mut(&agent) {
@@ -1267,12 +1273,14 @@ impl Session {
       one.refuse(&key, why);
       return Ok(());
     }
+    // An agent that cannot go on runs no command, so this one is done for it.
+    let back = command.as_deref().and_then(|line| line.strip_prefix("/back ")?.trim().parse().ok());
     match self.agents.get(&to) {
       None => {
         one.refuse(&key, &format!("no agent is named {to}"));
         return Ok(());
       }
-      Some(Life { halted: Some(why), .. }) => {
+      Some(Life { halted: Some(why), .. }) if back.is_none() => {
         one.refuse(&key, &format!("{to} cannot go on: {why}"));
         return Ok(());
       }
@@ -1280,14 +1288,25 @@ impl Session {
     }
     // The key names the person too, so nobody takes the key of another or one of furb.
     let event = Event { agent: to, key: Some(format!("{} {key}", one.caller.who)), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-    if self.known(&event)? {
-      return Ok(());
-    }
-    match command.and_then(|line| self.refuses(&event.agent, &line)) {
-      Some(why) => self.tell(&event, Err(why)),
-      None => self.receive(&event.agent.clone(), event),
-    }
+    tasks.extend(self.takes(event, command.as_deref(), back)?);
     Ok(())
+  }
+
+  /// Give an agent what a person said to it, once.
+  fn takes(&mut self, event: Event, command: Option<&str>, back: Option<i64>) -> Result<Option<Task>> {
+    let agent = event.agent.clone();
+    if self.known(&event)? {
+      return Ok(None);
+    }
+    if let Some(row) = back && let Some(life) = self.agents.get_mut(&agent) && life.halted.is_some() {
+      life.freed = Some((row, event));
+      return self.rehistory(&agent);
+    }
+    match command.and_then(|line| self.refuses(&agent, line)) {
+      Some(why) => self.tell(&event, Err(why)),
+      None => self.receive(&agent, event),
+    }
+    Ok(None)
   }
 
   /// What each client has not read yet. The log is the only queue, so a slow client costs no memory.

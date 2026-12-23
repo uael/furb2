@@ -1,9 +1,9 @@
 //! back: how an agent goes back to a moment of its past. What it began since is stopped first, then its sandbox opens as it was, and there it hears
 //! that it came back. The call that asks for it stays open until that stands in the log, so a kill on the way begins it again.
 use super::{Name, Session, Task, id};
-use crate::{Fault, Result, call::{self, Call}};
+use crate::{Result, call::{self, Call}};
 use furb_log::Event;
-use serde_json::json;
+use serde_json::{Value, json};
 
 impl Session {
   /// The call by which an agent goes back now, when there is one.
@@ -22,13 +22,23 @@ impl Session {
 
   /// Go on with the way back of an agent, when it is on one and nothing stands before the next part of it.
   pub(super) fn rehistory(&mut self, agent: &str) -> Result<Option<Task>> {
-    let Some(call) = self.leaving(agent).cloned() else { return Ok(None) };
-    if self.agents.get(agent).is_none_or(|life| life.sandbox.is_none() || life.lands()) {
+    let Some(life) = self.agents.get(agent) else { return Ok(None) };
+    let call = self.leaving(agent).cloned();
+    let (row, model, given, mut event) = match (&life.freed, call.as_ref().and_then(|call| self.open.get(call)).map(|said| Call::of(said))) {
+      (Some((row, event)), _) => (*row, Value::Null, Value::Null, event.clone()),
+      (None, Some(Ok(Call::Back(call::Back { to, model, given, .. })))) if life.sandbox.is_some() && !life.lands() => {
+        (to, model, given, Event { agent: agent.to_owned(), settles: call.iter().cloned().collect(), ..Event::default() })
+      }
+      _ => return Ok(None),
+    };
+    let Some(to) = self.log.moment(agent, row)? else {
+      if let Some(life) = self.agents.get_mut(agent) {
+        life.freed = None;
+      }
+      self.tell(&event, Err(format!("row {row} is no moment of {agent} that it can go back to")));
       return Ok(None);
-    }
-    let Some(Ok(Call::Back(call::Back { to, model, given, .. }))) = self.open.get(&call).map(|said| Call::of(said)) else { return Ok(None) };
-    let Some(to) = self.log.moment(agent, to)? else { return Ok(None) };
-    if self.gives_up(&call, to)? {
+    };
+    if self.gives_up(agent, &event.settles, to)? {
       return Ok(None);
     }
     let task = self.wake(agent, Some(to))?;
@@ -37,37 +47,40 @@ impl Session {
       let asked = which.0 == agent || matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == agent);
       asked.then(|| id(which, agent).into_owned())
     }).collect();
-    let said = json!(["back", to, model, open, given]).to_string();
+    event.said = json!(["back", to, model, open, given]).to_string();
     if let Some(life) = self.agents.get_mut(agent) {
-      life.queue.push_front((Event { agent: agent.to_owned(), said, settles: vec![call], ..Event::default() }, 0));
+      life.queue.push_front((event, 0));
     }
     Ok(Some(task))
   }
 
   /// Stop what an agent began since a moment, and say whether a part of it still runs. An agent that it began lives on. A write goes to its
   /// end, which is near, so it never changes a file after its agent went back.
-  fn gives_up(&mut self, call: &Name, since: i64) -> Result<bool> {
+  fn gives_up(&mut self, agent: &str, but: &[Name], since: i64) -> Result<bool> {
     let row = |name: &str| name.trim_start_matches(|c: char| !c.is_ascii_digit()).parse::<i64>().unwrap_or(0);
-    let later: Vec<Name> = self.open.keys().filter(|which| which.0 == call.0 && *which != call && row(&which.1) > since && !which.1.starts_with("agent")).cloned().collect();
-    for which in later {
+    let later = |which: &&Name| which.0 == agent && !but.contains(which) && row(&which.1) > since && !which.1.starts_with("agent");
+    let left: Vec<Name> = self.open.keys().filter(later).cloned().collect();
+    for which in left {
       let ended = format!("done {}", which.1);
-      if self.agents.get(&call.0).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
+      if self.agents.get(agent).is_some_and(|life| life.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&ended))) {
         self.settle(&[which])?;
       } else if !which.1.starts_with("write") && !self.log.stopped(&which.0, &which.1)? {
         self.leave(which)?;
       }
     }
-    Ok(self.open.keys().any(|which| which.0 == call.0 && which != call && row(&which.1) > since && !which.1.starts_with("agent")))
+    Ok(self.open.keys().any(|which| later(&which)))
   }
 
   /// An agent that cannot go back stays where it is, and who asked for it hears why.
   pub(super) fn stays(&mut self, agent: &str, why: &str) -> Result<Task> {
-    if let Some(life) = self.agents.get_mut(agent) && life.lands() {
-      life.queue.pop_front();
-    }
-    let call = self.leaving(agent).cloned().ok_or_else(|| Fault::Refused(format!("{agent} went back and nobody asked for it")))?;
+    let event = self.agents.get_mut(agent).filter(|life| life.lands()).and_then(|life| life.queue.pop_front());
     let task = self.wake(agent, None)?;
-    self.end(&call, Err(why.to_owned()), None);
+    if let Some((event, _)) = event {
+      self.tell(&event, Err(why.to_owned()));
+      for call in &event.settles {
+        self.end(call, Err(why.to_owned()), None);
+      }
+    }
     Ok(task)
   }
 }

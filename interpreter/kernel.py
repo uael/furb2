@@ -177,7 +177,7 @@ def back(to, model, stands, given):
     if a.by:  # who awaited it is gone, so its end is told
       a.heard = False
       for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
-  furb.me.model = model
+  furb.me.model = model or furb.me.model  # a person who takes back an agent that cannot go on names none
   furb._offered.clear()
   for x in left:
     if not getattr(x, "who", ""): furb.hearer(x.by).unread = True  # nobody else goes on with it

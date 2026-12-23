@@ -683,6 +683,8 @@ A person or an agent goes back to a message, with the files as they were or not,
   moment: play took 0.06 to 0.6 ms an event, and 1.92 s for 30,012 events). It hears in an event what is over and what still stands.
 - The programs of that time are let go, and what a kit does for itself goes on (88). To let go of all (40) lost a skill that a message named.
 - An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
+- An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90). The core does it,
+  since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
 - The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
   to them. The kit is not named back (40), since that is the word of the event.
 
