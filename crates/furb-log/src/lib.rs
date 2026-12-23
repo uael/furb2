@@ -323,12 +323,13 @@ impl Log {
 /// or the call itself. Entries are written to the end of `to`, straight from the file, so a long text is copied once.
 impl Log {
   /// Writes the rows after the number `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the number of
-  /// the last one, or `after` when there is none.
+  /// the last one, or `after` when there is none. With 4 MiB in `to` it takes no more rows.
   pub fn entries(&self, after: i64, most: i64, to: &mut Vec<u8>) -> Result<i64> {
     entries::entries(&self.db, after, most, to)
   }
 
-  /// Writes the last `most` rows before the number `before`, in order, as one line `{"older": [...]}`.
+  /// Writes the last `most` rows before the number `before`, in order, as one line `{"older": [...]}`. Of long rows it takes fewer, about
+  /// 4 MiB in sum and one at least.
   pub fn older(&self, before: i64, most: i64, to: &mut Vec<u8>) -> Result<()> {
     entries::older(&self.db, before, most, to)
   }
