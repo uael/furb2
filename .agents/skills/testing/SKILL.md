@@ -17,6 +17,7 @@ After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <fo
 To prove a repair on the session that broke, copy its home and its room into the folders of a `Session` of `check/kills.py` and start the daemon there: a script stands in place of the model, and the log says whether the session goes on.
 See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
 A check of a judge plays the good case first and ends when it is refused: a setup that is broken refuses each bad case too, so those refusals prove nothing.
+Before a check leaves out a part of what a program says, look whether furb leaves it out too: the try of the kit claude dropped each line `note: `, and furb took those lines for the reason of the fault.
 
 ## The pure core: try them all
 
