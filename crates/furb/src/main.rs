@@ -1,19 +1,18 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
 mod act;
-mod config;
 mod door;
 mod fault;
 mod look;
 mod session;
-mod shipped;
 mod talk;
 mod window;
 
-use crate::{config::{Config, Known, near}, fault::{Fault, Result}, session::Session, shipped::Shipped};
+use crate::{fault::{Fault, Result}, session::Session};
 use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Guest;
+use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
-use serde_json::json;
+use serde_json::Value;
 use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
 const DOOR: &str = "door";
@@ -67,7 +66,7 @@ impl Here {
 
   /// The settings of now, as one that looks at the files alone sees them.
   fn config(&self) -> Config {
-    Config::read(&self.shipped, &self.places(), None, &Known::new())
+    Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
   fn guest(&self) -> Result<Guest> {
@@ -118,8 +117,8 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
     ["--schema"] => Ok(format!("{:#}", all.schema())),
     [key] => all.told(key),
     [key, value @ ..] => {
-      let asked = serde_json::from_value(json!(["config", null, key, value.join(" "), place]))?;
-      all.set(&here.shipped, &places, &asked)
+      let wish = Wish { key: (*key).to_owned(), value: Value::String(value.join(" ")), place: place.to_owned() };
+      all.set(&here.shipped, &places, &wish)
     }
   };
   print(told.map_err(Fault::Refused)?.trim_end())

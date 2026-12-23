@@ -8,6 +8,7 @@ rust-version = "1.100"
 
 [workspace.dependencies]
 furb-agent = { path = "crates/furb-agent" }
+furb-config = { path = "crates/furb-config" }
 furb-log = { path = "crates/furb-log" }
 furb-machine = { path = "crates/furb-machine" }
 puns = "0.3.0-beta.4"

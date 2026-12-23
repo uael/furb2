@@ -712,6 +712,7 @@ version = "0.1.0"
 dependencies = [
  "compio",
  "furb-agent",
+ "furb-config",
  "furb-log",
  "furb-machine",
  "futures-util",
@@ -719,7 +720,6 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror",
- "toml_edit",
  "unicode-segmentation",
  "unicode-width",
 ]
@@ -734,6 +734,16 @@ dependencies = [
  "serde_json",
  "thiserror",
  "wasmtime",
+]
+
+[[package]]
+name = "furb-config"
+version = "0.1.0"
+dependencies = [
+ "furb-machine",
+ "serde_json",
+ "thiserror",
+ "toml_edit",
 ]
 
 [[package]]

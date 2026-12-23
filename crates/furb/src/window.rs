@@ -3,7 +3,8 @@
 mod draw;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, shipped::Shipped, talk};
+use crate::{Here, fault::{Fault, Result}, talk};
+use furb_config::Shipped;
 use furb_machine::files;
 use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;

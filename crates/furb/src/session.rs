@@ -2,14 +2,13 @@
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
 use crate::{
   act::{self, Act},
-  config::{Config, Known, near},
   door::{self, Asked, Client},
   fault::{Fault, Result},
   look::{self, Look},
-  shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use furb_machine::files::{self, Answer, Change, Got, Places, Wanted};
+use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_agent::{Guest, Heap, Said, Stopped};
 use furb_machine::job::{self, How, Keeper, Spec};
 use furb_log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind};
@@ -39,7 +38,7 @@ pub(crate) enum Task {
   Files { act: Name, places: Places, wanted: Wanted },
   Plan { act: Name, real: PathBuf, new: act::Write, seen: Option<String>, was: Option<(PathBuf, Option<String>, String)> },
   Make { act: Name, change: Change },
-  Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, one: act::Setting },
+  Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, wish: Wish },
   Accept(Rc<UnixListener>),
   Hear { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
@@ -234,7 +233,7 @@ async fn run(task: Task) -> Done {
       }
     }
     Task::Make { act, change } => Done::Ended { act, got: apart(move || change.make()).await },
-    Task::Set { act, config, shipped, places, one } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &one).map(|told| ended(json!(told)))).await },
+    Task::Set { act, config, shipped, places, wish } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &wish).map(|told| ended(json!(told)))).await },
     Task::Accept(door) => {
       let stream = door.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { door, stream }
@@ -304,7 +303,7 @@ impl Session {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
       known.insert(key, (value, file.zip(line)));
     }
-    let config = Config::read(&shipped, &places, None, &known).kept(&shipped, &places);
+    let config = Config::read(&shipped, &places, &known).kept(&shipped, &places);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
       commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0, writes: BTreeMap::new(),
@@ -404,7 +403,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
     for old in life.texts.kits.iter().filter(|(kit, ..)| !self.config.runs(kit)) {
-      match self.config.kit(&old.0).map(|kit| shipped::run(&self.config, kit)).transpose()?.flatten() {
+      match self.config.kit(&old.0).map(|kit| furb_config::run(&self.config, kit)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -430,7 +429,7 @@ impl Session {
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     if self.config.stale() {
-      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known).kept(&self.shipped, &self.places);
+      self.config = self.config.again(&self.shipped, &self.places, &self.known).kept(&self.shipped, &self.places);
       self.read += 1;
       self.turn()?;
     }
@@ -862,7 +861,7 @@ impl Session {
         if one.value.is_null() || one.value == "" {
           self.end(&act, self.config.told(&one.key).map(|told| json!(told)), None);
         } else {
-          return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
+          return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, wish: one.into() }));
         }
       }
       Ok(Act::Cost(_)) => self.end(&act, Ok(json!(self.log.cost()?)), None),
@@ -970,7 +969,7 @@ impl Session {
           return Ok(());
         }
       };
-      runs.extend(shipped::run(&self.config, kit)?);
+      runs.extend(furb_config::run(&self.config, kit)?);
       for need in &kit.needs {
         if !names.contains(need) {
           names.push(need.clone());
