@@ -470,5 +470,5 @@ fn main() -> ExitCode {
     Err(why) => Err(misfit(&why)),
   };
   let Err(why) = done else { return ExitCode::SUCCESS };
-  if writeln!(io::stderr(), "furb: {why}").is_err() { ExitCode::from(2) } else { ExitCode::FAILURE }
+  if talk::tell(&format!("furb: {why}")).is_err() { ExitCode::from(2) } else { ExitCode::FAILURE }
 }

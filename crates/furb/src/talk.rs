@@ -1,12 +1,19 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
 use crate::{Here, print};
-use furb_machine::{Fault, Result, job};
+use furb_machine::{Fault, Result, homed, job};
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+
+/// Says a line on stderr. A terminal gets `~` for the home, since a person reads there, and a pipe gets each path whole, since a program does.
+pub(crate) fn tell(text: &str) -> io::Result<()> {
+  let mut to = io::stderr();
+  let home = env::home_dir().filter(|_| to.is_terminal());
+  writeln!(to, "{}", home.map_or_else(|| text.to_owned(), |home| homed(&home, text)))
+}
 
 pub(crate) fn note(text: &str) -> Result<()> {
-  writeln!(io::stderr(), "furb: {text}").map_err(Fault::at("stderr"))
+  tell(&format!("furb: {text}")).map_err(Fault::at("stderr"))
 }
 
 /// All that comes by a pipe or from a file, and nothing from a terminal. A pipe that stays open is said, since this process then waits.
@@ -39,7 +46,7 @@ fn went(text: &str, line: &Value) -> io::Result<()> {
     None if named(&format!("@{agent}")) => format!("it went to {agent}"),
     None => format!("it went whole to {agent}: a name in front leads only to an agent or a person who is here, with words behind it"),
   };
-  writeln!(io::stderr(), "furb: {told}")
+  tell(&format!("furb: {told}"))
 }
 
 /// A word of a JSON value for a person: a text as it stands, and all else as JSON.
@@ -180,5 +187,5 @@ fn happened(line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io
   };
   let (head, agent) = (told.get(..told.floor_char_boundary(4000)).unwrap_or_default(), word("/agent"));
   let (agent, more) = (if agent == MAIN { String::new() } else { format!("[{agent}] ") }, if head.len() < told.len() { " [...]" } else { "" });
-  writeln!(io::stderr(), "{agent}{head}{more}").map(|()| None)
+  tell(&format!("{agent}{head}{more}")).map(|()| None)
 }

@@ -344,7 +344,7 @@ impl Config {
     let schema = all.shipped.home.join(SCHEMA);
     if !ours(&schema) {
       all.stamps.push((schema.clone(), stamp(&schema)));
-      all.refuse((all.short(&schema), 0, 0), "", FOREIGN.to_owned());
+      all.refuse((all.places.short(&schema), 0, 0), "", FOREIGN.to_owned());
     }
 
     let [mine, shared, own] = [(all.shipped.mine.clone(), LAST), (all.shared(), PROJECT), (all.shipped.own.clone(), OWN)].map(|(path, rank)| all.parsed(&path, rank));
@@ -383,10 +383,6 @@ impl Config {
     Self::read(self.shipped.clone(), self.places.clone(), Some(self), known)
   }
 
-  fn short(&self, path: &Path) -> String {
-    path.strip_prefix(&self.places.home).map_or_else(|_| path.display().to_string(), |rest| format!("~/{}", rest.display()))
-  }
-
   fn long(&self, path: &str) -> PathBuf {
     let home = &self.places.home;
     if path == "~" { home.clone() } else { path.strip_prefix("~/").map_or_else(|| PathBuf::from(path), |rest| home.join(rest)) }
@@ -412,7 +408,7 @@ impl Config {
   /// What a file says, or nothing when it is absent or cannot be read, and then what is wrong names it.
   fn parsed(&mut self, path: &Path, rank: usize) -> Option<Source> {
     self.stamps.push((path.to_owned(), stamp(path)));
-    let file = self.short(path);
+    let file = self.places.short(path);
     let (line, why) = match fs::read_to_string(path) {
       Err(why) if why.kind() == io::ErrorKind::NotFound => return None,
       Err(why) => (0, why.to_string()),
@@ -777,7 +773,7 @@ impl Config {
     let path = self.shipped.home.join(SCHEMA);
     let stands = !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema);
     if !stands && let Err(why) = files::replace(&path, schema.as_bytes()) {
-      self.refuse((self.short(&path), 0, 0), "", why.to_string());
+      self.refuse((self.places.short(&path), 0, 0), "", why.to_string());
     }
     self
   }
@@ -826,7 +822,7 @@ impl Config {
     // What gives the value now, or the value for all models while none stands for these.
     let from = [key, plain].into_iter().find_map(|key| self.key(key)?.from.as_ref()).map(|(file, _)| file.as_str());
     let path = match place {
-      "" if from == Some(&self.short(own)) => own,
+      "" if from == Some(&self.places.short(own)) => own,
       "session" => own,
       "project" => &shared,
       "" | "mine" | "here" => mine,
@@ -840,25 +836,25 @@ impl Config {
       Err(why) if why.kind() == io::ErrorKind::NotFound => (if path == mine { named(&self.shipped) } else { String::new() } + HEAD, String::new()),
       got => (String::new(), got.map_err(fault)?),
     };
-    let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.short(path));
+    let mend = |(line, why)| format!("{}:{line}: mend this first: {why}", self.places.short(path));
     let mut doc: DocumentMut = text.parse().map_err(|why| mend(torn(&text, &why)))?;
 
     let folder = &self.places.folder;
     let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
     let within = |item: &Item, key: &str| parts(key).iter().try_fold(item, |item, part| item.get(part)).is_some();
     let gives = |key: &str| parted().filter(|(_, item)| within(item, key)).filter_map(|(name, _)| Some((self.covers(name)?, name))).max().map(|(_, name)| name);
-    let here = || parted().find(|(name, _)| self.long(name) == *folder).map_or_else(|| self.short(folder), |(name, _)| name.to_owned());
+    let here = || parted().find(|(name, _)| self.long(name) == *folder).map_or_else(|| self.places.short(folder), |(name, _)| name.to_owned());
     let part = match place {
       "here" => Some(here()),
-      "" if path == mine => gives(key).or_else(|| gives(plain)).map(str::to_owned).or_else(|| (from == Some(&self.short(&shared))).then(here)),
+      "" if path == mine => gives(key).or_else(|| gives(plain)).map(str::to_owned).or_else(|| (from == Some(&self.places.short(&shared))).then(here)),
       _ => place.starts_with(['~', '/']).then(|| place.to_owned()),
     };
     let way: Vec<String> = part.map(|part| ["project".to_owned(), part]).into_iter().flatten().chain(parts(key).into_iter().map(str::to_owned)).collect();
-    put(&mut doc, &way, want.as_ref()).map_err(|why| format!("{}: {why}", self.short(path)))?;
+    put(&mut doc, &way, want.as_ref()).map_err(|why| format!("{}: {why}", self.places.short(path)))?;
     files::replace(path, format!("{head}{doc}").as_bytes()).map_err(fault)?;
     drop(lock);
     let new = self.again(&Known::new()).kept();
-    Ok(self.moved(&new, key, (want, &self.short(path))))
+    Ok(self.moved(&new, key, (want, &self.places.short(path))))
   }
 
   /// The old value of a setting and the new one with its line, and each line that wins over the one that was written.

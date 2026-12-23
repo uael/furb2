@@ -3,7 +3,7 @@
   python3 check/usage.py
 
 A script stands in place of the model, so a word that goes there by mistake costs nothing. Each planted fault is a program in front of furb
-that brings the fault back, and the same judge must see it. At the end a text that only speaks of --help must still reach the session."""
+that brings the fault back, and the same judge must see it. A person at a terminal reads ~ for his home, and a pipe gets the path whole. At the end a text that only speaks of --help must still reach the session."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.usage]
@@ -11,7 +11,7 @@ that brings the fault back, and the same judge must see it. At the end a text th
 # builds = true
 # reads = ["check/scripted"]
 # ///
-import os, shutil, sqlite3, subprocess, sys
+import os, pty, shutil, sqlite3, subprocess, sys
 from kills import FURB, TMP, Session
 
 COMMANDS = "ask", "say", "watch", "stop", "config", "run", "sessions", "serve", "socket", "keep", "compile"
@@ -23,6 +23,7 @@ PLANTS = [  # each with the call that must show it, and what stands in front of 
   ("a command is not listed", "--help", 'case "$1" in --help) "$FURB" --help | grep -v "^  watch";; *) exec "$FURB" "$@";; esac'),
   ("a usage has no example", "ask -h", 'case "$2" in -h) "$FURB" "$@" | grep -v Example;; *) exec "$FURB" "$@";; esac'),
   ("a mistyped command names no other", "sya", '[ "$1" != sya ] || { echo "furb: no command has the name sya" >&2; exit 1; }; exec "$FURB" "$@"'),
+  ("a terminal shows a home whole", "serve ~/none", 'case "$*" in "serve "*/none) "$FURB" "$@" 2>&1 | cat >&2; exit 1;; esac; exec "$FURB" "$@"'),
   ("help is told as a fault", "ask --help", 'case "$2" in --help) "$FURB" "$@"; exit 1;; esac; exec "$FURB" "$@"'),
 ]
 
@@ -38,6 +39,15 @@ class Place(Session):
     try: got = subprocess.run([*program, *words], cwd=self.work, env={**self.env, "FURB": FURB}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=bound)
     except subprocess.TimeoutExpired: return None, "", f"it never ended in {bound} s"
     return got.returncode, got.stdout, got.stderr
+
+  def faulted(self, program, *words):
+    """What stands on a terminal, and what comes by a pipe, when a command with these words fails under a home of its own."""
+    ours, theirs = pty.openpty()
+    how = {"cwd": self.work, "env": {**self.env, "FURB": FURB, "HOME": str(self.folder)}, "stdin": subprocess.DEVNULL, "stdout": subprocess.DEVNULL, "timeout": BOUND}
+    try:
+      subprocess.run([*program, *words], stderr=theirs, **how)
+      return os.read(ours, 4000).decode(), subprocess.run([*program, *words], stderr=subprocess.PIPE, text=True, **how).stderr
+    finally: os.close(ours), os.close(theirs)
 
   def daemons(self): return subprocess.run(["pgrep", "-f", f"serve {self.work.resolve()}"], capture_output=True, text=True).stdout.split()
 
@@ -64,6 +74,9 @@ def judge(place, program):
     law((code, out) == (1, "") and f"\nUsage: furb {words[0]}" in err and f"\nExample: furb {words[0]}" in err, words, code, out, err)
   code, out, err = place.furb(program, "--in", "x", "sessions")
   law((code, out) == (1, "") and "it takes no --in" in err, ["--in", "x", "sessions"], code, out, err)
+  shown, piped = place.faulted(program, "serve", f"{place.folder}/none")
+  law("furb: ~/none: " in shown and str(place.folder) not in shown, ["serve", "~/none"], "a terminal shows", shown)
+  law(f"furb: {place.folder}/none: " in piped, ["serve", "~/none"], "a pipe gets", piped)
   law(not (place.folder / "h/sessions").exists(), ["..."], "a session was made")
   law(not (runs := place.daemons()), ["..."], "daemons run", runs)
   return faults

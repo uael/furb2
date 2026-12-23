@@ -1,4 +1,4 @@
-//! What [`crate`] offers beside its two parts: a fault, the clock and a lock.
+//! What [`crate`] offers beside its two parts: a fault, words for a person, the clock and a lock.
 use crate::Fault;
 use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
@@ -9,6 +9,20 @@ pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Faul
 pub(crate) fn from<E: Error + 'static>(why: &E) -> Fault {
   let from = type_name::<E>();
   Fault(format!("{}: {why}", from.split_once("::").map_or(from, |(from, _)| from)))
+}
+
+pub(crate) fn homed(home: &Path, text: &str) -> String {
+  let Some(home) = home.to_str().map(|home| home.trim_end_matches('/')).filter(|home| !home.is_empty()) else { return text.to_owned() };
+  let named = |sign: char| sign.is_alphanumeric() || matches!(sign, '/' | '.' | '-' | '_');
+  let mut parts = text.split(home);
+  let mut told = parts.next().unwrap_or_default().to_owned();
+  for rest in parts {
+    // A sign of a name at either side makes it a part of another path, such as `/home/ada` in `/home/adam`.
+    let other = told.ends_with(named) || rest.starts_with(|sign| sign != '/' && named(sign));
+    told.push_str(if other { home } else { "~" });
+    told.push_str(rest);
+  }
+  told
 }
 
 #[expect(clippy::disallowed_methods, reason = "this is the one place that reads the clock")]

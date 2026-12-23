@@ -38,12 +38,12 @@ impl<'a> Far<'a> {
   }
 }
 
-/// Join a login to the socket of a session: `furb socket`, or `furb socket <name>` for the key of a guest. The first line names the folder, and
-/// what follows goes through as it stands. The session hears the name of a guest from here before it hears a byte of him.
+/// Join a login to the socket of a session: `furb socket`, or `furb socket <name>` for the key of a guest. The first line names the folder and
+/// the home there, and what follows goes through as it stands. The session hears the name of a guest from here before it hears a byte of him.
 pub(crate) fn socket(guest: Option<&str>) -> Result<()> {
   let mut from = BufReader::new(io::stdin());
   let got = open(guest, &mut from);
-  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.to_string()}), |(_, folder)| json!({"opened": folder}));
+  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.to_string()}), |(_, folder)| json!({"opened": folder, "home": env::home_dir().map(|home| home.display().to_string())}));
   writeln!(io::stdout(), "{told}").and_then(|()| io::stdout().flush()).map_err(Fault::at("the link"))?;
   pump(from, got?.0).map_err(Fault::at("the link"))
 }
