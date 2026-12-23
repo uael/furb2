@@ -92,28 +92,37 @@ def imports(files, path, places):
   for word in re.findall(r"\w+", " ".join(re.findall(r"(?m)^\s*(?:import|from) .*", (ROOT / path).read_text()))):
     if f"check/{word}.py" in files: imports(files, f"check/{word}.py", places)
 
-def found(files):
-  """Each check of this tree by its name, as its head says it."""
+def declared(files, path):
+  """The checks that a file says in its head. A ValueError says what is wrong with it."""
+  head, checks = re.search(r"(?ms)^# /// script$(.*?)^# ///$", (ROOT / path).read_text()), {}
+  if not head: raise ValueError(f"{path} does not say what it is. Begin it with a head as check/size.py has, or with an empty [tool.furb] when it is no check")
+  try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"].items()
+  except (tomllib.TOMLDecodeError, KeyError, AttributeError) as why: raise ValueError(f"the head of {path}: {why!r}")
+  for name, needs in tables:
+    if not isinstance(needs, dict) or needs.keys() - {"when", "reads", "builds", "args"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): raise ValueError(f"the head of {path}: {name} takes when, reads, builds and args, and when is commit, change, after, bench or asked: {needs}")
+    if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: raise ValueError(f"{path} reads {gone[0]}, and nothing here has that name")
+    if name in SLOW and needs["when"] in ("commit", "change"): raise ValueError(f"{path}: {name} is one of the slow checks, and nobody waits for those at a change: when = \"after\"")
+    if name in LONG and needs["when"] != "asked": raise ValueError(f"{path}: {name} may take hours, so only its name calls it: when = \"asked\"")
+    builds, places = needs.get("builds", False), {*needs.get("reads", [])}
+    if builds: places |= {*RUST, *TEXTS} - {"xtask"}
+    elif "reads" not in needs: places.add("")
+    if path.startswith("kits/"): places.add(path.rsplit("/", 1)[0])
+    imports(files, path, places)
+    checks[name] = {"when": needs["when"], "builds": builds, "args": needs.get("args", []), "places": sorted(places), "file": path}
+  return checks
+
+def found(files, wrong=None):
+  """Each check of this tree by its name, as its head says it. `wrong` gets what is wrong with a file by its path: many write in one folder, so one that is half written is red by itself and ends no other check. A name belongs to the file that was committed with it."""
   own = {"when": "change", "builds": False, "args": [], "places": RUST}
-  checks = {name: {**own, "when": "after" if name == "docs" else "change"} for name in OWN}  # a broken link in a doc hurts nobody before the landing
-  for path in files:
-    if not re.fullmatch(r"check/[^/]+\.py|kits/[^/]+/try[^/]*\.py", path): continue
-    head = re.search(r"(?ms)^# /// script$(.*?)^# ///$", (ROOT / path).read_text())
-    if not head: sys.exit(f"{path} does not say what it is. Begin it with a head as check/size.py has, or with an empty [tool.furb] when it is no check")
-    try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"]
-    except (tomllib.TOMLDecodeError, KeyError) as why: sys.exit(f"the head of {path}: {why!r}")
-    for name, needs in tables.items():
-      if needs.keys() - {"when", "reads", "builds", "args"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): sys.exit(f"the head of {path}: {name} takes when, reads, builds and args, and when is commit, change, after, bench or asked: {needs}")
-      if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: sys.exit(f"{path} reads {gone[0]}, and nothing here has that name")
-      if name in checks: sys.exit(f"{path} takes the name {name}, which another check has")
-      if name in SLOW and needs["when"] in ("commit", "change"): sys.exit(f"{path}: {name} is one of the slow checks, and nobody waits for those at a change: when = \"after\"")
-      if name in LONG and needs["when"] != "asked": sys.exit(f"{path}: {name} may take hours, so only its name calls it: when = \"asked\"")
-      builds, places = needs.get("builds", False), {*needs.get("reads", [])}
-      if builds: places |= {*RUST, *TEXTS} - {"xtask"}
-      elif "reads" not in needs: places.add("")
-      if path.startswith("kits/"): places.add(path.rsplit("/", 1)[0])
-      imports(files, path, places)
-      checks[name] = {"when": needs["when"], "builds": builds, "args": needs.get("args", []), "places": sorted(places), "file": path}
+  checks, wrong = {name: {**own, "when": "after" if name == "docs" else "change"} for name in OWN}, {} if wrong is None else wrong  # a broken link in a doc hurts nobody before the landing
+  known = {*git("ls-tree", "-r", "-z", "--name-only", "HEAD", "--", "check", "kits").split("\0")}
+  for path in sorted(files, key=lambda path: (path not in known, path)):
+    if not re.fullmatch(r"check/[^/.][^/]*\.py|kits/[^/]+/try[^/]*\.py", path): continue  # one that begins with a dot is a try of its author
+    try: more = declared(files, path)
+    except FileNotFoundError: continue  # its author took it away just now
+    except (ValueError, OSError) as why: wrong[path] = f"{why}"; continue
+    if twice := more.keys() & checks.keys(): wrong[path] = f"{path} takes the name {', '.join(sorted(twice))}, which another check has"
+    else: checks |= more
   return checks
 
 def processes():
@@ -304,10 +313,10 @@ def one(name, check, cases, digest):
 def main(words):
   bench, words = words[:1] == ["--bench"], [word for word in words if word != "--bench"]
   files = tree("all")
-  checks = found(files)
+  checks = found(files, wrong := {})
   if words == ["--list"]: return print(*(f"{name:<12}{check['when']:<8}{' '.join(check['places'])}" for name, check in checks.items()), sep="\n")
   asked = {name: cases.split(",") if cases else None for name, _, cases in (word.partition(":") for word in words if word not in ("--quick", "--all", "--long"))}
-  if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}")
+  if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}{''.join(f'. {why}' for why in wrong.values())}")
   wanted = ["bench"] if bench else ["commit", "change", "after"] if "--all" in words else ["after"] if "--long" in words else ["commit"] if "--quick" in words else ["commit", "change"]
   due = [(name, check, asked.get(name), number(files, check["places"])) for name, check in checks.items() if name in asked or not asked and check["when"] in wanted]
   if not due: sys.exit("no check here says when = \"bench\", so nothing is measured")
@@ -315,7 +324,8 @@ def main(words):
   if held: print("held before on the same files:", *held, flush=True)
   broke = {name: fault.read_text() for name, _, _, digest in due if name not in asked and not bench and name not in held and (fault := proof(name, digest).with_suffix(".fault")).exists()}
   for name, fault in broke.items(): print(f"{name}: fails, as before on the same files, and cargo xtask check {name} plays it again. It took {fault}", end="", flush=True)
-  good = not broke
+  if not asked and not bench: print(*(f"{path}: fails\n  {why}\n" for path, why in wrong.items()), sep="", end="", flush=True)
+  good = not broke and (bool(asked) or bench or not wrong)
   if any((check["builds"] or name in OWN) and name not in held and name not in broke for name, check, _, _ in due): warm(files)
   threading.Thread(target=watch, daemon=True).start()
   for short, room in (True, None), (False, 0 if bench else FREE): good &= played([row for row in due if row[0] not in held and row[0] not in broke and (row[1]["when"] in ("commit", "change")) == short], room)

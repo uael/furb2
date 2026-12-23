@@ -23,10 +23,10 @@ threading.Thread(target=bridge).start()
 EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["check/stands.py"]\n'
 PLANTS = [  # the law that sees it, and the edit
   ("what held", 'and not bench and proof(name, digest).exists()]', "and False]"), ("what broke", 'due if row[0] not in held and row[0] not in broke', "due if row[0] not in held"),
-  ("what broke", "  good = not broke\n", "  good = True\n"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
+  ("what broke", "  good = not broke and", "  good = True or"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
   ("a name", "if name not in asked and not bench and name not in held and", "if name not in held and"), ("a kill", "elif wrong and not 0 <= CODES.get(name, 1) <= 128:", "elif False:"),
   ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
-  ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
+  ("an open file", "[^/.][^/]*", "[^/]+"), ("an open file", 'wrong[path] = f"{why}"; continue', 'sys.exit(f"{why}")'), ("an open file", "(path not in known, path)", "path"), ("an open file", "or not wrong)", "or True)"),
   ("a slow one", "if time.monotonic() - run.began > run.most and", "if False and"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
   ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
@@ -58,6 +58,11 @@ def played(source):
       shutil.copytree(ROOT / "check/stacks", root / "check/stacks")
       (root / "check/all.py").write_text(source.replace("MOST = 30 ", "MOST = 2 "))
       return check("stands")
+    def opened():
+      """Others have files open here: a try beside a check, a copy under the name of another one, and a head that is half written."""
+      (root / "a.txt").write_text("four\n"); (root / "check/falls.py").unlink()  # so nothing else is red
+      for name, text in {".holds_try": HEAD, "a_copy": HEAD, "half": "# /// script\n# [tool.furb.half\n# ///\n"}.items(): (root / f"check/{name}.py").write_text(text.format(name="holds", reads="a.txt", out=root.parent) if text == HEAD else text)
+      return check()
     def lives():
       try: os.kill(int((root.parent / "child").read_text()), 0)
       except ProcessLookupError: return False
@@ -70,6 +75,7 @@ def played(source):
       ("a name", lambda: check("falls"), lambda ran, code, told: ran == ["falls"] and code and told.count("the bridge is out") == 1),
       ("an edit", lambda: (root / "a.txt").write_text("two\n") and check(), lambda ran, code, told: ran == ["holds"]),
       ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
+      ("an open file", opened, lambda ran, code, told: ran == ["holds"] and code == 1 and "holds: holds (" in told and "check/a_copy.py takes the name holds" in told and "check/half.py: fails" in told and "_try" not in told),
       ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 2 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
     ]
     try:
@@ -85,7 +91,7 @@ def main():
   with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)])
   if right: return print(f"FAULT {right[0]}: {right[1]}") or True
   missed = [f"{law}: {old!r} became {new!r}, and {seen[0] if seen else 'nothing'} saw it" for (law, old, new), seen in zip(PLANTS, wrong) if not seen or seen[0] != law]
-  print(*(f"NOT SEEN {one}" for one in missed), f"8 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
+  print(*(f"NOT SEEN {one}" for one in missed), f"9 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
   return bool(missed)
 
 if __name__ == "__main__": sys.exit(main())
