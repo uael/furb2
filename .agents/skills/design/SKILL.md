@@ -345,6 +345,12 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 
 The price is about 32 MB for each window.
 
+The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and
+`ssh <machine> furb socket` elsewhere (82 to 88, by the two who own its sides). It has the form of a program of a kit, so one piece of code starts,
+reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
+crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
+and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
 ### 13. How v2 improves itself
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
@@ -742,6 +748,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 | Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
 
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- Its lists are those of `bumpalo` itself (86). An allocator of our own under the `Vec` of std (50) needs `unsafe`, and gives nothing more here.
 - The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
 - A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
   a file that holds a memory is mapped into it.
@@ -903,7 +910,7 @@ A proof is a file that any program of this machine can write. So it shows what a
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
 | **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
 | **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks `people.json` each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
-| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send |
+| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send. The files of closed windows go to the widgets, which merge them, and they are cleared only once that step held: a kill leaves an event twice, and its key makes it count once |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
