@@ -215,7 +215,7 @@ def first(one, why):
 def ended(said):
   """The room says several answers in words, and that a time ran out."""
   f = said.get("entry") or {}
-  kind = f["said"][0] if f else ""
-  a = calls.get((f["agent"], f["said"][2])) if kind in ("answered", "stop") else None
+  kind, *w = f.get("said") or [""]
+  a = calls.get((f["agent"], w[-1 if kind == "stop" else 1])) if kind in ("answered", "stop") else None
   if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
   if a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} holds"

@@ -512,6 +512,8 @@ def _force(name):
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
   for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  p.owed = p.unread = False  # in the room a person speaks next
+  p.loud.clear()
   if p.id != "room": end(p)
 
 def _foreign(a, p):

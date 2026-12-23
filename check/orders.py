@@ -174,6 +174,7 @@ PLANTS = [
   ("what never ran stays in the turn of a stopped reply", "    a.said[1] = code\n", ""),
   ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
   ("a program that is stopped ends what others await", "      if a.program is None: a.cancel()\n", "      a.cancel()\n"),
+  ("an agent goes on after a person stopped its room", "  p.owed = p.unread = False  # in the room a person speaks next\n", ""),
   ("what a program began and awaits outlives its stop", "      if a.program is None: a.cancel()\n", ""),
   ("a gather that is stopped ends what others await", "  _asyncio_future_blocking = None", "  _other = None"),
   ("an ask that is stopped ends what a program of another awaits", " and not (x.id in calls and _foreign(x, p))]", "]"),
@@ -674,13 +675,14 @@ def silent(texts, Walk):
 
 @own("a person stops the room")
 def emptied(texts, Walk):
-  """A person stops the room: what runs for it ends, the room stays, and the next message is read there."""
+  """A person stops the room: what runs for it ends, the room stays, its agent waits, and the next message is read there."""
   for way in "stop", "command":
     w = Walk(texts, []); w.say(""); reply = lambda: next((n for n, a in w.open.items() if a[0] == "reply"), None)
     w.give(reply(), ["await bash('waited')", 100])
     w.step("stop", "room") if way == "stop" else w.command("/stop room")
     if any(a[0] == "bash" for a in w.open.values()) or w.furb.running: return f"{way}: this still runs: {w.open}"
     if "room" not in w.furb.asks: return f"{way}: the room is gone"
+    if reply(): return f"{way}: its agent goes on before anybody speaks"
     w.say("")
     if not reply(): return f"{way}: nobody is asked what was said after it"
 

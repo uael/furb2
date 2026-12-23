@@ -226,11 +226,11 @@ def program(i):
   i.how = how
   ends = max([b.end or me.now for b in those] + [a.end])
   if live_: again(1 - me.now % 1)
-  sign = ("✗ ", "bad") if bad else (spin() + " ", "accent") if live_ else ("✓ ", "good")
+  sign = ("✗ ", "bad") if bad else (spin() + " ", "accent") if live_ else ("■ ", "dim") if any(b.error == "stopped" for b in those) else ("✓ ", "good")
   who = [] if a.agent == view.agent else [(a.agent + "  ", "bold")]
   lasted = ends - a.end
   took = f"{int(lasted)}s" if live_ else seconds(lasted) if lasted >= 0.1 else ""
-  head = text(*who, *summed(those, bad, how == "shut"), lead=sign, right=[(took, "dim"), *([("  ■ stop", "faint", f"halt {a.agent}")] if live_ else []), (" ▸" if how == "shut" else " ▾", "faint")], cut=True, on=f"fold {i.key}")
+  head = text(*who, *summed(those, bad, how == "shut"), lead=sign, right=[(took, "dim"), *([("  ■ stop", "faint", f"halt {a.agent} {a.name}")] if live_ else []), (" ▸" if how == "shut" else " ▾", "faint")], cut=True, on=f"fold {i.key}")
   if how == "shut": return box(head, edge="none", pad=2)
   return plate(column(head, *(coded(a, code, those, bad, plan["whole"], True, i.key) if how == "whole" else did(those, bad, i.key)), *said_last(a, those, bad, how == "whole")))
 
@@ -562,7 +562,9 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 # What goes on now.
 
-def going(): return [a for a in running() if a.kind != "ask" and not show("hides", a)]
+def going(asks=False):
+  """The calls that run, with those that wait for an answer when asks is set."""
+  return [a for a in running() if (asks or a.kind != "ask") and not show("hides", a)]
 
 def works(): return going() or requests()  # between two replies nothing runs for a moment, and the request is still open
 
@@ -915,15 +917,16 @@ def escape():
   if held and not draft.text: fill(state("sent").pop(held)["text"]); return notice("not sent: it is yours again")
   if where.at is not None and not draft.text and now.halt <= me.now and not going(): where.at, where.skip = None, 0
   if view.agent != "main": return go("main")
-  if not going(): return
-  if now.halt > me.now: now.halt = 0.0; return halt(going())
+  if not going(True): return
+  if now.halt > me.now: now.halt = 0.0; return halt(going(True))
   now.halt = me.now + 2
 
 def halt(those):
-  """Stop calls. A reply that belongs to a request takes the request with it, since its agent would ask again at once."""
-  names = {(a.agent, a.by if a.kind == "reply" and a.by != "room" else a.name) for a in those}
-  for agent, name in names: send(stop=name, to=agent)
-  notice("stopped " + ", ".join(f"{short(''.join(s for s, _ in pieces(label(a))), 40)} after {seconds(a.lasted)}" for a in those), "warn")
+  """Stop calls, with each request of which nothing else runs: its questions to people end too, and its agent waits for the next words of a person."""
+  rest = {(a.agent, a.by) for a in going(True) if a not in those}
+  for agent, name in dict.fromkeys((a.agent, a.by if a.by and (a.agent, a.by) not in rest else a.name) for a in those): send(stop=name, to=agent)
+  told = [f"{short(''.join(s for s, _ in pieces(label(a))), 40)} after {seconds(a.lasted)}" for a in those if a.kind != "ask"]
+  notice("stopped " + (", ".join(told) or "the question"), "warn")
 
 # Search.
 
@@ -1020,7 +1023,7 @@ def _(which):
 @click("halt")
 def _(which):
   agent, _, name = which.partition(" ")
-  halt([a for a in going() if a.agent == agent and name in ("", a.name)])
+  halt([a for a in going(True) if a.agent == agent and (name in ("", a.name) or a in programs.get((agent, name), ()))])
 @click("take")
 def _(i):
   now.pick = int(i)
@@ -1096,7 +1099,7 @@ def _(where): return [["open it", lambda: do("open", re.sub(r":\d+$", "", where)
 @menu("link")
 def _(where): return [["open it", lambda: do("open", where)], ["copy it", lambda: copy(where)], ["put it into my message", lambda: quote(where + " ")]]
 @menu("halt")
-def _(which): return [["stop it", lambda: pressed(f"halt {which}")], ["stop all that runs", lambda: halt(going())]]
+def _(which): return [["stop it", lambda: pressed(f"halt {which}")], ["stop all that runs", lambda: halt(going(True))]]
 
 @on("menu")
 def offers(name, x, y):
@@ -1194,7 +1197,7 @@ def quit():
 @command
 def stop(name="", agent=""):
   """End what runs: one call by its name, or all that an agent does."""
-  which = [a for a in running() if a.name == name] if name else [a for a in running(agent or view.agent) if a.kind != "ask"]
+  which = [a for a in running() if a.name == name] if name else [a for a in going(True) if a.agent == (agent or view.agent)]
   if not which: return notice(f"nothing named {name} runs" if name else "nothing runs", "warn")
   halt(which)
 

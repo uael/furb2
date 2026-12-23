@@ -1,13 +1,19 @@
-goal = "He stops the work while a question of it waits: the question goes with the work, and nothing of that program goes on."
+goal = "He stops the work while a question of it waits: the question goes with the work, nothing of that program goes on, and it waits for what he says next."
 model = '''
 work = bash("echo begun; sleep 90")
 got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
 say(f"The button is {got}.")
+---
+say("I leave the button as it is.")
 '''
 steps = [
   "keys=go<enter>",
   "until=Which color",
   "keys=<esc><esc>",
+  "until=stopped",
+  "gone=waits for an answer|or a press answers it",
   "wait=1",
-  "gone=waits for an answer",
+  "gone=The button is|I leave",
+  "keys=leave the button<enter>",
+  "until=I leave the button as it is",
 ]
