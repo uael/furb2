@@ -241,6 +241,7 @@ def state(name, **first):
   return one
 me.dirty = me.acting = False
 view = state("view", agent="main")  # the agent whose work the window shows, and to whom a message goes that names nobody
+looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question for which he was called
 
 def title(text): do("title", text)
 def do(kind, *x): out.append([kind, *x])
@@ -678,7 +679,7 @@ def pressed(name):
 
 def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
-  if me.acting: me.promised = None
+  if me.acting: me.promised, me.focused, looks.away = None, True, False
   match [kind, *x]:
     case ["open", about, old, *others]:
       me.__dict__.update(about); me.wide = me.width
@@ -687,6 +688,7 @@ def receive(kind, *x):
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
       if me.anew and me.opened: view.agent = me.opened
+      me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
     case ["size", wide, high]: me.room += high - me.height; me.wide, me.height = wide, high
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
     case ["kit", name, code, *at]: load(name, code, *at)
@@ -710,7 +712,8 @@ def receive(kind, *x):
       if why: notice(f"{one.file} of {one.kit} ended: {why}", "bad", 20)
       call(f"a program of {one.kit}", one.heard, None)
     case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in helpers.values() if one.busy})) + " is done", stay=2)
-    case ["paper" | "focused" as name, value]: setattr(me, name, value)
+    case ["paper", color]: me.paper = color
+    case ["focused", value]: me.focused = bool(value); looks.away = not value
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)
     case ["type", said]: press("type", said)
@@ -750,7 +753,12 @@ def drawn():
     do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
   if (status := show("status")) != me.status:
     me.status = status
-    do("status", *status)
+    kind, said, *asked = status
+    said = re.sub(r"[\0-\x1f\x7f-\x9f]", "", said)  # a terminal takes no status with a sign of control in it
+    do("status", kind, base64.b64encode(said.encode()).decode())
+    if asked and looks.told != asked[0]:
+      looks.told = asked[0]
+      if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]} asks: {said}")
   if me.dirty: me.dirty = False; do("keep", kept, False)
   if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree

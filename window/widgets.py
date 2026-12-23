@@ -688,8 +688,9 @@ def dialog():
 
 @widget("status")
 def status():
-  """What the tab of this terminal shows: whether this person is needed, else whether something runs."""
-  if questions(): return ["blocked", short(questions()[0].words[2], 80)]
+  """What the tab of this terminal shows: whether this person is needed, else whether something runs. The name of a question at its end lets him be called once for it.
+  A window that was opened on one agent speaks of the questions of that one."""
+  if those := [a for a in questions() if me.opened in ("", a.agent)]: return ["blocked", short(those[0].words[2], 80), f"{those[0].agent} {those[0].name}"]
   return ["working", short("".join(s for s, _ in pieces(label(going()[0]))), 80)] if going() else ["idle", ""]
 
 # The input.

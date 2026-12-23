@@ -32,6 +32,7 @@ A step is one of these, played in their order. Between two of them the screen co
   wheel=-3            turns it up three times where the pointer is, or in the middle
   size=60x24  light=1  focus=0  restart=window   another terminal, on light paper, one that he left, or a kill of the window or of its daemon
   until=REGEX  gone=REGEX  wait=0.5   until a text comes or leaves, in a minute at most
+  told=REGEX          until the terminal called him with this text while he looked elsewhere. Twice is a fault
   png=OUT.png         the whole screen
   panel=NAME          keeps this state as one panel, the first one whole and each later one as the part that changed. panels=OUT.png puts them on one image: many states, one look
   sheet=OUT.png       this state at each of sizes=60x24,120x40,200x57 on dark and on light paper, on one image
@@ -215,6 +216,12 @@ class Hand:
     while re.search(what, self.w.text()):
       if time.monotonic() > end: raise AssertionError(f"{what!r} stayed for {self.most} s:\n{self.w.text()}")
       self.w.read(0.02)
+  def do_told(self, what):
+    end = time.monotonic() + self.most
+    while not (those := [said for said in self.w.told() if re.search(what, said)]):
+      if time.monotonic() > end: raise AssertionError(f"no notice says {what!r}. These came: {self.w.told()}")
+      self.w.read(0.02)
+    if len(those) > 1: raise AssertionError(f"he was called {len(those)} times: {those}")
   def do_restart(self, what):
     """The window ends as by a kill and opens again, or its daemon does."""
     if what == "daemon": self.w.daemon()

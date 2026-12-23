@@ -52,7 +52,7 @@ def around(base):
 
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw, film = None, b"", None
+  paper, raw, film, reports = None, b"", None, False  # reports: the terminal knows OSC 7501, as Rex does
   def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
@@ -89,6 +89,7 @@ class Window:
       one = OPEN[fd]; one.modes = one.modes or got
       one.raw += got
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
+      if one.reports and b"]7501;?" in got: os.write(fd, b"\x1b]7501;?:states=idle,working,done,blocked,error\x1b\\")
       if one.film: one.film.take(got); continue
       one.stream.feed(motion.clean(got))
     return self.fd in ready
@@ -139,6 +140,9 @@ class Window:
     """What the window gave to the clipboard last."""
     got = re.findall(rb"\x1b\]52;c;([^\x07]*)\x07", self.raw)
     return base64.b64decode(got[-1]).decode() if got else None
+  def told(self):
+    """Each notice that the window gave to the terminal, for a person who looks elsewhere."""
+    return [said.decode() for said in re.findall(rb"\x1b\]9;([^\x07]*)\x07\x07", self.raw)]
   def fill(self, many): fill(self, many)
   def frames(self): return self.raw.count(b"\x1b[?2026h")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
@@ -433,6 +437,22 @@ def asks(w):
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
   w.until("stopped .*sleep 77")
   w.until("enter send")  # the agent is asked again at once, so its next reply may run for a while: only a command that still runs keeps this away
+
+def tells(w):
+  """A question that comes while he looks at another program calls him once, and not again when the window begins again. One that comes before his eyes calls nobody.
+  A terminal that shows the status of a program gets the question there, and no notice beside it."""
+  w.until("● script")
+  w.type("go\r"); w.until("sleep 1"); w.type("\x1b[O"); w.until("Shall I paint it"); w.rest(0.7)
+  assert w.told() == ["furb in room asks: Shall I paint it?"], w.told()
+  w.kill(); w.open(); w.until("Shall I paint it"); w.type("\x1b[O"); w.rest(0.7)
+  assert len(w.told()) == 1, w.told()
+  w.type("\x1b[I\t"); w.until("or type its number"); w.type("1\r"); w.until("Shall I dry it"); w.rest(0.3)
+  assert len(w.told()) == 1, w.told()
+  w.kill(); w.raw, w.reports = b"", True; w.open(); w.until("Shall I dry it"); w.type("\t"); w.until("or type its number")
+  w.type("1\r"); w.until("got True"); w.type("\x1b[O"); w.until("Shall I sell it"); w.rest(0.3)
+  last = re.findall(rb"\x1b\]7501;([^\x07]*)\x07", w.raw)[-1].decode()
+  assert last == "app=furb:state=blocked:kind=question:msg=" + base64.b64encode(b"Shall I sell it?").decode(), last
+  assert not w.told(), w.told()
 
 def signs(w):
   """Each sign completes what it names, and a wrong command keeps what was typed."""
@@ -990,6 +1010,7 @@ PLANTS = {
   "taken": '@wrap("top")\ndef deaf(top):\n  out[:] = [c for c in out if c[0] != "kit"]\n  return top\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
+  "tells": '@wrap("status")\ndef each(said): return [*said[:2], str(me.now)] if said[0] == "blocked" else said\n',
   "asks": 'took = []\n@wrap("questions")\ndef takes(node):\n  if questions() and state("draft").text and not took: took.append(1); press("tab")\n  return node\n',
 }
 
@@ -1027,9 +1048,10 @@ say("heard")''',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
+  "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own

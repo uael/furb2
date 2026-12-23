@@ -720,14 +720,15 @@ impl Window<'_> {
       "theme" => self.painter.dress(tree(one)?),
       "open" if acting => self.opens(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
-      kind @ ("copy" | "title" | "status") => {
-        let said = tree(one)?.text();
-        let (start, end) = match kind {
-          "copy" => ("52;c;", ""),
-          "title" => ("2;", ""),
-          _ => ("7501;app=furb:state=", if said == "blocked" { ":kind=question" } else { "" }),
-        };
-        self.term.write(text!(arena, "\x1b]{start}{}{end}\x07", plain(said)))?;
+      kind @ ("copy" | "title") => {
+        let start = if kind == "copy" { "52;c;" } else { "2;" };
+        self.term.write(text!(arena, "\x1b]{start}{}\x07", plain(tree(one)?.text())))?;
+      }
+      "notify" => self.term.calls(text!(arena, "{}", plain(tree(one)?.text())))?,
+      "status" => {
+        let (state, said) = (tree(one)?.text(), tree(more.get())?.text());
+        let kind = if state == "blocked" { ":kind=question" } else { "" };
+        self.term.write(text!(arena, "\x1b]7501;app=furb:state={}{kind}:msg={}\x07", plain(state), plain(said)))?;
       }
       "quit" => {
         // With words it ends as something that failed, and keeps nothing.

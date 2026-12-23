@@ -1,0 +1,19 @@
+goal = "A question comes while he works in another program: his terminal calls him once, and he comes back and answers."
+model = '''
+await bash("sleep 1")
+got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
+say(f"The button is {got}.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=sleep 1",
+  "focus=0",
+  "told=Which color",
+  "wait=1",
+  "restart=window",
+  "until=Which color",
+  "told=Which color",
+  "press=blue",
+  "keys=<enter>",
+  "until=The button is blue",
+]

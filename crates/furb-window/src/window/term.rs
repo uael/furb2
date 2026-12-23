@@ -5,8 +5,8 @@ use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termio
 use std::{borrow::Cow, fmt::{self, Display}, fs, io::{self, IsTerminal as _, Stdin, Write as _}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names and with their release, and what color the paper has.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[2J";
+/// their names and with their release, and whether it reports by OSC 7501 what a program waits for.
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b]7501;?\x1b\\\x1b[2J";
 const LEAVE: &str = "\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
@@ -25,6 +25,8 @@ pub(crate) struct Term {
   /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
   was: Option<Termios>,
   rest: Vec<u8>,
+  /// Whether it tells the person itself what a program waits for, by OSC 7501.
+  reports: bool,
 }
 
 /// What came from the terminal.
@@ -50,7 +52,7 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Vec::new() });
+      return Ok(Self { stdin, was: None, rest: Vec::new(), reports: false });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
@@ -59,7 +61,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was: Some(was), rest: Vec::new() };
+    let term = Self { stdin, was: Some(was), rest: Vec::new(), reports: false };
     term.write(ENTER)?;
     term.ask()?;
     Ok(term)
@@ -88,6 +90,12 @@ impl Term {
     out.write_all(text.as_bytes()).and_then(|()| out.flush()).map_err(at)
   }
 
+  /// Call a person who looks elsewhere. A terminal that reports has his question by the status of the window already.
+  pub(crate) fn calls(&self, said: &str) -> Result<()> {
+    // The second bell reaches him where the terminal knows no notice.
+    if self.reports { Ok(()) } else { self.write(&format!("\x1b]9;{said}\x07\x07")) }
+  }
+
   /// What was typed. Nothing says that the terminal is gone.
   pub(crate) fn read<'a>(&mut self, arena: &'a Bump) -> Option<List<'a, Input<'a>>> {
     let mut bytes = [0; 1 << 14];
@@ -104,8 +112,10 @@ impl Term {
       if matches!(input.what, "move" | "drag") && got.last().is_some_and(|before: &Input| before.what == input.what) {
         got.pop();
       }
-      if !input.what.is_empty() {
-        got.push(input);
+      match input.what {
+        "" => {}
+        "reports" => self.reports = true,
+        _ => got.push(input),
       }
     }
     self.rest.drain(..self.rest.len() - rest.len());
@@ -246,12 +256,16 @@ fn moused(words: &str, last: u8) -> Input<'static> {
   Input { what, text: "", at: (x.saturating_sub(1), y.saturating_sub(1)) }
 }
 
-/// What the terminal answers of itself, up to its end mark. Only the color of the paper is of use.
+/// What the terminal answers of itself, up to its end mark. Of use are the color of the paper, and that it knows the status of a program.
 fn told<'a>(bytes: &'a [u8], arena: &'a Bump) -> Option<(Input<'a>, usize)> {
   let bell = bytes.iter().position(|byte| *byte == 7).map(|at| (at, at + 1));
   let mark = bytes.windows(2).skip(1).position(|two| two == b"\x1b\\").map(|at| (at + 1, at + 3));
   let (end, size) = [bell, mark].into_iter().flatten().min()?;
-  let color = str::from_utf8(bytes.get(..end)?).ok().and_then(|said| said.strip_prefix("\x1b]11;rgb:"));
+  let said = str::from_utf8(bytes.get(..end)?).unwrap_or_default();
+  if said.starts_with("\x1b]7501;?") {
+    return Some((input("reports", ""), size));
+  }
+  let color = said.strip_prefix("\x1b]11;rgb:");
   let color = color.map(|color| text!(arena, "#{}", fmt::from_fn(|to| color.split('/').filter_map(|part| part.get(..2)).try_for_each(|part| to.write_str(part)))));
   Some((color.filter(|color| color.len() == 7).map_or_default(|color| input("paper", color)), size))
 }
@@ -293,8 +307,8 @@ mod tests {
   }
 
   #[test]
-  fn the_mouse_and_the_paper_are_read() {
-    let got = all(b"\x1b[<64;3;4M\x1b[<0;1;2M\x1b]11;rgb:1e1e/2020/ffff\x1b\\");
-    assert_eq!(got.0, [Input { what: "wheelup", text: "", at: (2, 3) }, Input { what: "down", text: "", at: (0, 1) }, input("paper", "#1e20ff")]);
+  fn the_mouse_and_what_the_terminal_says_are_read() {
+    let got = all(b"\x1b[<64;3;4M\x1b[<0;1;2M\x1b]11;rgb:1e1e/2020/ffff\x1b\\\x1b]7501;?:states=idle,blocked\x07");
+    assert_eq!(got.0, [Input { what: "wheelup", text: "", at: (2, 3) }, Input { what: "down", text: "", at: (0, 1) }, input("paper", "#1e20ff"), input("reports", "")]);
   }
 }
