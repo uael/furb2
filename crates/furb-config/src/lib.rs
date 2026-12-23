@@ -213,8 +213,7 @@ impl Config {
 
   /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
   pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
-    let more = taken.iter().filter(|name| !self.0.runs(name)).filter_map(|name| self.0.wanted(name).ok());
-    self.0.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
+    self.0.windows(taken)
   }
 
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
