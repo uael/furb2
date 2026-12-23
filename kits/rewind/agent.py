@@ -153,7 +153,7 @@ async def _came(to, given):
   me.rewind["marks"], me.rewind["dirty"] = given["marks"], True
   told = (await _restored(given["to"], given["undo"]) if given["files"] else "The files stay as they are.") + f"\nrewind({given['undo']}) undoes it."
   to_inbox("back", f"{told}\n{given['note']}".strip())
-  if given["who"]: send("say", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}")
+  if given["who"]: send("say", given["who"], given["about"], f"{me.name} is back where it stood before row {to}.\n{told}", False)
   if given["note"] or not given["who"]:
     p = asks.get(given["by"]) or asks["room"]
     p.unread, p.idle = True, 0
