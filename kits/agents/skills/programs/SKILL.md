@@ -30,7 +30,7 @@ await bash("make test", show=grep("FAIL|error", 3))
 | Work that needs what you know now, and whose steps nobody needs afterwards | a fork that ends with a value |
 | Work on a subject of its own, more than once | an agent that stays: `start_agent("tests", first_programs=[...])`. Ask it again next time, since what it has read is paid |
 
-Ask for a type, never for prose that you then read: `bool`, `typing.Literal["keep", "drop"]`, `{"ok": bool, "why": str}`. A program can go on from a value.
+Ask for a type, never for prose that you then read: `bool`, `typing.Literal["keep", "drop"]`, `{"ok": bool, "why": str}`. A program can go on from a value. Name each field by what the program then does: a yes to `ok` whose `why` asked for one change first was landed as a yes, so ask for `{"as_it_is": bool, "change": str}`.
 
 ## 3. Forks from one ground
 
