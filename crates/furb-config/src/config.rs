@@ -404,7 +404,8 @@ impl Config {
       for one in fs::read_dir(&place).into_iter().flatten().flatten() {
         let (folder, Ok(name)) = (one.path(), one.file_name().into_string()) else { continue };
         let path = folder.join("kit.toml");
-        if kits.contains_key(&name) {
+        // Beside the kits stand files that are none, such as an AGENTS.md.
+        if kits.contains_key(&name) || folder.is_file() {
           continue;
         }
         let read = self.parsed(&path, 0).map(|source| Kit::of(&name, &folder, source.doc.as_item()).map_err(|why| (source.file, why)));
