@@ -13,6 +13,8 @@ pub(crate) enum Fault {
   Guest(#[from] furb_agent::Fault),
   #[error(transparent)]
   Config(#[from] furb_config::Fault),
+  #[error(transparent)]
+  Protocol(#[from] furb_protocol::Fault),
   #[error("{0}")]
   Refused(String),
   /// A command was given other words than it takes. Who called it knows its usage.

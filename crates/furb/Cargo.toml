@@ -12,6 +12,7 @@ furb-agent = { workspace = true }
 furb-config = { workspace = true }
 furb-log = { workspace = true }
 furb-machine = { workspace = true }
+furb-protocol = { workspace = true }
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

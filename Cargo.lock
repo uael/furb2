@@ -715,6 +715,7 @@ dependencies = [
  "furb-config",
  "furb-log",
  "furb-machine",
+ "furb-protocol",
  "futures-util",
  "rustix",
  "serde",
@@ -768,6 +769,16 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "furb-protocol"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]

@@ -3,7 +3,7 @@
 mod draw;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, talk};
+use crate::{Here, fault::{Fault, Result}};
 use furb_config::Shipped;
 use furb_machine::files;
 use furb_agent::{Guest, Heap, Stopped};
@@ -123,7 +123,7 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
 pub(crate) fn open(here: &Here) -> Result<()> {
   let texts = texts(here)?;
   let term = Term::enter()?;
-  let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
+  let runtime = Runtime::new().map_err(Fault::at(&here.site.session))?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
   let guest = here.guest()?;
@@ -131,7 +131,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+  let old = fs::read(here.site.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
   let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
@@ -160,7 +160,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
     return None;
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
+  if let Ok(stream) = UnixStream::connect(here.site.door()) && stream.set_nonblocking(true).is_ok() {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
     return Some(json!(["linked"]).to_string());
   }
@@ -171,7 +171,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
       Ok(Some(_)) | Err(_) => Some(()),
     },
   };
-  let started = talk::start(here);
+  let started = here.site.start();
   let why = match (&started, ended) {
     (Err(why), _) => Some(why.to_string()),
     (Ok(_), Some(())) => Some(last(here)),
@@ -186,14 +186,14 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
 
 /// What a daemon that ended wrote last.
 fn last(here: &Here) -> String {
-  let said = fs::read_to_string(here.session.join("daemon.log")).unwrap_or_default();
+  let said = fs::read_to_string(here.site.session.join("daemon.log")).unwrap_or_default();
   said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
 }
 
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
-    let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    let folder = self.here.site.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     self.state = Some((old.clone(), f64::INFINITY));
@@ -376,7 +376,7 @@ impl Window<'_> {
   /// Begin again in a new heap, which reads the session anew. What the parts kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = fs::read(self.here.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
+    let old = fs::read(self.here.site.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
     if matches!(self.link, Link::Up { .. }) {
@@ -469,7 +469,7 @@ impl Window<'_> {
   fn keep(&mut self, now: f64) -> Result<()> {
     if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
       *at = f64::INFINITY;
-      let path = self.here.session.join(&self.kept);
+      let path = self.here.site.session.join(&self.kept);
       files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
     }
     Ok(())

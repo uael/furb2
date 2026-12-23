@@ -2,12 +2,12 @@
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
 use crate::{
   act::{self, Act},
-  door::{self, Asked, Client},
   fault::{Fault, Result},
-  look::{self, Look},
+  look,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use furb_machine::files::{self, Answer, Change, Got, Places, Wanted};
+use furb_protocol::{Asked, Look, MAIN};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_agent::{Guest, Heap, Said, Stopped};
 use furb_machine::job::{self, How, Keeper, Spec};
@@ -17,14 +17,15 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
-/// The mind that a person speaks to when he names nobody.
-pub(crate) const MAIN: &str = "main";
 /// After so many events the pages of a heap are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
 
+mod client;
 mod minds;
+
+use client::Client;
 
 type Name = (String, String);
 
@@ -238,8 +239,8 @@ async fn run(task: Task) -> Done {
       let stream = door.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { door, stream }
     }
-    Task::Hear { client, stream, rest } => Done::Heard { client, lines: door::lines(&stream, rest).await },
-    Task::Send { client, stream, bytes } => Done::Sent { client, well: door::send(&stream, bytes).await },
+    Task::Hear { client, stream, rest } => Done::Heard { client, lines: furb_protocol::lines(&stream, rest).await },
+    Task::Send { client, stream, bytes } => Done::Sent { client, well: furb_protocol::send(&stream, bytes).await },
     Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
   }
 }
@@ -281,7 +282,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
     let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
+      return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
     }
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
@@ -540,7 +541,7 @@ impl Session {
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
     let due = self.minds.values().filter(|life| life.heap.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
-    let (watched, works) = (self.clients.values().any(|one| one.from.is_some()), self.open.values().any(|said| flows(said)));
+    let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
     Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
@@ -1107,7 +1108,7 @@ impl Session {
     let mut tasks = Vec::new();
     for line in lines {
       let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
-      let (to, key, words, settles) = match one.asked(&line) {
+      let (to, key, words, settles) = match one.caller.asked(&line) {
         Ok(Asked::Nothing) => continue,
         Ok(Asked::Look { key, look }) => {
           tasks.push(Task::Look { client, key, places: self.places.clone(), config: Box::new(self.config.clone()), look });
@@ -1119,12 +1120,12 @@ impl Session {
         }
         Ok(Asked::Event { to, key, words }) => (to, key, Value::Array(words), Vec::new()),
         Ok(Asked::Answer { to, name, key, value }) => match self.log.question(&to, &name)?.map(|said| Act::of(&said)) {
-          Some(Ok(Act::Prompt(asked))) if asked.to == "@people" || asked.to == one.who => {
-            let words = json!(["answer", one.who, name, value, asked.shape]);
+          Some(Ok(Act::Prompt(asked))) if asked.to == "@people" || asked.to == one.caller.who => {
+            let words = json!(["answer", one.caller.who, name, value, asked.shape]);
             (to.clone(), key, words, vec![(to, name)])
           }
           Some(Ok(Act::Prompt(asked))) => {
-            one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.who));
+            one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.caller.who));
             continue;
           }
           _ => {
@@ -1149,7 +1150,7 @@ impl Session {
         Some(_) => {}
       }
       // The key names the person too, so nobody takes the key of another or one of furb.
-      let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)) };
+      let event = Event { mind: to, key: Some(format!("{} {key}", one.caller.who)), said: words.to_string(), settles, client: Some((client, key)) };
       if self.known(&event)? {
         continue;
       }
@@ -1171,13 +1172,13 @@ impl Session {
         continue;
       }
       let mut bytes = mem::take(&mut client.said);
-      if let (Some(from), Some(last)) = (client.from, client.last.take()) {
-        client.from = Some(from.max(self.log.head()?.saturating_sub(last)));
+      if let (Some(from), Some(last)) = (client.caller.from, client.caller.last.take()) {
+        client.caller.from = Some(from.max(self.log.head()?.saturating_sub(last)));
         line(&mut bytes, &json!({"open": self.log.open_facts()?}));
       }
-      if let Some(from) = client.from {
+      if let Some(from) = client.caller.from {
         for fact in self.log.facts(from, 500)? {
-          client.from = Some(fact.n);
+          client.caller.from = Some(fact.n);
           line(&mut bytes, &json!({"fact": fact}));
         }
         for (mind, waits) in &self.waits {

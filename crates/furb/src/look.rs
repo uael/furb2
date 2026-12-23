@@ -1,18 +1,13 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
 use furb_config::Config;
 use furb_machine::files::{self, Places, Wanted};
+use furb_protocol::Look;
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, path::Path, process::Command};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
 const WALK: usize = 20_000;
-
-pub(crate) enum Look {
-  Files { patterns: Vec<String>, most: usize },
-  Paths(String),
-  Models,
-}
 
 /// The name of what is seen, with its value.
 pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {

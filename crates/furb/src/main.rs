@@ -1,6 +1,5 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
 mod act;
-mod door;
 mod fault;
 mod look;
 mod session;
@@ -12,19 +11,15 @@ use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Guest;
 use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
+use furb_protocol::Site;
 use serde_json::Value;
 use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
-
-const DOOR: &str = "door";
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
   shipped: Shipped,
   home: PathBuf,
-  folder: PathBuf,
-  session: PathBuf,
-  /// What names the session of one run, whose daemon ends with the process that started it.
-  once: Option<String>,
+  site: Site,
 }
 
 /// The folder of this furb: the nearest one above its program that holds `text/engine.py`. That is the repository for a build in it,
@@ -52,16 +47,17 @@ impl Here {
     }
     let session = place.join("sessions").join(name);
     // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
-    let door = session.join(DOOR);
+    let site = Site { session, folder, once: once.map(str::to_owned), model: model.map(str::to_owned) };
+    let door = site.door();
     SocketAddr::from_pathname(&door).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", door.display(), door.as_os_str().len())))?;
-    fs::create_dir_all(&session).map_err(Fault::at(&session))?;
+    fs::create_dir_all(&site.session).map_err(Fault::at(&site.session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, folder, session, once: once.map(str::to_owned) })
+    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site })
   }
 
   fn places(&self) -> Places {
-    Places { folder: self.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
+    Places { folder: self.site.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
   }
 
   /// The settings of now, as one that looks at the files alone sees them.
@@ -77,29 +73,22 @@ impl Here {
     }, PathBuf::from);
     Ok(Guest::new(&folder, &self.home.join(".cache/furb-v2"))?)
   }
-
-  pub(crate) fn door(&self) -> PathBuf {
-    self.session.join(DOOR)
-  }
 }
 
 fn serve(here: &Here) -> Result<()> {
-  let path = here.session.join("lock");
-  let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(Fault::at(&path))?;
-  if lock.try_lock().is_err() {
-    return Err(Fault::Refused("another daemon serves this session".to_owned()));
-  }
-  let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
+  let site = &here.site;
+  let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
+  let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
     let guest = Rc::new(here.guest()?);
-    let session = Session::new(here.session.clone(), here.places(), here.shipped.clone(), guest)?;
-    let door = here.door();
+    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), guest)?;
+    let door = site.door();
     if door.exists() {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
-    session::live(session, listener, here.once.is_some()).await?;
-    env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))
+    session::live(session, listener, site.once.is_some()).await?;
+    env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&site.session))
   })
 }
 
