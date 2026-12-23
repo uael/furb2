@@ -19,7 +19,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, functools, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
+import collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -38,7 +38,7 @@ if n % 3 == 0:
 await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
-TASK = [{"who": "check"}, {"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
+TASK = [{"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
 @functools.cache
 def sweep(base):
@@ -65,7 +65,7 @@ class Session:
   def __init__(self, folder, seed):
     sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
-    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
+    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True)
     (folder / "h").mkdir()
@@ -123,7 +123,7 @@ class Session:
   def begin(self):
     self.start()
     self.until("socket", 120, self.say).close()
-    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = '@check task'"))
+    self.until("task in the log", 60, lambda: self.rows(f"select 1 from log where key = '@{getpass.getuser()} task'"))
     self.end()
     self.start()
     began = time.monotonic()
@@ -141,14 +141,22 @@ class Session:
     self.during["a shut socket"] += not link
 
   def plant(self):
-    """Take away what says that a command ran, once it ended and before the daemon heard of it."""
+    """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
+    one that runs twice changes no line of out.txt."""
     time.sleep(0.15)
     for name, said in self.rows("select call.name, entry.said from call join entry on entry.row = call.row where entry.kind = 'bash'"):
       job = self.place / f"main/jobs/{name}"
-      if not self.planted and "echo" in said and (job / "end").exists():
+      if not self.planted and ">> out.txt" in said and (job / "end").exists():
         (job / "end").unlink()
         (job / "claim").unlink()
-        self.planted = True
+        self.planted = name
+
+  def fate(self):
+    """Which command the plant took, and what furb did with it after that."""
+    if not self.planted: return "no command, since none of the task had ended unheard at a kill"
+    job = self.place / f"main/jobs/{self.planted}"
+    [(said,)] = self.rows(f"select said from entry where row = {self.planted.removeprefix('bash')}")
+    return f"{self.planted}, {json.loads(said)[2]!r:.80}, which {'began again' if (job / 'claim').exists() else 'never began again'} and has {'an' if (job / 'end').exists() else 'no'} end"
 
   def finish(self):
     (self.work / "stop").touch()
@@ -189,6 +197,7 @@ def run(folder, kills, seed, plant):
   finally:
     s.daemon.kill()
     s.daemon.wait()
+  if plant: s.planted = s.fate()  # before its folder goes
   if not s.wrong: shutil.rmtree(folder)
   return s
 
@@ -218,7 +227,8 @@ def main():
   again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:
     seen = any("done twice" in w for w in wrong)
-    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
+    took = f"the plant took {'; '.join(s.planted for s in all_)}"
+    print(f"the control is seen: {took}" if seen else f"THE CONTROL IS NOT SEEN: {took}. {wrong[:3]}\n{again}")
     if not (clean := swept()): print("WHAT AN OLD RUN LEFT STAYS, or what a run needs goes")
     return not (seen and clean)
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")

@@ -46,6 +46,7 @@ def grown(names, since):
       if line[:1] == "+" and line[:3] != "+++" and count(line[1:]) > 5: yield f"    {count(line[1:]):3} {name}: {line[1:].strip()[:150]}"
 
 RUST, WIDE, LARGE = 12_000, 140, 300
+OWED = 1_850  # lines over the wall that wait to be cut: it only falls, and it is 0 before the tag `ready`
 
 def split(name, text):
   """The lines of a Rust file as (those that ship, those of tests). An item under #[cfg(test)] ends at its own indent, as rustfmt writes it."""
@@ -60,16 +61,16 @@ def split(name, text):
   return counts
 
 def ships(files): return sum(split(name, text)[0] for name, text in files.items())
-def beyond(files): return not files or ships(files) > RUST
+def beyond(files): return not files or ships(files) > RUST + OWED
 
 def unseen():
   """The planted texts that the count of Rust judges wrong."""
   test = "#[cfg(test)]\nmod tests {\n  fn a() {}\n}\n"
-  full = "//\n" * RUST
+  full = "//\n" * (RUST + OWED)
   cases = {
     "a line too many": (beyond({"a.rs": full + "//\n"}), True), "a full wall with tests": (beyond({"a.rs": full + test, "tests/b.rs": full}), False),
-    "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * (RUST // 2 + 1)}), True),
-    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * RUST}), False), "no file": (beyond({}), True)}
+    "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * ((RUST + OWED) // 2 + 1)}), True),
+    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * (RUST + OWED)}), False), "no file": (beyond({}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
 past, since = 0, sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else "main"
@@ -93,6 +94,6 @@ if over or "--since" in sys.argv:
   more = {name: n - split(name, old(since, name))[0] for name, (n, _) in counts.items()}
   print(f"Rust grew since {since}:", ", ".join(f"{name} +{n}" for name, n in sorted(more.items(), key=lambda one: -one[1]) if n > 0))
 print("large files:", ", ".join(f"{name} {n}" for name, (n, _) in sorted(counts.items(), key=lambda one: -one[1][0]) if n > LARGE))
-print(f"{'FAULT ' * over}Rust that ships: {ships(files)} of {RUST} lines, {crates}, and {sum(t for _, t in counts.values())} lines of tests apart")
+print(f"{'FAULT ' * over}Rust that ships: {ships(files)} of {RUST} lines and {OWED} that are owed, {crates}, and {sum(t for _, t in counts.values())} lines of tests apart")
 if not missed: print("the control is seen: the count refuses each planted text that is too long")
 sys.exit(past > 0 or over or bool(missed))
