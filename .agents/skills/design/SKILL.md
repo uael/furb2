@@ -47,6 +47,10 @@ One SQLite file for each session. Its log holds each event that a chain heard, a
 heap stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
+The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
+which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+not understand.
+
 Refused: a heap as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
@@ -65,6 +69,10 @@ bad event would then cost all that runs. To halt after two tries (10), since one
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
 who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
+
+The collector of Python runs only while code of a program or of a kit runs, never in a loop of the kernel or in `turn()` (88). It runs the
+cleanup of lost programs at any line, and that can start an act in the middle of a loop over the acts. What a program calls copies its list first.
+Refused: such copies alone (50), since the next loop forgets one. No collector (30), since the heap then only grows.
 
 A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
 Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
@@ -168,6 +176,10 @@ Rust spells a verb of a kit.
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
+
+A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
+the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
+the doctrine alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
 ### 11. The door
 
@@ -447,6 +459,46 @@ How each ring opens:
   each crate and tells no reader what can fail.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
+### 24. What a person wants
+
+His words: "because I asked for a lot of stuff that I feel like I need to repeat and I would rather not repeat please". The kit `wishes`
+keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The heap of one mind (70): it goes with its session, and no other mind or window reads it |
+| Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
+| What may stand there | Only words that a person said, which the kit finds in what the mind read. A person is free | 90. What the mind makes of them (35): his meaning goes with his words |
+| What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
+| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the mind (10): this is what made him repeat |
+| What takes it back | His words, or his own `/drop` | 90. A reason of the mind (20) |
+| A message that a mind passed over | It is told once, when the mind comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
+| A mind that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
+| A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
+| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what a mind makes of a wish |
+
+- `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
+- A file that a person broke by hand is never written over, and the mind and the window say what is wrong in it.
+- A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
+- `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
+
+### 25. A choice put to people
+
+The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
+the first right answer are those of each prompt.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the answers stand | In the shape, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
+| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the shape, in the place of the first replies | 85. A new kind of act (30), which Rust would have to know |
+| Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
+| The name | `choose` | 84. `question` (60), a word that the core needs for other things |
+| When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
+| What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
+| When an answer goes out | One by one, so the mind goes on with the first at once | 85. All at the end (60) |
+| Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
@@ -523,4 +575,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the acts, which started an act and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.

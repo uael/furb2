@@ -25,7 +25,7 @@ class Text(str):
     if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}")
     return Text(self.path, super().replace(old, new), self)
   def edit(self, lo, hi, text):
-    """Put text in the place of the lines lo to hi."""
+    """Put text in place of the lines lo to hi."""
     rows = self.lines
     if not 1 <= lo <= hi + 1 <= len(rows) + 1: raise Refused(f"{self.path} has {len(rows)} lines, and not {lo} to {hi}")
     rows[lo - 1:hi] = Text("", text).lines
@@ -92,7 +92,7 @@ class Prompt:
   def __init__(self, id, shape, craft=()):
     self.id, self.shape, self.craft, self.ended = id, shape, [*craft], []
     self.news, self.called, self.loud, self.idle = id != "room", False, False, 0
-  def live(self, those): return [x.id for x in those.values() if x.by is self]
+  def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
   def state(self):
     if "setup" in prompts and self.id != "setup" and not self.called: return "waits"
@@ -140,11 +140,11 @@ def files(paths: list, known=None, most=0, first=False):
 
 def prompt(shape, message, to="", craft=()):
   """Ask a mind for a plain value of shape: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
-  craft holds its first replies, written by you, so it starts with the work under way."""
+  craft holds its first replies, by you, so it starts with the work under way."""
   return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
 def close(value=None, id=""):
-  """Answer your prompt, or the one that id names. It ends no work: what still runs goes on, and the room hears its end."""
+  """Answer your prompt, or the one that id names. It ends no work: what runs goes on, and the room hears its end."""
   p = prompts.get(id) if id else mine.get()
   if not p or prompts.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(prompts)}")
   if p.id == "room": raise Refused("the room stays open: tell() answers there")
@@ -153,9 +153,9 @@ def close(value=None, id=""):
   end(p)
 
 def end(p):
-  """Take a prompt away. What still runs for it, and a message that it never read, go to the room."""
+  """Take a prompt away. What runs for it and a message that it never read go to the room."""
   del prompts[p.id]
-  for a in acts.values(): a.by = heir(a.by)
+  for a in [*acts.values()]: a.by = heir(a.by)
   room = prompts["room"]
   if p.called: room.called, room.news, room.idle, room.why = True, True, 0, ""
 
@@ -178,7 +178,7 @@ def tell(text, to="", about=""):
   if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
 def forget(keep: list, text):
-  """Your past changes only here: the parts that keep names, or that a function picks from turns, stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
+  """Your past changes only here: the parts that keep names, or that a function picks from turns, stay, and text stands for the rest. What people said and what you must answer stays by itself, and your names, programs and acts go on."""
   own = {id(t) for t in _picked(keep)}
   _leave([t for t in turns if id(t) in own or t[0] in prompts or t[0][0] == "@"], text)
 
@@ -191,7 +191,7 @@ def say(who, text):
   news.append([who, cut(text)])
 
 def holds(name):
-  """Whether a part of that name still stands in what you read."""
+  """Whether a part of that name stands in what you read."""
   return any(t[0] == name for t in turns + news)
 
 def print(*x, sep=" ", end=""):
@@ -255,12 +255,13 @@ def done(a, value, error=None):
   elif a.exception() and not a.heard: say(a.id, str(a.exception()))
 
 def wake(p):
-  """An act that ended is told once no word of its prompt runs, since that word may still await it."""
+  """An act that ended is told once no word of its prompt runs: one may await it."""
   if p.live(running): return
   for a in p.ended:
     if not a.heard:
       heir(p).news, p.loud = True, False
-      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()))
+      got = a.exception() or a.result()
+      if a.exception() or not a.show: say(a.id, (cut(a.what[1][2], 400) + "\n" if a.what[0] == "prompt" else "") + (f"{got.path} is done" if type(got) is Text else str(got)))
   p.ended.clear()
 
 def outside():
@@ -291,11 +292,11 @@ def model(name):
   return act("model", name, made=_take)
 
 def reload():
-  """Take each text of furb and its kits as its file is now. Work goes on."""
+  """Take furb and its kits as their files are now. Work goes on."""
   return act("reload")
 
 def turn():
-  """The only place that asks a model, after each event. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
+  """The only place that asks a model. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
   p = next((p for p in sorted(prompts.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.first for a in acts.values()): return
   prompts[p.id] = prompts.pop(p.id)
