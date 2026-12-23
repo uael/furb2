@@ -3,6 +3,11 @@
 
 Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
 """
+# /// script
+# [tool.furb.claude]
+# when = "after"
+# reads = []
+# ///
 import glob, json, os, re, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 

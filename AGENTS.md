@@ -7,6 +7,8 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `window/window.py` is each widget of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
+- `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
+  main, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
   `land.py --look` says which branches wait and where they conflict, and `accept.py` runs the check of each criterion below.

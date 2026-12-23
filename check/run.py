@@ -3,6 +3,13 @@ so furb needs no Python where it runs.
 
   python3 check/run.py                with the furb that cargo built, on this machine
   python3 check/run.py --linux DIR    with the folder that dist.py built, in a container with no Rust, no Python and no network"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.run]
+# when = "after"
+# builds = true
+# reads = ["check/scripted"]
+# ///
 import json, os, pathlib, shutil, subprocess, sys, time
 from kills import FURB, ROOT, TMP
 

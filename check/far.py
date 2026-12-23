@@ -1,9 +1,16 @@
 """far: does furb reach a session on another machine through a real ssh? The other machine is a container of Linux with its own sshd, which
 keeps its own files, its own account and its own keys. The window runs here, in a terminal of check/window.py.
 
-  uv run --no-project --with pyte python -B check/far.py [DIR]    DIR is what dist.py built, target/linux when none is named
+  uv run check/far.py [DIR]    DIR is what dist.py built, target/linux when none is named
 
 It needs Docker, and the network once, to put sshd into the image. No setting of ssh of this machine is read or changed."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte"]
+# [tool.furb.far]
+# when = "asked"
+# builds = true
+# ///
 import json, os, pathlib, shutil, signal, subprocess, sys, tempfile, time
 from window import ROOT, SCRIPT, Window
 

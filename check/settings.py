@@ -5,7 +5,15 @@ One real daemon serves a folder of its own, with a script in place of the model.
 judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
 
   uv run --no-project -p 3.14 --with taplo python -B check/settings.py"""
-import getpass, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["taplo"]
+# [tool.furb.settings]
+# when = "after"
+# builds = true
+# reads = ["check/scripted"]
+# ///
+import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"

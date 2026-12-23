@@ -7,6 +7,13 @@ The folder of the session stays until the next run on that model.
 
 With the word wishes, the person asks for several things in one message, takes one back in the next, and asks a new session what he wanted.
 Each thing must stand on his list in his words, end by a proof or by his word, and be known to an agent that never read the messages."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte"]
+# [tool.furb.ready]
+# when = "asked"
+# builds = true
+# ///
 import contextlib, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
 from window import Window
