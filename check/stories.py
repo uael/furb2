@@ -162,7 +162,7 @@ def main(words):
     for story in stories:
       for n, line in enumerate(story["lines"]):
         if got[story["name"], n][0] in ("none", "fails") and (not names or any(checks.within(line["at"], name) or checks.within(name, line["at"]) for name in names)):
-          print(f"{story['when']:<6}{story['name']:<13}{line['at']:<18}{SIGNS[got[story['name'], n][0]]} {line['says']}" + (f"\n{'':<38}{got[story['name'], n][1][:200]}" if got[story["name"], n][0] == "fails" else ""))
+          print(f"{story['when']:<6}{story['name']:<14}{line['at']:<20}{SIGNS[got[story['name'], n][0]]} {line['says']}" + (f"\n{'':<42}{got[story['name'], n][1][:200]}" if got[story["name"], n][0] == "fails" else ""))
     return
   if unknown := set(names) - {story["name"] for story in stories} - {*WHEN}: sys.exit(f"no story is named {', '.join(sorted(unknown))}. They are: {', '.join(story['name'] for story in stories)}")
   those = [story for story in stories if not names or {story["name"], story["when"]} & {*names}]
