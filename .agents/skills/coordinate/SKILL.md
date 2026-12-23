@@ -33,7 +33,9 @@ Answer with your commit on main and what is left.""", owner)
 
 ## One tree
 
-- All owners edit in the same worktree. Commit your own paths alone, `git commit -m "<title>" -- <paths>`. Never stash, reset, check out or format there, since that takes the open edits of others.
+- All owners edit in the main folder, which stands on main. Commit nothing there by hand: `cargo xtask land '<title>' <path>..` takes your paths as they stand at that moment, commits these alone, builds them with no open edit of
+  the others, and moves main. Many can call it at once, and you can edit on while it runs. Name each path that your change needs: the build fails on one that you forgot, and then nothing moved. What is half done stays open, and lands with nobody else.
+- Never stash, reset, check out or format there, since that takes the open edits of others.
 - A contract goes first. When others need a new signature in your crate, change it and its text at once, with a `todo!()` or the old behavior behind it, and they go on while you write the rest.
 - A change that cannot stand half done beside the others, such as a new type that each crate uses, gets a worktree of its own, which goes with its landing. Each one costs 4 to 10 GB of build, and each day apart costs a merge: with a tree for each agent, 28 files were in conflict at once and the disk was full twice in one hour.
 - Rename across folders with a program, in a commit that holds nothing else, once no other branch is open.
@@ -45,10 +47,10 @@ The rule of one tree stood in writing from the morning of 23 December 2026. That
 | What drives an agent out | Shown by | What holds it |
 |---|---|---|
 | His brief names a branch and a tree, or the program that begins him makes them | five trees in one minute, by one author of briefs | A brief names a folder and never a branch. What begins an owner makes no tree |
-| Commits at the same moment fail on `index.lock` | 8 owners with 15 commits each: 85 of 120 failed, and none with a lock around each | `lockf -k "$(git rev-parse --git-common-dir)/commit.lock" git commit -m "<title>" -- <paths>`, and `flock` on Linux |
+| Commits at the same moment fail on `index.lock` | 8 owners with 15 commits each: 85 of 120 failed, and none with a lock around each | A landing by path makes its commit with an index of its own, one after the other. In any other repository `commit()` of the kit git waits for the index |
 | An open merge stops everybody: "cannot do a partial commit during a merge" | a run | No merge in the shared tree. It takes `main` by `git merge --ff-only`, and what does not go so is settled in the tree of the landing |
-| A landing takes the whole branch, with what others left half done | a run: a commit "half" of one owner came into `main` with the landing of another | Commit only what holds. A landing of named paths is still to be written |
-| An open edit in the main folder stops a landing: "Your local changes would be overwritten by merge" | a run, also with the same text on both sides | Nobody leaves an edit open where a landing moves files |
+| A landing takes the whole branch, with what others left half done | a run: a commit "half" of one owner came into `main` with the landing of another | `cargo xtask land '<title>' <path>..` takes these paths and nothing else |
+| An open edit in the main folder stops a landing: "Your local changes would be overwritten by merge" | a run, also with the same text on both sides | A landing by path passes it. That of a branch says before its build which files are open, and moves nothing |
 | A check reads the open edits of others | a run: a half-written `kits/web/agent.py` failed the quick check of who changed `kits/rex` | `trial.py HEAD -- <command>` of the skill `testing` plays what is committed |
 | A half-written `text/engine.py` stops each agent that begins | a run: `SyntaxError` for each new agent and session, while the open ones went on | `target/ready/furb` reads the texts that landed with it, which stand beside it. So the session runs from there |
 | A change cannot stand half done beside the others | not counted: a new type that each crate uses | A tree of its own is right here. Its owner names what ends it, and it goes with its landing |
@@ -59,7 +61,7 @@ What is not proved: builds of several owners at once in one `target`, and a whol
 ## Land small, and at once
 
 - One demand or one fault for each landing, 300 lines or so. The small ones stood in main six minutes after their first commit. Branches of a thousand lines and more stayed open through a night, and a third of their commits only took main in.
-- `cargo xtask land <branch>` waits for the build and for nothing else. The checks run on main after it, and a fault goes to the owner of the folder that broke. When each of 17 agents proved the whole before each landing, they waited seven hours in sum.
+- A landing waits for the build and for nothing else. `cargo xtask land <branch>` lands a worktree, and refuses while the main folder holds an open edit in one of its files. The checks run on main after it, and a fault goes to the owner of the folder that broke. When each of 17 agents proved the whole before each landing, they waited seven hours in sum.
 - The owner of a crate or a kit tests it alone, at any time. One agent alone plays the checks of the whole.
 - Nothing starts those checks by itself. That agent runs `cargo xtask land --after` each time that main moves, and `--after --long` beside it in a loop of its own, since a long round takes many
   minutes. Each fault comes with what changed since the check last held: send it to the owner of that, and look for the cause yourself when several owners share it.

@@ -39,6 +39,10 @@ HOOK = """#!/bin/sh
 cd "$(git rev-parse --show-toplevel)" && if [ -f check/commit.py ]; then uv run -q --no-project check/commit.py; else git push -q origin HEAD >/dev/null 2>&1 </dev/null & fi
 exit 0
 """
+GUARD = """#!/bin/sh
+# check/all.py writes this file. All who write share the folder of main, and a commit by hand there moves main with no build, and takes along what others staged.
+[ "$(git branch --show-current)" != main ] || { echo "main takes no commit by hand. This commits your paths alone and lands them: cargo xtask land '<title>' <path>.." >&2; exit 1; }
+"""
 CARGO = ["nice", "-n", "19", "cargo"]
 OWN = {  # what cargo itself proves. The tests of counts run apart, one at a time
   "lint": ["clippy", "-j", "4", "--workspace", "--all-targets", "--message-format", "short"], "docs": ["doc", "-q", "-j", "4", "--no-deps", "--workspace"],
@@ -179,9 +183,10 @@ def main(words):
 if __name__ == "__main__":
   PROOFS = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "xtask"
   PROOFS.mkdir(exist_ok=True)
-  hook = PROOFS.with_name("hooks") / "post-commit"
-  if not hook.exists() or hook.read_text() != HOOK:  # git takes no hook from a clone
-    hook.write_text(HOOK)
+  for name, text in ("post-commit", HOOK), ("pre-commit", GUARD):
+    hook = PROOFS.with_name("hooks") / name
+    if hook.exists() and hook.read_text() == text: continue
+    hook.write_text(text)  # git takes no hook from a clone
     hook.chmod(0o755)
   sys.exit(main(sys.argv[1:]))
 

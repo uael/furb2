@@ -295,6 +295,7 @@ held = [
   { law = "A stop that comes before its job has a folder holds.", case = "check/breaks.py stop", at = "crates/furb-session", line = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)?', instead = 'Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? || true' },
   { law = "Writes of one file take turns, also under two names.", case = "check/breaks.py history" },
   { law = "A message to an ask that closes wakes the room.", case = "check/orders.py a message to an ask that closes wakes nobody" },
+  { law = "Agents that commit in one folder at once wait for each other.", case = "kits/git/check.py a commit fails while another git holds the index" },
 ]
 
 [[mistake]]

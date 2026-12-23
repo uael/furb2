@@ -20,6 +20,11 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **What a landing waits for.** Its build alone, 95. To prove all before each landing costs more time than the faults do, and what stands in main teaches
   sooner. Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then
   nobody could use the rest.
+- **What a landing takes.** In the folder that all share, the paths that its author names, as they stand at that moment, 90. It makes the commit on main of now with an index of its own and builds it in the tree of the
+  landings, so it holds no open edit of another, a text that somebody has half written breaks no build, and no two ever meet at the index of git. A folder whose owners commit by path on main, and a landing
+  that builds what stands there 74: one commit that does not build stops each landing, and main has it before the build. A branch of that folder, landed whole 0: it brought the unfinished commits of others. A
+  branch for each author, made beside the folder 55: the same commit, with a name to keep and to remove. A hook refuses a commit by hand on main and names the command (78), since an agent follows its habit.
+  The quick checks of a commit do not run in such a landing (70): they would hold the others for up to 11 s, and `land --after` plays them on main.
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.

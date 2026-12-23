@@ -1,4 +1,4 @@
-"""land.py BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
+"""land.py 'TITLE' PATH... | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest there is, and whole at each moment. A conflict or a build that fails moves nothing, and says where.
 
@@ -10,20 +10,23 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import fcntl, os, pathlib, re, subprocess, sys
+import fcntl, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
 
 ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
 
-def ran(*command, at=TREE):
-  """The exit code and the output of a command."""
-  got = subprocess.run(command, cwd=at, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+def ran(*command, at=TREE, **env):
+  """The exit code and the output of a command. While another git holds the index of a folder that many use, it waits for a minute."""
+  for _ in range(600):
+    got = subprocess.run(command, cwd=at, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, **env})
+    if not got.returncode or not re.search("index.lock': File exists|temporary file: Invalid argument", got.stdout): break
+    time.sleep(0.1)
   return got.returncode, got.stdout
 
-def must(*command, at=TREE):
-  code, out = ran(*command, at=at)
+def must(*command, at=TREE, **env):
+  code, out = ran(*command, at=at, **env)
   if code: sys.exit(f"{' '.join(map(str, command))}: {out.strip()}")
   return out.strip()
 
@@ -51,21 +54,44 @@ def tree(path):
   ran("git", "merge", "--abort", at=path)
   must("git", "checkout", "-q", "--detach", "main", at=path)
 
-def land(branches):
+def taken(title, paths):
+  """A commit on main of now that holds these paths as they stand in the main folder, and nothing else. It touches no file and no index there."""
+  names = [os.path.relpath(path, ROOT) for path in paths]
+  if away := [path for path, name in zip(paths, names) if name.split("/")[0] in ("..", ".")]: sys.exit(f"{away[0]} is no path below {ROOT}: name each path that you changed there. What stands in another working copy lands as its branch")
+  with tempfile.TemporaryDirectory() as own:
+    env, base = {"GIT_INDEX_FILE": f"{own}/index"}, must("git", "rev-parse", "main", at=ROOT)
+    must("git", "read-tree", base, at=ROOT, **env)
+    must("git", "add", "-A", "--", *names, at=ROOT, **env)
+    tree = must("git", "write-tree", at=ROOT, **env)
+  if tree == must("git", "rev-parse", f"{base}^{{tree}}", at=ROOT): sys.exit("nothing to land: main holds these paths as they stand")
+  return must("git", "commit-tree", tree, "-p", base, "-m", title, at=ROOT)
+
+def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).split("\0") if name}
+
+def land(branches, own=""):
+  """Bring branches into main, or one commit of taken()."""
   lock = open(ROOT / ".git/land.lock", "w")
   fcntl.flock(lock, fcntl.LOCK_EX)  # until this program ends: what one landing built is what it moves main to
   gone = [branch for branch in branches if ran("git", "rev-parse", "-q", "--verify", f"refs/heads/{branch}", at=ROOT)[0]]
   for branch in gone: print(f"{branch} is no branch here, or no more, so nothing of it lands")
-  if not (branches := [branch for branch in branches if branch not in gone]): sys.exit("nothing moved")
+  if not (branches := [branch for branch in branches if branch not in gone]) and not own: sys.exit("nothing moved")
   tree(TREE)
+  if own:
+    code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", f"--merge-base={own}^", "HEAD", own)
+    if code: sys.exit(f"nothing moved: main changed the same lines while this waited, in {' '.join(out.split()[1:])}")
+    must("git", "checkout", "-q", "--detach", must("git", "commit-tree", out.strip(), "-p", "HEAD", "-m", must("git", "log", "-1", "--format=%B", own)))
   for branch in branches:
     code, out = ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")
     if code:
       files = must("git", "diff", "--name-only", "--diff-filter=U")
       ran("git", "merge", "--abort")
       sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files or out.strip()}")
+  mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own) if own else set()
+  open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
+  if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
   code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
+  if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
   built, ready = TREE / "target/debug/furb", ROOT / "target/ready/furb"
   must(built, "--help")  # macOS reads a new program whole before its first run
   before = must("git", "rev-parse", "main", at=ROOT)
@@ -145,8 +171,8 @@ def main():
     if not home: sys.exit("no working copy is on main, and a landing moves the one that is: git switch main in the main folder")
     os.execv(sys.executable, [sys.executable, "-B", f"{home[1]}/check/land.py", *words])
   if words[:1] == ["--after"] and words[1:] in ([], ["--long"]): return after(bool(words[1:]))
-  if not names or names != words: sys.exit(__doc__)
-  land(names)
+  if not names or names != words or " " in names[0] and len(names) == 1: sys.exit(__doc__)
+  land([], taken(names[0], names[1:])) if " " in names[0] else land(names)
 
 if __name__ == "__main__": main()
 

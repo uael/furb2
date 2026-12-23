@@ -10,6 +10,15 @@ _DIFF = """top=$(git rev-parse --git-dir) || exit; own=$(mktemp); trap 'rm -f "$
 cp "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
 export GIT_INDEX_FILE="$own"; git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color {} -- ."""
 
+# Several agents commit in one folder at once. While another git holds its index, or moves the branch, this one waits, for a minute at most. macOS
+# can also refuse a new object while many are made, once in some hundred commits.
+_COMMIT = """said=$(cat); n=0
+until told=$( (git add -A -- {0} && printf %s "$said" | git commit -q -F - -- {0}) 2>&1); do
+  case $told in *"index.lock': File exists"*|*"cannot lock ref"*|*"temporary file: Invalid argument"*) [ $((n += 1)) -lt 300 ] && sleep 0.2 && continue;; esac
+  printf '%s\\n' "$told"; exit 1
+done
+printf '%s\\n' "$told"; git log -1 --format='%h %s'"""
+
 _THREADS = f"{_FOLDER}/threads.jsonl"
 
 # Each comment of each open thread of review as one line. Who waits for news compares them without what an agent wrote.
@@ -36,7 +45,7 @@ async def changes(since="HEAD"):
 async def commit(message, paths: list = ()):
   """Commit these paths, or all that changed. Name them where others work in the same folder too."""
   those = shlex.join(paths) if paths else "."
-  return (await bash(f"git add -A -- {those} && git commit -q -F - -- {those} && git log -1 --format='%h %s'", message)).strip()
+  return (await bash(_COMMIT.format(those), message)).strip()
 
 async def pull_request(title, text="", base=""):
   """Push the branch and open its pull request, or give the open one this title and text, for its address."""

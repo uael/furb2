@@ -8,7 +8,8 @@ PLANTS = [
   ("an agent writes as a person", 'text if person else f"🤖 {text}"', "text"),
   ("a new file is no change", "git add -A -N . && ", ""),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
-  ("a commit takes what nobody named", "git commit -q -F - -- {those}", "git commit -q -a -F -"),
+  ("a commit takes what nobody named", "git commit -q -F - -- {0}", "git commit -q -a -F -"),
+  ("a commit fails while another git holds the index", '*"index.lock\': File exists"*|', ""),
   ("an agent pays for a diff that a person reads", "  return f\"{len(re", "  return got; f\"{len(re"),
 ]
 
@@ -45,6 +46,22 @@ def looks(texts, Walk):
     reply("print('MADE', await commit('second', ['a.py']))")
     if run("git show --name-only --format=%s").split() != ["second", "a.py"]: return f"the commit is {run('git show --stat')}"
     if "MADE" not in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the commit is told to nobody"
+
+def beside(texts, Walk):
+  """While another agent commits in the same folder git holds its index: the commit waits, and says at once what git refuses for another reason."""
+  import pathlib, tempfile, threading
+  with tempfile.TemporaryDirectory() as room:
+    at = pathlib.Path(room); run = lambda command: _shell(command, "", room)[1]
+    run("git init -q . && git config user.email a@b && git config user.name a"); (at / "a.py").write_text("one\n")
+    w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
+    def commit(code):
+      w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+      while found := next(((n, a[2]) for n, a in w.open.items() if a[0] == "bash"), None): w.give(found[0], _shell(found[1][0], found[1][1], room))
+      return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+    lock = at / ".git/index.lock"; lock.touch(); timer = threading.Timer(0.5, lock.unlink); timer.start()
+    said = commit("print('MADE', await commit('it is 5 % \\\\n of it', ['a.py']))"); timer.join()
+    if run("git log --format=%s").strip() != "it is 5 % \\n of it": return f"with the index held the commit is {run('git log --stat')}, and the agent reads {said[-600:]}"
+    if "did not match any file" not in commit("await commit('x', ['none.py'])"): return "a path that is not there gives no reason"
 
 _GH = """#!/bin/bash
 cd "$(dirname "$0")"
@@ -97,7 +114,7 @@ def outside(texts, Walk):
     finally: os.environ.pop("GIT_DIR") if was is None else os.environ.update(GIT_DIR=was)
     return found or ("a scene writes into the repository from outside" if held() != before else None)
 
-SCENES = {"a repository from outside": outside, "the changes of a repository": looks, "the threads of a review": reviews}
+SCENES = {"a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""

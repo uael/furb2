@@ -51,7 +51,7 @@ struct Task {
 
 const TASKS: [Task; 6] = [
   Task { name: "check", takes: "[NAME[:CASE,..].. | --quick | --all | --long | --list]", about: "prove what you changed. A check that held on the same files is not run again. --quick is what each commit runs, --all adds the long ones, --long takes these alone, and a name runs that one alone, as tests:log::", act: |repo, words| repo.script("check/all.py", words) },
-  Task { name: "land", takes: "BRANCH.. | --after [--long] | --look", about: "the one way into main: merge, build, move main. --after plays the checks of a change on main and says what broke, or the long ones, --look what waits", act: |repo, words| repo.script("check/land.py", words) },
+  Task { name: "land", takes: "'TITLE' PATH.. | BRANCH.. | --after [--long] | --look", about: "the one way into main: build, move main. A title commits these paths of the main folder and nothing else that is open there, a branch is merged. --after plays the checks of a change on main and says what broke, or the long ones, --look what waits", act: |repo, words| repo.script("check/land.py", words) },
   Task { name: "run", takes: "[WORDS..]", about: "build furb of this tree and run it here", act: run },
   Task { name: "bench", takes: "[NAME..]", about: "measure what must be fast, each against its bound", act: |repo, words| repo.script("check/all.py", &[&["--bench".to_owned()], words].concat()) },
   Task { name: "new", takes: "kit NAME", about: "begin a kit that holds each check from its first line", act: kit::new },
