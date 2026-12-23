@@ -67,7 +67,7 @@ def settle(walk, keep):
     for name, (kind, _, words) in ends:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
-      elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
+      elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"], {"weights": [50, 50], "why": "some"}) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
     if ends: continue
     if walk.clock is not None: walk.tick()

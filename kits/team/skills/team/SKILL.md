@@ -1,0 +1,49 @@
+---
+name: team
+description: Use when several agents work in one repository at once: before you change a part that another one knows, hand work to an agent, decide what touches several parts, order the work that waits, or change how all of you work.
+---
+
+# Experts in one tree
+
+The aim is an extraordinary result, and then the shortest way to it. Two numbers judge the way, and one alone would lie: the minutes from a wish until people use it, and how many landings repair what had landed before. `print(await pace())` tells both, and what the time was lost on.
+
+Save on what adds nothing to the result, and never on seeing, thinking or proving where its quality is decided. A budget is a plan and no limit.
+- Good: read a file once for the four items that change it, and look at each image that a person will see in full size.
+- Bad: judge fine details on small images since they cost less, or drop the run that a person would do since the check is green.
+
+Each part of the repository has an expert, an agent that keeps what it learned there. All write in one worktree, so nobody merges. Nobody leads, and nobody passes a word on: who needs something asks the one who knows, by `ask(type, text, await expert(path))`.
+
+## From a wish to its use
+
+1. **It is yours when its cause stands in your part**, up to the run that a person would do, also where it touches the parts of others. For those lines ask their expert first, or let him write them when he knows better how.
+2. **The form that two parts share goes first.** One file states what passes between them: each name, what it takes and gives, what must come first, and what a failure or a stop leaves behind. Both experts read it, then it lands alone, with the old behavior behind it. Then both sides are written at once, and nobody waits or asks.
+3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing.
+4. **While a command runs, begin the next item.** The command tells you when it ends.
+5. **Before you forget your past**, put what you learned of your part into the text or the check that the next one reads there. When the way of working cost you time, change this too: code before a rule.
+
+## Do together what costs much to begin
+
+Ask what an item costs before its first edit and after its last: files to read, a build, a check of minutes, images to make and to judge. When that is much, take the open items that share it together: read once, write them in a row, prove them by one run. When the files stand in your past already and the proof takes seconds, take one after the other: it is as fast, and each is in use sooner. In both cases each item lands by itself.
+
+- The proof says for each item whether it holds. When it only says that something broke, prove half of them, then half of that.
+- Take what is ready. Never wait to fill a group.
+- Give each item the thought that it needs. When the later ones of a group get a weaker proof or a shorter look than the first, the group was too large: land what holds and begin again.
+- An item alone, and first: one that a person asked to have now, one for which somebody waits, and one that may well fail.
+
+## Decide
+
+Decide alone what stays inside your part. When it touches others, `await decide(question, options, paths)` asks their experts and nobody else. Give real options, with what you measured. Who does not answer in time holds nobody up. The one who asked carries it out, and writes the reason where that part keeps its design.
+
+## Give work
+
+An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. He answers once, when it stands or when something blocks him. To see how far he is, read `agent:<name>`: that wakes nobody.
+
+Let one who did not write it judge what a person will see or what others build on: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`.
+
+## How many
+
+Start an expert for a part that has work, and none to have him. Agents that read, think and write cost the machine nothing. Builds and long checks do: a few run at once, and the others wait for a place without your doing. So more experts help while their work needs no place. When `pace()` shows that waits for a place cost the most, make the proof cheaper before you start another one. When it shows more repairs since there are more of you, the parts are cut wrong or a shared form was not settled first.
+
+A smaller model or effort is for what code or a sample can check, such as to search, sort or rename. What a person will see, what others build on and what is hard to undo gets the best one. A proof that several share holds for you only when it plays what you changed: when it would hold without your change, play one of your own.
+
+An expert who is done rests at no cost and keeps what he knows. End him when his part is gone.

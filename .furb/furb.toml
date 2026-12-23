@@ -1,0 +1,52 @@
+# What each session in this repository has, beside what its person set. The skill `team` of the kit says how these experts work, and `coordinate` what is so here alone.
+[kits.team]
+on = true
+land = "cargo xtask land"
+heavy = '\bcargo (build|test|clippy|doc|bench|run|xtask (check|bench|run))\b|\bcheck/(all|open|night|kills|window|breaks|far|better|again)\.py'
+places = 4
+
+[[kits.team.experts]]
+name = "text"
+owns = ["text", "interpreter", "kits/agents", "check/orders.py", "check/breaks.py", "check/size.py", "check/teach.py", "check/aware.py", "check/aware.toml"]
+skills = ["team", "model-text", "design-agent", "kits"]
+
+[[kits.team.experts]]
+name = "past"
+owns = ["kits/compact", "kits/memory", "kits/skills", "kits/learn", "kits/rewind", "kits/improve", ".agents", "AGENTS.md"]
+skills = ["team", "model-text", "lessons", "design-agent", "kits"]
+
+[[kits.team.experts]]
+name = "sessions"
+owns = ["crates", "check/kills.py", "check/open.py", "check/again.py", "check/silent.py"]
+skills = ["team", "rust", "rust-io", "rust-state", "design-log", "testing"]
+
+[[kits.team.experts]]
+name = "people"
+owns = ["crates/furb", "crates/furb-protocol", "kits/invite", "check/far.py", "check/doors.py", "check/sent.py"]
+skills = ["team", "rust", "rust-io", "design-people", "kits"]
+
+[[kits.team.experts]]
+name = "providers"
+owns = ["crates/furb-config", "kits/claude", "kits/codex", "kits/openai", "kits/patience", "kits/ceiling", "check/settings.py", "check/cached.py"]
+skills = ["team", "rust", "kits", "design-providers"]
+
+[[kits.team.experts]]
+name = "window"
+owns = ["window", "crates/furb-window", "check/window.py", "check/motion.py", "check/shows.py", "check/eye.py"]
+skills = ["team", "window", "design-window", "rust"]
+
+[[kits.team.experts]]
+name = "kits"
+owns = ["kits"]
+skills = ["team", "kits", "model-text", "design-kits"]
+
+[[kits.team.experts]]
+name = "voice"
+owns = ["kits/voice", "kits/dictation"]
+skills = ["team", "kits", "window"]
+
+[[kits.team.experts]]
+name = "dx"
+owns = ["xtask", "check", ".github", "Cargo.toml", "bench"]
+skills = ["team", "dx", "testing", "measure", "design-work"]
+tools = true

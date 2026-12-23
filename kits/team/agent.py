@@ -1,0 +1,131 @@
+"""team: several agents work in this folder at once, in one worktree. Each part has an expert, and nobody leads. The skill team says how they work well."""
+
+async def expert(about):
+  """The name of who knows a part best and decides on it, by a path or by his name: await ask(str, "Can Log::copy take a row?", await expert("src/log.rs")). Ask him yourself, and pass nothing on for others."""
+  return await _expert(about)
+
+async def decide(question, options: list, about: list, minutes=10):
+  """Decide with those alone whom it touches: you and the experts of the paths in about. Each gives each option 0 to 100 from his side with his reason, and 0 forbids it. All of you read what was taken and why."""
+  return await _decide(question, options, about, minutes)
+
+async def land(title, paths: list):
+  """Bring what you changed at these paths to where all use it, and nothing else that is open in the folder. Land each thing by itself as soon as it holds, and go on meanwhile."""
+  return await _land(title, paths)
+
+async def slow(what, minutes=1):
+  """Say in a few words what cost you time in the tools that all use, such as "check window: no word of which case failed", and go on. Waits and landings are counted already."""
+  await _louder(await _program("slow", who=me.name, what=what, seconds=60 * minutes))
+
+async def pace(repaired=""):
+  """How long a change takes from its first edit until all use it, how many landings repair one of before, and what the time is lost on, the largest first. repaired="the build" says that this one is mended, and it counts from zero."""
+  return await _program("pace", *[repaired] * bool(repaired))
+
+# What follows is in no text that you read at your start. await read("furb:kits/team/agent.py", span()) shows it.
+import contextlib, json, shlex as _shlex
+CLOSE = 10  # a smaller lead than this says that the two are as good as each other
+_own = vars(me).setdefault("team", {"edits": {}})
+_edits = _own["edits"]  # when you first changed a path since you landed it
+
+def _under(path, top): return path == top or path.startswith(top.rstrip("/") + "/")
+def _named(name): return next((one for one in settings["experts"] if re.fullmatch(re.escape(one["name"]) + r"\d*", str(name))), None)
+def _me(): return (_named(me.name) or {}).get("name")
+def _table(): return "; ".join(f"{one['name']}: {', '.join(one.get('owns', []))}" for one in settings["experts"]) or "none"
+
+def _owner(path):
+  """Whose part a path is: the longest one that holds it."""
+  tops = [(len(top), n, one) for n, one in enumerate(settings["experts"]) for top in one.get("owns", []) if _under(path, top)]
+  return max(tops, key=lambda one: one[:2])[2] if tops else None
+
+async def _expert(about):
+  if about == me.name: return about
+  one = _named(about) or _owner(about)
+  if not one: raise Refused(f"{about} has no expert, so it is yours to change. Experts: {_table()}")
+  if one["name"] == _me(): return me.name
+  if living := await _living(one["name"]): return living[0]
+  name = await kits["agents"].start_agent(one["name"], one.get("model", ""), [f"await skill({s!r})" for s in one.get("skills", [])])
+  first = (await _living(one["name"]) or [name])[0]
+  if first != name: kits["agents"].retire(name)  # somebody else began him at the same moment
+  return first
+
+async def _decide(question, options, about, minutes):
+  if len(options) < 2: raise Refused("one option is no choice: do it")
+  who = [*dict.fromkeys([me.name, *await asyncio.gather(*[expert(p) for p in about if _named(p) or _owner(p)])])]
+  said, text = {}, f"{question}\n" + "\n".join(f"{n}. {o}" for n, o in enumerate(options, 1)) + f"\nIt touches {', '.join(about)}. Give each option, in this order, 0 to 100 from the side of what you know best, where 0 forbids it, and why in two sentences."
+  async def asks(name):
+    with contextlib.suppress(Refused, TimeoutError):
+      got = await asyncio.wait_for(ask({"weights": list[int], "why": str}, text, name), 60 * minutes)
+      if len(got["weights"]) == len(options): said[name] = got
+  await asyncio.gather(*[asks(name) for name in who])
+  told = lambda: "\n".join(f"{name}: {', '.join(map(str, one['weights']))}. {one['why']}" for name, one in said.items())
+  if not said: raise Refused(f"nobody weighed it in {minutes} minutes, so it is yours to decide")
+  taken, lead = _lead(said, options)
+  if taken is None: raise Refused(f"each option is forbidden by somebody, so find another one:\n{told()}")
+  late = [name for name in who if name not in said]
+  result = f"Decided: {options[taken]}\n{question}\n{told()}" + f"\nNot heard in time: {', '.join(late)}" * bool(late) + "\nIt was close, so the option that nobody minds most was taken" * (lead < CLOSE)
+  for name in who:
+    if name != me.name: say(result, name)
+  return result
+
+async def _land(title, paths):
+  began, ok = loop().time(), False
+  first = min([at for p, at in _edits.items() if any(_under(p, top) for top in paths)], default=None)
+  try:
+    said = await (bash(f"{settings['land']} {_shlex.join([title, *paths])}", timeout=3600) if settings["land"] else kits["git"].commit(title, [*paths]))
+    ok = True
+    for p in [p for p in _edits if any(_under(p, top) for top in paths)]: del _edits[p]
+    return said
+  finally:
+    now = loop().time()
+    await _louder(await _program("landed", who=me.name, title=title, paths=[*paths], first=None if first is None else round(now - first), seconds=round(now - began), ok=ok))
+
+async def _living(name):
+  """The agents that are this expert, the first one first."""
+  return sorted((one["name"] for one in await kits["agents"].agents() if (_named(one["name"]) or {}).get("name") == name), key=lambda one: (len(one), one))
+
+def _lead(said, options):
+  """The option that leads, by the mean of its weights, and by how much. One that somebody forbids is out. A close one goes by its lowest weight."""
+  rows = [[one["weights"][n] for one in said.values()] for n in range(len(options))]
+  left = sorted((n for n, row in enumerate(rows) if min(row) > 0), key=lambda n: -sum(rows[n]))
+  if not left: return None, 0
+  lead = (sum(rows[left[0]]) - sum(rows[left[1]])) / len(said) if left[1:] else 100
+  return left[0] if lead >= CLOSE else max(left, key=lambda n: (min(rows[n]), sum(rows[n]))), lead
+
+async def _program(word, *words, **given):
+  """What the program of this kit says: a text, or what its line of JSON holds when it was given something."""
+  out = await bash(f"python3 -B {_shlex.quote(settings['folder'] + '/team.py')} {word} {_shlex.join(words)}", stdin=json.dumps(given), timeout=7200)
+  return out if not given else json.loads(out) if out[:1] == "{" else {}
+
+async def _louder(got):
+  """Who owns the tools is told when one cause has cost all of them too much. Nobody is begun for that."""
+  tools = next((one["name"] for one in settings["experts"] if one.get("tools")), None)
+  if got.get("loud") and tools and tools != _me() and (living := await _living(tools)): say(f"This costs the others the most: {got['loud']}. Repair its cause, then pace(repaired=...)", living[0])
+
+@on("call")
+def _watches(kind, *words):
+  """An edit is timed, and a heavy command waits for a place, so no agent has to remember either."""
+  if kind == "write": _edits.setdefault(words[0].removeprefix("./"), loop().time())
+  if kind != "bash" or not settings["heavy"] or not re.search(settings["heavy"], words[0]): return
+  a = next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "teamed")), None)
+  if not a: return
+  command, stdin, timeout, cwd, *rest = words
+  b = a.space.run(call, "bash", f"TEAM_WHO={_shlex.quote(me.name)} python3 -B {_shlex.quote(settings['folder'] + '/team.py')} heavy {timeout} {settings['places']}", json.dumps({"command": command, "stdin": stdin}), timeout + 7200, cwd, *rest)
+  a.teamed, b.kit = True, a.kit
+  del calls[a.id]; send("stop", a.id)
+  b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, *((None, str(b.exception())) if b.exception() else (b.result(),)))))
+  def cancel(msg=None): b.cancel(msg); return Call.cancel(a, msg)
+  a.cancel = cancel
+
+@on("created", "kit", "set", "forget")
+async def _tells(*_):
+  """Who you are here and who knows what, told again when a compaction took it."""
+  if not settings["experts"]: return
+  one = _named(me.name)
+  pace_ = dict(await files([".git/team/pace.txt"], before_reply=True)).get(".git/team/pace.txt", "")
+  now = (f"You are {me.name}, the expert of {', '.join(one.get('owns', []))}: what changes there is yours to decide, to test and to keep good." if one else "You own no part here. Give each thing to its expert.") + f"\nExperts: {_table()}"
+  if not any(now in t[1] for t in history + inbox): to_inbox("team", "\n".join([now, pace_] if pace_ else [now]))
+
+@on("forget")
+def _craft():
+  """An expert who let a skill of his craft go would work on without it and not know."""
+  gone = [s for s in (_named(me.name) or {}).get("skills", []) if not in_history(f"skill {s}")]
+  if gone: to_inbox("team", f"Of the skills of your craft these went with your past. Read again what your work needs: {'; '.join(f'await skill({s!r})' for s in gone)}")

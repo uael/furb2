@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""team.py heavy MOST PLACES | slow | landed | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
+
+heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones.
+slow     {who, what, seconds}: keep one line on lost time.
+landed   {who, title, paths, first, seconds, ok}: keep one line on a change that landed, or did not.
+pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
+
+All of it stands in the folder `team` of the git folder, so no commit holds it and every worktree has the same."""
+import contextlib, fcntl, json, os, pathlib, re, signal, statistics, subprocess, sys, time
+
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
+LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
+
+def git(*words):
+  got = subprocess.run(["git", *words], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+  if got.returncode: sys.exit(f"git {words[0]}: {(got.stderr or got.stdout).strip()}")
+  return got.stdout.strip()
+
+OWN = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "team"
+OWN.mkdir(exist_ok=True)
+
+# What it keeps
+
+@contextlib.contextmanager
+def alone(name):
+  """One at a time. The system frees the lock when its holder dies."""
+  with open(OWN / f"{name}.lock", "w") as file:
+    fcntl.flock(file, fcntl.LOCK_EX)
+    yield
+
+def kept(name, new=None):
+  path = OWN / f"{name}.json"
+  if new is None: return json.loads(path.read_text()) if path.exists() else {}
+  path.with_suffix(f".{os.getpid()}").write_text(json.dumps(new))
+  path.with_suffix(f".{os.getpid()}").replace(path)
+
+def line(kind, **what):
+  with open(OWN / "lines.jsonl", "a") as file: file.write(json.dumps({"kind": kind, "at": round(time.time(), 1), **what}) + "\n")
+
+def lines():
+  path = OWN / "lines.jsonl"
+  for row in path.read_text().splitlines() if path.exists() else (): yield json.loads(row)
+
+# A place for what is heavy
+
+def held(path):
+  """The file, locked, or None while another process holds it."""
+  file = open(path, "a+")
+  try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+  except BlockingIOError: return file.close()
+  return file
+
+def ahead(me):
+  """Whether a living command goes before this one."""
+  for path in OWN.glob("*.waits"):
+    if path == me[1]: continue
+    if own := held(path): path.unlink(missing_ok=True); own.close()
+    elif (said := path.read_text()) and json.loads(said) < me[0]: return True
+  return False
+
+def tight():
+  """macOS says that memory is short: one more heavy command could take the machine down."""
+  got = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], stdout=subprocess.PIPE, universal_newlines=True) if sys.platform == "darwin" else None
+  return bool(got) and got.stdout.strip() not in ("", "1")
+
+@contextlib.contextmanager
+def place(places, rank, who, what):
+  """Hold one of the places. The lowest rank goes first, then who came first."""
+  if "TEAM_PLACE" in os.environ: yield 0; return  # its parent holds one
+  me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
+  me[1].write_text(json.dumps(me[0]))
+  mine, spot = held(me[1]), None
+  while not spot:
+    if not ahead(me) and not tight(): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
+    spot or time.sleep(.2)
+  me[1].unlink(); mine.close()
+  waited = time.time() - me[0][1]
+  try: yield waited
+  finally:
+    if waited > 1: line("lost", who=who, what="wait for a place", of=what[:80], seconds=round(waited))
+    spot.close()
+
+def below(pid):
+  """A process and all that it started."""
+  rows = [row.split() for row in subprocess.run(["ps", "-axo", "pid=,ppid="], stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()]
+  found = [pid]
+  for one in found: found += [int(child) for child, parent in rows if int(parent) == one]
+  return found
+
+def ran(command, most, stdin=""):
+  """The exit code and the output of a shell command at the lowest priority."""
+  run = subprocess.Popen(["nice", "-n", "19", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": "1"})
+  try: out = run.communicate(stdin.encode(), timeout=most)[0]
+  except subprocess.TimeoutExpired:
+    for pid in reversed(below(run.pid)):
+      with contextlib.suppress(ProcessLookupError): os.kill(pid, signal.SIGKILL)
+    return 124, run.communicate()[0].decode(errors="replace") + f"\nended after {most:.0f} s of its own time"
+  return run.returncode, out.decode(errors="replace")
+
+def heavy(most, places, command, stdin=""):
+  what = " ".join(command.split())
+  with place(places, 1 + (most > 120), os.environ.get("TEAM_WHO", ""), what) as waited:
+    began = time.time()
+    code, out = ran(command, most, stdin)
+    line("heavy", who=os.environ.get("TEAM_WHO", ""), what=what[:80], seconds=round(time.time() - began, 1), code=code)
+  sys.stdout.write(out)
+  if waited > 1: print(f"[it waited {waited:.0f} s for a place]")
+  return code
+
+# The numbers
+
+def causes():
+  """The seconds lost on each cause since it was repaired, the largest first."""
+  lost = {}
+  for row in lines():
+    if row["kind"] == "repaired": lost.pop(row["what"], None)
+    if row["kind"] == "lost": one = lost.setdefault(row["what"], [0, 0, set()]); one[0] += row["seconds"]; one[1] += 1; one[2].add(row["who"])
+  return sorted(lost.items(), key=lambda one: -one[1][0])
+
+def loud():
+  """The cause that took more than it may since its owner was last told, for the one that adds to it now."""
+  with alone("loud"):
+    told_, found = kept("told"), None
+    for what, (seconds, times, who) in causes():
+      if seconds < told_.get(what, 0): told_[what] = 0  # it was repaired
+      if not found and seconds >= told_.get(what, 0) + LOUD: found = f"{what}: {seconds / 60:.0f} minutes in {times} times, of {', '.join(sorted(who))}"; told_[what] = seconds
+    kept("told", told_)
+  return found
+
+def told(brief=False):
+  rows = [*lines()]
+  landed = [row for row in rows if row["kind"] == "landed"][-20:]
+  minutes = lambda those: f"{statistics.median(those) / 60:.1f} min" if those else "?"
+  held = [row for row in landed if row["ok"]]
+  mends = lambda row: re.match("(?i)(fix|repair|revert)", row["title"]) and any(one["kind"] == "landed" and one["ok"] and 0 < row["at"] - one["at"] < 3 * 86400 and {*one["paths"]} & {*row["paths"]} for one in rows)
+  said = [f"The last {len(landed)} landings: {minutes([row['first'] for row in held if row['first']])} from the first edit until it stood, {minutes([row['seconds'] for row in held])} of it in the landing, {len(landed) - len(held)} refused, and {sum(map(bool, map(mends, held)))} repaired what had landed at the same paths in the three days before"] if landed else []
+  said.append("Time lost since it was last repaired: " + ("; ".join(f"{what} {seconds / 60:.0f} min in {times}" for what, (seconds, times, _) in causes()[:3 if brief else 12]) or "none told"))
+  cost = {}
+  for row in rows:
+    if row["kind"] == "heavy": cost.setdefault(row["what"], []).append(row["seconds"])
+  if cost and not brief: said.append("What ran in a place, the dearest first:\n" + "\n".join(f"  {sum(took) / 60:.0f} min in {len(took)}, median {statistics.median(took):.0f} s: {what}" for what, took in sorted(cost.items(), key=lambda one: -sum(one[1]))[:10]))
+  return "\n".join(said)
+
+def main():
+  word, *rest = sys.argv[1:] or ["-h"]
+  if word == "heavy": return heavy(float(rest[0]), int(rest[1]), **json.load(sys.stdin))
+  elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud()}))
+  elif word == "landed": line("landed", **json.load(sys.stdin)); (OWN / "pace.txt").write_text(told(brief=True)); print(json.dumps({"loud": loud()}))
+  elif word == "pace":
+    if rest: line("repaired", what=" ".join(rest))
+    print(told())
+  else: sys.exit(__doc__)
+
+if __name__ == "__main__": sys.exit(main())

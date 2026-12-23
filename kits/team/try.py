@@ -1,0 +1,105 @@
+#!/usr/bin/env python3
+"""try.py [CASE..]: do heavy commands of several agents take turns, and is what costs the most told? Real processes, no model. Each case has a planted fault.
+
+Each case names what must hold. With a planted fault in a copy of team.py the same case must break, or it proves nothing."""
+# /// script
+# [tool.furb.team]
+# when = "after"
+# reads = ["kits/team"]
+# ///
+import json, os, pathlib, subprocess, sys, tempfile, threading, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
+
+class Room:
+  """A repository with a folder for each of its owners, and the program."""
+  def __init__(self, at, text, owners=4):
+    self.runs = []
+    self.at, self.program = pathlib.Path(at) / "work", pathlib.Path(at) / "team.py"
+    self.program.write_text(text)
+    self.at.mkdir()
+    for n in range(owners): (self.at / f"p{n}").mkdir(); (self.at / f"p{n}/a").write_text("good\n")
+    self.git("init", "-q", "-b", "main"); self.git("config", "user.email", "a@b"); self.git("config", "user.name", "a")
+    self.git("add", "-A"); self.git("commit", "-q", "-m", "begin")
+  def git(self, *words): return subprocess.run(["git", *words], cwd=self.at, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True).stdout.strip()
+  def begin(self, *words, **given):
+    run = subprocess.Popen([sys.executable, "-B", str(self.program), *map(str, words)], cwd=self.at, env={**ENV, "TEAM_WHO": given.get("who", "")}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    run.stdin.write(json.dumps({k: v for k, v in given.items() if k != "who" or words[0] != "heavy"})); run.stdin.close(); run.stdin = None
+    self.runs.append(run)
+    return run
+
+def got(run):
+  out, err = run.communicate(timeout=20)
+  return json.loads(out) if out[:1] == "{" and not run.returncode else {"state": "failed", "said": err or out}
+
+def places(room):
+  """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
+  log = room.at / "../log"
+  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; sleep .6; echo -{name} >> {log}")
+  runs = [one("a", 600), one("b", 600)]; time.sleep(.3)
+  runs += [one("c", 600), one("d", 600)]; time.sleep(.3); runs += [one("short", 60)]
+  [run.communicate(timeout=60) for run in runs]
+  now, most, order = 0, 0, []
+  for row in log.read_text().split():
+    now += 1 if row[0] == "+" else -1; most = max(most, now); order += [row[1:]] * (row[0] == "+")
+  if most > 2: return f"{most} ran at once"
+  if order.index("short") > 2: return f"they ran as {order}"
+
+def bound(room):
+  """The bound counts from the start of the command, ends all that it began, and says so."""
+  hold = [room.begin("heavy", 600, 1, command="sleep 2")]; time.sleep(.4)
+  run = room.begin("heavy", 1.5, 1, command="sleep .4; echo began; sleep 77.3 & sleep 77.3"); out = run.communicate(timeout=30)[0]
+  left = subprocess.run(["pgrep", "-f", "^sleep 77.3$"], stdout=subprocess.PIPE).stdout.split()
+  [subprocess.run(["kill", pid]) for pid in left]
+  if run.returncode != 124 or "began" not in out or left: return f"exit {run.returncode}, {out!r}, {len(left)} left"
+
+def loudest(room):
+  """One cause that took 15 minutes is told once, to who adds to it, and again only after 15 more or after its repair failed."""
+  slow = lambda seconds: got(room.begin("slow", who="p0", what="the build", seconds=seconds))["loud"]
+  told = [bool(slow(600)), bool(slow(400)), bool(slow(100)), bool(slow(900))]
+  subprocess.run([sys.executable, str(room.program), "pace", "the build"], cwd=room.at, env=ENV, stdout=subprocess.DEVNULL)
+  told += [bool(slow(100)), bool(slow(850))]
+  if told != [False, True, False, True, False, True]: return f"it is told {told}"
+
+def quality(room):
+  """A repair of what landed a day ago counts as work done again. A repair of an old part, and a new thing, do not."""
+  day = 86400
+  rows = [("feat: one", "a", 4 * day), ("feat: two", "b", day), ("fix: of two", "b", 60), ("fix: of one", "a", 50), ("feat: more of two", "b", 40)]
+  (room.at / ".git/team").mkdir(exist_ok=True)
+  (room.at / ".git/team/lines.jsonl").write_text("".join(json.dumps({"kind": "landed", "at": time.time() - ago, "who": "x", "title": title, "paths": [path], "first": 60, "seconds": 5, "ok": True}) + "\n" for title, path, ago in rows))
+  said = room.begin("pace").communicate(timeout=20)[0]
+  if "and 1 repaired" not in said: return f"it says {said!r}"
+
+PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
+  (places, "a place more than there are", "for n in range(places)", "for n in range(places + 1)"),
+  (places, "the short one waits behind", "1 + (most > 120)", "1"),
+  (bound, "the bound counts the wait", "ran(command, most, stdin)", "ran(command, max(.01, most - waited), stdin)"),
+  (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
+  (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
+  (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
+  (loudest, "it is told each time", "seconds >= told_.get(what, 0) + LOUD", "seconds >= LOUD"),
+]
+
+def play(case, text):
+  with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) if sys.version_info >= (3, 10) else tempfile.TemporaryDirectory() as at:
+    room = Room(os.path.realpath(at), text, 8)
+    try: return case(room)
+    except Exception as why: return f"{type(why).__name__}: {why}"
+    finally: [run.kill() for run in room.runs if run.poll() is None]
+
+def main():
+  text, bad = (HERE / "team.py").read_text(), 0
+  cases = [one for one in (places, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  holds = []
+  for case in cases:
+    why = play(case, text); bad += bool(why); holds += [case] * (not why)
+    print(f"{case.__name__}: {f'FAULT {why}' if why else 'holds'}", flush=True)
+  for case, fault, old, new in PLANTS:
+    if case not in holds: continue  # a case that breaks on the right text proves no planted fault
+    if text.count(old) != 1: bad += 1; print(f"FAULT the place of {fault!r} stands {text.count(old)} times"); continue
+    why = play(case, text.replace(old, new)); bad += not why
+    print(f"  {'seen' if why else 'NOT SEEN'}: {fault}" + (f" ({why[:110]})" if why else ""), flush=True)
+  return bool(bad)
+
+if __name__ == "__main__": sys.exit(main())

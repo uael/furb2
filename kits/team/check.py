@@ -1,0 +1,120 @@
+"""Each question goes to who knows, a decision is made by those alone whom it touches, a landing is timed from its first edit, and a heavy command takes its turn by itself."""
+import json
+EXPERTS = [{"name": "store", "owns": ["src/store"], "skills": ["sqlite"]}, {"name": "door", "owns": ["src/door", "src/store/door.rs"], "model": "opus/high"}, {"name": "dx", "owns": ["check"], "tools": True}]
+GIVEN = {"experts": EXPERTS, "land": "make land", "heavy": "^cargo ", "places": 4, "folder": "/kits/team"}
+PROGRAMS = ["await write('src/store/a', 'x'); await land('a', ['src/store'])", "await slow('the build')", "print(await pace())", "await bash('cargo test')"]
+COMMANDS = ["/pace", "/slow the build", "/expert src/store"]
+LINES = {"/slow the build": {"what": "the build"}, "/slow minutes=3 the build": {"minutes": 3.0, "what": "the build"}, "/decide which ['a','b'] src": {"question": "which", "options": ["a", "b"], "about": ["src"]}, "/pace the build": {"repaired": "the build"}, "/land paths=['x'] A title": {"title": "A title", "paths": ["x"]}}
+WORDS = {("expert", "about"): ("agent1", "agent1"), ("land", "paths"): ("['x']", ["x"]), ("decide", "options"): ("['a','b']", ["a", "b"]), ("decide", "about"): ("['x']", ["x"])}
+
+PLANTS = [
+  ("the shortest part that holds a path decides", "return max(tops, key=lambda one: one[:2])[2]", "return min(tops, key=lambda one: one[:2])[2]"),
+  ("two experts of one part live on", '  if first != name: kits["agents"].retire(name)', "  if False: pass"),
+  ("an expert begins without his craft", 'for s in one.get("skills", [])]', "for s in []]"),
+  ("somebody whom it does not touch weighs too", "for p in about if", "for p in about + ['check'] if"),
+  ("nobody reads what was decided", "if name != me.name: say(result, name)", "pass"),
+  ("the mean decides a close one", "return left[0] if lead >= CLOSE else", "return left[0] if True else"),
+  ("what one forbids can be taken", "if min(row) > 0)", ")"),
+  ("an edit that landed counts again", ": del _edits[p]", ": pass"),
+  ("a landing that was refused is told as one that landed", "ok=ok)", "ok=True)"),
+  ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
+  ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
+  ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
+  ("an expert forgets his craft", "  if gone: to_inbox", "  if False: to_inbox"),
+  ("the owner of the tools hears nothing", "and tools != _me() and", "and False and"),
+]
+
+def _w(texts, Walk, name="", **more):
+  """An agent of the session, main or an expert, that has just been asked. says holds what it said to whom."""
+  class One(Walk):
+    says, label = [], "main"
+    def sandbox(self):
+      super().sandbox()
+      step = self.kernel.step
+      def heard(data):
+        got = step(data)
+        self.says = [*self.says, *(words[:3:2] for kind, _, *words in json.loads(got)["calls"] if kind == "say")]
+        return got
+      self.kernel.step = heard
+    def step(self, *event): super().step(*(["created", self.label, *event[2:]] if event[0] == "created" else event))
+  w = One(texts, ["agents", "git", "team"])
+  w.kits["team"][2] = {**GIVEN, **more}; w.step("kit", *w.kits["team"])
+  if name: w.label = name; w.copy({"by": "main"})
+  _files(w); w.say(""); _files(w); return w
+def _files(w, **found):
+  for n in _open(w, "files"): w.give(n, [])
+def _open(w, kind): return [n for n, a in w.open.items() if a[0] == kind]
+def _does(w, code): w.give(_open(w, "reply")[0], [code, 100])
+def _all(w): return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+def _talks(w, word): return [(n, w.open[n][2]) for n in _open(w, "talk") if word in w.open[n][2][1]]
+def _live(w, *names):
+  for n, _ in _talks(w, "agents"): w.give(n, [{"name": name, "asks": {}, "spent": {}} for name in ("main", *names)])
+
+def knows(texts, Walk):
+  """A path leads to its expert by the longest part that holds it: one that lives is given, else he begins with his craft, and of two that began at once the first stays."""
+  w = _w(texts, Walk); _does(w, "print('it is', await expert('src/store/door.rs'))"); _live(w, "store", "door")
+  if "it is door" not in _all(w): return f"src/store/door.rs is of {_all(w)[-300:]}"
+  w = _w(texts, Walk); _does(w, "print('it is', await expert('src/store/a.rs'))"); _live(w)
+  [(n, (to, line))] = _talks(w, "begin")
+  if to != "store" or line["begin"]["given"].get("first_programs") != ["await skill('sqlite')"]: return f"he begins as {to} with {line}"
+  w.give(n, "store2"); _live(w, "store", "store2")
+  if "it is store" not in _all(w) or "store2" in _all(w).split("it is")[-1] or [to for _, (to, _) in _talks(w, "end")] != ["store2"]: return f"of two at once {_talks(w, 'end')} ends"
+  w = _w(texts, Walk); _does(w, "await expert('lib/x')")
+  if "store: src/store" not in _all(w).split("has no expert")[-1]: return "who asks for a part of nobody does not read who there is"
+
+def decides(texts, Walk):
+  """Three options and two parts: only their experts and who asks weigh. What somebody forbids is out, and the others read the result."""
+  w = _w(texts, Walk); _does(w, "print(await decide('which form?', ['a', 'b', 'c'], ['src/store/a', 'src/door']))"); _live(w, "store", "door", "dx"); _live(w, "store", "door", "dx")
+  asked = {w.open[n][2][0]: n for n in _open(w, "ask")}
+  if {*asked} != {"main", "store", "door"}: return f"these are asked: {[*asked]}"
+  for name, weights in ("main", [98, 50, 10]), ("store", [0, 70, 20]), ("door", [99, 40, 5]): w.give(asked[name], {"weights": weights, "why": f"{name} knows"})
+  if "Decided: b" not in _all(w): return f"an option that one forbids is taken: {_all(w)[-300:]}"
+  if sorted(to for to, text in w.says if "Decided: b" in text) != ["door", "store"]: return f"the result goes to {w.says}"
+
+def close(texts, Walk):
+  """Of two that are close, the one that nobody minds most is taken at once. Who does not answer holds nobody up."""
+  w = _w(texts, Walk, "dx"); _does(w, "print(await decide('which form?', ['a', 'b'], ['src/store/a', 'src/door']))"); _live(w, "store", "door", "dx"); _live(w, "store", "door", "dx")
+  asked = {w.open[n][2][0]: n for n in _open(w, "ask")}
+  w.give(asked["dx"], {"weights": [90, 72], "why": "dx says so"}); w.give(asked["store"], {"weights": [60, 70], "why": "store says so"})
+  while w.clock is not None and _open(w, "ask"): w.tick()
+  if "Decided: b" not in _all(w) or "Not heard in time: door" not in _all(w): return f"it ends {_all(w)[-400:]}"
+
+def lands(texts, Walk):
+  """A landing names its paths alone and is timed from the first edit there. One that was refused says why, and its edits stay open."""
+  w = _w(texts, Walk, "store"); _does(w, "await asyncio.gather(write('src/store/a', 'x'), write('lib/b', 'y')); print('it', await land('a title', ['src/store']))")
+  for n in _open(w, "write"): w.give(n, True)
+  def ends(*said):
+    [n] = _open(w, "bash"); command = w.open[n][2][0]; w.now += 60; w.give(n, [*said])
+    [n] = _open(w, "bash"); kept = json.loads(w.open[n][2][1]); w.give(n, [0, '{"loud": null}'])
+    return command, kept
+  command, kept = ends(1, "E0308 in a.rs")
+  if command != "make land 'a title' src/store" or kept["ok"] or not kept["first"]: return f"it lands by {command} and keeps {kept}"
+  if "E0308" not in _all(w): return "who was refused does not read why"
+  w.say(""); _does(w, "await land('a title', ['src/store'])"); first, second = kept["first"], ends(0, "main is abc")[1]
+  if not second["ok"] or second["first"] <= first: return f"the edit of a landing that was refused is forgotten: {second}"
+  w.say(""); _does(w, "await land('again', ['src/store'])")
+  if ends(0, "main is abd")[1]["first"] is not None: return "an edit that landed counts again"
+  w = _w(texts, Walk, "store", land=""); _does(w, "await land('a title', ['src/store'])"); [n] = _open(w, "bash")
+  if "git commit" not in w.open[n][2][0] or w.open[n][2][1] != "a title": return f"with no command of the project it runs {w.open[n][2]}"
+
+def waits(texts, Walk):
+  """A heavy command waits for a place by itself, and gives what it gives. A stop of it reaches the one that waits."""
+  w = _w(texts, Walk); _does(w, "print('got', (await bash('cargo test', stdin='in', timeout=90)).code)"); [n] = _open(w, "bash")
+  command, stdin, timeout, *_ = w.open[n][2]
+  if "heavy 90 4" not in command or json.loads(stdin) != {"command": "cargo test", "stdin": "in"} or timeout < 3600: return f"it runs {w.open[n][2]}"
+  w.give(n, [0, "ok"])
+  if "got 0" not in _all(w): return "what it gave is lost"
+  w.say(""); _does(w, "say('it runs'); c = bash('cargo test')"); w.say(""); _does(w, "c.cancel()")
+  if _open(w, "bash"): return "a stop leaves the one that waits"
+
+def tells(texts, Walk):
+  """An expert reads what is his and who else there is, once, and again after a compaction. The owner of the tools is told what costs all the most."""
+  w = _w(texts, Walk, "store")
+  if _all(w).count("the expert of src/store") != 1: return f"he reads who he is {_all(w).count('the expert of src/store')} times"
+  _does(w, "forget([], 'short')"); _files(w); w.say("")
+  if _all(w).count("the expert of src/store") != 1: return "after a compaction he does not know what is his"
+  if "await skill('sqlite')" not in _all(w): return "a skill of his craft went, and he does not know"
+  _does(w, "await slow('the build')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"loud": "the build: 15 minutes"})]); _live(w, "dx")
+  if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
+
+SCENES = {"who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}

@@ -29,7 +29,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build and for nothing else, and the checks run on main after it | 10 to 60 s |
 | begin a kit | `cargo xtask new kit NAME` | none |
 
-- All write in one tree, and each folder has one owner: the skill `coordinate` says how, before you begin an agent, a branch or a worktree.
+- All work in one tree, and each part has an expert: `.furb/furb.toml` names them. The skill `team` says how they work, and `coordinate` what is so here: load it before you land, build beside others or open a worktree.
 - Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
 - The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first.
 - What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.
