@@ -5,6 +5,7 @@ PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
   ("the model is asked before the files of a message are kept", 'await _keep("ask", before_reply=me.cwd not in me.rewind["off"], most=5)', 'await _keep("ask")'),
+  ("a copy begins after its moment", '"before": row}', '"row": row}'),
   ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
@@ -45,4 +46,13 @@ def follows(texts, Walk):
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own")): return f"the agent reads {told}"
 
-SCENES = {"the files go back too": follows}
+def copies(texts, Walk):
+  """An agent begins a copy of itself at a moment, and stays where it is."""
+  w = Walk(texts, ["rewind"]); row = w.rows + 1; w.step("ask", f"ask{row}", "str", "work", [])
+  def give(kind, value): w.give(next(n for n, a in w.open.items() if a[0] == kind), value)
+  while rest := [a for a in w.open.values() if a[0] != "reply"]: give(rest[0][0], w.good(rest[0][0], rest[0][2]) if rest[0][0] == "files" else [1, "no git"])
+  give("reply", ["answer(await rewind('ask%d', copy='old'))" % row, 100])
+  asked = [a[2] for a in w.open.values() if a[0] == "talk"]
+  if [(to, line["begin"]["source"], line["begin"]["before"]) for to, line in asked] != [("old", w.furb.me.name, row)]: return f"it asks for {asked}, and reads {w.furb.inbox}"
+
+SCENES = {"the files go back too": follows, "a copy begins at a moment": copies}

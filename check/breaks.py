@@ -551,6 +551,15 @@ def stillborn(s):
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
 @case
+def named(s):
+  """An agent whose name was that of a file of the session, such as its socket, ended the daemon."""
+  for label in "socket", "lock":
+    law((s.place / label).exists(), "no file is named", label, "so this proves nothing")
+    law(s.answer(s.ask(label, f"answer(await start_agent({label!r}))")) == f"{label}2", "the agent is named", s.said("answer")[-1])
+  s.rest(); s.again()
+  law(s.answer(s.ask("a", "answer(me.name)", to="socket2"), "socket2") == "socket2", "after a start it says", s.said("answer", "socket2"))
+
+@case
 def damaged(s):
   """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
   s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()

@@ -503,13 +503,19 @@ def _nothing(p):
     count += 1
   return count
 
+def _task(p):
+  """What cannot go on when this ask cannot. The question of an agent that cannot go on with a part names your ask of that part: he has no answer to it either, so it is the task for which you asked."""
+  a = calls.get(next((text for name, text in [*history, *inbox] if name == p.id), "").partition(" cannot go on")[0])
+  return hearer(a.by) if a and a.by else p
+
 def _stuck(p, idle):
   """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
   nothing = 0 if p.why else _nothing(p)
   if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, close {p.id} with its answer, or answer(Refused(why)).")
   if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
-    asker = "@people" if p.asker[:1] in "@" or p.asker == me.name or p.why.startswith("needs a person") else p.asker
-    ask(str, f"{p.id} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
+    task = _task(p)
+    asker = "@people" if task.asker[:1] in "@" or task.asker == me.name or p.why.startswith("needs a person") else task.asker
+    ask(str, f"{task.id} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
