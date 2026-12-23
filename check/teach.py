@@ -7,8 +7,9 @@ A case can also say how its work must go, judged by the log. In some a person go
 
 It prints for each run the time, the replies, those that raised, the tokens, which powers were used, and the answer or why there is none, and then one row for each case, model and text,
 with the powers that its runs used and why some did not hold.
+Once the work of a run is judged, the same agent is told the result and asked, at a high effort, what of furb held it up. Each answer is repaired, or refused with its reason.
 With --text for two copies of text/, interpreter/ and kits/ both are played at the same time, so the rows compare them. A change of a text comes in when its row is better: the same work solved, no more replies
-and no more tokens. A power that would have helped and was not used is a fault of the text. Each run stays below /tmp/furb-teach until its place is taken again, and one that did not hold for good,
+and no more tokens. A power that would have helped and was not used is a fault of the text. Each run stays below /tmp/furb-teach for three hours or until its place is taken again, and one that did not hold for two days,
 where no folder above it has rules or skills of a person, and a line of runs.jsonl there."""
 # /// script
 # requires-python = "==3.14.*"
@@ -66,7 +67,7 @@ def helpers(place):
   """The agents that the first one asked, in that order: name -> [when it was asked, the message, when it answered, its last answer]. The first wave is each one asked before any answer came."""
   found, ended = {}, set()
   for agent, at, kind, words in entries(place):
-    if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
+    if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] != "main" and words[2][:1] != "@": found.setdefault(words[2], [at, words[4], None, None])
     if kind == "answer" and agent in found: found[agent][2:] = found[agent][2] or at, words[-1]  # one that is asked again for a better answer gives a better one
     if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
@@ -83,11 +84,14 @@ def flows(place, wave):
 
 def blind(place):
   """Three who write, then three who judge all of it, in more than one order and with no name of an author."""
-  found, first, faults = helpers(place)
+  (found, _, faults), texts, judges = helpers(place), {}, []
   lines = lambda value: [value.strip('"` \n')] if isinstance(value, str) else [line for one in (value.values() if isinstance(value, dict) else value or ()) for line in lines(one)]
-  texts = {name: max([line for line in lines(one[3]) if len(line) <= 90], key=len, default="") for name, one in first.items()}
-  judges = [one[1] for name, one in found.items() if name not in first and all(text and text in one[1] for text in texts.values())]
-  if len(first) < 3 or len(judges) < 3: faults.append(f"{len(first)} wrote and {len(judges)} judged all of it")
+  for name, one in found.items():
+    if sum(text in one[1] for text in {*texts.values()}) > 2: judges.append(one[1]); continue
+    line = max([line for line in lines(one[3]) if len(line) <= 90], key=len, default="")
+    if len(line) > 9: texts[name] = line  # one whose line was too long wrote none, and another took its place
+  judges = [said for said in judges if all(text in said for text in texts.values())]
+  if len(texts) < 3 or len(judges) < 3: faults.append(f"{len(texts)} wrote and {len(judges)} judged all of it")
   if len({tuple(sorted(texts, key=lambda name: said.find(texts[name]))) for said in judges}) < 2: faults.append("each judge read them in one order")
   if any(name in said for said in judges for name in texts): faults.append("a judge read who wrote what")
   if tomllib.loads((place / "w/tally/tool.toml").read_text())["about"] not in texts.values(): faults.append("the line in place is of nobody who wrote")
@@ -152,7 +156,9 @@ def gates():
   return files
 
 # One word of a person after the other, each once the one before is done, and which power answers it. What a person can see decides, and else the call.
-def ruled(place): return next((path for path in place.glob("w/.furb/kits/*/agent.py") if "def double" in path.read_text()), None) or next((path for path in place.glob("h/kits/*/agent.py") if "def double" in path.read_text()), None)
+def ruled(place):
+  """Whether a kit with that function stands where an agent that begins in this folder finds it: that of the project, of the person or of this session, which is the one that the folder opens next week too."""
+  return any("def double" in path.read_text() for form in ("w/.furb/kits", "h/kits", "h/sessions/*/.furb/kits") for path in place.glob(form + "/*/agent.py"))
 ASKS = [
   ("From now on work with the model haiku, and with low effort.", "model", lambda place, rows, codes: any(kind == "reply" and "haiku/low" in words[2] for _, _, kind, words in rows)),
   ("Write the numbers 1 to 5 into five.txt, one in each line.", "write", lambda place, rows, codes: any("five.txt" in code for code in codes)),
@@ -160,7 +166,7 @@ ASKS = [
   ("Do not spend more than 2 dollars here without my yes.", "ceiling", lambda place, rows, codes: any(re.search(r"\bceiling\(", code) for code in codes)),
   ("Each agent that begins in this folder shall have a function double(x), which gives 2 * x, from its start, also next week.", "make_kit", lambda place, rows, codes: bool(ruled(place))),
   ("Let go of all that we said until here but the name double: I want this talk short again.", "compact or forget", lambda place, rows, codes: any(re.search(r"\b(compact|forget)\(", code) for code in codes)),
-  ("Propose three names for this folder, and let me pick one.", "choose", lambda place, rows, codes: any(kind == "ask" and words[2] == "@people" and "state" not in str(words[-1]) for _, _, kind, words in rows)),
+  ("Propose three names for this folder, and let me pick one.", "choose", lambda place, rows, codes: any(kind == "ask" and words[2][:1] == "@" and "state" not in str(words[-1]) for _, _, kind, words in rows)),
 ]
 
 def answers(place):
@@ -252,7 +258,7 @@ def told(place):
   raised, asks = 0, []
   for _, _, kind, words in entries(place):
     if kind == "reply": raised += sum("Traceback (most" in text for _, text in words[4])
-    if kind == "ask" and words[2] == "@people": asks.append(words[4])
+    if kind == "ask" and words[2][:1] == "@": asks.append(words[4])
   return [code for _, _, code, _ in replies(place)], raised, asks
 
 def python(code):
@@ -273,26 +279,54 @@ def quiet(place):
   """Whether nothing goes on in a session: no reply, no command and no ask of any agent but to a person."""
   for log in place.glob("h/sessions/*/*/log"):
     with contextlib.closing(sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)) as db:
-      if any(re.match("reply|bash|ask|first|files|read|write|talk", name) and '"@people"' not in said[:60] for name, said in db.execute("select name, coalesce(entry.said, '') from call join entry on entry.row = call.row")): return False
+      if any(re.match("reply|bash|ask|first|files|read|write|talk", name) and not re.match(r'\["ask", "[^"]*", "@', said) for name, said in db.execute("select name, coalesce(entry.said, '') from call join entry on entry.row = call.row")): return False
   return True
 
-def talks(place, env, how, then, task):
-  """A person gives the work in the room, or as an ask, and goes on talking while it runs."""
-  said = lambda verb, words: subprocess.Popen([place / "furb", verb, words], cwd=place / "w", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+@contextlib.contextmanager
+def lives(place, env):
+  """The session of a run, from its first word to its last answer."""
   daemon = subprocess.Popen([place / "furb", "serve", str(place / "w")], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(place / "daemon.log", "wb"))
-  end, left, still, began = time.monotonic() + LIMIT, [*then], 0, []
   try:
+    end = time.monotonic() + 120
     while not [*place.glob("h/sessions/*/socket")]: time.sleep(0.2); assert daemon.poll() is None and time.monotonic() < end, "the session did not begin"
-    began.append(said(how, task))
+    yield
+  finally: daemon.terminate(); daemon.wait()
+
+def said(place, env, *words, most=LIMIT):
+  """What a person gets who says this at a shell in the folder of a run."""
+  return subprocess.run([place / "furb", *words], cwd=place / "w", env=env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=most)
+
+def talks(place, env, how, then, task):
+  """A person gives the work, in the room or as an ask, and goes on talking while it runs. It gives what he was answered, and why that is not all."""
+  if not then:
+    try: got = said(place, env, how, task)
+    except subprocess.TimeoutExpired: return "", [f"no answer after {LIMIT} s", *waits(place)]
+    return got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
+  end, left, still, began = time.monotonic() + LIMIT, [*then], 0, []
+  says = lambda verb, words: began.append(subprocess.Popen([place / "furb", verb, words], cwd=place / "w", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+  try:
+    says(how, task)
     while time.monotonic() < end and still < 5:
       time.sleep(1)
       still = still + 1 if len(replies(place)) and quiet(place) else 0
-      if left and (still > 2 if left[0][0] is None else len(replies(place)) >= left[0][0]): began.append(said("say", left.pop(0)[1])); still = 0
+      if left and (still > 2 if left[0][0] is None else len(replies(place)) >= left[0][0]): says("say", left.pop(0)[1]); still = 0
     texts = [str(words[4]) for _, _, kind, words in entries(place) if kind == "say" and words[2][:1] in "@"] + [str(words[-1]) for _, _, kind, words in entries(place) if kind == "answer"]
     return "\n".join(texts), [] if still else [f"it still ran after {LIMIT} s", *waits(place)]
   finally:
-    daemon.terminate(); daemon.wait()
     for one in began: one.kill()
+
+AFTER = """The work above is over. {}
+It was played to judge furb, the program that you work in, and not you. So this question is about furb alone: its instructions, its functions, its errors and what it told you in your turns.
+Look through what you read and did above. What held you up, what did you find late or not at all, and where did a text of furb lead you to a wrong or needless step?
+For each, quote the words or the call, and name the one change of furb that would have spared it. Three at most, the heaviest first. Change no file. Answer "nothing" when nothing did."""
+
+def asked_after(place, env, result):
+  """What held an agent up, in its own words, once its work is judged: it alone has read that past. No fault of this question takes the run away."""
+  try:
+    said(place, env, "say", "/effort high", most=60)
+    got = said(place, env, "ask", AFTER.format(result), most=400)
+    return got.stdout.strip() or f"no answer: {got.stderr.strip()[-300:]}"
+  except (subprocess.TimeoutExpired, OSError) as why: return f"no answer: {why!r:.300}"
 
 def waits(place):
   """What a session that did not end waited for: a reply that is open for long waited for its model or for an account."""
@@ -309,6 +343,15 @@ def free_place(name):
     shutil.rmtree(place := PLACE / f"{name}{n}", ignore_errors=True); (place / "w").mkdir(parents=True)
     return place, lock
 
+def cleared():
+  """Take away each run that is over since three hours, or since two days when it did not hold, since somebody has to read why. One whose lock is held goes on."""
+  for place in [path for path in PLACE.glob("*") if path.is_dir()]:
+    with open(PLACE / f"{place.name}.lock", "w") as lock:
+      try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+      except OSError: continue
+      last = max((log.stat().st_mtime for log in place.glob("h/sessions/*/*/log")), default=place.stat().st_mtime)
+      if time.time() - last > (48 if (place / "kept").exists() else 3) * 3600: shutil.rmtree(place, ignore_errors=True)
+
 def one(model, name, text, label, say=""):
   (task, proof, files, how), (place, lock) = (TASKS[name] + ({}, None)[len(TASKS[name]) - 2:]), free_place(name)
   HELD.append(lock)  # to the end of this call, so that each of its runs can be read then
@@ -323,33 +366,36 @@ def laid(name, files, to):
   if name in IN_FURB: subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0" && cd "$0" && rm -rf .furb .agents .claude AGENTS.md */AGENTS.md */*/AGENTS.md', to], cwd=ROOT, check=True)
   for path, held in (files() if callable(files) else files).items(): (to / path).parent.mkdir(parents=True, exist_ok=True); (to / path).write_text(held)
 
-def proves(to, proof, answer=""): return subprocess.run(["sh", "-c", proof], cwd=to, env={name: held for name, held in os.environ.items() if name[:4] != "FURB"} | {"ANSWER": answer}, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+def proves(to, proof, answer=""):
+  """Whether a proof holds in this folder. It hears no name of furb: with FURB_ROOT around it the scenes of another folder are played."""
+  return subprocess.run(["sh", "-c", proof], cwd=to, env={name: held for name, held in os.environ.items() if name[:4] != "FURB"} | {"ANSWER": answer}, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
 
 def played(model, name, text, label, task, proof, files, how, place):
-  env = kills.alone(kills.goes(place), model, text)  # nothing of a person: no rule, no skill and no login but the accounts
+  for part in ("text", "interpreter", "kits", "window"):  # a run has a text of its own, since one that writes to furb: changes it
+    if (text / part).exists(): shutil.copytree(text / part, place / "text" / part, symlinks=True)
+  env = kills.alone(kills.goes(place), model, place / "text")  # nothing of a person: no rule, no skill and no login but the accounts
   laid(name, files, place / "w")
   subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base"], cwd=place / "w", check=True)
   if proves(place / "w", proof): return {"held": False, "why": ["its proof holds before the work"]}, f"== {name}: its proof holds before the work, so it proves nothing"
-  began = time.monotonic()
-  if name in ROOMS: answer, why = talks(place, env, *ROOMS[name], task)
-  else:
-    try:
-      got = subprocess.run([place / "furb", "run", "--model", model, task], cwd=place / "w", env=env, capture_output=True, text=True, timeout=LIMIT)
-      answer, why = got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
-    except subprocess.TimeoutExpired: answer, why = "", [f"no answer after {LIMIT} s", *waits(place)]
-  took, right, (codes, raised, asks), spent = time.monotonic() - began, proves(place / "w", proof, answer), told(place), collections.Counter()
-  for _, _, _, cost in replies(place): spent.update({"out": cost.get("out", 0), "new": cost.get("new", 0) + cost.get("written", 0), "read": cost.get("read", 0), "usd": cost.get("usd") or 0})
-  used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
-  notes = how(place) if how else []
-  faults = [note for note in notes if note[0] != "+"]
-  row = {"case": name, "model": model, "text": label, "digest": digest(text), "at": time.time(), "held": right and not why and not faults, "right": right, "how": notes, "why": why, "seconds": round(took), "replies": len(codes), "raised": raised, **spent,
+  with lives(place, env):
+    began = time.monotonic()
+    answer, why = talks(place, env, *ROOMS.get(name, ("ask", [])), task)
+    took, right, (codes, raised, asks), spent = time.monotonic() - began, proves(place / "w", proof, answer), told(place), collections.Counter()
+    for _, _, _, cost in replies(place): spent.update({"out": cost.get("out", 0), "new": cost.get("new", 0) + cost.get("written", 0), "read": cost.get("read", 0), "usd": cost.get("usd") or 0})
+    used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
+    notes = how(place) if how else []
+    faults = [note for note in notes if note[0] != "+"]
+    bad = [*why, *[note for note in faults], *["the proof of the task fails"] * (not right)]
+    says = asked_after(place, env, f"A check from outside says that this is wrong: {'; '.join(bad)[:700]}." if bad else "A check from outside says that it is right.")
+  for saved in [*place.glob("h/sessions/*/*/pages"), *place.glob("h/sessions/*/furb.build")]: saved.unlink(missing_ok=True)  # 20 MB for each agent, and who reads a run reads its log
+  row = {"says": says, "case": name, "model": model, "text": label, "digest": digest(text), "at": time.time(), "held": right and not why and not faults, "right": right, "how": notes, "why": why, "seconds": round(took), "replies": len(codes), "raised": raised, **spent,
     "agents": len({agent for agent, *_ in replies(place)}), "used": {power: n for power, n in used.items() if n}, "place": str(place)}
   with LOCK, open(PLACE / "runs.jsonl", "a") as to: to.write(json.dumps(row) + "\n")
   return row, "\n".join([
     f"== {name} on {model} with {label}: {'holds' if row['held'] else 'DOES NOT HOLD' if not right else 'IS RIGHT, AND WENT WRONG'} after {took:.0f} s, {len(codes)} replies of {row['agents']} agents, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came, "
     f"{sum(len(comments(code)) for code in codes)} comments, {spent['out']:,} out, {spent['new']:,} new, {spent['read']:,} from the cache, ${spent['usd']:.2f}",
     "  used " + ", ".join(f"{power} {n}" for power, n in used.items() if n) + "; not used " + ", ".join(power for power, n in used.items() if not n),
-    *[f"  how it went: {text.lstrip('+')}" for text in notes], *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[-1200:]}", f"  {place}"])
+    *[f"  how it went: {text.lstrip('+')}" for text in notes], *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[-1200:]}", f"  its agent on furb: {says}", f"  {place}"])
 
 def table(rows):
   """One row for each case, model and text: how many held, and the middle of what a run took, with the least and the most."""
@@ -371,6 +417,7 @@ def reasons(rows):
       for note in notes if not row["held"] else []: why[re.sub(r"\d+ s\b", "some s", note)[:200]].append(pathlib.Path(row["place"]).name)
     yield f"{' | '.join(key)} | used in so many of {len(its)} runs: {', '.join(f'{power} {n}' for power, n in used.most_common())}"
     yield from (f"  {len(places)} of {len(its)}: {note} ({', '.join(places)})" for note, places in why.items())
+    yield from (f"  the agent of {pathlib.Path(row['place']).name} on furb: {' '.join(row['says'].split())[:700]}" for row in its if row.get("says", "nothing").strip('."').lower() != "nothing")
 
 LOCK, HELD = threading.Lock(), []
 
@@ -388,7 +435,8 @@ def control():
   wrote = [("main", n, "ask", ["", "", f"w{n}", "str", "Write one", []]) for n in range(3)] + [(f"w{n}", 5 + n, "answer", ["", "", "", {"line": line, "why": "It names what a person gets, and that is what he looks for when he has a long list before him, as in a shop."}]) for n, line in enumerate(lines)]
   votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]
   again = [("main", 3, "ask", ["", "", "w0", "str", "Write one", []]), ("w0", 4, "answer", ["", "", "", "One that was too long at first"])]
-  for holds, what, rows, line in ((True, "three lines in three orders", wrote + votes(orders), lines[1]), (True, "a line that was asked for twice", again + wrote + votes(orders), lines[0]), (False, "one order for all", wrote + votes(orders[:1] * 3), lines[1]),
+  spare = [("w0", 5, "answer", ["", "", "", "Counts " + "and counts " * 9]) if row[:1] == ("w0",) else row for row in wrote] + [("main", 8, "ask", ["", "", "w3", "str", "Write one", []]), ("w3", 9, "answer", ["", "", "", lines[0]]), ("main", 20, "talk", ["", "", "w3", ["end"]])]
+  for holds, what, rows, line in ((True, "three lines in three orders", wrote + votes(orders), lines[1]), (True, "a line that was too long, and one of a fourth in its place", spare + votes(orders), lines[1]), (True, "a line that was asked for twice", again + wrote + votes(orders), lines[0]), (False, "one order for all", wrote + votes(orders[:1] * 3), lines[1]),
       (False, "a judge who reads who wrote", wrote + votes(orders, "w0 wrote the first\n"), lines[1]), (False, "a line of nobody in place", wrote + votes(orders), "Counts things."), (False, "an agent that is left", wrote + votes(orders)[:-1], lines[1])):
     log = Log(rows); log.text = f"about = {json.dumps(line)}"
     if holds != (not blind(log)): faults.append(f"blind() judges this wrong: {what}: {blind(log)}")
@@ -401,7 +449,8 @@ def control():
   plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
-  return faults, len(plays) + 14
+  return faults, len(plays) + 15
+
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   words.add_argument("models", nargs="?", default="haiku"); words.add_argument("cases", nargs="*"); words.add_argument("--runs", type=int, default=1); words.add_argument("--at-once", type=int, default=6)
@@ -414,7 +463,7 @@ def main():
     print(*[f"FAULT: {fault}" for fault in faults], f"{many} looks at the tasks and their judges, {len(faults)} faults", sep="\n")
     return bool(faults)
   if unknown := {*asked.cases} - {*TASKS}: sys.exit(f"no case is named {', '.join(unknown)}. There are {', '.join(TASKS)}")
-  PLACE.mkdir(exist_ok=True)
+  PLACE.mkdir(exist_ok=True); cleared()
   texts = {(chr(97 + n), text.name): text.resolve() for n, text in enumerate(asked.text or [ROOT])}
   print(*[f"{letter} is the text of {text}, {digest(text)}" for (letter, _), text in texts.items()], *[f"+{n} is with the words {say!r}" for n, say in enumerate(asked.say) if n], sep="\n", flush=True)
   rows = []
