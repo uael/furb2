@@ -20,7 +20,10 @@ description: Use before you change the tables or the pragmas of the log of an ag
 ## From outside the daemon
 
 - The daemon forks an agent by a clone of its file, right after `wal_checkpoint(truncate)` took all of the WAL. It alone writes there, so nothing comes between the two. Nobody else can count on that.
+- A copy has the past of its source and none of its keys, or it takes a word to the copy for one that the source heard, and answers for it. Only `done <call>` stays, since a call is found by it. A new kind of key is decided in `copy` of crates/furb-log/src/tables.rs, and a word that begins a key is no name for an agent (`begin` in crates/furb-session/src/host.rs). `check/breaks.py inherited` holds both.
 - Copy a log with `vacuum into` or the backup API. The last commits can stand in `log-wal` alone, so a copy of the file `log` lacks them, and a copy beside a writer can be torn.
+- Inside the daemon, open the path of a log that is open only through SQLite: a `File` that closes takes the locks of SQLite with it. `Log` holds one handle for its copies.
+- `spares/<time>` beside the log is a whole copy with nothing beside it, so `mode=ro` reads it.
 - A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
 - The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
 

@@ -3,8 +3,12 @@
 
   bench.py prepare                                      clone each task with what it needs, then prove its judge: the known solution passes, no change fails
   bench.py play <rounds> <harness,..> [option]..        play each task in each harness, side by side, and add a line for each run to runs.jsonl
-  bench.py table [option]..                             the table of what stands in runs.jsonl, as Markdown
+  bench.py finish <run>..                               judge a run whose harness ended while this program was stopped
+  bench.py table [option]..                             the table of what stands in runs.jsonl, as Markdown. --label chooses among the runs of furb
+  bench.py verdict [option]..                           whether furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money
+  bench.py why <run>..                                  where the tokens of a run of furb went, by cause
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
+  bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
 Options: --model flash|sonnet, --tasks a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>
 
@@ -14,34 +18,48 @@ which Claude Code, Pi and furb reach through the program of Claude, and whose to
 
 The tasks are features of real repositories from DeepSWE, each with hidden tests. A harness gets a home, a TMPDIR and a clone of its own under /tmp.
 """
-import collections, concurrent.futures, gzip, hashlib, http.client, http.server, itertools, json, math, os, pathlib, re, shutil, signal, statistics, subprocess, sys, threading, time, tomllib
+import collections, concurrent.futures, contextlib, gzip, io, http.client, http.server, itertools, json, math, os, pathlib, re, shutil, signal, sqlite3, statistics, subprocess, sys, threading, time, tomllib
 
 HOME = pathlib.Path.home()
 STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native"))
 BASE, SPECS, ROOMS = STORE / "base", pathlib.Path(os.environ.get("BENCH_TASKS", STORE.parent / "deepswe/tasks")), pathlib.Path("/private/tmp/bench")
-RUNS, CALLS = STORE / "runs.jsonl", STORE.parent / "calls.jsonl"
+RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
 BOUND, LONGEST = float(os.environ.get("BENCH_BOUND", "10")), 1800
-TASKS = {  # what makes each one ready, after its clone. All of them were chosen before any run
+FLASH = {  # what makes each task ready, after its clone. All of them were chosen before any run
   "httpx-streaming-json-iteration": "uv venv -q --seed --python 3.13 ../httpx-venv && ../httpx-venv/bin/python -m pip install -q -r requirements.txt",
   "ts-pattern-match-each": "npm ci --include=dev --no-audit --no-fund --ignore-scripts",
   "awilix-async-container-initialization": "npm install --include=dev --no-audit --no-fund --ignore-scripts && git checkout -- package-lock.json",
   "updo-policy-alerting": "go mod download && go build ./...",
   "anko-typed-variable-bindings": "go build ./...",
 }
+SONNET = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names, that a Mac plays with git, uv, npm, pnpm and go alone and whose judge holds both ways, one for each repository
+  "clack-async-autocomplete-options": "pnpm install --no-frozen-lockfile",
+  "fastapi-deprecation-response-headers": """uv venv -q --seed -p 3.13 ../fastapi-venv && UV_EXCLUDE_NEWER=2026-05-20T00:00:00Z uv pip install -q -p ../fastapi-venv/bin/python -e ".[all]" pytest pytest-timeout "pytest-xdist[psutil]" pytest-cov pytest-sugar "anyio[trio]" httpx "inline-snapshot[black]" dirty-equals orjson ujson python-multipart sqlmodel flask pyjwt "pwdlib[argon2]" a2wsgi pyyaml "strawberry-graphql<1" coverage sqlalchemy starlette==1.0.0""",
+  "obsidian-linter-auto-table-of-contents": "pnpm install --ignore-scripts",
+  "kombu-single-active-consumer-priority": """uv venv -q --seed -p 3.13 ../kombu-venv && uv pip install -q -p ../kombu-venv/bin/python -e ".[msgpack,yaml,redis,mongodb,sqs,zookeeper,sqlalchemy,pyro,consul,confluentkafka]" -r requirements/test.txt""",
+  "testem-bail-on-test-failure": "npm install --include=dev --no-audit --no-fund && npm install --no-save --no-audit --no-fund node@22",  # its yargs does not load in Node 26
+  "psd-tools-blend-range-api": """uv venv -q --seed -p 3.13 ../psd-venv && uv pip install -q -p ../psd-venv/bin/python attrs typing_extensions "Pillow>=10.3.0" numpy "pytest<9" pytest-cov scipy scikit-image setuptools""",
+  "etree-xml-diff-patch": "go mod download",
+  "happy-dom-abort-pending-body-reads": "npm install --include=dev --ignore-scripts --no-audit --no-fund",
+  "aiomonitor-task-snapshots-diff": "uv venv -q --seed -p 3.13 ../aiomonitor-venv && SETUPTOOLS_SCM_PRETEND_VERSION=0.7.1 uv pip install -q -p ../aiomonitor-venv/bin/python -e . pytest==8.3.3 pytest-asyncio==0.24.0 pytest-aiohttp==1.0.5 aioconsole==0.8.1 aiohttp==3.10.10 aiotools==1.7.0 attrs==24.2.0 setuptools",
+  "task-task-graph-export": "go mod download",
+}
+SETS, TASKS = {"flash": FLASH, "sonnet": SONNET}, FLASH | SONNET
 MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "sonnet": ("claude-sonnet-5-6", "medium")}
 WINDOW, LONGEST_REPLY = 1048576, 393216
 HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
-LIST = {"flash": (0.2, 0.006, 0.6), "sonnet": (2, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written
+LIST = {"flash": (0.2, 0.006, 0.6), "sonnet": (2.5, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
 ONE = threading.Lock()
 
 
 def sh(*words, **more): return subprocess.run([str(word) for word in words], capture_output=True, text=True, **more)
 
 
-def near(task, home, tmp):
+def near(task, home, tmp, app=None):
   """The environment of a task: the same for each harness and for the judge."""
-  paths = [BASE / "httpx-venv/bin"] * (task[:5] == "httpx") + [BASE / "go/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
-  return {"PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash", "TERM": "dumb",
+  venv = BASE / (task.split("-")[0] + "-venv")
+  paths = [venv / "bin"] * venv.exists() + [f"{app}/node_modules/.bin"] * (app is not None and (app / "node_modules/node").exists()) + [BASE / "go/bin", BASE / "npm/bin", "/opt/homebrew/bin", HOME / ".local/bin", "/usr/bin", "/bin", "/usr/sbin", "/sbin"]
+  return {**({"PYTHONPATH": f"{app}/src:{app}"} if app and venv.exists() else {}), "PATH": ":".join(map(str, paths)), "HOME": str(home), "TMPDIR": str(tmp), "LANG": "en_US.UTF-8", "USER": os.environ["USER"], "LOGNAME": os.environ["USER"], "SHELL": "/bin/bash",
     "GOPATH": str(BASE / "go"), "GOCACHE": str(BASE / "gocache"), "GOFLAGS": "-modcacherw", "npm_config_update_notifier": "false", "GIT_AUTHOR_NAME": "dev", "GIT_AUTHOR_EMAIL": "dev@example.com", "GIT_COMMITTER_NAME": "dev", "GIT_COMMITTER_EMAIL": "dev@example.com"}
 
 
@@ -60,11 +78,10 @@ def judge(task, patch, at):
   for path in (at / "tests").iterdir():
     text = path.read_text(errors="surrogateescape")
     if path.name in ("test.sh", "test.patch", "config.json"):
-      text = re.sub(r"(?<![\w.}/])/(app|logs|tests)(?=[/\s\"';:)]|$)", rf"{at}/\1", text, flags=re.M).replace("/opt/jest-ctrf", str(BASE / f"ctrf-{task}"))
+      text = re.sub(r"(?<![\w.}/])/(app|logs|tests)(?=[/\s\"';:)]|$)", rf"{at}/\1", text, flags=re.M); text = re.sub(r"/opt/(jest-)?ctrf\b", str(BASE / f"ctrf-{task}"), text)
     path.write_text(text, errors="surrogateescape")
   (at / "logs/artifacts/model.patch").write_bytes(patch)
-  env = near(task, at / "home", at / "tmp") | {"APP_DIR": str(at / "app"), "TESTS_DIR": str(at / "tests"), "VERIFIER_DIR": str(at / "logs/verifier"), "ARTIFACTS_DIR": str(at / "logs/artifacts")}
-  if task[:5] == "httpx": env["PYTHONPATH"] = str(at / "app")
+  env = near(task, at / "home", at / "tmp", at / "app") | {"APP_DIR": str(at / "app"), "TESTS_DIR": str(at / "tests"), "VERIFIER_DIR": str(at / "logs/verifier"), "ARTIFACTS_DIR": str(at / "logs/artifacts")}
   try: said = subprocess.run(["nice", "bash", str(at / "tests/test.sh")], cwd=at / "app", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200).stdout
   except subprocess.TimeoutExpired as slow: said = (slow.stdout or b"") + b"\nthe judge took more than 1200 s"
   (at / "said.txt").write_bytes(said)
@@ -79,17 +96,18 @@ def prepare():
     if not (app / ".git/ready").exists():
       done = sh("bash", "-ec", f"""rm -rf {app}; mkdir -p {app}; cd {app}
 git init -q -b main; git fetch -q --depth 1 {meta["repository_url"]} {meta["base_commit_hash"]}; git checkout -q -B main FETCH_HEAD; rm -f .git/FETCH_HEAD
-git config core.hooksPath /dev/null; {TASKS[task]}; touch .git/ready""", env=near(task, HOME, "/tmp"))
+git config core.hooksPath /dev/null; {TASKS[task]}; git ls-files -o --exclude-standard >> .git/info/exclude; git checkout -q -- .; touch .git/ready""", env=near(task, HOME, "/tmp"))
       if done.returncode: raise RuntimeError(f"{task}: {done.stderr[-800:]}")
     ctrf = BASE / f"ctrf-{task}"
-    if "jest-ctrf" in (SPECS / task / "environment/Dockerfile").read_text() and not (ctrf / "node_modules").exists():
-      ctrf.mkdir(parents=True, exist_ok=True); sh("npm", "install", "--no-audit", "--no-fund", *re.findall(r"jest-[\w-]+@[\d.]+", (SPECS / task / "environment/Dockerfile").read_text().split("npm install --no-audit")[-1])[:2], cwd=ctrf, check=True)
+    if "/opt/" in (image := (SPECS / task / "environment/Dockerfile").read_text()) and not (ctrf / "node_modules").exists():
+      ctrf.mkdir(parents=True, exist_ok=True); sh("npm", "install", "--no-audit", "--no-fund", *dict.fromkeys(re.findall(r"\b(?:jest|mocha)-[\w-]+@[\d.]+", image)), cwd=ctrf, check=True)
     right = judge(task, (SPECS / task / "solution/solution.patch").read_bytes(), ROOMS / "judge" / f"{task}-right")
     wrong = judge(task, b"", ROOMS / "judge" / f"{task}-wrong")
     return task, right, wrong
   BASE.mkdir(parents=True, exist_ok=True)
   for tool in ("github.com/ctrf-io/go-ctrf-json-reporter/cmd/go-ctrf-json-reporter@v0.1.0", "golang.org/x/tools/cmd/goyacc@v0.42.0"):
     if not (BASE / "go/bin" / tool.split("@")[0].split("/")[-1]).exists(): sh("go", "install", tool, env=near("", HOME, "/tmp"), check=True)
+  if not (BASE / "npm/bin/junit-to-ctrf").exists(): sh("npm", "install", "-g", "--prefix", BASE / "npm", "junit-to-ctrf@0.0.14", check=True)
   with concurrent.futures.ThreadPoolExecutor(3) as side: found = [*side.map(ready, chosen("tasks", TASKS))]
   for task, right, wrong in found:
     fits = right["reward"] == 1 and wrong["reward"] == 0
@@ -247,21 +265,24 @@ HARNESSES = {one.__name__: one for one in (furb, claude, pi, fx, opencode, goose
 
 
 class Run:
-  def __init__(self, harness, task, model, port):
+  def __init__(self, harness, task, model, port=0, name=""):
     with ONE:
-      number = next(n for n in itertools.count(1) if not (STORE / "runs" / f"{harness}-{task.split('-')[0]}-{model[0]}{n}").exists())
-      self.id = f"{harness}-{task.split('-')[0]}-{model[0]}{number}"; self.kept = STORE / "runs" / self.id; self.kept.mkdir(parents=True)
+      for number in itertools.count(1):  # another bench.py can play beside this one
+        self.id = name or f"{harness}-{task.split('-')[0]}-{model[0]}{number}"; self.kept = STORE / "runs" / self.id
+        try: self.kept.mkdir(parents=True, exist_ok=bool(name)); break
+        except FileExistsError: pass
     self.harness, self.task, self.model = harness, task, model; self.name, self.effort = MODELS[model]
-    self.room = ROOMS / self.id; shutil.rmtree(self.room, ignore_errors=True); self.home = self.room / "home"
-    for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
+    self.room = ROOMS / self.id; self.home = self.room / "home"
+    if not name:
+      shutil.rmtree(self.room, ignore_errors=True)
+      for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
     self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", (SPECS / task / "instruction.md").read_text().strip()
     self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model == "sonnet" else ""
 
   def play(self):
     clone(self.task, self.room / "app"); words, more = HARNESSES[self.harness](self)
-    env = near(self.task, self.home, self.room / "tmp") | more
-    if self.task[:5] == "httpx": env["PYTHONPATH"] = str(self.room / "app")
-    row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness]}; began = time.time()
+    env = near(self.task, self.home, self.room / "tmp", self.room / "app") | more
+    row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness]}; put(self.kept / "began.json", row); began = time.time()
     with open(self.kept / "said.txt", "wb") as said:
       child = subprocess.Popen(words, cwd=self.room / "app", env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
       try: row["code"] = child.wait(LONGEST)
@@ -269,41 +290,76 @@ class Run:
     row["s"] = round(time.time() - began, 1); Meter.ended.add(self.id)
     try: os.killpg(child.pid, signal.SIGKILL)
     except (ProcessLookupError, PermissionError): pass
-    sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill"); child.wait()
+    return self.finish(row)
+
+  def finish(self, row):
+    """Counts and judges what the harness left, keeps its log and removes its room."""
+    row.setdefault("s", round((self.kept / "said.txt").stat().st_mtime - row["t"], 1))
+    sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
     base = tomllib.loads((SPECS / self.task / "task.toml").read_text())["metadata"]["base_commit_hash"]
     patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / "model.patch").write_bytes(patch)
     row["open_edits"] = len(sh("git", "status", "--porcelain", cwd=self.room / "app").stdout.splitlines())
+    for n, path in enumerate(self.logs()): shutil.copy(path, self.kept / f"log{n or ''}")
     row |= used(self); note(STORE / "unjudged.jsonl", row)
     row |= {k: v for k, v in judge(self.task, patch, ROOMS / "judge" / self.id).items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
     note(RUNS, row); shutil.copy(ROOMS / "judge" / self.id / "said.txt", self.kept / "judge.txt")
-    for part in (self.room / "app", self.room / "tmp", ROOMS / "judge" / self.id): shutil.rmtree(part, ignore_errors=True)
+    for part in (self.room, ROOMS / "judge" / self.id): shutil.rmtree(part, ignore_errors=True)
     return row
+
+  def logs(self): return sorted(path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path)))
+
+
+def finish(*names):
+  for name in names:
+    row = json.loads((STORE / "runs" / name / "began.json").read_text())
+    print(json.dumps(Run(row["harness"], row["task"], row["model"], name=name).finish(row)), flush=True)
+
+
+def opened(log):
+  """A log to read alone. One that its daemon closed has no file beside it, and opens only as one that never changes."""
+  return contextlib.closing(sqlite3.connect(f"file:{log}?{'mode=ro' if pathlib.Path(f'{log}-wal').exists() else 'immutable=1'}", uri=True))
+
+
+def replies(log):
+  """The replies of a log of furb, as their input, what of it came from the cache, and what they wrote. The provider gives no whole count of a reply
+  that furb stopped: its past came from the cache, what was new to it did not, and it wrote for its seconds as fast as the others did."""
+  with opened(log) as db:
+    said = [(at, json.loads(words)) for at, words in db.execute("select at, said from entry where kind in ('reply', 'done', 'stop') order by row")]
+    names = [name for name, in db.execute("select 'reply' || row from log where kind = 'reply' order by row")]
+  began, counted, ended = {}, {}, {}
+  for at, words in said:
+    if words[0] == "reply": began[names[len(began)]] = at, sum(len(text) for _, text in words[4])
+    elif words[0] == "done" and words[1] in began and words[2] and words[2][2]: counted[words[1]], ended[words[1]] = words[2][2], at
+    elif words[0] == "stop" and words[2] in began and words[2] not in counted: ended[words[2]] = at
+  speed, past, rows = sum(one["out"] for one in counted.values()) / max(1, sum(ended[name] - began[name][0] for name in counted)), 0, []
+  for name in began:
+    if name in counted: one = counted[name]; past = sum(one.get(k) or 0 for k in ("read", "written", "new")); rows.append((past, one.get("read") or 0, one["out"]))
+    elif name in ended: new = round(began[name][1] / 3.2); rows.append((past + new, past, round(speed * (ended[name] - began[name][0])))); past += new
+  return rows
 
 
 def used(run):
   """The calls of a run with their tokens, at the price of the list."""
   if run.model == "flash": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200]
+  elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
   else:
     seen = {}
-    for path in run.home.rglob("*"):
-      own = run.harness == "furb" and path.name == "out" and ".reply" in str(path)
-      if not own and not (path.suffix == ".jsonl" and "/projects/" in str(path)): continue
+    for path in run.logs():
       for line in open(path, errors="replace"):
-        if '"usage"' not in line and '"done"' not in line: continue
-        try: row = json.loads(line)
+        if '"usage"' not in line: continue
+        try: said = json.loads(line).get("message") or {}
         except ValueError: continue
-        done, said = own and row.get("done"), row.get("message") if row.get("type") == "assistant" else None
-        if done: seen[str(path)] = ((done.get("new") or 0) + (done.get("written") or 0) + (done.get("read") or 0), done.get("read") or 0, done.get("out") or 0)
-        elif said and said.get("usage") and said.get("model") != "<synthetic>":
+        if said.get("usage") and said.get("model") != "<synthetic>":
           u = said["usage"]; read = u.get("cache_read_input_tokens") or 0
-          seen[said["id"]] = ((u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0) + read, read, u.get("output_tokens") or 0)
+          seen[said["id"]] = ((u.get("input_tokens") or 0) + (u.get("cache_creation_input_tokens") or 0) + read, read, u.get("output_tokens") or 0, (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens") or 0)
     rows = [*seen.values()]
   whole, read, out = (sum(row[n] for row in rows) for n in range(3))
-  return {"calls": len(rows), "input": whole, "cached": read, "output": out, "usd": price(run.model, whole, read, out), "first_input": rows[0][0] if rows else 0, "most_input": max((row[0] for row in rows), default=0)}
+  hour = sum(row[3] for row in rows if row[3:]) * 1.5e-6  # Claude Code keeps its cache for an hour, whose write costs 4 dollars a million on Sonnet, not 2.5
+  return {"calls": len(rows), "input": whole, "cached": read, "output": out, "usd": round(price(run.model, whole, read, out) + hour, 7), "first_input": rows[0][0] if rows else 0, "most_input": max((row[0] for row in rows), default=0)}
 
 
 def play(rounds, harnesses):
-  names, tasks = harnesses.split(","), chosen("tasks", TASKS); ask = lambda *words: (sh(*words).stdout or "").strip().splitlines()[-1:] or ["?"]
+  names, tasks = harnesses.split(","), chosen("tasks", TASKS) if given["tasks"] else [*SETS[given["model"]]]; ask = lambda *words: (sh(*words).stdout or "").strip().splitlines()[-1:] or ["?"]
   given["versions"] = {"claude": ask("claude", "--version")[0], "pi": ask("pi", "--version")[0], "opencode": ask(HOME / ".opencode/bin/opencode", "--version")[0], "fx": ask(STORE / "bin/fx", "--version")[0], "goose": ask(STORE / "bin/goose", "--version")[0], "furb": pathlib.Path(given["root"]).name}
   if given["model"] == "flash": Meter.key = json.loads((HOME / ".config/furb/auth/openrouter.json").read_text())["key"]
   server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Meter); threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -318,24 +374,87 @@ def play(rounds, harnesses):
 
 # What the runs show
 
+def shown(): return [row for row in lines(RUNS) if row["model"] == given["model"] and (row["harness"] != "furb" or not given["label"] or row["label"] == given["label"])]
+
+
+def lower(rows, tasks):
+  """What does not hold of this: furb solves as many of the tasks as Claude Code and as Pi, for fewer tokens and less money."""
+  of = lambda name, task: [row for row in rows if (row["harness"], row["task"]) == (name, task)]
+  wrong = [f"{name} has no run of {task}" for name in ("furb", "claude", "pi") for task in tasks if not of(name, task)]
+  if wrong: return wrong
+  for name in ("claude", "pi"):
+    for what, key, holds in (("solved", lambda r: r["reward"], lambda a, b: a >= b), ("tokens", lambda r: r["input"] + r["output"], lambda a, b: a < b), ("dollars", lambda r: r["usd"], lambda a, b: a < b)):
+      a, b = (statistics.mean(statistics.mean(map(key, of(one, task))) for task in tasks) for one in ("furb", name))
+      print(f"  {what:8} furb {a:14,.3f}   {name} {b:14,.3f}")
+      if not holds(a, b): wrong.append(f"{what}: furb has {a:,.3f} a task and {name} {b:,.3f}")
+  return wrong
+
+
+def verdict():
+  run = lambda name, reward=1, n=100, usd=1.0: {"harness": name, "task": "a", "reward": reward, "input": n, "output": n, "usd": usd}
+  others, less = [run("claude"), run("pi", 0)], run("furb", 1, 90, 0.9)
+  cases = {"less and as many": ([less, *others], 0), "more tokens": ([run("furb", 1, 110, 0.9), *others], 2), "more money": ([run("furb", 1, 90, 1.1), *others], 2), "fewer solved": ([run("furb", 0, 90, 0.9), *others], 1), "no run of Pi": ([less, others[0]], 1), "no run of furb": (others, 1)}
+  with contextlib.redirect_stdout(io.StringIO()): wrong = [f"the judge is wrong on a made run, {name}" for name, (rows, faults) in cases.items() if len(lower(rows, ["a"])) != faults]
+  print(f"{len(cases)} made runs are judged right, so the control is seen" if not wrong else "the control is not seen")
+  wrong += lower(shown(), chosen("tasks", TASKS) if given["tasks"] else [*SETS[given["model"]]])
+  print(*[f"FAULT {one}" for one in wrong] or ["furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money"], sep="\n"); sys.exit(bool(wrong))
+
+
+def why(*runs):
+  """The tokens of a run of furb by cause: a part of the past is paid again by each reply after it."""
+  cost, count, calls = collections.Counter(), collections.Counter(), r"\b(?:bash|read|write|ask|files)\("
+  for log in [path for run in runs for path in sorted((STORE / "runs" / run).glob("log*"))]:
+    with opened(log) as db: said = [(row, kind, json.loads(words or db.execute("select said from long where digest = ?", [long]).fetchone()[0])) for row, kind, words, long in db.execute("select row, kind, said, long from log order by row")]
+    past, asked, start = [], {}, None
+    for row, kind, words in said:
+      if kind == "reply": asked[f"reply{row}"] = past = [*past[:words[3]], *map(tuple, words[4])]
+      if kind != "done" or words[1] not in asked or not words[2] or not words[2][2]: continue
+      parts, (code, _, one) = asked[words[1]], words[2]; sent, long = sum(one.get(k) or 0 for k in ("read", "written", "new")), sum(len(text) for _, text in parts)
+      start = max(0, sent - long / 3.2) if start is None else start; each, seen = (sent - start) / max(1, long), set()
+      cost["the start: rules and kits"] += start; cost["written by the model"] += one.get("out") or 0; count.update(replies=1, calls=len(re.findall(calls, code)), missed=(one.get("written") or 0) + (one.get("new") or 0))
+      for name, text in parts:
+        own = {line for line in text.splitlines() if len(line) > 12}
+        cost["its own programs" if re.fullmatch(r"reply\d+", name) else "the request" if name.startswith(("ask", "room", "@")) else "told a second time" if len(own) > 3 and len(own & seen) > 0.6 * len(own) else "long results, over 2,000 tokens" if len(text) > 6400 and "reply" in name else "results" if "reply" in name else f"told by {name.split()[0].rstrip('0123456789')}"] += each * len(text); seen |= own
+  for cause, n in cost.most_common(): print(f"{n / cost.total():6.1%} {n:12,.0f}  {cause}")
+  print(dict(count))
+
+
 def table():
-  rows = [row for row in lines(RUNS) if row["model"] == given["model"] and (not given["label"] or row["label"] == given["label"])]
+  rows = shown()
   names = [name for name in HARNESSES if any(row["harness"] == name for row in rows)]
-  ratio = lambda name, key: (lambda v: f"{math.exp(statistics.mean(v)):.2f}" if v else "-")([math.log(statistics.mean(own) / statistics.mean(base)) for task in TASKS for own, base in [[[key(r) for r in rows if (r["harness"], r["task"]) == (n, task)] for n in (name, "furb")]] if own and base and min(*own, *base) > 0])
+  ratio = lambda name, key: (lambda v: f"{math.exp(statistics.mean(v)):.2f}" if v else "-")([math.log(statistics.mean(own) / statistics.mean(base)) for task in SETS[given["model"]] for own, base in [[[key(r) for r in rows if (r["harness"], r["task"]) == (n, task)] for n in (name, "furb")]] if own and base and min(*own, *base) > 0])
   new = lambda r: r["input"] - r["cached"]
   print(f"| {given['model']} | solved | hidden tests | input | not cached | written | dollars | seconds | calls | against furb: input, not cached, written, dollars, seconds |\n|---|---|---|---|---|---|---|---|---|---|")
   for name in names:
     mine = [row for row in rows if row["harness"] == name]; mean = lambda key: statistics.mean(key(row) for row in mine)
     print(f"| {name} | {sum(row['reward'] for row in mine)} of {len(mine)} | {mean(lambda r: r['f2p_passed'] / r['f2p_total']):.0%} | {mean(lambda r: r['input']) / 1000:,.0f}k | {mean(new) / 1000:,.1f}k | {mean(lambda r: r['output']) / 1000:,.1f}k | {mean(lambda r: r['usd']):.4f} | {mean(lambda r: r['s']):,.0f} | {mean(lambda r: r['calls']):.0f} | {', '.join(ratio(name, key) for key in (lambda r: r['input'], new, lambda r: r['output'], lambda r: r['usd'], lambda r: r['s']))} |")
   print()
-  for task in TASKS:
+  for task in SETS[given["model"]]:
     print(f"| {task} | " + " | ".join(f"{name}: " + ", ".join(f"{'+' if r['reward'] else '-'}{r['input'] / 1000:,.0f}k/{r['calls']}" for r in rows if (r["harness"], r["task"]) == (name, task)) for name in names) + " |")
 
 
-def parts(*runs):
-  """Counts the last request of a run by what each part of it is, in o200k tokens, which are not those of the model but the same for all."""
+def size(value):
+  """The o200k tokens of a part, which are not those of the model but the same for all."""
   import tiktoken
-  size = lambda value: len(tiktoken.get_encoding("o200k_base").encode(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), disallowed_special=())) if value else 0
+  return len(tiktoken.get_encoding("o200k_base").encode(value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), disallowed_special=())) if value else 0
+
+
+def turns(run, *which):
+  """Each turn of the last request of a run with its tokens, and those of its lines that stood in an earlier turn already. The turns that which numbers are printed whole."""
+  seen, read, twice = set(), 0, 0
+  for n, turn in enumerate(json.loads(gzip.decompress((STORE / "bodies" / run / "last.json.gz").read_bytes()))["messages"]):
+    said = turn.get("content") or ""
+    text = said if isinstance(said, str) else "\n".join(str(b.get("text") or b.get("thinking") or b.get("content") or "\n".join(map(str, (b.get("input") or {}).values()))) for b in said)
+    text += "".join("\n" + "\n".join(map(str, json.loads(call["function"]["arguments"]).values())) for call in turn.get("tool_calls") or [])
+    rows = [row for line in text.splitlines() if len(row := re.sub(r"^[@\d\s:|]+", "", line)) > 12] if turn["role"] != "assistant" and n > 1 else []
+    again = sum(size(row) for row in rows if row in seen); read += sum(map(size, rows)); twice += again; seen |= {*rows}
+    if str(n) in which: print(f"--- {n} {turn['role']}\n{text}")
+    elif not which: print(f"{n:4} {turn['role']:9} {size(text):6} {f'{again} stood already' if again else '':20} {text.strip()[:100]!r}")
+  if not which: print(f"{read} tokens read, {twice} of them in lines that stood already")
+
+
+def parts(*runs):
+  """Counts the last request of a run by what each part of it is."""
   for run in runs:
     body, sums, most = json.loads(gzip.decompress((STORE / "bodies" / run / "last.json.gz").read_bytes())), collections.Counter(), []
     sums["rules"] += size(body.get("system") if isinstance(body.get("system"), str) else "".join(b.get("text", "") for b in body.get("system") or [])); sums["tools"] += size(body.get("tools"))
@@ -362,4 +481,4 @@ if __name__ == "__main__":
     one = todo.pop(0)
     if one[:2] == "--" and one[2:] in given and todo: given[one[2:]] = todo.pop(0)
     else: words.append(one)
-  {"prepare": prepare, "play": play, "table": table, "parts": parts}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])
+  {one.__name__: one for one in (prepare, play, finish, table, verdict, why, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])

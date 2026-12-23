@@ -87,7 +87,7 @@ class Loop(asyncio.AbstractEventLoop):
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
     t = (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
-    t.add_done_callback(self.ended.append)
+    t.add_done_callback(self.ended.append, context=context)  # in its own, so the host need not hear of another program
     return t
   def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
@@ -191,7 +191,7 @@ def undone(text, which=None):
 
 def back(to, model, stands, given):
   """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
-  over = {id for id in furb.calls if id not in stands} | {id for id in furb.asks if "." in id and id not in stands}
+  over = {id for id in furb.calls if id not in stands} | {id for id, p in furb.asks.items() if p.asker[:1] not in "@" and p.asker != furb.me.name and id not in stands}
   left = [x for x in (furb.running | furb.calls).values() if x.by and (x.id in furb.running or x.id in over)]
   detach(lambda context: context.get(program, ""))
   for x in left:
@@ -352,7 +352,7 @@ def swap(code):
 
 def renewed(old, code):
   """Another text of this kernel ran in its place, sent by interpreter/renew.py. What lives stays."""
-  taken(globals(), old, ("out", "lines", "program", "loop", "lost"))
+  taken(globals(), old, ("out", "lines", "program", "loop", "lost", "caught"))
   lend()
   names.update({m.__name__: m for m in LIBRARY if m.__name__ not in names})
   sources(code)
@@ -371,8 +371,22 @@ def sources(code):
   first = type(json.__spec__.loader)  # it brought what the snapshot holds, and interpreter.c gives it no such door
   if not hasattr(first, "get_source"): first.get_source = Library.get_source
 
+caught = set()
+def catches(code, at, x):
+  """A program caught a fault that rose inside the text of furb or of a kit. Its agent reads it once, whatever the program made of it, so it stands in the log, where check/repair.py finds it."""
+  if not re.fullmatch(r"(reply|first_programs|command)\d+", code.co_filename) or not isinstance(x, Exception) or isinstance(x, furb.Refused): return
+  t = x.__traceback__
+  while t and t.tb_next: t = t.tb_next
+  place = t and (t.tb_frame.f_code.co_filename, t.tb_lineno)
+  if not t or place in caught or place[0] not in ("furb", "kernel", *furb.kits): return
+  caught.add(place)
+  furb.to_inbox("furb", "Your program caught this. It is a fault inside the text of furb or of a kit, and it is told once:\n" + "".join(traceback.format_exception(x)))
+
 def lend():
-  """What furb takes from here."""
+  """What furb takes from here, and what the interpreter tells."""
+  see = sys.monitoring
+  if not see.get_tool(3): see.use_tool_id(3, "furb")
+  see.register_callback(3, see.events.EXCEPTION_HANDLED, catches); see.set_events(3, see.events.EXCEPTION_HANDLED)
   vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, leave=leave, pieces=pieces)
 
 def typed(s):

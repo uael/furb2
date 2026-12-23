@@ -3,9 +3,11 @@
 //! A file is written beside its place, synced, and then renamed into it, which the system does at once. The rename stands in the folder,
 //! so the folder is synced after it, or a loss of power could take it back.
 
+#[cfg(target_vendor = "apple")]
+use rustix::fs::{CloneFlags, fclonefileat};
 use rustix::{fs::{CWD, RenameFlags, renameat_with, statvfs}, io::Errno};
 use sha2::{Digest as _, Sha256};
-use std::{fmt, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
+use std::{fmt, fs, io::{self, Seek as _, Write as _}, path::{Path, PathBuf}, process};
 
 pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   let (path, new) = beside(path, &process::id().to_string())?;
@@ -96,7 +98,17 @@ pub(crate) fn aside(path: &Path) -> io::Result<PathBuf> {
   }
 }
 
-/// Whether a disk knows no such rename, or no lock.
+pub(crate) fn copy(mut from: &fs::File, to: &Path) -> io::Result<()> {
+  #[cfg(target_vendor = "apple")]
+  match fclonefileat(from, CWD, to, CloneFlags::empty()) {
+    Err(why) if lacks(why) || why == Errno::XDEV => {}
+    done => return Ok(done?),
+  }
+  from.rewind()?;
+  io::copy(&mut from, &mut fs::File::create_new(to)?).map(drop)
+}
+
+/// Whether a disk knows no such rename, no such copy or no lock.
 fn lacks(why: Errno) -> bool {
   [Errno::NOTSUP, Errno::OPNOTSUPP, Errno::INVAL, Errno::NOSYS].contains(&why)
 }

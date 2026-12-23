@@ -579,13 +579,20 @@ def _nothing(p):
     count += 1
   return count
 
+def _task(p):
+  """What cannot go on when this ask cannot, or None when only the people can help. An agent that cannot go on with a part asks so by a number of his own. No answer to it is here either, so it is the task for which he was asked."""
+  if not re.match(r"\w+ cannot go on: ", next((text for name, text in [*history, *inbox] if name == p.id), "")): return p
+  return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][0] == p.asker and (task := hearer(a.by)) is not p), None)
+
 def _stuck(p, idle):
   """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
   nothing = 0 if p.why else _nothing(p)
   if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, answer {p.id}, or answer(Refused(why)).")
   if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
-    asker = "@people" if p.asker[:1] in "@" or p.asker == me.name or p.why.startswith("needs a person") else p.asker
-    ask('typing.Literal["go on"] | str', f"{p.id if p.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
+    task = _task(p)
+    asker = "@people" if not task or task.asker[:1] in "@" or task.asker == me.name or p.why.startswith("needs a person") else task.asker
+    task = task or p
+    ask('typing.Literal["go on"] | str', f"{task.id if task.id != 'room' else 'I'} cannot go on: {p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")

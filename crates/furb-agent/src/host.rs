@@ -97,34 +97,21 @@ impl Interpreter {
     Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
-  /// The snapshot of an agent that has lived nothing yet: the kernel, the engine and the kits as `[kernel, engine, [[name, text]]]`.
-  pub(crate) async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
+  /// The memory of an agent that has lived nothing yet, from the texts of a [`Start`].
+  async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
     let mut sandbox = self.fresh().await?;
     let export = sandbox.boot.clone();
     sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
     Ok(sandbox.memory().to_vec())
   }
 
-  /// A sandbox that goes on from a snapshot.
-  pub(crate) async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox> {
-    let mut sandbox = self.grown(snapshot.len(), chance).await?;
-    sandbox.exports.memory.write(&mut sandbox.store, 0, snapshot).map_err(interpreter)?;
-    Ok(sandbox)
-  }
-
-  /// A sandbox with room for a memory of this size.
-  async fn grown(&self, size: usize, chance: i64) -> Result<Sandbox> {
-    let mut sandbox = self.fresh().await?;
-    sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = size.saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    Ok(sandbox)
-  }
-
   /// A sandbox whose memory is the text of a file. It is mapped, so nothing is read before the agent looks there, and a page becomes its own
   /// only when it first writes there. The others are one for all agents.
   async fn mapped(&self, from: &Kept, chance: i64) -> Result<Sandbox> {
-    let mut sandbox = self.grown(from.size, chance).await?;
+    let mut sandbox = self.fresh().await?;
+    sandbox.store.data_mut().own = chance.cast_unsigned();
+    let more = from.size.saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
     let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size).ok_or_else(|| interpreter("a saved memory has no room"))?;
     let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
     // SAFETY: These bytes are the memory of this sandbox alone, which nothing else holds now, and they begin at a page. Wasmtime gives its whole

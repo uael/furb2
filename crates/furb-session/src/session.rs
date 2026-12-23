@@ -1,12 +1,12 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, people::needs, work::{Done, Made, Opened, Snapshot, Task, prints}};
+use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::{Held, note}, people::needs, work::{Done, Made, Opened, Snapshot, Task, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
-use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
+use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use furb_protocol::May;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::PathBuf, rc::Rc, sync::Arc};
 
@@ -186,8 +186,18 @@ impl Session {
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
+    // It hears first that its log was lost, so no name of a call that was lost with it is given again.
+    let lost = session.log.lost()?;
+    let back = lost.is_some();
+    session.queue.extend(lost.map(|event| (event, 0)));
     for call in session.log.open_calls()? {
-      session.start(call)?;
+      if back && kind(&call.said) == "bash" && call.state.is_none() && !session.job(&call.name).exists() {
+        let name = call.name.clone();
+        session.open.insert(call.name, call.said);
+        session.end(&name, Err("the log that says whether this ran is lost. Look whether it did before you run it again".to_owned()))?;
+      } else {
+        session.start(call)?;
+      }
     }
     session.dropped()?;
     if session.born.is_none() && session.life.is_none() {
@@ -537,7 +547,8 @@ impl Session {
       None if late => (said(&["tick"]), 0),
       None => return Ok(()),
     };
-    let (row, at) = (self.row + 1, now.max(self.at));
+    let far = if event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { GAP } else { 1 };
+    let (row, at) = (self.row + far, now.max(self.at));
     if let Cow::Owned(said) = named(&event.said, row) {
       event.said = said;
     }
@@ -584,6 +595,12 @@ impl Session {
       }
       Done::Laid { call, got, .. } => self.finished(&call, got.map(|()| Got { value: Value::Null, seen: Vec::new() })),
       Done::Ended { call, got } => self.finished(&call, got),
+      Done::Spared(Ok(Some(why))) => Err(Fault(why)),
+      Done::Spared(Ok(None)) => Ok(()),
+      Done::Spared(Err(why)) => {
+        note(&format!("the log of {} has no new spare: {why}", self.name));
+        Ok(())
+      }
       Done::Planned { call, change } => {
         if self.open.contains_key(&call) {
           let state = Written::Planned(change.path.clone(), change.before.clone(), change.after.clone());
@@ -602,6 +619,8 @@ impl Session {
         (life.sandbox, life.prints, self.clock) = (Some(sandbox), prints, clock);
         Ok(())
       }
+      // A log that cannot be read is no fault of its agent, and the next start goes on from a spare.
+      (Err(why), Some(_)) if Log::mend(&self.folder.join("log"))? => Err(Fault(format!("the log of {} is damaged: {why}", self.name))),
       (Err(why), Some(_)) => if self.stays(&format!("that moment does not open again: {why}"))? { Ok(()) } else { self.fails(&why.to_string()) },
       (_, None) => Ok(()),
     }
@@ -702,6 +721,10 @@ impl Session {
     for call in calls {
       self.start(call)?;
     }
+    match self.log.spare(self.at) {
+      Ok(spare) => self.wants.extend(spare.map(|spare| Want::Do(Task::Spare(spare)))),
+      Err(why) => note(&format!("the log of {} has no new spare: {why}", self.name)),
+    }
     self.dropped()?;
     self.answered()
   }
@@ -716,7 +739,9 @@ impl Session {
       let mut ended: Vec<(i64, &PathBuf)> = jobs.iter().filter_map(|path| Some((row(path)?, path))).collect();
       ended.sort_unstable_by(|one, other| other.cmp(one));
       for (_, folder) in ended.into_iter().skip(most) {
-        drop(job::clear(folder));
+        if let Err(why) = job::clear(folder) {
+          note(&format!("{} stays until the next look: {why}", folder.display()));
+        }
       }
     }
   }
@@ -844,7 +869,7 @@ impl Session {
 impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
-    let Open { name: call, said, state } = open;
+    let Open { name: call, said, state, .. } = open;
     let asked = Call::of(&said);
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
@@ -1082,6 +1107,40 @@ impl Session {
   }
 
   /// The folder of what a call runs.
+  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
+  /// whether it let go of a part of them since its last reply.
+  pub(crate) fn context(&self) -> Result<Value> {
+    let home = &self.home;
+    let rests;
+    let (texts, sent) = if let Some(life) = &self.life {
+      (&life.texts, &life.sent)
+    } else {
+      rests = (home.shipped.texts(&home.config, &self.model())?, self.log.sent(None)?);
+      (&rests.0, &rests.1)
+    };
+    let part = |turn: &'_ Box<RawValue>| -> Result<(String, usize)> {
+      let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
+      Ok((name.into_owned(), turn.get().len()))
+    };
+    let (mut parts, mut cut) = (sent.iter().map(part).collect::<Result<Vec<_>>>()?, false);
+    for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
+      let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      parts.retain(|(name, _)| stay.contains(name));
+      parts.push(("past".to_owned(), text.len()));
+      cut = true;
+    }
+    let mut turns: Vec<(&str, usize)> = Vec::new();
+    for (name, size) in &parts {
+      let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
+      match turns.iter_mut().find(|(known, _)| *known == name) {
+        Some((_, sum)) => *sum += size,
+        None => turns.push((name, *size)),
+      }
+    }
+    let system: Vec<_> = home.shipped.parts(&home.config, texts)?.into_iter().map(|(name, text)| (name, text.len())).collect();
+    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
+  }
+
   pub(crate) fn job(&self, call: &str) -> PathBuf {
     self.folder.join("jobs").join(call)
   }

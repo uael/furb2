@@ -26,21 +26,22 @@ verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinst
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("text/engine.py", "guard"): "a word of Swift, which begins no definition",
-  ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder"}
+  ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
+  ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 names = [k for k in kits if k != OURS]
 # A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
 SECOND = {
   "text/engine.py": (r"\b(create_agent|retire|parent|minds)\b|\bagents\(", ["def create_agent(name):", "retire(name)", "parent", "minds", "await agents()"]),
-  "crates/furb-log/src/*.rs": (r"\bagent: &?[a-zA-Z]+\b[^.]*[,;)]|\bagent text\b|\bagent\b *(=|!=|in) *[?('{]|[(, ]agent, (row|name|key|kind|k|path|model|said)\b|\b(parent|minds)\b|\bfn (agents|retire|kin)\b",
+  "crates/furb-log/src/*.rs": (r"\bagent: &?[a-zA-Z]+\b[^.]*[,;)]|\bagent text\b|\bagent\b *(=|!=|in) *[?('{]|[(, ]agent, (row|name|key|kind|k|path|model|said)\b|(?<!\.)\bparent\b|\bminds\b|\bfn (agents|retire|kin)\b",
     ["pub fn last(&self, agent: &str) -> i64", "  pub agent: String,", "agent text not null", "where agent = ?1", "select agent, name from call", "unique(agent, row)", "parent text", "pub fn agents(&self)", "fn retire("]),
 }
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)
 valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
-offered = re.compile(r"\b(%s)s?\b|\b(%s)\b|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), "|".join(others), "|".join(kits)), re.I)
+offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
 
@@ -61,7 +62,7 @@ def hits(paths, form, parts=lines):
 found = [*hits(words, named), *hits(rust, valued), *hits(window, offered, code)]
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
-missed += [plant for plant in foreign + others + [f"kits.{k}.on" for k in kits] if not offered.search(f"  x = {plant}")]
+missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))
