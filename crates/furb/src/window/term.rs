@@ -14,8 +14,6 @@ pub(crate) struct Term {
   stdin: Stdin,
   was: Termios,
   rest: Vec<u8>,
-  /// The last sign that was typed.
-  sign: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -23,8 +21,6 @@ pub(crate) enum Input {
   Key(String),
   /// A key that went up again. A terminal that does not tell it gives none.
   Release(String),
-  /// The last sign came once more, since its key is still down.
-  Again,
   Text(String),
   Paste(String),
   Mouse { what: &'static str, x: usize, y: usize },
@@ -50,7 +46,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was, rest: Vec::new(), sign: String::new() };
+    let term = Self { stdin, was, rest: Vec::new() };
     term.write(ENTER.as_bytes())?;
     term.ask()?;
     Ok(term)
@@ -87,14 +83,8 @@ impl Term {
     let mut got = Vec::new();
     while let Some((input, size)) = next(&self.rest) {
       self.rest.drain(..size);
-      match input {
-        Input::Nothing => {}
-        Input::Again => got.push(Input::Text(self.sign.clone())),
-        Input::Text(text) => {
-          self.sign = text.chars().next_back().map_or_else(String::new, String::from);
-          got.push(Input::Text(text));
-        }
-        input @ (Input::Key(_) | Input::Release(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned) => got.push(input),
+      if input != Input::Nothing {
+        got.push(input);
       }
     }
     Some(got)
@@ -137,7 +127,7 @@ fn next(bytes: &[u8]) -> Option<(Input, usize)> {
             return Some((Input::Key(format!("alt+{}", if sign == ' ' { "space".to_owned() } else { sign.to_string() })), 1 + sign.len_utf8()));
           }
           Input::Key(name) => Input::Key(format!("alt+{name}")),
-          other @ (Input::Release(_) | Input::Again | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
+          other @ (Input::Release(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
         };
         Some((input, size + 1))
       }
@@ -208,7 +198,7 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
   let numbers: Vec<u32> = words.split(';').map(|word| word.split(':').next().and_then(|word| word.parse().ok()).unwrap_or(0)).collect();
   // Caps lock and num lock are held beside each key and change no name.
   let (one, mods) = (numbers.first().copied().unwrap_or(0), numbers.get(1).map_or(0, |mods| (mods.saturating_sub(1) & 0b11_1111) + 1));
-  let event = words.split(';').nth(1).and_then(|word| word.split(':').nth(1)).unwrap_or_default();
+  let up = words.split(';').nth(1).is_some_and(|word| word.ends_with(":3"));
   let input = match (last, one) {
     (b'~', 200) => {
       let text = bytes.get(size..)?;
@@ -237,12 +227,10 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
     _ if words.starts_with('?') => Input::Nothing,
     _ => letter(last, mods),
   };
-  let input = match (event, input) {
-    ("2", Input::Text(_)) => Input::Again,
-    ("3", Input::Key(name)) => Input::Release(name),
-    ("3", Input::Text(sign)) => Input::Release(if sign == " " { "space".to_owned() } else { sign }),
-    ("3", _) => Input::Nothing,
-    (_, input) => input,
+  let input = match input {
+    Input::Key(name) if up => Input::Release(name),
+    Input::Text(sign) if up => Input::Release(if sign == " " { "space".to_owned() } else { sign }),
+    input @ (Input::Key(_) | Input::Release(_) | Input::Text(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => input,
   };
   Some((input, size))
 }
@@ -314,7 +302,7 @@ mod tests {
   fn a_key_that_goes_up_is_no_second_press() {
     let up = |name: &str| Input::Release(name.to_owned());
     let bytes = b"\x1b[32;1:3u\x1b[97;1:3u\x1b[97;65:3u\x1b[99;5:3u\x1b[1;1:3D\x1b[3;1:3~\x1b[1;1:2D\x1b[32;1:2u\x1b[32;1u\x1b[57441;2:3u";
-    let want = [up("space"), up("a"), up("a"), up("ctrl+c"), up("left"), up("delete"), Input::Key("left".to_owned()), Input::Again, Input::Text(" ".to_owned()), Input::Nothing];
+    let want = [up("space"), up("a"), up("a"), up("ctrl+c"), up("left"), up("delete"), Input::Key("left".to_owned()), Input::Text(" ".to_owned()), Input::Text(" ".to_owned()), Input::Nothing];
     assert_eq!(all(bytes), (want.into(), 0));
   }
 

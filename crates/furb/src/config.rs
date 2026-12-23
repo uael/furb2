@@ -524,12 +524,12 @@ impl Config {
   /// Whether a program of a kit may run beside the window of a person. A kit that came with a folder is not enough for that: he must have
   /// turned it on himself, in the part of his own file for that folder. Elsewhere in his file the name can be meant for another kit.
   pub(crate) fn trusts(&self, shipped: &Shipped, home: &Path, name: &str) -> Answer<&Kit> {
-    let kit = self.kit(name).ok_or_else(|| self.unknown(&format!("kits.{name}")))?;
+    let kit = self.wanted(name)?;
+    let mine = parsed(home, &shipped.mine).ok().flatten();
+    let parts = mine.as_ref().and_then(|mine| mine.doc.get("project")?.as_table_like());
+    let on = |part: &Item| part.get("kits").and_then(|kits| kits.get(name)?.get("on")?.as_bool()) == Some(true);
     let own = [&shipped.root, &shipped.home].into_iter().any(|place| kit.folder.starts_with(place.join("kits")));
-    let source = parsed(home, &shipped.mine).ok().flatten();
-    let parts = source.as_ref().and_then(|source| source.doc.get("project")).and_then(Item::as_table_like);
-    let on = |part: &Item| ["kits", name, "on"].into_iter().try_fold(part, |item, key| item.get(key)).and_then(Item::as_bool) == Some(true);
-    if self.runs(name) && (own || parts.into_iter().flat_map(|all| all.iter()).any(|(path, part)| kit.folder.starts_with(long(home, path)) && on(part))) {
+    if own || parts.is_some_and(|all| all.iter().any(|(path, part)| kit.folder.starts_with(long(home, path)) && on(part))) {
       return Ok(kit);
     }
     Err(format!("the kit {name} came with this folder, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))

@@ -682,9 +682,7 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let rest = rest.trim();
-    let rest = rest.strip_prefix("place=").and_then(|rest| rest.split_once(char::is_whitespace)).map_or(rest, |(_, rest)| rest.trim());
-    let rest = rest.rsplit_once(char::is_whitespace).filter(|(_, last)| last.starts_with("place=")).map_or(rest, |(rest, _)| rest);
+    let rest = rest.split_whitespace().filter(|word| !word.starts_with("place=")).collect::<Vec<_>>().join(" ");
     let (key, value) = rest.split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
   }

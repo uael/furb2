@@ -1,6 +1,7 @@
 //! window: what a person sees when he types `furb`. Its parts are Python in a heap of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
 mod draw;
+mod lines;
 mod program;
 mod term;
 
@@ -9,10 +10,11 @@ use furb_machine::files;
 use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
 use draw::Painter;
+use lines::Lines;
 use program::Program;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fs, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a part, and for the size of a terminal that does not tell it.
@@ -21,8 +23,6 @@ const WATCH: f64 = 0.25;
 const PAUSE: f64 = 0.5;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
-/// The most that it reads of the session before it draws.
-const MOST: usize = 1 << 20;
 /// A step of the parts that computes longer than this is cut: about half a second.
 const FUEL: u64 = 2_000_000_000;
 /// After so many faults of its heap in a row, a window ends and says why.
@@ -30,7 +30,7 @@ const FAULTS: u32 = 3;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
-  Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
+  Up(Lines),
 }
 
 /// What the heap of a window is made of: its kernel and its engine, and then each kit by its name.
@@ -163,8 +163,8 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
     return None;
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
-    *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
+  if let Ok(lines) = UnixStream::connect(here.door()).and_then(Lines::of) {
+    *link = Link::Up(lines);
     return Some(json!(["linked"]).to_string());
   }
   let ended = match child {
@@ -245,26 +245,19 @@ impl Window<'_> {
     if let Link::Down { next, .. } = &self.link {
       due = due.min(*next);
     }
-    if self.programs.values().any(|one| one.output().is_none()) {
-      due = due.min(now + program::ENDS);
-    }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
-    if let Link::Up { stream, out, .. } = &self.link {
-      both.push(PollFd::new(stream, if out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT }));
+    if let Link::Up(lines) = &self.link {
+      both.push(lines.waits());
     }
-    let linked = both.len();
-    for one in self.programs.values() {
-      both.extend(one.output().map(|output| PollFd::new(output, PollFlags::IN)));
-      both.extend(one.input().map(|input| PollFd::new(input, PollFlags::OUT)));
-    }
+    both.extend(self.programs.values().map(|one| one.lines.waits()));
     match poll(&mut both, Some(&wait)) {
       Ok(_) | Err(Errno::INTR) => {}
       Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
     }
-    let ready: Vec<bool> = both.iter().map(|one| !one.revents().is_empty()).collect();
+    let typed = both.first().is_some_and(|one| !one.revents().is_empty());
     drop(both);
-    let typed = if ready.first() == Some(&true) {
+    let typed = if typed {
       self.term.read().unwrap_or_else(|| {
         self.goes = Goes::Out;
         Vec::new()
@@ -279,9 +272,12 @@ impl Window<'_> {
       self.term.ask()?;
     }
     let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
-    let mut heard = if linked > 1 && ready.get(1) == Some(&true) { self.hear() } else { Vec::new() };
-    heard.extend(self.programs.iter_mut().flat_map(|(name, one)| one.hear(name)));
-    self.programs.retain(|_, one| !one.ended());
+    let mut heard = self.hear();
+    self.programs.retain(|name, one| {
+      let (said, ended) = one.hear(name);
+      heard.extend(said);
+      !ended
+    });
     Ok((typed, heard))
   }
 
@@ -294,7 +290,7 @@ impl Window<'_> {
       Input::Mouse { what, x, y } => self.moused(what, x, y),
       Input::Focus(here) => json!(["focused", here]),
       Input::Paper(color) => json!(["paper", color]),
-      Input::Turned | Input::Again | Input::Nothing => json!(["nothing"]),
+      Input::Turned | Input::Nothing => json!(["nothing"]),
     }
   }
 
@@ -321,32 +317,11 @@ impl Window<'_> {
     json!(["nothing"])
   }
 
-  /// Send what waits, and read what the session said.
+  /// What the session said.
   fn hear(&mut self) -> Vec<String> {
-    let Link::Up { stream, rest, out } = &mut self.link else { return Vec::new() };
-    let mut lost = false;
-    while !out.is_empty() && !lost {
-      match stream.write(out) {
-        Ok(size) => drop(out.drain(..size)),
-        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
-        Err(_) => lost = true,
-      }
-    }
-    let (mut bytes, mut whole) = (vec![0; 1 << 16], 0);
-    while !lost && whole < MOST {
-      match stream.read(&mut bytes) {
-        Ok(size) if size > 0 => {
-          rest.extend_from_slice(bytes.get(..size).unwrap_or_default());
-          whole += size;
-        }
-        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
-        Err(why) if why.kind() == ErrorKind::Interrupted => {}
-        Ok(_) | Err(_) => lost = true,
-      }
-    }
-    let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
-    let lines: Vec<u8> = rest.drain(..end).collect();
-    let mut events: Vec<String> = String::from_utf8_lossy(&lines).lines().map(|line| format!("[\"line\",{line}]")).collect();
+    let Link::Up(lines) = &mut self.link else { return Vec::new() };
+    let (said, lost) = lines.hear();
+    let mut events: Vec<String> = said.lines().map(|line| format!("[\"line\",{line}]")).collect();
     if lost {
       self.link = Link::Down { child: None, next: 0.0 };
       events.push(json!(["lost", "connecting again"]).to_string());
@@ -358,7 +333,7 @@ impl Window<'_> {
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
     let new = built();
-    let busy = self.programs.values().any(Program::busy);
+    let busy = self.programs.values().any(|one| one.busy);
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
       if !busy {
         self.goes = Goes::Over;
@@ -401,7 +376,7 @@ impl Window<'_> {
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
     self.programs.clear();
-    if matches!(self.link, Link::Up { .. }) {
+    if matches!(self.link, Link::Up(_)) {
       self.link = Link::Down { child: None, next: 0.0 };
     }
     if !why.is_empty() {
@@ -445,15 +420,16 @@ impl Window<'_> {
 
   fn act(&mut self, acting: bool, act: &Value) -> Result<()> {
     let one = act.get(1).unwrap_or(&Value::Null);
-    match act.get(0).and_then(Value::as_str).unwrap_or_default() {
+    let word = |at: usize| act.get(at).and_then(Value::as_str).unwrap_or_default();
+    match word(0) {
       "send" => {
         // An event has a key. One that the state holds already began with a key press of an earlier step.
         let key = one.get("key").and_then(Value::as_str).unwrap_or_default();
         let known = self.state.as_ref().and_then(|(state, _)| state.pointer("/sent")?.get(key)).is_some();
         if !key.is_empty() && !acting && !known {
           self.next.push(json!(["note", "a part tried to speak for you with no key or click of yours"]).to_string());
-        } else if let Link::Up { out, .. } = &mut self.link {
-          out.extend_from_slice(format!("{one}\n").as_bytes());
+        } else if let Link::Up(lines) = &mut self.link {
+          lines.give(Some(one));
         }
       }
       "keep" => {
@@ -482,29 +458,21 @@ impl Window<'_> {
         self.term.write(said.as_bytes())?;
       }
       "quit" => self.goes = Goes::Out,
-      "start" | "give" | "end" => self.program(act),
+      "start" => match self.start(word(2), word(3), act.get(4).and_then(Value::as_array).map_or(&[], Vec::as_slice)) {
+        Ok(program) => drop(self.programs.insert(word(1).to_owned(), program)),
+        Err(why) => self.next.push(json!(["ended", word(1), why.to_string()]).to_string()),
+      },
+      "give" => if let Some(program) = self.programs.get_mut(word(1)) { program.lines.give(act.get(2)) },
       other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
     }
     Ok(())
   }
 
-  /// Start a program of a kit beside this window, give it a line, or end it by the end of what it reads.
-  fn program(&mut self, act: &Value) {
-    let word = |at: usize| act.get(at).and_then(Value::as_str).unwrap_or_default();
-    let name = word(1).to_owned();
-    match word(0) {
-      "start" => {
-        let words = act.get(4).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
-        let (shipped, config) = (&self.here.shipped, self.here.config());
-        let kit = config.trusts(shipped, &self.here.home, word(2)).map_err(Fault::Refused);
-        match kit.and_then(|kit| Program::start(&kit.folder, word(3), words, &shipped.home.join("state").join(word(2)))) {
-          Ok(one) => { self.programs.insert(name, one); }
-          Err(why) => self.next.push(json!(["ended", name, why.to_string()]).to_string()),
-        }
-      }
-      "give" => if let Some(one) = self.programs.get_mut(&name) { one.give(act.get(2).unwrap_or(&Value::Null)) },
-      _ => if let Some(one) = self.programs.get_mut(&name) { one.end() },
-    }
+  /// Start a program of a kit beside this window.
+  fn start(&self, kit: &str, file: &str, words: &[Value]) -> Result<Program> {
+    let (shipped, config) = (&self.here.shipped, self.here.config());
+    let program = config.trusts(shipped, &self.here.home, kit).map_err(Fault::Refused)?.folder.join(file);
+    Program::start(&program, words, &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
   }
 
   /// Write what the parts keep once its time came. It stays in memory too, since it says what a person sent.
