@@ -16,7 +16,7 @@ PLANTS = [
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
   ("a commit takes what nobody named", "git commit -q -F - -- {0}", "git commit -q -a -F -"),
   ("a commit fails while another git holds the index", '*"index.lock\': File exists"*|', ""),
-  ("an agent pays for a diff that a person reads", "  return f\"{len(re", "  return got; f\"{len(re"),
+  ("an agent pays for a diff that a person reads", "_DIFF.format(shlex.quote(since)))", "_DIFF.format(shlex.quote(since)), show=span())"),
 ]
 
 def _shell(command, stdin, room):
@@ -44,6 +44,7 @@ def looks(texts, Walk):
     reply = lambda code: (w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]), settle())
     reply("print(await changes())")
     read = w.disk.get(".furb/git/changes.diff", "")
+    if (told := w.furb.inbox + w.furb.history) and "5 files differ from HEAD. People open them with /changes" not in str(told) or "8 lines" in str(told) or "index" in str([t for t in told if t[0][:5] == "from "]): return f"the agent reads {told[-3:]}"
     if "+fresh" in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the agent reads a diff that people read"
     if missing := [one for one in ("+++ b/a.py", "-two", "+2", "-gone", "b/new é.py", "+fresh", "+s", "+new") if one not in read]: return f"the diff lacks {missing}: {read[-1500:]}"
     w.command("/changes"); settle()

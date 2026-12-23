@@ -46,9 +46,11 @@ async def _shown(path, text):
 
 async def changes(since="HEAD"):
   """Show people what the folder has that a commit has not, new files too. They open it with /changes, and what they write at its lines comes to you."""
-  got = await bash(_DIFF.format(shlex.quote(since)), show=lambda rows: ())
+  got = await bash(_DIFF.format(shlex.quote(since)))
   await _shown(_PATH, f"{since} {loop().time():.3f}\n{got}")
-  return f"{len(re.findall('(?m)^diff --git ', got))} files differ from {since}, in {_PATH}"
+  n = len(re.findall("(?m)^diff --git ", got))
+  if not n: return f"Nothing differs from {since}"
+  return f"{n} file{'s' * (n > 1)} differ{'s' * (n == 1)} from {since}" + ". People open them with /changes, and what they write at a line comes to you, so paste no diff" * (not asking.get().who)
 
 async def commit(message, paths: list = ()):
   """Commit these paths, or all that changed. Name them where others work in the same folder too."""
@@ -64,7 +66,7 @@ async def threads(wait=False):
   """What is open on the pull request of this branch, at its lines and on itself: the id of each, its place, and what was said. Do what stands under [do it]. People see them with /changes.
   With wait=True it ends once people said something that you did not get yet, so leave it running."""
   if wait: await bash(_ASK + """was=$(cat); while { now=$(q) || now=; }; now=$(grep -v '"said":"🤖' <<< "$now"); [ -z "$now" ] || [ "$now" = "$was" ]; do sleep 60; done""", vars(me).get("reviewed", ""), timeout=86400)
-  got = [line for line in str(await bash(_ASK + "q", show=lambda rows: ())).split("\n") if line[:1] == "{"]
+  got = [line for line in str(await bash(_ASK + "q")).split("\n") if line[:1] == "{"]
   me.reviewed = "\n".join(line for line in got if '"said":"🤖' not in line)
   await _shown(_THREADS, "\n".join(got))
   found = {}

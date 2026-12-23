@@ -261,7 +261,7 @@ def answered(line, said):
   what = line.split(" ")[0]
   if what == "/changes":
     if KEY in seen: seen[KEY]["at"] = 0
-    if "differ from" not in said: own.waits, own.fault = False, "This folder is no repository of git." if "not a git repository" in said else said
+    if "differ" not in said: own.waits, own.fault = False, "This folder is no repository of git." if "not a git repository" in said else said
   elif what == "/comment" and (m := re.match(r"/comment person=yes at=(\S+)", line)):
     own.posting.discard(m[1])
     if not said.startswith("https://"): return notice(f"GitHub did not take it: {said}", "bad", 15)
