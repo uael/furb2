@@ -147,7 +147,25 @@ def fields(w):
   w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("↵ answers"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
+def reads_on(w):
+  """A change of a file stands in its colors where he answers. When it is longer than its place, the answers stay in sight, and the keys and the wheel read the rest of it."""
+  ink = lambda seek: next(w.screen.buffer[y][line.index(seek)].fg for y, line in enumerate(w.screen.display) if seek in line)
+  w.resize(100, 50); w.until("to main +script"); w.type("Go\r"); w.until("Shall it stand"); w.until("1 to .* of 68 lines"); w.until("2  Leave it"); w.until("3  Type your own")
+  assert len({ink("-  old(row)"), ink("+  new(row)"), ink("  def keep(row)")}) == 3, "a change has no colors of its own"
+  w.type("\t"); w.until("↵ +answers"); stood = w.find("2  Leave it")
+  for _ in range(9): w.type("\x1b[6~"); w.rest(0.15)
+  w.until("step 59"); w.until("to 68 of 68 lines"); assert w.find("2  Leave it") == stood, "the answers move while he reads"
+  x, y = w.find("step 59")
+  for _ in range(40): w.type(f"\x1b[<64;{x};{y}M")
+  w.until("old.row"); w.until("1 to .* of 68 lines")
+  w.type("\x1b[B"); w.until("REASONS 1$|REASONS 1 "); w.type("\x1b[6~" * 30); w.until("REASONS 40"); w.type("\r"); w.until("got Leave it")
+
+LONG = """change = "\\n".join(["Shall it stand?", "```diff", " def keep(row):", "-  old(row)", "+  new(row)", *[f"+  step {n}" for n in range(60)], "```", "It is tried.", ""])
+got = await choose(change, {"Take it": "it runs at once", "Leave it": ["it stays", "\\n\\n".join(f"REASONS {n}" for n in range(1, 41))]}, best="Take it")
+say(f"got {got}")"""
+
 WINDOWS = {
+  "reads_on": (LONG, reads_on),
   "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")
 say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
   "plain": ("""one = await ask(bool, "Shall I?", to="@people")
@@ -160,3 +178,4 @@ except NameError:  # the news that nobody answered asks for one more reply, whic
   won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
   say(f"got {won}")""", runs_out),
 }
+WINDOW_PLANTS = {"reads_on": ("if sum(rows) <= high: return", "if 1: return")}

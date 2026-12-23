@@ -18,7 +18,7 @@ def form(a):
 
 def held(a, f):
   """What this person did with a question so far: the answer that he stands on, those that he marked, and his own words."""
-  return state(f"choice {name(a)}", **begun(f), step=0, given={})
+  return state(f"choice {name(a)}", **begun(f), step=0, given={}, read=0, look=[0, 0])
 
 def begun(f):
   first = [i for i, name in enumerate(f.names) if name in f.best]
@@ -97,6 +97,7 @@ def takes(key, *x):
     case "esc" | "ctrl+c": takes.on = False
     case "tab": turn(1, wrap=False)
     case "shift+tab": turn(-1, wrap=False)
+    case "pageup" | "pagedown" if reads(s, 9 if key == "pagedown" else -9): return
     case "up" | "down": s.at = (s.at + (1 if key == "down" else -1)) % (n + f.own)
     case "left" | "right" if not own or not s.text: turn(1 if key == "right" else -1)
     case "type" if not own and x[0] == " ": pick(a, f, s, s.at) if f.many else None
@@ -145,12 +146,57 @@ def one(i, f, s, on):
 
 def tall(node, wide):
   """About how many rows a widget takes."""
-  kind, _, inside, *_ = node
-  if kind == "t": return 1 + sum(len(piece[0]) for piece in inside) // wide
+  kind, how, inside, *_ = node
+  if kind == "e": return 1 + inside.count("\n")
+  if kind == "t": return 1 if how.get("cut") else sum(1 + len(line) // wide for line in "".join(piece[0] for piece in inside).splitlines() or [""])
   rows = [tall(one, wide) for one in (inside if kind in "cr" else [inside])]
   return max(rows, default=0) if kind == "r" else sum(rows)
 
-def body(a, f, s, on):
+@functools.lru_cache(100)
+def part(said, first, wide, high, image):
+  """The lines of a Markdown text from the first on that fit in so many rows, as [text, first, end, last, count]. last is the furthest that the first can be, and a fence that was cut begins again."""
+  lines, fences, rows, fence = said.split("\n"), [], [], ""
+  for line in lines:
+    mark = line.lstrip()[:3] == "```"
+    fences.append("" if mark else fence)
+    if mark and not fence and rows and not lines[len(rows) - 1].strip(): rows[-1] = 0  # the plate brings its own air
+    rows.append(2 * (not fence) if mark else image if line.lstrip()[:2] == "![" else 1 + len(line) // max(8, wide - 8 if fence else min(wide, READS) - 8))
+    if mark: fence = "" if fence else line
+  if sum(rows) <= high: return [said, 0, len(lines), 0, len(lines)]
+  fits = lambda k, end: sum(rows[k:end]) + 2 * bool(fences[k]) <= high
+  last = next((k for k in range(len(lines)) if fits(k, len(lines))), len(lines) - 1)
+  first = min(first, last)
+  end = next((n for n in range(len(lines), first, -1) if fits(first, n)), first + 1)
+  return ["\n".join([fences[first]] * bool(fences[first]) + lines[first:end]), first, end, last, len(lines)]
+
+cuts = {}  # what of the card did not fit in this frame, and which of its lines stand there
+def fitted(what, said, first, wide, high):
+  """A text that has its own height in the card, and the words that say how to read the rest of it."""
+  said, first, end, last, count = part(said, first, wide, high, max(4, me.height // 3 - 2) + 1 if me.cell else 1)
+  if end - first == count: return markdown(said, wide), None
+  cuts[what] = first, last, end - first
+  way = [(f"{keyed(key)} {does}  ", "dim", f"choice key {key}") for key, does, more in (("pagedown", "more", first < last), ("pageup", "back", first)) if more]
+  return level(markdown(said, wide), high), [(f" {first + 1} to {end} of {count} lines   ", "faint"), *way]
+
+def level(node, high): return row(column(node, most=high, grow=True), column(*[""] * high, w=1))
+
+def reads(s, by):
+  """Move what did not fit: the question first, then the preview, and back the other way. It says whether anything moved."""
+  for what in ("read", "look") if by > 0 else ("look", "read"):
+    if what not in cuts: continue
+    first, last, page = cuts[what]
+    to = max(0, min(last, first + (by if abs(by) < 9 else max(1, page - 1) * (1 if by > 0 else -1))))
+    if to != first:
+      cuts[what] = to, last, page  # one step can hold many turns of the wheel
+      setattr(s, what, [s.at, to] if what == "look" else to)
+      return True
+
+@wheel("choice")
+def _(rows):
+  a = current(waiting())
+  if not a or a.end is not None or not reads(held(a, form(a)), rows): press("wheeldown" if rows > 0 else "wheelup")
+
+def body(a, f, s, on, used):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
   n = len(f.names)
   fit = max(2, me.height // 3)
@@ -160,13 +206,17 @@ def body(a, f, s, on):
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint="Type your own answer", most=max(3, me.height // 4), lead=pieces((f"› {n + 1}  ", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {n + 1}  ", "dim"), cut=True, on=f"choice pick {n}"))
   narrow, beside = width() < 82, width() * 2 // 5
-  inner, most = (width() if narrow else width() - beside - 2) - 5, max(4, me.height // 3)
-  looks = {label: markdown(look[1], inner) for label, look in f.looks.items() if look[1]}
+  inner, free = (width() if narrow else width() - beside - 2) - 5, me.height - 20 - used - (sum(tall(one, width()) for one in rows) if narrow else 0)
+  most = max(4, min(me.height // 2, free - min(tall(markdown(a.words[2]), width()), free // 2)))
+  looks = {label: look[1] for label, look in f.looks.items() if look[1]}
   if not looks: return rows
-  high = min(most, max(tall(one, inner) for one in looks.values()))
+  high = min(most, max(tall(markdown(one, inner), inner) for one in looks.values()))
   shown = looks.get(f.names[s.at]) if s.at < n else None
   # The tallest preview gives the card its height, so no answer moves away under a second press.
-  shown = column(*[""] * (high + 2)) if not shown else box(row(column(shown, most=most, grow=True), column(*[""] * high, w=1)), title=(f" {short(f.names[s.at], 40)} ", "dim"), edge="round", style="line")
+  if not shown: shown = column(*[""] * (high + 2))
+  else:
+    seen, more = fitted("look", shown, s.look[1] if s.look[0] == s.at else 0, inner, high)
+    shown = box(seen if more else level(seen, high), title=(f" {short(f.names[s.at], 40)} ", "dim"), foot=more, edge="round", style="line")
   if narrow: return [*rows, shown]
   return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
 
@@ -187,7 +237,7 @@ def cards():
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"it is over: {a.error or told(a.value)}"
-    return column(*late, plate(column(text(asker(a), (" asked", "dim")), markdown(a.words[2]), "", text((why, "dim"))), "fill", edge="bar", style="warn"))
+    return column(*late, plate(column(text(asker(a), (" asked", "dim")), fitted("over", a.words[2], 0, width(), max(4, me.height - 18))[0], "", text((why, "dim"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
   wide = max(6, min(24, width() // len(those) - 5))
   title = lambda b: short(re.sub(r"[*`#]", "", str(b.words[2])).strip().split("\n")[0], wide)
@@ -196,7 +246,11 @@ def cards():
   left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")]
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
-  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *parts, *body(a, f, s, on)), "fill", edge="bar", style="warn", on="choice on"))
+  cuts.clear()
+  answers = body(a, f, s, on, sum(tall(one, width()) for one in nodes([*tabs, *parts])))
+  # What asks can be longer than the screen, and its answers stand in sight all the same.
+  said, more = fitted("read", a.words[2], s.read, width(), max(4, me.height - 18 - sum(tall(one, width()) for one in nodes([*tabs, *parts, *answers]))))
+  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, said, more and text(*more, cut=True), "", *parts, *answers), "fill", edge="bar", style="warn", on="choice on"))
 
 @wrap("input")
 def rests(below):
@@ -214,7 +268,7 @@ def presses(below):
   if a.end is not None: keys = [("enter", "goes on", "enter")]
   else:
     f = form(a)
-    keys = [("enter", "goes on" if f.step + 1 < len(f.parts) else "answers", "enter"), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("esc", "to your message", "esc")]
+    keys = [("enter", "goes on" if f.step + 1 < len(f.parts) else "answers", "enter"), *[("pagedown", "reads on", "pagedown")] * any(first < last for first, last, _ in cuts.values()), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("esc", "to your message", "esc")]
   return hints(*keys, on="choice key")
 
 @on("refused")

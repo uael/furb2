@@ -1,0 +1,26 @@
+goal = "An agent shows him a change and asks whether it shall stand: he reads it in its colors where he answers."
+model = '''
+change = """--- a/src/log.py
++++ b/src/log.py
+@@ -12,7 +12,8 @@ def keep(row):
+ def keep(row):
+   path = folder / f"{row.day}.log"
+-  with open(path, "a") as log:
+-    log.write(row.text)
++  with open(path, "a", encoding="utf-8") as log:
++    log.write(row.text + "\\n")
++    log.flush()
+   return path"""
+fence = "`" * 3
+got = await choose(f"Shall this change of the log stand?\\n\\n{fence}diff\\n{change}\\n{fence}", {"Take it": "each row is on the disk at once", "Leave it": "the file stays as it is"}, best="Take it")
+say(f"The answer is {got}.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=Shall this change",
+  "until=log.flush",
+  "keys=<tab>",
+  "until=↵ answers",
+  "keys=<enter>",
+  "until=The answer is Take it",
+]
