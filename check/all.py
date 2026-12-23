@@ -2,6 +2,8 @@
 
   python3 check/all.py            each check
   python3 check/all.py lint kills some of them, by name
+  python3 check/all.py lint window:mouse,draws! breaks:tables
+                                  while you work: some cases of window and of breaks, on a build of now, and none when it does not build
 
 A finding of clippy comes with its line of code, so no second read is needed to repair it."""
 import concurrent.futures, contextlib, fcntl, functools, pathlib, re, subprocess, sys, threading, time
@@ -52,9 +54,9 @@ def kills():
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
   return [out[-1500:]] if code else []
 
-def breaks():
+def breaks(*cases):
   if faults := built(): return faults
-  code, out = ran(sys.executable, "-B", "check/breaks.py")
+  code, out = ran(sys.executable, "-B", "check/breaks.py", *cases)
   return [out[-3000:]] if code else []
 
 def control():
@@ -83,15 +85,17 @@ def usage():
   code, out = ran(sys.executable, "-B", "check/usage.py")
   return [out[-1500:]] if code else []
 
-def plain(*command):
-  def check():
-    code, out = ran(*command)
+def plain(*command, builds=False):
+  """A check that is one command. One that runs furb builds it first, or it would judge the build before the change."""
+  def check(*cases):
+    if builds and (faults := built()): return faults
+    code, out = ran(*command, *cases)
     return [out[-1500:]] if code else []
   return check
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py", builds=True)), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py", builds=True)), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs), ("usage", usage)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
@@ -101,18 +105,20 @@ LANES = [
   [("contracts", plain(*UV, "--with", "tree-sitter", "--with", "tree-sitter-rust", "python", "-B", "check/contracts.py")), ("docs", docs)],
 ]
 
-def lane(checks):
+def lane(checks, cases):
   told = []
   for name, check in checks:
     began = time.monotonic()
-    told.append((name, check(), time.monotonic() - began))
+    told.append((name, check(*cases.get(name, [])), time.monotonic() - began))
   return told
 
 def main():
-  names, known = set(sys.argv[1:]), {name for checks in LANES for name, _ in checks}
+  asked = dict((word.split(":") + [""])[:2] for word in sys.argv[1:])
+  names, known, cases = {*asked}, {name for checks in LANES for name, _ in checks}, {name: some.split(",") for name, some in asked.items() if some}
   if names - known: sys.exit(f"no check {sorted(names - known)}: the names are {sorted(known)}")
+  if wrong := cases.keys() - {"window", "breaks"}: sys.exit(f"only window and breaks take cases, and not {sorted(wrong)}")
   lanes = [[c for c in checks if not names or c[0] in names] for checks in LANES]
-  with concurrent.futures.ThreadPoolExecutor(len(LANES)) as pool: told = [one for some in pool.map(lane, lanes) for one in some]
+  with concurrent.futures.ThreadPoolExecutor(len(LANES)) as pool: told = [one for some in pool.map(lambda checks: lane(checks, cases), lanes) for one in some]
   for name, faults, took in told:
     print(f"{name}: {f'{len(faults)} faults' if faults else 'holds'} ({took:.1f} s)")
     for fault in faults[:40]: print("  " + fault)
