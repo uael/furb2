@@ -417,6 +417,15 @@ What the model must see of this, beside the code itself:
 
 Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
 
+**The code of what an agent calls: `inspect.getsource` (92).** It is what a model types unasked, it needs no path, and it gives what runs now, also after a kit or furb changed.
+`read("furb:kits/x/agent.py", defined("f"))` has 60: the agent must know the file, and reads the file and not what runs. It stays for whole files. The texts of furb, of the
+kernel, of each kit and of the library stand where Python looks for them, so a traceback has source lines too. To keep faults short, the agent reads the lines of its own
+programs and of kits, and the place itself only when furb did not refuse (85). Before, the last three frames stood there, so a fault inside `json` hid the line of the agent.
+
+**What Python cannot do in a sandbox is refused with the form that works (88).** `os`, `glob`, `pathlib`, `urllib` and `sys` are bound from the start, for their paths. Bound alone (55),
+`glob.glob("*")` gave `[]` and `os.path.exists(path)` gave False for a file that stands: a wrong fact that nobody told. Left out (30), a model imports them and meets the same.
+The library itself still calls the real ones, since `inspect` and others ask for files that they do without.
+
 ### 20. Kits that know each other
 
 A kit can do something else while another kit runs, and that one can be turned off at any moment.
