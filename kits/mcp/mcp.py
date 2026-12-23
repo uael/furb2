@@ -4,7 +4,14 @@
 Each server is held by a process of its own, `mcp.py hold`, so a browser or a login that it keeps outlives one call. That process ends
 after ten minutes with no call. Its door stands in a folder that this person alone can open. A token goes through a pipe, never through
 a word of a command, and no line that this program prints holds one."""
-import base64, contextlib, fcntl, hashlib, http.server, json, os, re, secrets, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, fcntl, glob, hashlib, http.server, json, os, re, secrets, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+try:
+  import tomllib
+except ImportError:  # Python before 3.11 has one only inside its pip
+  try:
+    from pip._vendor import tomli as tomllib
+  except ImportError:
+    tomllib = None
 
 IDLE = float(os.environ.get('FURB_MCP_IDLE') or 600)
 LATE = float(os.environ.get('FURB_MCP_LATE') or 30)  # how long the servers of one agent may take before its first reply
@@ -13,6 +20,7 @@ VERSION = '2025-06-18'  # what this program speaks. A server answers with the on
 FOLDER = '/tmp/furb-mcp-%d' % os.getuid()  # a path for a door may not be long
 AUTH = '~/.config/furb/auth'  # where each sign-in stands, in a file that this person alone can read
 SIGN_IN = ' It wants a sign-in: mcp(its name, sign_in=True) opens the browser for a person. Or its token goes into the setting kits.mcp.servers'
+CODEX = os.path.join(os.environ.get('CODEX_HOME') or '~/.codex', 'config.toml')  # it is TOML, and holds the servers and which plugins are on
 PERSON = 500  # so many seconds a person has to sign in
 TYPES = {'string': 'str', 'integer': 'int', 'number': 'float', 'boolean': 'bool', 'null': 'None', 'object': 'dict', 'array': 'list'}
 
@@ -34,14 +42,32 @@ def filled(value):
   return [filled(one) for one in value] if isinstance(value, list) else value
 
 
-def load(path):
+def load(path, reads=json.loads):
   try:
     with open(os.path.expanduser(path)) as file:
-      return json.load(file)
+      return reads(file.read())
   except FileNotFoundError:
     return {}
   except ValueError as why:
-    raise Fault('%s is no JSON: %s' % (path, why))
+    raise Fault('%s cannot be read: %s' % (path, why))
+
+
+def codex(path):
+  """The settings of Codex in a file."""
+  return load(path, tomllib.loads) if tomllib else {}
+
+
+def of_codex(servers, root=''):
+  """Servers as Codex names them, in the form of .mcp.json. A plugin names a folder from its own."""
+  for name, one in (servers or {}).items():
+    if one.get('enabled', True):
+      held = {key: one[key] for key in ('command', 'args', 'env', 'url', 'type') if key in one}
+      held['headers'] = dict(one.get('http_headers') or {}, **{key: '${%s}' % place for key, place in (one.get('env_http_headers') or {}).items()})
+      if one.get('bearer_token_env_var'):
+        held['token'] = {'env': one['bearer_token_env_var']}
+      if one.get('cwd') or root:
+        held['cwd'] = os.path.join(root, one.get('cwd') or '')
+      yield name, held
 
 
 def secret(place):
@@ -71,16 +97,28 @@ def known(ours, file):
       found.setdefault(name, (one, os.path.join(folder, '.mcp.json')))
     for name, one in ((claude.get('projects') or {}).get(folder, {}).get('mcpServers') or {}).items():
       found.setdefault(name, (one, '~/.claude.json'))
+    if os.path.realpath(folder) != os.path.realpath(os.path.expanduser('~')):
+      for name, one in of_codex(codex(os.path.join(folder, '.codex/config.toml')).get('mcp_servers')):
+        found.setdefault(name, (one, os.path.join(folder, '.codex/config.toml')))
     if folder == os.path.dirname(folder):
       break
     folder = os.path.dirname(folder)
   for name, one in (claude.get('mcpServers') or {}).items():
     found.setdefault(name, (one, '~/.claude.json'))
+  for name, one in of_codex(codex(CODEX).get('mcp_servers')):
+    found.setdefault(name, (one, CODEX))
   for plugin, root in plugins():
     more = load(os.path.join(root, '.claude-plugin/plugin.json')).get('mcpServers') or {}
     for held in load(os.path.join(root, '.mcp.json')), load(os.path.join(root, more)) if isinstance(more, str) else more:
       for name, one in held.get('mcpServers', held).items():
         found.setdefault(name, (json.loads(json.dumps(one).replace('${CLAUDE_PLUGIN_ROOT}', json.dumps(root)[1:-1])), 'the plugin ' + plugin))
+  for plugin, one in (codex(CODEX).get('plugins') or {}).items():
+    name, _, shop = plugin.partition('@')
+    roots = glob.glob(os.path.expanduser(os.path.join(os.path.dirname(CODEX), 'plugins/cache', shop, name, '*')))
+    if one.get('enabled') and roots and shop not in ('openai-bundled', 'openai-primary-runtime'):  # those need the runtime of Codex
+      root = max(roots, key=os.path.getmtime)
+      for name, held in of_codex(load(os.path.join(root, '.mcp.json')).get('mcpServers'), root):
+        found.setdefault(name, (held, 'the plugin %s of Codex' % plugin))
   return found
 
 
@@ -232,7 +270,7 @@ class Pipe:
     self.err = tempfile.TemporaryFile()
     self.waits, self.lock, self.ended = {}, threading.Lock(), None
     try:
-      self.child = subprocess.Popen([one['command']] + list(one.get('args') or []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env)
+      self.child = subprocess.Popen([one['command']] + list(one.get('args') or []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env, cwd=one.get('cwd'))
     except OSError as why:
       raise Fault('%s does not start: %s' % (one['command'], why.strerror))
     threading.Thread(target=self.hear, daemon=True).start()
@@ -509,6 +547,8 @@ def main():
   servers = known(given['servers'], given.get('file'))
   if what == 'servers':
     lines = ['%s: %s (%s)' % (name, one.get('url') or ' '.join([str(one.get('command'))] + [str(word) for word in one.get('args') or []][:3]), where) for name, (one, where) in servers.items()]
+    if not tomllib and os.path.exists(os.path.expanduser(CODEX)):
+      lines.append('%s is not read: Python %d.%d has no reader of TOML, and one of 3.11 has' % (CODEX, *sys.version_info[:2]))
     return print('\n'.join(lines) or 'No server is known. Name one in the setting kits.mcp.servers, or in .mcp.json of the project')
   if what == 'given':
     return print(tried({name: one for name, (one, where) in servers.items() if where == ALONE}))

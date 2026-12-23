@@ -128,6 +128,9 @@ CASES = {
   'signs in': ([(['tools', 'signed'], {}, 1, r'401: who are you It wants a sign-in: mcp\('), (['sign-in', 'signed'], {}, 0, r'^Sign in in the browser[^\n]*\nhttp\S+\n' + re.escape(LINES) + '$'), (['tools', 'signed'], {}, 0, r'\ncount\(')], ("code_verifier=proof", "code_verifier=state")),
   'a new token': ([(['sign-in', 'signed'], {}, 0, r'\ncount\('), (['call', 'signed', 'count'], {}, 0, '"token": "web"')], ("if why.code == 401 and token and not refused:", "if False:")),
   'plugins': ([(['servers'], {}, 0, r'\ninside: \S+/plug/run \(the plugin a@b\)\nsaid: \S+ .*\(the plugin a@b\)\n$')], ("if on[plugin] and places:", "if places:")),
+  'codex': ([(['servers'], {}, 0, r'\nfile: [^\n]+\nnear: \S+ \(\S+/w/.codex/config.toml\)\ncoded: http\S+ \(~/.codex/config.toml\)\nplugged: http\S+ \(the plugin a@shop of Codex\)\n$'), (['call', 'coded', 'count'], {}, 0, '"token": "web"'), (['call', 'near', 'count'], {}, 0, '"token": "' + 'x' * 5 + '"')], ("one.get('enabled', True)", "True")),
+  'plugins of codex': ([(['servers'], {}, 0, r'\nplugged: [^\n]+\n$')], ("if one.get('enabled') and roots", "if roots")),
+  'a header of codex': ([(['call', 'coded', 'count'], {}, 0, '"token": "web"')], ("'${%s}' % place", "place")),
   'an error': ([(['call', 'pipe', 'count'], {'kind': 'b'}, 1, 'pipe: b cannot be counted')], ("if got.get('isError'):", "if False:")),
   'no method': ([(['ask', 'pipe', 'none'], {}, 1, 'pipe: no method none')], ("  if 'error' in got:\n    raise", "  if False:\n    raise")),
   'it dies': ([(['call', 'pipe', 'count'], {'kind': 'dies'}, 1, 'exit 1. It wrote:\nit fell over'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("raise Fault(self.ended)", "raise Fault('it ended')")),
@@ -163,7 +166,17 @@ def wrong(program, case, at, place):
       os.makedirs(os.path.dirname(os.path.join(place, path)), exist_ok=True)
       with open(os.path.join(place, path), 'w') as file:
         json.dump(text, file)
-  env = dict(os.environ, HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
+  if case.endswith('codex'):
+    near = '[mcp_servers.near]\ncommand = "./run"\ncwd = "%s"\n\n[mcp_servers.near.env]\nTRY_TOKEN = "xxxxx"\n' % place
+    by = 'env_http_headers = { Authorization = "HEAD" }' if case.startswith('a header') else 'bearer_token_env_var = "HELD"'
+    texts = {'.codex/config.toml': '[mcp_servers.off]\ncommand = "wrong"\nenabled = false\n\n[mcp_servers.coded]\nurl = "%s"\n%s\n' % (at, by) + '\n'.join('[plugins."%s"]\nenabled = %s\n' % one for one in (('a@shop', 'true'), ('b@shop', 'false'), ('c@openai-bundled', 'true'))), 'w/.codex/config.toml': near, 'run': '#!/bin/sh\nexec %s %s\n' % (US, place)}
+    texts.update({'.codex/plugins/cache/%s/1/.mcp.json' % one: json.dumps({'mcpServers': {name: {'type': 'http', 'url': at}}}) for one, name in (('shop/a', 'plugged'), ('shop/b', 'wrong'), ('openai-bundled/c', 'wrong'))})
+    for path, text in texts.items():
+      os.makedirs(os.path.dirname(os.path.join(place, path)), exist_ok=True)
+      with open(os.path.join(place, path), 'w') as file:
+        file.write(text)
+    os.chmod(os.path.join(place, 'run'), 0o755)
+  env = dict(os.environ, HEAD='Bearer secret-1', HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ and case == 'idle':
       time.sleep(1.5)
@@ -184,7 +197,7 @@ def wrong(program, case, at, place):
 def main():
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Web)
   threading.Thread(target=server.serve_forever, daemon=True).start()
-  at, failed, base = 'http://127.0.0.1:%d/' % server.server_port, [], tempfile.mkdtemp()
+  at, failed, base = 'http://127.0.0.1:%d/' % server.server_port, [], tempfile.mkdtemp(dir='/tmp')  # not below a home, whose files the program would find on its way up
   running = lambda what: [int(pid) for pid in subprocess.run(['pgrep', '-f', '%s.*%s' % (re.escape(base), what)], stdout=subprocess.PIPE).stdout.split()]
   with open(os.path.join(HERE, 'mcp.py')) as file:
     source = file.read()
