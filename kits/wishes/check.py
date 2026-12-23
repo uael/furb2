@@ -12,6 +12,10 @@ PATH = ".furb/wishes/list.toml"
 # For check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
 OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1")}
+LINES = {
+  "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
+  "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
+}
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
@@ -147,7 +151,7 @@ def owns(texts, Walk):
   w.does("await drop('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
   w.command("/reopen wish1"); w.settle(); w.command("/drop wish1 not blue"); w.settle()
-  if rows(w)[0]["state"] != "dropped": return f"a command of a person is no word of his: {rows(w)}"
+  if (rows(w)[0]["state"], rows(w)[0].get("why")) != ("dropped", "not blue"): return f"a command of a person is no word of his, or loses his reason: {rows(w)}"
   for words, held in ("a door … in blue", 2), ("a red door", 2):
     if not w.replies_open(): w.say(""); w.settle()
     w.give(w.reply(), [f"await wish({words!r}, source='voice.txt')", 100])

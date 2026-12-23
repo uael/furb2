@@ -53,7 +53,7 @@ impl Here {
     fs::set_permissions(&all, Permissions::from_mode(0o700)).map_err(Fault::at(&all))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site })
+    Ok(Self { shipped: Shipped { root, home: place, mine, own: site.session.join("furb.toml"), model: model.map(str::to_owned) }, home, site })
   }
 
   fn places(&self) -> Places {
@@ -65,12 +65,17 @@ impl Here {
     Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
-  /// The folder of the interpreter. A folder of furb that was copied holds its own.
-  fn interpreter(&self) -> PathBuf {
-    env::var_os("FURB_INTERPRETER").map_or_else(|| {
-      let own = self.shipped.root.join("interpreter");
-      if own.join("interpreter.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/interpreter") }
-    }, PathBuf::from)
+  /// The folder of the interpreter: the one that a person names, else that of a furb that was copied, else the one that `build.sh` fills.
+  fn interpreter(&self) -> Result<PathBuf> {
+    let own = self.shipped.root.join("interpreter");
+    let folders = env::var_os("FURB_INTERPRETER").map_or_else(|| vec![own.clone(), self.cache().join("interpreter")], |named| vec![named.into()]);
+    let (mut lacks, build) = (Vec::new(), own.join("build.sh"));
+    for folder in &folders {
+      let Some(gone) = ["interpreter.wasm", "library.json"].map(|name| folder.join(name)).into_iter().find(|file| !file.is_file()) else { return Ok(folder.clone()) };
+      lacks.push(gone.display().to_string());
+    }
+    let way = if build.is_file() { format!("Make it with {} {}", build.display(), folders.last().unwrap_or(&own).display()) } else { "Copy the folder of furb here again, whole".to_owned() };
+    Err(Fault::Refused(format!("the Python that furb runs its agents in is missing: there is no {}. {way}, or name in FURB_INTERPRETER a folder that holds interpreter.wasm and library.json", lacks.join(" and no "))))
   }
 
   /// The folder that keeps the compiled interpreter.
@@ -84,7 +89,7 @@ fn serve(here: &Here) -> Result<()> {
   let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
   let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
-    let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
+    let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
     let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
     let socket = site.socket();
     match fs::symlink_metadata(&socket) {
@@ -102,7 +107,7 @@ fn serve(here: &Here) -> Result<()> {
 /// Open the window on the session of this folder.
 fn window() -> Result<()> {
   let here = here()?;
-  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter(), cache: &here.cache() })?)
+  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter()?, cache: &here.cache() })?)
 }
 
 /// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
@@ -111,6 +116,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (place, words) = match words {
     ["--project", rest @ ..] => ("project", rest),
     ["--here", rest @ ..] => ("here", rest),
+    ["--session", rest @ ..] => ("session", rest),
     _ => ("", words),
   };
   let (places, all) = (here.places(), here.config());
@@ -175,7 +181,7 @@ const COMMANDS: &[Command] = &[
   },
   Command {
     name: "config",
-    takes: "[--here | --project] [<key> [<value>]] | --schema",
+    takes: "[--here | --project | --session] [<key> [<value>]] | --schema",
     about: "Tell each setting with its value and its source, or one of them, or change one. --schema gives the JSON Schema of them all.",
     example: "config model opus/high",
     call: |words| config(&here()?, words),
@@ -265,7 +271,7 @@ fn call() -> Result<()> {
     return Err(Fault::Refused(format!("no command has the name {name}{near}\nfurb --help lists each one")));
   };
   // Help counts in front of a text and never inside it, since a text may speak of it.
-  if let ["--here" | "--project", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
+  if let ["--here" | "--project" | "--session", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
     return print(&command.usage());
   }
   (command.call)(words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })

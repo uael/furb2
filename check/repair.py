@@ -20,8 +20,7 @@ committed here and what the session takes with /reload. A refusal goes back to t
 # ///
 import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+from kills import FURB, ROOT
 TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/"  # what runs without a build
 CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3

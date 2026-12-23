@@ -1,5 +1,5 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{Fault, Result, call};
+use crate::{Fault, Result, call, look};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Wish};
@@ -19,6 +19,7 @@ pub(crate) enum Task {
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
   Make { call: String, change: Change },
   Set { call: String, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, wish: Wish },
+  Cost { call: String, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
 }
 
 /// What ended.
@@ -106,6 +107,7 @@ pub(crate) async fn run(task: Task) -> Done {
     }
     Task::Make { call, change } => Done::Ended { call, got: apart(move || change.make()).await },
     Task::Set { call, config, shipped, places, wish } => Done::Ended { call, got: apart(move || config.set(&shipped, &places, &wish).map(|told| ended(json!(told)))).await },
+    Task::Cost { call, told, config, places, model } => Done::Ended { call, got: apart(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))).await },
   }
 }
 
@@ -119,12 +121,13 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   drop(pages);
   let prints = prints(sandbox.memory());
   for event in past {
-    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
+    let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
+    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
     let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
       let now: Vec<&str> = calls.iter().map(|call| call.get()).collect();
-      return Err(Fault::Refused(format!("row {} of the past gives other calls now: [{}] and not [{}]", event.row, now.join(", "), event.calls.join(", "))));
+      return Err(stuck(format!("gives other calls now: [{}] and not [{}]", now.join(", "), event.calls.join(", "))));
     }
     clock = said.clock;
   }
@@ -135,13 +138,13 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
   let supervisor = Supervisor(env::current_exe().map_err(|why| why.to_string())?);
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let place = folder.join("out");
-    let Output { text: out, cut } = job::output(&place);
     let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { furb_protocol::replied(&fs::read_to_string(&place).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
+      return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };
     }
+    let place = folder.join("out");
+    let Output { text: out, cut } = job::output(&place);
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
       How::Ended | How::Failed if cut => Ok(ended(json!([code, out + more, place]))),
