@@ -5,7 +5,10 @@ LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way f
 PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
-  ("the model is asked before the files of a message are kept", 'await _keep("ask", before_reply=me.cwd not in me.rewind["off"], most=5)', 'await _keep("ask")'),
+  ("the model is asked before the files of a message are kept", 'await _keep("ask", hold=int(me.cwd not in b["off"]))', 'await _keep("ask")'),
+  ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
+  ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
+  ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
   ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
@@ -30,7 +33,7 @@ def follows(texts, Walk):
       if done[-1][0] in ("drop", "put") and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are back"
       w.give(name, [0, got])
   def works(tree):
-    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work'); say('done')", 100])
     w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"])
     git(tree)
   first = w.rows + 1
@@ -47,7 +50,24 @@ def follows(texts, Walk):
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge")): return f"the agent reads {told}"
 
-SCENES = {"the files go back too": follows}
+def slow(texts, Walk):
+  """A repository that takes long to read holds the model for one second. What was read after the work began counts for no moment, and the agent says so."""
+  w = Walk(texts, ["rewind"]); first = w.rows + 1; w.say("")
+  one = lambda word: next((n for n, a in w.open.items() if a[0] == "bash" and word in a[2][0]), None)
+  replies = lambda: [n for n, a in w.open.items() if a[0] == "reply"]
+  while found := next((n for n, a in w.open.items() if a[0] == "files"), None): w.give(found, w.good("files", w.open[found][2]))
+  began = w.now
+  if replies() or not one("write-tree"): return f"the first answer waits for no files: {w.open}"
+  while not replies() and w.clock is not None: w.tick()
+  if not replies() or w.now != began + 1: return f"after {w.now - began} seconds the model is asked: {replies()}"
+  w.give(replies()[0], ["await bash('work')", 100])
+  w.give(one("write-tree"), [0, "\n\nt1\nhead\n/top\n"])
+  given = {"to": first, "undo": w.rows, "note": "", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"}
+  w.open.clear(); w.step("back", first, "script", [], given)
+  told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
+  if "not kept at that moment: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
+
+SCENES = {"the files go back too": follows, "a repository is slow to read": slow}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""

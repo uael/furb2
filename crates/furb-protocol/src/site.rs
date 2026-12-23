@@ -9,7 +9,11 @@ const WAIT: Duration = Duration::from_millis(50);
 /// So many tries at most wait for the socket, which is ten minutes.
 const TRIES: u32 = 12_000;
 /// So often at most this process starts a daemon, so one that ends at once is told and not started for ever.
-pub(crate) const STARTS: u32 = 3;
+const STARTS: u32 = 3;
+
+pub(crate) fn daemon(starts: bool) -> Daemon {
+  Daemon { child: None, starts: if starts { STARTS } else { 0 } }
+}
 
 /// One holds it from before it compiles its interpreter until it ends.
 pub(crate) fn lock(site: &Site) -> Result<Option<fs::File>> {
@@ -103,8 +107,12 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       if let Some((agent, row)) = place(&line) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {
         break;
       }
-      if let Some((agent, row)) = line.get("entry").and_then(place) && from.insert(agent, row).is_some_and(|last| last >= row) {
-        continue;
+      if let Some((agent, row)) = line.get("entry").and_then(place) {
+        let last = from.entry(agent).or_default();
+        if *last >= row {
+          continue;
+        }
+        *last = row;
       }
       for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
         let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));

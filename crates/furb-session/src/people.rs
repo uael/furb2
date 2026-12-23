@@ -7,12 +7,14 @@ use furb_machine::files::{Outcome, replace};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs, io::{self, ErrorKind}, path::PathBuf, process::Command};
+use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::PathBuf, process::Command, time::{Duration, UNIX_EPOCH}};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
 /// So many keys of changes are kept, so one that comes twice counts once.
 const KEYS: usize = 100;
+/// How often the time of the file is set while somebody is here, in seconds. So a start after a kill knows until when he was.
+const MARK: f64 = 3.0;
 
 /// What an event of a person takes.
 pub(crate) fn needs(said: &str) -> May {
@@ -62,6 +64,8 @@ pub(crate) struct People {
   book: Book,
   /// When this daemon began, since each window needs a moment to find it.
   began: f64,
+  /// When the time of the file was last set.
+  marked: f64,
   /// It grows with each change, so a client is told each one once.
   pub(crate) changed: u64,
 }
@@ -74,15 +78,12 @@ impl People {
       Err(why) if why.kind() == ErrorKind::NotFound => Book::default(),
       Err(why) => return Err(Fault::at(&path)(why)),
     };
-    book.people.entry(owner.clone()).or_default().may = May::Command;
-    Ok(Self { path, owner, book, began: now, changed: 1 })
-  }
-
-  /// Who was there when the last daemon ended was last seen then. He has until the end of the grace to come back.
-  pub(crate) fn last(&mut self, seen: f64) {
-    for one in self.book.people.values_mut() {
-      one.seen = seen;
+    let marked = fs::metadata(&path).and_then(|file| file.modified()).ok().and_then(|at| at.duration_since(UNIX_EPOCH).ok()).map_or(0.0, |at| at.as_secs_f64());
+    for one in book.people.values_mut() {
+      one.seen = marked;
     }
+    book.people.entry(owner.clone()).or_default().may = May::Command;
+    Ok(Self { path, owner, book, began: now, marked, changed: 1 })
   }
 
   fn keep(&self, book: &Book) -> io::Result<()> {
@@ -148,11 +149,11 @@ impl People {
 
   /// Keep who came and who is gone, when `here` says of a name whether a window of his is open.
   pub(crate) fn look(&mut self, here: impl Fn(&str) -> bool, now: f64) -> Result<()> {
-    let mut changed = false;
+    let (mut changed, mut any) = (false, false);
     for (name, one) in &mut self.book.people {
       let is = here(name);
       if is {
-        one.seen = now;
+        (one.seen, any) = (now, true);
       } else if now < one.seen.max(self.began) + GRACE {
         continue;
       }
@@ -160,9 +161,13 @@ impl People {
         (one.here, one.gone, changed) = (is, (!is).then_some(one.seen), true);
       }
     }
-    if changed {
-      self.changed += 1;
-      self.keep(&self.book).map_err(Fault::at(&self.path))?;
+    if changed || any && now >= self.marked + MARK {
+      self.marked = now;
+      let at = UNIX_EPOCH + Duration::from_secs_f64(now);
+      if changed || File::open(&self.path).and_then(|file| file.set_modified(at)).is_err() {
+        self.changed += u64::from(changed);
+        self.keep(&self.book).map_err(Fault::at(&self.path))?;
+      }
     }
     Ok(())
   }
@@ -218,10 +223,9 @@ mod tests {
     }
     assert_eq!(all.due(), 119.5);
     let mut late = People::new(all.path.clone(), "@ada".to_owned(), 300.0).unwrap();
-    late.last(150.0);
     late.look(|_| false, 310.0).unwrap();
     all.look(|_| false, 119.5).unwrap();
-    assert_eq!([gone(&all), gone(&late)], [Some(109.5), Some(150.0)]);
+    assert_eq!([gone(&all), gone(&late)], [Some(109.5); 2]);
     fs::remove_file(&all.path).unwrap();
   }
 

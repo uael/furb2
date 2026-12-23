@@ -323,14 +323,18 @@ async def pauses(yard, phone):
 
 
 async def works(yard, phone):
-  """He is answered at once while another agent works. Until that one is done a sound comes back, and none after it."""
+  """He is answered at once while another agent works. Until that one is done a sound comes back, and none after it. The other agent works until the
+  case lets it end, and the sounds count only while nothing else runs."""
   await phone.speak(speech("Please count all the files of the project."))
   await until("the first answer", lambda: phone.told("rests"))
   assert phone.texts("furb") == ["I count them."], phone.texts("furb")
   await phone.speak(speech("And how are you today my friend?"))
   await until("a second answer beside the work", lambda: len(phone.told("rests")) == 2)
   assert phone.texts("furb")[1] == "Very well.", phone.texts("furb")
-  await until("a sound of work", lambda: len(phone.pulses()) > 1)
+  await until("the work of the other agent alone", lambda: any(words[0].startswith("reply") for words in yard.log("done", agent="main")))
+  before = len(phone.pulses())
+  await until("a sound of work", lambda: len(phone.pulses()) > before + 1)
+  (yard.room / "go").touch()
   await until("what came of it", lambda: len(phone.told("rests")) == 3)
   assert phone.texts("furb")[2] == "There are forty two.", phone.texts("furb")
   await asyncio.sleep(1)
@@ -459,7 +463,7 @@ FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
   answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
-  works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("sleep 18")\nanswer("42")']),
+  works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
     GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   chosen: (["Pick a store.", "The table."], ['say("I look.")\nask(str, "pick a store", "main")', 'say("Files or a table?")', GIVE.replace('"true"', "'\"table\"'") + 'say(got, "main")', 'say("It is the table.")'],

@@ -192,7 +192,7 @@ fn texts(here: &Here<'_>, config: &Config, taken: &BTreeSet<String>) -> Result<(
 /// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
 fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
-  Ok(block_on(interpreter.open(&Start { snapshot: &path, texts: &texts.base, size: 0, chance: 0 }))?.with_fuel(FUEL))
+  Ok(block_on(interpreter.open(&Start { memory: None, snapshot: &path, texts: &texts.base, chance: 0 }))?.with_fuel(FUEL))
 }
 
 /// Open the window of a folder, until the person closes it.

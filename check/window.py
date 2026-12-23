@@ -16,7 +16,7 @@ import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty,
 import pyte
 import motion
 
-from kills import ROOT
+from kills import ROOT, fresh
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
 ME = getpass.getuser()
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
@@ -49,6 +49,7 @@ class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw, film = None, b"", None
   def __init__(self, base, wide=100, high=30, env={}, place=None):
+    fresh(str(FURB))
     self.base, self.size = base, (wide, high)
     self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place)], base / "furb" if (base / "furb").exists() else FURB
     self.open()
@@ -834,6 +835,7 @@ def colors(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
