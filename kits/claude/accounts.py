@@ -145,13 +145,13 @@ class Accounts:
     return all(self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
   def pick(self):
-    """The account whose cache holds the most of this conversation, else the first in the order of the settings, else none."""
+    """The first account of the list that is free, else none. With the order `reset` the one whose cache holds the most of this conversation, else the one that resets first."""
     free = [one for one in self.all if self.until(one['name']) <= time.time()]
     if self.settings['order'] == 'reset':
       free.sort(key=lambda one: self.limits(one['name'])['resets'])
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
     warm = [one for one in warm if isinstance(one, dict)]
-    names = [one.get('name') for one in warm]
+    names = [one.get('name') for one in warm if self.settings['order'] == 'reset']  # to leave a cache writes the whole past once in another one
     taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
     self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
     return taken

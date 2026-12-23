@@ -216,15 +216,23 @@ def order(source):
       space['save'](pick('list').path(name, 'limits.json'), json.dumps({'resets': resets, 'until': {}, 'why': ''}))
     if (pick('list').pick()['name'], pick('reset').pick()['name']) != ('a', 'b'):
       return 'a new conversation takes another account than its setting says'
-    pick('list', said[:1]).held('b', None, 'm-1')
+    pick('list', said[:1]).held('a', None, 'm-1')
     if [(one.pick() and one.asked) for one in (pick('list'), pick('list', [['user', 'new']]))] != ['m-1', 'm']:
       return 'a conversation in the cache leaves its model, or a new one takes an old model'
     pick('reset', [['user', 'other']]).held('a')
-    if pick('list').pick()['name'] != 'b' or pick('reset', [['user', 'other']]).pick()['name'] != 'a':
+    if pick('reset', [['user', 'other']]).pick()['name'] != 'a':
       return 'a conversation leaves the account that has it in its cache'
+    pick('list').held('a', None, 'm-1')
+    turned = space['Accounts']('m', {'order': 'list', 'accounts': [B, A]}, 's', said + [['assistant', 'y'], ['user', 'three']])
+    if (turned.pick()['name'], turned.asked) != ('b', 'm'):
+      return 'a new order of the accounts leaves an open conversation where it is'
+    turned.park('b', 'at its limit', now + 60)
+    if (turned.pick()['name'], turned.asked) != ('a', 'm-1'):
+      return 'a conversation whose first account is full goes to none'
+    turned.park('b', '', 0)
     for one in glob.glob(os.path.join(folder, 'held', '*')):
       os.utime(one, (now - 301, now - 301))
-    if pick('list').pick()['name'] != 'a':
+    if pick('reset', [['user', 'other']]).pick()['name'] != 'b':
       return 'a cache that has ended still holds the conversation'
 
 
@@ -444,7 +452,7 @@ def main():
   failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   bad = order(sources['accounts.py'])
   bad and failed.append('order: ' + bad)
-  for old, new in ("if self.settings['order'] == 'reset':", 'if False:'), ('else len(names), default', 'else 0, default'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'):
+  for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
   for old, new in ('', ''), ("login.get('orgId') == number and ", ''), ('one is not first)', 'one is first)'), ('if no.code == 401:', 'if False:'):
     with tempfile.TemporaryDirectory() as folder:

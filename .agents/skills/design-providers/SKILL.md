@@ -40,6 +40,14 @@ engine asked again (70), three cuts in a row of a network that comes and goes st
 When the accounts, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
 A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
 
+When an open conversation leaves the account that has it in its cache:
+
+| Option | Weight | Why |
+|---|---|---|
+| **With `list` as soon as an account before it in the list is free, with `reset` never while the cache lasts** | 86 | A list is an order of a person, such as to use what a week still holds before it ends. Each move writes the past once at 1.25 times the input, and an account opens a few times a day. With `reset` nobody chose, so the cheaper one goes first. |
+| Once, when the list itself changed | 72 | It saves that write when a full account opens again, but a conversation that never rests then leaves the first account unused for good. It also needs a memory of the list for each conversation. |
+| Never while the cache lasts | 0 | Work that never rests for 5 minutes stayed on its account through each change of the list. |
+
 One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
 `kits.openai.services`, and no new program. A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
@@ -73,3 +81,4 @@ Each was believed, and a run or a question showed it false.
 - **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
 - **Credits are one entry of an ask.** One flag said that a reply was billed, so the reply of one account was told as paid by the credits of another. The program now keeps the names of the accounts that are billed.
+- **The account that holds the cache is always the best one.** Five asks in a row went to it while the first one of the list was free, and what was left of that week was about to end. A read of the cache saves tokens, and a person who gives an order wants something else.

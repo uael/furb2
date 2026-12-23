@@ -25,7 +25,7 @@ folder = { type = "text", about = "In place of a token: a folder of settings whe
 [settings.order]
 type = "reset or list"
 default = "reset"
-about = "Which account a new conversation takes: the one whose limit resets first, or the first of the list"
+about = "Which account answers: with list always the first of the list that is free, so a new list moves an open conversation too. With reset the one whose limit resets first, and a conversation stays with the account that has it in its cache"
 
 [settings.credits]
 type = "yes or no"
