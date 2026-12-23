@@ -9,7 +9,7 @@ PLANTS = [
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
-  ("an agent stays when who asked it was stopped before its creation", "  else: created.word = None", "  else: pass"),
+  ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
   ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
   ("an ask that is handed on is answered by nobody", "    if p.id in asks: answer(got, p.id)\n", "    pass\n"),
   ("a copy that fails leaves its ask in silence", "    if p.id in asks: to_inbox(p.id, f\"{name} gave", "    if p.id in asks: str(f\"{name} gave"),

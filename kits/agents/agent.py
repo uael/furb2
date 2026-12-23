@@ -13,7 +13,7 @@ async def consult(answer_type, message, who=""):
   """Ask an agent for one answer, which ends it: a fresh one, or who. Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
   created = who or start_agent("consult")
   if isinstance(created, str): (created := loop().create_future()).set_result(who)
-  else: created.word = None  # a stop of this still ends it
+  else: created.program = None  # a stop of this still ends it
   try: return await ask(answer_type, message, await created)
   finally: created.add_done_callback(_ended)
 

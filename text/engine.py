@@ -108,7 +108,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while one with before_reply runs."""
   a, p = Call(), hearer(asking.get())
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
-  a.what, a.kit, a.word = (kind, words), _maker(), program.get()
+  a.what, a.kit, a.program = (kind, words), _maker(), program.get()
   calls[a.id] = a
   for f in hooks["call"]: start(f, kind, *words)
   return a
@@ -352,16 +352,16 @@ def _awaits(a):
   try: yield from own
   except asyncio.CancelledError:
     a.remove_done_callback(go)
-    if a.word == program.get():
-      a.word = next((c.get(word) for _, c in a._callbacks or ()), None)
-      if a.word is None: a.cancel()
+    if a.program == program.get():
+      a.program = next((c.get(program) for _, c in a._callbacks or ()), None)
+      if a.program is None: a.cancel()
     raise
   a.heard = True
   return a.result()
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
-  return any(hearer(c.get(mine)) is not p for _, c in a._callbacks or ())
+  return any(hearer(c.get(asking)) is not p for _, c in a._callbacks or ())
 
 def _same():
   """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer."""
