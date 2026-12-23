@@ -728,6 +728,7 @@ version = "0.1.0"
 dependencies = [
  "compio",
  "furb-machine",
+ "rustix",
  "serde",
  "serde_json",
  "thiserror",

@@ -14,7 +14,7 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
-use furb_log::{Birth, Event, Log, Out, kind};
+use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
@@ -121,7 +121,8 @@ impl Host {
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     let path = folder.join("log");
     if let Some((source, row)) = copy {
-      return Ok(source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?);
+      source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?;
+      return Ok(Memory::copy(&self.folder.join(&source.name).join("log"), &path)?);
     }
     let texts = self.home.shipped.texts(&self.home.config)?;
     Ok(Log::begin(&path, birth, &texts.digest(), &texts.said())?)
@@ -180,7 +181,7 @@ impl Host {
         }
       }
     }
-    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
+    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
       let folder = self.folder.join(name);
       fs::remove_dir_all(&folder).map_err(Fault::at(&folder))?;
     }

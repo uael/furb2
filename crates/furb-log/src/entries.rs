@@ -1,8 +1,9 @@
 //! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Out, Result, calls};
+use crate::{Out, Result, calls, memory};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
+use std::path::Path;
 
 /// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
 const PART: i64 = 4 << 20;
@@ -68,10 +69,11 @@ pub(crate) fn works(db: &Connection) -> Result<String> {
 }
 
 pub(crate) fn about(db: &Connection) -> Result<Value> {
+  let beside = db.path().map_or(0, |log| memory::size(Path::new(log)));
   let mut ask = db.prepare_cached("
     select json_object('source', nullif(source, ''), 'by', json_extract(first, '$[3].by'), 'ended', json(iif(ended, 'true', 'false')), 'at', (select max(at) from log), 'open', (select count(*) from call),
-      'size', (select page_count * page_size from pragma_page_count, pragma_page_size)) from life")?;
-  Ok(serde_json::from_str(&ask.query_row([], |r| r.get::<_, String>(0))?)?)
+      'size', ?1 + (select page_count * page_size from pragma_page_count, pragma_page_size)) from life")?;
+  Ok(serde_json::from_str(&ask.query_row([i64::try_from(beside).unwrap_or(i64::MAX)], |r| r.get::<_, String>(0))?)?)
 }
 
 pub(crate) fn cost(db: &Connection) -> Result<String> {

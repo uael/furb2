@@ -3,7 +3,7 @@ use crate::{Fault, Result, call};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Wish};
-use furb_log::{PAGE, Pages, Past, Step};
+use furb_log::{Memory, PAGE, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Spec, Supervisor}};
 use serde_json::{Value, json, value::RawValue};
 use std::{env, fs, hash::{DefaultHasher, Hasher as _}, path::PathBuf, rc::Rc, sync::Arc};
@@ -12,6 +12,8 @@ use std::{env, fs, hash::{DefaultHasher, Hasher as _}, path::PathBuf, rc::Rc, sy
 pub(crate) enum Task {
   Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
+  /// What changed in the memory since the last save, for the file beside this log.
+  Save { log: PathBuf, memory: Memory },
   Lay { call: String, folder: PathBuf, made: Made, reply: bool },
   Job { call: String, folder: PathBuf, reply: bool },
   Read { call: String, places: Arc<Places>, path: String, cwd: String },
@@ -25,22 +27,21 @@ pub(crate) enum Task {
 pub(crate) enum Done {
   Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
+  Saved(Outcome<()>),
   Laid { call: String, got: Outcome<()>, reply: bool },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
 }
 
-/// What a sandbox opens from: its saved pages over the snapshot that its texts gave, and the events since.
+/// What a sandbox opens from: the memory beside its log over the snapshot that its texts gave, and the events since.
 pub(crate) struct Snapshot {
   pub(crate) base: PathBuf,
   pub(crate) texts: String,
   pub(crate) interpreter: Rc<Interpreter>,
-  pub(crate) pages: Pages,
-  pub(crate) size: usize,
-  /// When the next timer in these pages is due.
+  pub(crate) log: PathBuf,
+  /// When its next timer is due.
   pub(crate) clock: Option<f64>,
   pub(crate) chance: i64,
-  pub(crate) past: Vec<Past>,
 }
 
 /// A sandbox at its last event.
@@ -81,6 +82,7 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
+    Task::Save { log, memory } => Done::Saved(apart(move || memory.save(&log).map_err(|why| why.to_string())).await),
     Task::Lay { call, folder, made, reply } => {
       let got = apart(move || {
         let files: Vec<(&str, &[u8])> = made.files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
@@ -109,15 +111,14 @@ pub(crate) async fn run(task: Task) -> Done {
   }
 }
 
-/// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
+/// A sandbox from its saved memory, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
-  let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  let mut sandbox = Box::new(interpreter.open(&Start { snapshot: &base, texts: &texts, size, chance }).await?);
-  for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
-    sandbox.put(at * PAGE, page)?;
-  }
-  drop(pages);
-  let prints = prints(sandbox.memory());
+  let Snapshot { base, texts, interpreter, log, mut clock, chance } = from;
+  let by = interpreter.name().to_owned();
+  let (saved, past) = apart(move || Memory::load(&log, &by).map_err(|why| why.to_string())).await.map_err(Fault::Refused)?;
+  let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &texts, chance }).await?);
+  // With no file there, the next save takes each page.
+  let prints = if saved.is_some() { prints(sandbox.memory()) } else { Vec::new() };
   for event in past {
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
     let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;

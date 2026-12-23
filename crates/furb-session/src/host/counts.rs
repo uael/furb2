@@ -129,7 +129,7 @@ fn an_open() {
       }
       room.turn(|room| room.host.agents.values().all(|session| session.born.is_some() && session.rests())).await;
       let took = before.since();
-      let since = room.host.agents[MAIN].log.past(room.host.agents[MAIN].log.life().unwrap().saved).unwrap().len();
+      let since = Memory::load(&folder.join(MAIN).join("log"), interpreter.name()).unwrap().1.len();
       count::told("open", 1);
       println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
       room.client.write_all(b"{\"who\":\"ada\",\"entries\":{}}\n").unwrap();
@@ -139,6 +139,7 @@ fn an_open() {
         room.until(1).await;
       }
       said += more;
+      room.turn(|room| room.host.agents.values().all(|session| !session.saves)).await;  // the next room writes the same file
     }
   });
   fs::remove_dir_all(&folder).unwrap();

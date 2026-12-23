@@ -18,6 +18,7 @@
 //! time is a part of the event, and random numbers come from its row, its time and a number of the agent. A step that computes too long is
 //! cut after a count of instructions and by no clock, so it is cut at the same place again.
 
+use furb_machine::files::Kept;
 use serde::Deserialize;
 use serde_json::value::RawValue;
 use std::path::Path;
@@ -32,12 +33,12 @@ pub struct Interpreter(host::Interpreter);
 
 /// What [`Interpreter::open`] makes a sandbox from.
 pub struct Start<'a> {
+  /// The whole memory of the agent as it was saved last. With it nothing is read from the snapshot.
+  pub memory: Option<&'a Kept>,
   /// The file of the snapshot. Its name must change with `texts` and with [`Interpreter::name`].
   pub snapshot: &'a Path,
   /// The texts that the snapshot comes from, as [`Interpreter::boot`] takes them.
   pub texts: &'a str,
-  /// The bytes for which the memory has room at least, so that [`Sandbox::put`] can bring back what stood after the snapshot.
-  pub size: usize,
   /// The number of the agent from which its random numbers come.
   pub chance: i64,
 }
@@ -110,9 +111,10 @@ impl Interpreter {
     self.0.wake(snapshot, chance).await.map(Sandbox)
   }
 
-  /// A sandbox that goes on from the snapshot in a file, which is read straight into its memory.
+  /// A sandbox that goes on from the saved memory of an agent, or from the snapshot in a file. Either is mapped into its memory, so
+  /// an agent has only those pages for itself that it changed.
   ///
-  /// The file is only a cache. When it is missing or damaged, the snapshot is made again, as [`Interpreter::boot`] does, and kept there.
+  /// The snapshot is only a cache. When its file is missing or damaged, it is made again, as [`Interpreter::boot`] does, and kept there.
   pub async fn open(&self, from: &Start<'_>) -> Result<Sandbox, Fault> {
     self.0.open(from).await.map(Sandbox)
   }
@@ -129,11 +131,6 @@ impl Sandbox {
   /// The answer to the last event. It stands in the memory of the agent until the next step.
   pub fn said(&self) -> Result<Said<'_>, Stopped> {
     self.0.said()
-  }
-
-  /// Puts saved bytes back at their place in the memory.
-  pub fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
-    self.0.put(at, bytes)
   }
 
   /// The whole memory of the agent.
