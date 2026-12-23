@@ -1,4 +1,4 @@
-//! Where a path of a mind is on the disk.
+//! Where a path of an agent is on the disk.
 
 use crate::files::Places;
 use std::{fs, path::{Path, PathBuf}};

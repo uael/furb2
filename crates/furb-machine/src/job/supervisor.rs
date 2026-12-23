@@ -1,4 +1,4 @@
-//! The keeper: the whole life of the process that runs one command and writes down how it ended.
+//! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
 use crate::{files::replace, job::{End, How, Spec, folder::{Claim, Ending, free, lock, pid}}};
 use compio::{process::{Child, Command}, signal::unix, time::{sleep, timeout}};
@@ -9,10 +9,10 @@ use std::{fs, future::pending, io::{self, Write as _}, os::unix::{fs::FileExt as
 const TERM: i32 = 15;
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
-/// How often a keeper looks at a command that is no child of its own.
+/// How often a supervisor looks at a command that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
 
-/// A claim that stands already is that of a keeper that was killed.
+/// A claim that stands already is that of a supervisor that was killed.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
   let mut told = pin!(unix::signal(TERM).fuse());
@@ -21,13 +21,13 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   }
   let old = fs::read(folder.join("claim")).ok();
   let was = old.as_ref().and_then(|bytes| puns::from_bytes::<Claim>(bytes).ok());
-  let group = match was.map(|was| (was.group.get(), pid(was.keeper.get()))) {
-    Some((0, Some(keeper))) => led(keeper).await?.map_or(0, |group| group.as_raw_nonzero().get().unsigned_abs()),
+  let group = match was.map(|was| (was.group.get(), pid(was.supervisor.get()))) {
+    Some((0, Some(supervisor))) => led(supervisor).await?.map_or(0, |group| group.as_raw_nonzero().get().unsigned_abs()),
     Some((group, _)) => group,
     None => 0,
   };
   let claim = fs::OpenOptions::new().write(true).create(true).truncate(false).open(folder.join("claim"))?;
-  let mut said = Claim { keeper: process::id().into(), group: group.into() };
+  let mut said = Claim { supervisor: process::id().into(), group: group.into() };
   claim.write_all_at(puns::as_bytes(&said), 0)?;
   let spec: Spec = serde_json::from_slice(&fs::read(folder.join("job.json"))?)?;
   let out = fs::OpenOptions::new().append(true).create(true).open(folder.join("out"))?;
@@ -58,22 +58,22 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   replace(&folder.join("end"), puns::as_bytes(&Ending::from(end)))
 }
 
-/// The group of the command that a keeper began and was killed before it wrote that down. A keeper leads a session with nothing in it but
+/// The group of the command that a supervisor began and was killed before it wrote that down. A supervisor leads a session with nothing in it but
 /// what it began, and no process gets its id while one of them lives.
-async fn led(keeper: Pid) -> io::Result<Option<Pid>> {
+async fn led(supervisor: Pid) -> io::Result<Option<Pid>> {
   let mut list = Command::new("ps");
   let Ok(_) = list.args(["-A", "-o", "pid="]).stdout(process::Stdio::piped());
   let listed = list.output().await?;
   if !listed.status.success() {
-    return Err(io::Error::other("ps lists no process, so the command of a keeper that was killed is not found"));
+    return Err(io::Error::other("ps lists no process, so the command of a supervisor that was killed is not found"));
   }
   let all = String::from_utf8_lossy(&listed.stdout);
-  let own = all.split_whitespace().filter_map(|one| pid(one.parse().ok()?)).filter(|one| getsid(Some(*one)) == Ok(keeper));
-  // A command that is only being started stands in the group of its keeper for a moment, and leads its own after that.
-  Ok(own.filter_map(|one| getpgid(Some(one)).ok().map(|group| if group == keeper { one } else { group })).min_by_key(|group| group.as_raw_nonzero()))
+  let own = all.split_whitespace().filter_map(|one| pid(one.parse().ok()?)).filter(|one| getsid(Some(*one)) == Ok(supervisor));
+  // A command that is only being started stands in the group of its supervisor for a moment, and leads its own after that.
+  Ok(own.filter_map(|one| getpgid(Some(one)).ok().map(|group| if group == supervisor { one } else { group })).min_by_key(|group| group.as_raw_nonzero()))
 }
 
-/// Bring a command to its end whose keeper was killed. With no group nothing of it can be told to end, and its own end is awaited.
+/// Bring a command to its end whose supervisor was killed. With no group nothing of it can be told to end, and its own end is awaited.
 async fn adopted(folder: &Path, spec: &Spec, group: Option<Pid>, told: impl Future<Output = io::Result<()>>) -> io::Result<End> {
   let ran = lock(folder, "alive")?.metadata()?.modified()?.elapsed().unwrap_or_default().as_secs_f64();
   let limit = group.and(spec.timeout).map(|most| most - ran);

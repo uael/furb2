@@ -1,9 +1,9 @@
-//! What a model writes comes to its mind while it writes on. The guest alone says what a statement is: here only whole lines are waited for.
+//! What a model writes comes to its agent while it writes on. The interpreter alone says what a statement is: here only whole lines are waited for.
 use super::{Event, Name, Result, Session, job, json, kind};
 use serde::Deserialize;
 use std::path::Path;
 
-/// How far a reply was read, and how much of it its mind heard.
+/// How far a reply was read, and how much of it its agent heard.
 #[derive(Default)]
 pub(super) struct Stream {
   from: u64,
@@ -52,25 +52,25 @@ impl Stream {
 }
 
 impl Session {
-  /// Each mind with an empty queue hears what its model wrote since. A start goes on after the last part that the log holds.
+  /// Each agent with an empty queue hears what its model wrote since. A start goes on after the last part that the log holds.
   pub(super) fn stream(&mut self) -> Result<()> {
-    self.streams.retain(|act, _| self.open.contains_key(act));
-    let rests = |mind| self.minds.get(mind).is_some_and(|life| life.halted.is_none() && life.queue.is_empty());
-    let replies: Vec<Name> = self.open.iter().filter(|((mind, _), said)| kind(said) == "reply" && rests(mind)).map(|(act, _)| act.clone()).collect();
-    for act in replies {
-      let (mind, name) = &act;
-      let mut one = self.streams.remove(&act).unwrap_or_default();
-      while one.from == 0 && let Some((.., said)) = self.log.place(mind, &format!("wrote {name} {}", one.parts))? {
+    self.streams.retain(|call, _| self.open.contains_key(call));
+    let rests = |agent| self.agents.get(agent).is_some_and(|life| life.halted.is_none() && life.queue.is_empty());
+    let replies: Vec<Name> = self.open.iter().filter(|((agent, _), said)| kind(said) == "reply" && rests(agent)).map(|(call, _)| call.clone()).collect();
+    for call in replies {
+      let (agent, name) = &call;
+      let mut one = self.streams.remove(&call).unwrap_or_default();
+      while one.from == 0 && let Some((.., said)) = self.log.place(agent, &format!("wrote {name} {}", one.parts))? {
         one.parts += 1;
         one.heard += serde_json::from_str::<(String, String, usize, String)>(&said).map_or(0, |(.., text)| text.len());
       }
-      one.read(&self.job(&act).join("out"));
-      if let Some((at, text)) = one.next() && !self.log.stopped(mind, name)? {
+      one.read(&self.job(&call).join("out"));
+      if let Some((at, text)) = one.next() && !self.log.stopped(agent, name)? {
         let key = Some(format!("wrote {name} {}", one.parts));
         one.parts += 1;
-        self.hear(mind, Event { mind: mind.clone(), key, said: json!(["wrote", name, at, text]).to_string(), ..Event::default() });
+        self.receive(agent, Event { agent: agent.clone(), key, said: json!(["wrote", name, at, text]).to_string(), ..Event::default() });
       }
-      self.streams.insert(act, one);
+      self.streams.insert(call, one);
     }
     Ok(())
   }

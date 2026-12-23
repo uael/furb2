@@ -5,7 +5,7 @@ import json, pathlib, sys, time
 
 ask, here = json.loads(pathlib.Path("ask.json").read_text()), pathlib.Path(sys.argv[0]).resolve()
 words = here.with_name("words").read_text().split("\n---\n")
-n = sum(name.startswith("reply") for name, _ in ask["turns"])
+n = sum(name.startswith("reply") for name, _ in ask["history"])
 for i, piece in enumerate(words[min(n, len(words) - 1)].split("\f")):
   while i and not (here.parents[3] / f"go{n}.{i}").exists(): time.sleep(0.01)
   print(json.dumps({"text": piece}), flush=True)

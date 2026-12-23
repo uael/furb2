@@ -4,7 +4,7 @@
 import sys
 from orders import TEXTS, Walk
 
-PY = "import os\nLIMIT = 3\n\n@wraps\ndef hear(a,\n  b,\n):\n  x = LIMIT\n\n  return x\n\nclass Walk:\n  def hear(self): return 1\n  def tell(self): return hear(2, 3)\n"
+PY = "import os\nLIMIT = 3\n\n@wraps\ndef receive(a,\n  b,\n):\n  x = LIMIT\n\n  return x\n\nclass Walk:\n  def receive(self): return 1\n  def tell(self): return receive(2, 3)\n"
 RS = "/// Reads.\n#[test]\npub(crate) fn read(a: Walk) -> u8 {\n  1\n}\n\nimpl Drop for Walk {\n  fn drop(&mut self) {\n  }\n}\n"
 A = "Text('a', 'one\\ntwo\\nthree\\n')"
 CASES = [
@@ -16,7 +16,7 @@ CASES = [
   ("[*span()('abcd')]", [1, 2, 3, 4]), ("[*span(2, 3)('abcd')]", [2, 3]), ("[*span(-2)('abcd')]", [3, 4]), ("[*span(-9, 1)('abcd')]", [1]),
   ("sorted(grep('b|d')('abcde'))", [2, 4]), ("sorted(grep('c', 1)('abcde'))", [2, 3, 4]),
   (f"differs({A})({A}.insert(2, 'new').lines)", [2]), (f"differs({A})({A}.edit(3, 3, 'x\\ny').lines)", [3, 4]), (f"differs({A})({A}.delete(1, 1).lines)", []),
-  (f"sorted(defined()(Text('', {PY!r}).lines))", [5, 12, 13, 14]), (f"sorted(defined('hear')(Text('', {PY!r}).lines))", [4, 5, 6, 7, 8, 9, 10, 13]),
+  (f"sorted(defined()(Text('', {PY!r}).lines))", [5, 12, 13, 14]), (f"sorted(defined('receive')(Text('', {PY!r}).lines))", [4, 5, 6, 7, 8, 9, 10, 13]),
   (f"sorted(defined('LIMIT')(Text('', {PY!r}).lines))", [2]), (f"sorted(defined('Walk')(Text('', {PY!r}).lines))", [12, 13, 14]),
   (f"sorted(defined('read')(Text('', {RS!r}).lines))", [1, 2, 3, 4, 5]), (f"sorted(defined('Walk')(Text('', {RS!r}).lines))", [7, 8, 9, 10]), (f"sorted(defined('drop')(Text('', {RS!r}).lines))", [8, 9]),
   (f"{A}.show(grep('o'))", "a, 2 of 3 lines\none\ntwo"), (f"{A}.show(grep('three'))", "a, 1 of 3 lines\n@3\nthree"), (f"{A}.show(lambda rows: [1, 3, 9])", "a, 2 of 3 lines\none\n@3\nthree"),
@@ -31,10 +31,10 @@ PLANTS = [
 def faults(engine):
   furb, bad = Walk({**TEXTS, "engine": engine}, []).furb, []
   for code, want in CASES:
-    furb.news.clear()
+    furb.inbox.clear()
     try: got = eval(code, vars(furb))
     except furb.Refused: got = "Refused"
-    if furb.news: got = furb.news[0][1]
+    if furb.inbox: got = furb.inbox[0][1]
     if got != want: bad.append(f"{code[:120]}: {got!r} and not {want!r}")
   return bad
 
