@@ -15,8 +15,8 @@
 //!
 //! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. A
 //! model on the command line holds over them, and the file of the session over them all. A part `models."opus*"` of a file says what a kit
-//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in the project, in the home
-//! of furb and in furb itself. Of two with one name, the first of these places wins.
+//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in `.furb/kits` of the folder
+//! of the session, in that of the project, in the home of furb and in furb itself. Of two with one name, the first of these places wins.
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
 //!

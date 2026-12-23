@@ -399,7 +399,9 @@ impl Config {
   /// Find each kit. One whose `kit.toml` is wrong stays as it was.
   fn find(&mut self, old: Option<&Self>) {
     let mut kits = BTreeMap::new();
-    for place in [self.places.folder.join(".furb/kits"), self.shipped.home.join("kits"), self.shipped.root.join("kits")] {
+    // The folder of an agent has its name, so `kits` alone would be that of an agent, and a kit `log` right below would be taken for a log.
+    let session = self.shipped.own.parent().map(|folder| folder.join(".furb/kits"));
+    for place in session.into_iter().chain([self.places.folder.join(".furb/kits"), self.shipped.home.join("kits"), self.shipped.root.join("kits")]) {
       self.stamps.push((place.clone(), stamp(&place)));
       for one in fs::read_dir(&place).into_iter().flatten().flatten() {
         let (folder, Ok(name)) = (one.path(), one.file_name().into_string()) else { continue };
@@ -715,11 +717,11 @@ impl Config {
     json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": TITLE, "type": "object", "properties": all, "additionalProperties": false})
   }
 
-  /// Keep the schema that the file of the person names. That file serves each folder, so no kit of a project is in it. Only an editor needs
-  /// it, so its loss is told and stops nothing. A file that furb did not make stays, and `read` tells it.
+  /// Keep the schema that the file of the person names. That file serves each folder, so no kit of a project or of a session is in it. Only an editor
+  /// needs it, so its loss is told and stops nothing. A file that furb did not make stays, and `read` tells it.
   pub(crate) fn kept(mut self) -> Self {
     let nowhere = Places { folder: self.shipped.home.clone(), ..self.places.clone() };
-    let schema = format!("{:#}\n", Self::read(self.shipped.clone(), nowhere, None, &Known::new()).schema());
+    let schema = format!("{:#}\n", Self::read(Shipped { own: PathBuf::new(), ..self.shipped.clone() }, nowhere, None, &Known::new()).schema());
     let path = self.shipped.home.join(SCHEMA);
     let stands = !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema);
     if !stands && let Err(why) = files::replace(&path, schema.as_bytes()) {

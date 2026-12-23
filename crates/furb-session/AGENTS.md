@@ -7,3 +7,4 @@ Its `lib.rs` says how a session goes on. The decisions behind it stand in the sk
 - Each kind of call that an agent can make is answered in `src/call.rs`. A kit plays well in `check/kit.py` with a call that nobody answers here: play each new kind once on the real program.
 - An agent keeps the text of furb with which it began until it changes. So an event takes no new word that an older text would pass over.
 - `cargo xtask check counts` bounds the calls of the allocator for a message and a call, from both sides.
+- Each folder in that of the session that holds something named `log` is opened as an agent at the next start, also when that `log` is a folder. What else stands there takes a name with a dot, which no agent can have, and has no `log` right below it.

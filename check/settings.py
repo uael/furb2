@@ -181,8 +181,18 @@ def layers(s, law):
   other.mkdir(exist_ok=True)
   got = subprocess.run([FURB, "config", word], cwd=other, env=s.env, capture_output=True, text=True).stdout
   law(was in got and "now" not in got, "another folder does not see the value of this session", got)
+  for at, says in (s.work / ".furb/kits/own", "of the project"), (s.place / ".furb/kits/own", "of the session"):  # the folder of a session has none of them at first
+    at.mkdir(parents=True)
+    (at / "kit.toml").write_text(f'about = "One more."\ndefault = true\n[settings.says]\ntype = "text"\ndefault = "{says}"\nabout = "What it says"\n')
+    s.wait(f"kit {says}", WITHIN, lambda: s.config.get("kits.own.says", {}).get("value") == says)
+  law("kits.own" not in (got := subprocess.run([FURB, "config"], cwd=other, env=s.env, capture_output=True, text=True).stdout) and word in got, "another folder does not see the kit of this session", got)
   s.end(); s.open()
   greets("now", "after a kill")
+  law(s.value("kits.own.says") == "of the session", "the kit of the session holds over that of the project after a kill", s.config["kits.own.says"])
+  law("greets" in (got := json.loads((s.folder / "h/furb.schema.json").read_text())["properties"]["kits"]["properties"]) and "own" not in got, "the schema of the person names no kit of one session", got.keys())
+  shutil.rmtree(s.place / ".furb")
+  s.wait("kit of the project again", WITHIN, lambda: s.value("kits.own.says") == "of the project")
+  shutil.rmtree(s.work / ".furb/kits/own")
   s.mine.write_text(kept + '\n[models."scripted-*".kits.greets]\nword = "for some"\n')
   s.wait("value for some models", WITHIN, lambda: some in s.config)
   s.command("/model scripted-b")
