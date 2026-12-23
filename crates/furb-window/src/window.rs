@@ -9,7 +9,7 @@ mod term;
 
 use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
 use bumpalo::Bump;
-use furb_config::{Config, Known, Mark, Shipped, stamp};
+use furb_config::{Config, Known, Mark, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::files;
 use futures_executor::block_on;
@@ -184,7 +184,7 @@ fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
   let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
   let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
   let base = json!([kernel? + &over?, window?, []]).to_string();
-  let kits = [("furb".to_owned(), parts?)].into_iter().chain(Shipped::windows(config)?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
+  let kits = [("furb".to_owned(), parts?)].into_iter().chain(config.windows()?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
   Ok((Texts { base, kits }, stamps))
 }
 
@@ -731,8 +731,8 @@ impl Window<'_> {
 
   /// Start a program of a kit beside this window.
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
-    let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
-    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
+    let (Here { shipped, .. }, kit) = (self.here, asked.get("kit").text());
+    let program = self.config.trusts(kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
     Program::start(&program, asked.get("words"), &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
   }
 

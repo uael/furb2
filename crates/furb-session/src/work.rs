@@ -2,7 +2,7 @@
 use crate::{Fault, Result, call, look};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_config::{Config, Shipped, Wish};
+use furb_config::{Config, Wish};
 use furb_log::{PAGE, Pages, Past, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Spec, Supervisor}};
 use serde_json::{Value, json, value::RawValue};
@@ -18,7 +18,7 @@ pub(crate) enum Task {
   Files { call: String, places: Arc<Places>, wanted: Wanted },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
   Make { call: String, change: Change },
-  Set { call: String, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, wish: Wish },
+  Set { call: String, config: Arc<Config>, wish: Wish },
   Cost { call: String, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
 }
 
@@ -106,7 +106,7 @@ pub(crate) async fn run(task: Task) -> Done {
       }
     }
     Task::Make { call, change } => Done::Ended { call, got: apart(move || change.make()).await },
-    Task::Set { call, config, shipped, places, wish } => Done::Ended { call, got: apart(move || config.set(&shipped, &places, &wish).map(|told| ended(json!(told)))).await },
+    Task::Set { call, config, wish } => Done::Ended { call, got: apart(move || config.set(&wish).map(|told| ended(json!(told)))).await },
     Task::Cost { call, told, config, places, model } => Done::Ended { call, got: apart(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))).await },
   }
 }

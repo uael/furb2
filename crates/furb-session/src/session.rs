@@ -254,7 +254,7 @@ impl Session {
   /// Give the agent each text of furb that changed since it last ran, and name them.
   pub(crate) fn renew(&mut self) -> Result<Vec<String>> {
     let (home, model) = (Rc::clone(&self.home), self.model().into_owned());
-    let new = home.shipped.texts(&home.config, &model)?;
+    let new = home.config.texts(&model)?;
     let Some(Life { texts, .. }) = &self.life else { return Ok(Vec::new()) };
     let mut events = Vec::new();
     let kernel = texts.kernel != new.kernel;
@@ -266,7 +266,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !texts.kits.contains(kit)).map(took));
     for old in texts.kits.iter().filter(|(kit, ..)| !home.config.runs(kit)) {
-      match home.config.kit(&old.0).map(|kit| furb_config::run(&home.config, kit, &model)).transpose()?.flatten() {
+      match home.config.kit(&old.0).map(|kit| home.config.run(kit, &model)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -370,7 +370,7 @@ impl Session {
     if one.value.is_null() || one.value == "" {
       return self.end(&call, home.config.told(&one.key).map(|told| json!(told)));
     }
-    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places: Arc::clone(&home.places), wish: one.into() }));
+    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), wish: one.into() }));
     Ok(())
   }
 
@@ -835,7 +835,7 @@ impl Session {
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return if self.log.moment(one.to)?.is_some() { Ok(()) } else { self.end(&call, Err(self.nowhere(one.to))) },
       Ok(Call::Take(one)) => return self.take(&call, &one.name),
-      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|()| json!(one.name))),
+      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
       Ok(Call::Cost(_)) => Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() },
       Ok(Call::Reload(_)) => {
         self.wants.push(Want::Reload(call));
@@ -983,14 +983,15 @@ impl Session {
       self.wake(None)?;
     }
     let home = Rc::clone(&self.home);
-    let Some(kit) = home.config.running().find(|kit| kit.answers(&one.model)) else {
-      return self.end(&call, Err(format!("no kit that is on answers for the model {}", one.model)));
+    let kit = match home.config.takes(&one.model) {
+      Ok(kit) => kit,
+      Err(why) => return self.end(&call, Err(why)),
     };
     let Some(life) = &mut self.life else { return Ok(()) };
     life.sent.truncate(one.same);
     let same = life.sent.len();
     life.sent.extend(one.new);
-    let system = home.shipped.system(&home.config, &life.texts)?;
+    let system = home.config.system(&life.texts)?;
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }));
@@ -1006,7 +1007,7 @@ impl Session {
         Ok(kit) => kit,
         Err(why) => return self.end(call, Err(why)),
       };
-      runs.extend(furb_config::run(&home.config, kit, &self.model())?);
+      runs.extend(home.config.run(kit, &self.model())?);
       for need in &kit.needs {
         if !names.contains(need) {
           names.push(need.clone());

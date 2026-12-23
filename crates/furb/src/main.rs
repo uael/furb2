@@ -119,14 +119,14 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
     ["--session", rest @ ..] => ("session", rest),
     _ => ("", words),
   };
-  let (places, all) = (here.places(), here.config());
+  let all = here.config();
   let told = match words {
     [] => all.told(""),
     ["--schema"] => Ok(format!("{:#}", all.schema())),
     [key] => all.told(key),
     [key, value @ ..] => {
       let wish = Wish { key: (*key).to_owned(), value: Value::String(value.join(" ")), place: place.to_owned() };
-      all.set(&here.shipped, &places, &wish)
+      all.set(&wish)
     }
   };
   print(told.map_err(Fault::Refused)?.trim_end())

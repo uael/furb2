@@ -17,7 +17,7 @@ pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static st
       ("files", files::find(places, &wanted).value)
     }
     Look::Paths(word) => ("paths", json!(paths(&places.folder, &word))),
-    Look::Models => ("models", config.models(&places.home, |kit, about| asked(&places.home, kit, about))),
+    Look::Models => ("models", config.models(|kit, about| asked(&places.home, kit, about))),
   }
 }
 

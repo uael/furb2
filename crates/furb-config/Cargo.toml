@@ -9,6 +9,8 @@ workspace = true
 
 [dependencies]
 furb-machine = { workspace = true }
+serde = { workspace = true }
 serde_json = { workspace = true }
+strsim = "0.11.1"
 thiserror = { workspace = true }
-toml_edit = { version = "0.25.22", default-features = false, features = ["display", "parse"] }
+toml_edit = { version = "0.25.22", default-features = false, features = ["display", "parse", "serde"] }
