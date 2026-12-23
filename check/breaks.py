@@ -705,7 +705,7 @@ def halts(s):
   s.until("work of the agent", 40, lambda: s.file("up") is not None)
   s.end()
   db = sqlite3.connect(s.place / "log")
-  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where agent = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
+  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where agent = 'kid' and kind = 'bash' and said like '%sleep 60%'").rowcount == 1, "its past was not changed, so this proves nothing")
   db.close()
   s.begin_again()
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
@@ -1133,8 +1133,9 @@ def broke(revision, names):
     (old / "target/debug/furb").unlink(missing_ok=True)
     subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
-  env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
-  for name in "FURB", "FURB_ROOT": env.pop(name, None)
+  # A file, since GIT_DIR would reach each case: one that makes a repository then commits into the branch that is judged.
+  (old / ".git").write_text("gitdir: " + subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+  env = {k: v for k, v in os.environ.items() if k not in ("FURB", "FURB_ROOT")}
   out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)
   held = [name for name in names if f"\n{name}: " not in "\n" + out.stdout]
   print(out.stdout + out.stderr + (f"on {at} these hold too, so they prove no repair: {held}" if held else f"each of them breaks on {at}"))

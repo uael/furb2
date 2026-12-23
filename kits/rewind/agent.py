@@ -1,4 +1,4 @@
-"""rewind: go back to before any moment of yours, the files too. await rewind() says how, and lists them."""
+"""rewind: go back to before any moment of yours, the files too: await rewind() tells how."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/rewind/agent.py", span()) shows it.
 async def rewind(to="", note="", *, files=True, talk=True, copy=""):
@@ -117,7 +117,7 @@ async def _go(to, note, files, talk, copy):
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   if not talk: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
   marks = [m for m in me.rewind["marks"] if m[2][0]]
-  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": getattr(running.get(own), "who", ""), "about": own, "by": asking.get().id})
+  await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": asking.get().who, "about": own, "by": asking.get().id})
 
 @on("back")
 async def _came(to, given):
