@@ -1,6 +1,5 @@
 //! window: what a person sees when he types `furb`. Its widgets are Python in a sandbox of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
-#[cfg(test)]
 mod counts;
 mod draw;
 mod lines;
@@ -44,7 +43,8 @@ const FAULTS: u32 = 3;
 const CALM: f64 = 30.0;
 
 enum Link {
-  Down { child: Option<Child>, next: f64 },
+  /// `ended` counts the daemons that ended in a row before one answered.
+  Down { child: Option<Child>, next: f64, ended: i32 },
   Up(Lines),
 }
 
@@ -204,7 +204,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let config = settings(here);
   let (texts, stamps) = texts(here, &config)?;
   let term = Term::enter()?;
-  let mut link = Link::Down { child: None, next: 0.0 };
+  let mut link = Link::Down { child: None, next: 0.0, ended: 0 };
   let early = join(here, &mut link, now());
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
   let sandbox = fresh(here, &interpreter, &texts)?;
@@ -249,7 +249,7 @@ fn again() -> Result<()> {
 
 /// Try to reach the daemon, and start one when none answers. It gives what the widgets must hear.
 fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
-  let Link::Down { child, next } = link else { return None };
+  let Link::Down { child, next, ended } = link else { return None };
   if *next > now {
     return None;
   }
@@ -258,23 +258,21 @@ fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
     *link = Link::Up(lines);
     return Some(json!(["linked"]).to_string());
   }
-  let ended = match child {
-    None => None,
-    Some(child) => match child.try_wait() {
-      Ok(None) => return None,
-      Ok(Some(_)) | Err(_) => Some(()),
-    },
-  };
+  if let Some(child) = child {
+    if matches!(child.try_wait(), Ok(None)) {
+      return None;
+    }
+    *ended += 1;
+  }
   let started = here.site.start();
-  let why = match (&started, ended) {
-    (Err(why), _) => Some(why.to_string()),
-    (Ok(_), Some(())) => last(here),
-    (Ok(_), None) => None,
+  let why = match &started {
+    Err(why) => Some(why.to_string()),
+    Ok(_) if *ended > 0 => last(here),
+    Ok(_) => None,
   };
   *child = started.ok();
-  if ended.is_some() {
-    *next = now + 1.0;
-  }
+  // One that was killed while it started is replaced at once, and one that never stands costs less and less.
+  *next = now + (0.05 * 2_f64.powi(*ended)).min(1.0);
   why.map(|why| json!(["lost", why]).to_string())
 }
 
@@ -551,7 +549,7 @@ impl Window<'_> {
       Ok(())
     })?;
     if lost {
-      self.link = Link::Down { child: None, next: 0.0 };
+      self.link = Link::Down { child: None, next: 0.0, ended: 0 };
       self.next.add(&("lost", "connecting again"))?;
     }
     Ok(())
@@ -612,7 +610,7 @@ impl Window<'_> {
     self.next.0.clear();
     self.programs.clear();
     if matches!(self.link, Link::Up(_)) {
-      self.link = Link::Down { child: None, next: 0.0 };
+      self.link = Link::Down { child: None, next: 0.0, ended: 0 };
     }
     if !why.is_empty() {
       self.next.add(&("note", why))?;

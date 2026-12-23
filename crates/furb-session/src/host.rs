@@ -21,7 +21,6 @@ use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
-#[cfg(test)]
 mod counts;
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
@@ -123,7 +122,9 @@ impl Host {
     if let Some((source, row)) = copy {
       return Ok(source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?);
     }
-    let texts = self.home.shipped.texts(&self.home.config)?;
+    let first: Vec<Value> = serde_json::from_str(birth.first)?;
+    let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
+    let texts = self.home.shipped.texts(&self.home.config, model)?;
     Ok(Log::begin(&path, birth, &texts.digest(), &texts.said())?)
   }
 
@@ -345,14 +346,24 @@ impl Host {
           return self.put(client.0, &line);
         }
       };
+      let row = match source.filter(|_| begin.before > 0).map(|source| source.log.moment(begin.before)).transpose()? {
+        Some(None) => {
+          let line = refused(&client.1, &format!("row {} is no moment of {} that a copy can begin before", begin.before, begin.source));
+          return self.put(client.0, &line);
+        }
+        Some(Some(event)) => event - 1,
+        None => begin.row,
+      };
       let plain: String = label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+      // The session keeps files of its own there too, such as its socket.
+      let taken = |name: &str| self.agents.contains_key(name) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
       let (mut name, mut n) = (plain.clone(), 1);
-      while self.agents.contains_key(&name) || lost(&self.folder.join(&name)) {
+      while taken(&name) {
         n += 1;
         name = format!("{plain}{n}");
       }
       let first = json!([BORN, name, begin.model, begin.given]).to_string();
-      self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, begin.row)))?;
+      self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))?;
       let session = Session::new(&name, self.folder.join(&name), Rc::clone(&self.home))?;
       self.agents.insert(name.clone(), session);
       name

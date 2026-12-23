@@ -4,7 +4,7 @@ use crate::files::Places;
 use std::{fs, path::{Path, PathBuf}};
 
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {
-  for (mark, root) in [("furb:", &places.furb), ("~/", &places.home)] {
+  for (mark, root) in [("furb:", &places.furb), ("$FURB_HOME/", &places.kept), ("~/", &places.home)] {
     if let Some(rest) = path.strip_prefix(mark) {
       return root.join(rest);
     }

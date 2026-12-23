@@ -10,6 +10,8 @@ NOISE = re.compile(r"```[\s\S]*?```|\(spoken:[^)]*\)|&\w+;|\b\w+['’]t\b")
 PATHS = re.compile(r"(?:https?://|[~.]?/)\S+")
 WORD = re.compile(r"(?<![\w$@./-])[^\W\d_][\w.-]*[^\W_]")
 COINED = re.compile(r"[a-z]+(?:-[a-z]+)*")
+HEARD = ("daemon: demon, démon", "daemons: demons, démons", "pull request: pool request, poule request, poule requête", "worktree: work tree, work free, word tree",
+  "pull requests: pool requests, poules requests, poules requestes, poules requêtes, pull requestes, pull requestles", "rebase: rebas, rebass")  # what each model writes for a word of this craft
 PLACES = ("~/.agents/AGENTS.md", "~/.agents/skills/*/SKILL.md", "AGENTS.md", "CLAUDE.md", ".agents/skills/*/SKILL.md", ".claude/skills/*/SKILL.md")
 
 
@@ -79,8 +81,8 @@ def terms(said, rules, words, names, most=300):
   def add(term, by):
     score[term] = score.get(term, 0) + by
   for term in DEFINED.findall(rules + "\n" + "\n".join(text for _, text in said)):
-    if len(term.split()) <= 4:
-      add(term, 1000)
+    if len(term.split()) <= 4:  # a model spells plain English by itself, and the smallest glossary has room for few
+      add(term, 2 if all(english(word.lower()) and not word[1:].isupper() for word in term.split()) else 10)
   for person, text in said:
     prose = PATHS.sub(" ", NOISE.sub(" ", text))  # nobody says a path, a link or a block of code
     for match in WORD.finditer(prose):
@@ -96,15 +98,17 @@ def terms(said, rules, words, names, most=300):
   return sorted(score, key=lambda term: -score[term])[:most]
 
 
-def respell(text, rules, words):
+def respell(text, rules, words, known=()):
   """The text with each term in its right spelling. What the person taught always holds. Of a glossary only a form that is one word, no
-  English word and used nowhere else is safe: another can be what he meant."""
+  English word and used nowhere else is safe: another can be what he meant. A known name gets its own capitals."""
   used = re.sub(r"\(spoken:[^)]*\)", "", rules).lower()
   pairs = [(form, term) for term, forms in taught(words).items() for form in forms]
+  pairs += [(form, term) for term, forms in taught(HEARD).items() for form in forms]
   for term, forms in SPOKEN.findall(rules):
     for form in map(str.strip, forms.split(",")):
       if len(form) >= 4 and form.isalpha() and " " not in term and form.lower() not in used and not english(form.lower()):
         pairs.append((form, term))
-  for form, term in sorted(pairs, key=lambda pair: -len(pair[0])):
+  names = {term.lower(): term for term in reversed(known) if len(term) > 2 and " " not in term and not english(term.lower())}
+  for form, term in [*sorted(pairs, key=lambda pair: -len(pair[0])), *names.items()]:
     text = re.sub(r"(?<![\w-])%s(?![\w-])" % re.escape(form).replace(r"\ ", r"[\s-]+"), lambda _: term, text, flags=re.I)
   return text

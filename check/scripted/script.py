@@ -9,4 +9,4 @@ n = sum(name.startswith("reply") for name, _ in ask["history"])
 for i, piece in enumerate(words[min(n, len(words) - 1)].split("\f")):
   while i and not (here.parents[3] / f"go{n}.{i}").exists(): time.sleep(0.01)
   print(json.dumps({"text": piece}), flush=True)
-print(json.dumps({"done": {"used": 1000 + n}}), flush=True)
+print(json.dumps({"done": {"used": 1000 + n, "usd": 0.5, "plan": True}}), flush=True)

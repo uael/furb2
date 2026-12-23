@@ -13,6 +13,7 @@ The control plants a call of each verb and the name of each kit in the engine, i
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
+kits = sorted(p.parent.name for p in (root / "kits").glob("*/kit.toml"))
 agents = sorted((root / "kits").glob("*/agent.py"))
 rust = sorted((root / "crates").glob("**/*.rs"))
 core = [root / name for name in ("text/engine.py", "text/instructions.md", "interpreter/kernel.py", "check/orders.py")]
@@ -50,5 +51,5 @@ for where, (form, plants) in SECOND.items():
   second += len(files)
   hits += [f"{p.relative_to(root)}:{n}: it names a second agent: {line.strip()[:110]}" for p in files for n, line in enumerate(p.read_text().splitlines(), 1) if re.search(form, line)]
   missed += [f"{where}: {plant}" for plant in plants if not re.search(form, plant)]
-print(*hits, *(f"NOT SEEN: {m}" for m in missed), f"{len(core)} files of the core and {len(rust)} of Rust and {len(window)} of the window, {len(agents)} kits, {len(verbs)} verbs, {second} files that hold one agent, {len(hits)} hits", sep="\n")
+print(*(f"FAULT {hit}" for hit in hits), *(f"FAULT NOT SEEN: {m}" for m in missed), f"{len(core)} files of the core and {len(rust)} of Rust and {len(window)} of the window, {len(agents)} kits, {len(verbs)} verbs, {second} files that hold one agent, {len(hits)} hits", *["the control is seen: each name, each verb and each form of a second agent, planted"] * (not missed), sep="\n")
 sys.exit(bool(hits or missed))

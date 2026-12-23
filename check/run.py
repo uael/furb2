@@ -92,6 +92,9 @@ def judge(base, where, see):
   work = case(base, "question", 'await ask(str, "which one?", "@people")')
   holds(work, run(work), 1, err="nobody is there: which one?")
 
+  work = case(base, "refused", 'answer(Refused("there is no such door"))')
+  holds(work, run(work), 1, err="there is no such door")
+
   work = case(base, "unknown", "answer(1)")
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
