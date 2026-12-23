@@ -11,7 +11,7 @@ that breaks with what it saw, and exits 1. A case waits for what the log or a fi
 # [tool.furb.breaks]
 # when = "after"
 # builds = true
-# reads = ["check/scripted", "check/log.py"]
+# reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename

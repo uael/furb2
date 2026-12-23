@@ -44,7 +44,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, agents and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
 | many-people | Several people work in one session from the start | Two people on two machines and two agents: each author is right, a lost right acts at once, and talk between people wakes no model | - |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
-| improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | python3 -B check/repair.py --control |
+| improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | cargo xtask check repair |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |
 | one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | - |
 | small-code | One person can read it all | 10,000 lines of Rust at most | - |

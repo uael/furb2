@@ -10,12 +10,20 @@ check/cases/<name>.py and changes the Python of furb. Then this program judges, 
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
 The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
 committed here and what the session takes with /reload. A refusal goes back to the agent, three times at most, and then to the people of the session."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.repair]
+# when = "after"
+# builds = true
+# reads = ["check"]
+# args = ["--control"]
+# ///
 import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
 TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/"  # what runs without a build
-CHECKS = "walks", "commands", "shows", "replies", "size"
+CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3
 TASK = '''A session of furb met this fault, inside the text of furb and not in the program of its agent:
 
@@ -66,7 +74,7 @@ def judged(tree, base, name):
   if wrong := [path for path in texts if not path.startswith(TEXTS) or path.endswith("/check.py")]: return f"these files belong to the judge, so put them back: {wrong}", None
   if not texts: return "no text of furb changed", None
   court = pathlib.Path(tempfile.mkdtemp(prefix="furb-court-"))
-  env = {**os.environ, "FURB": FURB, "FURB_ROOT": str(court)}
+  env = {**os.environ, "FURB": FURB, "FURB_ROOT": str(court), "CARGO_TARGET_DIR": str(ROOT / "target")}
   def play(): return ran(sys.executable, "-B", "check/breaks.py", name, cwd=court, env=env)
   try:
     git("worktree", "add", "-q", "--detach", court, base)
@@ -79,7 +87,7 @@ def judged(tree, base, name):
       else: (court / path).unlink()
     code, out = play()
     if code: return f"the case still breaks:\n{out[-2500:]}", None
-    code, out = ran(sys.executable, "-B", "check/all.py", *CHECKS, cwd=court, env=env)
+    code, out = ran("cargo", "xtask", "check", *CHECKS, cwd=court, env=env)
     if code: return f"a check that held breaks:\n{out[-3500:]}", None
     git("add", "--", *paths, cwd=court)
     return "", git("write-tree", cwd=court)
@@ -154,7 +162,7 @@ def control():
       ("a case that fails by itself", {"check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"check/cases/undo.py": case, "text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
-      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "a check that held breaks"),
+      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails"),
       ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, "")):
       git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
       why, kept = judged(tree, base, "undo")
