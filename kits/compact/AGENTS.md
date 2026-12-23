@@ -1,7 +1,5 @@
 # The kit compact: what stays of a past that is too long
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 Each answer of a model says how long its past is. One that was asked before a cut speaks of the past from before, so `me.stale` names it.
 
 | Question | Decision | Weight, and the strongest other |

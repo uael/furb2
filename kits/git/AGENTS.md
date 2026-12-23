@@ -1,7 +1,5 @@
 # The kit git: changes as people read them
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. Whoever calls `changes()` gets one line with its place, person or agent | 86. In a message (40): the model pays for each line that only a person reads |

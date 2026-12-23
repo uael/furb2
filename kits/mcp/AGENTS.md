@@ -1,7 +1,5 @@
 # The kit mcp: servers of MCP
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Tools of MCP | `await mcp("name")` gives a server whose tools are functions, and an agent reads what they take when it asks | 90. Each tool in the text of each agent (20): thousands of tokens before the first word |

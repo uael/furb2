@@ -1,7 +1,5 @@
 # The kit dictation
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 Dictation is a program that the window starts beside it, where the microphone of the person is. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
 to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
 `local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads

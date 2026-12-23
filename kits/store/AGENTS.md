@@ -1,7 +1,5 @@
 # The kit store: kits from elsewhere
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | A kit of a stranger | `/install owner/repo` clones its repository into the home of furb, links its folder into `kits/` and turns it on in the open session | 90. A copy of the folder (55): nobody can say which commit runs, or what you changed in it. A registry (30): one more service, for what git does |

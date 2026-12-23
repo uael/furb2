@@ -1,8 +1,6 @@
 # The kit acp: other agents in furb, and furb in an editor
 
-`acp.py` makes a model of another agent, and `editor.py` makes furb an agent of an editor. A number behind a way is its weight, and the skill `design` says how one is taken back.
-
-| Question | Decision | Weight, and the strongest other |
+`acp.py` makes a model of another agent, and `editor.py` makes furb an agent of an editor. | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | An image that a person pastes in the editor | `kits/sight/see.py` puts it where the programs that ask a model find it, and the ask holds its line `[image ..]`. Without that program the editor hears that furb takes none | 88. The image as a file and a word to look at it (45): a reply more, and a kit that is off by default |
 | The effort of the model | A choice of its own beside the model, of the category `thought_level`, from the efforts that the provider names | 90. Each model once for each effort in one list (35): five times as many rows |

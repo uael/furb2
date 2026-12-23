@@ -1,7 +1,5 @@
 # The kit skills: texts for the tasks that need them
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 `stood()` in `check.py` gives an agent with a disk and answers all that it asks, so a scene says only what a program did and what the model reads then.
 
 | Question | Decision | Weight, and the strongest other |

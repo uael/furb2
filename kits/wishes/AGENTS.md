@@ -1,7 +1,5 @@
 # The kit wishes: what a person wants
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 Nobody should have to ask twice. The kit `wishes`
 keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
 

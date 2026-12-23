@@ -1,8 +1,6 @@
 # The kit schedule: work that begins at a time
 
-`agent.py` holds the jobs and the timer, `when.py` knows the clock on the wall, and `try.py` plays that in two zones over a summer time. A number behind a way is its weight, and the skill `design` says how one is taken back.
-
-| Question | Decision | Weight, and the strongest other |
+`agent.py` holds the jobs and the timer, `when.py` knows the clock on the wall, and `try.py` plays that in two zones over a summer time. | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Who holds a job | The agent that set it, in `me`, with one timer for all of its jobs. The daemon wakes for it with no window, and a restart keeps it | 90. All in `main` (60): each run of another agent is then a message between two, and the copy of a list. `cron` or `launchd` (15): they outlive the session and nobody finds them |
 | A copy of an agent | It has none of the jobs | 95. It takes them along (0): each one runs twice |

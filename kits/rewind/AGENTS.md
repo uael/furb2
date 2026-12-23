@@ -1,7 +1,5 @@
 # The kit rewind: going back
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
 
 | Option | Weight | Why |

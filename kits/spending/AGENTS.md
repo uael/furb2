@@ -1,7 +1,5 @@
 # The kit spending: what the replies of all sessions cost
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Taken | Weight, and the strongest other |
 |---|---|---|
 | Where the numbers come from | `look.py` reads the log of each agent of each session, with nothing kept: 6,000 replies of 180 logs in a second, since it passes over each log whose files are older than the seven days | 90. A table by day in `crates/furb-log` (55): a step for each older log, and it knows no other session. A file that each provider writes (45): the provider of a stranger writes none |

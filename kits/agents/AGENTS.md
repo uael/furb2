@@ -1,7 +1,5 @@
 # The kit agents: all of how agents work together
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 No part of how agents work together may leak into the Rust, and forks and filters are powers of a program. A session is one agent and knows no other. The host of the
 daemon alone maps a name to an open file: it brings a line there, copies the file and ends it. What several agents are for stands in the kit alone,
 over one verb of the engine, `talk(to, ...)`, which says the lines that any client says.

@@ -1,7 +1,5 @@
 # The kit guard: a say in what commands do
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 A person needs a harness that he can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
 
 | Question | Decision | Weight, and the strongest other |

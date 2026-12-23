@@ -1,8 +1,6 @@
 # The kit openai: each service that speaks the form of OpenAI
 
-What holds for each provider of models stands in the skill `design-providers`. A number behind a way is its weight, and the skill `design` says how one is taken back.
-
-One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
+What holds for each provider of models stands in the skill `design-providers`. One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
 `kits.openai.services`, and no new program.
 
 A server of one's own can take the likeliest word each time when a request names no temperature: the model then writes the same program again and loops on one word. The kit sends none yet. Look

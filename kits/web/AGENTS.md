@@ -1,7 +1,5 @@
 # The kit web: pages and a search
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | A search | The server of Parallel for agents, which takes no key | 85. One with a key of the person (55): nobody searches before he signed up |

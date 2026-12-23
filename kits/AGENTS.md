@@ -1,6 +1,6 @@
 # kits: each power in a folder of its own
 
-Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too. A folder with decisions or traps of its own has them in its `AGENTS.md`.
+Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too. A folder with decisions or traps of its own has them in its `AGENTS.md`. A number behind a way there is its weight, and the skill `design` says how one is taken back.
 
 - `uv run -q --no-project -p 3.15 python -B check/kit.py NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in.
 - `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, so its words cost as those of `text/` do.
@@ -17,7 +17,8 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - A hook on `call` hears each kind of call, also one with no word, such as `reload`: give each of its words a default, as `def heard(kind, to="", *_)`. The scenes of the kit passed one without, and 64 of 100 random orders did not.
 - In a scene two things of the stand-in differ from the machine: `*` in a pattern of `files()` also fits `~`, so a planted fault in a path of the home is hidden by a pattern such as `*/.claude`, and `check.py` has no `__file__`: name a file of the kit from the repository, as `kits/NAME/about.py`.
 - What a kit reads from a file is older than what the agent knows: an answer frees a thing at once and the list on the disk says so some calls later. Judge by the asks and calls of now, take the file for what others did, and end the calls of a scene in the other order once (`freed` in `kits/wishes/check.py`).
-- A verb that has the name of a word of the core, also of `ast`, as `assign`, makes `check/apart.py` red, and one that awaits the look of all agents or models needs an answer in `Walk.good`, else `check/commands.py` says that it never comes to a good end. Both take seconds, so play them before you write its docs.
+- A change of every kit is one script file that finds them by a pattern: a command that names `kits/NAME/...` for each brought 28 of these files into one past, some 45,000 tokens, also when it wrote into a copy.
+- A verb or a kit that has the name of a word of the core, also of `ast`, as `assign`, and also without its last `s`, as `talks` beside the `talk` of the window, makes `check/apart.py` red, and one that awaits the look of all agents or models needs an answer in `Walk.good`, else `check/commands.py` says that it never comes to a good end. Both take seconds, so play them before you write its docs.
 - A hook acts on a copy too, and those of one event run in the order in which the kits load, which the setting `order` can change: say in a scene who must have the last word (`stays` in `kits/team/check.py`).
 - What a hook reads from `me` behind an `await` can be gone by then, since another hook took it: put it into a name of its own before. A reload took `me.about` from a look of `skills` that waited, and only the first kit of `make_kit()` in a real session showed it. `meets` in `kits/skills/check.py` plays it.
 - A hook is run by `start()`, as a task of its own, so it acts after the statement that set it off: a count that a hook on `call` keeps is one short for the next line of the same program. Ask `calls` itself what is open. And `loop().call_later(seconds, f)` with an async `f` makes a coroutine that nobody awaits, and nothing says so: write `lambda: start(f)`.
@@ -29,3 +30,5 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - A law in `check.py` that says who may have said something reads `walk.told`: a new door for his words, as an ask of a person, goes into that law too, or each right scene is red by it.
 - The clock of a scene stands until you move `w.now`, so two turns of an agent have one time there, and what a kit judges by `me.turned` or a time never happens again (`later` in `kits/wishes/check.py`). And one process has one engine: a second `Walk` ends the first, so look at that one before you begin another.
 - What a verb changes in a list that wakes the agent goes into one write: between two of them the agent was asked about the half that stood there.
+- After a landing your session runs the older kit until its link `.build` leads to the new one, up to two minutes: till then a new argument is a `TypeError`. Wait for `grep` to find the new line below it.
+- A fault that a scene gives by hand has the words of the core. `team` puts a heavy command in the place of yours, so play such a scene with `team` on too (`played` in `kits/wishes/check.py`).

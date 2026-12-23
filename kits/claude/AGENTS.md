@@ -1,8 +1,6 @@
 # The kit claude: the program of Claude answers
 
-What holds for each provider of models stands in the skill `design-providers`. A number behind a way is its weight, and the skill `design` says how one is taken back.
-
-How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
+What holds for each provider of models stands in the skill `design-providers`. How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
 
 | Option | Weight | Why |
 |---|---|---|

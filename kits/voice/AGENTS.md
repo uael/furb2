@@ -1,7 +1,5 @@
 # The kit voice: live talk from a phone
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 The kit `voice` lets a person talk with a session from his phone. The core and the other kits know nothing of it: its server is one more client of the
 socket, so what is said stands in the log like what is typed.
 

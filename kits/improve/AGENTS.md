@@ -1,7 +1,5 @@
 # The kit improve: an agent changes what runs under it
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Whether each agent has it from its start | No. One that needs it calls `await kit("improve")`, which the text that each agent begins with names, or a person turns it on | 88. On for all (35): some 250 tokens in each request of each agent for what hardly any work calls. One call puts a text under every agent of the session, also in a project that has nothing to do with furb, while what a person wants more of furb is a kit, which `make_kit()` makes with no change of the engine and takes back by one word |

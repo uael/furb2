@@ -1,7 +1,5 @@
 # The kit choose: a choice put to people
 
-A number behind a way is its weight, and the skill `design` says how one is taken back.
-
 The kit `choose` does it, through the doors of any kit. It makes no new call: a choice is an ask to people, so the log, the room, the rights and
 the first right answer are those of each ask.
 
