@@ -67,6 +67,8 @@ def land(branches):
   ready.parent.mkdir(parents=True, exist_ok=True)
   must("cp", "-c", built, ready.with_name("new"))
   ready.with_name("new").replace(ready)
+  for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
+    if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
   must("git", "push", "-q", "origin", "main", at=ROOT)
   print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT))
 
