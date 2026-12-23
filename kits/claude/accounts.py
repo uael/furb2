@@ -5,6 +5,7 @@ KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2
 SIGNED_OUT, LOCKED = 'signed out', 'locked'
 WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
+SOON = 60  # and after so long by one ask alone while no other account serves: he lifted it and looks on. What Claude refuses costs no token
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
 CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FILE_MENTIONS CLAUDE_CODE_DISABLE_ATTACHMENTS
@@ -128,8 +129,46 @@ class Accounts:
 
   def until(self, name):
     """When the account serves this model again. A past time means that it serves now."""
-    ends = self.limits(name)['until']
-    return max(ends.get('all', 0), ends.get(self.model, 0), self.out.get(name, (0, 0))[1])
+    known = self.limits(name)
+    return max([known['until'][key] for key in self.full(known)] + [known.get('tried', 0) + SOON] * bool(self.full(known)) + [self.out.get(name, (0, 0))[1]])
+
+  def full(self, known):
+    """By which names an account was full for this model, and did not answer since."""
+    return [key for key in ('all', self.model) if key in known['until']]
+
+  def opens(self, name):
+    """When the account opens by what Claude said, while until() can be sooner, or None when nobody knows."""
+    known = self.limits(name)
+    ends = [(known.get('opens') or {}).get(key) for key in self.full(known)] + [self.out.get(name, (0, None))[1]] * (name in self.out)
+    return max(ends) if ends and None not in ends else None
+
+  def takes(self, name):
+    """Whether this ask may try the account. One that was full is tried by one ask alone, and the others go on as soon as Claude answers that one."""
+    lock = None
+    try:
+      os.makedirs(self.path(name), mode=0o700, exist_ok=True)
+      lock = open(self.path(name, 'lock'), 'a')
+      fcntl.flock(lock, fcntl.LOCK_EX)
+    except OSError:
+      pass  # with no file there is nobody to agree with
+    known = self.limits(name)
+    full = self.full(known)
+    mine = not full or self.until(name) <= time.time() or self.soon(name)
+    if full and mine:
+      self.keep(name, dict(known, tried=time.time()))
+    lock and lock.close()  # and with it the lock
+    return mine
+
+  def answers(self, name):
+    """Claude answers as this account, so each ask that waited for it goes on."""
+    known = self.limits(name)
+    if self.full(known):
+      self.keep(name, dict(known, tried=0, until={key: at for key, at in known['until'].items() if key not in self.full(known)}))
+
+  def soon(self, name):
+    """Whether nobody asked a full account for a minute, so that its limit may be lifted by now."""
+    known = self.limits(name)
+    return name not in self.out and time.time() - max(known.get('asked', 0), known.get('tried', 0)) >= SOON
 
   def why(self, name):
     """Why the account does not serve now."""
@@ -145,9 +184,11 @@ class Accounts:
     """Whether each account said four times, over 14 seconds, that it is signed out, so that only a person can help."""
     return all(self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
-  def pick(self):
-    """The first account of the list that is free, else none. With the order `reset` the one whose cache holds the most of this conversation, else the one that resets first."""
+  def pick(self, full=False):
+    """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one that resets first."""
     free = [one for one in self.all if self.until(one['name']) <= time.time()]
+    if full and not free:
+      free = [one for one in self.all if self.soon(one['name'])]
     if self.settings['order'] == 'reset':
       free.sort(key=lambda one: self.limits(one['name'])['resets'])
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
@@ -168,7 +209,7 @@ class Accounts:
 
   def lift(self, name):
     """Forget what is known of the limits of an account, so that the next ask tries it. A reset by hand is seen so at once."""
-    self.keep(name, dict(self.limits(name), until={}, why=''))
+    self.keep(name, dict(self.limits(name), until=dict.fromkeys(self.limits(name)['until'], 0), opens={}, asked=0, tried=0, why=''))
 
   def stands(self, name):
     """What an account has left, and when it opens."""
@@ -278,9 +319,10 @@ class Accounts:
       except OSError:
         pass  # another ask removed it first
 
-  def park(self, name, why, until, key='all'):
+  def park(self, name, why, until, key='all', opens=None):
     known = self.limits(name)
-    known['until'][key], known['why'] = until, why
+    known['until'][key], known['why'], known['asked'], known['tried'] = until, why, time.time(), 0
+    known['opens'] = dict(known.get('opens') or {}, **{key: opens})
     self.keep(name, known)
 
   def told(self, name, info):
@@ -295,7 +337,7 @@ class Accounts:
     end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
     one_model = re.search('opus|sonnet|haiku|fable', info.get('rateLimitType') or '')
     end = end if end > time.time() else time.time() + 300
-    self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all')
+    self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all', end)
     return True
 
   def environment(self, account, say=None):

@@ -34,13 +34,19 @@ IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
 IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
+SAID = [None]  # the last line, so that a wait that goes on after a try is not told again
+
+
 def say(**line):
+  SAID[0] = line
   print(json.dumps(line), flush=True)
 
 
-def wait(why, until, sooner=lambda: None):
-  """Say why nothing comes, then wait for a time of the wall clock, which also passes while the machine sleeps."""
-  say(waits=why, until=until)
+def wait(why, until, sooner=lambda: None, shown=0):
+  """Say why nothing comes, then wait for a time of the wall clock, which also passes while the machine sleeps. What is shown can be later than the next try."""
+  line = {'waits': why, 'until': until if shown == 0 else shown}
+  if SAID[0] != line:
+    say(**line)
   while time.time() < until and not sooner():
     time.sleep(min(1, max(0.05, until - time.time())))
 
@@ -303,7 +309,9 @@ def main():
   settings, said, model = ask['settings'], messages(ask['history']), ask['model']
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
   while True:
-    account = accounts.pick()
+    account = accounts.pick(full=True)
+    if account and not accounts.takes(account['name']):
+      continue  # another ask tries it at this moment
     if account is None:
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
       why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
@@ -313,7 +321,8 @@ def main():
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
         sys.exit('limit: %s [%d]' % (why, min(resets)))  # agent.py takes the other model until then
-      wait('%s: %s. It is asked again then' % (kind, why), until, accounts.pick)
+      opens = [accounts.opens(one) for one in states]
+      wait('%s: %s. It goes on by itself then, or a minute after a limit is lifted' % (kind, why), until, lambda: accounts.pick(full=True), None if None in opens else min(opens))
       continue
     name, session, child, begun = account['name'], str(uuid.uuid4()), None, lambda came: None
     if before not in (None, name):
@@ -325,7 +334,7 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name)))
       say(done=dict(paid(done, 2), passed=accounts.passed(name)))
       return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:

@@ -25,7 +25,7 @@ the daemon cuts no wait, and another model ends it. `too long` and `refused` end
 A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
 When the accounts, their order, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
-A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
+A sign-out is never shared between asks, and a limit always is. A person can lift a limit early, so a full account is tried again each half hour, and each minute by one ask alone while no other one serves (90): what Claude refuses costs no token. By each ask that waits (30), ten agents are refused at once.
 While every account is full the requests wait in the program, with no model asked, and go on by themselves (92). An agent that plans by what is left (0) holds back work that a reset, one press of a person, sets free.
 
 A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.

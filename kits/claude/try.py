@@ -74,6 +74,9 @@ def play(case):
   if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'what it passed', 'no secret') and account == 'a':
     limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
+  if case.startswith('a full account') and not first and not os.path.exists('lifted'):
+    limits('rejected', int(time.time()) + 90000)
+    return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'credits' and account == 'a':
     limits('allowed', int(time.time()) + 60, isUsingOverage=True)
     return time.sleep(60)
@@ -137,11 +140,11 @@ CASES = {
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
   'a result alone': ({}, [{'text': "raise Refused('This reply began with a result, which the world alone gives: write a program')\n"}, SHORT], None, ("if began else '#", "if False else '#")),
   'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, SHORT], None, ("if reply.over:", "if False:")),
-  'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("while time.time() < until", "while False")),
+  'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("min(end, time.time() + AGAIN)", "end + 60")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
   'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if self.until(one) > time.time())", "if False)")),
   'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit until .*, b is at its limit until '] + REPLY, None,
-    ("return max(ends.get('all', 0)", "return max(60 * bool(ends) + ends.get('all', 0)")),
+    ("[known['until'][key] for key", "[known['until'][key] + 60 for key")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
   'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] * 3, 'needs a person: .*a is signed out.*`claude ', ("(0,))[0] > 3", "(0,))[0] > 2")),
@@ -170,6 +173,9 @@ CASES = {
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+\]', ("if settings.get('fallback')", "if None")),
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
+  'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
+  'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
+  'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, lambda: accounts.answers(name))", "tidy(begun)")),
   'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
@@ -554,6 +560,29 @@ def wrong(folder, program, case):
       child.communicate(timeout=12)
     one, two = sorted(map(float, read(folder, 'times').split()))
     return two - one < 0.9 and 'two asks wrote the same start at once, %.2f s apart' % (two - one)
+  if case.startswith('a full account'):  # four agents wait, and he lifts the limit by hand
+    known, starts = os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'), lambda: len(read(folder, 'starts').split())
+    def since():
+      with open(known + '.new', 'w') as file:
+        json.dump({'resets': 0, 'until': {'all': time.time() + 1700}, 'opens': {'all': time.time() + 90000}, 'why': 'at its limit until X', 'asked': time.time() - 61}, file)
+      os.replace(known + '.new', known)
+    since()
+    before, children = starts(), [ask(folder, program, case, GROWN[:3]) for _ in range(4)]
+    time.sleep(3)
+    tried = starts() - before
+    open(os.path.join(folder, 'lifted'), 'w').close()
+    since()
+    ends = time.time() + 8
+    told = []
+    for child in children:
+      try:
+        told.append(child.communicate(timeout=max(0.1, ends - time.time()))[0])
+      except subprocess.TimeoutExpired:
+        os.killpg(child.pid, signal.SIGKILL)
+        told.append(child.communicate()[0])
+    if tried != 1 or [out.count('"done"') for out in told] != [1] * 4 or starts() - before != 5:
+      return 'four agents at a full account asked %d times, then %d more, and heard %s' % (tried, starts() - before - tried, told)
+    return max(out.count('at its limit') for out in told) > 2 and 'the limit is told again and again: %s' % told
   if case == 'a new release':
     ask(folder, program, case, GROWN).communicate(timeout=8)
     return read(folder, 'models').split() != ['haiku', 'claude-x-1'] and 'the models that were asked are %s' % read(folder, 'models').split()
@@ -676,7 +705,7 @@ def main():
       if bool(bad) != bool(old):
         failed.append('the first screen: %s' % (bad or 'the planted fault %r was not seen' % new))
   failed += window(shown)
-  for old, new in ('', ''), ('until={}, why', 'why'), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
+  for old, new in ('', ''), ("until=dict.fromkeys(self.limits(name)['until'], 0), ", ''), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:
