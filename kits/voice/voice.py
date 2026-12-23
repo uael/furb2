@@ -1,0 +1,683 @@
+#!/usr/bin/env -S uv run -q --script
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["aiohttp", "numpy", "silero-vad-lite"]
+# ///
+"""voice: a person talks with a session from his phone. agent.py starts it: voice.py <folder of the session> <folder of the work> <furb> <agent>
+
+The page sends the sound of the phone. ears.py finds the speech in it here, a model of OpenRouter writes it down, and each thought goes to the
+agent as one message about "voice". Another model reads aloud what that agent says, in one voice.
+
+Nothing waits on a connection. The phone and this server number what they send, keep it until the other side has it, and go on from there. What he
+said stands in voice/kept.db of the session from before the phone forgets it until the log of the session holds it, and what the agent said is
+read from that log. So a kill of any part loses no word and says none twice."""
+import asyncio, base64, contextlib, io, json, os, pathlib, re, secrets, shutil, signal, sqlite3, struct, subprocess, sys, time, unicodedata, wave
+from array import array
+from collections import deque
+from dataclasses import dataclass
+
+import aiohttp
+from aiohttp import web
+
+sys.dont_write_bytecode = True
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import sound, terms
+from ears import QUIET, Ears
+from room import Room
+
+MARIE, INWORLD = "mistralai/voxtral-mini-tts-3-1", "inworld/inworld-tts-2-flash"
+# The page shows these, by name. The first one is the voice until he takes another.
+VOICES = {
+  "Marie": (MARIE, "fr_marie_neutral"), "Marie, happy": (MARIE, "fr_marie_happy"), "Marie, curious": (MARIE, "fr_marie_curious"),
+  "Hélène": (INWORLD, "Hélène"), "Camille": (INWORLD, "Camille"), "Chloé": (INWORLD, "Chloe"), "Céleste": (INWORLD, "Celeste"),
+}
+# His turn ends after this quiet, in seconds, and after the longer one when he stopped in the middle of a phrase. Of 51 pauses under 5 s that he
+# made, 42 were shorter than the first one.
+SHORT, LONG = 1.8, 2.5
+OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour si ou parce a en dans avec je tu il elle on ce cette mon ma mes "
+  "um uh and but the an to of so because or if with my".split())
+NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
+FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
+STUCK = 6  # how long the session may give no proof of its work before the page says so
+# The page keeps these in the voice of the talk, and says them when no voice can come from here.
+PHRASES = {
+  "lost": "Je n'ai plus de réseau. Continue, je garde ce que tu dis.",
+  "back": "C'est bon, le réseau est revenu.",
+  "stuck": "Je suis bloqué, je n'avance plus. J'essaie encore.",
+}
+SOUND, EVENT, BEHIND = 0, 1, 2  # the kinds of a message. BEHIND is a sound after which the phone has more to send at once
+AGAIN = aiohttp.ClientError, OSError, TimeoutError, ValueError, KeyError  # what a later try can cure
+
+
+def plain(text):
+  """The words of a text alone, to compare what was heard with what was said."""
+  bare = unicodedata.normalize("NFD", text.lower())
+  return re.findall(r"[a-z0-9]+", "".join(one for one in bare if not unicodedata.combining(one)))
+
+
+def spoken(text):
+  """A text as it is read aloud: with no mark of Markdown and no address."""
+  text = re.sub(r"https?://\S+", "", re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text))
+  return re.sub(r"[`*_#>|]+", " ", text).strip()
+
+
+class Store:
+  """What must outlive this process, in one file: his sound that no message holds yet, his messages that the log lacks, and some single values."""
+
+  def __init__(self, folder):
+    folder.mkdir(mode=0o700, exist_ok=True)
+    self.db = sqlite3.connect(folder / "kept.db", isolation_level=None)
+    self.db.executescript("""pragma journal_mode = wal; create table if not exists sound(n integer primary key autoincrement, kind, data);
+      create table if not exists box(n integer primary key autoincrement, key, about, text); create table if not exists one(name primary key, value);""")
+
+  def __getitem__(self, name):
+    got = self.db.execute("select value from one where name = ?", [name]).fetchone()
+    return got and json.loads(got[0])
+
+  def __setitem__(self, name, value):
+    self.db.execute("insert or replace into one values(?, ?)", [name, json.dumps(value)])
+
+  @contextlib.contextmanager
+  def whole(self):
+    """All of it stands, or none."""
+    self.db.execute("begin immediate")
+    try:
+      yield
+    except BaseException:
+      self.db.execute("rollback")
+      raise
+    self.db.execute("commit")
+
+  def add(self, client, number, kind, data):
+    with self.whole():
+      self.db.execute("insert into sound(kind, data) values(?, ?)", [kind, data])
+      self["got " + client] = number
+
+  def sounds(self, after):
+    return self.db.execute("select n, kind, data from sound where n > ? order by n limit 50", [after]).fetchall()
+
+  def forget(self, upto):
+    self.db.execute("delete from sound where n <= ?", [upto])
+
+  def turn(self, upto, about, text):
+    """The sound becomes a message, in one step, so no kill hears it twice."""
+    with self.whole():
+      self.forget(upto)
+      self.db.execute("insert into box(key, about, text) values(?, ?, ?)", ["voice-" + secrets.token_hex(8), about, text])
+
+  def box(self):
+    return self.db.execute("select key, about, text from box order by n").fetchall()
+
+  def sent(self, key):
+    self.db.execute("delete from box where key = ?", [key])
+
+
+class Phone:
+  """The phone, across each loss of its connection: what goes to it stands here until it has it."""
+  WINDOW = 36000  # the bytes on their way at most, so a slow network holds no old sound that a cut makes useless
+
+  def __init__(self, heard):
+    self.heard, self.epoch, self.socket, self.page, self.seen = heard, secrets.token_hex(4), None, None, 0
+    self.out, self.last, self.sent, self.wake = deque(), 0, 0, asyncio.Event()
+
+  @property
+  def here(self):
+    return self.socket is not None
+
+  def put(self, kind, payload, told=()):
+    self.last += 1
+    self.out.append((self.last, kind, payload, told))
+    self.wake.set()
+
+  def tell(self, told=(), **event):
+    """told are the entries of the log that he has heard once the phone has this."""
+    self.put(EVENT, json.dumps(event).encode(), told)
+
+  def hush(self):
+    """Drop the sound that did not leave. The page drops what is on its way."""
+    self.out = deque(one for one in self.out if one[1] == EVENT or one[0] <= self.sent)
+
+  def has(self, number):
+    while self.out and self.out[0][0] <= number:
+      if told := self.out.popleft()[3]:
+        self.heard(told)
+    self.wake.set()
+
+  def join(self, socket, page, epoch, got):
+    if self.socket and not self.socket.closed:
+      # Two windows would speak at once, so the last one that calls has the call.
+      asyncio.ensure_future(self.socket.close(code=1000 if page == self.page else 4000))
+    if epoch == self.epoch:
+      self.has(got)
+    self.sent = got if epoch == self.epoch else 0
+    self.socket, self.page, self.seen = socket, page, time.monotonic()
+    self.wake.set()
+
+  def leave(self, socket):
+    if self.socket is socket:
+      self.socket = None
+
+  async def say(self, **state):
+    """What stands only now, which needs no number."""
+    if self.socket:
+      with contextlib.suppress(ConnectionError, RuntimeError):
+        await self.socket.send_json(state)
+
+  async def pump(self):
+    while True:
+      await self.wake.wait()
+      self.wake.clear()
+      flying = sum(len(one[2]) for one in self.out if one[0] <= self.sent)
+      for number, kind, payload, _ in [one for one in self.out if one[0] > self.sent]:
+        if not self.socket or flying > self.WINDOW:
+          break
+        flying += len(payload)
+        self.sent = number
+        with contextlib.suppress(ConnectionError, RuntimeError):
+          await self.socket.send_bytes(struct.pack("<IB", number, kind) + payload)
+
+  async def beat(self):
+    """A phone that changes its network can leave a dead socket open, so each side counts these."""
+    while True:
+      await self.say(is_="beat")
+      await asyncio.sleep(3)
+      if self.socket and time.monotonic() - self.seen > 12:
+        self.leave(self.socket)
+
+
+@dataclass
+class Piece:
+  """What he said between two quiets: its sound, then its words."""
+  pcm: bytes
+  upto: int  # the last sound of the store that holds a part of it
+  about: dict  # its length and its levels
+  echo: set  # the words that sounded as he began
+  text: str | None = None
+
+
+class Song:
+  """The sound of one text on its way to the phone, in packets of 200 ms."""
+
+  def __init__(self, phone):
+    self.phone, self.held, self.index, self.begun = phone, b"", 0, False
+
+  def add(self, part, rate, last=False):
+    """Send what makes whole packets, and give its seconds."""
+    self.held += part
+    # A rate above 24 kHz is halved, over a filter that takes out what the lower rate cannot hold.
+    seconds, half = 0, 2 if rate > 24000 else 1
+    size = rate // 5 // 2 * 4
+    if not self.begun:
+      self.phone.tell(is_="item", rate=rate // half)
+      self.begun = True
+    while len(self.held) >= size or last and len(self.held) > 7 * half:
+      pcm, self.held = array("h", self.held[:min(size, len(self.held)) & ~7]), self.held[size:]
+      if half == 2:
+        pcm = array("h", [(pcm[max(0, i - 1)] + 2 * pcm[i] + pcm[min(len(pcm) - 1, i + 1)]) // 4 for i in range(0, len(pcm), 2)])
+      seconds += len(pcm) * half / rate
+      packet, self.index = sound.pack(pcm, self.index)
+      self.phone.put(SOUND, packet)
+    return seconds
+
+
+class Tape:
+  """Keeps a sound for later, in the place of the phone."""
+
+  def __init__(self):
+    self.rate, self.packets = 24000, []
+
+  def tell(self, is_, rate):
+    self.rate = rate
+
+  def put(self, _, packet):
+    self.packets.append(base64.b64encode(packet).decode())
+
+
+def secret(place):
+  """The secret that a setting names. A failure names the place and never the secret."""
+  found = os.environ.get(place.get("env", ""), "")
+  if "env" not in place:
+    keychain = ["security", "find-generic-password", "-w", "-s", place.get("keychain", "")]
+    found = subprocess.run(["cat", os.path.expanduser(place["file"])] if "file" in place else keychain, capture_output=True, text=True).stdout
+  if not found.strip():
+    raise ValueError(f"no key of OpenRouter in {json.dumps(place)}: /config kits.openrouter.key says where it stands")
+  return found.strip()
+
+
+class Speech:
+  """The two models of OpenRouter: one writes down what he says, the other one reads aloud."""
+
+  def __init__(self, room, folder, store, tell):
+    self.room, self.folder, self.store, self.tell, self.taping = room, folder, store, tell, asyncio.Lock()
+    self.client = aiohttp.ClientSession()  # its lines stay open, so no sentence waits for a new one
+
+  def post(self, path, body, **late):
+    config = self.room.config
+    url = config.get("kits.voice.url") or config.get("kits.openrouter.url") or "https://openrouter.ai/api/v1"
+    head = {"Authorization": "Bearer " + secret(config.get("kits.openrouter.key") or {"env": "OPENROUTER_API_KEY"})}
+    return self.client.post(url.rstrip("/") + path, json=body, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
+
+  async def surely(self, work, what):
+    """Do it until it works, more and more rarely, and say so when it does not work at once."""
+    failed = 0
+    while True:
+      try:
+        return await work()
+      except AGAIN as no:
+        failed += 1
+        print(f"{what}: {type(no).__name__} {no}", file=sys.stderr, flush=True)
+        if failed == 2:
+          self.tell(is_="error", text=f"{what}. It tries again: {no}")
+        await asyncio.sleep(min(2 ** failed, 60))
+
+  async def words(self, piece, talk):
+    """The words of a piece, with the names of his work and the end of the talk as its context."""
+    rules, names = await asyncio.to_thread(self.names, talk)
+    before = "\n\n".join(text for _, text in talk)[-1500:]
+    out = io.BytesIO()
+    with wave.open(out, "wb") as file:
+      file.setparams((1, 2, 16000, 0, "NONE", None))
+      file.writeframes(piece.pcm)
+    body = {"model": self.room.config["kits.voice.hearing"], "input_audio": {"data": base64.b64encode(out.getvalue()).decode(), "format": "wav"},
+      "provider": {"data_collection": "deny"}, **({"prompt": before} if before else {})}
+
+    async def ask():
+      nonlocal names
+      while True:
+        async with self.post("/audio/transcriptions", {**body, **({"keyterms": names} if names else {})}, total=90) as got:
+          if got.status == 200:
+            return (await got.json())["text"]
+          why = f"{got.status} {(await got.text())[:200]}"
+          if got.status != 400:
+            raise aiohttp.ClientError(why)
+          if not names:
+            # It refuses this sound for good, and what he says next must not wait behind it.
+            self.tell(is_="error", text=f"A piece of what you said could not be written down: {why}")
+            return ""
+          # It can refuse a glossary by its size, or by the length of a term.
+          names = [one for one in names if len(one) <= 30][:100] if len(names) > 100 else []
+
+    text = await self.surely(ask, "What you say is kept, but not written down now")
+    # The model writes a sound that is no word in brackets, as (laughter).
+    return terms.respell(re.sub(r"\([^)]*\)|\[[^]]*\]", " ", text).strip(), rules, [])
+
+  def names(self, talk):
+    """A term that he said can be an error of hearing, which would teach itself, so only what the agent wrote gives terms."""
+    rules = terms.glossaries(self.folder)
+    return rules, terms.terms([[True, text] for who, text in talk if who == "furb"], rules, [], terms.files(self.folder))
+
+  async def read(self, text, name, song, sings=lambda seconds: None):
+    """Read a text aloud into a song. What a fault cut is read again from its start."""
+    model, voice = VOICES[name]
+
+    async def ask():
+      async with self.post("/audio/speech", {"model": model, "voice": voice, "input": text, "response_format": "pcm"}, sock_read=20) as got:
+        if got.status != 200:
+          raise aiohttp.ClientError(f"{got.status} {(await got.text())[:200]}")
+        rate = int((re.search(r"rate=(\d+)", got.headers.get("Content-Type", "")) or [0, 24000])[1])
+        async for part in got.content.iter_any():
+          sings(song.add(part, rate))
+        sings(song.add(b"", rate, True))
+
+    if text:
+      await self.surely(ask, "The voice cannot speak now")
+
+  async def phrases(self, name):
+    """The sentences that the page keeps in a voice. They are paid once."""
+    kept = "phrases " + json.dumps([VOICES[name], PHRASES])
+    async with self.taping:
+      if not self.store[kept]:
+        held = {}
+        for phrase, text in PHRASES.items():
+          tape = Tape()
+          await self.read(text, name, Song(tape))
+          held[phrase] = {"rate": tape.rate, "packets": tape.packets}
+        self.store[kept] = held
+    return self.store[kept]
+
+
+class Talk:
+  """The talk: his sound becomes messages, and what the agent says becomes sound. Each part goes on by itself."""
+
+  def __init__(self, session, folder, furb, agent):
+    self.kept, self.store = session / "voice", Store(session / "voice")
+    self.room, self.phone = Room(session, folder, furb, agent, self.store, self.says), Phone(self.heard)
+    self.speech = Speech(self.room, folder, self.store, self.phone.tell)
+    self.talk = deque(self.store["talk"] or [], 40)  # the last things that were said, as [who, text]
+    self.wake, self.ready, self.pieces, self.waits = asyncio.Event(), asyncio.Event(), [], asyncio.Queue()
+    self.ears, self.fed, self.fed_at, self.behind, self.ended, self.began = Ears(), 0, 0, False, 0, set()
+    self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
+    self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
+    self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
+
+  @property
+  def voice(self):
+    name = self.store["voice"]
+    return name if name in VOICES else next(iter(VOICES))
+
+  def said(self, who, text):
+    self.talk.append([who, text[:1500]])
+    self.store["talk"] = [*self.talk]
+
+  # His words.
+
+  @property
+  def hears_him(self):
+    """Whether he speaks, or said what is not written down yet."""
+    return self.ears.speaks or any(one.text is None for one in self.pieces)
+
+  async def hear(self):
+    while True:
+      self.wake.clear()
+      while new := self.store.sounds(self.fed):
+        for self.fed, kind, data in new:
+          self.behind, self.fed_at = kind == BEHIND, time.monotonic()
+          self.listen(sound.unpack(data).tobytes())
+          await asyncio.sleep(0)
+      quiet, left = time.monotonic() - self.fed_at, 1
+      if self.ears.speaks and quiet > 60:
+        self.listen(bytes(32000))  # the phone died in the middle of a word. A shorter gap is the network, and the rest comes
+      if self.pieces and not self.hears_him and (not self.behind or quiet > 3):
+        left = self.ended + self.patience() - time.monotonic()
+        if left <= 0:
+          self.send()
+          continue
+      elif not self.pieces and self.ears.idle:
+        self.store.forget(self.fed - 50)
+      with contextlib.suppress(TimeoutError):
+        await asyncio.wait_for(self.wake.wait(), min(left, 1))
+
+  def listen(self, pcm):
+    for found in self.ears.hear(pcm):
+      if found is True:
+        self.broke = time.monotonic()
+        self.began = self.aloud if not self.behind and time.monotonic() < self.until + 2 else set()
+        if not self.behind:
+          self.phone.tell(is_="hears")  # the voice only pauses: a noise lets it go on from there, and words of his end it
+      else:
+        self.ended = time.monotonic()
+        self.pieces.append(Piece(found[0], self.fed, found[1], self.began))
+        self.waits.put_nowait(self.pieces[-1])
+        self.phone.tell(is_="writes")
+
+  def patience(self):
+    """How long he may be quiet after a piece before it goes to the agent. A full stop tells nothing, since the model of speech closes each piece
+    with one, but a piece that ends in the middle of a phrase does."""
+    text = self.pieces[-1].text
+    return (LONG if re.search(r"(\.\.\.|…|,)$", text) or (plain(text) or [""])[-1] in OPEN else SHORT) - QUIET
+
+  async def write(self):
+    """Write down each piece in its turn."""
+    while True:
+      piece = await self.waits.get()
+      text = await self.speech.words(piece, [*self.talk])
+      with open(self.kept / "heard.jsonl", "a") as file:  # read it first when he was heard wrong
+        file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
+      if self.noise(text, piece.echo):
+        self.pieces.remove(piece)
+        if not self.hears_him:
+          self.phone.tell(is_="goes")
+          self.until += (time.monotonic() - self.broke) * (self.until > self.broke)
+      else:
+        piece.text = text
+        self.hush()
+        self.phone.tell(is_="cut")
+        if self.hears_him:
+          self.phone.tell(is_="hears")
+      self.ready.set()
+      self.wake.set()
+
+  def noise(self, text, sounds):
+    """A sound with no word, or the voice itself, which the microphone of the phone can hear."""
+    said = [one for one in plain(text) if one not in NOISES]
+    # One or two words of an answer can be his answer to it, as "oui".
+    echo = len(said) > 2 and sum(one in sounds for one in said) / len(said) > 0.7
+    # The page says its own sentences with no word to this server.
+    return not said or echo or len(said) > 1 and any(" ".join(said) in " ".join(plain(one)) for one in PHRASES.values())
+
+  def send(self):
+    """Give the agent what he said, as one message, with what he did not hear since he spoke on."""
+    text, upto, self.pieces = " ".join(one.text for one in self.pieces), self.pieces[-1].upto, []
+    missed, self.missed = " ".join(one[:300] for one in self.missed), []
+    self.store.turn(upto, "voice" + f', before he heard: "{missed}"' * bool(missed), text)
+    self.said("person", text)
+    self.room.flush()
+    self.due = time.monotonic() + FIRST_PULSE
+    self.phone.tell(is_="waits" if self.room.ill else "sent", text=text)
+    self.ready.set()
+
+  # What he hears.
+
+  def says(self, n, text):
+    """The agent said something. What answers words that he typed is read on the screen, unless he is in a call now."""
+    if text.strip() and n not in self.owed and (self.store["spoken"] or self.phone.here):
+      self.owed[n] = text
+      self.queue.append(n)
+      self.said("furb", text)
+      self.phone.tell(is_="furb", text=text)
+      self.ready.set()
+    self.heard(())
+
+  def heard(self, told):
+    """He heard these entries. Each start reads the log from the first one that he did not."""
+    for n in told:
+      self.owed.pop(n, None)
+    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last
+
+  def hush(self):
+    """He speaks over the voice: it stops at once, and the agent learns what he did not hear. The page shows it all."""
+    if self.mouth:
+      self.mouth.cancel()
+      text = self.owed.get(self.sounds, "")
+      whole = max(self.sung, len(text) / 18, 0.1)  # its seconds, by its letters when a part of it has no sound yet
+      heard = min(max(1 - (max(self.until - self.broke, 0) + whole - self.sung) / whole, 0), 1)
+      self.owed[self.sounds] = text[int(heard * len(text)):].partition(" ")[2] if heard else text
+    self.phone.hush()
+    self.until = 0
+    self.missed += filter(None, self.owed.values())
+    self.queue.clear()
+    self.heard([*self.owed])
+
+  async def speak(self):
+    while True:
+      self.ready.clear()
+      if self.ears.speaks or self.pieces or not self.queue or not self.phone.here:
+        await self.ready.wait()
+        continue
+      self.sounds, self.sung = n, _ = self.queue.popleft(), 0
+      text = spoken(self.owed[n])
+      self.aloud = set(plain(text))
+      self.mouth = asyncio.ensure_future(self.utter(text))
+      await asyncio.wait([self.mouth])
+      if not self.mouth.cancelled():
+        self.mouth.result()
+      self.mouth = None
+      self.phone.tell([n], is_="rests")
+
+  async def utter(self, text):
+    """Read a text aloud, up to when he heard its end: the phone has the sound long before that."""
+    await self.speech.read(text, self.voice, Song(self.phone), self.sings)
+    while (left := self.until - time.monotonic()) > 0:
+      await asyncio.sleep(left)
+
+  def sings(self, seconds):
+    self.until = max(self.until, time.monotonic()) + seconds
+    self.sung += seconds
+
+  # What the page shows and sounds.
+
+  async def shows(self):
+    while True:
+      await self.room.changed.wait()
+      self.room.changed.clear()
+      room = self.room
+      why = next(iter(room.why.values()), None)
+      await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
+
+  async def pulse(self):
+    """While the session works for him, tell the page so each few seconds, and only when the session just answered. The page has no other reason to
+    sound, so a quiet page means that something stopped, and a sentence says what."""
+    since = told = None  # when the session was first asked and gave no answer, and whether the page said so
+    while True:
+      await asyncio.sleep(0.25)
+      now, box = time.monotonic(), self.store.box()
+      if not (self.room.works or box) or not self.phone.here:
+        since = told = None
+      elif now >= self.due:
+        if await self.room.proves() and not self.room.ill and not box:
+          since = told = None
+          if self.room.works:
+            self.due = now + PULSE
+            await self.phone.say(is_="works", owes=self.room.asked)
+        else:
+          self.room.flush()  # one that was refused, as by an agent that could not go on, is said again
+          since, self.due = since or now, time.monotonic() + 1
+          if not told and self.due - since > STUCK:
+            told = True
+            await self.phone.say(is_="stuck")
+
+
+class Site:
+  """The page, on this machine, and by Tailscale to the phones of the one whose machine this is."""
+
+  def __init__(self, talk):
+    self.talk, self.name, self.owner = talk, "", ""
+    self.port = int(talk.room.config["kits.voice.port"])
+
+  def tell(self, text):
+    """Say where the page stands, or what keeps it away: /voice reads this."""
+    (self.talk.kept / "open").write_text(text)
+    print(text, flush=True)
+
+  async def serve(self):
+    app = web.Application(middlewares=[self.guard])
+    app.router.add_get("/", self.page)
+    app.router.add_get("/live", self.live)
+    app.router.add_get("/worker.js", lambda _: self.file("worker.js"))
+    app.router.add_get("/phrases/{name}", self.phrases)
+    runner = web.AppRunner(app, access_log=None)
+    await runner.setup()
+    while True:
+      try:
+        await web.TCPSite(runner, "127.0.0.1", self.port, shutdown_timeout=0.5).start()
+        break
+      except OSError:
+        self.tell(f"The voice waits: another program has the port {self.port}. /config kits.voice.port takes another one.")
+        await asyncio.sleep(5)
+    await self.reach()
+
+  async def reach(self):
+    """Tailscale serves the page as long as its program runs, so nothing of it stays when this server ends."""
+    local = f"http://127.0.0.1:{self.port}"
+    program = shutil.which("tailscale") or shutil.which("/Applications/Tailscale.app/Contents/MacOS/Tailscale")
+    while True:
+      why = "install Tailscale on it and on your phone"
+      if program:
+        asked = await asyncio.create_subprocess_exec(program, "status", "--json", stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        out = (await asked.communicate())[0].decode(errors="replace")
+        why = "Tailscale says: " + out.strip()[-300:]
+        with contextlib.suppress(ValueError, KeyError):
+          state = json.loads(out)
+          own = state["Self"]
+          self.name, self.owner = own["DNSName"].rstrip("."), state["User"][str(own["UserID"])]["LoginName"]
+          self.serving = await asyncio.create_subprocess_exec(program, "serve", f"--https={self.port}", local, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+          self.tell(f"Open https://{self.name}:{self.port} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}")
+          why = "Tailscale says: " + (await self.serving.communicate())[0].decode(errors="replace").strip()[-300:]
+      self.tell(f"The page stands on this machine alone, at {local}. To reach it from your phone, {why}" if not self.name else f"{why}\nIt is asked again.")
+      await asyncio.sleep(10)
+
+  @web.middleware
+  async def guard(self, request, handler):
+    """Who opens the page speaks as the person of this machine. So another login of the network, or a page of another site, may not."""
+    head = request.headers
+    host, login = head.get("X-Forwarded-Host", request.host), head.get("Tailscale-User-Login")
+    if host.partition(":")[0] not in ("127.0.0.1", "localhost", self.name) or head.get("Origin", "//" + host).partition("//")[2] != host:
+      raise web.HTTPForbidden(text="Only the page of this server may talk here.")
+    if ("X-Forwarded-For" in head or login) and (not login or login != self.owner):
+      raise web.HTTPForbidden(text=f"This is the voice of {self.owner}, and you are {login or 'nobody that Tailscale names'}.")
+    return await handler(request)
+
+  @staticmethod
+  async def file(name):
+    return web.FileResponse(HERE / name, headers={"Cache-Control": "no-store"})
+
+  @staticmethod
+  def version():
+    return str((HERE / "page.html").stat().st_mtime_ns)
+
+  async def page(self, _):
+    names = "".join(f"<option>{one}</option>" for one in VOICES)
+    text = (HERE / "page.html").read_text().replace("{{version}}", self.version()).replace("{{voices}}", names)
+    return web.Response(text=text, content_type="text/html", headers={"Cache-Control": "no-store"})
+
+  async def phrases(self, request):
+    if request.match_info["name"] not in VOICES:
+      raise web.HTTPNotFound
+    return web.json_response(await self.talk.speech.phrases(request.match_info["name"]))
+
+  async def live(self, request):
+    socket = web.WebSocketResponse(max_msg_size=1 << 20)
+    await socket.prepare(request)
+    talk, given, client = self.talk, request.query, request.query["client"]
+    phone, got = talk.phone, talk.store["got " + client] or 0
+    await socket.send_json({"is_": "ready", "epoch": phone.epoch, "version": self.version(), "got": got})
+    # With no call the page only sends what waited on the phone, and the answer stands in the log for the next call.
+    if "call" in given:
+      if given["epoch"] != phone.epoch:
+        talk.store["voice"] = given["voice"]
+      phone.join(socket, given["page"], given["epoch"], int(given["got"]))
+      talk.ready.set()
+      talk.room.changed.set()
+    async for message in socket:
+      if phone.socket is socket:
+        phone.seen = time.monotonic()
+      if message.type == aiohttp.WSMsgType.TEXT:
+        phone.has(json.loads(message.data)["ack"])
+      elif message.type == aiohttp.WSMsgType.BINARY:
+        number, kind = struct.unpack_from("<IB", message.data)
+        if number > got:
+          got = number
+          if kind == EVENT:
+            talk.store["got " + client], talk.store["voice"] = number, json.loads(message.data[5:])["voice"]
+          else:
+            talk.store.add(client, number, kind, message.data[5:])
+            talk.wake.set()
+        await socket.send_json({"ack": got})
+    phone.leave(socket)
+    return socket
+
+
+async def renews(site):
+  """A new text of this kit runs once he has said what he says. The phone and the log go on where they stood."""
+  texts = lambda: {path: path.stat().st_mtime_ns for path in HERE.glob("*.py")}
+  old = texts()
+  while True:
+    await asyncio.sleep(1)
+    if site.talk.room.config.get("kits.voice.port") != site.port or texts() != old and not (site.talk.pieces or site.talk.ears.speaks or site.talk.mouth):
+      old = texts()
+      try:
+        for path in old:
+          compile(path.read_text(), path.name, "exec")
+      except (SyntaxError, OSError) as why:
+        print(f"the new text does not run: {why}", flush=True)
+        continue
+      if serving := getattr(site, "serving", None):
+        with contextlib.suppress(ProcessLookupError):
+          serving.send_signal(signal.SIGTERM)
+          await serving.wait()
+      os.execv(sys.executable, [sys.executable, *sys.argv])
+
+
+async def main():
+  session, folder, furb, agent = sys.argv[1:]
+  talk = Talk(pathlib.Path(session), folder, furb, agent)
+  async with asyncio.TaskGroup() as jobs:  # a fault of one ends all, and the agent starts this again
+    jobs.create_task(talk.room.live())
+    await talk.room.known.wait()
+    site = Site(talk)
+    for job in talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
+      jobs.create_task(job)
+
+
+asyncio.run(main())
