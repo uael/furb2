@@ -15,6 +15,8 @@ How it looks stands in `window`, how it answers in `window-feel`, how a widget i
 | Rust draws the window, and a kit fills named places | 48 | Safe and simple, but each new wish waits for a new place. |
 | Code of the kit runs free in the client, as in Pi | 40 | The most freedom, but a fault stops the window, and a part can reach the whole machine. |
 
+A node says what stands there, and never how a terminal draws it: a desktop app, a phone or a browser shall take the same widgets, state and acts, and add only how a text, a row, a column and an image are drawn there. What only a terminal can draw is a debt.
+
 - Each window runs one sandbox in the interpreter that agents run in. Its events are the entries of the session, keys, clicks, the size and the time. It
   gives back a tree of widgets, and what the person sends.
 - Each part has a public name, also each part of furb. A kit adds one beside it, wraps it, replaces it or hides it, by that name. When two
