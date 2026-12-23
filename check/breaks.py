@@ -668,6 +668,47 @@ def halts(s):
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
 
 @case
+def shared(s):
+  """Two programs awaited one command, and a stop of one ended the other and the command."""
+  for n, wait in enumerate(("await one", "await asyncio.gather(one)", "async with asyncio.timeout(0.3): await one")):
+    first = s.ask(f"a{n}", f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = program.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry: {wait if n < 2 else 'await one'}\nexcept BaseException as why: answer(type(why).__name__)" if n < 2 else
+      f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = program.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry:\n  {wait}\nexcept BaseException as why: answer(type(why).__name__)")
+    second = s.ask(f"b{n}", f"while 'first{n}' not in globals(): await asyncio.sleep(0.02)\nsecond{n} = program.get()\nanswer((await one).strip())")
+    name = s.answer(s.ask(f"c{n}", f"while 'second{n}' not in globals(): await asyncio.sleep(0.02)\nawait asyncio.sleep(0.1)\nanswer(first{n})"))
+    if n < 2: s.send({"key": f"stop{n}", "to": "main", "stop": name})
+    law(s.answer(first) == ("CancelledError" if n < 2 else "TimeoutError"), "the program that is stopped gives", s.said("answer"))
+    (s.work / f"go{n}").touch()
+    law(s.answer(second, most=10) == "packed", "the program beside it gave", s.said("answer"))
+  law(not s.said("stop"), "the command was stopped", s.said("stop"))
+
+@case
+def owner(s):
+  """The end of a command that a person had left to run woke the model, and he was not told of it."""
+  for n, (kill, ends) in enumerate(((False, "echo ok"), (True, "sleep 1; echo ok"))):
+    [got] = s.send({"key": f"x{n}", "to": "main", "command": f"/run bg = bash('{ends}')"})
+    name = f"command{got['row']}"
+    if kill:
+      s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls())); s.again()
+    told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("say") if said[3] == name]) == 2 and all_)
+    [bash] = [f"bash{row}" for row, said in s.rows("select row, said from entry where kind = 'bash'") if json.loads(said)[1] == name]
+    law([said[1:] for said in told] == [[name, "@check", name, "done"], [name, "@check", name, f"{bash}: ok"]], "he is told", told)
+  s.rest()
+  law(not s.said("reply"), "a model was asked", s.said("reply"))
+
+@case
+def forgets(s):
+  """After forget() a model was asked with the turns that it had before, so it did its last program again."""
+  (s.folder / "h/kits/scripted/words").write_text("answer('short') if in_history('past') else print('read')\n---\nforget(lambda history: history[:1], 'in short')\n---\nanswer('asked with what it forgot')")
+  [got] = s.send({"key": "a", "to": "main", "ask": "work", "answer_type": "str"})
+  law(s.answer(f"ask{got['row']}") == "short", "the model was", s.said("answer"))
+  s.again()
+  (s.folder / "h/kits/scripted/words").write_text("answer(len(history))")
+  asks = lambda: s.said("reply")[-1]
+  [got] = s.send({"key": "b", "to": "main", "ask": "more", "answer_type": "int"})
+  s.answer(f"ask{got['row']}")
+  law(asks()[3] > 0, "after a start the model was asked with nothing of what its provider has", asks()[:4])
+
+@case
 def long(s):
   """The middle of a long message was cut out of what an agent reads, and nothing gave it back."""
   middle = "\n".join(f"{n:05d} fine" for n in range(9000)).replace("04500 fine", "04500 needle")
