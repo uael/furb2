@@ -280,7 +280,8 @@ lines = [
   { says = "A kill at any moment loses nothing and does nothing twice.", run = "survive-kill", at = "crates/furb-session" },
   { says = "Each message of a person stands there once, whatever is cut around it.", run = "no-lost-word", at = "crates/furb-session" },
   { says = "A session always runs the newest furb, and to go over to it cuts nothing.", run = "survive-build", at = "crates/furb-session" },
-  { says = "A log that is lost, damaged or written over comes back from its spare, and says so.", run = "breaks:spare,spare_kid,foreign,damaged,deleted", at = "crates/furb-log" },
+  { says = "A log that is lost, damaged or written over comes back from its spare, and says so. When no spare is left either, the session begins anew in its place, and its agent reads what stands elsewhere of its past and what is missing.", run = "breaks:spare,spare_kid,foreign,damaged,deleted + breaks:unlogged", at = "crates/furb-log" },
+
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
   { says = "The same events give the same session.", run = "no-drift", at = "interpreter" },
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
