@@ -84,7 +84,7 @@ COMMANDS = {  # each with its answer, or with nothing when that depends on the m
   "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": None, "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
-OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
+OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here", "glob.glob('*')": "does not work here"}
 RING = ["await asyncio.gather(*running.values(), return_exceptions=True)", "await asyncio.gather(*[t for n, t in running.items() if n != program.get()])", "for t in [*running.values()]: await t"]
 SHARED = """common = globals().get('common')
 if common is None or common.done(): common = bash('shared')
@@ -109,6 +109,8 @@ PLANTS = [
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
   ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
+  ("the code of a kit is read as it was before its change", "  kits[name] = new\n  _source(name, code)\n", "  kits[name] = new\n"),
+  ("a fault in a library hides the line that called it", " if f.filename in _yours][-3:]", "][-3:]"),
   ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
   ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
   ("a print that was read wakes the agent again", "p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
@@ -163,6 +165,7 @@ KERNEL_PLANTS = [
   ("nobody reads why a step was undone", 'furb.to_inbox("furb", text); furb', "furb"),
   ("a program is undone and its agent stands still", "    t.cancel(text)\n    furb.hearer(t.by).unread = True\n", "    t.cancel(text)\n"),
   ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
+  ("the code of furb is read as it was before its change", '  furb.source = code\n  source("furb", code)\n', "  furb.source = code\n"),
   ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
@@ -772,6 +775,20 @@ def imported(texts, Walk):
   w.kits["lent"] = ["lent", "import pathlib\ndef lent(): return pathlib", {}]
   w.step("kit", *w.kits["lent"]); w.step("kit", "lent", None)
   if "pathlib" not in w.kernel.names: return "a module that the agent imported went with the kit"
+
+@own("an agent reads the code that runs")
+def readable(texts, Walk):
+  """inspect.getsource gives each function as it runs now, also after its text changed, and a fault names the lines of the agent before those of a library."""
+  w = Walk(texts, []); code = lambda f: w.kernel.inspect.getsource(w.kernel.names[f])
+  for body in "return 1", "print()\n  return 2":
+    w.kits["lent"] = ["lent", f"\ndef lent():\n  {body}\n", {}]; w.step("kit", *w.kits["lent"])
+    if code("lent") != f"def lent():\n  {body}\n": return f"the code of a kit reads {code('lent')!r}"
+  if code("say") not in w.engines[0]: return f"the code of say reads {code('say')!r}"
+  w.step("furb", w.engines[1])
+  if code("newer") != "def newer(): return 1\n" or not code("say").startswith("def say("): return f"after a change of furb its code reads {code('newer')!r} and {code('say')!r}"
+  w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["def far(): return json.loads('{')\nfar()", 100])
+  told = next((text for who, text in w.furb.history + w.furb.inbox if "JSONDecodeError" in text), "")
+  if "line 2, in <module>" not in told or "in decode" in told: return f"a fault in a library reads {told}"
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
