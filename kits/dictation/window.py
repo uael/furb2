@@ -15,7 +15,8 @@ def given(key, default=None): return next((k["value"] for k in me.config["keys"]
 
 def settings():
   names = "local", "live", "final", "translator", "language", "words", "microphone"
-  return {**{n: given("kits.dictation." + n) for n in names}, "key": given("kits.openrouter.key", {"env": "OPENROUTER_API_KEY"}), "url": given("kits.openrouter.url", "https://openrouter.ai/api/v1")}
+  router = next((one for one in given("kits.openai.services") or [] if one.get("name") == "openrouter"), {})
+  return {**{n: given("kits.dictation." + n) for n in names}, "key": router.get("key") or {"env": "OPENROUTER_API_KEY"}, "url": (router.get("url") or "https://openrouter.ai/api/v1").rstrip("/")}
 
 def talked(room=60000):
   """What was said last in this session, for the glossary: whether a person said it, and its text."""

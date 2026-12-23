@@ -17,6 +17,7 @@ import array, base64, http.server, importlib.util, io, json, math, os, pathlib, 
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = pathlib.Path(os.environ.get("FURB_ROOT", HERE.parent.parent))
+sys.path.insert(0, str(HERE.parent.parent / "check"))
 spec = importlib.util.spec_from_file_location("drive", HERE.parent.parent / "check/window.py")
 drive = importlib.util.module_from_spec(spec); spec.loader.exec_module(drive)
 drive.ROOT = ROOT
@@ -324,7 +325,7 @@ def one(name):
   fake = Fake()
   script(base)
   speech(base / "speech.wav", pauses=(13,) if name != "alone" else (9,))
-  (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.openrouter.url = "{fake.url}"\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openrouter.key = {{ env = "DICTATION_KEY" }}\n')
+  (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openai.services = [{{ name = "openrouter", url = "{fake.url}", key = {{ env = "DICTATION_KEY" }} }}]\n')
   os.environ.pop("DICTATION_KEY", None)
   if name == "local": apple(base); (base / "home/furb.toml").open("a").write("kits.dictation.local = true\n")
   elif name != "keyless": os.environ["DICTATION_KEY"] = "no secret"
@@ -338,10 +339,10 @@ def one(name):
     time.sleep(0.2); shutil.rmtree(base, ignore_errors=True)
 
 def main():
-  names = sys.argv[1:]
+  names = [name.rstrip("!") for name in sys.argv[1:]]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
   if names[:1] == ["hear"]: return hear(*names[1:])
-  def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
+  def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
   bad, broke = 0, []
   with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
@@ -353,14 +354,14 @@ def main():
       for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target"))
       path = root / "kits/dictation" / file; code = path.read_text(); assert old in code, f"no place for the fault {old}"
       path.write_text(code.replace(old, new, 1)); return run(name, root)
-    those = [(at, *fault) for at, fault in enumerate(FAULTS) if not names or fault[0] in names]
+    those = [(at, *fault) for at, fault in enumerate(FAULTS) if (not names or fault[0] in names) and fault[0] not in broke]  # a case that does not hold proves no fault
     for fault, said in zip(those, pool.map(lambda fault: planted(*fault), those)):
       seen = "FAULT" in said; bad += not seen
       print(f"  the fault {fault[3].strip()[:60]!r} in {fault[2]} is {'seen' if seen else 'NOT SEEN'} by {fault[1]}", flush=True)
   for name in broke:  # last, where the end of a long output is read
     said = run(name)
     print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
-  print(f"{len(names or CASES)} cases and {len(those)} faults, {bad} wrong")
+  print(f"{len(names or CASES)} cases and {len(those)} faults, {bad} wrong" + f". The faults of {', '.join(broke)} wait until it holds" * bool(broke))
   return bad > 0
 
 if __name__ == "__main__": sys.exit(main())
