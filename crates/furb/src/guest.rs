@@ -3,7 +3,7 @@
 use crate::{fault::{Fault, Result}, files::replace, log::digest};
 use serde::Deserialize;
 use serde_json::value::RawValue;
-use std::{collections::HashMap, fmt, fs, io::{Cursor, Write as _}, ops::Range, path::Path, pin::pin, sync::Arc, task::{Context, Poll, Waker}};
+use std::{collections::HashMap, fmt, fs::{self, File}, io::{Cursor, Read as _, Write as _}, ops::Range, path::Path, pin::pin, sync::Arc, task::{Context, Poll, Waker}};
 use wasmtime::{Cache, CacheConfig, Caller, Config, Engine, InstancePre, Linker, Memory, Module, Store, StoreLimits, StoreLimitsBuilder, TypedFunc};
 
 /// A step that computes longer than this is cut. It is a count and no clock, so a cut comes at the same place each time.
@@ -177,6 +177,18 @@ impl Guest {
     heap.doors.memory.write(&mut heap.store, 0, image).map_err(guest)?;
     Ok(heap)
   }
+
+  /// A heap that goes on from the image of a file, which is read straight into its memory, with room for at least so many bytes.
+  pub(crate) async fn load(&self, path: &Path, size: usize) -> Result<Heap> {
+    let mut file = File::open(path).map_err(Fault::at(path))?;
+    let long = usize::try_from(file.metadata().map_err(Fault::at(path))?.len()).unwrap_or(usize::MAX);
+    let mut heap = self.fresh().await?;
+    let more = size.max(long).saturating_sub(heap.memory().len()).div_ceil(WASM_PAGE);
+    heap.doors.memory.grow(&mut heap.store, more as u64).map_err(guest)?;
+    let memory = heap.doors.memory.data_mut(&mut heap.store).get_mut(..long).ok_or_else(|| guest("the image has no room"))?;
+    file.read_exact(memory).map_err(Fault::at(path))?;
+    Ok(heap)
+  }
 }
 
 impl Heap {
@@ -187,6 +199,11 @@ impl Heap {
 
   pub(crate) fn memory(&self) -> &[u8] {
     self.doors.memory.data(&self.store)
+  }
+
+  /// Put saved bytes back where they stood.
+  pub(crate) fn put(&mut self, at: usize, bytes: &[u8]) -> Result<()> {
+    self.doors.memory.write(&mut self.store, at, bytes).map_err(guest)
   }
 
   /// What the last step said. It stands there until the next one.

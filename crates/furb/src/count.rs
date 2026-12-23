@@ -93,3 +93,18 @@ pub(crate) fn told(name: &str, rounds: u64) {
     println!("  {name} {:>5}.{:02} calls {:>9} bytes  {place}", calls / rounds, calls * 100 / rounds % 100, bytes as u64 / rounds);
   }
 }
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn each_call_counts_and_what_keeps_its_room_does_not() {
+    let mut kept = String::with_capacity(64);
+    let before = now();
+    kept.push_str("sixty-four bytes hold this");
+    assert_eq!(before.since(), Count::default());
+    let more = kept.clone();
+    assert_eq!(before.since(), Count { calls: 1, bytes: more.len() as u64 });
+  }
+}

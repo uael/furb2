@@ -2,6 +2,7 @@
 //! The pages of a heap, the open acts and what each prompt waits for stand beside it: all of them can be made again from the log.
 use crate::fault::{Fault, Result};
 use rusqlite::{Connection, OptionalExtension, Params, Row, Transaction, params};
+use serde::Serialize;
 use serde_json::value::RawValue;
 use sha2::{Digest, Sha256};
 use std::{fmt, path::Path};
@@ -61,16 +62,15 @@ pub(crate) struct Open {
   pub(crate) state: Option<String>,
 }
 
-/// One row of the log, as each client reads it. An act names the event that caused it, and an event has 0 there.
-#[derive(Debug, serde::Serialize)]
-pub(crate) struct Fact {
-  pub(crate) n: i64,
-  pub(crate) mind: String,
-  pub(crate) row: i64,
-  pub(crate) cause: i64,
-  pub(crate) at: f64,
-  pub(crate) said: Box<RawValue>,
-  pub(crate) cut: Option<String>,
+/// One row of the log, as each client reads it, but what it says. An act names the event that caused it, and an event has 0 there.
+#[derive(Debug, Serialize)]
+struct Fact<'a> {
+  n: i64,
+  mind: &'a str,
+  row: i64,
+  cause: i64,
+  at: f64,
+  cut: Option<&'a str>,
 }
 
 /// An event of the past with the acts that it caused.
@@ -93,6 +93,12 @@ pub(crate) struct Mind {
 pub(crate) struct Saved {
   pub(crate) row: i64,
   pub(crate) size: i64,
+}
+
+/// The saved pages of a heap: where each stands, and all of them one after the other.
+pub(crate) struct Pages {
+  pub(crate) at: Vec<usize>,
+  pub(crate) data: Vec<u8>,
 }
 
 pub(crate) fn digest(text: &[u8]) -> String {
@@ -138,10 +144,22 @@ fn settle(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
   Ok(())
 }
 
-fn fact(row: &Row) -> rusqlite::Result<(Fact, String)> {
-  let said: String = row.get(6)?;
-  let fact = Fact { n: row.get(0)?, mind: row.get(1)?, row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: row.get(5)?, said: RawValue::NULL.to_owned() };
-  Ok((fact, said))
+/// The columns that `fact` reads, for those rows.
+macro_rules! rows {
+  ($which:literal) => { concat!("select n, mind, row, cause, at, cut, said from fact ", $which) };
+}
+
+/// Write a row as JSON, straight from the page of the store, and give its number. What it says is JSON already, so it goes as it stands.
+fn fact(row: &Row, to: &mut Vec<u8>) -> Result<i64> {
+  let text = |at| Ok::<_, rusqlite::Error>(row.get_ref(at)?.as_str_or_null()?);
+  let n = row.get(0)?;
+  let fact = Fact { n, mind: text(1)?.unwrap_or_default(), row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: text(5)? };
+  serde_json::to_writer(&mut *to, &fact)?;
+  to.pop();
+  to.extend_from_slice(b",\"said\":");
+  to.extend_from_slice(text(6)?.unwrap_or("null").as_bytes());
+  to.push(b'}');
+  Ok(n)
 }
 
 impl Log {
@@ -310,36 +328,48 @@ impl Log {
     Ok(past)
   }
 
-  fn list(&self, which: &str, words: impl Params) -> Result<Vec<Fact>> {
-    let mut ask = self.db.prepare_cached(&format!("select n, mind, row, cause, at, cut, said from fact {which}"))?;
-    let got = ask.query_map(words, fact)?;
-    got.map(|one| {
-      let (mut fact, said) = one?;
-      fact.said = RawValue::from_string(said)?;
-      Ok(fact)
-    }).collect()
+  /// Write each row after one, up to so many, as a line of its own, and give the number of the last.
+  pub(crate) fn facts(&self, after: i64, most: i64, to: &mut Vec<u8>) -> Result<i64> {
+    let mut ask = self.db.prepare_cached(rows!("where n > ? order by n limit ?"))?;
+    let (mut rows, mut last) = (ask.query(params![after, most])?, after);
+    while let Some(row) = rows.next()? {
+      to.extend_from_slice(b"{\"fact\":");
+      last = fact(row, to)?;
+      to.extend_from_slice(b"}\n");
+    }
+    Ok(last)
   }
 
-  /// The rows after one, in order.
-  pub(crate) fn facts(&self, after: i64, most: i64) -> Result<Vec<Fact>> {
-    self.list("where n > ? order by n limit ?", params![after, most])
+  /// Write the last rows before one, in order, as one line.
+  pub(crate) fn older(&self, before: i64, most: i64, to: &mut Vec<u8>) -> Result<()> {
+    self.list("older", rows!("where n in (select n from log where n < ? order by n desc limit ?) order by n"), (params![before, most], to))
   }
 
-  /// The last rows before one, in order.
-  pub(crate) fn older(&self, before: i64, most: i64) -> Result<Vec<Fact>> {
-    self.list("where n in (select n from log where n < ? order by n desc limit ?) order by n", params![before, most])
+  /// Write the row of each act that is still open, as one line.
+  pub(crate) fn open_facts(&self, to: &mut Vec<u8>) -> Result<()> {
+    self.list("open", rows!("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n"), ([], to))
   }
 
-  /// The row of each act that is still open.
-  pub(crate) fn open_facts(&self) -> Result<Vec<Fact>> {
-    self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
+  fn list(&self, name: &str, ask: &str, (words, to): (impl Params, &mut Vec<u8>)) -> Result<()> {
+    let mut ask = self.db.prepare_cached(ask)?;
+    let (mut rows, mut between) = (ask.query(words)?, "");
+    to.extend([r#"{""#, name, r#"":["#].into_iter().flat_map(str::bytes));
+    while let Some(row) = rows.next()? {
+      to.extend_from_slice(between.as_bytes());
+      fact(row, to)?;
+      between = ",";
+    }
+    to.extend_from_slice(b"]}\n");
+    Ok(())
   }
 
   /// The model that a mind was last asked with, else that of its birth, and what the last reply that ended had read.
   pub(crate) fn works(&self, mind: &str) -> Result<(Option<String>, i64)> {
-    let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
-    let used = "(select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-    let mut ask = self.db.prepare_cached(&format!("select coalesce({}, {}), coalesce({used}, 0)", word("reply"), word("born")))?;
+    let mut ask = self.db.prepare_cached("select
+      coalesce(
+        (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'reply' order by row desc limit 1),
+        (select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'born' order by row desc limit 1)),
+      coalesce((select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1), 0)")?;
     Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?)))?)
   }
 
@@ -348,10 +378,10 @@ impl Log {
     Ok(self.db.prepare_cached("select coalesce(max(n), 0) from log")?.query_row([], |r| r.get(0))?)
   }
 
-  /// The number, the row and the text of an event, by its key.
-  pub(crate) fn place(&self, mind: &str, key: &str) -> Result<Option<(i64, i64, String)>> {
+  /// What the number, the row and the text of an event say to who looks for it by its key.
+  pub(crate) fn place<T>(&self, mind: &str, key: &str, look: impl FnOnce(i64, i64, &str) -> T) -> Result<Option<T>> {
     let mut ask = self.db.prepare_cached("select fact.n, fact.row, fact.said from log join fact on fact.n = log.n where log.mind = ? and log.key = ?")?;
-    Ok(ask.query_row(params![mind, key], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?))).optional()?)
+    Ok(ask.query_row(params![mind, key], |r| Ok(look(r.get(0)?, r.get(1)?, r.get_ref(2)?.as_str()?))).optional()?)
   }
 
   /// The text of an act that asks for a value, open or ended.
@@ -385,11 +415,18 @@ impl Log {
     Ok(self.db.prepare_cached("select json_extract(said, '$[1]') from fact where mind = ? and row = ? and kind = 'command'")?.query_row(params![mind, row], |r| r.get(0)).optional()?)
   }
 
-  /// The saved pages of a mind, each with its place.
-  pub(crate) fn pages(&self, mind: &str) -> Result<Vec<(usize, Vec<u8>)>> {
+  /// The saved pages of a mind.
+  pub(crate) fn pages(&self, mind: &str) -> Result<Pages> {
+    let many: i64 = self.db.query_row("select count(*) from page where mind = ?", [mind], |r| r.get(0))?;
+    let many = usize::try_from(many).unwrap_or(0);
+    let mut pages = Pages { at: Vec::with_capacity(many), data: Vec::with_capacity(many * PAGE) };
     let mut ask = self.db.prepare_cached("select k, data from page where mind = ?")?;
-    let got = ask.query_map([mind], |r| Ok((usize::try_from(r.get::<_, i64>(0)?).unwrap_or(usize::MAX), r.get(1)?)))?;
-    Ok(got.collect::<rusqlite::Result<_>>()?)
+    let mut rows = ask.query([mind])?;
+    while let Some(r) = rows.next()? {
+      pages.at.push(usize::try_from(r.get::<_, i64>(0)?).unwrap_or(usize::MAX / PAGE));
+      pages.data.extend_from_slice(r.get_ref(1)?.as_blob().map_err(rusqlite::Error::from)?);
+    }
+    Ok(pages)
   }
 
   /// Keep the pages that changed, as the memory stood after this row.

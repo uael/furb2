@@ -35,13 +35,17 @@
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
 //! it back. Its answer names the file, the line, the old value and the new one.
 use crate::{look::Look, session::MAIN};
-use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
-use serde::Deserialize;
-use serde_json::{Value, json};
-use std::{collections::BTreeMap, rc::Rc};
+use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
+use serde::{Deserialize, Serialize, Serializer};
+use serde_json::{Value, json, value::RawValue};
+use std::{borrow::Cow, collections::BTreeMap, rc::Rc};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
+/// So much of it is read at once.
+const PART: usize = 16 << 10;
+/// Room larger than this is given back once what filled it is gone.
+const KEPT: usize = 256 << 10;
 
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -51,28 +55,37 @@ pub(crate) struct Client {
   /// How many rows before the end it wants at most, until that is done.
   pub(crate) last: Option<i64>,
   pub(crate) halted: Vec<(String, String)>,
-  /// What it was last told of each mind.
-  pub(crate) minds: BTreeMap<String, Value>,
-  /// What it was last told that each mind waits for.
-  pub(crate) waiting: BTreeMap<String, String>,
-  /// What it was last told that each mind can be told as a command, and at which change of the settings.
-  pub(crate) commands: BTreeMap<String, Value>,
+  /// How much it was told of what no row holds: each `News` with a higher number is new to it.
+  pub(crate) heard: u64,
   pub(crate) config: u64,
   /// How far it read along with each act that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
   pub(crate) who: String,
 }
 
-pub(crate) enum Asked {
+/// What a client asked. It borrows from the line, so what is refused or known already takes no memory.
+pub(crate) enum Asked<'a> {
   Nothing,
   Older { before: i64, most: i64 },
   Look { key: String, look: Look },
-  Event { to: String, key: String, words: Vec<Value> },
-  Answer { to: String, name: String, key: String, value: Value },
+  /// The event as the log keeps it, and the words of it when it is a command.
+  Event { to: Cow<'a, str>, key: Cow<'a, str>, said: String, command: Option<Cow<'a, str>> },
+  Answer { to: Cow<'a, str>, name: Cow<'a, str>, key: Cow<'a, str>, value: &'a RawValue },
 }
 
+/// What a session last said of something, with a number that grows at each change of anything.
+#[derive(Default)]
+pub(crate) struct News<T> {
+  pub(crate) n: u64,
+  pub(crate) now: T,
+}
+
+/// A text of a line, which stands in it as it is unless a sign of it is escaped.
+#[derive(Deserialize, Serialize)]
+struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
+
 #[derive(Deserialize)]
-struct Line {
+struct Line<'a> {
   who: Option<String>,
   facts: Option<i64>,
   last: Option<i64>,
@@ -81,42 +94,87 @@ struct Line {
   look: Option<String>,
   files: Option<Vec<String>>,
   paths: Option<String>,
-  #[serde(default, rename = "for")]
-  reader: String,
-  #[serde(default)]
-  key: String,
-  #[serde(default)]
-  to: String,
-  #[serde(default)]
-  about: String,
-  say: Option<String>,
-  prompt: Option<String>,
-  command: Option<String>,
-  #[serde(default)]
-  shape: String,
-  #[serde(default)]
-  craft: Vec<String>,
-  stop: Option<String>,
-  answer: Option<String>,
-  #[serde(default)]
-  value: Value,
+  #[serde(borrow, default, rename = "for")]
+  reader: Cow<'a, str>,
+  #[serde(borrow, default)]
+  key: Cow<'a, str>,
+  #[serde(borrow, default)]
+  to: Cow<'a, str>,
+  #[serde(borrow, default)]
+  about: Cow<'a, str>,
+  #[serde(borrow)]
+  say: Option<Word<'a>>,
+  #[serde(borrow)]
+  prompt: Option<Word<'a>>,
+  #[serde(borrow)]
+  command: Option<Word<'a>>,
+  #[serde(borrow, default)]
+  shape: Cow<'a, str>,
+  #[serde(borrow, default)]
+  craft: Vec<Word<'a>>,
+  #[serde(borrow)]
+  stop: Option<Word<'a>>,
+  #[serde(borrow)]
+  answer: Option<Word<'a>>,
+  #[serde(borrow, default)]
+  value: Option<&'a RawValue>,
+}
+
+/// A table of one name.
+pub(crate) struct One<'a, T>(pub(crate) &'a str, pub(crate) T);
+
+impl<T: Serialize> Serialize for One<'_, T> {
+  fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_map([(self.0, &self.1)])
+  }
+}
+
+/// The JSON of an event, in one text of its own, since the log and the mind take it later.
+pub(crate) fn said(words: &impl Serialize) -> String {
+  serde_json::to_string(words).unwrap_or_default()
+}
+
+/// Write a value as a line.
+pub(crate) fn line(to: &mut Vec<u8>, value: &impl Serialize) {
+  // A value that is no JSON would leave a torn line, and none that is given here is one: each has texts as keys.
+  let _whole = serde_json::to_writer(&mut *to, value);
+  to.push(b'\n');
 }
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), who: "@somebody".to_owned() }
+    Self { stream, sending: false, said: Vec::new(), from: None, last: None, halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), who: "@somebody".to_owned() }
   }
 
-  pub(crate) fn put(&mut self, value: &Value) {
-    self.said.extend_from_slice(value.to_string().as_bytes());
-    self.said.push(b'\n');
+  pub(crate) fn put(&mut self, value: &impl Serialize) {
+    line(&mut self.said, value);
+  }
+
+  /// What was sent leaves its room to what is said next.
+  pub(crate) fn sent(&mut self, mut bytes: Vec<u8>) {
+    self.sending = false;
+    if self.said.is_empty() && bytes.capacity() <= KEPT {
+      bytes.clear();
+      self.said = bytes;
+    }
+  }
+
+  /// Say that the log holds what it sent.
+  pub(crate) fn keep(&mut self, key: &str, n: i64, row: i64) {
+    #[derive(Serialize)]
+    struct Took<'a> {
+      kept: &'a str,
+      n: i64,
+      row: i64,
+    }
+    self.put(&Took { kept: key, n, row });
   }
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {
     self.put(&json!({"refused": key, "why": why}));
   }
 
-  pub(crate) fn asked(&mut self, line: &str) -> Result<Asked, String> {
+  pub(crate) fn asked<'a>(&mut self, line: &'a str) -> Result<Asked<'a>, String> {
     let line: Line = serde_json::from_str(line).map_err(|why| why.to_string())?;
     if let Some(who) = &line.who {
       self.who = format!("@{}", who.trim_start_matches('@'));
@@ -136,50 +194,57 @@ impl Client {
       };
       return Ok(Asked::Look { key, look });
     }
-    let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
+    let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
     let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, .. } = line;
     if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
     }
     if let Some(name) = answer {
-      return Ok(Asked::Answer { to, name, key, value });
+      return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
     }
-    let words = if let Some(text) = say {
-      vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
+    let said = if let Some(text) = say {
+      said(&("say", &self.who, reader, about, text))
     } else if let Some(text) = prompt {
-      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
-    } else if let Some(text) = command {
-      vec![json!("command"), json!(self.who), json!(text)]
+      said(&("prompt", (), if shape.is_empty() { "str" } else { &shape }, text, craft))
+    } else if let Some(text) = &command {
+      said(&("command", &self.who, text))
     } else if let Some(name) = stop {
-      vec![json!("stop"), json!(name)]
+      said(&("stop", name))
     } else {
       return Ok(Asked::Nothing);
     };
-    Ok(Asked::Event { to, key, words })
+    Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
   }
 }
 
-/// The next whole lines, with what came after them, or nothing once the other side left.
-pub(crate) async fn lines(stream: &UnixStream, mut rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
+/// What a client wrote, up to where its last whole line ends, or nothing once it left. The room is the same at each read.
+pub(crate) async fn lines(mut stream: &UnixStream, mut text: Vec<u8>) -> Option<(usize, Vec<u8>)> {
   loop {
-    if let Some(end) = rest.iter().rposition(|byte| *byte == b'\n') {
-      let after = rest.split_off(end + 1);
-      let lines = String::from_utf8_lossy(&rest).lines().map(str::to_owned).collect();
-      return Some((lines, after));
-    }
-    let mut stream = stream;
-    let BufResult(got, more) = stream.read(Vec::with_capacity(16 << 10)).await;
-    if got.is_ok_and(|size| size > 0) && rest.len() < MOST {
-      rest.extend_from_slice(&more);
-    } else {
+    let before = text.len();
+    text.reserve(PART);
+    let BufResult(got, more) = stream.append(text).await;
+    text = more;
+    if got.is_err() || text.len() == before || before >= MOST {
       return None;
     }
+    if let Some(end) = text.iter().skip(before).rposition(|byte| *byte == b'\n') {
+      return Some((before + end + 1, text));
+    }
   }
 }
 
-pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
-  let mut stream = stream;
-  stream.write_all(bytes).await.0.is_ok()
+/// Take away what was read of a room, and the room itself when one long line made it large.
+pub(crate) fn rest(mut text: Vec<u8>, end: usize) -> Vec<u8> {
+  text.drain(..end);
+  if text.is_empty() && text.capacity() > KEPT {
+    return Vec::new();
+  }
+  text
+}
+
+pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
+  let BufResult(got, bytes) = stream.write_all(bytes).await;
+  (got.is_ok(), bytes)
 }
 
 /// The program and the size that a provider wrote, as the kernel takes them.

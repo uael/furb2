@@ -11,6 +11,7 @@ mod guest;
 mod job;
 mod log;
 mod look;
+mod pool;
 mod session;
 mod shipped;
 mod talk;
