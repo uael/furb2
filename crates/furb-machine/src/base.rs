@@ -2,8 +2,8 @@
 use crate::Fault;
 use std::{any::type_name, error::Error, fmt, fs::{self, File, TryLockError}, io, path::Path, time::{SystemTime, UNIX_EPOCH}};
 
-pub(crate) fn at(place: &Path, why: impl fmt::Display) -> Fault {
-  Fault(format!("{}: {why}", place.display()))
+pub(crate) fn at<E: fmt::Display>(place: impl AsRef<Path>) -> impl Fn(E) -> Fault {
+  move |why| Fault(format!("{}: {why}", place.as_ref().display()))
 }
 
 pub(crate) fn from<E: Error + 'static>(why: &E) -> Fault {

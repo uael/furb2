@@ -825,11 +825,13 @@ Every allocation counts: arenas and allocators fit to each need, and no global o
 
 | Path | Calls at most | Counted | Of these in the crates of others |
 |---|---|---|---|
-| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
-| A step with a call and its end | 63 | 62 | 39 |
-| A key in the window | 19 | 18 | 18 |
+| A message, from the socket to the log, the agent and back | 30 | 30 | 21 |
+| A step with a call and its end | 67 | 67 | 46 |
+| A key in the window | 13 | 12 | 12 |
 
-- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
+- The second copy of what a person says takes 8 of the calls of a message. Each time that another program runs in an agent, the kernel tells the host its
+  name for two calls, so what the kernel hangs on a task runs in the context of that task.
+- An open is told and has no bound (74): some 38,400 calls and 8 MB, nearly all to read the settings and the kits. That number moves with each
   setting, so a bound (52) would fail for changes that waste nothing.
 - `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
