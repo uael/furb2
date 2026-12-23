@@ -47,7 +47,7 @@ calls! {
   "talk" Talk { to: String, line: Map<String, Value> }
   "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
-  "model" Model { name: String }
+  "model" Model { name: String, #[serde(default)] effort: Option<String> }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
   "cost" Cost {}

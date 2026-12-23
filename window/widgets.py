@@ -44,7 +44,12 @@ def screen():
 
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
-  return next((m for m in look(models=True) if any(fnmatch.fnmatch(name, m["name"]) for name in (model, model.split("/")[0]))), {})
+  return next((m for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) or model.startswith(m["name"] + "/")), {})
+
+def leveled(model):
+  """A model without its effort, and that effort, which is the end of its name."""
+  name, _, last = model.rpartition("/")
+  return (name, last) if last in ready(model).get("efforts", []) else (model, "")
 
 def payer(agent):
   """Who answers an agent: the account of its last reply, or the one that the first will take."""
@@ -55,7 +60,8 @@ def top():
   agent, some = agents.get(view.agent, {}), living()
   before, _, last = me.folder.rstrip("/").rpartition("/")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  model, level = leveled(agent.get("model") or "")
+  right = [("● ", "good"), (model or "no model", "dim", "model"), (f" {level}" if level else "", "dim", "effort"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
   if me.linked and me.wide < 110: right += brief(view.agent)
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))
@@ -695,7 +701,7 @@ def usage():
   for n, f in sorts("command").items():
     of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], (inspect.getdoc(f) or "").split("\n")[0]
   used = [*dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/")]
-  own = {*sorts("command"), "model"}
+  own = {*sorts("command"), "model", "effort"}
   return dict(sorted(of.items(), key=lambda c: (used.index(c[0]) if c[0] in used else len(used), c[0] not in own, c[0])))
 
 @complete("/")
@@ -711,8 +717,16 @@ def names(so):
 @complete("/model")
 def models(_):
   """The models of the kits: what is ready to use comes first."""
-  has = agents.get(view.agent, {}).get("model") or ""
+  has, _ = leveled(agents.get(view.agent, {}).get("model") or "")
   return [[m["name"].rstrip("*"), ("it answers now" if m["name"] == has else "ready") + f", {m['kit']}" + ", and any name that begins so" * m["name"].endswith("*") if m["ready"] else f"not ready: {m['why']}"] for m in sorted(look(models=True), key=lambda m: (m["name"] != has, not m["ready"], m["name"].endswith("*")))]
+
+@complete("/effort")
+def efforts(_):
+  """How much the model of this agent can think, from the least on."""
+  model = agents.get(view.agent, {}).get("model") or ""
+  name, has = leveled(model)
+  levels = ready(model).get("efforts", [])
+  return [[level, "it thinks so now" if level == has else ""] for level in levels] + [["default", f"{name} decides" + ", as it does now" * (not has)]] * bool(levels)
 
 @complete("/config")
 def keys(so):
@@ -978,9 +992,11 @@ def _(which):
 @click("take")
 def _(i):
   now.pick = int(i)
-  enter() if (word() or "?")[0] in ("/", "/model") else tab()
+  enter() if (word() or "?")[0] in ("/", "/model", "/effort") else tab()
 @click("model")
 def _(_): fill("/model ")
+@click("effort")
+def _(_): fill("/effort ")
 @click("folder")
 def _(_): copy(me.folder)
 @click("link")
@@ -1027,6 +1043,8 @@ def _(_): return [(me.folder, ""), ("   press copies it", "faint")]
 def _(_):
   agent = agents.get(view.agent, {})
   return [(f"{agent.get('model')} read {agent.get('used') or 0:,} tokens for its last answer", ""), ("   press chooses another", "faint")]
+@tip("effort")
+def _(_): return [("how much it thinks", ""), ("   press chooses another", "faint")]
 @tip("bar")
 def _(_): return [("drag goes through the session", "faint")]
 

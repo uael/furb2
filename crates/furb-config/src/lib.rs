@@ -25,15 +25,15 @@
 //! - `furb.toml` holds values that a person chose. `kit.toml` stands in the folder of a kit and says what the kit is: its program, the models
 //!   that it answers for, and each setting that it adds, with its type and its default. So a line `kits.<name>.<setting>` of a `furb.toml` can
 //!   only set what the `kit.toml` of that kit declares.
-//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of the kit `compact` another
+//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of a kit `diary` another
 //!   value for each model whose name begins with `opus`:
 //!
 //!   ```toml
-//!   [kits.compact]
-//!   limit = 300000
+//!   [kits.diary]
+//!   limit = 300
 //!
-//!   [models."opus*".kits.compact]
-//!   limit = 500000
+//!   [models."opus*".kits.diary]
+//!   limit = 500
 //!   ```
 //! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
 //! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
@@ -81,6 +81,8 @@ pub struct Kit {
   pub program: String,
   /// Whether that program says who answers, when it is started with the word `who`.
   who: bool,
+  /// The efforts that its models take, by a pattern of their names. The first that fits holds.
+  efforts: Vec<(String, Vec<String>)>,
   /// The models for which it answers, and the setting whose names are the start of more.
   models: Vec<String>,
   names: String,
@@ -182,7 +184,7 @@ impl Config {
   pub fn runs(&self, kit: &str) -> bool { self.0.runs(kit) }
 
   /// The kits that are on, in the order in which they run.
-  pub fn running(&self) -> impl Iterator<Item = &Kit> { self.0.running() }
+  pub(crate) fn running(&self) -> impl Iterator<Item = &Kit> { self.0.running() }
 
   /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
   pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> { self.0.windows(taken) }
@@ -197,12 +199,22 @@ impl Config {
   /// The first kit that is on and answers for a model, such as `opus/high`, or which models they answer for.
   pub fn takes(&self, model: &str) -> Outcome<&Kit> { self.0.takes(model) }
 
+  /// A model with another effort at the end of its name, with none for `default`, or which efforts it takes.
+  pub fn effort(&self, model: &str, level: &str) -> Outcome<String> {
+    self.0.effort(model, level)
+  }
+
   /// The value of each setting of a kit for a model, by its name without that of the kit.
   pub fn given(&self, kit: &Kit, model: &str) -> Value { self.0.given(kit, model) }
 
   /// Each model that a kit answers for, who answers for it, and why it cannot be used now when it cannot. `ask` starts the program of a kit
   /// with the word `who`, and gives what it says.
   pub fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value { self.0.models(ask) }
+}
+
+impl Kit {
+  /// A model without the effort at the end of its name, and that effort.
+  pub fn split<'a>(&self, model: &'a str) -> (&'a str, Option<&'a str>) { config::split(self, model) }
 }
 
 /// What the kits bring.

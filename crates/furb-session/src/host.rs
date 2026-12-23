@@ -336,6 +336,18 @@ impl Host {
     Ok(())
   }
 
+  /// Gives a client the rows of an agent that stand before one.
+  fn older(&mut self, client: u64, to: &str, (before, most): (i64, i64)) -> Result<()> {
+    let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
+    // What stands before its creation is of its source.
+    one.said.extend_from_slice(br#"{"older":["#);
+    if let Some((session, born)) = self.agents.get(to).and_then(|session| Some((session, session.born?))) {
+      session.log.older((born, before), most, Out { also: &session.also, to: &mut one.said })?;
+    }
+    one.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
+    Ok(())
+  }
+
   /// What a client asked with one line.
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client).filter(|one| one.caller.stage != Stage::Ends) else { return Ok(()) };
@@ -371,15 +383,7 @@ impl Host {
         let past = self.agents.get(&*to).map(|session| session.past(row)).transpose()?.flatten();
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
-      What::Older(before, most) => {
-        // What stands before its creation is of its source.
-        one.said.extend_from_slice(br#"{"older":["#);
-        if let Some((session, born)) = self.agents.get(&*to).and_then(|session| Some((session, session.born?))) {
-          session.log.older((born, before), most, Out { also: &session.also, to: &mut one.said })?;
-        }
-        one.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
-        return Ok(());
-      }
+      What::Older(before, most) => return self.older(client, &to, (before, most)),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(delete) => return self.end((client, &key), &to, delete),
       What::Stop => return self.stop(client, &key),

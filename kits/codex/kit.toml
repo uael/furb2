@@ -5,6 +5,12 @@ default = true  # whether each agent runs it from its start
 models = ["codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra", "codex/gpt-6-luna", "codex/*"]
 program = "codex.py"
 
+[provider.efforts]  # the first pattern that names a model holds
+"codex/gpt-6.3-astra" = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]
+"codex/gpt-6-luna" = ["low", "medium", "high", "xhigh", "max"]
+"codex/gpt-5.6-luna" = ["low", "medium", "high", "xhigh", "max"]
+"codex/*" = ["low", "medium", "high", "xhigh", "max", "ultra"]
+
 [settings.login]
 type = "secret"
 default = { file = "~/.config/furb/auth/codex.json" }

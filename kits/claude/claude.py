@@ -249,7 +249,7 @@ def spent(used, window=None, usd=None):
 
 def main():
   ask = load('ask.json')
-  settings, said, (model, _, effort) = ask['settings'], messages(ask['history']), ask['model'].partition('/')
+  settings, said, model, effort = ask['settings'], messages(ask['history']), ask['model'], ask['effort']
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
   while True:
     account = accounts.pick()

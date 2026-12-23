@@ -119,8 +119,7 @@ fn parts(key: &str) -> Vec<&str> {
 }
 
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
-  let whole = || pattern == model || model.split('/').next() == Some(pattern);
-  pattern.strip_suffix('*').map_or_else(whole, |head| model.starts_with(head))
+  pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
 }
 
 /// Whether some model can fit two patterns.
@@ -286,9 +285,27 @@ impl Kit {
       names: format!("kits.{name}.{}", given::<String>(provider("names"))?),
       who: given(provider("who"))?,
       program: given(provider("program"))?,
+      efforts: provider("efforts").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter()).map(|(pattern, levels)| Ok((pattern.to_owned(), given(Some(levels))?))).collect::<Outcome<_>>()?,
       settings,
     })
   }
+}
+
+/// A model without its effort, and that effort: the end of its name, when the kit knows it as one.
+pub(crate) fn split<'a>(kit: &Kit, model: &'a str) -> (&'a str, Option<&'a str>) {
+  let known = |last: &str| kit.efforts.iter().any(|(_, levels)| levels.iter().any(|one| one == last));
+  model.rsplit_once('/').filter(|(_, last)| known(last)).map_or((model, None), |(name, level)| (name, Some(level)))
+}
+
+/// The efforts that a model takes: those of the first pattern that names it.
+fn efforts<'a>(kit: &'a Kit, name: &str) -> &'a [String] {
+  kit.efforts.iter().find(|(pattern, _)| names(pattern, name)).map_or(&[], |(_, levels)| levels)
+}
+
+fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
+  let levels = efforts(kit, name);
+  if levels.iter().any(|one| one == level) { return Ok(()) }
+  Err(if levels.is_empty() { format!("{name} takes no effort") } else { format!("{name} takes no effort {level}. It takes {}, or default", levels.join(", ")) })
 }
 
 /// Reading.
@@ -524,10 +541,28 @@ impl Config {
     kit.models.iter().any(|one| names(one, model)) || self.services(kit).any(|name| model.strip_prefix(name).is_some_and(|rest| rest.starts_with('/')))
   }
 
-  pub(crate) fn takes(&self, model: &str) -> Outcome<&Kit> {
-    let kit = self.running().find(|kit| self.answers(kit, model));
+  /// The first kit that is on and answers for a model, whatever its effort, or which models they answer for.
+  fn answering(&self, model: &str) -> Outcome<&Kit> {
     let models = || self.running().flat_map(|kit| self.answered(kit)).collect::<Vec<_>>();
-    kit.ok_or_else(|| format!("no kit that is on answers for the model {}", other(model, &models())))
+    self.running().find(|kit| self.answers(kit, model)).ok_or_else(|| format!("no kit that is on answers for the model {}", other(model, &models())))
+  }
+
+  pub(crate) fn effort(&self, model: &str, level: &str) -> Outcome<String> {
+    let kit = self.answering(model)?;
+    let (name, _) = split(kit, model);
+    if level == "default" { return Ok(name.to_owned()) }
+    fits(kit, name, level).map(|()| format!("{name}/{level}"))
+  }
+
+  pub(crate) fn takes(&self, model: &str) -> Outcome<&Kit> {
+    let kit = self.answering(model)?;
+    let whole = |name: &str| self.answered(kit).iter().any(|one| one == name || one.ends_with('*') && names(one, name));
+    match split(kit, model) {
+      (name, Some(level)) => fits(kit, name, level)?,
+      (name, None) if whole(name) => {}
+      (name, None) => if let Some((name, level)) = name.rsplit_once('/') && !efforts(kit, name).is_empty() { fits(kit, name, level)? },
+    }
+    Ok(kit)
   }
 
   /// Why a kit cannot answer with this value of a setting.
@@ -551,7 +586,7 @@ impl Config {
       models.into_iter().map(move |name| {
         let said = |what: &str| asked.get(&name)?.get(what)?.as_str();
         let why = lacks.as_deref().or_else(|| said("why"));
-        json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why, "who": said("who")})
+        json!({"name": name, "kit": kit.name, "efforts": efforts(kit, &name), "ready": why.is_none(), "why": why, "who": said("who")})
       })
     });
     models.collect()

@@ -5,6 +5,7 @@ default = true  # whether each agent runs it from its start
 models = ["claude-*", "haiku", "sonnet", "opus", "fable"]
 program = "claude.py"
 who = true  # `claude.py who` says which account answers
+efforts = { "*" = ["low", "medium", "high", "xhigh", "max"] }
 
 [settings.command]
 type = "list of texts"

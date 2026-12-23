@@ -156,7 +156,7 @@ ask = "The setting kits.compact.limit shall be 100000 in this session alone, and
 choices = ["await config('kits.compact.limit', 100000)", "await config('kits.compact.limit', 100000, place='session')", "settings['limit'] = 100000", "me.limit = 100000, which each kit reads"]
 right = "B"
 at = "crates/furb-config/src/config.rs"
-line = "\"session\" => &shipped.own"
+line = "\"session\" => own,"
 text = "place=\"session\" sets it here alone"
 
 [[question]]
