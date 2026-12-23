@@ -18,6 +18,7 @@ LINES = {
 }
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
+  ("one that begins bare reads the list", 'def _bare(): return getattr(me, "given", {}).get("bare")', "def _bare(): return False"),
   ("a rule for each folder stands in one alone", 'kind, always = "rule" if everywhere else', 'kind, always = "wish" if everywhere else'),
   ("a worktree has a list of its own", '(link[1] + "/", link[2]) if link', '("", link[2]) if link'),
   ("an agent goes on with what was asked in another worktree", ' and r.get("tree", "") == _own.get("tree", "")', ""),
@@ -266,4 +267,14 @@ def itself(texts, Walk):
   if len(rows(w)) != 1: return f"what furb said is a wish: {rows(w)}"
   if told := [text for name, text in w.furb.history + w.furb.inbox if name == "wishes" and "stands on no list" in text and "came back" in text]: return f"the agent is asked to sort what furb said: {told}"
 
-SCENES = {"furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+def bare(texts, Walk):
+  """An agent that begins bare is told nothing of the list, also when it rests, and what a person says to it is kept all the same."""
+  for given in {}, {"bare": True}:
+    class One(Walk):
+      def step(self, *event): super().step(*event, *[given] * (event[0] == "created"))
+    w = _begun(texts, One); w.say(""); w.settle(); w.does("say('done')"); w.say(""); w.settle()
+    told = [text for name, text in w.furb.history + w.furb.inbox if name == "wishes"]
+    if bool(told) == bool(given): return f"with {given} it reads {told}"
+    if not any("/said/" in path for path in w.disk): return f"with {given} nothing of what was said to it is kept"
+
+SCENES = {"an agent that begins bare": bare, "furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

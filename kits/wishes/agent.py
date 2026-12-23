@@ -200,10 +200,13 @@ async def messages(about=""):
 
 # What an agent reads of the list by itself.
 
+def _bare(): return getattr(me, "given", {}).get("bare")  # it knows only what it is told, so this kit keeps what a person says to it and tells it nothing
+
 def _read(one): return any(_human(t[0]) and t[1] == one["text"] for t in history)
 
 async def _look():
   """Tell what the list holds for this agent, and later what others changed of it, before a model is asked."""
+  if _bare(): return
   await _load(True)
   try: rows = _all()
   except Refused as why:
@@ -235,7 +238,7 @@ async def _later(*_): await _look()
 @on("message")
 async def _heard(who, to, about, text):
   if not _human(who) or to[:1] == "@": return
-  _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
+  if not _bare(): _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)
 
@@ -246,6 +249,7 @@ async def _replied(who, id, value, *_):
 @on("done", "stop", "tick")
 async def _rests(*_):
   """When the agent comes to rest, what is open is asked once for each state of the list. What it passed over waits for its next turn: it has answered, and nobody pays for a reply that only sorts."""
+  if _bare(): return
   for _ in range(200):
     if not loop().ready: break
     await asyncio.sleep(0)  # the programs of this step go first

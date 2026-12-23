@@ -20,10 +20,11 @@ PLANTS = [
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
   ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
+  ("one that begins bare is told who the others are", ' or getattr(me, "given", {}).get("bare"): return  #', ": return  #"),
   ("the owner of the tools hears nothing", "and tools != _me() and", "and False and"),
 ]
 
-def _w(texts, Walk, name="", **more):
+def _w(texts, Walk, name="", given={}, **more):
   """An agent of the session, main or an expert, that has just been asked. says holds what it said to whom."""
   class One(Walk):
     says, label = [], "main"
@@ -38,7 +39,7 @@ def _w(texts, Walk, name="", **more):
     def step(self, *event): super().step(*(["created", self.label, *event[2:]] if event[0] == "created" else event))
   w = One(texts, ["agents", "git", "team"])
   w.kits["team"][2] = {**GIVEN, **more}; w.step("kit", *w.kits["team"])
-  if name: w.label = name; w.copy({"by": "main"})
+  if name: w.label = name; w.copy({"by": "main", **given})
   _files(w); w.say(""); _files(w); return w
 def _files(w, **found):
   for n in _open(w, "files"): w.give(n, [])
@@ -114,6 +115,7 @@ def tells(texts, Walk):
   if _all(w).count("the expert of src/store") != 1: return "after a compaction he does not know what is his"
   _does(w, "await slow('the build')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"loud": "the build: 15 minutes"})]); _live(w, "dx")
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
+  if "Experts:" in _all(_w(texts, Walk, "judge", {"bare": True})) or "Experts:" not in _all(_w(texts, Walk, "judge")): return "one that begins bare reads who the others are, or nobody does"
 
 SCENES = {"who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}
 

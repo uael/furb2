@@ -122,7 +122,7 @@ def _watches(kind, *words):
 @on("created", "kit", "set", "forget")
 async def _tells(*_):
   """Who you are here and who knows what, told again when a compaction took it."""
-  if not settings["experts"]: return
+  if not settings["experts"] or getattr(me, "given", {}).get("bare"): return  # who begins bare knows only what he is told
   one = _named(me.name)
   pace_ = dict(await files([".git/team/pace.txt"], before_reply=True)).get(".git/team/pace.txt", "")
   now = (f"You are {me.name}, the expert of {', '.join(one.get('owns', []))}: what changes there is yours to decide, to test and to keep good." if one else "You own no part here. Give each thing to its expert.") + f"\nExperts: {_table()}"
