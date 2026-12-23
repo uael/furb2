@@ -27,7 +27,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["real"]
 # ///
-import array, asyncio, contextlib, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -60,10 +60,24 @@ echo "$@" >> served; echo $$ > serving; exec sleep 600
 '''
 
 
+UV = '''#!/bin/sh
+[ "$1 $2 $3" = "run -q --script" ] || exec %s "$@"
+shift 3; exec %s "$@"
+'''
+
+
 def free():
   with socket.socket() as one:
     one.bind(("127.0.0.1", 0))
     return one.getsockname()[1]
+
+
+@functools.cache
+def programs():
+  """uv, and the Python that it makes for voice.py. It would make another one for each copy of that file, which takes a busy machine a minute."""
+  uv = shutil.which("uv")
+  subprocess.run([uv, "sync", "-q", "--script", HERE / "voice.py"], check=True)
+  return uv, subprocess.run([uv, "python", "find", "--script", HERE / "voice.py"], check=True, capture_output=True, text=True).stdout.strip()
 
 
 async def until(what, holds, most=60):
@@ -133,7 +147,7 @@ class Yard:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
     shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
     (self.home / "kits/scripted/words.json").write_text(json.dumps({"voice": voice, "main": main}))
-    for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE):
+    for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE), (self.base / "bin/uv", UV % programs()):
       path.write_text(text)
       path.chmod(0o755)
     (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
@@ -712,17 +726,20 @@ def past(base):
 
 
 async def played(case, name, plant=None):
-  """Play a case, and give why it broke."""
+  """Play a case, and give why it broke, and whether it came to its first step: a planted fault is not seen by a case that never began."""
+  began = False
   try:
     async with Yard(name, *CASES[case], plants=[*SET.get(case, ()), *[plant] * bool(plant)]) as yard:
       phone = Phone(yard)
       await phone.call()
+      began = True
       try:
         await case(yard, phone)
       finally:
         await phone.drop()
   except Exception as why:
-    return f"{type(why).__name__} {why}"[:900]
+    return f"{type(why).__name__} {why}"[:900], began
+  return None, True
 
 
 async def main(names):
@@ -741,13 +758,13 @@ async def main(names):
   async def one(case, name, plant=None):
     nonlocal bad
     async with few:
-      began, why = time.monotonic(), await played(case, name, plant)
-    good = bool(why) == bool(plant)
+      began, (why, ran) = time.monotonic(), await played(case, name, plant)
+    good = bool(why) == bool(plant) and ran
     bad += not good
     label = f"planted in {plant[0]}: {plant[2].strip()[:60] or 'nothing'!r}" if plant else "holds" if good else why
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
-    if why and not plant:
-      print(past(BASE / name), flush=True)
+    if why and not (plant and ran):
+      print(why, past(BASE / name), flush=True)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
   await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
