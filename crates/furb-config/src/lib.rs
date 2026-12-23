@@ -73,7 +73,7 @@ pub struct Kit {
 /// What somebody wants a setting to be.
 #[derive(Debug)]
 pub struct Wish {
-  /// The key, such as `kits.memory.on`.
+  /// The key, such as `kits.<name>.on`.
   pub key: String,
   /// The value. A text is read as a person types it, and `default` takes the setting back.
   pub value: Value,
