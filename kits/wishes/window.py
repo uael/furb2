@@ -1,6 +1,6 @@
 """wishes in the window: the open ones in one line over the input, what became of each message under it, and the whole list in /wishes."""
 import tomllib
-PATH = ".furb/wishes/list.toml"  # as in mind.py
+PATH = ".furb/wishes/list.toml"  # as in agent.py
 KEY = json.dumps({"files": [PATH]})
 SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "good"), "dropped": ("✗", "faint")}
 own = types.SimpleNamespace(text=None, rows=[], under={}, pick=0, wrong="")
@@ -12,15 +12,15 @@ def those():
   text = next((text for path, text in look(files=[PATH]) if path == PATH), "")
   if text != own.text:
     own.text, own.under = text, {}
-    try: own.rows, own.wrong = [{"state": "open", "who": "", "mind": "main", "id": "", **r} for r in tomllib.loads(text).get("wish", []) if r.get("words")], ""
+    try: own.rows, own.wrong = [{"state": "open", "who": "", "agent": "main", "id": "", **r} for r in tomllib.loads(text).get("wish", []) if r.get("words")], ""
     except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{PATH} cannot be read: {why}"
   return own.rows
 
 @on("line")
 def written(said):
-  """A mind wrote the list, so it is looked at now and not at the next turn of the clock."""
+  """An agent wrote the list, so it is looked at now and not at the next turn of the clock."""
   match said:
-    case {"fact": {"mind": mind, "said": ["done", id, *_]}} if (a := acts.get((mind, id))) and a.kind == "write" and a.words[0] == PATH and KEY in seen: seen[KEY]["at"] = 0
+    case {"entry": {"agent": agent, "said": ["done", id, *_]}} if (a := calls.get((agent, id))) and a.kind == "write" and a.words[0] == PATH and KEY in seen: seen[KEY]["at"] = 0
 
 @wrap("hides")
 def housekeeping(below, a): return below or a.kind in ("write", "files") and PATH.rpartition("/")[0] in str(a.words[0])
@@ -65,7 +65,7 @@ def whole(room):
     how = r.get("proof") or r.get("saw") or ""
     shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[("" if on else short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
-    shown.append(text((f"{r['who'].strip('@')} to {r['mind']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
+    shown.append(text((f"{r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
   return column("", text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)
@@ -79,11 +79,11 @@ def keys(foot):
   return text(("enter", "dim"), (" ends, drops or opens it again  ", "faint"), ("p", "dim"), (" runs each proof again  ", "faint"), ("esc", "dim"), (" closes the list", "faint"), lead="  ", cut=True)
 
 async def decide(r):
-  """Ask what to do with one wish, and say it as the command that a mind has too."""
+  """Ask what to do with one wish, and say it as the command that an agent has too."""
   can = {"It is done, I say so": "/prove", "Drop it": "/drop"} if r["state"] in ("open", "rule") else {"Open it again": "/reopen"}
   if r["state"] == "rule": can = {"Drop it": "/drop"}
   got = await choose(short(flat(r["words"]), 60), [*can, "Leave it"])
-  if got in can: send(command=f"{can[got]} {r['id']}", to=r["mind"] if r["mind"] in minds else "main")
+  if got in can: send(command=f"{can[got]} {r['id']}", to=r["agent"] if r["agent"] in agents else "main")
 
 def panel(name, *x):
   """The keys while the list is open."""

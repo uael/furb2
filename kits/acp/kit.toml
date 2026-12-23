@@ -1,5 +1,5 @@
 about = "Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the session with its own tools, and answers you."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [provider]
 models = ["acp/*"]
@@ -17,7 +17,7 @@ command = { type = "text", about = "The program with its words, such as opencode
 [settings.permit]
 type = "yes or no"
 default = true
-about = "Whether such an agent gets what it asks leave for. A mind of furb runs its commands without asking too"
+about = "Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too"
 
 [settings.quiet]
 type = "seconds"

@@ -8,7 +8,7 @@ pub(crate) enum Fault {
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
   #[error(transparent)]
-  Guest(#[from] furb_agent::Fault),
+  Interpreter(#[from] furb_agent::Fault),
   #[error(transparent)]
   Config(#[from] furb_config::Fault),
   #[error(transparent)]

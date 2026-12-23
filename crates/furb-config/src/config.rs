@@ -1,7 +1,7 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
 use crate::{Kit, Known, Shipped, Wish};
-use furb_machine::files::{self, Answer, Places};
+use furb_machine::files::{self, Outcome, Places};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, Value as Toml};
@@ -154,7 +154,7 @@ pub(crate) fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> Stri
 }
 
 impl Setting {
-  fn of(key: &str, item: &Item) -> Answer<Self> {
+  fn of(key: &str, item: &Item) -> Outcome<Self> {
     let text = |name: &str| item.get(name).and_then(Item::as_str).map(str::to_owned);
     let kind = text("type").ok_or_else(|| format!("{key} names no type"))?;
     let fields = item.get("fields").map_or_else(|| Ok(Vec::new()), |all| settings(all, ""))?;
@@ -170,7 +170,7 @@ impl Setting {
   }
 
   /// Whether a value fits, or what would. A secret that stands where its place should is never said again.
-  fn fits(&self, value: &Value) -> Answer<()> {
+  fn fits(&self, value: &Value) -> Outcome<()> {
     let one = |kind: &str| Self { kind: kind.to_owned(), ..self.clone() };
     let fits = match (self.kind.as_str(), value) {
       ("text", Value::String(_)) | ("number", Value::Number(_)) | ("yes or no", Value::Bool(_)) => true,
@@ -252,7 +252,7 @@ fn schemas<'a>(all: impl IntoIterator<Item = &'a Setting>, head: &str) -> Map<St
   all.into_iter().map(|one| (one.key.strip_prefix(head).unwrap_or(&one.key).to_owned(), one.schema())).collect()
 }
 
-fn settings(all: &Item, head: &str) -> Answer<Vec<Setting>> {
+fn settings(all: &Item, head: &str) -> Outcome<Vec<Setting>> {
   let all = all.as_table_like().ok_or("settings are a table")?;
   all.iter().map(|(key, one)| Setting::of(&format!("{head}{key}"), one)).collect()
 }
@@ -275,7 +275,7 @@ fn parsed(home: &Path, path: &Path) -> Result<Option<Source>, Wrong> {
 }
 
 impl Kit {
-  fn of(name: &str, folder: PathBuf, source: &Source) -> Answer<Self> {
+  fn of(name: &str, folder: PathBuf, source: &Source) -> Outcome<Self> {
     let item = source.doc.as_item();
     let text = |item: Option<&Item>| item.and_then(Item::as_str).unwrap_or_default().to_owned();
     let texts = |item: Option<&Item>| -> Vec<String> { item.and_then(Item::as_array).into_iter().flatten().filter_map(Toml::as_str).map(str::to_owned).collect() };
@@ -496,8 +496,8 @@ impl Config {
     json!(models)
   }
 
-  /// A kit that a mind asks for by itself, unless a person turned it off.
-  pub(crate) fn wanted(&self, name: &str) -> Answer<&Kit> {
+  /// A kit that an agent asks for by itself, unless a person turned it off.
+  pub(crate) fn wanted(&self, name: &str) -> Outcome<&Kit> {
     let kit = self.kit(name).ok_or_else(|| self.unknown(&format!("kits.{name}")))?;
     match self.key(&format!("kits.{name}.on")) {
       Some(Key { value: Value::Bool(false), from: Some((file, line)), .. }) => Err(format!("the kit {name} is turned off in {file}:{line}")),
@@ -531,7 +531,7 @@ impl Config {
     changes
   }
 
-  /// As the door gives it.
+  /// As the socket gives it.
   pub(crate) fn said(&self) -> Value {
     let fields = |one: &Setting| one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect::<Vec<_>>();
     let keys = self.keys.iter().map(|Key { one, value, from, with, why }| {
@@ -566,7 +566,7 @@ impl Config {
 
   /// Keep the schema that the file of the person names, under the lock of the settings. That file serves each folder, so no kit of a
   /// project is in it.
-  fn keep(shipped: &Shipped, places: &Places) -> Answer<()> {
+  fn keep(shipped: &Shipped, places: &Places) -> Outcome<()> {
     let nowhere = Places { folder: shipped.home.clone(), ..places.clone() };
     let schema = format!("{:#}\n", Self::read(shipped, &nowhere, None, &Known::new()).schema());
     let path = shipped.home.join(SCHEMA);
@@ -591,7 +591,7 @@ impl Config {
   }
 
   /// Each setting for a person, or one of them.
-  pub(crate) fn told(&self, which: &str) -> Answer<String> {
+  pub(crate) fn told(&self, which: &str) -> Outcome<String> {
     let mut told = String::new();
     let some: Vec<&Key> = self.keys.iter().filter(|one| which.is_empty() || one.one.key == which || one.one.key.starts_with(&format!("{which}."))).collect();
     if some.is_empty() {
@@ -607,7 +607,7 @@ impl Config {
   }
 
   /// What a person wants a setting to be, or why it cannot be that. Nothing stands for the default.
-  pub(crate) fn wants(&self, key: &str, said: &Value) -> Answer<Option<Value>> {
+  pub(crate) fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
     let one = &self.key(key).ok_or_else(|| self.unknown(key))?.one;
     if said.as_str().is_some_and(|text| text.trim() == "default") {
       return Ok(None);
@@ -619,7 +619,7 @@ impl Config {
 
   /// Write a setting into the file where it counts: that of the project when `place` says so, else yours, and there in the part of this
   /// folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
-  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &Wish) -> Answer<String> {
+  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &Wish) -> Outcome<String> {
     let (key, place) = (asked.key.as_str(), asked.place.as_str());
     let want = self.wants(key, &asked.value)?;
     let (home, folder) = (&places.home, &places.folder);
@@ -676,7 +676,7 @@ fn named(shipped: &Shipped) -> String {
 }
 
 /// Put a value at its place in a file, or take it away. All else stays as it stands, each comment too.
-fn put(doc: &mut DocumentMut, way: &[String], value: Option<&Value>) -> Answer<()> {
+fn put(doc: &mut DocumentMut, way: &[String], value: Option<&Value>) -> Outcome<()> {
   let Some((last, tables)) = way.split_last() else { return Ok(()) };
   let mut at: &mut dyn TableLike = doc.as_table_mut();
   for name in tables {

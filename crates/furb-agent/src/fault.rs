@@ -3,9 +3,9 @@
 use crate::Fault;
 use std::{fmt, io, path::Path};
 
-/// A fault of the guest itself.
-pub(crate) fn guest(why: impl fmt::Debug) -> Fault {
-  Fault(format!("the guest: {why:?}"))
+/// A fault of the interpreter itself.
+pub(crate) fn interpreter(why: impl fmt::Debug) -> Fault {
+  Fault(format!("the interpreter: {why:?}"))
 }
 
 /// A fault of a file, with its path.

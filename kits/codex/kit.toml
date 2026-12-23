@@ -1,5 +1,5 @@
 about = "The models of OpenAI, through your subscription of ChatGPT."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [provider]
 models = ["codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra", "codex/gpt-6-luna", "codex/*"]

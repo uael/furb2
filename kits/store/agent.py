@@ -1,6 +1,6 @@
 """store: `/install owner/repo` brings a kit from a repository of its own, `/upgrade` takes its newest commit and `/uninstall` lets it go."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/store/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/store/agent.py", span()) shows it.
 import shlex
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())

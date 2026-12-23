@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into a reply of Claude, through Claude Code and the subscription of the person.
+"""Turns an ask of an agent into a reply of Claude, through Claude Code and the subscription of the person.
 
 It reads ask.json in its folder and writes JSON lines: text, waits, and done at the end. Each ask is a new process of Claude Code, which
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
@@ -24,11 +24,11 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   ('busy', 'timed? ?out|overloaded|internal server error|unavailable'))]
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
-HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 
-# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
-IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
-IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
+# A line that names a snapshot which the program see.py of the kit sight kept. The snapshot goes to the model after its line.
+SNAPSHOT = re.compile(r'^\[snapshot ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+SNAPSHOTS = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'snapshots')
 
 
 def say(**line):
@@ -42,11 +42,11 @@ def wait(why, until, sooner=lambda: None):
     time.sleep(min(5, max(0.05, until - time.time())))
 
 
-def messages(turns):
+def messages(history):
   """The turns as [role, text], neighbours joined. A message stays one block: Claude looks back only 20 blocks for what it cached."""
-  made = [['user', '#start']] if not turns or turns[0][0].startswith(('reply', 'craft')) else []
-  for name, text in turns:
-    role = 'assistant' if name.startswith(('reply', 'craft')) else 'user'
+  made = [['user', '#start']] if not history or history[0][0].startswith(('reply', 'first_programs')) else []
+  for name, text in history:
+    role = 'assistant' if name.startswith(('reply', 'first_programs')) else 'user'
     text = '#%s\n%s' % (name, HEAD.sub(' #', text)) if role == 'user' else text if text.strip() else 'pass'
     if made and made[-1][0] == role:
       made[-1][1] += '\n\n' + text
@@ -55,13 +55,13 @@ def messages(turns):
   return made + [['user', '#go on']] * (made[-1][0] == 'assistant')
 
 
-def images(texts):
-  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+def snapshots(texts):
+  """The snapshots that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
   and what was cached changes only then."""
   found, total = {}, 0
-  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
+  for name in dict.fromkeys(name for text in texts for name in SNAPSHOT.findall(text)):
     try:
-      with open(os.path.join(IMAGES, name), 'rb') as file:
+      with open(os.path.join(SNAPSHOTS, name), 'rb') as file:
         found[name] = base64.b64encode(file.read()).decode()
     except OSError:
       continue  # it was removed after its days, or no program here ever saw it
@@ -75,12 +75,12 @@ def images(texts):
 
 
 def blocks(text, seen):
-  """A text as the content of a message: each image stands after the line that names it."""
+  """A text as the content of a message: each snapshot stands after the line that names it."""
   made, at = [], 0
-  for line in IMAGE.finditer(text):
+  for line in SNAPSHOT.finditer(text):
     if line.group(1) in seen:
-      image = {'type': 'base64', 'media_type': 'image/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
-      made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'image', 'source': image}]
+      snapshot = {'type': 'base64', 'media_type': 'snapshot/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
+      made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'snapshot', 'source': snapshot}]
       at = line.end()
   return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
 
@@ -88,7 +88,7 @@ def blocks(text, seen):
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
   rows = [{'type': 'attachment', 'attachment': context}] * bool(context)
-  seen = images(text for role, text in said if role == 'user')
+  seen = snapshots(text for role, text in said if role == 'user')
   for at, (role, text) in enumerate(said[:-1]):
     kept = thought(at // 2) if role == 'assistant' else {}
     message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}
@@ -106,7 +106,7 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
 
 
 # Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
-MADE_UP = re.compile(r'^(?:(#(?:reply|craft)\d+)|#(?:(?:from )?(?:bash|read|write|files|prompt|reply|craft|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
+MADE_UP = re.compile(r'^(?:(#(?:reply|first_programs)\d+)|#(?:(?:from )?(?:bash|read|write|files|ask|reply|first_programs|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
 # A comment, or a text of a program. The second group of a long one is empty when it is still open.
 TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
 
@@ -227,7 +227,7 @@ def listen(child, reply, settings, told):
 
 def main():
   ask = load('ask.json')
-  settings, said, (model, _, effort) = ask['settings'], messages(ask['turns']), ask['model'].partition('/')
+  settings, said, (model, _, effort) = ask['settings'], messages(ask['history']), ask['model'].partition('/')
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
   while True:
     account = accounts.pick()
@@ -238,7 +238,7 @@ def main():
         sys.exit('needs a person: ' + why)
       kind, until = SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', min(map(accounts.until, states))
       if settings.get('fallback') and kind == 'limit' and until > time.time() + 60:
-        sys.exit('limit: %s [%d]' % (why, until))  # mind.py takes the other model until then
+        sys.exit('limit: %s [%d]' % (why, until))  # agent.py takes the other model until then
       wait('%s: %s. It is asked again then' % (kind, why), until, accounts.pick)
       continue
     name, session, child = account['name'], str(uuid.uuid4()), None

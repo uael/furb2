@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into work of another agent, through the Agent Client Protocol: Codex, Claude Code, opencode or any other that speaks it.
+"""Turns an ask of an agent into work of another agent, through the Agent Client Protocol: Codex, Claude Code, opencode or any other that speaks it.
 
 It reads ask.json in its folder and writes JSON lines: text, waits, and done at the end. The agent works with its own tools and its own
-loop, so all that furb gets is its last message, and the reply is the program that closes the prompt with it. The conversation goes on in
+loop, so all that furb gets is its last message, and the reply is the program that closes the ask with it. The conversation goes on in
 the session of the agent as long as the turns only grow. After a compaction it begins anew, from the turns that stay.
 
 What fails has a class, and its words begin with it: `needs a person`, `no network`, `busy`, `hangs`, `refused` and `cut`."""
@@ -14,7 +14,7 @@ AGENTS = {
   'cursor': 'cursor-agent acp', 'gemini': 'npx -y @google/gemini-cli --acp', 'goose': 'goose acp', 'kimi': 'kimi acp', 'opencode': 'opencode acp',
   'qwen': 'npx -y @qwen-code/qwen-code --acp'}
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'acp')
-TOLD = re.compile(r'@|prompt\d|past$|from |bash\d|furb')  # the turns that another agent can use. The rest teaches a mind how furb works
+TOLD = re.compile(r'@|ask\d|past$|from |bash\d|furb')  # the turns that another agent can use. The rest teaches an agent how furb works
 SIGN_IN = -32000  # what the protocol says when nobody is signed in
 CLASSES = [(kind, re.compile(words, re.I)) for kind, words in (
   ('limit', r'usage limit|rate.?limit|quota'), ('needs a person', r'log ?in|sign ?in|unauthori[sz]ed|authenticat|api key|credit'),
@@ -22,7 +22,7 @@ CLASSES = [(kind, re.compile(words, re.I)) for kind, words in (
 PARTS = 'agent_message_chunk', 'agent_thought_chunk', 'tool_call', 'tool_call_update', 'plan'
 
 
-def say(**line):
+def to_inbox(**line):
   print(json.dumps(line), flush=True)
 
 
@@ -68,7 +68,7 @@ class Agent:
     try:
       return self.box.get(timeout=quiet)
     except queue.Empty:
-      say(waits='%s has said nothing for %g seconds%s' % (self.name, quiet, self.last and ', since ' + self.last), until=time.time() + stall - quiet)
+      to_inbox(waits='%s has said nothing for %g seconds%s' % (self.name, quiet, self.last and ', since ' + self.last), until=time.time() + stall - quiet)
     try:
       return self.box.get(timeout=max(0.1, stall - quiet))
     except queue.Empty:
@@ -119,7 +119,7 @@ class Agent:
       self.parts.append([None, ''])  # work came between, so what it says next is another message
     if kind == 'tool_call':
       self.last = (update.get('title') or 'a tool').strip().split('\n')[0][:200]
-      say(waits='%s: %s' % (self.name, self.last), until=None)
+      to_inbox(waits='%s: %s' % (self.name, self.last), until=None)
 
   def end(self):
     """It ends when nobody speaks to it any more. One that does not is killed, with all that it started in its group."""
@@ -134,35 +134,35 @@ def digest(value):
   return hashlib.sha256(json.dumps(value).encode()).hexdigest()
 
 
-def asks(turns):
-  """The prompt that is asked now, with its shape. The room has none."""
-  id = next((text.split(' ', 1)[0] for name, text in reversed(turns) if name == 'turn'), 'room')
-  shape = next((re.search(r'\[close with (.*)\]\s*\Z', text, re.S) for name, text in turns if name == id), None)
-  return id, shape and shape.group(1)
+def asks(history):
+  """The ask that is asked now, with its answer_type. The room has none."""
+  id = next((text.split(' ', 1)[0] for name, text in reversed(history) if name == 'turn'), 'room')
+  answer_type = next((re.search(r'\[answer with (.*)\]\s*\Z', text, re.S) for name, text in history if name == id), None)
+  return id, answer_type and answer_type.group(1)
 
 
-def words(turns, id, shape, new, cut):
+def words(history, id, answer_type, new, cut):
   """What the agent reads: the turns that are new to it, and how its answer is taken. A new session gets its earlier answers too, which it no longer remembers."""
-  parts = ['#%s\n%s' % (name, re.sub(r'\n?\[close with .*\]\s*\Z', '', text)) for name, text in turns if TOLD.match(name) or new and name.startswith(('reply', 'craft'))]
+  parts = ['#%s\n%s' % (name, re.sub(r'\n?\[answer with .*\]\s*\Z', '', text)) for name, text in history if TOLD.match(name) or new and name.startswith(('reply', 'first_programs'))]
   end = 'Your last message is taken as your answer to %s, and nobody reads the others.' % id
-  if shape not in (None, 'str'):
-    end += ' It must hold one JSON value of this shape alone, given as a type of Python: %s' % shape
+  if answer_type not in (None, 'str'):
+    end += ' It must hold one JSON value of this answer_type alone, given as a type of Python: %s' % answer_type
   return '\n\n'.join(['Your last turn was cut before its answer. Go on from where the work stands.'] * cut + parts + ['#furb\n' + end])
 
 
-def program(said, id, shape):
-  """The answer as a program. A text that is no value of the shape goes out as it stands, and close() then says what it wants."""
-  if shape is None:
-    return 'tell(%r)' % said
-  if shape == 'str':
-    return 'close(%r)' % said
+def program(said, id, answer_type):
+  """The answer as a program. A text that is no value of the answer_type goes out as it stands, and answer() then says what it wants."""
+  if answer_type is None:
+    return 'say(%r)' % said
+  if answer_type == 'str':
+    return 'answer(%r)' % said
   body = re.sub(r'\A```\w*\n|\n```\s*\Z', '', said.strip())
   for parse in json.loads, ast.literal_eval:
     try:
-      return 'close(%r)' % (parse(body),)
+      return 'answer(%r)' % (parse(body),)
     except (ValueError, SyntaxError):
       pass
-  return 'close(%r)' % body
+  return 'answer(%r)' % body
 
 
 def choose(agent, options, model):
@@ -176,7 +176,7 @@ def choose(agent, options, model):
 
 
 def begin(agent, can, known, folder):
-  """Go on in the session that the agent had for this mind, or begin one. Say whether it is new, and what it offers."""
+  """Go on in the session that the agent had for this agent, or begin one. Say whether it is new, and what it offers."""
   more = can.get('sessionCapabilities') or {}
   method = 'session/resume' if more.get('resume') is not None else 'session/load' if can.get('loadSession') else None
   if known and method:
@@ -186,7 +186,7 @@ def begin(agent, can, known, folder):
     except Fault as no:
       if str(no).startswith(('needs a person', 'hangs')):
         raise
-      say(waits='%s lost its session, so it begins anew' % agent.name, until=None)
+      to_inbox(waits='%s lost its session, so it begins anew' % agent.name, until=None)
     finally:
       agent.replays = False
   got = agent.call('session/new', cwd=folder, mcpServers=[])
@@ -197,19 +197,19 @@ def begin(agent, can, known, folder):
 def main():
   with open('ask.json') as file:
     ask = json.load(file)
-  settings, turns, folder = ask['settings'], ask['turns'], ask['folder']
+  settings, history, folder = ask['settings'], ask['history'], ask['folder']
   name, _, model = ask['model'].partition('/')[2].partition('/')
   commands = dict(AGENTS, **{one['name']: one['command'] for one in settings['agents']})
   if name not in commands:
     raise Fault('needs a person: no agent is named %s. There are %s, and kits.acp.agents takes more' % (name, ', '.join(sorted(commands))))
-  place = os.path.join(STATE, digest([os.path.dirname(os.path.dirname(os.getcwd())), ask['mind'], name])[:32] + '.json')
+  place = os.path.join(STATE, digest([os.path.dirname(os.path.dirname(os.getcwd())), ask['agent'], name])[:32] + '.json')
   try:
     with open(place) as file:
       known = json.load(file)
   except (OSError, ValueError):
     known = None
-  if known and digest(turns[:known['turns']]) != known['digest']:
-    known = None  # the past changed, so what the agent remembers is no longer what this mind knows
+  if known and digest(history[:known['history']]) != known['digest']:
+    known = None  # the past changed, so what the agent remembers is no longer what this agent knows
   agent = Agent(name, commands[name], folder, settings)
 
   def stopped(*_):
@@ -222,7 +222,7 @@ def main():
     os.makedirs(STATE, mode=0o700, exist_ok=True)
     part = '%s.%d' % (place, os.getpid())
     with open(part, 'w') as file:
-      json.dump({'session': agent.session, 'turns': upto, 'digest': digest(turns[:upto]), 'open': open_}, file)
+      json.dump({'session': agent.session, 'history': upto, 'digest': digest(history[:upto]), 'open': open_}, file)
     os.replace(part, place)
   try:
     hello = agent.call('initialize', protocolVersion=VERSION, clientCapabilities={}, clientInfo={'name': 'furb', 'version': '2'})
@@ -231,20 +231,20 @@ def main():
     new, got = begin(agent, hello.get('agentCapabilities') or {}, known, folder)
     if model:
       choose(agent, got.get('configOptions'), model)
-    since, (id, shape) = 0 if new else known['turns'], asks(turns)
+    since, (id, answer_type) = 0 if new else known['history'], asks(history)
     keep(since, True)
-    text = words(turns[since:], id, shape, new, not new and known['open'])
-    end = agent.call('session/prompt', sessionId=agent.session, prompt=[{'type': 'text', 'text': text}])
+    text = words(history[since:], id, answer_type, new, not new and known['open'])
+    end = agent.call('session/ask', sessionId=agent.session, ask=[{'type': 'text', 'text': text}])
     said, why = next((text for _, text in reversed(agent.parts) if text.strip()), '').strip(), end.get('stopReason')
     if why != 'end_turn':
       raise Fault('%s: %s stopped before its answer: %s' % ('refused' if why == 'refusal' else 'cut', name, why))
     if not said:
       raise Fault('cut: %s ended its turn and said nothing' % name)
-    keep(len(turns), False)
+    keep(len(history), False)
     used = end.get('usage') or {}
-    say(text=program(said, id, shape))
-    # `used` says how full the past of this mind is. The agent has a past of its own and shortens it itself, so furb has nothing to do there.
-    say(done={'used': 0, 'read': used.get('cachedReadTokens') or 0, 'written': used.get('cachedWriteTokens') or 0, 'new': used.get('inputTokens') or 0,
+    to_inbox(text=program(said, id, answer_type))
+    # `used` says how full the past of this agent is. The agent has a past of its own and shortens it itself, so furb has nothing to do there.
+    to_inbox(done={'used': 0, 'read': used.get('cachedReadTokens') or 0, 'written': used.get('cachedWriteTokens') or 0, 'new': used.get('inputTokens') or 0,
       'out': used.get('outputTokens') or 0, 'window': None})
   finally:
     agent.end()

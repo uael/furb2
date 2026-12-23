@@ -19,7 +19,7 @@ def git(*words, at=None):
   # No git may ask for a password here, since nobody could answer.
   if at and not at.is_dir():
     sys.exit('%s is gone: uninstall what came from it, then install it again' % at)
-  ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
+  ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_ASK='0'))
   if ran.returncode:
     sys.exit('git %s: %s' % (words[0], ran.stderr.strip()[-600:]))
   return ran.stdout.strip()
@@ -128,8 +128,8 @@ def upgrade(name):
     except SystemExit as no:
       faults.append('%s: %s' % (names, no))
       continue
-    news = git('log', '--format=  %h %s', was + '..HEAD', at=clone)
-    print('%s %s' % (names, 'has these new commits:\n' + news if news else 'is at its newest commit, ' + was[:7]))
+    inbox = git('log', '--format=  %h %s', was + '..HEAD', at=clone)
+    print('%s %s' % (names, 'has these new commits:\n' + inbox if inbox else 'is at its newest commit, ' + was[:7]))
     for one in names.split(', '):
       (KITS / one / 'kit.toml').exists() or print('%s is no longer in its repository, so it runs no more: /uninstall %s' % (one, one))
   if faults and len(faults) == len(clones):

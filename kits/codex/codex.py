@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into a reply of a model of a ChatGPT subscription: it reads ask.json and writes JSON lines, text, waits, and done at
+"""Turns an ask of an agent into a reply of a model of a ChatGPT subscription: it reads ask.json and writes JSON lines, text, waits, and done at
 the end. A model is named codex/<model>, and an effort can follow. The same turns always give the same bytes, so OpenAI reads them from its cache.
 
   codex.py login FILE            signs in with the browser of this machine
@@ -20,13 +20,13 @@ API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN
 CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
 AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'codex')
-HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = 'Sign in with the command /codex'
-CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
+CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_ask': 'refused', 'cyber_policy': 'refused'}
 STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 404: 'needs a person', 413: 'too long', 429: 'busy'}
 
 
-def say(**line):
+def to_inbox(**line):
   print(json.dumps(line), flush=True)
 
 
@@ -241,7 +241,7 @@ def refusal(status, said):
 def thoughts(name, ask):
   """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
   sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
-  for turn in ask['turns'] + [None]:
+  for turn in ask['history'] + [None]:
     made.append(os.path.join(STATE, 'thoughts', sofar.hexdigest()[:32]))
     sofar.update(json.dumps(turn).encode())
   return made
@@ -249,14 +249,14 @@ def thoughts(name, ask):
 
 def items(ask, places):
   """The turns, with what stands together in one message, and what the model thought before each reply of its own."""
-  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
+  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
   made, at = [], 0
-  for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * (whose(ask['turns'][-1]) == 'assistant'), whose):
-    turns, mine = [*turns], role == 'assistant'
-    text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
+  for role, history in itertools.groupby(ask['history'] + [['go on', '']] * (whose(ask['history'][-1]) == 'assistant'), whose):
+    history, mine = [*history], role == 'assistant'
+    text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
     made += (load(places[at]) if places and mine else None) or []
     made.append({'type': 'message', 'role': role, 'content': [{'type': 'output_text' if mine else 'input_text', 'text': text}]})
-    at += len(turns)
+    at += len(history)
   return made
 
 
@@ -274,7 +274,7 @@ class Reply:
     piece, self.kept = self.kept[:end], self.kept[end:]
     piece += self.kept * (last and self.kept.strip() != '```')
     self.sent = self.sent or bool(piece)
-    piece and say(text=piece)
+    piece and to_inbox(text=piece)
 
 
 def listen(request, quiet, stall):
@@ -298,7 +298,7 @@ def listen(request, quiet, stall):
       if told == 'quiet':
         raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
       told = 'quiet'
-      say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
+      to_inbox(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
       continue
     if line is None or isinstance(line, Exception):
       if reply.sent or line is None:
@@ -314,7 +314,7 @@ def listen(request, quiet, stall):
       thought.append({key: event['item'][key] for key in ('type', 'summary', 'encrypted_content') if key in event['item']})
     elif (kind or '').startswith('response.reasoning') and told != 'thinks':
       told = 'thinks'
-      say(waits='The model thinks', until=None)
+      to_inbox(waits='The model thinks', until=None)
     elif kind in ('response.failed', 'error'):
       no = refusal(500, json.dumps({'error': answer.get('error') or event.get('error') or event}))
       raise Fault('cut', no.args[1]) if reply.sent else no
@@ -330,11 +330,11 @@ def listen(request, quiet, stall):
 
 
 def attempt(ask, settings):
-  """Ask once. The name of the mind and its first turn keep a conversation where its cache is."""
+  """Ask once. The name of the agent and its first turn keep a conversation where its cache is."""
   _, name, effort = (ask['model'].split('/') + [''])[:3]
   path, places, refused = os.path.expanduser(settings['login']['file']), thoughts(name, ask), None
   mine = places[-1]
-  session = hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()[:32]
+  session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]
   while True:
     held = credential(path, refused)
     body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
@@ -365,7 +365,7 @@ def main():
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
   for tries in itertools.count(1):
     try:
-      return say(done=attempt(ask, settings))
+      return to_inbox(done=attempt(ask, settings))
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     except (OSError, http.client.HTTPException) as no:
@@ -373,7 +373,7 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    to_inbox(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

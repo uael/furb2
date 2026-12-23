@@ -2,16 +2,16 @@
 """acp agent: furb in each editor that speaks the Agent Client Protocol. The editor starts this file and talks JSON lines with it.
 
 It is a client of the door and no more: the work is in the daemon of the folder, which it starts when none runs. So the work goes on when
-the editor ends, the window shows it too, and session/load brings it back. Each session of the editor is one mind of the folder.
-  A program of the model is a thought, bash, read and write are tool calls, and what the mind tells and answers is a message.
-  A question to a person is a form where the editor has forms, else a choice, else a message whose answer is the next prompt.
+the editor ends, the window shows it too, and session/load brings it back. Each session of the editor is one agent of the folder.
+  A program of the model is a thought, bash, read and write are tool calls, and what the agent tells and answers is a message.
+  A question to a person is a form where the editor has forms, else a choice, else a message whose answer is the next ask.
   A line such as /model opus is a command of furb.
 """
 import ast, hashlib, itertools, json, os, re, shutil, socket, subprocess, sys, threading, time, uuid
 
 ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
-# Acts that say nothing to who looks on.
-STILL = {"answer", "born", "commands", "config", "craft", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
+# Calls that say nothing to who looks on.
+STILL = {"answered", "created", "commands", "config", "first_programs", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
 TAIL = 20_000
 
 
@@ -87,10 +87,10 @@ def first(text, most=100):
   return line if len(line) <= most else line[:most] + "..."
 
 
-def choices(shape):
+def choices(answer_type):
   """The values that a question offers, or nothing when it takes any."""
-  if shape == "bool": return [True, False]
-  found = re.fullmatch(r"(?:typing\.)?Literal\[(.*)\]", shape, re.S)
+  if answer_type == "bool": return [True, False]
+  found = re.fullmatch(r"(?:typing\.)?Literal\[(.*)\]", answer_type, re.S)
   try: return list(ast.literal_eval(f"[{found[1]}]")) if found else []
   except (ValueError, SyntaxError): return []
 
@@ -98,11 +98,11 @@ def choices(shape):
 def named(value): return {True: "yes", False: "no"}[value] if isinstance(value, bool) else str(value)
 
 
-def typed(text, shape):
-  """What a person wrote, as a value of the shape. The door refuses what is none."""
+def typed(text, answer_type):
+  """What a person wrote, as a value of the answer_type. The door refuses what is none."""
   said = text.strip()
-  if shape == "str": return text
-  for one in choices(shape):
+  if answer_type == "str": return text
+  for one in choices(answer_type):
     if said.lower() == named(one).lower(): return one
   for reads in json.loads, ast.literal_eval:
     try: return reads(said)
@@ -111,7 +111,7 @@ def typed(text, shape):
 
 
 def flat(blocks):
-  """The prompt of an editor as one text."""
+  """The ask of an editor as one text."""
   out = []
   for one in blocks:
     kind = one.get("type") if isinstance(one, dict) else None
@@ -121,28 +121,28 @@ def flat(blocks):
       out.append(f"\n{str(one['resource'].get('uri', '')).replace('file://', '', 1)}:\n{one['resource']['text']}\n")
     else: raise Wrong(-32602, f"furb takes text, a link and a text resource, and not {kind}")
   text = "".join(out)
-  if not text.strip(): raise Wrong(-32602, "the prompt is empty")
+  if not text.strip(): raise Wrong(-32602, "the ask is empty")
   return text
 
 
 class Turn:
-  """A prompt of the editor that waits for its end."""
+  """An ask of the editor that waits for its end."""
   def __init__(self, rpc, text): self.rpc, self.text, self.id, self.cancelled = rpc, text, None, False
 
 
 class Session:
-  """One mind of a folder, as the editor sees it. One thread reads its door, and all else holds the lock."""
-  def __init__(self, editor, cwd, mind="", show=True):
-    self.editor, self.cwd, self.mind, self.show, self.new = editor, cwd, mind, show, not mind
+  """One agent of a folder, as the editor sees it. One thread reads its door, and all else holds the lock."""
+  def __init__(self, editor, cwd, agent="", show=True):
+    self.editor, self.cwd, self.agent, self.show, self.new = editor, cwd, agent, show, not agent
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
-    self.n, self.until, self.seen, self.family = 0, None, False, {mind} - {""}
+    self.n, self.until, self.seen, self.family = 0, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
-    self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
-    self.questions, self.asked, self.pending = {}, {}, []  # name -> (mind, shape, text), name -> the id of a request, names that wait for a text
+    self.history, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
+    self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.last, self.held, self.calls = {}, {}, {}, "", [], {}
 
   @property
-  def id(self): return f"{os.path.basename(place(self.cwd))}.{self.mind}"
+  def id(self): return f"{os.path.basename(place(self.cwd))}.{self.agent}"
 
   def tell(self, kind, /, **words):
     """One update of the session. Those of a new session wait until the editor knows its name."""
@@ -167,10 +167,10 @@ class Session:
         with self.lock:
           self.stream = stream
           self.put({"who": os.environ.get("USER") or "somebody"})
-          if self.n: self.put({"facts": self.n})
-          elif self.mind: self.put({"facts": 0}, {"before": 1 << 53, "most": 1})
+          if self.n: self.put({"entries": self.n})
+          elif self.agent: self.put({"entries": 0}, {"before": 1 << 53, "most": 1})
           else:
-            self.put({"facts": 0, "last": 0})
+            self.put({"entries": 0, "last": 0})
             # A main that begins knows no command yet, and one that never tells any refuses, which says why.
             late = threading.Timer(20, self.locked(lambda _: self.seek()), [None])
             late.daemon = True
@@ -186,8 +186,8 @@ class Session:
     with self.lock:
       begun, self.begun, self.closed = self.begun, None, True
       if begun: begun(why)
-      for turn in self.turns: self.editor.refuse(turn.rpc, *why.args)
-      self.turns = []
+      for turn in self.history: self.editor.refuse(turn.rpc, *why.args)
+      self.history = []
 
   def put(self, *lines):
     try: self.stream.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
@@ -195,26 +195,26 @@ class Session:
 
   def event(self, words, kept, refused=None):
     key = uuid.uuid4().hex
-    event = {"key": key, "to": self.mind, **words}
+    event = {"key": key, "to": self.agent, **words}
     self.unkept[key] = event, (kept, refused)
     self.put(event)
 
   def seek(self):
-    """Ask main for the mind of a new session, once."""
+    """Ask main for the agent of a new session, once."""
     if self.sought or self.closed: return
     self.sought = True
-    self.event({"to": "main", "command": "/chain editor"}, lambda row: self.calls.__setitem__(f"command{row}", self.named), lambda why: self.fail(Wrong(-32603, why)))
+    self.event({"to": "main", "command": "/start_agent editor"}, lambda row: self.calls.__setitem__(f"command{row}", self.named), lambda why: self.fail(Wrong(-32603, why)))
 
   def named(self, text):
-    """The chain that was made for this session has its name, or there is none."""
-    if not re.fullmatch(r"editor\d*", text): raise Wrong(-32603, f"furb made no mind for this session: {text}")
-    self.mind, self.seen = text, True
+    """The agent that was made for this session has its name, or there is none."""
+    if not re.fullmatch(r"editor\d*", text): raise Wrong(-32603, f"furb made no agent for this session: {text}")
+    self.agent, self.seen = text, True
     self.family.add(text)
     self.stand()
 
   def stand(self):
     """Tell the editor once that the session stands."""
-    if not self.begun or not self.mind or self.models is None or not (self.new or self.until is not None and self.n >= self.until): return
+    if not self.begun or not self.agent or self.models is None or not (self.new or self.until is not None and self.n >= self.until): return
     if not self.seen: raise Wrong(-32002, "Resource not found", {"sessionId": self.id})
     begun, self.begun = self.begun, None
     begun(None)
@@ -228,13 +228,13 @@ class Session:
     return [{"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": self.model, "options": [{"value": one, "name": one} for one in all_]}] if self.model else []
 
   def offer_commands(self):
-    found = self.commands.get(self.mind)
+    found = self.commands.get(self.agent)
     if self.ready and found is not None:
-      hint = lambda one: " ".join(word["name"] if word.get("must") else f"[{word['name']}]" for word in one.get("words", []))
+      hint = lambda one: " ".join(word["name"] if program.get("must") else f"[{word['name']}]" for word in one.get("words", []))
       self.tell("available_commands_update", availableCommands=[{"name": one["name"], "description": one.get("about") or one["name"], **({"input": {"hint": hint(one)}} if one.get("words") else {})} for one in found])
 
   def hear(self, line):
-    if "fact" in line: self.fact(line["fact"])
+    if "entry" in line: self.entry(line["entry"])
     elif "flow" in line: self.flow(*line["flow"])
     elif "kept" in line and line["kept"] in self.unkept:
       _, (kept, _) = self.unkept.pop(line["kept"])
@@ -247,54 +247,54 @@ class Session:
     elif line.get("seen") == "models": self.models = [one["name"] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]]
     elif "commands" in line:
       self.commands.update(line["commands"])
-      if not self.mind and "main" in line["commands"]: self.seek()
-      if self.mind in line["commands"]: self.offer_commands()
-    elif "minds" in line:
-      model = (line["minds"].get(self.mind or "main") or {}).get("model")
+      if not self.agent and "main" in line["commands"]: self.seek()
+      if self.agent in line["commands"]: self.offer_commands()
+    elif "agents" in line:
+      model = (line["agents"].get(self.agent or "main") or {}).get("model")
       if model and model != self.model:
         self.model = model
         if self.ready: self.tell("config_option_update", configOptions=self.options())
     elif "halted" in line:
-      for mind, why in line["halted"]:
-        if mind == self.mind:
-          for turn in self.turns: self.editor.refuse(turn.rpc, -32603, f"the mind cannot go on: {why}")
-          self.turns = []
+      for agent, why in line["halted"]:
+        if agent == self.agent:
+          for turn in self.history: self.editor.refuse(turn.rpc, -32603, f"the agent cannot go on: {why}")
+          self.history = []
     self.stand()
 
   # What the log says.
 
-  def fact(self, one):
+  def entry(self, one):
     self.n = one["n"]
     kind, *words = one["said"]
-    if kind == "tell" and one["cause"] and words[0] == words[2] and words[0] in self.calls: return self.calls.pop(words[0])(words[3])
-    if one["mind"] not in self.family: return
+    if kind == "say" and one["cause"] and words[0] == words[2] and words[0] in self.calls: return self.calls.pop(words[0])(words[3])
+    if one["agent"] not in self.family: return
     self.seen = True
     if one.get("cut"): return self.chunk("agent_thought", f"A step was undone: {one['cut']}\n")
-    name, own = f"{kind}{one['row']}", one["mind"] == self.mind
-    if one["cause"]: return self.act(one["mind"], own, kind, name, words)
+    name, own = f"{kind}{one['row']}", one["agent"] == self.agent
+    if one["cause"]: return self.call(one["agent"], own, kind, name, words)
     if kind == "done": self.done(own, *words[:3])
-    elif kind == "answer": self.settled(words[1])
+    elif kind == "answered": self.settled(words[1])
     elif not own: return
     elif kind == "stop": self.end(words[0], "cancelled")
-    elif kind == "prompt" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.turns): self.chunk("user_message", words[2])
-    elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.turns) and name not in self.calls: self.chunk("user_message", words[1])
-    elif kind == "say": self.chunk("agent_message", f"{words[0]}: {words[3]}")
+    elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.history): self.chunk("user_message", words[2])
+    elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.history) and name not in self.calls: self.chunk("user_message", words[1])
+    elif kind == "message": self.chunk("agent_message", f"{words[0]}: {words[3]}")
 
-  def act(self, mind, own, kind, name, words):
-    """Something that a program of a mind did."""
-    if kind == "prompt" and words[1][:1] == "@":
-      self.questions[name] = mind, words[2], words[3]
+  def call(self, agent, own, kind, name, words):
+    """Something that a program of an agent did."""
+    if kind == "ask" and words[1][:1] == "@":
+      self.questions[name] = agent, words[2], words[3]
       return self.question(name) if self.ready else None
     if kind == "stop": return self.settled(words[1]) or self.done(own, words[1], None, "it was stopped")
-    if kind == "mind": self.tools[name] = "mind"
+    if kind == "agent": self.tools[name] = "agent"
     if not own or kind in STILL: return
     if kind == "reply": self.flows[name] = ["", ""]
-    elif kind == "tell": self.chunk("agent_message", f"To {words[1]}: {words[3]}" if words[1] and words[1][0] != "@" else words[3])
-    elif kind == "close":
+    elif kind == "say": self.chunk("agent_message", f"To {words[1]}: {words[3]}" if words[1] and words[1][0] != "@" else words[3])
+    elif kind == "answer":
       self.chunk("agent_message", words[2] if isinstance(words[2], str) else json.dumps(words[2], ensure_ascii=False))
       self.end(words[1], "end_turn")
     else:
-      what = {"bash": "execute", "read": "read", "write": "edit", "prompt": "think"}.get(kind, "other")
+      what = {"bash": "execute", "read": "read", "write": "edit", "ask": "think"}.get(kind, "other")
       more = {}
       if kind in ("read", "write"):
         path = os.path.normpath(os.path.join(self.cwd, os.path.expanduser(words[3 if kind == "write" else 2]), os.path.expanduser(words[1])))
@@ -305,14 +305,14 @@ class Session:
           self.texts[path] = words[2]
       elif kind == "bash": more["rawInput"] = {"command": words[1], "cwd": words[4]}
       self.tools.setdefault(name, kind)
-      title = {"bash": f"$ {first(str(words[1]))}", "prompt": f"Ask {words[1]}: {first(str(words[3]))}"}[kind] if kind in ("bash", "prompt") else f"{kind} {first(str(words[1])) if len(words) > 1 else ''}".strip()
+      title = {"bash": f"$ {first(str(words[1]))}", "ask": f"Ask {words[1]}: {first(str(words[3]))}"}[kind] if kind in ("bash", "ask") else f"{kind} {first(str(words[1])) if len(words) > 1 else ''}".strip()
       self.tell("tool_call", toolCallId=name, title=title, name=kind, kind=what, status="in_progress", **more)
 
   def done(self, own, name, value=None, why=None):
     """Something ended that ran outside."""
     if name in self.questions: return self.settled(name)
     tool = self.tools.pop(name, None)
-    if tool == "mind" and isinstance(value, str): self.family.add(value)
+    if tool == "agent" and isinstance(value, str): self.family.add(value)
     if not own: return
     if name in self.flows:
       _, told = self.flows.pop(name)
@@ -326,15 +326,15 @@ class Session:
     text, code = why, 0
     if not why and name.startswith("bash"): code, text = value[0], value[1]
     elif not why and name.startswith("read") and isinstance(value, str): self.texts[tool] = value
-    elif not why and name.startswith("prompt"): text = named(value)
+    elif not why and name.startswith("ask"): text = named(value)
     if code: text = f"{text}\nexit {code}"
     self.tell("tool_call_update", toolCallId=name, status="failed" if why or code else "completed", **self.shown(text))
 
   def shown(self, text): return {"content": [{"type": "content", "content": {"type": "text", "text": text[-TAIL:]}}]} if text else {}
 
-  def flow(self, mind, name, text):
-    """What an act wrote since the last time."""
-    if mind != self.mind: return
+  def flow(self, agent, name, text):
+    """What a call wrote since the last time."""
+    if agent != self.agent: return
     if name in self.flows:
       rest, told = self.flows[name]
       *whole, rest = (rest + text).split("\n")
@@ -360,24 +360,24 @@ class Session:
   # What the editor says, and what it is asked.
 
   def end(self, id, why):
-    for turn in [turn for turn in self.turns if turn.id == id]:
-      self.turns.remove(turn)
+    for turn in [turn for turn in self.history if turn.id == id]:
+      self.history.remove(turn)
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "cancelled" if turn.cancelled else why})
-    if self.muted and not self.turns: self.leave()
+    if self.muted and not self.history: self.leave()
 
-  def prompt(self, rpc, blocks):
+  def ask(self, rpc, blocks):
     text = flat(blocks)
     turn = Turn(rpc, text)
     if not self.titled:
       self.titled = True
       self.tell("session_info_update", title=first(text))
     if self.pending: return self.reply(turn)
-    self.turns.append(turn)
+    self.history.append(turn)
     def refused(why):
-      self.turns.remove(turn)
+      self.history.remove(turn)
       self.editor.refuse(rpc, -32603, why)
     order = re.match(r"/(\S+)", text)
-    if order and any(one["name"] == order[1] for one in self.commands.get(self.mind, [])):
+    if order and any(one["name"] == order[1] for one in self.commands.get(self.agent, [])):
       def told(row):
         turn.id = f"command{row}"
         def answer(text):
@@ -387,41 +387,41 @@ class Session:
         if turn.cancelled: self.stop(turn)
       return self.event({"command": text}, told, refused)
     def kept(row):
-      turn.id = f"prompt{row}"
+      turn.id = f"ask{row}"
       if turn.cancelled: self.stop(turn)
-    self.event({"prompt": text, "shape": "str"}, kept, refused)
+    self.event({"ask": text, "answer_type": "str"}, kept, refused)
 
   def reply(self, turn):
-    """The next prompt answers the question that was put as a message, and waits for the end of what asked."""
+    """The next ask answers the question that was put as a message, and waits for the end of what asked."""
     name = self.pending[0]
-    mind, shape, _ = self.questions[name]
+    agent, answer_type, _ = self.questions[name]
     def kept(_):
       self.settled(name)
-      loose = [one for one in self.turns if one.rpc is None]
+      loose = [one for one in self.history if one.rpc is None]
       for one in loose: one.rpc = turn.rpc if one is loose[-1] else None
       if not loose: self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
     def refused(why):
-      if name in self.questions: self.chunk("agent_message", f"{why}\nIt still waits for {shape}.")
+      if name in self.questions: self.chunk("agent_message", f"{why}\nIt still waits for {answer_type}.")
       self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
-    self.event({"to": mind, "answer": name, "value": typed(turn.text, shape)}, kept, refused)
+    self.event({"to": agent, "answer": name, "value": typed(turn.text, answer_type)}, kept, refused)
 
   def question(self, name):
     """Put a question to the person in the best way that the editor has."""
-    mind, shape, text = self.questions[name]
-    offers = choices(shape)
+    agent, answer_type, text = self.questions[name]
+    offers = choices(answer_type)
     def said(value):
       self.asked.pop(name, None)
-      if name in self.questions: self.event({"to": mind, "answer": name, "value": value}, lambda _: None, lambda why: self.write(name, why))
+      if name in self.questions: self.event({"to": agent, "answer": name, "value": value}, lambda _: None, lambda why: self.write(name, why))
     def lost():
       self.asked.pop(name, None)
-      if name in self.questions and not any(turn.cancelled for turn in self.turns): self.write(name)
-    plain = {"str": {"type": "string"}, "int": {"type": "integer"}, "float": {"type": "number"}, "bool": {"type": "boolean"}}.get(shape) or offers and all(isinstance(one, str) for one in offers) and {"type": "string", "enum": offers}
+      if name in self.questions and not any(turn.cancelled for turn in self.history): self.write(name)
+    plain = {"str": {"type": "string"}, "int": {"type": "integer"}, "float": {"type": "number"}, "bool": {"type": "boolean"}}.get(answer_type) or offers and all(isinstance(one, str) for one in offers) and {"type": "string", "enum": offers}
     if plain and ((self.editor.can.get("elicitation") or {}).get("form")) is not None:
       def filled(got):
         content = (got or {}).get("content") if (got or {}).get("action") == "accept" else None
-        said(content["answer"]) if isinstance(content, dict) and "answer" in content else lost()
-      self.asked[name] = self.editor.ask("elicitation/create", {"sessionId": self.id, "mode": "form", "message": text, "requestedSchema": {"type": "object", "properties": {"answer": plain}, "required": ["answer"]}}, self.locked(filled))
-    elif offers and any(turn.rpc is not None for turn in self.turns):
+        said(content["answered"]) if isinstance(content, dict) and "answered" in content else lost()
+      self.asked[name] = self.editor.ask("elicitation/create", {"sessionId": self.id, "mode": "form", "message": text, "requestedSchema": {"type": "object", "properties": {"answer": plain}, "required": ["answered"]}}, self.locked(filled))
+    elif offers and any(turn.rpc is not None for turn in self.history):
       def chosen(got):
         outcome = (got or {}).get("outcome") or {}
         at = [str(n) for n in range(len(offers))]
@@ -432,12 +432,12 @@ class Session:
     else: self.write(name)
 
   def write(self, name, why=""):
-    """Put a question as a message. The turn ends, so the person can answer it with the next prompt."""
-    _, shape, text = self.questions[name]
-    offers = " or ".join(map(named, choices(shape))) or ("" if shape == "str" else shape)
+    """Put a question as a message. The turn ends, so the person can answer it with the next ask."""
+    _, answer_type, text = self.questions[name]
+    offers = " or ".join(map(named, choices(answer_type))) or ("" if answer_type == "str" else answer_type)
     self.chunk("agent_message", "\n".join(filter(None, [why, text, offers and f"Answer with {offers}."])))
     if name not in self.pending: self.pending.append(name)
-    for turn in self.turns:
+    for turn in self.history:
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
       turn.rpc = None
 
@@ -454,7 +454,7 @@ class Session:
   def stop(self, turn): self.event({"stop": turn.id}, lambda _: self.end(turn.id, "cancelled"), lambda _: self.end(turn.id, "cancelled"))
 
   def cancel(self):
-    for turn in [*self.turns]:
+    for turn in [*self.history]:
       if not turn.cancelled:
         turn.cancelled = True
         if turn.id: self.stop(turn)
@@ -470,35 +470,35 @@ class Session:
   def close(self):
     """End what runs, and say nothing more."""
     self.muted = True
-    for turn in self.turns:
+    for turn in self.history:
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "cancelled"})
       turn.rpc = None
     self.cancel()
-    if not self.turns: self.leave()
+    if not self.history: self.leave()
 
   def leave(self):
-    """Read the door no more. The mind goes on."""
+    """Read the door no more. The agent goes on."""
     self.closed = True
     try: self.stream.shutdown(socket.SHUT_RDWR)
     except (OSError, AttributeError): pass
 
 
 def listed(cwd):
-  """Each mind of a folder that a person asked something, the last one first. A folder where furb never ran starts no daemon."""
+  """Each agent of a folder that a person asked something, the last one first. A folder where furb never ran starts no daemon."""
   if not os.path.exists(os.path.join(place(cwd), "log")): return []
   found, until, n = {}, None, 0
   with door(cwd) as stream:
-    stream.sendall(b'{"facts": 0}\n{"before": 9007199254740992, "most": 1}\n')
+    stream.sendall(b'{"entries": 0}\n{"before": 9007199254740992, "most": 1}\n')
     for line in lines(stream):
       if "older" in line: until = max([one["n"] for one in line["older"]], default=0)
-      if "fact" in line:
-        one = line["fact"]
+      if "entry" in line:
+        one = line["entry"]
         n = one["n"]
-        if not one["cause"] and one["said"][0] == "prompt": found.setdefault(one["mind"], [first(one["said"][3]), 0])
-        if one["mind"] in found: found[one["mind"]][1] = one["at"]
+        if not one["cause"] and one["said"][0] == "ask": found.setdefault(one["agent"], [first(one["said"][3]), 0])
+        if one["agent"] in found: found[one["agent"]][1] = one["at"]
       if until is not None and n >= until: break
   at = lambda seconds: time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(seconds))
-  return [{"sessionId": f"{os.path.basename(place(cwd))}.{mind}", "cwd": cwd, "title": title, "updatedAt": at(last)} for mind, (title, last) in sorted(found.items(), key=lambda one: -one[1][1])]
+  return [{"sessionId": f"{os.path.basename(place(cwd))}.{agent}", "cwd": cwd, "title": title, "updatedAt": at(last)} for agent, (title, last) in sorted(found.items(), key=lambda one: -one[1][1])]
 
 
 class Agent:
@@ -515,13 +515,13 @@ class Agent:
     if not one or one.closed: raise Wrong(-32002, "Resource not found", {"sessionId": params.get("sessionId")})
     return one
 
-  def begin(self, id, params, mind="", show=True):
+  def begin(self, id, params, agent="", show=True):
     if not isinstance(params.get("mcpServers", []), list): raise Wrong(-32602, "mcpServers is no list")
-    one = Session(self.editor, self.folder(params), mind, show)
+    one = Session(self.editor, self.folder(params), agent, show)
     def begun(why):
       if why: return self.editor.refuse(id, *why.args)
       self.sessions[one.id] = one
-      self.editor.answer(id, {**({} if mind else {"sessionId": one.id}), **({"configOptions": one.options()} if one.options() else {})})
+      self.editor.answer(id, {**({} if agent else {"sessionId": one.id}), **({"configOptions": one.options()} if one.options() else {})})
       servers = [str(server.get("name")) for server in params.get("mcpServers", []) if isinstance(server, dict)]
       if servers: print(f"furb takes MCP servers from its own settings, so these of the editor do not run: {', '.join(servers)}", file=sys.stderr, flush=True)
     threading.Thread(target=one.run, args=[begun], daemon=True).start()
@@ -531,15 +531,15 @@ class Agent:
     if method == "initialize":
       if not isinstance(params.get("protocolVersion"), int): raise Wrong(-32602, "protocolVersion is no number")
       self.editor.can, self.editor.begun = params.get("clientCapabilities") or {}, True
-      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
+      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "askCapabilities": {"embeddedContext": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
     if not self.editor.begun: raise Wrong(-32600, "the first request is initialize")
     if method == "session/new": return self.begin(id, params)
     if method in ("session/load", "session/resume"):
       cwd, name = self.folder(params), params.get("sessionId")
-      home, _, mind = name.partition(".") if isinstance(name, str) else ("", "", "")
-      if not mind or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "log")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
+      home, _, agent = name.partition(".") if isinstance(name, str) else ("", "", "")
+      if not agent or home != os.path.basename(place(cwd)) or not os.path.exists(os.path.join(place(cwd), "log")): raise Wrong(-32002, "Resource not found", {"sessionId": name})
       if name in self.sessions: self.sessions.pop(name).leave()
-      return self.begin(id, params, mind, method == "session/load")
+      return self.begin(id, params, agent, method == "session/load")
     if method == "session/list":
       if params.get("cursor") is not None: raise Wrong(-32602, "no page has this cursor")
       folders = [self.folder(params)] if params.get("cwd") is not None else self.folders or [os.getcwd()]
@@ -554,12 +554,12 @@ class Agent:
       if one:
         with one.lock: one.cancel()
       return None
-    if method in ("session/prompt", "session/set_config_option"):
+    if method in ("session/ask", "session/set_config_option"):
       one = self.session(params)
       with one.lock:
         if method == "session/set_config_option": return one.option(id, params.get("configId"), params.get("value"))
-        if not isinstance(params.get("prompt"), list): raise Wrong(-32602, "prompt is no list of blocks")
-        return one.prompt(id, params["prompt"])
+        if not isinstance(params.get("ask"), list): raise Wrong(-32602, "ask is no list of blocks")
+        return one.ask(id, params["ask"])
     raise Wrong(-32601, f"Method not found: {method}")
 
   def hear(self, line):

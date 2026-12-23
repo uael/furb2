@@ -7,7 +7,7 @@ description: Use before you write or review Rust that awaits, starts a process, 
 
 ## One thread
 
-One thread owns a session: `session::live` is the future of one `Runtime::block_on`, which asks neither `Send` nor `'static`. So a future borrows, its state needs no `Arc` and no mutex, and nothing changes a value between two awaits but the code of that thread. Only what the guest holds and calls is `Send`, as the `Arc` of its library, since wasmtime asks for it. Take the first form that fits.
+One thread owns a session: `session::live` is the future of one `Runtime::block_on`, which asks neither `Send` nor `'static`. So a future borrows, its state needs no `Arc` and no mutex, and nothing changes a value between two awaits but the code of that thread. Only what the interpreter holds and calls is `Send`, as the `Arc` of its library, since wasmtime asks for it. Take the first form that fits.
 1. **Futures in one function** borrow its state. A fixed number takes `join!` or `select_biased!`, a changing number takes `FuturesUnordered`.
 2. **A `Task` of the loop** owns what it needs and ends as a `Done`. `Session::took` is the one place that hears it, changes the state and gives the tasks that follow. So no channel stands between two parts.
 3. **Another thread** takes only what blocks or computes for long, by value, in `spawn_blocking`, as `apart` does. Its closure and its value are `Send` and `'static`.
@@ -48,12 +48,12 @@ async fn serve(from: &impl Source, asks: Vec<Ask>, most: Duration) -> Sizes {
 - `select_biased!` takes the first ready arm, so put first what must win, such as the stop. `select!` takes one at random.
 - `unix::signal` hears from its first poll until it ends or drops. Before and after that, the signal does what it does by default, and TERM ends the process. So poll it once before anything else, as `job::keep` does.
 - The log is the queue of each client, and `sends` reads on from the last row that this client got. So a slow client holds up nobody.
-- A wait on a process, a peer or the network has a limit, or it is an open act that a person sees by its name and can stop. Its error names what it waited for.
+- A wait on a process, a peer or the network has a limit, or it is an open call that a person sees by its name and can stop. Its error names what it waited for.
 - The daemon needs no orderly end: a kill at any moment is one. Only `furb run` ends its jobs, with `job::quit`.
 
 ## Processes
 
-- What must outlive the daemon is a job: a folder made whole, and a keeper, `furb keep <folder>`, in a session of its own. It gets the lock of the folder as its stdin, writes its claim before it starts the command, and puts `end` into its place whole. The daemon waits for the lock and reads that file, so a new daemon hears the end as well.
+- What must outlive the daemon is a job: a folder made whole, and a supervisor, `furb keep <folder>`, in a session of its own. It gets the lock of the folder as its stdin, writes its claim before it starts the command, and puts `end` into its place whole. The daemon waits for the lock and reads that file, so a new daemon hears the end as well.
 - Where a future waits for a child, use `compio::process::Command`. `wait` takes the `Child` by value, so take its `id` first. A `Child` that drops runs on, and one that nobody waits for stays as a zombie. A `wait` that has begun still reaps its child after it was dropped.
 - `Child::kill` ends the leader alone. So a command leads a process group, and `rustix` signals the group. A leader that ends by itself leaves the rest of its group alive.
 - The number of a group is its own while one of its processes lives or its leader is not reaped. After that it can go to a stranger.
@@ -63,7 +63,7 @@ async fn serve(from: &impl Source, asks: Vec<Ask>, most: Duration) -> Sizes {
 ## Files
 
 - Replace a file whole with `files::replace`: a new file in the same folder, `sync_all`, `rename` over the old one, then `sync_all` of the folder.
-- The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on a fact before its commit.
+- The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on an entry before its commit.
 - Read as bytes a file that still grows: its last character can be torn, as `job::more` allows for.
 - A stored or sent shape only grows. A new field has a default, a reader passes over what it does not know, and no name changes its meaning. A test reads a file of each older shape.
 - One writer holds `File::try_lock` as long as it writes, on a file that nobody replaces or deletes, since the lock is on the open file and not on its path. A child that inherits the file holds the lock too, and the system frees it once each holder is gone. A look at a pid file or a socket lets two processes that start at once both win.

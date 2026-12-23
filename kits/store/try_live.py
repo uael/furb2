@@ -9,7 +9,7 @@ sys.path.insert(0, str(HERE.parents[1] / 'check'))
 from settings import WITHIN, Open
 
 KIT = 'about = "Greets."\n'
-MIND = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
+AGENT = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
 PLANTED = {
   'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes")\n', ''),
   'the clone stays old': ('await _store("upgrade", name)', 'await _store("holds", name)'),
@@ -24,7 +24,7 @@ def plays(s):
   def commit(word):
     notes.mkdir(exist_ok=True)
     (notes / 'kit.toml').write_text(KIT)
-    (notes / 'mind.py').write_text(MIND % word)
+    (notes / 'agent.py').write_text(AGENT % word)
     (notes / '.git').exists() or subprocess.run(['git', 'init', '--quiet', '-b', 'main'], cwd=str(notes), env=s.env, check=True)
     for words in ('add', '-A'), ('-c', 'user.name=ada', '-c', 'user.email=ada@example.com', 'commit', '--quiet', '-m', 'say ' + word):
       subprocess.run(['git', *words], cwd=str(notes), env=s.env, check=True)
@@ -55,7 +55,7 @@ def plays(s):
   law(not (s.folder / 'h/kits/hails').is_symlink() and [*(s.folder / 'h/repos').iterdir()] == [s.folder / 'h/repos/.lock'], 'its files stay', [*(s.folder / 'h/repos').iterdir()])
   law('no kit hails was installed' in (got := s.command('/uninstall hails')), '/uninstall of nothing', got)
   got = s.command('/run await install(%r)' % str(notes))
-  law('The kit hails runs' in got, 'install() of a mind', got)
+  law('The kit hails runs' in got, 'install() of an agent', got)
   s.end()
 
 
@@ -66,9 +66,9 @@ def fails(name=''):
       # A kit in the home of a person takes the place of the one that comes with furb.
       copy, (good, wrong) = s.folder / 'h/kits/store', PLANTED[name]
       shutil.copytree(str(HERE), str(copy))
-      text = (copy / 'mind.py').read_text()
+      text = (copy / 'agent.py').read_text()
       assert text.count(good) == 1, 'the fault has no place to stand'
-      (copy / 'mind.py').write_text(text.replace(good, wrong))
+      (copy / 'agent.py').write_text(text.replace(good, wrong))
     plays(s)
   except Exception as why:
     return '%s: %s' % (type(why).__name__, why)

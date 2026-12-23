@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into a reply of a model of OpenRouter: it reads ask.json and writes JSON lines, text, waits, and done at the end.
+"""Turns an ask of an agent into a reply of a model of OpenRouter: it reads ask.json and writes JSON lines, text, waits, and done at the end.
 A model is named openrouter/<maker>/<model>, and an effort can follow. The maker can be left out when one model alone has that name. The same
 turns always give the same bytes, so the host of the model reads them from its cache.
 
@@ -21,7 +21,7 @@ LONG = re.compile('context length|context window|too long|too many tokens', re.I
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openrouter.json')
 THOUGHTS = os.path.join(os.path.dirname(STATE), 'openrouter')
-HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 HINTS = {401: 'OpenRouter refuses the key: ', 402: 'OpenRouter has no credit left, add some at https://openrouter.ai/credits: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -29,9 +29,9 @@ TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs 
 # The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
-# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
-IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
-IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
+# A line that names a snapshot which the program see.py of the kit sight kept. The snapshot goes to the model after its line.
+SNAPSHOT = re.compile(r'^\[snapshot ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+SNAPSHOTS = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'snapshots')
 
 
 def say(**line):
@@ -65,7 +65,7 @@ def secret(place):
 def thoughts(name, ask):
   """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
   sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
-  for turn in ask['turns'] + [None]:
+  for turn in ask['history'] + [None]:
     made.append(os.path.join(THOUGHTS, sofar.hexdigest()[:32]))
     sofar.update(json.dumps(turn).encode())
   return made
@@ -87,13 +87,13 @@ def save(path, value):
   os.replace(part, path)
 
 
-def images(texts):
-  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+def snapshots(texts):
+  """The snapshots that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
   and what was cached changes only then."""
   found, total = {}, 0
-  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
+  for name in dict.fromkeys(name for text in texts for name in SNAPSHOT.findall(text)):
     try:
-      with open(os.path.join(IMAGES, name), 'rb') as file:
+      with open(os.path.join(SNAPSHOTS, name), 'rb') as file:
         found[name] = base64.b64encode(file.read()).decode()
     except OSError:
       continue  # it was removed after its days, or no program here ever saw it
@@ -108,16 +108,16 @@ def images(texts):
 
 def messages(ask, calls, places=(), sight=True):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
-  with what it thought before it. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
-  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
-  made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['turns'][-1]) == 'assistant'
-  at, seen = 0, images(text for name, text in ask['turns'] if whose([name]) == 'user') if sight else {}
-  for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * more, whose):
-    turns = [*turns]
-    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
-    looks = [one for name in IMAGE.findall(text) * (role == 'user') if name in seen for one in (
-      {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
-    kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(turns)
+  with what it thought before it. A snapshot stands after the text that names it, and in a message of its own after a result, which takes text alone."""
+  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
+  made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['history'][-1]) == 'assistant'
+  at, seen = 0, snapshots(text for name, text in ask['history'] if whose([name]) == 'user') if sight else {}
+  for role, history in itertools.groupby(ask['history'] + [['go on', '']] * more, whose):
+    history = [*history]
+    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
+    looks = [one for name in SNAPSHOT.findall(text) * (role == 'user') if name in seen for one in (
+      {'type': 'text', 'text': '[snapshot %s]' % name}, {'type': 'snapshot_url', 'snapshot_url': {'url': 'data:snapshot/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
+    kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(history)
     if calls and role == 'assistant':
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
       made.append({'role': role, 'content': None, 'tool_calls': [call]})
@@ -132,7 +132,7 @@ def messages(ask, calls, places=(), sight=True):
 
 
 # Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
-MADE_UP = re.compile(r'^(?:(#(?:reply|craft)\d+)|#(?:(?:from )?(?:bash|read|write|files|prompt|reply|craft|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
+MADE_UP = re.compile(r'^(?:(#(?:reply|first_programs)\d+)|#(?:(?:from )?(?:bash|read|write|files|ask|reply|first_programs|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
 # A comment, or a text of a program. The second group of a long one is empty when it is still open.
 TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
 
@@ -272,7 +272,7 @@ def window(name, url, heads):
 
 
 def attempt(ask, settings):
-  """Ask once. The name of the mind and its first turn keep a conversation on the host that holds its cache."""
+  """Ask once. The name of the agent and its first turn keep a conversation on the host that holds its cache."""
   url = (os.environ.get('OPENROUTER_BASE_URL') or settings['url']).rstrip('/')
   heads = {'Authorization': 'Bearer ' + secret(settings['key']), 'Content-Type': 'application/json', 'X-Title': 'furb'}
   name, effort = re.fullmatch(r'[^/]+/(.+?)(?:/(%s))?' % EFFORTS, ask['model']).groups()
@@ -288,7 +288,7 @@ def attempt(ask, settings):
     body = {'model': name, 'messages': messages(ask, calls, places, sight), 'stream': True, 'usage': {'include': True}, 'reasoning': effort and {'effort': effort},
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}},
       'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
-      'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()}
+      'session_id': hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()}
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
       used, thought = listen(urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
@@ -299,8 +299,8 @@ def attempt(ask, settings):
       said = no.read().decode(errors='replace')
       if places and no.code == 400 and re.search('reasoning|thinking|signature|thought', said):
         places = ()  # a host that does not take back what it gave is asked without it
-      elif sight and no.code in (400, 404, 422) and 'image' in said:
-        sight = False  # the model takes no image, and it reads the name and the size of each
+      elif sight and no.code in (400, 404, 422) and 'snapshot' in said:
+        sight = False  # the model takes no snapshot, and it reads the name and the size of each
       elif calls and no.code in (400, 404, 422) and 'tool' in said:
         calls = False  # the model takes no tool, and it is asked for text
       else:

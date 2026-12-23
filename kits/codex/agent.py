@@ -1,6 +1,6 @@
 """codex: the models of ChatGPT."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/codex/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/codex/agent.py", span()) shows it.
 import shlex
 
 def codex(device=False):
