@@ -48,8 +48,9 @@ sandbox stand beside it as a cache: they can be thrown away, and a check compare
 once, by its digest. Everything else derives from the log.
 
 The file carries the version of its tables (93). A start brings an older log up in one transaction. It refuses a log of a newer furb, and
-one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
-not understand.
+one from before the new words, whose programs call functions that are gone. Each stays as it is. The version alone says who may write there. Refused: no version, only a look at the columns (45), since an older furb
+then writes into a log that it does not understand. The step itself adds each column that is missing (88), so it also brings up a log of
+version 3 from a working copy where that number meant another change. A step for each number (60) would break on such a log.
 
 furb writes over no file that it did not make, and deletes none that it cannot read.
 
@@ -226,6 +227,9 @@ A reply that was cut in the middle is asked again by the program too, after a li
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
 When the accounts, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
 A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
+
+One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
+`kits.openai.services`, and no new program. A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
 
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M.

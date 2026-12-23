@@ -136,6 +136,8 @@ def welcome():
   return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else text((f"{model} answers as {one['who']}", "accent")) if one.get("who") else None,
     *[text((what, "dim"), lead=(f"{sign:<8}", "accent")) for sign, what in rows], "", text(("What you start goes on when you close this window.", "faint"))))
 
+def crowd(): return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
+
 @widget("talk")
 def talked(i):
   mine = i.who == "@" + me.who or not i.who
