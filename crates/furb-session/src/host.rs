@@ -9,7 +9,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{BORN, Home, SCRATCH, Session, Stand, Want, flows, known},
+  session::{BORN, Home, Session, Stand, Want, flows, known},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
@@ -28,6 +28,8 @@ mod counts;
 const LOOK: f64 = 0.5;
 /// After so many seconds with no word of a window, its machine is gone.
 const SILENT: f64 = 35.0;
+/// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
+const GONE: &str = ".gone";
 
 /// What the loop waits for.
 enum Job {
@@ -81,9 +83,22 @@ async fn run(job: Job) -> Came {
   }
 }
 
-/// Whether the log of an agent was lost: its jobs or its last commits stand there without it. A new log would give their names again.
+/// Do this with a log, and once more on its spare when the log proves to be damaged.
+fn mended<T>(log: &Path, open: impl Fn() -> Result<T>) -> Result<T> {
+  open().or_else(|why| if Log::mend(log)? { open() } else { Err(why) })
+}
+
+/// Whether the log of an agent was lost with no spare: its jobs or its last commits stand there without it. A new log would give their names again.
 fn lost(folder: &Path) -> bool {
-  !folder.join("log").exists() && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
+  !Log::stands(&folder.join("log")) && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
+}
+
+/// Delete what is left of an agent. What a command made can refuse to go, such as a file of another account: that alone stays, and each start
+/// tries again.
+fn left(gone: &Path) {
+  if gone.exists() && let Err(why) = clear(gone) {
+    disk::note(&format!("{} stays until the next start: {why}", gone.display()));
+  }
 }
 
 /// Delete a folder, also one in which a command took away its own right to write, as a cache of modules does.
@@ -111,20 +126,22 @@ impl Host {
     if lost(&folder.join(MAIN)) {
       return Err(Fault(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
     }
-    let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
+    let was = if Log::stands(&main) { mended(&main, || known(&Log::open(&main)?))? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
     let people = People::new(folder.join("people.json"), account()?, now())?;
     let mut host = Self { lock: Held::new(folder.join("lock")), full: None, people, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
-    if !main.exists() {
+    if !Log::stands(&main) {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
     }
+    left(&host.folder.join(GONE));
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       let one = one.map_err(Fault::at(&host.folder))?;
-      if one.path().join("log").is_file() {
+      let log = one.path().join("log");
+      if Log::stands(&log) {
         let name = one.file_name().to_string_lossy().into_owned();
-        let session = Session::new(&name, one.path(), Rc::clone(&host.home))?;
+        let session = mended(&log, || Session::new(&name, one.path(), Rc::clone(&host.home)))?;
         host.agents.insert(name, session);
       }
     }
@@ -209,18 +226,15 @@ impl Host {
       }
     }
     for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
-      let (folder, mut left) = (self.folder.join(name), false);
-      for one in fs::read_dir(&folder).map_err(Fault::at(&folder))? {
-        let path = one.map_err(Fault::at(&folder))?.path();
-        match if path.is_dir() { clear(&path) } else { fs::remove_file(&path) } {
-          // What a command left in its scratch folder can refuse to go, such as a file of another account. That alone then stays.
-          Err(_) if path.ends_with(SCRATCH) => left = true,
-          gone => gone.map_err(Fault::at(&path))?,
-        }
+      // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
+      let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
+      fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
+      let mut to = gone.join(&name);
+      while to.exists() {
+        to.add_extension("again");
       }
-      if !left {
-        fs::remove_dir(&folder).map_err(Fault::at(&folder))?;
-      }
+      fs::rename(&folder, &to).map_err(Fault::at(&folder))?;
+      left(&to);
     }
     Ok(())
   }
@@ -453,8 +467,8 @@ impl Host {
         None => begin.row,
       };
       let plain: String = label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-      // The session keeps files of its own there too, such as its socket.
-      let taken = |name: &str| self.agents.contains_key(name) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
+      // The session keeps files of its own there too, such as its socket. A key of furb begins with one of these words, and one of an agent with its name.
+      let taken = |name: &str| ["ask", "done", "stop", "wrote"].contains(&name) || self.agents.contains_key(name) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
       let (mut name, mut n) = (plain.clone(), 1);
       while taken(&name) {
         n += 1;
@@ -528,6 +542,17 @@ impl Host {
       }
     }
     Ok(())
+  }
+
+  /// Set aside each log that is damaged, since that can be why the loop ended.
+  fn mend(&self) {
+    for name in self.agents.keys() {
+      match Log::mend(&self.folder.join(name).join("log")) {
+        Ok(true) => disk::note(&format!("the log of {name} is damaged, so the next start goes on from its spare")),
+        Ok(false) => {}
+        Err(why) => disk::note(&format!("the log of {name} cannot be looked at: {why}")),
+      }
+    }
   }
 
   /// How long nothing can be due but what the loop waits for.
@@ -638,7 +663,7 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
 }
 
 /// Ready once the process that started this daemon is gone, which the end of stdin says. A daemon that serves more than one run never is.
-async fn left(once: bool) -> Result<()> {
+async fn alone(once: bool) -> Result<()> {
   if !once {
     return pending().await;
   }
@@ -648,9 +673,17 @@ async fn left(once: bool) -> Result<()> {
 /// Live until a log fails, or, for the daemon of one run, until the process that started it is gone. A kill at any moment ends it as well as
 /// anything else does.
 pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Result<()> {
+  let ended = serve(&mut host, socket, once).await;
+  if ended.is_err() {
+    host.mend();
+  }
+  ended
+}
+
+async fn serve(host: &mut Host, socket: UnixListener, once: bool) -> Result<()> {
   let mut work = Pool::new();
   work.push(run(Job::Accept(Rc::new(socket))));
-  let mut gone = pin!(left(once).fuse());
+  let mut gone = pin!(alone(once).fuse());
   loop {
     for job in host.due()? {
       work.push(run(job));

@@ -1,7 +1,7 @@
 //! disk: what a session needs of the disk under it: the files that it opened, still at their place, and room to keep what follows.
 use crate::{Fault, Result};
 use furb_machine::files;
-use std::{fs, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
+use std::{fs, io::{self, Write as _}, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 
 /// With less room than this no event is taken: what follows from one could not be kept.
 const ROOM: u64 = 64 << 20;
@@ -26,6 +26,12 @@ impl Held {
     }
     Err(Fault(format!("{} is no longer the file that this daemon opened: the folder of the session was moved, deleted or replaced, so the daemon ends", self.0.display())))
   }
+}
+
+/// Say in the log of the daemon what failed, where all goes on without it.
+pub(crate) fn note(what: &str) {
+  // With no stderr nobody is there to be told.
+  if writeln!(io::stderr(), "furb: {what}").is_err() {}
 }
 
 /// Why no event is taken now, when the disk has no room.

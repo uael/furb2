@@ -6,7 +6,7 @@ _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
-- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work here, and everywhere=True for what holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
 - await wish("their words", of="wish3") when they say more of one, or say it again: then it is open again.
 - print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
@@ -70,21 +70,24 @@ async def _rewrite(how, kind="wish"):
     _own[own] = new
     return got
 
+def _human(name): return name[:1] == "@" and name.split()[0] != "@furb"  # furb itself speaks to an agent under that name
+
 def _person():
   """Who gave the command that runs now, or nobody when an agent calls."""
-  return getattr(asking.get(), "who", "")
+  who = getattr(asking.get(), "who", "")
+  return who if _human(who) else ""
 
 def _speaker(words, source=""):
   """The person who said these words, here or in the text of a source, so nothing stands on the list that nobody said."""
   parts = _parts(words)
-  said = [t for t in reversed(history + inbox) if t[0][0] == "@"]
+  said = [t for t in reversed(history + inbox) if _human(t[0])]
   for name, text in [((said or [["@people"]])[0][0], source)] if source else said:
     if parts and all(p in _flat(text) for p in parts): return name.split()[0]
   raise Refused(f"no person said this, so copy their words as they stand: {words[:200]!r}")
 
 def _line(r):
   state = {"open": "is open", "rule": "holds always", "done": "is done", "dropped": "was dropped"}[r["state"]]
-  return f"{r['id']} {state}: {' … and: '.join(_quotes(r)) if r['state'] in ('open', 'rule') else r['words'][:80]}" + (f" ({r['why']})" if r.get("why") else "")
+  return f"{r['id']} {state}: {' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))}" + (f" ({r['why']})" if r.get("why") else "")
 
 def _mine(r): return r["agent"] == me.name and r.get("tree", "") == _own.get("tree", "")
 
@@ -129,17 +132,20 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
   return id
 
-def _proof(command, cwd):
+async def _proof(command, cwd):
+  """Its exit code is the verdict, also where bash raises nothing: a search that finds nothing, or a pipe that was cut."""
   was, me.cwd = me.cwd, cwd
-  try: return bash(command)
+  try: run = bash(command)
   finally: me.cwd = was
+  if (got := await run).code: raise Refused(f"exit {got.code}: {command[:200]}")
+  return got
 
 async def prove(id="", command=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
   if not id: return await _again()
   await _load()
   r = _named(_all(), id)
-  if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if t[0][0] == "@") for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
+  if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if _human(t[0])) for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
     raise Refused(f"You have not heard this yourself. Read what was said of {r['id']}, do what it still lacks, and then prove it again:\n{said}")
   who, cwd = _person() or r["who"], me.cwd
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
@@ -194,7 +200,7 @@ async def messages(about=""):
 
 # What an agent reads of the list by itself.
 
-def _read(one): return any(t[0][0] == "@" and t[1] == one["text"] for t in history)
+def _read(one): return any(_human(t[0]) and t[1] == one["text"] for t in history)
 
 async def _look():
   """Tell what the list holds for this agent, and later what others changed of it, before a model is asked."""
@@ -228,14 +234,14 @@ async def _later(*_): await _look()
 
 @on("message")
 async def _heard(who, to, about, text):
-  if who[0] != "@" or to[:1] == "@": return
+  if not _human(who) or to[:1] == "@": return
   _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)
 
 @on("answered")
 async def _replied(who, id, value, *_):
-  if isinstance(value, str) and who[:1] == "@": await _keep(who, value)
+  if isinstance(value, str) and _human(who): await _keep(who, value)
 
 @on("done", "stop", "tick")
 async def _rests(*_):

@@ -24,11 +24,15 @@ PLANTS = [
   ("what is asked again stays done", 'r["state"] = "rule" if always or r["state"] == "rule" else "open"', 'r["state"] = "rule" if always else r["state"]'),
   ("a wish ends and its agent never read what was said of it", "if not _person() and r[\"id\"] not in", "if False and r[\"id\"] not in"),
   ("a message of a person is kept nowhere", "  await _look()\n  await _keep(who, text)\n", "  await _look()\n"),
+  ("furb itself is taken for a person", ' and name.split()[0] != "@furb"', ""),
+  ("what was said again of a wish that is over is told to nobody", "' … and: '.join(q if r['state'] in ('open', 'rule') else q[:80] for q in _quotes(r))", "' … and: '.join(_quotes(r)) if r['state'] in ('open', 'rule') else r['words'][:80]"),
   ("a wish that comes while it is proved is done with no proof", '  r = _named(_all(), id)\n', '  r = next((r for r in _all() if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
+  ("a test that fails and says nothing proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 1):"),
+  ("a command that was cut proves a wish", "(got := await run).code:", "(got := await run).code not in (0, 141):"),
   ("a wish is done though the person says no", 'elif _person() or await ask(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await ask(bool, f"Is this done? {r[\'words\']}", who)]:'),
   ("a change of another agent is lost", "_hashlib.sha256(old.encode()).hexdigest() if old else None", "_hashlib.sha256((await _load(), _own[own])[1].encode()).hexdigest() if old else None"),
   ("two wishes at once take one name", "      if _own[own] == old: raise\n      continue\n", "      if _own[own] == old: raise\n      return got\n"),
@@ -87,7 +91,7 @@ def _begun(texts, Walk, *kits):
       if not rest: return
       name, (kind, _, words) = rest[0]
       if kind == "bash" and "grep -rl" in words[0]: w.give(name, [0, "\n".join("./" + path.rpartition("/")[2] for path in w.disk if "/said/" in path)]); continue
-      w.give(name, person if kind == "ask" else [proof, "it failed" if proof else "it holds"] if kind == "bash" else w.good(kind, words))
+      w.give(name, person if kind == "ask" else [proof, "it holds" if not proof else "" if words[0][:5] == "test " else "it failed"] if kind == "bash" else w.good(kind, words))
   def does(code, **how): w.give(w.reply(), [code, 100]); settle(**how)
   w.settle, w.does, w.replies_open = settle, does, lambda: [n for n, a in w.open.items() if a[0] == "reply"]
   return w
@@ -97,7 +101,7 @@ def proves(texts, Walk):
   w = _begun(texts, Walk); state = lambda: [r["state"] for r in rows(w)]
   w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada')")
   if state() != ["open", "open"]: return f"two wishes are {state()}"
-  w.does("await prove('wish1', 'check')", proof=1)
+  for command, code in ("check", 1), ("test -f a", 1), ("test -f a | b", 141): w.does(f"await prove('wish1', '{command}')", proof=code)  # bash raises for the first alone
   if state() != ["open", "open"]: return "a wish is done though its command failed"
   w.does("await prove('wish1', 'check')")
   if state() != ["done", "open"] or rows(w)[0]["proof"] != "check": return f"after a proof the list holds {rows(w)}"
@@ -211,6 +215,9 @@ def gathers(texts, Walk):
   if rows(new)[0]["state"] != "open" or not all(text in str(new.furb.history) for text in kept.values()): return f"an agent that never heard him ends his wish: {rows(new)}, and it read {new.furb.history}"
   new.does("await prove('wish1', 'check')")
   if rows(new)[0]["state"] != "done": return f"an agent that read what he said cannot end his wish: {rows(new)}"
+  if not new.replies_open(): new.say(""); new.settle()
+  new.does("print(await wishes(every=True))")
+  if "wish1 is done: message 0 … and: message 1" not in str(new.furb.history): return f"who asks what was done here is told a part of it: {new.furb.history}"
 
 def reaches(texts, Walk):
   """A rule for each folder is known in another one, and any folder can take it back."""
@@ -239,4 +246,16 @@ def raced(texts, Walk):
   w.give(name, got); w.settle()
   if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
 
-SCENES = {"a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+def itself(texts, Walk):
+  """furb itself tells an agent something under the name @furb. That is no wish of a person: it is kept nowhere, sorted by nobody and proves no words of his."""
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')")
+  w.step("message", "@furb", "", "", "the log came back from a spare"); w.settle()
+  if not w.replies_open(): w.say(""); w.settle()
+  if "the log came back" not in str(w.furb.history + w.furb.inbox): return "the agent never read it, so this proves nothing"
+  w.does("await wish('the log came back')")
+  if not w.replies_open(): w.say(""); w.settle()
+  if kept := [path for path in w.disk if "@furb" in path]: return f"what furb said is kept as his words: {kept}"
+  if len(rows(w)) != 1: return f"what furb said is a wish: {rows(w)}"
+  if told := [text for name, text in w.furb.history + w.furb.inbox if name == "wishes" and "stands on no list" in text and "came back" in text]: return f"the agent is asked to sort what furb said: {told}"
+
+SCENES = {"furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

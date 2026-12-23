@@ -4,7 +4,7 @@ No daemon and no model take part. Each case must hold, and each planted fault mu
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.rewind]
-# when = "change"
+# when = "after"
 # reads = ["kits/rewind"]
 # ///
 import ast, os, pathlib, subprocess, sys, tempfile
@@ -20,6 +20,7 @@ PLANTS = [
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
   ("a repository inside is walked", "grep -zv '/$'", "cat"),
+  ("a repository with no new file is not kept", " || true; } | xargs -0 -r du", "; } | xargs -0 -r du"),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
 ]
 
@@ -40,7 +41,8 @@ class Place:
 
   def run(self, name, *words, week="2026-01", stdin=""):
     env = {**os.environ, "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}", "WEEK": week}
-    ran = subprocess.run(["sh", "-c", self.scripts[name], "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
+    # as furb-session runs each command: a step of a pipe that fails is a failure
+    ran = subprocess.run(["bash", "-o", "pipefail", "-c", self.scripts[name], "sh", *words], cwd=self.work / "deep", env=env, input=stdin, capture_output=True, text=True)
     return ran.returncode, ran.stdout
 
   def keep(self, week="2026-01"):
@@ -106,7 +108,14 @@ def inside(at):
   held = subprocess.run(["git", "ls-tree", "--name-only", tree], cwd=at.work, env={**os.environ, **store}, capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
   assert held == [".gitignore", "a", "new"], held
 
-CASES = one_change, weeks, large, inside
+def clean(at):
+  """A repository where git knows each file is kept too, and comes back."""
+  was, big = at.keep()
+  (at.work / "a").write_text("two\n")
+  now, _ = at.keep()
+  assert not big and at.back(now, was) is None and at.files()["a"] == "one\n", at.files()
+
+CASES = clean, one_change, weeks, large, inside
 
 def broken(text):
   told = []

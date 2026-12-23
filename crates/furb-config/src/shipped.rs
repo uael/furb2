@@ -73,12 +73,6 @@ pub(crate) fn texts(shipped: &Shipped, config: &Config, model: &str) -> Result<T
   Ok(Texts { kernel: text(&shipped.root.join("interpreter/kernel.py"))?, engine: text(&shipped.root.join("text/engine.py"))?, kits })
 }
 
-/// The parts that each kit brings to a window.
-pub(crate) fn windows(config: &Config) -> Result<Vec<(String, String)>> {
-  let kits = config.running().map(|kit| (kit.name.clone(), kit.folder.join("window.py"))).filter(|(_, path)| path.exists());
-  kits.map(|(name, path)| Ok((name, text(&path)?))).collect()
-}
-
 /// What each model reads before its turns: how to work here, and the code that runs under it. A kit that an agent took by itself
 /// stands in its turns, so taking one leaves the start of each request as it was.
 pub(crate) fn system(shipped: &Shipped, config: &Config, texts: &Texts) -> Result<String> {
