@@ -1,4 +1,5 @@
 """choose in the window: what an agent asks people is a card with what each answer does and shows. It takes no key before tab or a press, so a message that is typed stays one, and what is chosen or typed in it outlives a restart."""
+import textwrap
 
 which = state("choice", at="")
 
@@ -14,7 +15,7 @@ def form(a):
   many = bool(re.match(r"list\[(typing\.)?Literal\[", answer_type))
   found = re.fullmatch(r"(?:typing\.)?Literal(\[.*\])( \| str)?", answer_type[5:-1] if many else answer_type, re.S)
   values = {str(v): v for v in ast.literal_eval(found[1])} if found else {"yes": True, "no": False} if answer_type == "bool" else {"done": None} if answer_type == "None" else {}
-  return types.SimpleNamespace(parts=parts, step=step, answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), until=said.get("until"))
+  return types.SimpleNamespace(parts=parts, step=step, answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), weights=said.get("weights", {}), until=said.get("until"))
 
 def held(a, f):
   """What this person did with a question so far: the answer that he stands on, those that he marked, and his own words."""
@@ -142,17 +143,20 @@ def presses(on):
 def _(on): return {"pick": "press chooses it, and a second press answers", "turn": "press shows this question", "step": "press changes this part", "on": "press to answer"}.get(on.split(" ")[0])
 
 def one(i, f, s, on):
-  """An answer: its number, its name, whether the agent recommends it, and what it does."""
+  """An answer: its number, its name, whether the agent recommends it, what speaks for and against it, and its weight at the right, below those of the others."""
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", on=f"choice pick {i}")
+  weight = f"  {f.weights[label]:>3}/100" if label in f.weights else ""
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), right=(weight, "dim"), fill="mark" if here else "", on=f"choice pick {i}")
 
 def tall(node, wide):
   """About how many rows a widget takes."""
   kind, how, inside, *_ = node
   if kind == "e": return 1 + inside.count("\n")
-  if kind == "t": return 1 if how.get("cut") else sum(1 + len(line) // wide for line in "".join(piece[0] for piece in inside).splitlines() or [""])
+  if kind == "t":
+    wide = max(8, wide - sum(len(piece[0]) for side in ("lead", "right") for piece in pieces(how.get(side) or "")))
+    return 1 if how.get("cut") else sum(len(textwrap.wrap(line, wide)) if len(line) > wide else 1 for line in "".join(piece[0] for piece in inside).splitlines() or [""])
   rows = [tall(one, wide) for one in (inside if kind in "cr" else [inside])]
   return max(rows, default=0) if kind == "r" else sum(rows)
 
@@ -215,15 +219,19 @@ def choices(f, s, on):
 def low(a, f, s, rows, room):
   """The card of a window that is too low for all of it: the answers first, and pagedown reads what asks and the preview in their place. None where all has room."""
   shown = f.looks.get(f.names[s.at], ["", ""])[1] if s.at < len(f.names) else ""
-  asks, picks = tall(markdown(a.words[2], width()), width()), sum(tall(one, width()) for one in rows)
+  wide = width() - 4  # a row wraps at a word, so it can need more than its letters do
+  asks, picks = tall(markdown(a.words[2], width()), wide), sum(tall(one, wide) for one in rows)
   if min(asks, 5) + picks + 6 * any(look[1] for look in f.looks.values()) <= room: return
   if not shown and asks + picks <= room: return
+  short_ = picks + 2 > room  # then each answer has one row, and pagedown reads what speaks for and against all of them
   if s.open:
-    said, more = fitted("all", "\n\n".join([a.words[2], *[shown] * bool(shown)]), s.all, width(), max(3, room - 2))
+    answers = [f"**{name}**  {f.looks[name][0]}" for name in f.names if short_ and f.looks.get(name, [""])[0]]
+    said, more = fitted("all", "\n\n".join([a.words[2], *answers, *[shown] * bool(shown)]), s.all, width(), max(3, room - 2))
     cuts.setdefault("all", (0, 0, 0))
     return [said, text(*(more or [(" that is all of it", "faint")]), cut=True)]
   cuts["shut"] = 0, 1, 1
   title = next((line for line in a.words[2].split("\n") if line.strip()), "")
+  if short_: rows = [[one[0], {**one[1], "cut": True}, *one[2:]] if one[0] == "t" else one for one in rows]
   return [*([markdown(a.words[2], width())] if asks + picks < room else [text(*inline(title), cut=True)]), "", *rows]
 
 def body(a, f, s, rows, used):
@@ -288,7 +296,7 @@ def rests(below):
   return plate(column(text(*[("your message waits: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
-def presses(below):
+def keys_wait(below):
   if not takes.on: return below
   a = current(waiting())
   if not a: return below

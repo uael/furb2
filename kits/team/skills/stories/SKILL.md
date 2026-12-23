@@ -19,7 +19,7 @@ A word of his is no entry of an inbox. In the reply in which you read it, it bec
 
 Write what holds now, in plain words of your own, with the day. Keep his measure, his case, his reason, his example and how strongly he said it: a precise wish that became "good to use" binds nobody. Of 2,412 points on one subject every fourth had a place that had lost such a part, and nobody had seen it, since each writer believed that all was in. So a second reader compares the line with the words. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
 
-**Look for what he did not say.** In a long or spoken message he begins a thing and leaves it open: go over it once more for these, and close each. Then ask of each wish what it leaves out and what would hurt him later, and put that into the line too, before anything is built.
+**Look for what he did not say.** In a long or spoken message he begins a thing and leaves it open: go over it once more for these, and close each. When you talk one through with him, each answer decides the next question: ask or look up what it opened, and fix no list of questions at the start. Then ask of each wish what it leaves out and what would hurt him later, and put that into the line too, before anything is built.
 
 He names one fault of a thing today, and the next ones in the days after. So open the thing in the running product before you write, and look for a line that says the opposite.
 
@@ -73,6 +73,8 @@ He decides how, and what it costs. You decide what a person must be able to do. 
 You rest. What wakes you: a word of a person, an expert who says that a line holds or cannot, and the watch, which plays the runs of now by itself and asks no model. Then play that story, change the list, and rest again. No round of status, no plan that nobody asked for.
 
 All that you know stands in the list and in the text beside it, so a compaction takes nothing from you. What you would miss after one belongs there now.
+
+After a day on which he said much, read the list and the rules that took it in whole, once: lines that say one thing become one, shorter and with no claim or measure lost.
 
 When he corrects you, find the question above that would have told you before, and write what you learned of him into the text of your folder, as what people expect here. Your measure is how often he says a thing again. It falls, or you work in the wrong way.
 

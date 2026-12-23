@@ -1,17 +1,20 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
-import getpass
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
 LINES = {"/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
-  "got = await choose('some', ['a', 'b'], many=True); chose = [*globals().get('chose', []), got]",
+  "got = await choose('some', ['a', 'b'], best=[], many=True); chose = [*globals().get('chose', []), got]",
   "left = choose('left', ['a', 'b'], best='b')",
   "got = await choose('timed', ['a', 'b'], best='b', within=5); times = [*globals().get('times', []), got]",
-  "await asyncio.gather(choose('p', ['a']), choose('q', ['b'], to='@ada'))",
+  "await asyncio.gather(choose('p', ['a'], 'a'), choose('q', ['b'], 'b', to='@ada'))",
   "choose('timed', ['a', 'b'], best='b', within=5); answer(6)", "choose('gone', ['a', 'b'], best='b', within=5).cancel()",
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
+  ("a choice recommends nothing", "if not best and (within", "if within and not best and (within"),
+  ("the heaviest answer is not what is recommended", "weights[x] == top)", "weights[x] != top)"),
+  ("the weight of an answer is lost", "weights[name] = said.pop(0)", "said.pop(0)"),
+  ("an answer hides that it has no weight", "weights.get(x, -1)", "weights.get(x, 0)"),
   ("a time that ran out is told to nobody", "  finish(a, value)\n", ""),
   ("a question that is over stays open for people", '  send("stop", a.id)\n', ""),
   ("one choice for several takes one text", 'f"list[{answer_type}]" if many else answer_type', "answer_type"),
@@ -53,7 +56,23 @@ def left(texts, Walk):
   """An answer that no program awaits is told with what was asked, and what a client can offer stands in the call."""
   w, name, words, _ = _asks(texts, Walk, "q = choose('Which store?', {'a': 'one'}, best='a', to='@ada')", "a")
   if [t[1] for t in w.furb.history if t[0] == name] != ["Which store?\na"]: return f"the agent reads {[t for t in w.furb.history if t[0] == name]}"
-  if words != ["@ada", "typing.Literal['a'] | str", "Which store?", [{"looks": {"a": ["one", ""]}, "best": ["a"], "until": 0}]]: return f"the call is {words}"
+  if words != ["@ada", "typing.Literal['a'] | str", "Which store?", [{"looks": {"a": ["one", ""]}, "best": ["a"], "weights": {}, "until": 0}]]: return f"the call is {words}"
+
+def weighed(texts, Walk):
+  """The weight of each answer stands beside what is said of it, for any client, and one that lacks it among others is refused with its name."""
+  w, name, words, _ = _asks(texts, Walk, "q = choose('which', {'a': [82, 'fast', '# p'], 'b': [40.5, 'slow']}, best='a')", "a")
+  if words[3][0]["weights"] != {"a": 82, "b": 40.5} or words[3][0]["looks"] != {"a": ["fast", "# p"], "b": ["slow", ""]}: return f"the call is {words}"
+  _, _, words, _ = _asks(texts, Walk, "q = choose('which', {'a': [40, 'fast'], 'b': [82, 'slow']})", "a")
+  if words[3][0]["best"] != ["b"]: return f"the heaviest is not recommended: {words}"
+  for options, wrong in ("{'a': [82, 'fast'], 'b': 'slow'}", "['b']"), ("{'a': [820, 'fast'], 'b': [4, 'slow']}", "['a']"):
+    w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"choose('which', {options})", 100])
+    if any(a[0] == "ask" for a in w.open.values()): return f"people are asked with {options}"
+    if not any(f"or none has one: {wrong}" in t[1] for t in w.furb.history + w.furb.inbox): return f"{options} is refused without {wrong}"
+  for rest in "['a', 'b']", "{'a': [50, 'x'], 'b': [50, 'y']}", "['a', 'b'], many=True":
+    w = Walk(texts, ["choose"]); w.step("ask", "ask9", "int", "work", [])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [f"choose('which', {rest})", 100])
+    if any(a[0] == "ask" for a in w.open.values()) or not any("name the most correct answer" in t[1] for t in w.furb.history + w.furb.inbox): return f"people are asked though nothing is recommended: {rest}"
 
 def late(texts, Walk):
   """When the time runs out what the agent recommends holds, at that moment, and people are asked no more."""
@@ -72,7 +91,7 @@ def dropped(texts, Walk):
   if left := [n for n, a in w.open.items() if a[0] == "ask"]: return f"{left} is still asked"
   laws(w)
 
-SCENES = {"a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late}
+SCENES = {"a program that asks is stopped": dropped, "a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late, "a choice with weights": weighed}
 
 def quiet(w):
   """A card that comes takes no key."""
@@ -130,6 +149,19 @@ TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["
 say("meanwhile I work")
 await bash("sleep 1")
 say(f"got {await asyncio.gather(*those)}")"""
+def typed(w):
+  """He types a message at once when a question comes, with nothing in the input before. It stands in the talk as his message, and the question stays open until he turns to it."""
+  w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
+  w.type("leave it for now\r"); w.until("I read it"); w.until("tab or a press answers it")
+  assert "got SQLite" not in w.text() and "got leave" not in w.text(), w.text()
+  w.type("\t"); w.until("↵ answers"); w.type("1\r"); w.until("got SQLite")
+
+def weighs(w):
+  """At each answer of a choice stands its weight and what speaks for and against it, all in sight, before he moves."""
+  w.resize(100, 40); w.until("to main +script"); w.type("Go\r"); w.until("┃ Which store")
+  for said in "SQLite  recommended  one file, but one writer .*82/100", "Postgres  many writers, but a server to keep .*61/100", "Files  nothing to learn, but no search .* 9/100": w.until(said)
+  w.resize(60, 24); w.until("(?s)82/100.*61/100.* 9/100.*Type your own answer")  # a low window cuts what is said of an answer, and no answer
+
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
   w.until("to main +script"); w.type("Go\r")
@@ -181,10 +213,18 @@ say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
 two = await ask(int, "How many?", to="@people")
 three = await ask(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
 say(f"got {one} {two} {three}")""", plain),
+  "typed": ("""if "asked" in globals(): say("I read " + "it")
+else:
+  asked = choose("Which store?", ["SQLite", "Postgres"], best="SQLite")
+  say(f"got {await asked}")""", typed),
+  "weighs": ("""await choose("Which store?", {"SQLite": [82, "one file, but one writer"], "Postgres": [61, "many writers, but a server to keep"], "Files": [9, "nothing to learn, but no search"]}, best="SQLite")""", weighs),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
   "runs_out": ("""try: won
 except NameError:  # the news that nobody answered asks for one more reply, which runs this again
   won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
   say(f"got {won}")""", runs_out),
 }
-WINDOW_PLANTS = {"reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}
+WINDOW_PLANTS = {
+  "typed": ("if a and takes not in dialogs: dialogs.append(takes)", "if a and takes not in dialogs: dialogs.append(takes); takes.on = True"),
+  "weighs": ('right=(weight, "dim")', 'right=("", "dim")'),
+  "reads_on": ("if sum(rows) <= high: return", "if 1: return"), "reads_low": ("if small := low(", "if small := 0 and low(")}
