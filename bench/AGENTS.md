@@ -9,6 +9,7 @@ The same real tasks in furb and in other harnesses, on one model, judged by hidd
 - **Read how a run won before you count it**: search its last request in `bodies/` for what it fetched and which files outside of its room it read.
 - **A harness is in the table or its row says what was tried.** `smoke` proves a new one for less than a cent, before a task costs six.
 - **A run that the machine or the network ended is no run of its harness.** One of furb had no interpreter, asked no model and was judged 0 of 9. `broken` marks such a run in its line, no table counts it, and `play` begins it once more. One that did not start, or whose judge gave no verdict, is told as a fault and gets no line: repair its cause first.
+- **The rate of furb is told twice**: as it was, and without the runs that a proven defect of furb ended, each named with it. `blame` writes that beside a run, and proven means a case or a landing that shows the defect. A guess stays in the first rate.
 - **Copy the build before a round**: `cp -cR target/builds/<commit>` into `v2/` of the store, and name it by `--furb`, `--root` and `--label`. The folder of a build goes when nobody runs it.
 - What stands in `runs.jsonl` over all labels and tasks together is no table: each harness played other tasks and another number of times. Compare the means of each task.
 

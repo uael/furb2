@@ -3,8 +3,9 @@
 
   bench.py prepare                                      clone each task with what it needs, then prove its judge: the known solution passes, no change fails
   bench.py smoke <harness,..> [option]..                one tiny task in each harness, for less than a cent: it reaches the model, works alone and ends
-  bench.py play <rounds> <harness,..> [option]..        play each task in each harness, side by side, and add a line for each run to runs.jsonl
+  bench.py play <rounds> <harness,..> [option]..        play each task in each harness until it has so many runs, side by side, and add a line for each to runs.jsonl
   bench.py finish <run>..                               judge a run whose harness ended while this program was stopped
+  bench.py blame <run> <defect>                         name the proven defect of furb by which a run failed, with what shows it: the table then also tells the rate without it
   bench.py board <results>                              keep what the public Harness Leaderboard counted on the tasks of flash, from a copy of its folder results
   bench.py table [option]..                             a row for each harness beside the public board, as Markdown, and on what furb loses. --label chooses among the runs of furb
   bench.py verdict [option]..                           whether furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money
@@ -407,6 +408,13 @@ class Run:
   def logs(self): return sorted(path for path in self.home.rglob("log" if self.harness == "furb" else "*.jsonl") if path.is_file() and (self.harness == "furb" or "/projects/" in str(path)))
 
 
+def blame(run, defect):
+  """Names the proven defect of furb by which a run failed, with the case or the landing that shows it."""
+  rows = lines(RUNS); failed = [row for row in rows if row["run"] == run and row["harness"] == "furb" and not row["reward"]]
+  if not failed: sys.exit(f"no failed run of furb is named {run}")
+  failed[-1]["defect"] = defect; put(RUNS, "".join(json.dumps(row) + "\n" for row in rows))
+
+
 def finish(*names):
   for name in names:
     row = json.loads((STORE / "runs" / name / "began.json").read_text())
@@ -484,9 +492,9 @@ def smoke(harnesses):
 
 
 def play(rounds, harnesses):
-  names, tasks = harnesses.split(","), asked(); todo = [(name, task) for _ in range(int(rounds)) for task in tasks for name in names]; cost, had = dearest([name for name, _ in todo]), spent()
-  if had + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {had:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
-  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {had:.2f} of {BOUND:g} are spent", flush=True); port = served(names)
+  names, tasks = harnesses.split(","), asked(); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
+  if paid + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
+  print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); port = served(names)
   def one(pair):
     try:
       for _ in range(2):
@@ -583,6 +591,9 @@ def table():
     ours = of("furb"); a = sum(row["reward"] for row in ours); worse = [f"{ratio(name, key):.2f} times its {what}" for what, key in used.items() if ratio(name, key) > 1.05]
     if a / len(ours) < solved / len(mine): worse.insert(0, f"{a} of {len(ours)} solved against {solved} of {len(mine)}, which equal ones show in {chance(a, len(ours), solved, len(mine)):.0%} of the draws")
     losses.append(f"furb loses to {name} on: " + "; ".join(worse) if worse else f"furb loses to {name} on nothing")
+  if ended := [row for row in of("furb") if row.get("defect")]:
+    left, solved = [row for row in of("furb") if not row.get("defect")], lambda some: f"{sum(row['reward'] for row in some)} of {len(some)}"
+    print(f"\nfurb solved {solved(of('furb'))}, and {solved(left)} without the runs that a proven defect of furb ended: " + "; ".join(f"{row['run']}, {row['defect']}" for row in ended))
   if every := {task: list(map(sum, zip(*known["tasks"][task].values()))) for task in tasks if task in known["tasks"]}:
     print(f"\nOf {len(known['whole'])} harnesses, three tries each, the board counted: " + ", ".join(f"{task} {k} of {n}" for task, (k, n) in every.items()))
     if ours := of("furb"): print(f"furb solved {sum(row['reward'] for row in ours)}, where a middling harness of the board would solve {sum(every[row['task']][0] / every[row['task']][1] for row in ours):.1f} with a spread of {math.sqrt(sum((lambda p: p * (1 - p))(every[row['task']][0] / every[row['task']][1]) for row in ours)):.1f}")
@@ -644,4 +655,4 @@ if __name__ == "__main__":
     one = todo.pop(0)
     if one[:2] == "--" and one[2:] in given and todo: given[one[2:]] = todo.pop(0)
     else: words.append(one)
-  {one.__name__: one for one in (prepare, smoke, launch, play, finish, board, table, verdict, why, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])
+  {one.__name__: one for one in (prepare, smoke, launch, play, finish, blame, board, table, verdict, why, parts, turns)}.get(words[0] if words else "", lambda *_: sys.exit(__doc__))(*words[1:])
