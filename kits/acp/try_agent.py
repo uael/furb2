@@ -1,0 +1,446 @@
+#!/usr/bin/env python3
+"""Plays an editor of the Agent Client Protocol on agent.py and a real daemon, whose model is a script. It asks no model.
+
+Run it with no argument, after a build of furb. It also runs the cases on copies with a planted fault, each of which must fail.
+Name cases to run those alone, with the faults that they see.
+"""
+import concurrent.futures, json, os, queue, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+FURB = next((one for one in (os.path.join(ROOT, 'target', kind, 'furb') for kind in ('release', 'debug')) if os.path.exists(one)), 'furb')
+LIMIT = 40
+# The model: the last word of the last question names the play, and the reply after n replies to it is part n.
+MODEL = r'''#!/usr/bin/env python3
+import json, os, sys
+turns = json.load(open('ask.json'))['turns']
+at = max(n for n, (name, _) in enumerate(turns) if name.startswith('prompt'))
+plays = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'plays.json')))
+play = plays[turns[at][1].split('\n[close with')[0].split()[-1]]
+n = sum(name.startswith('reply') for name, _ in turns[at:])
+text = play[min(n, len(play) - 1)]
+for part in text.splitlines(True):
+  print(json.dumps({'text': part}), flush=True)
+print(json.dumps({'done': {'used': 1000 + n}}), flush=True)
+'''
+PLAYS = {
+  'work': ['await read("a.txt")\nawait write("a.txt", "new\\n")\nawait bash("echo out")', 'tell("I wrote it")\nclose("all done")'],
+  'fails': ['await bash("echo broken; exit 3")', 'close("it failed")'],
+  'short': ['close("short answer")'],
+  'other': ['close("other answer")'],
+  'yes': ['x = await prompt(bool, "Shall I go on?", "@people")\nclose(f"got {x}")'],
+  'colour': ['x = await prompt(str, "Which colour?", "@people")\nclose(f"got {x}")'],
+  'number': ['x = await prompt(int, "How many?", "@people")\nclose(f"got {x + 1}")'],
+  'slow': ['await bash("sleep 61.5")', 'close("slept")'],
+  'dies': ['await bash("sleep 2; echo once >> once")', 'close("went on")'],
+}
+
+
+class Place:
+  """A folder of work with its own home of furb. Its daemons end with it."""
+
+  def __init__(self, program):
+    self.program, self.base, self.editors = program, tempfile.mkdtemp(prefix='ta', dir='/tmp'), []
+    self.base = os.path.realpath(self.base)
+    self.work = os.path.join(self.base, 'w')
+    kit = os.path.join(self.work, '.furb/kits/scripted')
+    os.makedirs(kit)
+    os.makedirs(os.path.join(self.base, 'home/.cache'))
+    os.symlink(os.environ.get('FURB_GUEST') and os.path.dirname(os.environ['FURB_GUEST']) or os.path.expanduser('~/.cache/furb-v2'), os.path.join(self.base, 'home/.cache/furb-v2'))
+    self.put('.furb/kits/scripted/kit.toml', 'about = "A script in place of a model."\ndefault = false\n\n[provider]\nmodels = ["scripted", "second", "all/*"]\nprogram = "model.py"\n')
+    self.put('.furb/kits/scripted/model.py', MODEL)
+    os.chmod(os.path.join(kit, 'model.py'), 0o755)
+    self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
+    self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
+    self.put('a.txt', 'old\n')
+    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada')
+
+  def put(self, name, text):
+    with open(os.path.join(self.work, name), 'w') as file:
+      file.write(text)
+
+  def editor(self, **can):
+    self.editors.append(Editor(self, can))
+    return self.editors[-1]
+
+  def daemons(self):
+    every = subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines()
+    return [int(line.split()[0]) for line in every if ' serve ' + self.work in line]
+
+  def door(self):
+    [name] = os.listdir(os.path.join(self.base, 'h/sessions'))
+    one = socket.socket(socket.AF_UNIX)
+    one.connect(os.path.join(self.base, 'h/sessions', name, 'door'))
+    return one
+
+  def end(self):
+    for one in self.editors:
+      one.child.kill()
+      one.child.wait()
+    for pid in self.daemons():
+      os.kill(pid, signal.SIGTERM)
+    until = time.time() + 5
+    while self.daemons() and time.time() < until:
+      time.sleep(0.05)
+    for pid in self.daemons():
+      os.kill(pid, signal.SIGKILL)
+    shutil.rmtree(self.base, ignore_errors=True)
+
+
+class Editor:
+  """The other side of the protocol: it writes requests, and keeps all that comes."""
+
+  def __init__(self, place, can):
+    self.place, self.can, self.count, self.heard, self.new = place, can, 0, [], queue.Queue()
+    self.child = subprocess.Popen([sys.executable, place.program], cwd=place.work, env=place.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    threading.Thread(target=self.reads, daemon=True).start()
+
+  def reads(self):
+    for line in self.child.stdout:
+      self.new.put(json.loads(line))
+    self.new.put(None)
+
+  def send(self, line):
+    self.child.stdin.write((line if isinstance(line, str) else json.dumps(dict(line, jsonrpc='2.0'))).encode() + b'\n')
+    self.child.stdin.flush()
+
+  def ask(self, method, **params):
+    self.count += 1
+    self.send({'id': self.count, 'method': method, 'params': params})
+    return self.count
+
+  def wait(self, holds, what, since=0, limit=LIMIT):
+    """The first message that holds, of those from since on."""
+    until = time.time() + limit
+    while True:
+      for one in self.heard[since:]:
+        if holds(one):
+          return one
+      since = len(self.heard)
+      try:
+        one = self.new.get(timeout=max(0, until - time.time()))
+      except queue.Empty:
+        raise AssertionError('no %s came, and last: %s' % (what, json.dumps(self.heard[-3:])[-1500:])) from None
+      if one is None:
+        raise AssertionError('the agent ended before %s' % what)
+      self.heard.append(one)
+
+  def answer(self, id):
+    return self.wait(lambda one: one.get('id') == id and 'method' not in one, 'answer to %s' % id)
+
+  def call(self, method, **params):
+    return self.answer(self.ask(method, **params))
+
+  def begins(self):
+    return self.call('initialize', protocolVersion=1, clientCapabilities=self.can)['result']
+
+  def opens(self):
+    self.begins()
+    got = self.call('session/new', cwd=self.place.work, mcpServers=[])
+    assert 'result' in got, got
+    self.id = got['result']['sessionId']
+    return got['result']
+
+  def says(self, text, id=None):
+    return self.ask('session/prompt', sessionId=id or self.id, prompt=[{'type': 'text', 'text': text}])
+
+  def ends(self, text, id=None):
+    got = self.answer(self.says(text, id))
+    assert 'result' in got, got
+    return got['result']['stopReason']
+
+  def updates(self, kind='', id=None):
+    all_ = [one['params'] for one in self.heard if one.get('method') == 'session/update']
+    return [one['update'] for one in all_ if one['sessionId'] == (id or self.id) and one['update']['sessionUpdate'].startswith(kind)]
+
+  def text(self, who='agent_message', id=None):
+    return ''.join(one['content']['text'] for one in self.updates(who + '_chunk', id))
+
+  def asked(self, method):
+    return self.wait(lambda one: one.get('method') == method, method)
+
+
+def handshake(place):
+  one = place.editor()
+  assert one.call('session/new', cwd=place.work, mcpServers=[])['error']['code'] == -32600
+  hello = one.begins()
+  assert hello['protocolVersion'] == 1 and hello['agentCapabilities']['loadSession'], hello
+  assert one.call('session/fly')['error']['code'] == -32601
+  assert one.call('session/new', cwd='.', mcpServers=[])['error']['code'] == -32602
+  assert one.call('session/prompt', sessionId='none', prompt=[])['error']['code'] == -32002
+  assert one.call('session/list')['result'] == {'sessions': []} and not place.daemons()
+  one.send('{no json')
+  one.wait(lambda got: got.get('error', {}).get('code') == -32700, 'parse error')
+  one.send({'method': 'nobody/knows'})
+  one.call('session/list')
+  assert sum('error' in got for got in one.heard) == 5, one.heard
+
+
+def work(place):
+  one = place.editor()
+  one.opens()
+  assert one.ends('Do the work') == 'end_turn'
+  assert 'await read("a.txt")' in one.text('agent_thought') and one.text('agent_thought').count('close("all done")') == 1, one.text('agent_thought')
+  assert one.text('agent_thought').count('```') == 4, one.text('agent_thought')
+  assert one.text() == 'I wrote it\n\nall done', one.text()
+  assert not one.text('user_message'), one.text('user_message')
+  calls = {call['name']: call for call in one.updates('tool_call') if call['sessionUpdate'] == 'tool_call'}
+  path = os.path.join(place.work, 'a.txt')
+  assert calls['read']['locations'] == [{'path': path}] and calls['bash']['title'] == '$ echo out', calls
+  assert calls['write']['content'] == [{'type': 'diff', 'path': path, 'oldText': 'old\n', 'newText': 'new\n'}], calls
+  last = {update['toolCallId']: update for update in one.updates('tool_call_update')}
+  assert {update['status'] for update in last.values()} == {'completed'} and len(last) == 3, last
+  assert 'out' in last[calls['bash']['toolCallId']]['content'][0]['content']['text'], last
+  assert one.ends('It fails') == 'end_turn'
+  bad = [update for update in one.updates('tool_call_update') if update['status'] == 'failed']
+  assert len(bad) == 1 and 'broken' in bad[0]['content'][0]['content']['text'] and 'exit 3' in bad[0]['content'][0]['content']['text'], bad
+
+
+def form(place):
+  one = place.editor(elicitation={'form': {}})
+  one.opens()
+  turn = one.says('Say yes')
+  got = one.asked('elicitation/create')
+  assert got['params']['message'] == 'Shall I go on?' and got['params']['requestedSchema']['properties']['answer'] == {'type': 'boolean'}, got
+  one.send({'id': got['id'], 'result': {'action': 'accept', 'content': {'answer': True}}})
+  assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'got True', one.text()
+  # Who passes the form by can still answer with a message.
+  since = len(one.heard)
+  turn = one.says('Name a colour')
+  got = one.wait(lambda got: got.get('method') == 'elicitation/create', 'form', since)
+  one.send({'id': got['id'], 'result': {'action': 'decline'}})
+  assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text().endswith('Which colour?'), one.text()
+  assert one.ends('blue') == 'end_turn' and one.text().endswith('got blue'), one.text()
+
+
+def choice(place):
+  one = place.editor()
+  one.opens()
+  turn = one.says('Say yes')
+  got = one.asked('session/request_permission')
+  assert [(option['name'], option['kind']) for option in got['params']['options']] == [('yes', 'allow_once'), ('no', 'reject_once')], got
+  one.send({'id': got['id'], 'result': {'outcome': {'outcome': 'selected', 'optionId': got['params']['options'][1]['optionId']}}})
+  assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'got False', one.text()
+
+
+def message(place):
+  one = place.editor()
+  one.opens()
+  assert one.ends('Ask the number') == 'end_turn' and 'How many?' in one.text() and 'got' not in one.text(), one.text()
+  assert one.ends('many') == 'end_turn' and 'still waits for int' in one.text(), one.text()
+  assert one.ends('41') == 'end_turn' and one.text().endswith('got 42'), one.text()
+  assert one.ends('A short') == 'end_turn' and one.text().endswith('short answer'), one.text()
+
+
+def elsewhere(place):
+  """A person answers in another place, so the question of the editor goes."""
+  one = place.editor(elicitation={'form': {}})
+  one.opens()
+  turn = one.says('Name a colour')
+  got = one.asked('elicitation/create')
+  with place.door() as door, door.makefile('rb') as lines:
+    door.sendall(b'{"who": "bob"}\n{"facts": 0}\n')
+    for line in lines:
+      fact = json.loads(line).get('fact')
+      if fact and fact['cause'] and fact['said'][0] == 'prompt':
+        break
+    door.sendall(json.dumps({'key': 'k1', 'to': fact['mind'], 'answer': 'prompt%d' % fact['row'], 'value': 'red'}).encode() + b'\n')
+    assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'got red', one.text()
+  assert one.asked('$/cancel_request')['params'] == {'requestId': got['id']}
+
+
+def cancel(place):
+  one = place.editor()
+  one.opens()
+  turn = one.says('Be slow')
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'tool_call', 'tool call')
+  begun = time.time()
+  one.send({'method': 'session/cancel', 'params': {'sessionId': one.id}})
+  assert one.answer(turn)['result'] == {'stopReason': 'cancelled'} and time.time() - begun < 5, one.heard[-3:]
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('status') == 'failed', 'end of the tool call')
+  turn = one.says('Be slow')
+  one.send({'method': 'session/cancel', 'params': {'sessionId': one.id}})
+  assert one.answer(turn)['result'] == {'stopReason': 'cancelled'}
+  assert one.ends('A short') == 'end_turn' and one.text().endswith('short answer'), one.text()
+
+
+def closed(place):
+  """A session that the editor closes ends what runs in it."""
+  one = place.editor()
+  one.opens()
+  turn = one.says('Be slow')
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'tool_call', 'tool call')
+  assert one.call('session/close', sessionId=one.id)['result'] == {}
+  assert one.answer(turn)['result'] == {'stopReason': 'cancelled'}
+  with place.door() as door, door.makefile('rb') as lines:
+    door.settimeout(10)
+    door.sendall(b'{"who": "bob"}\n{"facts": 0}\n')
+    for line in lines:
+      fact = json.loads(line).get('fact')
+      if fact and fact['said'][0] == 'stop':
+        break
+
+
+def again(place):
+  one = place.editor()
+  id = one.opens()['sessionId']
+  one.ends('A short')
+  one.child.stdin.close()
+  one.child.wait(10)
+  one = place.editor()
+  one.begins()
+  one.id = id
+  [found] = one.call('session/list', cwd=place.work)['result']['sessions']
+  assert found['sessionId'] == id and found['title'] == 'A short' and found['cwd'] == place.work and found['updatedAt'][:2] == '20', found
+  assert 'result' in one.call('session/load', sessionId=id, cwd=place.work, mcpServers=[])
+  assert one.text('user_message') == 'A short' and one.text() == 'short answer', (one.text('user_message'), one.text())
+  assert one.text('agent_thought') == '```python\nclose("short answer")\n```\n', one.text('agent_thought')
+  assert one.ends('An other') == 'end_turn' and one.text().endswith('other answer')
+  assert one.call('session/load', sessionId=id + '9', cwd=place.work, mcpServers=[])['error']['code'] == -32002
+  assert one.call('session/load', sessionId='0.main', cwd=place.work, mcpServers=[])['error']['code'] == -32002
+  one = place.editor()
+  one.begins()
+  one.id = id
+  assert 'result' in one.call('session/resume', sessionId=id, cwd=place.work, mcpServers=[])
+  assert not one.updates('agent') and not one.updates('user') and not one.updates('tool'), one.updates()
+  assert one.ends('A short') == 'end_turn' and one.text() == 'short answer', one.text()
+  assert one.call('session/close', sessionId=id)['result'] == {}
+  assert one.call('session/prompt', sessionId=id, prompt=[{'type': 'text', 'text': 'A short'}])['error']['code'] == -32002
+
+
+def two(place):
+  """Two sessions of one folder are two minds, which work at once and say nothing in each other."""
+  one = place.editor()
+  first = one.opens()['sessionId']
+  second = one.call('session/new', cwd=place.work, mcpServers=[])['result']['sessionId']
+  assert first != second
+  turns = one.says('A short', first), one.says('An other', second)
+  assert [one.answer(turn)['result']['stopReason'] for turn in turns] == ['end_turn'] * 2
+  assert (one.text(id=first), one.text(id=second)) == ('short answer', 'other answer')
+  turn = one.says('Say yes', second)
+  got = one.asked('session/request_permission')
+  assert got['params']['sessionId'] == second, got
+  one.send({'id': got['id'], 'result': {'outcome': {'outcome': 'selected', 'optionId': '0'}}})
+  one.answer(turn)
+  assert one.text(id=first) == 'short answer' and one.text(id=second).endswith('got True'), one.text(id=first)
+
+
+def command(place):
+  one = place.editor()
+  one.opens()
+  got = one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'available_commands_update', 'commands')
+  assert 'model' in [each['name'] for each in got['params']['update']['availableCommands']], got
+  assert one.ends('/model second') == 'end_turn' and one.text() == 'second' and not one.text('agent_thought'), one.text()
+  assert one.ends('/nobody has short') == 'end_turn' and one.text().endswith('short answer'), one.text()
+
+
+def option(place):
+  one = place.editor()
+  [model] = one.opens()['configOptions']
+  values = [each['value'] for each in model['options']]
+  assert model['currentValue'] == 'scripted' and 'second' in values and 'all/*' not in values, model
+  got = one.call('session/set_config_option', sessionId=one.id, configId='model', value='second')
+  assert got['result']['configOptions'][0]['currentValue'] == 'second', got
+  assert one.call('session/set_config_option', sessionId=one.id, configId='model', value='none')['error']['code'] == -32602
+  assert one.ends('A short') == 'end_turn'
+
+
+def killed(place):
+  one = place.editor()
+  one.opens()
+  turn = one.says('It dies')
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'tool_call', 'tool call')
+  [pid] = place.daemons()
+  os.kill(pid, signal.SIGKILL)
+  assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'went on', one.text()
+  assert len([update for update in one.updates('tool_call') if update['sessionUpdate'] == 'tool_call']) == 1, one.updates('tool_call')
+  with open(os.path.join(place.work, 'once')) as file:
+    assert file.read() == 'once\n'
+
+
+def asleep(place):
+  """What happened while the agent read nothing comes when it reads again, once each."""
+  one = place.editor()
+  one.opens()
+  turn = one.says('It dies')
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('sessionUpdate') == 'tool_call', 'tool call')
+  one.child.send_signal(signal.SIGSTOP)
+  try:
+    [pid] = place.daemons()
+    os.kill(pid, signal.SIGKILL)
+    subprocess.Popen([FURB, 'serve', place.work], env=place.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    until, ended = time.time() + LIMIT, False
+    while not ended and time.time() < until:
+      try:
+        with place.door() as door, door.makefile('rb') as lines:
+          door.settimeout(LIMIT)
+          door.sendall(b'{"who": "bob"}\n{"facts": 0}\n')
+          ended = any(fact and fact['said'][0] == 'close' for fact in (json.loads(line).get('fact') for line in lines))
+      except OSError:
+        time.sleep(0.05)
+  finally:
+    one.child.send_signal(signal.SIGCONT)
+  assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'went on', one.text()
+  assert [update['status'] for update in one.updates('tool')][-1] == 'completed', one.updates('tool')
+
+
+CASES = handshake, work, form, choice, message, elsewhere, cancel, closed, again, two, command, option, killed, asleep
+PLANTED = [  # the case that sees it, what stands in agent.py, and what stands there instead
+  (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
+  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "log")): return []', ''),
+  (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
+  (work, 'turn.id in (None, name) and turn.text == words[2]', 'False'), (work, 'words[3 if kind == "write" else 2]', 'words[0]'), (work, 'code.startswith(told) else ""', 'False else code'),
+  (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
+  (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
+  (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
+  (elsewhere, 'elif kind == "answer": self.settled(words[1])', ''), (elsewhere, '"method": "$/cancel_request"', '"method": "$/cancel"'),
+  (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"prompt"', 'self.event({"prompt"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
+  (again, 'mind, method == "session/load")', 'mind, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),
+  (closed, 'self.cancel()\n    if not self.turns: self.leave()', 'self.leave()'),
+  (two, 'if one["mind"] not in self.family: return', ''), (command, 'if order and any(', 'if False and any('), (command, 'any(one["name"] == order[1]', 'any(True'),
+  (option, ' and "*" not in one["name"]', ''), (option, 'if text != value: return', 'if False: return'), (option, 'self.model = value\n', 'pass\n'),
+  (asleep, 'if self.n: self.put({"facts": self.n})', 'if self.n: self.put({"facts": 0, "last": 0})'), (killed, 'if self.n: self.put({"facts": self.n})', 'if self.n: self.put({"facts": 0})'),
+]
+
+
+def fails(case, program):
+  place = Place(program)
+  try:
+    case(place)
+  except Exception as no:
+    return '%s: %s' % (type(no).__name__, no)
+  finally:
+    place.end()
+
+
+def main(names):
+  program, bad = os.path.join(HERE, 'agent.py'), 0
+  with open(program) as file:
+    source = file.read()
+  cases = [case for case in CASES if not names or case.__name__ in names]
+  planted = [one for one in PLANTED if one[0] in cases]
+
+  def sees(one):
+    case, old, new = one
+    with tempfile.TemporaryDirectory() as folder:
+      copy = os.path.join(folder, 'agent.py')
+      with open(copy, 'w') as file:
+        file.write(source.replace(old, new))
+      return old in source and fails(case, copy)
+
+  with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    for case, why in zip(cases, pool.map(lambda case: fails(case, program), cases)):
+      bad += bool(why)
+      print(case.__name__, why or 'holds', flush=True)
+    if bad:
+      return bad
+    for (case, old, new), seen in zip(planted, pool.map(sees, planted)):
+      bad += not seen
+      if not seen:
+        print('%s sees no fault when %r is %r' % (case.__name__, old, new), flush=True)
+  print('%d cases, %d planted faults, %d bad' % (len(cases), len(planted), bad))
+  return bad
+
+
+if __name__ == '__main__':
+  sys.exit(bool(main(sys.argv[1:])))
