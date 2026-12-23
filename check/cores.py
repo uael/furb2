@@ -37,7 +37,10 @@ def main():
     old = before[pid] if pid in before and before[pid][1] == row[1] else (0, "", 0, 0)
     who = whose(pid, after); cores[who] += (row[2] - old[2]) / took; system[who] += (row[3] - old[3]) / took
   for pid, row in before.items():  # it ended meanwhile, so its parent has now what it had used before the first look too
-    if pid not in after and row[0] in after: who = whose(row[0], after); cores[who] -= row[2] / took; system[who] -= row[3] / took
+    if pid in after: continue
+    heir = row[0]
+    while heir in before and heir not in after: heir = before[heir][0]  # a whole family that ended counts for who began it: without this one check that ended gave its session 80 of 14 cores
+    if heir in after: who = whose(heir, after); cores[who] -= row[2] / took; system[who] -= row[3] / took
   print(f"{sum(cores.values()):.1f} cores, {sum(system.values()):.1f} of them in the system, and {(last.pid - first.pid) % 99999 / took:.0f} new programs a second")
   for who, share in cores.most_common(16):
     if share > .05: print(f"{share:5.1f} ({system[who]:.1f} system) {' '.join(who.split())}")
