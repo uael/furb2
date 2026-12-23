@@ -9,7 +9,7 @@ use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
-use furb_protocol::{Asked, Look, MAIN};
+use furb_protocol::{Asked, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
@@ -603,19 +603,19 @@ impl Session {
       }
       Done::Heard { client, lines } => self.heard(client, lines),
       Done::Looked { client, key, got } => {
-        if let Some(one) = self.clients.get_mut(&client) {
-          match got {
-            Ok((name, value)) => one.put(&json!({"seen": key, name: value})),
-            Err(why) => one.refuse(&key, &why),
-          }
+        let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
+        one.looks -= 1;
+        match got {
+          Ok((name, value)) => one.put(&json!({"seen": key, name: value})),
+          Err(why) => one.refuse(&key, &why),
         }
-        Ok(Vec::new())
+        self.resume(client)
       }
       Done::Sent { client, well: true, bytes } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.sent(bytes);
         }
-        Ok(Vec::new())
+        self.resume(client)
       }
       Done::Sent { client, .. } => {
         self.clients.remove(&client);
@@ -1142,69 +1142,92 @@ impl Session {
     Ok(())
   }
 
+  /// Take the lines that waited until a client had read.
+  fn resume(&mut self, client: u64) -> Result<Vec<Task>> {
+    let held = self.clients.get_mut(&client).and_then(|one| one.held.take());
+    held.map_or(Ok(Vec::new()), |lines| self.heard(client, Some(lines)))
+  }
+
   /// What a client asked, line by line.
   fn heard(&mut self, client: u64, lines: Option<(usize, Vec<u8>)>) -> Result<Vec<Task>> {
     let Some((end, mut text)) = lines else {
       self.clients.remove(&client);
       return Ok(Vec::new());
     };
-    let mut tasks = Vec::new();
-    for line in String::from_utf8_lossy(text.get(..end).unwrap_or_default()).lines() {
-      let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
-      let (to, key, said, command, settles) = match one.caller.asked(line) {
-        Ok(Asked::Nothing) => continue,
-        Ok(Asked::Look { key, look }) => {
-          tasks.push(Task::Look { client, key, places: Arc::clone(&self.places), config: Arc::clone(&self.config), look });
-          continue;
-        }
-        Ok(Asked::Older { before, most }) => {
-          self.log.older(before, most, &mut one.said)?;
-          continue;
-        }
-        Ok(Asked::Event { to, key, said, command }) => (to.into_owned(), key, said, command, Vec::new()),
-        Ok(Asked::Answer { to, name, key, value }) => match self.log.question(&to, &name)?.map(|said| Call::of(&said)) {
-          Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == one.caller.who => {
-            let (said, to) = (said(&("answered", &one.caller.who, &name, value, asked.answer_type)), to.into_owned());
-            (to.clone(), key, said, None, vec![(to, name.into_owned())])
-          }
-          Some(Ok(Call::Ask(asked))) => {
-            one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.caller.who));
-            continue;
-          }
-          _ => {
-            one.refuse(&key, &format!("{to} asked nobody by the name {name}"));
-            continue;
-          }
-        },
-        Err(why) => {
-          one.refuse("", &why);
-          continue;
-        }
-      };
-      match self.agents.get(&to) {
-        None => {
-          one.refuse(&key, &format!("no agent is named {to}"));
-          continue;
-        }
-        Some(Life { halted: Some(why), .. }) => {
-          one.refuse(&key, &format!("{to} cannot go on: {why}"));
-          continue;
-        }
-        Some(_) => {}
+    let (mut tasks, mut read) = (Vec::new(), 0);
+    for line in text.get(..end).unwrap_or_default().split_inclusive(|byte| *byte == b'\n') {
+      if self.clients.get(&client).is_none_or(Client::full) {
+        break;
       }
-      // The key names the person too, so nobody takes the key of another or one of furb.
-      let event = Event { agent: to, key: Some(format!("{} {key}", one.caller.who)), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
-      if self.known(&event)? {
-        continue;
-      }
-      match command.and_then(|line| self.refuses(&event.agent, &line)) {
-        Some(why) => self.tell(&event, Err(why)),
-        None => self.receive(&event.agent.clone(), event),
+      read += line.len();
+      self.hear(client, &String::from_utf8_lossy(line), &mut tasks)?;
+    }
+    text.drain(..read);
+    if let Some(one) = self.clients.get_mut(&client) {
+      if read < end {
+        one.held = Some((end - read, text));
+      } else {
+        tasks.push(Task::Receive { client, stream: Rc::clone(&one.stream), rest: text });
       }
     }
-    text.drain(..end);
-    tasks.extend(self.clients.get(&client).map(|one| Task::Receive { client, stream: Rc::clone(&one.stream), rest: text }));
     Ok(tasks)
+  }
+
+  /// One line of a client.
+  fn hear(&mut self, client: u64, line: &str, tasks: &mut Vec<Task>) -> Result<()> {
+    let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
+    let (to, key, said, command, settles) = match one.caller.asked(line) {
+      Ok(Asked::Nothing) => return Ok(()),
+      Ok(Asked::Look { key, look }) => {
+        one.looks += 1;
+        tasks.push(Task::Look { client, key, places: Arc::clone(&self.places), config: Arc::clone(&self.config), look });
+        return Ok(());
+      }
+      Ok(Asked::Older { before, most }) => {
+        self.log.older(before, most, &mut one.said)?;
+        return Ok(());
+      }
+      Ok(Asked::Event { to, key, said, command }) => (to.into_owned(), key, said, command, Vec::new()),
+      Ok(Asked::Answer { to, name, key, value }) => match self.log.question(&to, &name)?.map(|said| Call::of(&said)) {
+        Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == one.caller.who => {
+          let (said, to) = (said(&("answered", &one.caller.who, &name, value, asked.answer_type)), to.into_owned());
+          (to.clone(), key, said, None, vec![(to, name.into_owned())])
+        }
+        Some(Ok(Call::Ask(asked))) => {
+          one.refuse(&key, &format!("{} must answer this, and not {}", asked.to, one.caller.who));
+          return Ok(());
+        }
+        _ => {
+          one.refuse(&key, &format!("{to} asked nobody by the name {name}"));
+          return Ok(());
+        }
+      },
+      Err(Refused { key, why }) => {
+        one.refuse(&key, &why);
+        return Ok(());
+      }
+    };
+    match self.agents.get(&to) {
+      None => {
+        one.refuse(&key, &format!("no agent is named {to}"));
+        return Ok(());
+      }
+      Some(Life { halted: Some(why), .. }) => {
+        one.refuse(&key, &format!("{to} cannot go on: {why}"));
+        return Ok(());
+      }
+      Some(_) => {}
+    }
+    // The key names the person too, so nobody takes the key of another or one of furb.
+    let event = Event { agent: to, key: Some(format!("{} {key}", one.caller.who)), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
+    if self.known(&event)? {
+      return Ok(());
+    }
+    match command.and_then(|line| self.refuses(&event.agent, &line)) {
+      Some(why) => self.tell(&event, Err(why)),
+      None => self.receive(&event.agent.clone(), event),
+    }
+    Ok(())
   }
 
   /// What each client has not read yet. The log is the only queue, so a slow client costs no memory.
