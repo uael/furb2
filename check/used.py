@@ -33,9 +33,9 @@ def brief(root):
   had, claim = lists(folder), folder / "claim"
   if any(said["build"] == build for said, _ in had) or claim.exists() and time.time() - claim.stat().st_mtime < CLAIM: return ""
   since = [f"{had[0][0]['build']}..{build}"] if had else ["-30", build]
-  landed = git(root, "log", "--format=%h %s", *since, "--", *SEEN)
+  landed = git(root, "log", "--format=%h %s", *since, "--", *SEEN, ":(exclude)*AGENTS.md")
   if not landed: return ""
-  stories = [row[1:].strip() for row in git(root, "diff", "-U0", *(since if had else [f"{build}~30", build]), "--", "docs/stories.toml").splitlines() if row[:1] == "+" and row[:3] != "+++"]
+  stories = [row[1:].strip() for row in git(root, "diff", "-U0", *(since if had else [f"{build}~30", build]), "--", "docs/stories.toml").splitlines() if row[:1] == "+" and "says = " in row and "run = " in row]
   folder.mkdir(exist_ok=True); claim.write_text(build)
   last = had[0][0]["maker"] if had else MAKERS[1]
   return "\n".join([
@@ -43,7 +43,7 @@ def brief(root):
     "Landed since the last round:", *landed.splitlines()[:40],
     *(["What a person can do since then, by docs/stories.toml:", *stories[:20]] if stories else []),
     *(["What the last rounds tried and found, so take something else:", *(f"{said['build']} by {said['maker']}: {text[:1500]}" for said, text in had[:3])] if had else []),
-    f"He plays by `FURB_ROOT=$PWD/target/builds/{build} uv run -q --no-project check/eye.py`, whose head gives its words, for 15 minutes at most, and ends his window by `down NAME`.",
+    f"He plays by `FURB_ROOT=$PWD/target/builds/{build} uv run -q --no-project check/eye.py`, whose head gives its words, for 15 minutes at most, and ends his window by `down NAME`. First what landed, then what always worked. He tells what hinders, surprises or looks wrong, and not only faults.",
     f"Keep his list by `python3 check/used.py {build} MAKER`, also when he found nothing."])
 
 def keep(root, build, maker, text):
