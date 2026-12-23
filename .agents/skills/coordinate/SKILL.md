@@ -27,11 +27,13 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 
 - It runs from `target/ready/furb`, which reads the texts that landed with it. So a half-written `text/engine.py` stops nobody.
 - One job of several GB at a time: two took the machine down, with each session on it.
+- An ask goes into the past of its expert at once, and he has one list. Look at what he owes by `await agents()` before you send one more. What can wait is a line of `docs/stories.toml`, which he takes when he is free. When a third ask would go first, the part has two subjects and needs a second expert who stays. A repair that a person wanted first landed 100 minutes late, behind nine other asks for one expert.
 - End what you started by the pid that you noted. `pkill furb` also ends the daemon of the person.
 
 ## Say where it stands
 
 - `python3 check/stories.py` shows what a person can do and what is left, in its order. Only a run through what a person uses makes a line hold. An exit 0 proves nothing until you have read the output, and a check that fails can be wrong itself: of 31 that failed in one sweep, 18 asked for names that were gone.
+- Main holds a landing before people have it, since its judge can hold the build back. Say that something is in use only once `git merge-base --is-ancestor <commit> $(basename $(readlink target/ready))` ends with 0.
 - Answer a person first and with what is true now: what he asked, then what is in work, then what is left. Take a doubt of his for a fault, and look before you defend. What he wants now goes before all queued work.
 
 ## What was tried
