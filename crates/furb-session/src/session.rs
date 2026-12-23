@@ -793,7 +793,7 @@ impl Session {
     for call in &event.settles {
       self.open.remove(call);
     }
-    if !event.settles.is_empty() {
+    if event.settles.iter().any(|call| LAST.iter().any(|(kind, _)| call.starts_with(kind))) {
       self.sweep();
     }
     if let Some(life) = &mut self.life {
