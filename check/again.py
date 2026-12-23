@@ -1,7 +1,7 @@
 """again: does the same log give the same session, call by call?
 
-It takes each session that furb v2 made of itself, copies its log, throws its saved pages away and opens it from its first event, in a daemon
-that can start no process, reach no network and write only into the copy. The daemon compares each call with the log, and an agent whose call
+It takes each session that furb v2 made of itself, copies its log without the saved memory beside it and opens it from its first event, in a daemon
+that can start no program but `id`, reach no network and write only into the copy. The daemon compares each call with the log, and an agent whose call
 differs stands still and says so.
 
   python3 check/again.py [folder...]     more folders of furb, each with sessions and snapshots. It exits 1 on a fault, and when it finds no session
@@ -16,7 +16,7 @@ The control changes one call of the longest log by one word, and the daemon must
 import hashlib, json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, ROOT, TMP
 
-WALL = """(version 1)(allow default)(deny process-fork)(deny network-outbound (remote ip))(deny file-write*)
+WALL = """(version 1)(allow default)(deny process-exec*)(allow process-exec* (literal "/usr/bin/id") (literal "{1}"))(deny network-outbound (remote ip))(deny file-write*)
 (allow file-write* (subpath "{0}") (literal "/dev/null"))"""
 
 def sessions(homes):
@@ -34,7 +34,7 @@ def speaks(place):
   return (place / "main/log").is_file()
 
 def copied(home, was, base):
-  """A copy of a session with no saved page and no open call, at the place that a folder of its own has."""
+  """A copy of a session with no saved memory and no open call, at the place that a folder of its own has."""
   shutil.rmtree(base, ignore_errors=True)
   (base / "w").mkdir(parents=True); (base / "home/.cache").mkdir(parents=True)
   (base / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
@@ -49,7 +49,7 @@ def copied(home, was, base):
       source, target = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10), sqlite3.connect(own / "log")
       source.backup(target); source.close(); target.close()
     db = sqlite3.connect(own / "log")
-    db.execute("delete from page"); db.execute("delete from call"); db.execute("update life set saved = 0, size = 0"); db.commit()
+    db.execute("delete from call"); db.commit()
     calls += db.execute("select count(*) from log where cause > 0").fetchone()[0]
     [(texts, ended)] = db.execute("select base, ended from life"); db.close()
     if not ended: agents.append(own.name)
@@ -60,7 +60,7 @@ def opened(base, place, agents, most=300):
   """Open the copy, and give why an agent stands still, or nothing once each one took one more event."""
   env = {**os.environ, "HOME": str(base / "home"), "FURB_HOME": str(base / "h")}
   with open(base / "daemon.log", "wb") as log:
-    daemon = subprocess.Popen(["sandbox-exec", "-p", WALL.format(base.resolve()), FURB, "serve", str(base / "w")], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+    daemon = subprocess.Popen(["sandbox-exec", "-p", WALL.format(base.resolve(), pathlib.Path(FURB).resolve()), FURB, "serve", str(base / "w")], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
   end, link, rest, took = time.monotonic() + most, None, b"", set()
   try:
     while time.monotonic() < end:

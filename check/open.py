@@ -2,7 +2,7 @@
 
 That one had 315 agents, 9,079 replies, 56,246 reads, 9,441 commands and 1 GB of results on 22 December 2026. One agent does real work of
 that type here, through the door and with a script in place of a model. Then the store gets so many agents like it, each with its own bytes
-in its log and with the pages of the first. The daemon starts on that, and a person asks the main agent: the time runs until he has the answer.
+in its log and with the saved memory of the first. The daemon starts on that, and a person asks the main agent: the time runs until he has the answer.
 
   python3 check/open.py [agents]      the control is one agent that must compute again and that holds 150 MB: both must show"""
 # /// script
@@ -65,12 +65,13 @@ class Large(Play):
     return took, self.most
 
   def grow(self, agents):
-    """Give the session so many agents like the main one, each with a file of its own. What stands before the saved pages is not played again, so there each gets bytes of its own."""
-    rows, size = 0, 0
+    """Give the session so many agents like the main one, each with a file of its own. What stands before the saved memory is not played again, so there each gets bytes of its own."""
+    rows, size, pages = 0, 0, self.place / "main/pages"
+    with pages.open("rb") as file: saved = int(file.read(200).split(b"\n")[1].split()[0])
     for n in range(1, agents):
-      log = self.place / f"agent{n}/log"; log.parent.mkdir(); shutil.copy(self.place / "main/log", log)
+      log = self.place / f"agent{n}/log"; log.parent.mkdir(); shutil.copy(self.place / "main/log", log); os.link(pages, log.with_name("pages"))
       db = sqlite3.connect(log); db.execute("pragma synchronous = off")
-      for row, digest, said in db.execute("select row, long, long.said from log join long on digest = long where kind = 'done' and row <= (select saved from life)").fetchall():
+      for row, digest, said in db.execute("select row, long, long.said from log join long on digest = long where kind = 'done' and row <= ?", [saved]).fetchall():
         said = said[:-1] + f',"agent{n} {row}"]'
         new = hashlib.sha256(said.encode()).hexdigest()
         db.execute("insert or ignore into long values(?, ?)", [new, said]); db.execute("update log set long = ? where row = ?", [new, row]); db.execute("delete from long where digest = ?", [digest])
@@ -93,7 +94,8 @@ def main():
       plain, small = alone.opens("a")
       alone.start(); alone.until("socket", 60, alone.open)
       alone.answer(alone.ask("c", "kept = b'x' * 150_000_000\nanswer(1)"), most=60)
-      alone.answer(alone.ask("e", "total = 0\nfor i in range(4_000_000): total += i\nanswer(1)"), most=60); alone.end()
+      for part in range(4): alone.answer(alone.ask(f"e{part}", "total = 0\nfor i in range(1_000_000): total += i\nanswer(1)"), most=60)  # one step of 4,000,000 is cut, since it computes too long
+      alone.end()
       slow, heavy = alone.opens("d")
     finally: alone.daemon.kill(); alone.daemon.wait()
     seen = slow > plain + 0.3 and heavy > small + 100

@@ -125,7 +125,9 @@ class Session:
         fault = f". Its last look failed: {why}"  # right while a log begins, and else a fault of the check itself
       if self.daemon.poll() is not None: break
       time.sleep(0.01)
-    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {self.rows('select name from call')}")
+    try: left = self.rows("select name from call")
+    except sqlite3.OperationalError as why: left = why  # a daemon that ended before it made its log: what it wrote is the reason
+    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {left}")
 
   def end(self):
     if self.daemon.poll() is not None: self.wrong.append(f"the daemon ended by itself: {self.told()}")
