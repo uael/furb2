@@ -6,7 +6,7 @@ A model can write words before its program or after it, or the start of a call o
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.replies]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
 import sys
