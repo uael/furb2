@@ -662,14 +662,31 @@ lines = [
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "text" },
   { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled", at = "text" },
-  { says = "He sees the cost of each agent, of the session and of the day, and what a subscription covers.", at = "kits/claude" },
   { says = "One or two agents at work all day stay well inside a subscription.", at = "kits/claude" },
 
   { says = "The context has a second view, which shows how much of the last answer came from the cache.", at = "window" },
-  { says = "He sees which agent and which session uses up the limit of an account, and what share of all its use is that of furb.", at = "kits/claude" },
+]
+
+[[story]]
+name = "counts-cost"
+when = "next"
+ruled = 2026-12-23
+wants = "I see what my work costs, who spends it and what is left, so no bill and no limit surprises me."
+way = [
+  "he presses a price",
+  "he sees what today and the last seven days cost, by agent, session, account, model, hour or day",
+  "what a subscription covers stands apart from what is to pay",
+  "he sees who uses up each limit, and changes a model or a bound there",
+]
+lines = [
+  { says = "He sees the cost of each agent, of the session and of the day, and what a subscription covers.", run = "window:spends", at = "kits/spending" },
+
+  { says = "He sees which agent and which session uses up the limit of an account, as its share of what furb spent there.", run = "window:uses_up", at = "kits/spending" },
+
   { says = "A price of zero stands only where nothing was used: what a subscription covers and a price that nobody knows are told in words.", at = "window" },
   { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "window" },
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", at = "kits/ceiling" },
+  { says = "He sees what share of all use of an account is that of furb, beside what his other programs spend there.", at = "kits/spending" },
 ]
 
 [[story]]
@@ -692,7 +709,8 @@ lines = [
   { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", at = "kits/improve" },
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "window" },
-  { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone", at = "kits" },
+  { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone + walks:two kits with one verb", at = "kits" },
+
   { says = "A small change of the window that he asks for in the window stands in it one minute after his words.", at = "window" },
   { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", at = "window" },
   { says = "In any project, with no copy of the repository of furb, an agent turns a script, a skill or a wish of his into a kit, such as a list of tasks or a view of his pull requests. It is tried before others get it, and looks as if furb had brought it.", at = "kits" },
