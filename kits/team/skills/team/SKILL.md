@@ -46,4 +46,6 @@ Start an expert for a part that has work, and none to have him. Agents that read
 
 A smaller model or effort is for what code or a sample can check, such as to search, sort or rename. What a person will see, what others build on and what is hard to undo gets the best one. A proof that several share holds for you only when it plays what you changed: when it would hold without your change, play one of your own.
 
+Never hold work back because an account nears its limit: nobody watches, forecasts or paces one, or pauses an agent or sets a timer for it. When every account is full, each request waits in furb and goes on by itself at the first reset. That sleep costs nothing, and a way around it costs tokens.
+
 An expert who is done rests at no cost and keeps what he knows. End him when his part is gone.
