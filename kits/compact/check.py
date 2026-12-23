@@ -25,6 +25,7 @@ PLANTS = [
   ("a past that was cut in need is asked its old questions", "and not one.done(): one.cancel()", "and False: one.cancel()"),
   ("a kit that comes late looks at nothing", '  await _grown("")', "  pass"),
   ("all that is chosen stays, however long", "if _size(name) <= left:", "if True:"),
+  ("an owner with many skills keeps nothing of its work", "max(20000, settings", "max(5000, settings"),
   ("what did not fit is told to nobody", "* bool(gone)", "* False"),
   ("a fault of another kit keeps the past from shrinking", "except Exception as e: to_inbox", "except ZeroDivisionError as e: to_inbox"),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
@@ -219,6 +220,18 @@ def fits(texts, Walk):
   if size > 50_000 or len(held) != 3: return f"after it {size:.0f} tokens stand there, and of the long parts {held}"
   if not any(name == "past" and "too long to stay" in text for name, text in stands) or not any(name == "ask9" for name, _ in stands): return "what went is told to nobody, or what is open went"
 
+def heavy(texts, Walk):
+  """An owner whose skills and files alone pass the bound still keeps the newest of its work word for word."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(reply(), ["stand('skill big', 'x' * 230_000)", 20_000])
+  for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 30_000)", 120_000])
+  w.give(reply(), ["await compact()", 130_000])
+  [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
+  w.give(reply(), ["answer({'keep': [t[0] for t in history], 'know': 'in short'})", 130_000])
+  held = [name for name, text in w.furb.history if name.startswith("from ") and len(text) > 9000]
+  if len(held) != 2: return f"of its last two long parts it keeps {held}"
+
 def late(texts, Walk):
   """A person turns the kit on once the past is too long already."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", []); w.on.remove("compact"); w.step("kit", "compact", None)
@@ -235,4 +248,4 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+SCENES = {"one question at a time": once, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}

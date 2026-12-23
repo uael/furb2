@@ -63,7 +63,7 @@ def _standing():
 def _room():
   """How many tokens may stay word for word, beside what stays by itself."""
   own = _tokens(t for t in history if t[0] in asks) + _tokens(_said()) + sum(size for size, _ in _standing())
-  return max(5000, settings["keep"] - getattr(me, "base", 20000) - own)
+  return max(20000, settings["keep"] - getattr(me, "base", 20000) - own)
 
 def _question(more):
   free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
