@@ -15,7 +15,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 import base64, concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+from kills import ROOT
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
@@ -114,7 +114,7 @@ class Window:
     shutil.rmtree(self.base, ignore_errors=True)
   def said(self):
     """What people said, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from entry where kind = 'message' order by n"], capture_output=True, text=True).stdout
+    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "main/log"), "select said from entry where kind = 'message' order by row"], capture_output=True, text=True).stdout
     return [json.loads(line)[4] for line in got.splitlines()]
 
 def draft(w):
@@ -297,15 +297,17 @@ def widget(w):
   w.until("● script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
-  kit = w.base / "home/kits/mine"
+  kit = w.base / "home/kits/early"
   kit.mkdir(parents=True)
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   took = w.until("MY OWN ROW")
   print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert not FREE or took < 0.5, took
+  w.rest(1); w.kill(); w.open()  # furb comes before each kit whatever its name, else a kit that wraps a widget would be gone in the next window
+  w.until("MY OWN ROW"); w.until("a draft")
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
-  w.until("top of mine failed: ZeroDivisionError")
+  w.until("top of early failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
   (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
   w.until("does not run, so the one before stays")
@@ -448,6 +450,37 @@ def people(w):
     w.type("\x15hello\r")
     w.until("heard"); bob.until("ada +\\d\\d:"); bob.until("heard")
   finally: bob.kill()
+
+def rewinds(w):
+  """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
+  file = w.base / "room/a"; file.write_text("one\n")
+  subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
+  w.until("● script")
+  w.type("Write two\r"); w.until("wrote it"); w.rest(1)
+  assert file.read_text() == "two\n"
+  w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
+  w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
+  w.until("Take back, from Write two"); w.type("\r")
+  w.until("message set aside"); w.until("│ Write two")
+  w.until("are as they were"); w.rest(0.5)
+  assert file.read_text() == "one\n" and "wrote it" not in w.text(), w.text()
+  shown(w, "back")
+  at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
+  w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
+  shown(w, "open")
+  w.type("\x15" + re.search(r"/rewind \d+", w.text())[0] + "\r")
+  end = time.monotonic() + 10
+  while file.read_text() != "two\n":
+    assert time.monotonic() < end, w.text()
+    w.rest(0.2)
+  w.until("wrote it"); w.rest(0.5)
+  shown(w, "undone")
+
+def shown(w, name):
+  """Keep the screen for who looks at it, when a folder is named for that."""
+  if place := os.environ.get("FURB_SCREENS"):
+    look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
+    pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(w.screen.buffer[y][x]) for x in range(w.screen.columns)] for y in range(w.screen.lines)]))
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
@@ -717,6 +750,7 @@ PLANTS = {
 }
 
 WORDS = {
+  "rewinds": 'await bash("echo two > a")\nsay("wrote it")',
   "wishes": '''await wish("Make a.txt")
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
@@ -740,7 +774,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})

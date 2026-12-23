@@ -1,9 +1,9 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
-use furb_config::Config;
+use furb_config::{Config, Kit, names};
 use furb_machine::files::{self, Places, Wanted};
 use furb_protocol::Look;
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, path::Path, process::Command};
+use std::{collections::HashMap, fs, io::Write as _, path::Path, process::{Command, Stdio}};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
@@ -17,7 +17,30 @@ pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static st
       ("files", files::find(places, &wanted).value)
     }
     Look::Paths(word) => ("paths", json!(paths(&places.folder, &word))),
-    Look::Models => ("models", config.models(&places.home)),
+    Look::Models => ("models", config.models(&places.home, |kit, about| asked(&places.home, kit, about))),
+  }
+}
+
+/// What the program of a kit says of who answers for its models. One that fails says nothing.
+#[expect(clippy::disallowed_methods, reason = "this thread may block, and the program bounds its own time")]
+fn asked(home: &Path, kit: &Kit, about: &Value) -> Value {
+  let run = || {
+    let mut child = Command::new(kit.folder.join(&kit.program)).arg("who").current_dir(home).stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn().ok()?;
+    child.stdin.take()?.write_all(about.to_string().as_bytes()).ok()?;
+    serde_json::from_slice(&child.wait_with_output().ok()?.stdout).ok()
+  };
+  run().unwrap_or(Value::Null)
+}
+
+/// Who answers for a model now, in words for a person.
+pub(crate) fn who(places: &Places, config: &Config, model: &str) -> String {
+  let (_, all) = look(places, config, Look::Models);
+  let one = all.as_array().into_iter().flatten().find(|one| one.get("name").and_then(Value::as_str).is_some_and(|name| names(name, model)));
+  let said = |what: &str| one?.get(what)?.as_str();
+  match (said("who"), said("why")) {
+    (Some(who), _) => format!("{model} answers now as {who}."),
+    (None, Some(why)) => format!("{model} cannot answer now: {why}"),
+    (None, None) => String::new(),
   }
 }
 

@@ -26,7 +26,7 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 ## The rest
 
 - An expected value is one literal from the rule, never computed as the code computes it. Compare whole values with `assert_eq!`.
-- Time is a value or the paused clock: `#[tokio::test(flavor = "local", start_paused = true)]`, with the feature `test-util` of `tokio` in the dev-dependencies. The paused clock jumps over a wait while a real process runs, so a test of a process takes the real clock. A test awaits the event, never a sleep.
+- Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for real time or a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`. A test awaits the event, never a sleep.
 - Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
@@ -41,6 +41,7 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Let two hold one thing in the random orders, then stop one: where each call has one that awaits it, no order shows what a stop takes from others.
 - A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the agent read.
 - Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
+- The planted faults of `check/orders.py` cost far more than its walks, so they play once on main after each landing, as the check `plants`. When you change that file or add a planted fault, play yours before it lands: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.

@@ -6,7 +6,7 @@ def _renew(code):
   space = vars(sys.modules["kernel"]); old = dict(space)
   try:
     exec(compile(code, "kernel", "exec"), space)
-    space["renewed"](old)
+    space["renewed"](old, code)
   except BaseException:
     space.clear(); space.update(old)
     raise

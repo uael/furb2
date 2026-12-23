@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mcp.py servers | tools SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}} on stdin.
+"""mcp.py servers | given | tools SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
 
 Each server is held by a process of its own, `mcp.py hold`, so a browser or a login that it keeps outlives one call. That process ends
 after ten minutes with no call. Its door stands in a folder that this person alone can open. A token goes through a pipe, never through
@@ -7,6 +7,8 @@ a word of a command, and no line that this program prints holds one."""
 import base64, fcntl, hashlib, json, os, re, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
 
 IDLE = float(os.environ.get('FURB_MCP_IDLE') or 600)
+LATE = float(os.environ.get('FURB_MCP_LATE') or 30)  # how long the servers of one agent may take before its first reply
+ALONE = 'for you alone'
 VERSION = '2025-06-18'  # what this program speaks. A server answers with the one that it takes
 FOLDER = '/tmp/furb-mcp-%d' % os.getuid()  # a path for a door may not be long
 SIGN_IN = ' It wants a sign-in. Give its token in the setting kits.mcp.servers, or give it the command: npx -y mcp-remote <its url>'
@@ -49,9 +51,9 @@ def secret(place):
   return found.strip()
 
 
-def known(ours):
-  """Each server by its name, with the file that names it. The first that has a name wins."""
-  found = {}
+def known(ours, file):
+  """Each server by its name, with the file that names it. The first that has a name wins: those of the file that this agent alone has come before all."""
+  found = {name: (one, ALONE) for name, one in (load(file)['mcpServers'] if file else {}).items()}
   for one in ours:
     if one.get('name'):
       words = shlex.split(one.get('command') or '')
@@ -314,6 +316,23 @@ def listed(one):
     more = {'cursor': got['nextCursor']}
 
 
+def tried(servers):
+  """How many tools each server has, or why it cannot be reached. One that takes long holds nobody up: the next call tries it again."""
+  said = {name: 'no answer in %g s. The next call tries again' % LATE for name in servers}
+  def look(name):
+    try:
+      count = len(listed(servers[name]))
+      said[name] = '%d tool%s' % (count, 's' * (count != 1))
+    except Exception as why:
+      said[name] = 'it cannot be reached: %s' % why
+  looks, until = [threading.Thread(target=look, args=(name,), daemon=True) for name in servers], time.time() + LATE
+  for one in looks:
+    one.start()
+  for one in looks:
+    one.join(max(0, until - time.time()))
+  return '\n'.join('%s: %s' % one for one in list(said.items()))
+
+
 def shown(part):
   """A part of a result as text. An image or a sound becomes a file."""
   kind = part.get('type')
@@ -337,13 +356,16 @@ def main():
     return hold()
   sys.stdout.reconfigure(encoding='utf-8')
   given = json.load(sys.stdin)
-  servers = known(given['servers'])
+  servers = known(given['servers'], given.get('file'))
   if what == 'servers':
     lines = ['%s: %s (%s)' % (name, one.get('url') or ' '.join([str(one.get('command'))] + [str(word) for word in one.get('args') or []][:3]), where) for name, (one, where) in servers.items()]
     return print('\n'.join(lines) or 'No server is known. Name one in the setting kits.mcp.servers, or in .mcp.json of the project')
+  if what == 'given':
+    return print(tried({name: one for name, (one, where) in servers.items() if where == ALONE}))
   if words[0] not in servers:
     raise Fault('no server is named %s. There %s' % (words[0], 'are ' + ', '.join(servers) if servers else 'is none: name one in the setting kits.mcp.servers'))
-  one = filled(servers[words[0]][0])
+  one, where = servers[words[0]]
+  one = one if where == ALONE else filled(one)  # a program that names a server has filled it
   if what == 'tools':
     print('\n'.join(map(signature, listed(one))) or 'It has no tool')
   elif what == 'ask':

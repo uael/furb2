@@ -25,17 +25,30 @@ async def handover(label="work", keep=None):
   return name
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
+async def agents(ended=False):
+  """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
+  return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
+
+def retire(name, delete=False):
+  """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
+  return talk(name, end="delete" if delete else "keep")
+
+async def cost():
+  """What each agent of the session spent on each model, in tokens."""
+  return {one["name"]: one["spent"] for one in await agents(ended=True)}
+
 _cuts = vars(me).setdefault("cuts", {})
 
 def _begin(label, source, model, keep, first_programs):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
-  given = {"first_programs": [*first_programs]} if first_programs else {}
+  given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {})
   if keep is not None:
     if source != me.name: raise Refused("keep picks from your own past. A copy of another agent cuts its own: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in history if id(t) not in own]
-  return create_agent(label, source, model, given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  begin = {"model": model or ("" if source else me.model), "given": given, "source": source, "row": loop().row if source == me.name else 0}  # a copy of you is you at the end of this step, and of another one as it stands
+  return talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
 
 @on("created")
 def _begun(*_):

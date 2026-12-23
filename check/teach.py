@@ -45,7 +45,7 @@ def helpers(place):
   for agent, at, kind, words in entries(place):
     if kind == "ask" and agent == "main" and len(words) > 5 and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
     if kind == "answer" and agent in found and found[agent][2] is None: found[agent][2:] = at, words[-1]
-    if kind == "retire": ended.add(words[2])
+    if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
   return found, {name: one for name, one in found.items() if one[0] <= first}, [f"{name} is left" for name in found if name not in ended]
 
@@ -116,11 +116,12 @@ POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
 
-
 def entries(place):
-  """What each log of a session holds, as (agent, when, kind, words)."""
-  for log in place.glob("h/sessions/*/log"):  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
-    for agent, at, kind, said in sqlite3.connect(log).execute("select agent, at, kind, said from entry order by n"): yield agent, at, kind, json.loads(said)
+  """What the agents of a session heard and did, in the order of time, as (agent, when, kind, words). A copy begins with its own creation."""
+  own = "select at, row, kind, said from entry where row >= (select max(row) from log where kind = 'created') order by row"
+  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
+  rows = [(at, log.parent.name, row, kind, said) for log in place.glob("h/sessions/*/*/log") for at, row, kind, said in sqlite3.connect(log).execute(own)]
+  for at, agent, _, kind, said in sorted(rows): yield agent, at, kind, json.loads(said)
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""

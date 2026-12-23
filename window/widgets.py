@@ -41,12 +41,22 @@ def theme():
 def screen():
   return column(paged(show("top")), "", *[paged(show("settings")), middle("")] if now.form else [show("room")], paged(show("runs")) or "", *map(paged, (show("questions"), show("notices"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
+def ready(model):
+  """What the kit of a model says of it: whether it is ready, and who answers for it."""
+  return next((m for m in look(models=True) if any(fnmatch.fnmatch(name, m["name"]) for name in (model, model.split("/")[0]))), {})
+
+def payer(agent):
+  """Who answers an agent: the account of its last reply, or the one that the first will take."""
+  return agent.get("who") or (ready(agent.get("model") or "").get("who") or "").split(", then ")[0]
+
 @widget("top")
 def top():
   agent = agents.get("main", {})
   before, _, last = me.folder.rstrip("/").rpartition("/")
-  right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if me.linked and agent.get("used"): right.append((f"  {agent['used'] / 1000:.0f}k", "faint", "model"))
+  spent = [m for m in agents.values() if m.get("usd") is not None]  # of all agents, over each compaction, at list price
+  if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}{' subscription' * all(m.get('plan') for m in spent)}", "faint"))
   return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=("furb  ", "bold accent"), right=right, cut=True)
 
 # The room.
@@ -56,20 +66,21 @@ where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and
 @widget("room")
 def room():
   sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"]) for k, p in state("sent").items() if p["text"]]
-  if not items and not sent and me.first <= 1: return show("welcome")
+  if not items and not sent and not behind(): return show("welcome")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height: more()
-  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and me.first > 1 else []
+  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, total]} if total > high and items else {}
   return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
 
 @on("grown")
-def grown(many):
-  if where.at is not None: where.at += many
-  if now.seek and now.looks: find(1)
+def grown(many, place):
+  """So many things came at this place. None says that all of a past that was asked for is here."""
+  if where.at is not None and place <= where.at: where.at += many
+  if not many and now.seek and now.looks: find(1)
 
 def hold(which):
   """Keep the first row of an item where it stands while it grows or shrinks."""
@@ -120,9 +131,10 @@ def signed():
 @widget("welcome")
 def welcome():
   model = agents.get("main", {}).get("model") or ""
-  shut = next((f"{model} is not ready. {m['why']}" for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) and not m["ready"]), "")
+  one = ready(model)
+  shut = f"{model} is not ready. {one['why']}" if one and not one["ready"] else ""
   rows = [("/", "what this session can do"), ("@", "a file, a person or an agent"), *signed(), ("ctrl+f", "find something said")]
-  return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else None,
+  return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else text((f"{model} answers as {one['who']}", "accent")) if one.get("who") else None,
     *[text((what, "dim"), lead=(f"{sign:<8}", "accent")) for sign, what in rows], "", text(("What you start goes on when you close this window.", "faint"))))
 
 def crowd(): return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
@@ -325,7 +337,10 @@ def label(a):
     case "files", [paths, *_]: return [("look at ", "dim"), short(", ".join(paths))]
     case "reply", [model, *_]: return [f"{a.agent} writes", (f" with {model}", "dim")]
     case "ask", [to, answer_type, asked, *_]: return [(f"ask {'itself' if to == a.agent else to.lstrip('@')} ", "dim"), short(asked)]
-    case "agent", [name, *_]: return [("start ", "dim"), name]
+    case "talk", [to, {"begin": how}]: return [(f"copy {how['source']} as " if how.get("source") else "start ", "dim"), a.value if isinstance(a.value, str) else to]
+    case "talk", [to, {"end": _}]: return [("end ", "dim"), to]
+    case "talk", [to, {"look": _}]: return [("look at ", "dim"), to or "the agents"]
+    case "talk", [to, *_]: return [("talk to ", "dim"), to]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
 def sign(a):
@@ -817,7 +832,7 @@ def find(step):
       where.at, where.skip, now.looks = at, 0, False
       if items[at].sort == "program": folds[items[at].key] = "whole"
       return
-  now.looks = step > 0 and me.first > 1
+  now.looks = step > 0 and bool(behind())
   if now.looks: more()
   else: notice(f"nothing {'older' if step > 0 else 'newer'} holds {now.seek}", "warn", 3)
 

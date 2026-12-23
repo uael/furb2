@@ -691,19 +691,7 @@ impl Window<'_> {
         let text = only(tree(one)?.text(), |sign| sign.is_ascii_alphanumeric() || "+/=".contains(sign));
         self.term.write(arena.text(format_args!("\x1b]52;c;{text}\x07")).as_bytes())?;
       }
-      // It opens only what a person pressed, and only what a browser or the program of a file shows.
-      "open" if acting => {
-        let what = tree(one)?.text();
-        let known = what.starts_with("https://") || what.starts_with("http://");
-        let path = what.strip_prefix("~/").map_or_else(|| self.here.site.folder.join(what), |rest| self.here.places.home.join(rest));
-        if known {
-          opened(what.as_ref());
-        } else if path.exists() {
-          opened(path.as_ref());
-        } else {
-          self.next.add(&("note", format!("there is no {}", path.display())))?;
-        }
-      }
+      "open" if acting => self.shows(tree(one)?.text())?,
       "title" => {
         let plain = only(tree(one)?.text(), |sign| !sign.is_control());
         self.term.write(arena.text(format_args!("\x1b]2;{plain}\x07")).as_bytes())?;
@@ -725,6 +713,19 @@ impl Window<'_> {
         if more.get() == "null" { program.lines.end() } else { program.lines.give(more.get()) }
       },
       other => self.next.add(&("note", arena.text(format_args!("a window cannot do {other}"))))?,
+    }
+    Ok(())
+  }
+
+  /// Open what a person pressed, in his browser or in the program of the file.
+  fn shows(&mut self, what: &str) -> Result<()> {
+    let path = what.strip_prefix("~/").map_or_else(|| self.here.site.folder.join(what), |rest| self.here.places.home.join(rest));
+    if what.starts_with("https://") || what.starts_with("http://") {
+      opened(what.as_ref());
+    } else if path.exists() {
+      opened(path.as_ref());
+    } else {
+      self.next.add(&("note", format!("there is no {}", path.display())))?;
     }
     Ok(())
   }

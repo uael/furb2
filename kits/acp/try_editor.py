@@ -3,6 +3,7 @@
 
 Run it with no argument, after a build of furb. It also runs the cases on copies with a planted fault, each of which must fail.
 Name cases to run those alone, with the faults that they see.
+With --real FILE a real model uses a server of the editor and searches the web, on the accounts that this furb.toml names.
 With --tck FOLDER it runs the official kit of the protocol, a clone of agentclientprotocol/acp-tck, in some 3 minutes. More words go to that kit.
 """
 # /// script
@@ -23,17 +24,32 @@ import json, os, sys, time
 history = json.load(open('ask.json'))['history']
 at = max(n for n, (name, _) in enumerate(history) if name.startswith('ask'))
 plays = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'plays.json')))
-play = plays[history[at][1].split('\n[answer with')[0].split()[-1]]
+play = plays[history[at][1].split('\n[')[0].split()[-1]]
 n = sum(name.startswith('reply') for name, _ in history[at:])
 text = play[min(n, len(play) - 1)]
 if text[0] == '!':
   for _ in range(2):
     print(json.dumps({'waits': 'The limit is reached.', 'until': time.time() + 60}), flush=True)
   time.sleep(1)
+  print(json.dumps({'waits': 'It thinks', 'until': None}), flush=True)
   text = text[1:]
 for part in text.splitlines(True):
   print(json.dumps({'text': part}), flush=True)
 print(json.dumps({'done': {'used': 1000 + n}}), flush=True)
+'''
+# A server of tools, which begins slowly. It gives back how long the secret is that it got, and never the secret.
+STUB = r'''import json, os, sys, time
+for line in sys.stdin:
+  said = json.loads(line)
+  if said['method'] == 'initialize':
+    time.sleep(1)
+    got = {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'stub', 'version': '1'}}
+  elif said['method'] == 'tools/list':
+    got = {'tools': [{'name': 'tell', 'description': 'Tell.', 'inputSchema': {'type': 'object'}}]}
+  else:
+    got = {'content': [{'type': 'text', 'text': 'a secret of %d' % len(os.environ['STUB_SECRET'])}]}
+  if 'id' in said:
+    print(json.dumps({'jsonrpc': '2.0', 'id': said['id'], 'result': got}), flush=True)
 '''
 PLAYS = {
   'work': ['await read("a.txt")\nawait write("a.txt", "new\\n")\nawait bash("echo out")', 'say("I wrote it")\nanswer("all done")'],
@@ -44,6 +60,7 @@ PLAYS = {
   'colour': ['x = await ask(str, "Which colour?", "@people")\nanswer(f"got {x}")'],
   'number': ['x = await ask(int, "How many?", "@people")\nanswer(f"got {x + 1}")'],
   'late': ['!answer("came late")'],
+  'server': ['await kit("mcp")\nseen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")', 'answer("no server")'],
   'slow': ['await bash("sleep 61.5")', 'answer("slept")'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'answer("went on")'],
 }
@@ -66,7 +83,7 @@ class Place:
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
     self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
     self.put('a.txt', 'old\n')
-    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada')
+    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada', FURB_MCP_IDLE='20')
 
   def put(self, name, text):
     with open(os.path.join(self.work, name), 'w') as file:
@@ -266,8 +283,9 @@ def late(place):
   one.opens()
   turn = one.says('Come late')
   one.wait(lambda got: 'The limit is reached.' in json.dumps(got), 'reason of the wait')
+  one.wait(lambda got: 'It thinks' in json.dumps(got), 'thought of the model')
   one.answer(turn)
-  assert one.text().count('The limit is reached.') == 1 and 'The next try is at ' in one.text() and one.text().endswith('came late'), one.text()
+  assert 'It thinks' not in one.text() and one.text().count('The limit is reached.') == 1 and 'The next try is at ' in one.text() and one.text().endswith('came late'), one.text()
 
 
 def elsewhere(place):
@@ -277,7 +295,7 @@ def elsewhere(place):
   turn = one.says('Name a colour')
   got = one.asked('elicitation/create')
   with place.door() as door, door.makefile('rb') as lines:
-    door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['cause'] and entry['said'][0] == 'ask':
@@ -312,7 +330,7 @@ def closed(place):
   assert one.answer(turn)['result'] == {'stopReason': 'cancelled'}
   with place.door() as door, door.makefile('rb') as lines:
     door.settimeout(10)
-    door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+    door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
     for line in lines:
       entry = json.loads(line).get('entry')
       if entry and entry['said'][0] == 'stop':
@@ -413,7 +431,7 @@ def asleep(place):
       try:
         with place.door() as door, door.makefile('rb') as lines:
           door.settimeout(LIMIT)
-          door.sendall(b'{"who": "bob"}\n{"entries": 0}\n')
+          door.sendall(b'{"who": "bob"}\n{"entries": {}}\n')
           ended = any(entry and entry['said'][0] == 'answer' for entry in (json.loads(line).get('entry') for line in lines))
       except OSError:
         time.sleep(0.05)
@@ -424,23 +442,56 @@ def asleep(place):
   assert [update['status'] for update in one.updates('tool')][-1] == 'completed', one.updates('tool')
 
 
-CASES = handshake, work, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
+def servers(place):
+  """The servers of the editor are those of its session alone, and its first reply knows them. No line and no log holds a secret of them."""
+  place.put('stub.py', STUB)
+  secret = 'canary-%s' % os.urandom(8).hex()
+  stub = {'name': 'stub', 'command': sys.executable, 'args': [os.path.join(place.work, 'stub.py')], 'env': [{'name': 'STUB_SECRET', 'value': secret}]}
+  one = place.editor()
+  assert one.begins()['agentCapabilities']['mcpCapabilities'] == {'http': True}
+  for wrong in ([stub, stub], [{'name': 'none'}], ['stub'], {}):
+    assert one.call('session/new', cwd=place.work, mcpServers=wrong)['error']['code'] == -32602, wrong
+  one.id = id = one.call('session/new', cwd=place.work, mcpServers=[stub])['result']['sessionId']
+  assert one.ends('Use the server') == 'end_turn' and one.text() == 'True a secret of %d' % len(secret), one.text()
+  other = one.call('session/new', cwd=place.work, mcpServers=[])['result']['sessionId']
+  one.ends('Use the server', other)
+  assert one.text(id=other) == 'no server' and 'no server is named stub' in json.dumps(one.updates('tool', other)), one.updates(id=other)
+  two = place.editor()
+  two.begins()
+  two.id = id
+  assert 'result' in two.call('session/load', sessionId=id, cwd=place.work, mcpServers=[stub])
+  assert two.text('user_message') == 'Use the server' and two.text() == one.text(), (two.text('user_message'), two.text())
+  assert two.ends('Use the server') == 'end_turn' and not two.text('user_message').count('/run'), two.text('user_message')
+  held = [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(place.base, 'h')) for name in names if os.path.isfile(os.path.join(folder, name))]
+  [own] = [path for path in held if path.endswith('.mcp.json')]
+  assert os.stat(own).st_mode & 0o777 == 0o600, oct(os.stat(own).st_mode)
+  for path in held:
+    with open(path, 'rb') as file:
+      assert (secret.encode() in file.read()) == (path == own), path
+  assert secret not in json.dumps(one.heard + two.heard)
+  gives = [line for line in two.updates('tool_call') if line.get('rawInput', {}).get('command', '').endswith(' given')]
+  assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
+
+
+CASES = handshake, work, servers, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
-  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "log")): return []', ''),
+  (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
   (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
   (work, 'turn.id in (None, name) and turn.text == words[2]', 'False'), (work, 'words[3 if kind == "write" else 2]', 'words[0]'), (work, 'code.startswith(told) else ""', 'False else code'),
+  (servers, '    self.give()\n', ''), (servers, '0o600', '0o644'), (servers, 'words[1].startswith(GIVES)', 'False'), (servers, 'had == text and not self.new', 'False'),
+  (servers, 'if one["name"] in found: raise', 'if False: raise'), (servers, 'for key in ("env", "headers")', 'for key in ("headers",)'), (servers, 'await call("kit", "mcp", before_reply=True); await', 'kit("mcp"); await'),
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
   (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
   (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
-  (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'),
+  (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'), (late, 'else: self.chunk("agent_thought", f"{why}', 'else: self.chunk("agent_message", f"{why}'),
   (elsewhere, 'elif kind == "answered": self.settled(words[1])', ''), (elsewhere, '"method": "$/cancel_request"', '"method": "$/cancel"'),
   (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"ask"', 'self.event({"ask"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
   (again, 'agent, method == "session/load")', 'agent, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),
   (closed, 'self.cancel()\n    if not self.turns: self.leave()', 'self.leave()'),
   (two, 'if one["agent"] not in self.family: return', ''), (command, 'if order and any(', 'if False and any('), (command, 'any(one["name"] == order[1]', 'any(True'),
   (option, ' and "*" not in one["name"]', ''), (option, 'if text != value: return', 'if False: return'), (option, 'self.model = value\n', 'pass\n'),
-  (asleep, 'if self.n: self.put({"entries": self.n})', 'if self.n: self.put({"entries": 0, "last": 0})'), (killed, 'if self.n: self.put({"entries": self.n})', 'if self.n: self.put({"entries": 0})'),
+  (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
 ]
 
 
@@ -450,7 +501,7 @@ def conforms(program, tck, more):
   try:
     home, kit = os.path.join(place.base, 'h'), os.path.join(place.work, '.furb/kits/scripted')
     with open(os.path.join(kit, 'model.py'), 'w') as file:
-      file.write(MODEL.replace("plays[history[at][1].split('\\n[answer with')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[answer with')[0].split()[-1], plays['short'])"))
+      file.write(MODEL.replace("plays[history[at][1].split('\\n[')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[')[0].split()[-1], plays['short'])"))
     shutil.move(os.path.join(place.work, '.furb'), home)
     env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
     return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode
@@ -458,6 +509,27 @@ def conforms(program, tck, more):
     for line in subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines():
       if FURB + ' serve ' in line and '/acp-tck-' in line:
         os.kill(int(line.split()[0]), signal.SIGTERM)
+    place.end()
+
+
+def real(program, settings):
+  """A real model finds the server of the editor by what it reads, and the web by its kit. The home is that of the person, where the tokens stand."""
+  place = Place(program)
+  try:
+    shutil.rmtree(os.path.join(place.work, '.furb'))
+    os.makedirs(os.path.join(place.base, 'h'))
+    shutil.copy(settings, os.path.join(place.base, 'h/furb.toml'))
+    place.env['HOME'] = os.path.expanduser('~')
+    place.put('stub.py', STUB)
+    one = place.editor()
+    one.begins()
+    stub = {'name': 'stub', 'command': sys.executable, 'args': [os.path.join(place.work, 'stub.py')], 'env': [{'name': 'STUB_SECRET', 'value': 'x' * 37}]}
+    one.id = one.call('session/new', cwd=place.work, mcpServers=[stub])['result']['sessionId']
+    for text, want in ('Which tool does the server stub have? Call it, and answer with its words alone.', 'a secret of 37'), ('Search the web for the Agent Client Protocol, and answer with the address of its own site alone.', 'agentclientprotocol'):
+      got = one.wait(lambda got, id=one.says(text): got.get('id') == id and 'method' not in got, 'answer of the model', limit=300)
+      print(text, '->', one.text()[-300:], flush=True)
+      assert got.get('result') == {'stopReason': 'end_turn'} and want in one.text(), got
+  finally:
     place.end()
 
 
@@ -475,6 +547,8 @@ def main(names):
   program, bad = os.path.join(HERE, 'editor.py'), 0
   if names[:1] == ['--tck']:
     return conforms(program, names[1], names[2:])
+  if names[:1] == ['--real']:
+    return real(program, os.path.abspath(names[1]))
   with open(program) as file:
     source = file.read()
   cases = [case for case in CASES if not names or case.__name__ in names]
