@@ -674,7 +674,8 @@ impl Session {
       None if late => (said(&["tick"]), 0),
       None => return Ok(()),
     };
-    let far = if event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap() } else { 1 };
+    // The first row of a log that began anew comes after each one of the log that was lost.
+    let far = if self.row == 0 || event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap().max(1) } else { 1 };
     let (row, at) = (self.row + far, now.max(self.at));
     if let Cow::Owned(said) = named(&event.said, row) {
       event.said = said;

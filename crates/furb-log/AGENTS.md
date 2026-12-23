@@ -25,7 +25,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - The daemon forks an agent by a clone of its file, right after `wal_checkpoint(truncate)` took all of the WAL. It alone writes there, so nothing comes between the two. Nobody else can count on that.
 - A copy has the past of its source and none of its keys, or it takes a word to the copy for one that the source heard, and answers for it. Only `done <call>` stays, since a call is found by it. A new kind of key is decided in `copy` of crates/furb-log/src/tables.rs, and a word that begins a key is no name for an agent (`begin` in crates/furb-session/src/host.rs). `check/breaks.py inherited` holds both.
 - Copy a log with `vacuum into` or the backup API. The last commits can stand in `log-wal` alone, so a copy of the file `log` lacks them, and a copy beside a writer can be torn.
-- Inside the daemon, open the path of a log that is open only through SQLite: a `File` that closes takes the locks of SQLite with it. `Log` holds one handle for its copies.
+- Inside the daemon, open the path of a log that is open only through SQLite: a `File` that closes takes the locks of SQLite with it. `Log` holds one handle for its copies (85, against 45 for `fs::copy`).
 - `spares/<time>` beside the log is a whole copy with nothing beside it, so `mode=ro` reads it.
 - A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
 - The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
@@ -42,9 +42,9 @@ A log that was written over, cut, deleted or damaged was the end of its agent.
 | How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
 | How no name is given twice | The row of that event is a million on for each `log.lost<time>` that stands, and each return of a spare leaves one of its own: a damaged log is `log.damaged` until then. With one name for two losses since the same spare, a new command got the output of an old one | 92. To search the jobs for the highest one (50): other agents hold names too |
 | A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
+| No log and no spare that can be read | The main agent begins anew, its first row past each one that was lost. It reads where its last request to the model, the words of people and its jobs stand, and tells people what is missing. Another agent is refused | 84. Refuse (60): the person has no session, though its past stands there as text |
 | What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
 | An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
-| A handle on the open log | The one that `Log` keeps. A process that closes a file loses each lock that it has there, those of SQLite too | 85. `fs::copy` (45): the lock of the log was gone after the first fork. No lost row was seen from it, but SQLite calls it a way to corrupt a file |
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 

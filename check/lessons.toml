@@ -19,7 +19,7 @@ held = [
   { law = "No compaction drops an open ask or what a person said.", case = "check/orders.py what a person said is forgotten" },
   { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "check/window.py draft" },
   { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. check/sent.py plays it by its name.", at = "window/window.py", line = 'for one in sorted(state("sent").values()' },
-  { law = "A session whose log is gone beside its jobs does not begin, and says what to do.", case = "check/breaks.py unlogged" },
+  { law = "A session whose log and both spares are gone begins anew, no name of a call comes twice, and its agent reads where its past can be found again.", case = "check/breaks.py unlogged" },
   { law = "A saved memory that the disk changed is thrown away, and its agent plays its past from the log.", case = "check/breaks.py flipped", at = "crates/furb-session", line = "was == by && all != own", instead = "was == by && all != own && false" },
 ]
 gap = [

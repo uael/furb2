@@ -175,8 +175,9 @@ impl Host {
       return Err(Fault(format!("{}: this session is from before each agent had a file of its own, so this furb cannot go on with it. Move that folder away to begin a new one, or start the furb that made it", folder.display())));
     }
     let main = folder.join(MAIN).join("log");
+    // A person finds his session again in any case, and its agent reads where the rest of its past stands.
     if lost(&folder.join(MAIN)) {
-      return Err(Fault(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
+      Log::leave(&main)?;
     }
     let was = if Log::stands(&main) { mended(&main, || known(&Log::open(&main)?))? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept());

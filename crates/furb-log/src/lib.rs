@@ -293,7 +293,11 @@ impl Log {
   /// alone that can be read, and one that has no whole spare. It reads the whole file, so it is for when something went wrong.
   pub fn mend(path: &Path) -> Result<bool> { spares::mend(path) }
 
-  /// What the agent must hear first when its log came back from a spare, until the log holds it. Its key is the name that the lost log has
+  /// Gives a log that is gone, and what is left of it, the name `log.lost<time>`. A new one can then take its place with [`Log::begin`]: its
+  /// first row is a [`Log::gap`] on, so no name of a call is given again.
+  pub fn leave(path: &Path) -> Result<()> { spares::leave(path) }
+
+  /// What the agent must hear first when its log came back from a spare or began anew, until the log holds it. Its key is the name that the lost log has
   /// now, `log.lost<time>`.
   pub fn lost(&self) -> Result<Option<Event>> { spares::lost(self) }
 

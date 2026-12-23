@@ -37,7 +37,7 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 | What stands in the place of a file of furb | What furb does | Weight, and the strongest other |
 |---|---|---|
 | No log, an empty one, or a file of another program | With a spare of the log it goes on from there, and what stood in the place gets the name `log.lost<time>`. With none it refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
-| A log is gone, and its jobs or its last writes still stand | With no spare it refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
+| A log is gone, and its jobs or its last writes still stand | With no spare the main agent begins anew, a million rows on, and reads where its past stands as text. Another agent is refused. A new log is made beside its place and then takes its name, so furb never leaves a half one | 84. Refuse (60): what still holds the past helps nobody. Begin anew at the first row (0): new calls would take the names of old jobs |
 | Something else than a file that furb can make again, such as a snapshot, or a part of one | It gets another name, `<name>.aside1`, and furb makes its own anew | 90. Refuse (55): nothing of the session is lost with it |
 | No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
 
