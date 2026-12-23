@@ -3,16 +3,18 @@
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
 //! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no sandbox reaches, so no widget
 //! can claim that an event began with a key.
+use super::slot::read;
 use crate::{Fault, Result, tree::Tree};
 use bumpalo::Bump;
-use furb_machine::files;
+use furb_machine::files::{self, Kind};
 use serde_json::Value;
-use std::{fs, path::{Path, PathBuf}};
+use std::path::PathBuf;
 
 /// How long the last words of a person may take to come after the key that sends them.
 const LATER: f64 = 10.0;
 /// More lines than this never wait for a session at once.
 const MOST: usize = 500;
+const LINES: Kind = Kind { name: "sent", version: 1 };
 
 pub(super) struct Sent {
   path: PathBuf,
@@ -25,11 +27,11 @@ impl Sent {
   /// What this file holds of the window before, and what those of other closed windows hold, since this one sends it again. A file that cannot
   /// be read lets nothing through, and each such line comes back to its person.
   pub(super) fn open(path: PathBuf, others: impl Iterator<Item = PathBuf>) -> Self {
-    Self { lines: others.chain([path.clone()]).flat_map(|path| read(&path)).collect(), path, promise: None }
+    Self { lines: others.chain([path.clone()]).flat_map(|path| read::<Vec<Value>>(&path, LINES)).collect(), path, promise: None }
   }
 
   fn write(&self) -> Result<()> {
-    files::replace(&self.path, Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
+    files::keep(&self.path, LINES, Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
   }
 
   /// Whether a line may go to the session as this person. A line with no key is no event, and a session refuses one that would be. A login
@@ -79,10 +81,6 @@ fn fits(event: &Value, line: &Value) -> bool {
   words.is_some_and(|words| words.is_string()) && bare == *event
 }
 
-fn read(path: &Path) -> Vec<Value> {
-  fs::read(path).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
-}
-
 fn key(line: &Value) -> &str {
   line.get("key").and_then(Value::as_str).unwrap_or_default()
 }
@@ -91,7 +89,7 @@ fn key(line: &Value) -> &str {
 mod tests {
   use super::*;
   use serde_json::json;
-  use std::{env, iter, process};
+  use std::{env, fs, iter, process};
 
   #[test]
   fn only_a_step_of_a_person_begins_an_event_and_it_goes_again_after_a_restart() {

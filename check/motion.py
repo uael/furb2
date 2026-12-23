@@ -7,7 +7,7 @@ Between two good images a block can jump, a line can flash and a key can wait. S
   late   the time from a key, a turn of the wheel, a move of the pointer or a new size to the frame that shows it
 
 A fault planted for each scenario names the law that must see it."""
-import collections, re, time
+import collections, os, re, time
 
 END = b"\x1b[?2026l"
 SPIN = set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
@@ -82,10 +82,11 @@ def judged(w, name, free, frames, keys, took, may=lambda down: False, also=()):
   jumped, flashed, took = jumps(frames, may), flashes(frames, keys), sorted(took)
   rows, half, most = sum(n for _, _, n, _ in jumped), took[len(took) // 2] * 1000, took[-1] * 1000
   print(f"    {name}: {len(frames)} frames, {rows} rows jump, {sum(n for _, n, _ in flashed)} cells flash, {len(took)} inputs show after {half:.1f} ms at the median and {most:.1f} ms at most")
-  broken = [*also]
+  broken, free = [*also], free and os.getloadavg()[0] < os.cpu_count()
+  most_ = LATE if free else 4 * LATE  # a busy machine is late by itself
   if jumped: broken.append(f"jump: {rows} rows moved where none may, as (seconds, rows down, how many, one of them): {jumped[:6]}")
   if flashed or w.film.loose: broken.append(f"flash: cells changed and came back, as (seconds, how many, their row): {flashed[:6]}, and the screen was emptied {w.film.loose} times")
-  if half >= LATE * 1000 or free and sum(t > 2 * LATE for t in took) > len(took) // 20: broken.append(f"late: {half:.0f} ms at the median, and the slowest {[round(t * 1000) for t in took[-5:]]} ms")
+  if half >= most_ * 1000 or free and sum(t > 2 * LATE for t in took) > len(took) // 20: broken.append(f"late: {half:.0f} ms at the median, and the slowest {[round(t * 1000) for t in took[-5:]]} ms")
   assert not broken, "\n".join(broken)
 
 def parts(many): return "\n\n".join(f"Part {n} of the answer tells what was found at place {n}, in words enough to fill more than one row of the window, so the text of part {n} grows as that of a real answer does." for n in range(1, many + 1))

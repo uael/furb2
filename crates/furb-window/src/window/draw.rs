@@ -69,6 +69,7 @@ pub(crate) struct Painter {
   /// Which row of which item each row of the feed shows, now and in the frame before, and the row of the screen where the feed begins.
   ids: Vec<Id>,
   before: Vec<Id>,
+  rest: Rest,
   top: usize,
   /// The name under the pointer.
   over: String,
@@ -77,6 +78,16 @@ pub(crate) struct Painter {
 
 /// A row of an item by the number of the item, or a row of the screen by 0.
 type Id = (u64, usize);
+
+/// How the feed stood when its end was last on the screen.
+#[derive(Default)]
+struct Rest {
+  /// The last item, and how many empty rows stood under it.
+  last: u64,
+  free: usize,
+  /// Whether the frame before showed the end.
+  end: bool,
+}
 
 /// What a drag of the mouse went over. It holds each row that it met, so a text can be longer than the screen.
 struct Drag {
@@ -404,6 +415,10 @@ impl Painter {
     self.names.clear();
     self.last = 0;
     mem::swap(&mut self.before, &mut self.ids);
+    if self.wide != wide || self.base.len() != wide * high {
+      self.rest = Rest::default();
+      self.before.clear();
+    }
     let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, rows: &[], ids: List::new_in(arena), top: 0, bar: &[], floats: List::new_in(arena) };
     let lines = frame.block(tree, wide, Some(high));
     let Frame { laid, skip, rows, ids, top, bar, floats, .. } = frame;
@@ -629,7 +644,7 @@ impl<'a> Frame<'_, 'a> {
       // the last cell says how its text goes on in the next row
       if let (false, Some(next), Some(last)) = (part.is_empty(), found.get(at + 1), row.last_mut()) {
         let gap = body.get(part.end..next.start).unwrap_or_default();
-        last.style.marks |= if gap.is_empty() { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 };
+        last.style.marks |= if gap.is_empty() && last.glyph != SPACE { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 };
       }
       if at == 0 && (rest.is_some() || !right.is_empty()) {
         let gap = wide.saturating_sub(span(&row) + span(right));
@@ -729,6 +744,8 @@ impl<'a> Frame<'_, 'a> {
   }
 
   /// The end of a list of named widgets, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
+  ///
+  /// Who reads the end sees rows go up alone: what gets shorter there leaves empty rows under it, and what comes next fills them.
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
@@ -749,23 +766,37 @@ impl<'a> Frame<'_, 'a> {
       self.ids.extend((0..part.len()).map(|at| (item, at)));
       lines.extend(part);
     }
-    let most = lines.len().saturating_sub(high);
-    self.skip = skip.min(most);
-    // An item that grew or shrank keeps its first row where a person pressed it.
-    let (before, held) = (&self.painter.before, item(opts.get("hold").text()));
-    if let Some((y, id)) = before.iter().enumerate().find(|(_, id)| id.0 == held) && let Some(at) = self.ids.iter().position(|one| one == id) {
-      self.skip = (lines.len() + y).saturating_sub(high + at).min(most);
+    let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
+    let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), opts.get("hold").text());
+    let (ids, Painter { before, rest, .. }) = (&self.ids, &mut *self.painter);
+    // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
+    let mut same = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) });
+    let up = same.find_map(|(y, id)| Some(ids.iter().position(|one| one == id)?.cast_signed() - y.cast_signed()));
+    let [most, hidden, free] = [lines.len().cast_signed() - high.cast_signed(), skip.cast_signed(), rest.free.cast_signed()];
+    // An item that opened is seen whole, or from its first row on when it is taller than the screen.
+    let own = |id: &Id| id.0 == item(held);
+    let whole = ids.iter().rposition(own).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(own).unwrap_or(0).cast_signed());
+    // How many rows stand below the screen. Under zero it is how many are empty.
+    let below = match up {
+      Some(up) if !held.is_empty() => (most - up).min(whole),
+      Some(up) if skip == 0 && rest.end => (most - up).min(0),
+      _ if skip > 0 || !rest.end && rest.last == last => hidden - free,
+      _ => 0,
+    }.min(most);
+    if skip == 0 || !held.is_empty() {
+      self.skip = usize::try_from(below).unwrap_or(0);
+      *rest = Rest { last, free: usize::try_from(-below).unwrap_or(0), end: self.skip == 0 };
+    } else {
+      self.skip = usize::try_from(below + free).unwrap_or(0);
+      rest.end = false;
     }
-    lines.truncate(lines.len() - self.skip);
-    if high < usize::MAX / 4 {
-      let over = lines.len().saturating_sub(high);
-      lines.drain(..over);
-      self.ids.drain(..over);
-      // what does not fill the screen stands at its top, so a new row moves none that is there
-      lines.resize(high, self.list());
-      self.ids.resize(high, (0, 0));
-    }
-    self.bar = opts.get("bar").list();
+    self.bar = if most > 0 || skip > 0 { opts.get("bar").list() } else { &[] };
+    lines.truncate(lines.len() - usize::try_from(below).unwrap_or(0));
+    let over = lines.len().saturating_sub(high.saturating_sub(usize::try_from(-below).unwrap_or(0)));
+    lines.drain(..over);
+    self.ids.drain(..over);
+    lines.resize(high, self.list());
+    self.ids.resize(high, (0, 0));
     let sought = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     if !sought.is_empty() {
       let found = self.painter.look("found");
@@ -856,11 +887,15 @@ mod tests {
   fn drawn(tree: &Value, wide: usize, high: usize) -> (Painter, Vec<String>) {
     let mut painter = Painter::default();
     framed(&mut painter, tree, wide, high);
-    let rows = painter.stands().map(|row| {
+    let rows = shown(&painter);
+    (painter, rows)
+  }
+
+  fn shown(painter: &Painter) -> Vec<String> {
+    painter.stands().map(|row| {
       let signs: String = row.iter().filter(|cell| cell.glyph != HALF).map(|cell| cell.glyph.checked_sub(CLUSTERS).map_or_else(|| char::from_u32(cell.glyph).unwrap().to_string(), |at| painter.clusters[at as usize].to_string())).collect();
       signs.trim_end().to_owned()
-    }).collect();
-    (painter, rows)
+    }).collect()
   }
 
   #[test]
@@ -884,6 +919,23 @@ mod tests {
     let news: Value = serde_json::from_str(painter.news().unwrap()).unwrap();
     assert_eq!((&news[1][0], news[1].as_array().unwrap().len()), (&json!(["i49", 2]), 5));
     assert_eq!(painter.news(), None);
+  }
+
+  #[test]
+  fn what_gets_shorter_at_the_end_moves_no_row_down() {
+    let feed = |skip: usize, items: &[(&str, &str)]| json!(["f", {"skip": skip}, items.iter().map(|(key, text)| json!([key, ["t", {}, [[text, ""]]]])).collect::<Vec<_>>()]);
+    let mut painter = Painter::default();
+    let mut step = |skip, items: &[(&str, &str)]| {
+      framed(&mut painter, &feed(skip, items), 9, 5);
+      shown(&painter).join(" ")
+    };
+    let said = "a1\na2\na3";
+    assert_eq!(step(0, &[("a", said), ("b", "b1\nb2\nb3\nb4")]), "a3 b1 b2 b3 b4");
+    assert_eq!(step(0, &[("a", said), ("b", "b1")]).trim_end(), "a3 b1", "the rest of it is gone, and nothing moved");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 b1 c1 c2", "what comes next fills the rows");
+    assert_eq!(step(1, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]), "a2 a3 b1 c1 c2", "a turn of the wheel moves by its own rows alone");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 b1 c1 c2");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2\nc3\nc4")]), "b1 c1 c2 c3 c4");
   }
 
   #[test]

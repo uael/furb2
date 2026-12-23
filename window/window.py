@@ -112,6 +112,9 @@ def python(code):
 
 READS = 88  # the most columns of a line of words
 
+def changed(code):
+  """The lines of a diff, each in the color of what it does."""
+  return [[l, {"+": "good", "-": "bad", "@": "faint"}.get(l[:1], "")] for l in code.splitlines(True)]
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def markdown(said):
   """A text as people and models write it: headings, lists, quotes, tables and code."""
@@ -125,7 +128,7 @@ def markdown(said):
       code = "\n".join(code)
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
-      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
+      made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
     elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
@@ -595,10 +598,10 @@ def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click", "menu") and x[0][:5] != "wheel"
   if me.acting: me.promised = None
   match [kind, *x]:
-    case ["open", about, old, others]:
+    case ["open", about, old, *others]:
       me.__dict__.update(about)
       for name, had in (old or {}).items(): state(name).update(had)
-      for one in others:  # what closed windows never sent goes from here, and their drafts stand among what was typed
+      for one in (others := sum(others, [])):  # what closed windows never sent goes from here, and their drafts stand among what was typed
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
         state("sent").update(one.get("sent", {}))

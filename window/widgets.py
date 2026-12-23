@@ -75,7 +75,7 @@ def room():
   old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
-  bar = {"bar": [max(total - below - high, 0), high, total]} if total > high and items else {}
+  bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
   return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
 
 @on("grown")
@@ -184,7 +184,10 @@ def program(i):
   plan = planned(a, code, those, bad)
   if not plan["of"] and not bad: return None
   live_ = [b for b in those if b.end is None]
-  how = folds.get(i.key) or ("shut" if a.agent != "main" and not live_ and not bad else "short")
+  bare = not (plan["rows"] or bad or said_last(a, those, bad, False))  # none of its lines did anything that a person can see
+  how = folds.get(i.key) or ("shut" if bare or a.agent != "main" and not live_ and not bad else "short")
+  if bare and how == "short": how = "whole"
+  i.how = how
   ends = max([b.end or me.now for b in those] + [a.end])
   if live_: again(1 - me.now % 1)
   sign = ("✗ ", "bad") if bad else (spin() + " ", "accent") if live_ else ("✓ ", "good")
@@ -300,7 +303,7 @@ def said_last(a, those, bad, whole):
   if not rows or bad and not whole and len(rows) < 2: return []
   return [text(("\n".join(rows), "dim"), lead=("  ⇢  ", "faint aside"), char=True, most=60 if whole else 4, tail=True)]
 
-NAMES = {"bash": ("Ran", "command"), "read": ("read", "file"), "files": ("looked for", "file"), "agent": ("started", "agent"), "ask": ("asked", "question"), "first_programs": ("shaped", "past")}
+NAMES = {"bash": ("Ran", "command"), "read": ("read", "file"), "files": ("looked for", "file"), "ask": ("asked", "question"), "first_programs": ("shaped", "past")}
 def summed(those, bad, alone):
   """What a program did in words: how many of each call, and each file that it changed."""
   made, kinds = [], []
@@ -320,7 +323,10 @@ def summed(those, bad, alone):
         made += [((", " if j else "") + path, "bold"), (f" +{more}" if more else "", "good"), (f" −{less}" if less else "", "bad")]
     elif len(of) == 1 and alone and k == "bash": made += [("ran ", ""), (short(re.sub(r"^(set -e\s+)?(\w+=\S+;? *)?cd \S+ *(&&|;) *", "", of[0].words[0]), 90), "dim")]
     elif len(of) == 1 and k == "read": made += [("read ", ""), (of[0].words[0], "bold")]
-    elif k == "agent": made += [("started ", ""), (", ".join(str(b.words[0]) for b in of), "bold")]
+    elif k == "talk":
+      did = {}
+      for b in of: did.setdefault(next((said for word, said in (("begin", "started"), ("end", "ended"), ("look", "looked at")) if word in b.words[1]), "talked to"), []).append(str(b.value if "begin" in b.words[1] and isinstance(b.value, str) else b.words[0] or "the agents"))
+      for j, (said, names_) in enumerate(did.items()): made += [((", " if j else "") + said + " ", ""), (", ".join(dict.fromkeys(names_)), "bold")]
     elif k == "ask" and all(str(b.words[0]) in ("people", "@people") for b in of): made.append(("asked a question" if len(of) == 1 else f"asked {len(of)} questions", ""))
     elif k == "ask": made += [("asked ", ""), (", ".join(dict.fromkeys(str(b.words[0]).lstrip("@") for b in of)), "bold")]
     else: verb, noun = NAMES.get(k, ("did", k)); made.append((f"{verb.lower()} {many(len(of), noun)}", ""))
@@ -358,7 +364,7 @@ def after(a, named=False):
 def acted(a, named=False, whole=False):
   why = plain(str(a.error)) if a.error else ""
   got = "" if a.value is None or a.error else told_value(a.value, 160)
-  if a.kind == "agent": got = ""
+  if a.kind == "talk" and "look" not in a.words[1]: got = ""
   if named and not why and not got: return None
   return text(*([] if named else label(a)), (("  " if not named else "") + (why or got), "bad" if why and why != "stopped" else "dim"), lead=sign(a), right=after(a, named), cut=not whole, most=8)
 
@@ -379,10 +385,11 @@ def ran(a, named=False, whole=False):
   code = [(f"exit {a.value[0]}  ", "warn")] if a.value and a.value[0] else []
   if named:
     if not wrote and not code: return None
-    rows = wrote.split("\n")
-    most = 400 if whole else 3
-    return column(text(*code, (f"… {len(rows) - most} lines above" if len(rows) > most else rows[0], "faint" if len(rows) > most else "dim"), lead=sign(a) if a.end is not None else HOOK, cut=True, char=True, on=f"open {a.agent} {a.name}" if len(rows) > most else ""),
-      text(("\n".join(rows[-most:] if len(rows) > most else rows[1:]), "dim"), lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
+    rows, open_ = wrote.split("\n"), folds.get(f"{a.agent} {a.name}")
+    most = 400 if whole or open_ else 3
+    head = f"… {len(rows) - most} lines above" if len(rows) > most else "show less" if open_ and len(rows) > 3 else ""
+    return column(text(*code, (head or rows[0], "faint" if head else "dim"), lead=sign(a) if a.end is not None else HOOK, cut=True, char=True, on=f"open {a.agent} {a.name}" if head else ""),
+      text(("\n".join(rows[-most:] if head else rows[1:]), "dim"), lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
   last = next((r.strip() for r in reversed(wrote.split("\n")) if r.strip()), "")
   return text(*label(a), ("   " if last or code else "", ""), *code, (short(last, 100), "dim"), lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}")
 
@@ -470,6 +477,8 @@ def noted(i): return text((i.text, i.style), lead="  ")
 # What goes on now.
 
 def going(): return [a for a in running() if a.kind != "ask" and not show("hides", a)]
+
+def works(): return going() or requests()  # between two replies nothing runs for a moment, and the request is still open
 
 def named(agent, name):
   if name == "clock": return "a timer"
@@ -704,7 +713,7 @@ def foot():
   if now.form: return hints(("enter", "changes", "enter"), ("delete", "takes it back", "delete"), ("esc", "ends", "esc")) if now.form.edit is None else hints(("enter", "keeps it", "enter"), ("esc", "leaves it", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
   if where.at is not None: return hints(("ctrl+end", "↓ to the end", "ctrl+end"), ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
-  if going() and not draft.text: return hints(("esc esc", "stop", ""), ("ctrl+f", "find", "ctrl+f"), ("/", "commands", "type /"))
+  if works(): return hints(("esc esc", "stop", ""), *([("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter")] if draft.text else [("ctrl+f", "find", "ctrl+f"), ("/", "commands", "type /")]))
   return hints(("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter"), ("/", "commands", "type /"), ("@", "files", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()], ("ctrl+f", "find", "ctrl+f"))
 
 def rows():
@@ -809,7 +818,7 @@ def escape():
   held = next((k for k, one in state("sent").items() if one["text"] and not one["got"] and not me.linked), None)
   if held and not draft.text: fill(state("sent").pop(held)["text"]); return notice("not sent: it is yours again")
   if where.at is not None and not draft.text and now.halt <= me.now and not going(): where.at, where.skip = None, 0
-  if draft.text or not going(): return
+  if not going(): return
   if now.halt > me.now: now.halt = 0.0; return halt(going())
   now.halt = me.now + 2
 
@@ -917,7 +926,7 @@ def _(where): do("open", re.sub(r":\d+$", "", where))
 
 def shown_as(which):
   item = next((i for i in items if i.key == which), None)
-  return item, folds.get(which) or ("shut" if item and item.call.agent != "main" else "short")
+  return item, getattr(item, "how", "short")
 
 @click("fold")
 def folded(which):

@@ -68,6 +68,7 @@ class Window:
     self.size = wide, high
     fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 0, 0))
     self.screen.resize(high, wide)
+    if b"\x1b[?2048h" in self.modes: os.write(self.fd, f"\x1b[48;{high};{wide};0;0t".encode())  # as a terminal tells it at once
   def read(self, wait):
     """Take what comes within so many seconds, of each open window: one whose output nobody takes stands still, and then says nothing to the others."""
     ready = select.select([*OPEN], [], [], wait)[0]
@@ -601,7 +602,7 @@ def beside(w):
   uses(w.base / "home")
   w.until("SEEN"); w.until("● script")
   assert b"\x1b[>3u" in w.modes, "no terminal was asked for the release of a key"
-  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("│ a")
+  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("▎ a")
   w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
