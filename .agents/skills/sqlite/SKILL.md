@@ -8,11 +8,12 @@ description: Use before you change the tables or the pragmas of the log of a ses
 ## Commits
 
 - Keep `synchronous = full`. The common advice for WAL is `normal`, which can lose the last commits at a loss of power. An act starts right after its commit, so it would run twice.
-- On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. Measure what it adds to a commit, and claim no safety from a loss of power on macOS without it.
+- On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. The log sets it (weight 84, against 72 for a full sync at checkpoints alone, which can lose the last commits, and 35 for none, which can tear the file). At a load of 40, a word of a person is then kept after 24 ms in place of 3, and a write of a program takes 74 ms in place of 44.
+- The files of a job are not synced, so claim no safety from a loss of power for a command.
 
 ## Tables
 
-- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. Write the version of the tables in `pragma user_version`, and make each change in one transaction with its new version.
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `open` there, and both stand in one transaction. A furb refuses a log of a higher version.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
 
 ## From outside the daemon

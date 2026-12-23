@@ -25,7 +25,11 @@ pub(crate) fn open_facts(db: &Connection, to: &mut Vec<u8>) -> Result<()> {
 
 /// Write the one text that a question gives.
 fn put(db: &Connection, ask: &str, words: impl Params, to: &mut Vec<u8>) -> Result<()> {
-  Ok(db.prepare_cached(ask)?.query_row(words, |row| Ok(to.extend_from_slice(row.get_ref(0)?.as_bytes()?)))?)
+  db.prepare_cached(ask)?.query_row(words, |row| {
+    to.extend_from_slice(row.get_ref(0)?.as_bytes()?);
+    Ok(())
+  })?;
+  Ok(())
 }
 
 pub(crate) fn heard(db: &Connection, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
