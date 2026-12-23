@@ -372,6 +372,16 @@ impl Log {
     life::life(&self.db)
   }
 
+  /// Says since when the agent rests, or with nothing that somebody uses it again.
+  pub fn rest(&self, since: Option<f64>) -> Result<()> {
+    life::rest(&self.db, since)
+  }
+
+  /// Since when the agent rests, in seconds since 1970.
+  pub fn rests(&self) -> Result<Option<f64>> {
+    life::rests(&self.db)
+  }
+
   /// Ends the agent. Its memory goes and its rows stay, so a person still reads what it did.
   pub fn end(&mut self) -> Result<()> {
     life::end(&mut self.db)
@@ -498,7 +508,7 @@ impl Log {
 
   /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
   /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
-  /// `plan` says whether a subscription covers some of them.
+  /// `plan` says whether a subscription covers some of them. `rests` is what [`Log::rests`] says.
   pub fn works(&self) -> Result<String> {
     entries::works(&self.db)
   }

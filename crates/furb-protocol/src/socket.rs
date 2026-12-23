@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, May, Refused, Stage, What, Whom};
+use crate::{Asked, Begin, Caller, End, KEPT, Look, MAIN, May, Refused, Stage, What, Whom};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Value, json, value::RawValue};
@@ -37,7 +37,7 @@ struct Line<'a> {
   people: Option<IgnoredAny>,
   context: Option<IgnoredAny>,
   begin: Option<Begin>,
-  end: Option<String>,
+  end: Option<End>,
   most: Option<i64>,
   files: Option<Vec<String>>,
   paths: Option<String>,
@@ -220,7 +220,7 @@ impl Caller {
     Ok(if let Some(begin) = line.begin {
       What::Begin(begin)
     } else if let Some(how) = line.end {
-      What::End(how == "delete")
+      What::End(how)
     } else if let Some(Word(name)) = line.answer {
       What::Answer(name, line.value.unwrap_or(RawValue::NULL))
     } else if let Some(Word(text)) = line.say {

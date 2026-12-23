@@ -87,7 +87,9 @@
 //! `{"key": k, "to": label, "begin": {"model": m, "given": {}, "source": agent, "row": r}}` begins an agent, and `kept` names it: a label that is
 //! taken, or was once, gets a number. With a source it is a copy of that one at the end of the step of its event r, or as it stands without r. With `before` in
 //! the place of `row` it is what that one was before the step of r.
-//! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. An agent speaks to another one by these same lines.
+//! `{"key": k, "to": agent, "end": "keep"}` ends one, and `"delete"` takes its files away too. With `"rest"` it stays, but none of its timers
+//! counts and it takes no memory until a word, an ask, a command or the end of what it waits for comes to it. One that works is refused. While it
+//! rests, `rests` says since when, beside its model. An agent speaks to another one by these same lines.
 //! Its name is then who speaks, and its call is the key, so a kill between the two logs neither loses nor doubles a word.
 //!
 //! An agent can be taken back to an earlier moment of its own log. Its readers then get the entry `["back", row, model, [names], given]`: it is
@@ -241,8 +243,8 @@ pub enum What<'a> {
   Past(i64, Option<i64>),
   /// A new agent.
   Begin(Begin),
-  /// The end of the agent, and whether its files go too.
-  End(bool),
+  /// That the agent rests or ends.
+  End(End),
   /// The end of all that goes on.
   Stop,
   /// An event as JSON, such as `["command", "@ada", "/model opus"]`, and the line of it when it is a command.
@@ -251,6 +253,18 @@ pub enum What<'a> {
   Said(Words<'a>),
   /// An answer to an ask of the agent to people, such as `ask7`.
   Answer(Cow<'a, str>, &'a RawValue),
+}
+
+/// How an agent that nobody needs now goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum End {
+  /// It goes on once somebody uses it.
+  Rest,
+  /// It only stands to be read.
+  Keep,
+  /// Its files go too.
+  Delete,
 }
 
 /// What a message or an ask says, with the names in front of it still there.

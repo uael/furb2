@@ -19,7 +19,7 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job, now};
-use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What, Whom, Words};
+use furb_protocol::{Asked, Begin, Caller, End, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
@@ -411,7 +411,7 @@ impl Host {
       What::Older(before, most) => return older(one, (&to, self.agents.get(&*to)), before, most),
       What::View { of, before, most } => return view(one, &self.agents, &of, (before.as_ref(), most)),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
-      What::End(delete) => return self.end((client, &key), &to, delete),
+      What::End(how) => return self.end((client, &key), &to, how),
       What::Stop => return self.stop(client, &key),
       What::Event(said, command) => (said, command, Vec::new()),
       What::Said(words) => match self.meant(person, (&who, &key, to), &words)? {
@@ -581,15 +581,20 @@ impl Host {
     session.hear(Event { key: Some(made), said: first, client: Some(client), ..Event::default() }, None)
   }
 
-  /// End an agent. One that is gone has ended.
-  fn end(&mut self, (client, key): (u64, &str), to: &str, delete: bool) -> Result<()> {
+  /// End an agent, or let it rest. One that is gone has ended.
+  fn end(&mut self, (client, key): (u64, &str), to: &str, how: End) -> Result<()> {
     if to == MAIN {
       return self.put(client, &refused(key, &format!("{MAIN} is where people come in, so it stays")));
     }
     let row = match self.agents.get_mut(to) {
+      None if how == End::Rest => return self.put(client, &refused(key, &format!("no agent is named {to}"))),
+      Some(session) if how == End::Rest => match session.lay(now())? {
+        Ok(row) => row,
+        Err(why) => return self.put(client, &refused(key, &why)),
+      },
       Some(session) => {
         session.finish()?;
-        if delete {
+        if how == End::Delete {
           session.stand = Stand::Gone;
         }
         session.row

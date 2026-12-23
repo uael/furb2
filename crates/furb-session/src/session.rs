@@ -99,6 +99,8 @@ pub(crate) struct Session {
   /// The row to which a person takes it back from there, with his words.
   freed: Option<(i64, Event)>,
   pub(crate) stand: Stand,
+  /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
+  asleep: Option<f64>,
   pub(crate) wants: Vec<Want>,
   /// Whether its memory is on the way to the disk. Until it is there, no more of it follows.
   pub(crate) saves: bool,
@@ -177,6 +179,16 @@ pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter
   Ok((from, ran(log, before)?))
 }
 
+/// Whether an event says that somebody uses the agent, or that what he had it do came to its end. A text of furb, a setting and what a kit looked
+/// up on its own say neither.
+fn uses(event: &Event) -> bool {
+  match kind(&event.said) {
+    "kit" | "furb" | "set" => false,
+    "done" => event.key.as_deref().and_then(|key| key.strip_prefix("done ")).is_none_or(|call| ["ask", "bash", "reply", "first_programs"].iter().any(|kind| call.starts_with(kind))),
+    _ => true,
+  }
+}
+
 fn said(words: &impl Serialize) -> Event {
   Event { said: text(words), ..Event::default() }
 }
@@ -229,8 +241,9 @@ impl Session {
     let mut session = Self {
       name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.unwrap_or_default()), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, asleep: None, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
+    session.asleep = session.log.rests()?;
     // It hears first that its log was lost, so no name of a call that was lost with it is given again.
     let lost = session.log.lost()?;
     let back = lost.is_some();
@@ -377,6 +390,27 @@ impl Session {
     self.answered()
   }
 
+  /// Let the agent rest until somebody uses it, or say what it still does.
+  pub(crate) fn lay(&mut self, now: f64) -> Result<Outcome<i64>> {
+    if self.ended() {
+      return Ok(Err(format!("{} has ended", self.name)));
+    }
+    if self.asleep.is_none() {
+      if self.waits.now != "{}" || !self.queue.is_empty() || self.open.values().any(|said| flows(said)) {
+        return Ok(Err(format!("{} works, so it does not rest now", self.name)));
+      }
+      self.dozes(Some(now))?;
+    }
+    Ok(Ok(self.row))
+  }
+
+  fn dozes(&mut self, since: Option<f64>) -> Result<()> {
+    self.log.rest(since)?;
+    self.asleep = since;
+    self.works.note(self.log.works()?, &mut self.news);
+    Ok(())
+  }
+
   /// An event does not reach the agent any more, since it has ended. Who said it hears so. No other end comes of a call that it would have ended.
   fn misses(&mut self, event: &Event) -> Result<()> {
     self.tell(event, Err(format!("{} has ended", self.name)));
@@ -412,6 +446,9 @@ impl Session {
 /// Events, on their way into the agent.
 impl Session {
   fn receive(&mut self, event: Event) -> Result<()> {
+    if self.asleep.is_some() && uses(&event) {
+      self.dozes(None)?;
+    }
     if self.life.is_none() && self.halted.is_none() {
       self.wake(None)?;
     }
@@ -605,13 +642,16 @@ impl Session {
 
   /// Take one step, when the agent rests and has something to hear.
   pub(crate) fn due(&mut self, now: f64) -> Result<()> {
-    let late = self.clock.is_some_and(|due| due <= now);
+    let late = self.asleep.is_none() && self.clock.is_some_and(|due| due <= now);
     if self.rests() {
       for (who, may) in mem::take(&mut self.lost) {
         self.lose(&who, may)?;
       }
     }
     if self.ended() || !self.rests() || self.returns()? || self.halted.is_some() || self.queue.is_empty() && !late {
+      if self.asleep.is_some() {
+        self.lets();
+      }
       return Ok(());
     }
     if self.life.is_none() {
@@ -634,6 +674,18 @@ impl Session {
       self.wants.push(Want::Do(Task::Step { sandbox, step: Step { event, row, at } }));
     }
     Ok(())
+  }
+
+  /// Let the sandbox of an agent that rests go, once the disk has its memory: the next event then opens it at once and plays nothing again.
+  fn lets(&mut self) {
+    if !self.rests() || !self.queue.is_empty() || self.saves {
+      return;
+    }
+    match &self.life {
+      Some(life) if life.since > 0 => self.save(),
+      Some(_) => self.sleep(),
+      None => {}
+    }
   }
 
   /// Whether the sandbox is open, or opens.
@@ -673,7 +725,7 @@ impl Session {
 
   /// When it must be looked at again, though nothing comes.
   pub(crate) fn clock(&self) -> Option<f64> {
-    self.clock.filter(|_| self.rests() && self.halted.is_none() && !self.leaves())
+    self.clock.filter(|_| self.asleep.is_none() && self.rests() && self.halted.is_none() && !self.leaves())
   }
 }
 

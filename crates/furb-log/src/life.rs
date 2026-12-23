@@ -13,9 +13,21 @@ pub(crate) fn life(db: &Connection) -> Result<Life> {
 
 pub(crate) fn end(db: &mut Connection) -> Result<()> {
   let to = db.transaction()?;
-  to.execute_batch("delete from seen; update life set ended = 1, clock = null, waits = '{}';")?;
+  to.execute_batch("delete from seen; delete from rest; update life set ended = 1, clock = null, waits = '{}';")?;
   to.commit()?;
   Ok(())
+}
+
+pub(crate) fn rest(db: &Connection, since: Option<f64>) -> Result<()> {
+  match since {
+    Some(since) => db.execute("insert or replace into rest values(1, ?)", [since])?,
+    None => db.execute("delete from rest", [])?,
+  };
+  Ok(())
+}
+
+pub(crate) fn rests(db: &Connection) -> Result<Option<f64>> {
+  Ok(db.query_row("select since from rest", [], |r| r.get(0)).optional()?)
 }
 
 /// The rows that the agent goes on from, the newest part first, each by its first and its last row. Each time that it went back begins a part.

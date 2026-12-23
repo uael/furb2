@@ -41,6 +41,7 @@ create table if not exists system(one integer primary key check(one = 1), said t
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
+create table if not exists rest(one integer primary key check(one = 1), since real not null) strict;
 create temp view if not exists shown as
   select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,%s}', row, cause, at, json_quote(undone), json_quote(line),
     iif((kind = 'files' or key glob 'done files*' or key glob 'done config*') and octet_length(said) > 1024,
@@ -165,7 +166,7 @@ pub(crate) fn copy(log: &Log, path: &Path, birth: Birth, row: Option<i64>) -> Re
       to.execute("delete from seen", [])?;
     }
     // Who said something to the source says it anew to the copy with the same key. The end of a call keeps its key, which names a row.
-    to.execute_batch("delete from call; delete from spent; update log set key = null where key not glob 'done *';")?;
+    to.execute_batch("delete from call; delete from spent; delete from rest; update log set key = null where key not glob 'done *';")?;
     to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
     to.commit()?;
     Ok(own)
