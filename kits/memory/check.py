@@ -68,6 +68,16 @@ def late(texts, Walk):
   told = [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == "./AGENTS.md"]
   if not told or "rule 0" in told[-1]: return f"the model reads of ./AGENTS.md at last {told[-1:]}"
 
+def grows(texts, Walk):
+  """Two looks run at once. Before the newer one a second name of a text comes, and before the answer of the older one the text changes: it is told once."""
+  w = Walk(texts, ["memory"]); w.say("")
+  asked = lambda: [n for n, (kind, *_) in w.open.items() if kind == "files"]
+  for rule, n in enumerate(asked()): w.rule = rule; w.give(n, w.good("files", w.open[n][2]))
+  old, new = asked()
+  w.give(new, w.good("files", w.open[new][2])); w.rule = 2; w.give(old, w.good("files", w.open[old][2]))
+  told = [name for name, text in w.furb.history + w.furb.inbox if name[:5] != "from " and "this machine" in text]
+  if told != ["~/.agents/AGENTS.local.md"]: return f"one text is told whole as {told}"
+
 def forgets(texts, Walk):
   """An agent that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
   w = Walk(texts, ["memory"])
@@ -77,4 +87,4 @@ def forgets(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
   judge(w, w.rule)
 
-SCENES = {"an older look answers last": late, "rules outlive a compaction": forgets}
+SCENES = {"a second name comes between two looks": grows, "an older look answers last": late, "rules outlive a compaction": forgets}
