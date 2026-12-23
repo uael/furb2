@@ -361,6 +361,12 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 
 The price is about 32 MB for each window.
 
+The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and
+`ssh <machine> furb socket` elsewhere (82 to 88, by the two who own its sides). It has the form of a program of a kit, so one piece of code starts,
+reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
+crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
+and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
 ### 13. How v2 improves itself
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
@@ -712,7 +718,7 @@ and the one that both read right stayed. A close call went to the more common wo
 | the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
 | kit | the same | The owner likes it |
 
-`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
 ### 27. The one door for who works on furb
@@ -735,6 +741,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
+- **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
+  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
+  it dropped a part of its store: measure again before it is taken for cold builds.
 - **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. The owner: "this
   new command fail if it go above 60s, always". By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
@@ -758,6 +767,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 | Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
 
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- Its lists are those of `bumpalo` itself (86). An allocator of our own under the `Vec` of std (50) needs `unsafe`, and gives nothing more here.
 - The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
 - A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
   a file that holds a memory is mapped into it.
@@ -810,6 +820,7 @@ Each kit here reaches out by a command of its own program, so the core got no do
 | Servers that an editor names | `kits/acp/editor.py` gives them to kits/mcp for the agent of that session and its copies. They stand in a file of the session that only you can read, and the first reply waits up to 30 s for them and reads how many tools each has | 90. In the setting of the project (30): each other agent gets them, and the log holds their secrets. No wait (45): the first reply does not know them. Their tools in full (20), as for all of MCP |
 | Servers of the plugins of Claude Code | Those of each plugin that is on, by the same files that Claude Code reads, with what a project turns on or off for itself. They come last, so a name of yours is never taken | 88. A setting that names them again (50): each update moves the folder of a plugin |
 | A sign-in to a server | `mcp(name, sign_in=True)`, or `/mcp name sign_in=yes`, opens the browser of a person. furb registers there, keeps the token in a file that he alone can read, and makes the next one itself | 88. `npx mcp-remote` as the command (60): it wants Node, and a table for each server. The browser at the first refusal (35): an agent opens pages while nobody looks |
+| A pane of Rex | The kit `rex`, off by default: `pane(command)` runs one beside the window for a person to see and use, `p.screen()`, `p.type()` and `p.ended()` drive it, and `reveal(file)` opens a file where the person sits. It calls the command `rex` | 86. The skill of Rex alone (60): each agent learns its words again, and reads that a pane is gone as a command that ended with 3. A copy of an agent in each pane, as the adapter of Pi (40): the window of furb shows them all |
 | The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
 | Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
@@ -919,7 +930,7 @@ A proof is a file that any program of this machine can write. So it shows what a
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
 | **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
 | **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks `people.json` each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
-| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send |
+| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send. The files of closed windows go to the widgets, which merge them, and they are cleared only once that step held: a kill leaves an event twice, and its key makes it count once |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 

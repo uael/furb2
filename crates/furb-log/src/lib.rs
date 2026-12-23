@@ -231,7 +231,8 @@ impl Log {
   }
 
   /// Makes a log at `path` that holds this one up to the end of the step of the event `row`, or all of it with no row. The new agent hears
-  /// `birth` next. What runs here and what was asked here stays here. A kill leaves a whole file at `path` or none.
+  /// `birth` next. What runs here and what was asked here stays here, and a key that was used here is free there. A kill leaves a whole file at
+  /// `path` or none.
   pub fn copy(&self, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
     tables::copy(self, path, birth, row)
   }
