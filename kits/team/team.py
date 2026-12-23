@@ -44,9 +44,9 @@ def lines():
 
 # A place for what is heavy
 
-def held(path):
+def held(path, mode="a+"):
   """The file, locked, or None while another process holds it."""
-  file = open(path, "a+")
+  file = open(path, mode)
   try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
   except BlockingIOError: return file.close()
   return file
@@ -55,8 +55,9 @@ def ahead(me):
   """Whether a living command goes before this one."""
   for path in OWN.glob("*.waits"):
     if path == me[1]: continue
-    if own := held(path): path.unlink(missing_ok=True); own.close()
-    elif (said := path.read_text()) and json.loads(said) < me[0]: return True
+    with contextlib.suppress(FileNotFoundError):  # it took its place since the look
+      if own := held(path, "r+"): path.unlink(); own.close()
+      elif json.loads(path.read_text()) < me[0]: return True
   return False
 
 def tight(places):
@@ -73,8 +74,9 @@ def place(places, rank, who, what):
   """Hold one of the places. The lowest rank goes first, then who came first."""
   if "TEAM_PLACE" in os.environ: yield 0; return  # its parent holds one
   me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
-  me[1].write_text(json.dumps(me[0]))
-  mine, spot = held(me[1]), None
+  (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
+  mine, spot = held(new), None
+  new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not spot:
     if not ahead(me) and not tight(places): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
     spot or time.sleep(.2)

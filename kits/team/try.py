@@ -54,12 +54,20 @@ def short(room):
   for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep .4; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
   if (said := log.read_text().split() if log.exists() else []) != ["+", "-"] * 3: return f"they ran as {said}"
 
+def crowd(room):
+  """Many that come at once all run, also while each looks at who waits before it."""
+  runs = [room.begin("heavy", 60, 4, command="echo ran") for _ in range(24)]
+  if lost := [err or out for out, err in (run.communicate(timeout=60) for run in runs) if "ran" not in out]: return f"{len(lost)} of 24 did not run: {lost[0][-120:]!r}"
+
 def bound(room):
   """The bound counts from the start of the command, ends all that it began, and says so."""
   hold = [room.begin("heavy", 600, 1, command="sleep 2")]; time.sleep(.4)
-  run = room.begin("heavy", 1.5, 1, command="sleep .4; echo began; sleep 77.3 & sleep 77.3"); out = run.communicate(timeout=30)[0]
-  left = subprocess.run(["pgrep", "-f", "^sleep 77.3$"], stdout=subprocess.PIPE).stdout.split()
-  [subprocess.run(["kill", pid]) for pid in left]
+  long = f"sleep 77.{os.getpid()}"
+  run = room.begin("heavy", 1.5, 1, command=f"sleep .4; echo began; {long} & {long}")
+  try: out = run.communicate(timeout=30)[0]
+  finally:
+    left = subprocess.run(["pgrep", "-f", f"^{long}$"], stdout=subprocess.PIPE).stdout.split()
+    [subprocess.run(["kill", pid]) for pid in left]
   if run.returncode != 124 or "began" not in out or left: return f"exit {run.returncode}, {out!r}, {len(left)} left"
 
 def loudest(room):
@@ -84,6 +92,7 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
   (short, "a second one begins while memory is short", "return None in spots", "return False"),
   (short, "none begins while memory is short", "return None in spots", "return True"),
+  (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
   (bound, "the bound counts the wait", "ran(command, most, stdin)", "ran(command, max(.01, most - waited), stdin)"),
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
@@ -100,7 +109,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, short, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds = []
   for case in cases:
     why = play(case, text); bad += bool(why); holds += [case] * (not why)
