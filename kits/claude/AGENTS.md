@@ -12,11 +12,11 @@ How the program of Claude serves an ask, where it differs from the extension of 
 The kit counts what the API says: on 618 replies `total_cost_usd` was the price of the four numbers of `done` to $0.00002, and a proxy saw one request
 for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku.
 **When requests write their past again**, `check/cached.py` says how much and why, and `python3 -B wire.py` here shows in 2 s, for nothing, whether the real Claude Code sends two requests of one past alike: put what you suspect into its `history`.
-It can fail with no fault here. A day in which two limits were reached and 159 agents began had 94.6 %, with 0.00 % for a past that changed. Count the first requests of new agents and the moves between accounts before you look into the program. Two agents with the same first_programs shared nothing, since the first turn names the agent.
-`check/covers.py` says what fills a limit in dollars. A share belongs to the moment when its reply was asked: read by the end of the reply, long ones told old shares late, and $196 became $121.
+With 0.00 % for a past that changed the fault is not here: count new agents and moves between accounts.
+`check/covers.py` says what fills a limit in dollars. A share belongs to the moment when its reply was asked: by its end, $196 became $121.
 To put a proxy there, set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()` of a copy, ask it for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
-The cache is asked for 5 minutes. An hour was believed better, but each write costs 2 times the input then: on 12,580 replies of three real records it cost 457 M of input, 5 minutes 412 M, and 5 minutes with
+The cache is asked for 5 minutes. An hour costs more, since each write takes 2 times the input then: on 12,580 replies of three real records it cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at rest keeps its past, by the real rests of
 760 replies, in thousand tokens of input: its last ask once more before the 5 minutes end, twice at most (`keep`, 14,006, weight 84), 5 minutes alone (14,616, 55), an hour for all
 (18,321, 0). That ask is a `reply` with the part `keep`, stopped at its first word, so its tokens count, and a true ask stops it.
@@ -24,7 +24,7 @@ a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at
 ## Accounts and their limits
 
 A limit is told by its words alone, since Claude gives a busy host and an account with no money left the same status, 429: each form that Claude Code can say, such as a usage limit, a spend limit or no credits left, stands in
-`CLASSES` (90). Refused: each 429 as a limit (30), since a busy host would park a good account.
+`CLASSES` (90).
 A reply that began before an account was full proves nothing of its limit when it answers later, so `answers()` asks when it began (90).
 In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
@@ -52,8 +52,7 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 `claude auth login` needs no terminal: it opens the browser by `BROWSER`, prints the address inside signs of a link, takes the code of the page on stdin, and ends with 1 and the reason. `CLAUDE_CONFIG_DIR` gives each account a login of its own. Play it with a folder, a `BROWSER` of your own and a wrong code: nobody is signed in then.
 `/sign_in NAME` runs it as a command of the agent, whose first line is the address (88): a kill of the daemon cuts no sign-in, and the list reads the page and the reason there. A terminal beside furb (30) takes him out of the window. A login of our own (0) is a second truth beside that of Claude Code.
 
-It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
-of the agent (50) would stand in the past of the model and cost each later request.
+It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84).
 
 What a person sees of it is a list in the window, `/account` or a press on the shares in the foot, by the names that he gave:
 
@@ -64,7 +63,7 @@ What a person sees of it is a list in the window, `/account` or a press on the s
 The name of an organization comes from the login alone, and an account with a token has the name that the person gave.
 
 `claude -p /usage` names the limits of a login and nothing for a token. A free reset stands only in `/limit-reset` of its own window: never try that command, since it can use one up.
-What the program says at an error stands in https://code.claude.com/docs/en/errors.md, and in the program itself, 340 MB: find it by `mmap` in Python, since `grep -o` ran for 4 minutes and gave nothing.
+What the program says at an error stands in https://code.claude.com/docs/en/errors.md, and in the program itself, 340 MB: find it by `mmap` in Python, since `grep -o` gave nothing.
 
 [The terms of Claude Code](https://code.claude.com/docs/en/legal-and-compliance.md) allow the token of a subscription in Claude Code alone, and nothing that furb does may put an account at risk:
 
