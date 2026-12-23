@@ -1,1 +1,1 @@
-PROGRAMS = ["await change(furb.source)", "print(await trial('x = 1', 'memory'))"]
+PROGRAMS = ["await change(furb.source)", "print(await test_on_past('x = 1', 'memory'))"]

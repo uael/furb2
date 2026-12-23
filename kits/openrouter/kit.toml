@@ -1,5 +1,5 @@
 about = "Any model of OpenRouter, paid with your key there."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [provider]
 models = ["openrouter/*"]
