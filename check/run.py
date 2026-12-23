@@ -11,7 +11,7 @@ so furb needs no Python where it runs.
 # reads = ["check/scripted"]
 # ///
 import json, os, pathlib, shutil, subprocess, sys, time
-from kills import FURB, ROOT, TMP
+from kills import FURB, ROOT, TMP, fresh
 
 # The reply after n replies is line n+1 of $WORDS, which holds one program in each line, as JSON. The last line comes again.
 SCRIPT = r'''#!/bin/sh
@@ -33,6 +33,7 @@ class Where:
       self.furb = str(dist / "furb")
       self.box = subprocess.run(["docker", "run", "-d", "--rm", "--network", "none", "-v", f"{base}:{base}", "-v", f"{dist}:{dist}:ro", "ubuntu:24.04", "sleep", "900"], capture_output=True, text=True, check=True).stdout.strip()
     else:
+      fresh(FURB)
       (base / "home/.cache").mkdir(parents=True)
       (base / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
       self.env = {**os.environ, "HOME": str(base / "home"), "FURB_HOME": str(base / "h")}

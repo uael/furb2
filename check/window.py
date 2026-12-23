@@ -15,7 +15,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 
-from kills import ROOT
+from kills import ROOT, fresh
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
 ME = getpass.getuser()
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
@@ -44,6 +44,7 @@ class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw = None, b""
   def __init__(self, base, wide=100, high=30, env={}, place=None):
+    fresh(str(FURB))
     self.base, self.size = base, (wide, high)
     self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place)], base / "furb" if (base / "furb").exists() else FURB
     self.open()

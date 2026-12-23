@@ -500,7 +500,7 @@ impl Session {
         continue;
       }
       // A command can come before the agent had told its commands.
-      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(IgnoredAny, IgnoredAny, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line) {
+      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(Value, Value, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line) {
         self.tell(&event, Err(why));
         continue;
       }
