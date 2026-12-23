@@ -57,7 +57,6 @@ struct Life {
   sandbox: Option<Box<Sandbox>>,
   prints: Vec<u64>,
   since: u32,
-  sent: Vec<Box<RawValue>>,
   /// What the agent runs on, and what it runs on once it heard all that waits in its queue.
   texts: Texts,
   next: Texts,
@@ -277,7 +276,7 @@ impl Session {
       self.queue.push_front((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0));
     }
     (self.row, self.at) = self.log.last()?;
-    self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, sent: self.log.sent(before)?, texts, next });
+    self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, texts, next });
     self.turn()?;
     self.wants.push(Want::Do(Task::Open(Box::new(from))));
     Ok(())
@@ -1059,7 +1058,7 @@ impl Session {
         let folder = self.job(&call);
         Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
-      Ok(Call::Reply(one)) => return self.reply(call, one),
+      Ok(Call::Reply(one)) => return self.reply(call, &one),
       Ok(Call::Read(one)) => match one.path.strip_prefix("agent:") {
         Some(path) => {
           let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
@@ -1286,12 +1285,13 @@ impl Session {
   pub(crate) fn context(&self) -> Result<Value> {
     let home = &self.home;
     let rests;
-    let (texts, sent) = if let Some(life) = &self.life {
-      (&life.texts, &life.sent)
+    let texts = if let Some(life) = &self.life {
+      &life.texts
     } else {
-      rests = (home.all(&self.model()), self.log.sent(None)?);
-      (&rests.0, &rests.1)
+      rests = home.all(&self.model());
+      &rests
     };
+    let sent = self.log.sent(None)?;
     let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
@@ -1318,7 +1318,7 @@ impl Session {
   }
 
   /// Ask a model. The turns that it read before stand at the start, byte for byte, so its provider can find them in its cache.
-  fn reply(&mut self, call: String, one: call::Reply) -> Result<()> {
+  fn reply(&mut self, call: String, one: &call::Reply) -> Result<()> {
     let folder = self.job(&call);
     if folder.exists() {
       self.wants.push(Want::Do(Task::Job { call, folder, work: Work::Reply }));
@@ -1332,10 +1332,14 @@ impl Session {
       Ok(kit) => kit,
       Err(why) => return self.end(&call, Err(why)),
     };
-    let Some(life) = &mut self.life else { return Ok(()) };
-    life.sent.truncate(one.same);
-    let same = life.sent.len();
-    life.sent.extend(one.new);
+    let Some(life) = &self.life else { return Ok(()) };
+    // The log alone says what stands before a reply: one that no model answered, or that was stopped at once, stands there too.
+    let row = call.strip_prefix("reply").and_then(|row| row.parse::<i64>().ok()).ok_or_else(|| Fault(format!("{call} is no name of a reply")))?;
+    let history = self.log.sent(Some(row.saturating_add(1)))?;
+    if history.len() != one.same.saturating_add(one.new.len()) {
+      let why = format!("this reply goes on from {} turns and brings {}, and the log holds {}", one.same, one.new.len(), history.len());
+      return self.end(&call, Err(why));
+    }
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
       let system: String = home.config.parts(&home.instructions, &life.texts).into_iter().map(|(_, text)| text).collect();
@@ -1343,7 +1347,7 @@ impl Session {
       system
     };
     let (model, effort) = kit.split(&one.model);
-    let ask = json!({"model": model, "effort": effort, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
+    let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())

@@ -121,6 +121,7 @@ held = [
   { law = "Each command comes from the function itself: its words, its types and its line.", case = "check/commands.py" },
   { law = "The log alone says that a job was stopped.", at = "crates/furb-session", line = "The log is the truth of a stop" },
   { law = "After forget() a model is asked with its new past.", case = "check/orders.py a model is asked with the turns that it had before it forgot" },
+  { law = "A model is asked with all that the log holds, also with what stood in a reply that no model answered.", case = "check/breaks.py unsent" },
 ]
 gap = [
   { law = "An agent knows the newest text of each memory file, whatever order the looks at them end in.", see = "check/orders.py --walk 2714 614, and --walk 2969 612", where = "kits/memory" },
