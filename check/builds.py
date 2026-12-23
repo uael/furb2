@@ -2,6 +2,7 @@
 
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
 that waits and a reply are under way at each take-over. The builds that must be refused are the control.
+A build that is a script around the real program is known to its session by the real one once that took over, so no later build at the link is seen: play it last.
 
   python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand, reaped"""
 # /// script
