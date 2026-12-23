@@ -13,7 +13,7 @@ judges the schema: it must find it by the comment of the file that furb wrote, a
 # builds = true
 # reads = ["check/scripted"]
 # ///
-import json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time, traceback
+import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, traceback
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -39,7 +39,7 @@ class Open(Session):
     self.link = self.until("socket", 120, self.say)
     self.link.settimeout(0.05)
     self.rest = b""
-    self.send({"who": "ada", "entries": {}})
+    self.send({"entries": {}})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
@@ -302,7 +302,7 @@ def check(s):
   s.send({"key": "talk", "to": "", "say": "hello"})
   s.wait("reply", 20, lambda: replies() > before)
   history = next(x["entry"]["said"][4] for x in reversed(s.seen) if "entry" in x and x["entry"]["said"][0] == "reply")
-  law(any("@ada gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
+  law(any(f"@{getpass.getuser()} gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
   s.end()
 
   db = sqlite3.connect(s.place / "main/log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
