@@ -5,20 +5,21 @@ import json, shlex
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())
 
-_HERE = ".furb/kits"  # each session has a folder of its own, and git passes over what this makes there
+async def _here():
+  """The folder of this session where furb looks first, so no other session of the project sees what this makes. An agent has a folder there by its name, which begins with no dot."""
+  return f"""$FURB_HOME/sessions/{(await call("bash", 'printf %s "${TMPDIR%/*/*}"', "", 20, ".", made=lambda got: got[1])).rpartition("/")[2]}/.furb/kits"""
 
 async def make_kit(name, agent="", window="", to: list = (), about="", on=True):
   """Give this session alone a kit of yours. agent is its code, as a text or as defs of yours: each function there is a verb of every agent, also of one that begins later, and a command of people, and @on its hooks. window is that of its window.py.
   to=["judge"] gives it to these agents alone. A later call with other code changes it wherever it runs, and on=False takes it back. Each agent runs the text in a module of its own, so what one binds there no other sees."""
   if not re.fullmatch(r"[a-z][a-z0-9_]*", name): raise Refused(f"{name!r} is no name of a kit: take small letters and _")
-  folder, key = f"{_HERE}/{name}", f"kits.{name}.on"
-  look = lambda: call("files", [f"{folder}/{one}" for one in ("kit.toml", ".gitignore", "agent.py", "window.py")], {}, 0, ".", made=lambda got: dict(got))  # a def, which another text of furb can take over
+  folder, key = f"{await _here()}/{name}", f"kits.{name}.on"
+  look = lambda: call("files", [f"{folder}/{one}" for one in ("kit.toml", "agent.py", "window.py")], {}, 0, ".", made=lambda got: dict(got))  # a def, which another text of furb can take over
   there = await look()
-  if there and there.get(f"{folder}/.gitignore") != "*\n": raise Refused(f"{folder} is a kit of this project, which others have too: change its files, or take another name")
-  if not on: return await _ends(name, key, there)
+  if not on: return await _ends(name, key, folder, there)
   if name in kits and not there: raise Refused(f"the kit {name} runs already and is none of this session: take another name")
   code = agent if isinstance(agent, str) else "\n\n".join(map(inspect.getsource, agent if isinstance(agent, (list, tuple)) else [agent]))
-  new = {".gitignore": "*\n", "kit.toml": f"about = {json.dumps(about or f'What {me.name} made for this session')}\ndefault = false\n", **({"agent.py": code} if code else {}), **({"window.py": window} if window else {})}
+  new = {"kit.toml": f"about = {json.dumps(about or f'What {me.name} made for this session')}\ndefault = false\n", **({"agent.py": code} if code else {}), **({"window.py": window} if window else {})}
   if not {"agent.py", "window.py"} & {*new, *(path.rpartition("/")[2] for path in there)}: raise Refused("give it code: agent, window or both")
   for text in code, window: compile(text, name, "exec")  # a fault of form is told here, and not in each agent or window
   changed = {path: text for file, text in new.items() if there.get(path := f"{folder}/{file}") != text}
@@ -33,11 +34,11 @@ async def make_kit(name, agent="", window="", to: list = (), about="", on=True):
   if to: await asyncio.gather(*[kit(name) if one == me.name else ask(bool, f"{me.name} gives you the kit {name}: {about or 'its verbs are yours to call'}", one, first_programs=[f"await kit({name!r})", "answer(True)"]) for one in to])  # no model is asked for that
   return f"The kit {name} runs for {', '.join(to) or 'all of this session'}. Its text stands in {folder}, and make_kit({name!r}, on=False) takes it back."
 
-async def _ends(name, key, there):
-  if not there: raise Refused(f"no kit {name} of this session stands in {_HERE}")
+async def _ends(name, key, folder, there):
+  if not there: raise Refused(f"no kit {name} of this session stands in {folder.rpartition('/')[0]}")
   await config(key, "no", place="session")
   await reload()
-  return f"The kit {name} is off. Its text stays in {_HERE}/{name}, and make_kit({name!r}) with its code brings it back."
+  return f"The kit {name} is off. Its text stays in {folder}, and make_kit({name!r}) with its code brings it back."
 
 async def install(repository, kit="", version=""):
   """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit."""

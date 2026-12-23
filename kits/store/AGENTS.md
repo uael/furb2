@@ -15,7 +15,7 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | A def for itself | It is bound, and `remember(land)` keeps its signature and its use in what the agent reads | 90 |
-| The same for others | `make_kit("tools", [land])` writes a kit into `.furb/kits/tools`, off by default, ignored by git, and turned on by the settings of this session alone. So it has all that a kit has: verbs, commands, hooks, settings, and with `window=` a part of the window | 90. Defs in a store of the session (55): a second mechanism beside kits, and none for the window |
+| The same for others | `make_kit("tools", [land])` writes a kit into `.furb/kits/tools` of the folder of this session, where furb looks first, off by default and turned on by the settings of this session alone. So it has all that a kit has: verbs, commands, hooks, settings, and with `window=` a part of the window | 90. In `.furb/kits` of the project (40): two sessions there wrote over the kit of each other. Defs in a store of the session (55): a second mechanism beside kits, and none for the window |
 | What a shared def is | One text, which each agent runs in a module of its own. A new text reaches each of them, and who read what its verbs take reads what changed | 92. One object (0): each agent is a sandbox of its own |
 | For some agents | `to=["judge"]`: it stays off, and each of these loads it | 88 |
 | Its end | `on=False` turns it off and leaves the text in the folder | 85. It deletes the text (40): nothing else holds it |

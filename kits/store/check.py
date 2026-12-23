@@ -3,8 +3,7 @@ LINES = {"/make_kit tools on=no": {"name": "tools", "on": False}, "/install ada/
 PROGRAMS = ["def helps(): return 1\nprint(await make_kit('tools', helps))", "print(await make_kit('tools', on=False))", "print(await install('ada/furb-kit'))", "await upgrade()", "await uninstall('kit')", "await install('ada/kits', kit='one', version='v1')"]
 PLANTS = [
   ("a kit of this session runs in each session of the folder", "default = false", "default = true"),
-  ("git sees what an agent makes for its session", '".gitignore": "*\\n", ', ""),
-  ("a kit of the project is written over", 'if there and there.get(f"{folder}/.gitignore") != "*\\n":', "if False:"),
+  ("another session of the folder writes over it", 'folder, key = f"{await _here()}/{name}"', 'folder, key = f".furb/kits/{name}"'),
   ("a kit that came with furb loses its place", "if name in kits and not there:", "if False:"),
   ("a kit is on for all though it was for some", '"default" if to else "yes"', '"yes"'),
   ("code that changed reaches nobody", "  await reload()  # it ends", "  pass  # it ends"),
@@ -16,35 +15,36 @@ PLANTS = [
 
 def makes(texts, Walk):
   """An agent makes a kit of its defs for this session, for some agents and then for all, changes it and takes it back. One that is not its own stays as it is."""
-  w = Walk(texts, ["store"]); w.disk[".furb/kits/ours/kit.toml"] = "about = 'of the project'"; did = []
+  w = Walk(texts, ["store"]); did = []
+  good = lambda kind, words: [0, "/h/sessions/one"] if kind == "bash" and "TMPDIR" in words[0] else w.good(kind, words)
   w.step("ask", "ask9", "int", "work", [])
   def do(code, keep=()):
     did.clear(); was = len(w.furb.history)
     w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
     while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", *keep)), None):
       name, (kind, _, words) = found; did.append((kind, *words))
-      w.give(name, True if kind == "ask" else w.good(kind, words))
+      w.give(name, True if kind == "ask" else good(kind, words))
     return "\n".join(text for _, text in (w.furb.history + w.furb.inbox)[was:])
-  at, on = ".furb/kits/tools/", lambda value: ("config", "kits.tools.on", value, "session")
+  at, on = "$FURB_HOME/sessions/one/.furb/kits/tools/", lambda value: ("config", "kits.tools.on", value, "session")
   got = do("def land(branch):\n  'Land a branch.'\n  return branch\nprint(await make_kit('tools', land))")
-  if {k: v for k, v in w.disk.items() if at in k} != {at + ".gitignore": "*\n", at + "kit.toml": "about = \"What agent1 made for this session\"\ndefault = false\n", at + "agent.py": "def land(branch):\n  'Land a branch.'\n  return branch\n"}: return f"it makes {w.disk}, and reads {got}"
+  if {k: v for k, v in w.disk.items() if at in k} != {at + "kit.toml": "about = \"What agent1 made for this session\"\ndefault = false\n", at + "agent.py": "def land(branch):\n  'Land a branch.'\n  return branch\n"}: return f"it makes {w.disk}, and reads {got}"
   if on("yes") not in did or did[-1] != ("reload",): return f"the kit is new, and there ran {did}"
   got = do("print(await make_kit('tools', 'def land(): return 2'))")
   if "return 2" not in w.disk[at + "agent.py"] or ("reload",) not in did: return f"its code changed, and there ran {did}"
   got = do("print(await make_kit('tools', 'def land(): return 2', to=['kid', me.name]))")
   if on("default") not in did or on("yes") in did or ("kit", "tools") not in did or not any(one[:2] == ("ask", "kid") and "await kit('tools')" in str(one[-1]) for one in did): return f"it is for two agents, and there ran {did}"
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["print(await make_kit('tools', 'def land(): return 2', to=['kid'])); print('gone on')", 100])
-  while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  while found := next(((n, a) for n, a in w.open.items() if a[0] not in ("reply", "ask")), None): w.give(found[0], good(found[1][0], found[1][2]))
   if any("gone on" in t[1] for t in w.furb.history + w.furb.inbox if t[0][:5] == "from "): return "it goes on before the other agent has the kit"
   w.give(next(n for n, a in w.open.items() if a[0] == "ask"), True)
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["me.cwd = 'src'; print(await make_kit('tools', 'def land(): return 3'))", 100]); raced = False
   while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
     if found[1][0] == "write" and not raced: w.disk[at + "agent.py"] = "def land(): return 4"; raced = True
-    w.give(found[0], w.good(found[1][0], found[1][2]))
+    w.give(found[0], good(found[1][0], found[1][2]))
   if w.disk[at + "agent.py"] != "def land(): return 3" or not raced: return f"another agent changed it meanwhile, and there stands {w.disk[at + 'agent.py']}"
   got = do("print(await make_kit('tools', on=False))")
   if on("no") not in did: return f"it is taken back, and there ran {did}"
-  for code, why in ("'ours', 'x = 1'", "is a kit of this project"), ("'store', 'x = 1'", "take another name"), ("'bad', 'def ('", "SyntaxError"), ("'none'", "give it code"), ("'none', on=False", "no kit none"):
+  for code, why in ("'store', 'x = 1'", "take another name"), ("'bad', 'def ('", "SyntaxError"), ("'none'", "give it code"), ("'none', on=False", "no kit none"):
     was = {**w.disk}; got = do(f"await make_kit({code})")
     if why not in got or w.disk != was: return f"make_kit({code}) reads {got[-300:]}"
 
