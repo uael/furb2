@@ -135,9 +135,9 @@ def _begun(*_): me.compact, me.floor = None, 0  # a copy has none of the program
 def _asked(kind, *_):
   if kind == "reply": me.asked = asyncio.get_running_loop().time()
 
-@on("kit")
+@on("created", "kit")
 async def _came(*_):
-  """This kit can come to a past that is too long already."""
+  """This kit, or a copy of an agent, can begin with a past that is too long already."""
   await _grown("")
 
 def _weighs():
@@ -149,7 +149,7 @@ def _weighs():
   if "by" in me.given: to_inbox("compact", told)
   else: say(told, "@people")
 
-@on("created", "done", "stop")
+@on("done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
   replies = sum(name.startswith("reply") for name, _ in history)

@@ -22,6 +22,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   picked   a function picks what stays of a past, what people said stays too, and a part that it makes is refused
   first    a message of a person is read before any other ask is asked
   stop     a program that is stopped by its name ends
+  hook     each function that hears an event takes the words that the daemon gives with it
   shown    what a show picks is told once, whether its read is awaited or not, and a read with no show is not told
   free     what a program printed goes when the model forgets it
   owed     a call that nobody awaits, and one that cannot work here, are told
@@ -75,6 +76,7 @@ TEXTS["beat"] = "@on('created', 'kit')\nasync def _beat(*_):\n  bash('beat')\n  
 GIVEN = {p.parent.name: {"folder": f"/kits/{p.parent.name}", **{k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()}} for p in sorted((root / "kits").glob("*/kit.toml"))}
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # an agent loads these when it needs them
 CHECKS = {}
+AT = ["/session", "/furb"]  # where the session and furb keep folders, which the daemon tells each agent at its creation
 for path in sorted((root / "kits").glob("*/check.py")):
   CHECKS[path.parent.name] = found = types.ModuleType(f"check of {path.parent.name}")
   exec(compile(path.read_text(), str(path), "exec"), found.__dict__)
@@ -276,7 +278,7 @@ class Walk:
     self.twin = None
     self.said, self.read, self.told, self.ever, self.past, self.late, self.began, self.disk = [], [], [], [], [], [], {}, {}
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
-    self.clear(); self.step("created", "agent1", "script")
+    self.clear(); self.step("created", "agent1", "script", {}, AT)
 
   def sandbox(self):
     """A fresh sandbox on the texts with which this one began."""
@@ -344,6 +346,7 @@ class Walk:
     got = json.loads(self.kernel.step(data))
     if self.keeps: self.events.append(data)
     self.clock, ends = got["clock"], []
+    self.law(not (bad := next((t for t in furb.inbox if "positional argument" in t[1] and t[0] in {f.__name__ for those in furb.hooks.values() for f in those}), None)), "hook", bad, "takes other words than furb gives with", event[0])
     if shares: self.law(shares[0].id in furb.calls and all(n in furb.running for n in shares[1]), "shared", event, "ends", shares[0].id, "or one of", shares[1])
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
@@ -573,7 +576,7 @@ class Walk:
     """From here the walk follows a copy of the agent: what runs, and what was not read yet, stays with the source."""
     self.asks = {}
     self.clear(); self.owed, self.got, self.looks = Counter(), Counter(), Counter(); self.said = [text for text in self.said if any(text in t[1] for t in self.furb.history)]
-    self.step("created", f"agent{self.rows + 1}", "script", *[given] * (given is not None))
+    self.step("created", f"agent{self.rows + 1}", "script", given or {}, AT)
     if given: self.said = [text for text in self.said if any(text in t[1] for t in self.furb.history)]  # who made it may have left some of the past out for it
     if self.marks: self.marks[-1] = len(self.events), self.state()  # a going back to here knows it too
     if box := self.kernel.names.get("box"): box.put_nowait(1)  # what a program of the source waits for comes in the copy too
