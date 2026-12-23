@@ -103,8 +103,9 @@ def leave(text, own=lambda context: context.get(program, "")):
   for t in left:
     furb.hearer(t.by).unread = True
     if t.id in furb.calls: furb.calls[t.id].cancel()  # nothing runs what its model still writes
-    if who := getattr(t, "who", ""):
+    if who := t.by.who:
       back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
+    furb.wake(t.by)
 
 def rest():
   """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
@@ -146,14 +147,15 @@ def untied():
   return True
 
 def undone(text, which=None):
-  """The host undid a step. The program that it names is stopped. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
-  if which in furb.running: furb.running[which].cancel(text)
+  """The host undid a step. The program that it names is stopped, and its agent is asked what now. With "" the agent only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
+  if t := furb.running.get(which):
+    t.cancel(text)
+    furb.hearer(t.by).unread = True
   elif isinstance(which, str): furb.to_inbox("furb", text); furb.asks["room"].unread = True
   else:
     leave(text, *[lambda context: True] * (which is True))
     for a in furb.calls.values():  # who awaited it is gone, so its end is told
       if a.by:
-        a.heard = False
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
     furb.asks["room"].unread = True
     for p in [*furb.asks.values()]: furb.wake(p)
