@@ -74,7 +74,10 @@ pub(crate) fn trace() {
   TRACED.set(env::var_os("FURB_TRACE").is_some());
 }
 
-/// Print each line of this crate that reached the allocator, through which crate, how often and for how many bytes, for so many rounds.
+/// So many places are told. An open has some 200, and the first of them make most of its calls.
+const MOST: usize = 40;
+
+/// Print the lines of this crate that reached the allocator most, through which crate, how often and for how many bytes, for so many rounds.
 pub(crate) fn told(name: &str, rounds: u64) {
   TRACED.set(false);
   let mut places: BTreeMap<String, (u64, usize)> = BTreeMap::new();
@@ -89,8 +92,11 @@ pub(crate) fn told(name: &str, rounds: u64) {
   }
   let mut places: Vec<_> = places.into_iter().collect();
   places.sort_by_key(|(_, (calls, _))| u64::MAX - calls);
-  for (place, (calls, bytes)) in places {
-    println!("  {name} {:>5}.{:02} calls {:>9} bytes  {place}", calls / rounds, calls * 100 / rounds % 100, bytes as u64 / rounds);
+  for (place, (calls, bytes)) in places.iter().take(MOST) {
+    println!("  {name} {:>5}.{:02} calls {:>9} bytes  {place}", calls / rounds, calls * 100 / rounds % 100, *bytes as u64 / rounds);
+  }
+  if let Some(rest) = places.get(MOST..).filter(|rest| !rest.is_empty()) {
+    println!("  {name} {} more places with {} calls", rest.len(), rest.iter().map(|(_, (calls, _))| calls).sum::<u64>() / rounds);
   }
 }
 
