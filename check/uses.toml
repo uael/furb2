@@ -56,7 +56,7 @@ agent = [
   { use = "It reads or changes one of its own functions by name after a compaction", n = 312, lane = "chains", see = "no text gives it the source of what it defined, and the past that held it is gone" },
   { use = "It stops what no longer serves", n = 222, of = "programs", case = "check/breaks.py alone" },
   { use = "It leaves a watch that runs on beside its replies", n = 273, of = "programs", case = "check/breaks.py build" },
-  { use = "It begins with the names of the skills that belong to its repository", n = 242, lane = "back", see = "kits/skills lists each skill, and nothing in its frontmatter ties one to a repository" },
+  { use = "It begins with the names of the skills that belong to its repository", n = 242, case = "kits/skills/check.py a skill for this repository stands among all others" },
   { use = "The code of a skill runs in it", n = 224, case = "kits/skills/check.py the code of a skill does not run" },
   { use = "It reads a page or searches the web", n = 157, case = "kits/web/try.py" },
   { use = "It works from a script by the command line", n = 126, case = "check/run.py the task" },

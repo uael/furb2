@@ -1,40 +1,147 @@
-"""skills: texts to read when a task needs them. Metadata can name code, as furb: code.py."""
+"""skills: texts for the tasks that need them. One that is on stays, also after a compaction, as its file is by then. Metadata can name code, as furb: code.py."""
 
-async def skill(name):
-  """Read a skill of the list and run its code. A message that names one, as $review, brings it before you answer."""
-  found = await listed()
-  if name not in found: raise Refused(f"no skill {name}")
-  (_, text), *code = await files(found[name][1:], before_reply=True)
-  for one in code: teach(*one)
-  in_history(f"skill {name}") or to_inbox(f"skill {name}", text)
+def skill(name, on=True):
+  """Turn a skill of the list on: you read it and its code runs. on=False once your work needs it no more, since each reply reads it again. A message that names one, as $review, turns it on before you answer."""
+  return _turn_on(name) if on else _turn_off(name)
+
+def skills(find=""):
+  """Which skills are on, with their size, or all that is said of each one that find matches."""
+  return _told(find)
 
 # What follows is in no text that you read at your start. await read("furb:kits/skills/agent.py", span()) shows it.
-PLACES = "furb:kits/*", "$FURB_HOME/kits/*", "~/.agents", ".furb/kits/*", ".claude", ".agents"
+import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
+MOST = 10500  # characters of the list, which is about 2,600 tokens
+HEAD = 1500  # so much of each file holds what is said of it
+FAR = "furb:kits/*", "$FURB_HOME/kits/*", "~/.claude", "~/.agents", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
+UP = range(12, 0, -1)
+NEAR = [f"{'../' * n}{place}" for n in UP for place in (".claude", ".agents")] + [".furb/kits/*", ".claude", ".agents"]
+TOPS = [f"{'../' * n}.git{head}" for n in (*UP, 0) for head in ("", "/HEAD")]  # a worktree has a file there
 
-@on("created", "kit", "set", "forget", "back")
-async def listed(*_):
-  """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins."""
-  found = me.skills = {}
-  on = config("kits")
-  on.before_reply = True
-  for path, text in await files([top + "/skills/*/SKILL.md" for top in PLACES], most=1500, before_reply=True):
-    *_, kit, _, name, _ = path.split("/")
+def _files(paths, known=None, most=0): return call("files", paths, known or {}, most, ".", before_reply=True)
+def _ours(paths):
+  """Those of the repository of this folder, and none of the folders above it. All that is not found by going up has its place by itself."""
+  tops = [path.partition(".git")[0] for path in paths if re.search(r"(^|/)\.git(/HEAD)?$", path)]
+  top = "-" if "" in tops else max(tops, key=len, default="-")
+  return [path for path in paths if path.endswith("/SKILL.md") and (path[0] not in "~/" or path.startswith((top, "~/.claude/", "~/.agents/")))]
+def _ours_here():
+  """The files of the skills of this project."""
+  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith(("~/.agents/", "~/.claude/", "furb:", "$"))]
+def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
+def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.3  # as the kit of compaction counts
+def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
+
+async def _turn_on(name):
+  found = await listed()
+  if name not in found: raise Refused(f"no skill {name}" + "".join(f". {one} is one" for one in difflib.get_close_matches(name, found, 1)))
+  (_, text), *code = await _files(found[name][1:])
+  stand(f"skill {name}", text)
+  for one in code: teach(*one)
+  return f"{name} is on. {_sizes()}"
+
+async def _told(find):
+  found, on = await listed(), _on()
+  if not find: return f"{_sizes()} {len(found) - len(on)} more are off: skills(\".\") tells what each is for"
+  return "\n".join(f"{name}{' (on)' * (name in on)}: {about}\n  {path}" for name, (about, path, _) in found.items() if re.search(find, f"{name}: {about}", re.I)) or f"no skill matches {find}"
+
+async def _turn_off(name): return _let_go(name)
+def _let_go(name):
+  """A change of the past would make a provider read all of it again, so the text waits there for the next compaction."""
+  if name not in _on(): raise Refused(f"{name} is not on. {_sizes()}")
+  size = _size(name)
+  del stays[f"skill {name}"]
+  if (code := getattr(me, "skills", {}).get(name, ("", "", ""))[2]) in kits: _off(code)
+  return f"{name} is off, so nothing of it binds any more. The {size:,.0f} tokens of its text go at the next compaction. {_sizes()}"
+
+async def _told_by(program):
+  """What the machine says that no file may tell a log: the plugins of Claude Code that are on, whose settings can hold a key, and the repository, whose address can."""
+  try: return dict(_json.loads(await call("bash", program, "", 20, me.cwd, before_reply=True, made=lambda got: got[1])))
+  except (Refused, ValueError, TypeError): return {}
+
+@on("created", "kit", "forget", "back")
+async def listed(*event):
+  """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins, and what is on is read again."""
+  kit_on = config("kits")
+  kit_on.before_reply = True
+  me.looks = mine = getattr(me, "looks", 0) + 1
+  me.listed = me.cwd
+  here = lambda path: path if path[0] in "/~$" or path[:5] == "furb:" else _os.path.normpath(f"{me.cwd}/{path}")
+  there = call("files", [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
+  if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
+  tops = {top: name for name, top in me.about.get("plugins", {}).items()}
+  more = [path for path, _ in await _files([f"{top}/skills/*/SKILL.md" for top in tops], most=1)] if tops else []
+  paths = {f"{tops[path.rsplit('/skills/', 1)[0]]}:{path.split('/')[-2]}": path for path in more} | {path.split("/")[-2]: here(path) for path in _ours([path for path, _ in await there])}
+  found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
+  order = [*those]
+  is_on = await kit_on
+  for path, text in await _files(order, most=HEAD):
     front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
     for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0]): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
-    if f"kits.{kit}.on = false" not in await on: found[name] = name + " (runs code)" * bool(front["furb"]) + ": " + front["description"], path, path[:-8] + front["furb"]
-  if found is me.skills:  # a look that began later knows more
-    about = "\n".join(a for a, *_ in found.values())
-    about == dict(history + inbox).get("skills", "") or to_inbox("skills", about)
-    for k in [*kits]: "/" not in k or k in str(found) or _off(k)  # the code of a skill goes with it
+    kit, name = path.split("/")[-4], those[path]
+    if f"kits.{kit}.on = false" in is_on: continue
+    found[name] = front["description"], path, path[:-8] + front["furb"]
+    own = any(f"{me.about.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
+    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(("~/.agents/", "~/.claude/")) else 1
+  if mine < me.looks: return found  # a look that began later knows more
+  me.skills = found
+  stand("skills", _list(found, ranks))
+  for name in _on():
+    if name not in found: _let_go(name), to_inbox(f"skill {name}", "It was on and its file is gone, so nothing of it binds any more")
+  for k in [*kits]: "/" not in k or k in str(found) or _off(k)  # the code of a skill goes with it
+  await _renew()
   return found
+
+def _list(found, ranks):
+  """Each skill with when to use it, those of this repository first. Past the bound what is said of the farthest ones is cut, the longest first, and each name stands."""
+  most, names = dict.fromkeys(range(5), HEAD), sorted(found, key=ranks.get)
+  def text():
+    rows, bare = [], defaultdict(list)
+    for name in names:
+      about, room = found[name][0], most[ranks[name]]
+      if room: rows.append(f"{name}{' (for this repository)' * (not ranks[name])}{' (runs code)' * (found[name][2][-1] != '/')}: {about if len(about) <= room else about[:room].rstrip() + '…'}")
+      else: bare[name.rpartition(":")[0]].append(name.rpartition(":")[2])
+    return "\n".join(rows + [f"{top + ': ' * bool(top)}{', '.join(those)}" for top, those in bare.items()])
+  for rank in 4, 3, 2, 1, 0:
+    for most[rank] in HEAD, 400, 240, 160, 110, 70, 40, 0:
+      if len(text()) <= MOST: break
+    else: continue
+    break
+  short = "\nThis list was cut to stay short. print(await skills(\"a word\")) tells all that is said of the skills that it matches." * any(len(found[name][0]) > most[ranks[name]] for name in names)
+  return shorten(text(), MOST) + short
+
+async def _renew():
+  """What changed in the file of a skill that is on, whoever changed it."""
+  on = {me.skills[name][1]: f"skill {name}" for name in _on() if name in me.skills}
+  if not on: return
+  for path, text in await _files([*on], {path: _hashlib.sha256(_stood[name][-1][1].encode()).hexdigest() for path, name in on.items()}):
+    if on[path] in stays: stand(on[path], text)
 
 @on("message", "ask")
 async def named(*words):
-  for name in re.findall(r"\$([\w-]+)", str(words)):
-    if not in_history(f"skill {name}") and name in await listed(): await skill(name)
+  if hasattr(me, "skills"): await _renew()
+  me.named = [*getattr(me, "named", ()), *re.findall(r"\$([\w-]+(?::[\w-]+)?)", str(words))]
+  await _bring()
+
+@on("set")
+async def _switched(key, *_):
+  """A kit that goes on or off brings or takes its skills. No other setting changes the list."""
+  if key.endswith(".on"): await listed()
+
+@on("back")
+async def _bring(*_):
+  """Going back takes the looks that were under way, so what a message named is looked for again."""
+  for name in [*getattr(me, "named", ())]:
+    if name not in _on() and name in await listed(): await skill(name)
+    if name in me.named: me.named.remove(name)
 
 @on("call")
 async def anew(kind, *_):
   if kind == "reload":
-    for one in await files([k for k in kits if "/" in k], before_reply=True): _change(*one)
+    vars(me).pop("about", None)
+    for one in await _files([k for k in kits if "/" in k]): _change(*one)
     await listed()
+  elif me.cwd != getattr(me, "listed", me.cwd): await listed()  # another folder has others
+
+@on("compact")
+def _asks():
+  """What the kit of compaction asks beside what stays: the past is whole, so you know what the work ahead needs."""
+  if _on(): return "skills_off", list[str], f"skills_off: those of your skills that the work ahead does not need. {_sizes()} The others stay whole", lambda names: [_let_go(name) for name in names if name in _on()]

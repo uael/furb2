@@ -1,60 +1,132 @@
 """compact: when your past grows too long, you choose what stays of it."""
 
-async def compact():
+def compact():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
-  me.compact, me.floor = asyncio.current_task(), me.used * 1.15
-  await _before()
-  forget(*_fitting(*await ask(tuple[list[str], str], _question())))
+  return _shrink()
+
+def remember(name, about="", on=True):
+  """Name a def or a value of yours that you will use again: after each compaction you read its signature and its use. All that you bound stays bound, but no other name is told again. on=False ends it."""
+  _remember(name, about, on)
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 DENSE = 3.3  # characters in a token of code and prose together, rather too few than too many
+SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
-def _size(*names):
-  """About how many tokens the parts of these names have, with what the programs of these names printed."""
-  return sum(len(text) for name, text in history if {name, name.removeprefix("from ")} & {*names}) / DENSE
+def _remember(name, about="", on=True):
+  name = getattr(name, "__name__", name)
+  if not on: return stays.pop(name, None)
+  if name not in names: raise Refused(f"you bound no name {name}")
+  stays[name] = about or (inspect.getdoc(names[name]) or "").partition("\n")[0] * isinstance(names[name], (types.FunctionType, type))
 
-def _room():
-  """How many tokens may stay word for word, beside what each request begins with, and what people said and what is open, which stay by themselves."""
-  own = sum(len(text) for name, text in history if name in asks or name[0] == "@") / DENSE
-  return max(5000, settings["keep"] - getattr(me, "base", 25000) - own)
-
-def _question():
-  sizes = sorted({name.removeprefix("from ") for name, _ in history if name not in asks and name[0] != "@"}, key=_size, reverse=True)[:12]
-  return f"""Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.
-What stays word for word may have {_room():,.0f} tokens in all, and what you name beyond that goes, the oldest first. The longest parts: {', '.join(f'{name} {_size(name):,.0f}' for name in sizes)}"""
-
-def _fitting(keep, text):
-  """The newest of the parts that were chosen, as far as they fit, and the text with the names of the others."""
-  text = shorten(text, 40000)
-  left, stay = _room() - len(text) / DENSE, []
-  for name in dict.fromkeys(name.removeprefix("from ") for name, _ in reversed(history) if {name, name.removeprefix("from ")} & {*keep}):
-    if _size(name) <= left: stay.append(name); left -= _size(name)
-  gone = [name for name in keep if in_history(name) and name.removeprefix("from ") not in stay and name not in asks and name[0] != "@"]
-  return stay, text + f"\nThese were too long to stay, so read again what you need of them: {', '.join(gone)}" * bool(gone)
+async def _shrink():
+  """First what others ask of a past that is still whole, such as what it taught, then one question for all that stays and goes."""
+  me.compact, me.floor = asyncio.current_task(), me.used * 1.15
+  more = await _before()
+  got = await ask({"keep": list[str], "know": str} | {name: kind for name, kind, *_ in more}, _question(more))
+  for name, _, _, then in more: then(got[name])
+  for name in got["keep"]:
+    if name in names and not in_history(name) and name not in stays: _remember(name)
+  _cut(*_fitting(got["keep"], got["know"]))
 
 async def _before():
-  """What another kit asks of a past that is still whole."""
-  for f in hooks["compact"]:
-    try: await asyncio.wait([f()])
+  """What another kit brings: work to wait for while the past is whole, or a part of the question as (its name, its type, its text, what takes the answer)."""
+  more = []
+  for f in [*hooks["compact"]]:
+    work = None
+    try:
+      if inspect.isawaitable(got := f()): await asyncio.wait([work := asyncio.ensure_future(got)])
+      elif got: more.append(got)
+    except asyncio.CancelledError:
+      if work: work.cancel()
+      raise
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
+  return more
+
+def _tokens(parts): return sum(len(text) for _, text in parts) / DENSE
+def _part(name): return name.removeprefix("from ")
+def _size(name):
+  """About how many tokens the parts of this name have, with what the program of this name printed."""
+  return _tokens(t for t in history if _part(t[0]) == name)
+
+def _said():
+  """What people said, the newest first, as far as it stays."""
+  stay, left = [], SAID
+  for t in reversed(history):
+    if t[0][0] == "@" and (left := left - _tokens([t])) > 0: stay.append(t)
+  return stay
+
+def _standing():
+  """What each request of this agent reads whatever it does: the texts that stay, the heaviest first."""
+  return sorted(((_tokens([["", _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
+
+def _room():
+  """How many tokens may stay word for word, beside what stays by itself."""
+  own = _tokens(t for t in history if t[0] in asks) + _tokens(_said()) + sum(size for size, _ in _standing())
+  return max(5000, settings["keep"] - getattr(me, "base", 20000) - own)
+
+def _question(more):
+  free = [*dict.fromkeys(_part(name) for name, _ in history if name not in asks and name[0] != "@" and _part(name) not in stays)]
+  bound = [name for name in _own() if name not in stays and name not in getattr(me, "bound", ())]
+  told = "\n".join(text for *_, text, _ in more)
+  return f"""Your past must shrink now.
+keep: which parts of it, by name such as 'reply12', must stay word for word? They may have {_room():,.0f} tokens in all, and what you name beyond that goes, the oldest first. The longest parts: {', '.join(f'{name} {_size(name):,.0f}' for name in sorted(free, key=_size, reverse=True)[:12])}. Name here too what you bound and will use again{': ' * bool(bound)}{_few([_shown(name) for name in bound], 2000)}
+know: what must you still know of the rest? Above all: what is under way and its next step, each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.
+{told}
+By itself stays what you must answer, the last {SAID:,} tokens of what people said, and {', '.join(name for _, name in _standing()) or 'no other text'}.""".replace("\n\n", "\n")
+
+def _fitting(chosen, text):
+  """The newest of the parts that were chosen, as far as they fit, and the text with the names of the others."""
+  text, left, stay = shorten(text, 40000), _room() - len(text) / DENSE, []
+  chosen = {_part(name) for name in chosen}
+  for name in dict.fromkeys(_part(name) for name, _ in reversed(history) if _part(name) in chosen and name[0] != "@" and name not in asks and _part(name) not in stays):
+    if _size(name) <= left: stay.append(name); left -= _size(name)
+  gone = [name for name in chosen if any(_part(t[0]) == name for t in history) and name not in stay and name not in asks and name[0] != "@" and name not in stays]
+  return stay, text + f"\nThese were too long to stay, so read again what you need of them: {', '.join(gone)}" * bool(gone)
+
+def _cut(stay, text):
+  """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
+  said = {id(t) for t in _said()}
+  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}', grep('@')) finds them."
+  _leave([t for t in history if _part(t[0]) in stay or (id(t) in said if t[0][0] == "@" else _lasts(t))], text)
 
 def _due(size):
   """Whether the past is longer than this and than what a choice left or a person stopped, and no choice is under way."""
   return me.used > max(size, getattr(me, "floor", None) or 0) and (not (one := getattr(me, "compact", None)) or one.done())
 
+def _own():
+  """What programs of this agent bound."""
+  given = {*globals(), *(k for one in kits.values() for k in getattr(one, "__all__", ()))}
+  return [k for k, v in names.items() if k[0] != "_" and k not in given and not isinstance(v, types.ModuleType) and getattr(v, "id", "") != k and getattr(v, "__module__", names["__name__"]) == names["__name__"]]
+
+def _shown(name):
+  """The signature of a def, or the type and the size of a value."""
+  v = names[name]
+  size = f", {len(v)}" if isinstance(v, (str, bytes, list, tuple, dict, set)) else ""
+  return f"{name}{inspect.signature(v)}" if isinstance(v, types.FunctionType) else f"{name} ({type(v).__name__}{size})"
+
+def _few(those, most):
+  """The newest of these as far as they fit, and how many there are beside them."""
+  kept = those[-200:]
+  while sum(map(len, kept)) + 2 * len(kept) > most: kept.pop(0)
+  return "; ".join(kept) + f"; and {len(those) - len(kept)} older" * (len(those) > len(kept))
+
 @on("forget")
 def _held():
-  """What programs bound outlives the text that made it, so the newest list of it stands behind each compaction."""
-  me.floor = None  # the next answer says how much stayed
-  given = {*globals(), *(k for one in kits.values() for k in getattr(one, "__all__", ()))}
-  own = {k: v for k, v in names.items() if k[0] != "_" and k not in given and not isinstance(v, types.ModuleType) and getattr(v, "id", "") != k and getattr(v, "__module__", names["__name__"]) == names["__name__"]}
-  size = lambda v: f", {len(v)}" if isinstance(v, (str, bytes, list, tuple, dict, set)) else ""
-  told = [k + str(inspect.signature(v)) if isinstance(v, types.FunctionType) else f"{k} ({type(v).__name__}{size(v)})" for k, v in own.items()]
+  """What programs bound outlives the text that made it. The names that this agent remembers stand behind each compaction with their use, and of the others the newest."""
+  me.floor, me.stale = None, [id for id in calls if id.startswith("reply")]  # the next answer says how much stayed, but not one that was asked with the past from before
+  own, mine = _own(), [name for name, about in stays.items() if isinstance(about, str)]
+  for name in [name for name in mine if name not in names]: mine.remove(name); del stays[name]
+  me.bound = own
   for those in history, inbox: those[:] = [t for t in those if t[0] != "names"]
-  kept = told[-200:]
-  while sum(map(len, kept)) + 2 * len(kept) > 4000: kept.pop(0)
-  if own: to_inbox("names", f"Your programs bound these, and they still stand. print(inspect.getsource(name)) shows a def whole: {'; '.join(kept)}" + f"; and {len(told) - len(kept)} older" * (len(told) > len(kept)))
+  told = ["You remember these. print(inspect.getsource(name)) shows a def whole:", *(f"{_shown(name)}{': ' * bool(stays[name])}{stays[name]}" for name in mine)] * bool(mine)
+  if rest := [name for name in own if name not in stays]: told.append(f"Bound too, and not remembered: {_few(rest, 600)}")
+  if told: to_inbox("names", "\n".join(told))
+
+@on("ask")
+def _first(id, *_):
+  """While the past must shrink its questions come before all but a person: other work would make it grow meanwhile."""
+  if (one := getattr(me, "compact", None)) and not one.done() and id in calls and not calls[id].by: asks[id].first = True
 
 @on("created")
 def _begun(*_): me.compact, me.floor = None, 0  # a copy has none of the programs of its source
@@ -68,20 +140,32 @@ async def _came(*_):
   """This kit can come to a past that is too long already."""
   await _grown("")
 
+def _weighs():
+  """Tell once, for each set of texts that stay, when what each request reads whatever the agent does is too much, and what of it is the heaviest."""
+  whole, those = getattr(me, "base", 0) + sum(size for size, _ in _standing()), sorted(stays)
+  if whole <= settings["start"] or not _standing() or those == getattr(me, "weighed", None): return
+  me.weighed = those
+  told = f"{me.name} reads about {whole:,.0f} tokens again at each reply, whatever it does, and its bound is {settings['start']:,}. The heaviest: {', '.join(f'{name} {size:,.0f}' for size, name in _standing()[:6])}. Turn off the skills that its work does not need, with skill(name, on=False), or make these texts shorter."
+  if "by" in me.given: to_inbox("compact", told)
+  else: say(told, "@people")
+
 @on("created", "done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
   replies = sum(name.startswith("reply") for name, _ in history)
-  if id.startswith("reply") and isinstance(value, list) and replies == 1 and history[0][0] != "past": me.base = value[1]  # what each request begins with
+  if id.startswith("reply") and isinstance(value, list) and replies == 1 and history[0][0] != "past": me.base = max(0, value[1] - _tokens(history[:-1]))  # what stands before the first turn
+  if id in getattr(me, "stale", ()) and isinstance(value, list): me.used = 0; return
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None:
     me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
     if getattr(me, "floor", 0) is None: me.floor = me.used * 1.15
+    _weighs()
   if id.startswith("reply") and error and error.startswith("too long"):
     me.over = getattr(me, "over", 0) + 1
+    if (one := getattr(me, "compact", None)) and not one.done(): one.cancel()  # its questions need a past that is gone now
     last = history[max(0, len(history) - 6 // me.over ** 2):]
     heads = "\n".join(f"{name}: {' '.join(text[:300].split())}" for name, text in history)
-    return forget([t[0] for t in last], "The request was too long for the model, so of your past stand here the first words alone.\n" + shorten(heads, 40000 // me.over))
+    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent:" + me.name + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
   if _due(min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))): return await compact()
   asked, keeps = getattr(me, "asked", now), getattr(me, "keeps", None)
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return

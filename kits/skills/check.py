@@ -1,19 +1,33 @@
 """The list of skills stands in what a model reads as it is now, and who reads a skill that brings code has that code and its commands at once."""
 
-PROGRAMS = ["await skill('x')", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
+PROGRAMS = ["await skill('x')", "await skill('x', on=False)", "print(await skills())", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
   ("a description over several lines is cut", "(?:\\n\\1[ \\t]+.*|\\n(?=\\n))*", ""),
   ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
-  ("a compaction loses the list", '"set", "forget", "back")\nasync def listed', '"set", "back")\nasync def listed'),
+  ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
+  ("a compaction loses the list", '"kit", "forget", "back")\nasync def listed', '"kit", "back")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
   ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
-  ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" not in await on:', "if True:"),
+  ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" in is_on: continue', "if False: continue"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
-  ("a look that began first tells its old list last", "if found is me.skills:", "if True:"),
+  ("a look that began first tells its old list last", "if mine < me.looks: return found", "if False: return found"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
+  ("a skill that is off comes back after a compaction", '  del stays[f"skill {name}"]\n', ""),
+  ("the code of a skill that is off runs on", "in kits: _off(code)", "in kits: pass"),
+  ("a skill changes on disk and its agent goes on with the old text", "    if on[path] in stays: stand(on[path], text)", "    pass"),
+  ("a skill whose file is gone still binds", "    if name not in found: _let_go(name),", "    if False: _let_go(name),"),
+  ("the list has no bound", "      if len(text()) <= MOST: break", "      if True: break"),
+  ("a list that was cut does not say so", " * any(len(found[name][0]) >", " * any(False and len(found[name][0]) >"),
+  ("the skills of a far place take the room of those of this repository", "  for rank in 4, 3, 2, 1, 0:", "  for rank in 0, 1, 2, 3, 4:"),
+  ("a skill for this repository stands among all others", "sorted(found, key=ranks.get)", "sorted(found)"),
+  ("the skills of the repository are gone below its top", "UP = range(12, 0, -1)", "UP = range(0)"),
+  ("the skill of a plugin is not found", "most=1)] if tops else []", "most=1)] if False else []"),
+  ("the skills of the folders above the repository come along", "path.startswith((top,", "path.startswith(('~/',"),
+  ("a compaction does not ask which skills go", '@on("compact")\n', ""),
+  ("what a compaction lets go stays on", "lambda names: [_let_go(name) for name in names if name in _on()]", "lambda names: None"),
 ]
 # compact can be turned off, none is off, and plain is on and has no code for an agent.
 KITS = {"$FURB_HOME/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none": "n", "furb:kits/plain": "p", "furb:kits/skills": "z"}
@@ -44,8 +58,9 @@ def asked(walk):
   furb = walk.furb
   heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and " to @" not in t[0]]
   if any(text not in getattr(walk, "unheard", ()) for text in heard): walk.law("more" in walk.kernel.names, "skills", "a message names y, and its code does not run when the model is asked")
-  lists, names = [t[1] for t in furb.history if t[0] == "skills"], "c" * ("compact" in walk.on) + "hpxyz"
-  walk.law([sorted(text.split("\n")) for text in lists[-1:]] == [[f"{n}{' (runs code)' * (n in 'cy')}: Use when {n}." for n in names]], "found", "the kits that are on bring", names, "and the last list is", lists[-1:])
+  lists, names, now = [t[1] for t in furb.history if t[0].removeprefix("from ") == "skills"], "c" * ("compact" in walk.on) + "hpxyz", set()
+  for text in lists: now = ({*text.split("\n")} if "@@ " not in text else now - {row[1:] for row in text.split("\n") if row[:1] == "-"} | {row[1:] for row in text.split("\n") if row[:1] == "+" and row[:3] != "+++"})
+  walk.law(sorted(now) == [f"{n}{' (runs code)' * (n in 'cy')}: Use when {n}." for n in names], "found", "the kits that are on bring", names, "and the lists are", lists)
   walk.law(all(a != b for a, b in zip(lists, lists[1:])), "found", "the same list stands twice")
 
 def laws(walk):
@@ -73,3 +88,117 @@ def finish(walk):
     while late := [name for name, (kind, *_) in walk.open.items() if name not in old and kind in ("config", "files")]: good(late[0])
     walk.rest(); walk.say(""); walk.rest()  # what began before the change ends last, and asked() reads the list
     walk.law("less" not in walk.kernel.names, "gone", "compact is off, and the code of its skill still runs")
+
+def place(name, about, more="", body=""): return f"---\nname: {name}\ndescription: {about}\n{more}---\n{body}"
+
+def stood(texts, Walk, has, *kits, about="{}"):
+  """An agent with these skills. do() lets its model answer with a program and all calls end, and gives what it reads then."""
+  w = Walk(texts, []); w.has = w.disk = has; w.about, w.config = about, "kits.none.on = false"
+  def settle(stop=lambda a: False):
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not stop(a)), None):
+      name, (kind, _, words) = found
+      w.give(name, [0, w.about] if kind == "bash" and "about.py" in words[0] else w.config if kind == "config" else w.good(kind, words))
+  def do(code, used=100, **o):
+    was = len(w.furb.history)
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, used, {"window": 1_000_000, "keeps": 300}]); settle(**o)
+    if faults := [t for t in w.furb.history + w.furb.inbox if "Traceback" in t[1]]: raise AssertionError(faults[0][1])
+    return [[*t] for t in (w.furb.history + w.furb.inbox)[was:]]
+  w.do, w.settle = do, settle
+  w.reads = lambda part: [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == part]
+  for kit in ("skills", *kits): w.kits[kit] = [kit, texts[kit], {"folder": "/kits/" + kit, "limit": 250_000, "keep": 50_000, "rest": 0, "start": 80_000, "first_programs": []}]; w.on.add(kit); w.step("kit", *w.kits[kit]); settle()
+  w.step("ask", "ask9", "int", "work", []); settle()
+  return w
+
+A, B = ".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md"
+def two(): return {A: place("a", "Use when a.", "metadata:\n  furb: code.py\n", "what a knows\n" * 5000), ".agents/skills/a/code.py": "def more():\n  'Give a number.'\n  return 2", B: place("b", "Use when b.", body="what b knows")}
+
+def turns(texts, Walk):
+  """One that is on stands whole after each compaction, by its file of then, and one that was turned off is gone from the next one on, its code at once."""
+  w = stood(texts, Walk, two()); w.do("await skill('a')"); w.do("await skill('b')")
+  if w.reads("skill a") != [w.has[A]]: return f"of {len(w.has[A])} characters the model reads {[len(t) for t in w.reads('skill a')]}"
+  w.do("forget([], 'in short')")
+  if (w.reads("skill a"), w.reads("skill b")) != ([w.has[A]], [w.has[B]]): return "after a compaction the skills that are on do not stand once and whole"
+  w.has[B] = w.has[B].replace("what b knows", "what b learned"); w.say("ask9"); w.settle()
+  if "+what b learned" not in w.reads("skill b")[-1]: return f"the file of b changed, and the model reads {w.reads('skill b')}"
+  w.do("forget([], 'in short')")
+  if w.reads("skill b") != [w.has[B]]: return f"after a compaction b stands as {w.reads('skill b')}"
+  got = w.do("print(await skill('a', on=False))")
+  if "more" in w.kernel.names or "a is off" not in str(got) or not w.reads("skill a"): return f"a is off, the model reads {got}, and its code runs or its text went from the middle of the past"
+  if "On: b" not in str(w.do("print(await skills())")): return "it does not say which are on"
+  w.do("forget([], 'in short')")
+  if w.reads("skill a") or not w.reads("skill b"): return "after a compaction the one that is off stands, or the one that is on does not"
+  del w.has[B]; w.do("forget([], 'in short')")
+  if not any("its file is gone" in t for t in w.reads("skill b")): return "the file of b is gone, and the model is told nothing"
+  w.do("forget([], 'in short')")
+  if w.reads("skill b"): return "the file of b is gone, and the model still holds it"
+  w.command("/skill a"); w.settle(); w.command("/skill a on=no"); w.settle()
+  if "more" in w.kernel.names: return "a person turned a off, and its code runs"
+
+def again(texts, Walk):
+  """A message names a skill, and the agent goes back in its past while the machine is asked about it. The skill is there before the model is asked."""
+  w = stood(texts, Walk, two()); w.do("pass"); del w.furb.me.about; w.step("message", "@ada", "ask9", "", "use $a here"); w.settle(lambda a: a[0] == "bash")
+  under_way = [n for n, a in w.open.items() if a[0] != "reply"]
+  if not under_way: return "the machine is not asked which plugins are on"
+  for name in under_way: del w.open[name]
+  w.step("back", w.rows, "script", sorted(w.open), None); w.settle()
+  if len(w.reads("skill a")) != 1 or "more" not in w.kernel.names: return f"the model reads {[len(t) for t in w.reads('skill a')]} texts of the skill"
+
+def bounded(texts, Walk):
+  """However many skills there are the list is short, each name stands there, the nearest ones keep what is said of them, and it says that it was cut."""
+  long = "Use when " + "a task that takes many words to tell " * 8
+  has = {f"~/.agents/skills/own{n}/SKILL.md": place(f"own{n}", f"Use when own {n} is what the task needs.") for n in range(60)} | {f"/plug/skills/p{n}/SKILL.md": place(f"p{n}", long) for n in range(90)}
+  has[".agents/skills/near/SKILL.md"] = place("near", long); has["~/.agents/skills/zone/SKILL.md"] = place("zone", long, "metadata:\n  github: https://github.com/one\n")
+  w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": "https://github.com/one/repo/tree/main"}')
+  [text] = w.reads("skills")
+  if len(text) > 11_000 or "skills(" not in text.split("\n")[-1]: return f"the list has {len(text)} characters and ends with {text[-200:]}"
+  if lacks := [n for n in ("own59", "near", "zone", "p0", "p89") if n not in text]: return f"the list lacks {lacks}"
+  if not text.startswith("zone (for this repository): " + long.strip()): return f"the list begins with {text[:200]}"
+  if f"near: {long.strip()}" not in text or "Use when own 59 is what the task needs." not in text: return "what is said of a near skill is cut before that of a far one"
+
+def found(texts, Walk):
+  """An agent finds the skills of its repository from each folder of it, and those of a plugin by the name of that."""
+  has = {".agents/skills/r/SKILL.md": place("r", "Use when r."), "/plug/skills/pr/SKILL.md": place("pr", "Use when pr.", body="what pr knows")}
+  w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": ""}')
+  if w.reads("skills") != ["r: Use when r.\nshop:pr: Use when pr."]: return f"the list is {w.reads('skills')}"
+  w.has["src/deep/.claude/skills/d/SKILL.md"] = place("d", "Use when d."); w.has["~/up/.agents/skills/r/SKILL.md"] = place("r", "Use when r."); w.has["~/up/.git/HEAD"] = "ref"; w.has["~/.git/HEAD"] = "ref"
+  del w.has[".agents/skills/r/SKILL.md"]; w.do("me.cwd = 'src/deep'"); w.do("await bash('x')")
+  if not all(one in w.reads("skills")[-1] for one in ("r: Use", "d: Use")) or "-r: Use" in w.reads("skills")[-1]: return f"from src/deep the list is {w.reads('skills')}"
+  w.has["~/up/.git/HEAD"], w.has["~/up/deep/.git/HEAD"] = "", ""; del w.has["~/up/.git/HEAD"]; w.do("forget([], 'x')")
+  if "-r: Use" not in w.reads("skills")[-1]: return f"the repository begins below ~/up, and its list is {w.reads('skills')}"
+  w.step("message", "@ada", "ask9", "", "do it as $shop:pr says"); w.settle()
+  if "what pr knows" not in str(w.reads("skill shop:pr")): return "a message names the skill of a plugin, and it does not come"
+
+def chosen(texts, Walk):
+  """A compaction asks which skills the work ahead does not need, with their size, and lets those go alone."""
+  w = stood(texts, Walk, two(), "compact"); w.do("await skill('a')"); w.do("await skill('b')")
+  w.do("await bash('x')", used=400_000, stop=lambda a: a[0] == "ask")
+  [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
+  if "skills_off" not in words[1] or "a 19," not in words[2]: return f"the compaction asks {words[1:3]}"
+  w.give(name, {"keep": [], "know": "in short", "skills_off": ["a", "none"]}); w.settle()
+  if w.reads("skill a") or w.reads("skill b") != [w.has[B]]: return f"it lets a go, and there stand {[t[0] for t in w.furb.history + w.furb.inbox]}"
+
+def copies(texts, Walk):
+  """A copy has the skills of its source, and one that reads less of its past has none of what it does not read."""
+  for cut in False, True:
+    w = stood(texts, Walk, two(), "agents"); w.do("await skill('b')"); w.do("pass")
+    if cut: w.furb.kits["agents"]._cuts["0"] = [t for t in w.furb.history if t[0] == "skill b"]
+    w.copy({"by": "agent1", "cut": "0"} if cut else None); w.settle(); w.say(""); w.settle(); w.do("print(await skills())")
+    if ("On: b" in str(w.furb.history + w.furb.inbox)) == cut: return f"a copy that {'leaves it out' if cut else 'reads all'} has {[t for t in w.furb.history + w.furb.inbox if 'On:' in t[1] or 'None is on' in t[1]]}"
+
+def listed(texts, Walk):
+  """The list has what each kit that is on brings, with all that is said of a skill in whatever form of YAML. The code of a skill comes anew with a reload and goes with its kit, and of two looks the later one counts."""
+  code = "def more(): return {}"
+  has = {"furb:kits/on/skills/k/SKILL.md": "---\nname: k\ndescription: >-\n  Use when\n\n  k.\nmetadata:\n  furb: code.py\n---\n", "furb:kits/on/skills/k/code.py": code.format(1), "$FURB_HOME/kits/own/skills/h/SKILL.md": '---\nname: h\ndescription: "Use when\n  h."\n---\n', "furb:kits/none/skills/n/SKILL.md": place("n", "Use when n.")}
+  w = stood(texts, Walk, has)
+  if sorted(w.reads("skills")[0].split("\n")) != ["h: Use when h.", "k (runs code): Use when k."]: return f"the list is {w.reads('skills')}"
+  w.do("await skill('k')"); has["furb:kits/on/skills/k/code.py"] = code.format(2); w.do("reload()")
+  if w.kernel.names["more"]() != 2: return "the code of k changed, and a reload keeps the old one"
+  looks = lambda: [n for n, a in w.open.items() if a[0] in ("config", "files", "bash")]
+  w.step("set", "kits.on.on", False); old = looks(); w.config += "\nkits.on.on = false"
+  w.step("set", "kits.on.on", False); new = [n for n in looks() if n not in old]
+  while new: w.give(new[0], w.config if w.open[new[0]][0] == "config" else w.good(w.open[new[0]][0], w.open[new[0]][2])); new = [n for n in looks() if n not in old]
+  if "more" in w.kernel.names: return "the kit on is off, and the code of its skill runs"
+  w.config = "kits.none.on = false"; w.settle()
+  if "k (runs" in "\n".join(row for text in w.reads("skills")[1:] for row in text.split("\n") if row[:1] == "+"): return "a look that began first tells its old list last"
+
+SCENES = {"what the list says": listed, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

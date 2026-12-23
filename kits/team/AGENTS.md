@@ -2,7 +2,7 @@
 
 `agent.py` holds the verbs, `team.py` what all agents of a repository share in the folder `team` of git, `skills/team` how experts work, and `skills/dx` the craft of who owns the tools. `python3 -B kits/team/try.py` plays turns, bounds and what is told with real processes.
 
-The text of an expert holds seven habits and no more: ask who knows, settle the shared form first, land each thing by itself, begin the next one meanwhile, leave what you learned, decide with those whom it touches, and put together only what costs much to begin. What a tool can hold is no rule: a turn for heavy work, the time of an edit, a landing of one's own paths alone, who is told of lost time, which skills went with a compaction.
+The text of an expert holds seven habits and no more: ask who knows, settle the shared form first, land each thing by itself, begin the next one meanwhile, leave what you learned, decide with those whom it touches, and put together only what costs much to begin. What a tool can hold is no rule: a turn for heavy work, the time of an edit, a landing of one's own paths alone, who is told of lost time.
 
 ## Decisions
 

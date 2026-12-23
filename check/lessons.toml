@@ -112,7 +112,7 @@ name = "copies"
 cause = "One truth stands in two places, and one of them is old: a cache, a derived file, a list, a second computation of the same state."
 once = "The window showed idle where the engine worked. A snapshot and a log that did not agree. Five lists of the same verbs. Docs that named what was gone."
 held = [
-  { law = "What an agent holds is read from its turns, not from a note beside them.", case = "kits/memory/check.py a copy trusts what it never read" },
+  { law = "What an agent holds is read from its turns, not from a note beside them.", case = "check/orders.py a copy trusts what it never read" },
   { law = "The core names no kit, so no list of kits can grow old.", case = "check/apart.py" },
   { law = "Each command comes from the function itself: its words, its types and its line.", case = "check/commands.py" },
   { law = "The log alone says that a job was stopped.", at = "crates/furb-session", line = "The log is the truth of a stop" },
@@ -491,6 +491,8 @@ name = "compaction-by-choice"
 what = "The model says what stays, before the past is too long and before the cache ends."
 held = [
   { law = "It is asked once, also in a copy.", case = "kits/compact/check.py a copy never compacts" },
+  { law = "No other work makes the past grow while it must shrink.", case = "kits/compact/check.py other work goes on while the past must shrink" },
+  { law = "A skill that is on stands whole after a compaction, by its file of then.", case = "kits/skills/check.py a skill changes on disk and its agent goes on with the old text" },
   { law = "A smaller model comes to an answer too.", case = "kits/compact/check.py a smaller model" },
   { law = "What the past taught is asked while it is whole.", case = "kits/learn/check.py a past that teaches" },
 ]

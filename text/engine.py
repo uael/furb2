@@ -5,6 +5,7 @@ from collections import ChainMap, defaultdict
 me = types.SimpleNamespace(name="", model="", cwd=".", used=0)
 history, inbox, sent = [], [], []  # what you read, as [name, text]: a reply is yours, a name with @ is a person
 calls, asks, hooks, kits, running = {}, {}, defaultdict(list), {}, {}
+stays = {}  # what outlives a forget(): a text of a kit, or a name with its use
 asking, program = contextvars.ContextVar("asking", default=None), contextvars.ContextVar("program", default="")
 loop = asyncio.get_running_loop
 
@@ -78,14 +79,14 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   why = who = last = now = ""
-  owed = False
+  owed = first = False
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
   def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
   def state(self):
-    if "setup" in asks and self.id != "setup" and not self.called: return "waits"
+    if not self.called and not self.first and any(p.first for p in asks.values()): return "waits"
     if self.unread and (self.now or self.last not in running): return "asks"  # your last program ends first, but for a message
     if self.live(running): return "works"
     if self.live(calls): return "waits"
@@ -172,9 +173,9 @@ def say(text, to="", about=""):
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
 def forget(keep: list, text):
-  """Your past changes only here: the parts that keep names, or that a function picks from history, stay, and text stands for the rest. What people said and what you must answer stays by itself, and your names, programs and calls go on."""
+  """Your past changes only here: the parts that keep names, or that a function picks from history, stay, and text stands for the rest. What people said, what you must answer and what is in stays stays by itself, and your names, programs and calls go on."""
   own = {id(t) for t in _picked(keep)}
-  _leave([t for t in history if id(t) in own or t[0] in asks or t[0][0] == "@"], text)
+  _leave([t for t in history if id(t) in own or _lasts(t)], text)
 
 def shorten(text, most=40000, row=0):
   half = most // 2
@@ -203,23 +204,13 @@ def on(*kinds):
     return f
   return put
 
-def start(f, *x):
-  """Run a hook: its calls belong to no ask, and its fault stops nothing."""
-  async def safe():
-    try:
-      got = f(*x)
-      if asyncio.iscoroutine(got): await got
-    except Exception as e: to_inbox(f.__name__, _fault(e))
-  back = asking.set(None)
-  loop().create_task(safe()).kit = f.__module__
-  asking.reset(back)
-
 def receive(kind, *words):
   """The one way in: the same events always make the same you."""
   match [kind, *words]:
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs, who]:
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
+      asks[id].first = _first(id)
       to_inbox(id, f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to[:1] == "@": who += f" to {to}"
@@ -315,6 +306,17 @@ async def run(p, name, parts):
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
+def start(f, *x):
+  """Run a hook: its calls belong to no ask, and its fault stops nothing."""
+  async def safe():
+    try:
+      got = f(*x)
+      if asyncio.iscoroutine(got): await got
+    except Exception as e: to_inbox(f.__name__, _fault(e))
+  back = asking.set(None)
+  loop().create_task(safe()).kit = f.__module__
+  asking.reset(back)
+
 async def _statement(text, name):
   """Run one statement of a program. One that only binds what it awaits binds also what came of a failure, and then it raises: who reads the output of a command that failed takes its name for bound."""
   tree, late = ast.parse(text, name), []
@@ -381,9 +383,13 @@ def outside():
   """The calls that the world ends, which an ask to yourself is not."""
   return [a for a in calls.values() if a.id not in asks]
 
+def _first(id):
+  """Whether all else but a person waits for the end of this ask: a setup, and what one that is first asks of its own agent."""
+  return id == "setup" or bool(id in calls and (p := calls[id].by) and p.first)
+
 def waits(p):
   """What can wake an ask: its own calls, else the reply that it queues behind, else all that a program of it may await."""
-  q = asks.get("setup", p)
+  q = next((one for one in asks.values() if one.first), p)
   works = q.live(running)
   return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
 
@@ -525,15 +531,38 @@ def _picked(keep):
   if any(id(t) not in known for t in stay): raise Refused("a filter picks parts of the history that it is given, and makes none")
   return stay
 
+_stood = {}  # of each text that stays, the parts that gave it, each with the whole text as it was then
+
+def stand(name, text):
+  """A text that stays: you read it whole once, then what changed of it, and whole again once a compaction took a part of that. An empty text ends it. What a kit tells so needs no flag of its own, since the parts themselves say what you hold."""
+  told, held = _stood.setdefault(name, []), {id(t) for t in history + inbox}
+  while any(id(part) not in held for part, _ in told):
+    part, _ = told.pop()
+    inbox[:] = [t for t in inbox if t is not part]  # a change that nobody read, of a text that is gone
+  old = told[-1][1] if told else ""
+  if text != old:
+    new = "\n".join(difflib.unified_diff(old.splitlines(), text.splitlines(), lineterm="", n=1)) if old and text else ""
+    if text and not 0 < len(new) < len(text) + 300: told.clear(); new = text  # nearly all of it is new
+    to_inbox("from " * bool(told) + name, new or "It is gone, so what it said holds no more.", 1 << 30)
+    told.append((inbox[-1], text))
+  if text: stays[name] = told[0][0] if len(told) == 1 else None  # one that changed since goes with its changes, and comes back whole
+  else: stays.pop(name, None)
+
+def _lasts(t):
+  """Whether a part outlives a forget() by itself."""
+  return t[0] in asks or t[0][0] == "@" or stays.get(t[0]) is t
+
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
   send("forget", [t[0] for t in stay], text)
+  texts = {name: _stood[name][-1][1] for name in stays if _stood.get(name)}
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
   for k, a in [*names.items()]:
     if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
+  for name, one in texts.items(): stand(name, one)
   for f in hooks["forget"]: start(f)
 
 def _created(name, model, given=None):
@@ -669,7 +698,7 @@ def _drop(name):
 def teach(name, code, settings=None):
   """Load a kit and say what each of its verbs does."""
   new = load(name, code, settings)
-  if told := "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)): to_inbox(f"kit {name}", told)
+  if told := "\n".join(f"{k}{inspect.signature(v)}: {inspect.getdoc(v)}" for k, v in new.items() if isinstance(v, types.FunctionType)): stand(f"kit {name}", told)
 
 def _change(name, code, settings=None):
   """A kit comes, changes, or goes when it has no code. New settings alone run nothing again."""
@@ -677,7 +706,7 @@ def _change(name, code, settings=None):
   if code is None: _off(name) if old else None
   elif getattr(old, "source", None) == code: old.settings = settings or {}
   else:
-    try: (load if old else teach)(name, code, settings)
+    try: (load if old and f"kit {name}" not in stays else teach)(name, code, settings)  # what its verbs say now, for who read what they said
     except Exception as why:
       if old: raise  # each agent then goes on with the text before
       to_inbox(f"kit {name}", f"this text does not run, so it brings nothing: {why!r}")
@@ -693,6 +722,7 @@ def _off(name):
   for a in [a for a in calls.values() if a.kit == name]:
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
+  stays.pop(f"kit {name}", None), _stood.pop(f"kit {name}", None)
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
   _offer()
 

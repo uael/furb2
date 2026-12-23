@@ -24,7 +24,7 @@ def before(texts, Walk):
     if [answer_type for _, answer_type in asked()] != ["list[str]"]: return f"at the limit there is asked {asked()}"
     if ends: w.give(asked()[0][0], *ends)
     else: w.copy(); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["pass", 400_000, {"window": 1_000_000, "keeps": 300}])
-    want = "tuple[list[str], str]" if ends else "list[str]"
+    want = "{'keep': list[str], 'know': str}" if ends else "list[str]"
     if [answer_type for _, answer_type in asked()] != [want]: return f"after it learned with {ends} there is asked {asked()} and not {want}"
 
 def worker(texts, Walk, **settings):

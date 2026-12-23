@@ -102,7 +102,7 @@ Take your kit through each row, and write the scene of each one that touches it.
 | Off | hooks, verbs, programs and calls go. `me` stays | nothing to do |
 | On again | `agent.py` runs again, over the state that is there | the last line tells what is still kept |
 | A copy of the agent | state comes along. Calls, asks and the inbox are empty, programs are let go | what is kept runs again after the next write |
-| A compaction | turns go, and with them all that you told. The event is `forget` | `_tells` looks whether a turn still holds it, and tells it again |
+| A compaction | turns go, and with them all that you told, but not a text that you gave by `stand(name, text)`. The event is `forget` | `_tells` looks whether a turn still holds it, and tells it again |
 | A stop | the ask and its calls end by `CancelledError` | `_again` catches `Refused` alone |
 | A step that was undone | what a kit runs can be let go with it, a timer too | `_wrote` begins anew at the next event |
 | Another setting | `settings` changes and nothing runs | `_runs` reads it at each run |

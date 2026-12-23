@@ -3,13 +3,18 @@ default = true  # whether each agent runs it from its start
 
 [settings.limit]
 type = "number"
-default = 300000
+default = 250000
 about = "How many tokens an agent reads before it lets go of a part, or 0.6 of what its model can read when that is less"
 
 [settings.keep]
 type = "number"
 default = 50000
 about = "How many tokens the first request after that may read, with what each request begins with"
+
+[settings.start]
+type = "number"
+default = 80000
+about = "From how many tokens on you and the agent are told that what each request reads whatever it does is too much: its skills, the files of its folders, and the code of furb"
 
 [settings.rest]
 type = "number"

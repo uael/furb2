@@ -1,0 +1,43 @@
+#!/usr/bin/env python3
+"""about.py: what the list of skills needs of this machine, as {"plugins": {name: folder}, "here": "https://github.com/owner/name/tree/branch"}.
+
+It runs outside of the agent since the settings of Claude Code can hold a key and the address of a repository a token: what an agent reads stands in its log."""
+import json
+import os
+import re
+import subprocess
+
+
+def load(path):
+  try:
+    with open(os.path.expanduser(path)) as file:
+      return json.load(file)
+  except (OSError, ValueError):
+    return {}
+
+
+def plugins():
+  """Those that are on here, as Claude Code says it. A project can turn one on or off for itself."""
+  on, held, found = {}, load('~/.claude/plugins/installed_plugins.json').get('plugins') or {}, {}
+  for path in '~/.claude/settings.json', '.claude/settings.json', '.claude/settings.local.json':
+    on.update(load(path).get('enabledPlugins') or {})
+  for plugin in on:
+    places = [one['installPath'] for one in held.get(plugin) or [] if os.path.isdir(one.get('installPath', ''))]
+    if on[plugin] and places:
+      found[plugin.split('@')[0]] = places[0]
+  return found
+
+
+def git(*words):
+  done = subprocess.run(['git', *words], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+  return done.stdout.decode(errors='replace').strip() if done.returncode == 0 else ''
+
+
+def here():
+  """The repository of this folder and its branch, by the address of origin with no user and no token in it."""
+  found = re.match(r'(?:\w+://)?(?:[^@/]*@)?([\w.-]+)(?::\d+)?[:/]+(.+?)(?:\.git)?/?$', git('remote', 'get-url', 'origin'))
+  branch = git('symbolic-ref', '--short', '-q', 'HEAD')
+  return 'https://%s/%s' % found.groups() + ('/tree/' + branch if branch else '') if found else ''
+
+
+print(json.dumps({'plugins': plugins(), 'here': here()}))

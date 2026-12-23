@@ -97,6 +97,11 @@ Before you lower a limit of the kit `compact`, play real tasks: another harness 
 ([source](https://arxiv.org/html/2610.19376v1)), and state in a living Python lost 3 to 4 points where a summary lost 21
 ([source](https://arxiv.org/html/2608.21690v1)). So keep parts word for word, and let the text of a compaction say which name holds what [inferred].
 
+**What outlives a compaction by itself has one place, `stays` of the engine (90).** It maps a name to the part of the past that holds the text as it is now, or to a word on a name that the agent remembers. `forget()` keeps
+that part where it stands, so a provider still has it in its cache. `stand(name, text)` is the one way to put a text there: whole once, then by its changes, and whole again once a part of it went. Skills that are on, the
+agent files of a folder, the list of skills and what a kit says of its verbs all go through it, so none keeps a note of what the model holds. Refused: each kit tells its own text again after each compaction (55), which paid
+for it anew each time and wrote the same care four times. A flag in the kit that says `on` (40): a copy or a compaction takes the text and leaves the flag. All of it in the system text (45): one skill more then breaks the cache of the whole past. How the choice is asked stands in `kits/compact/AGENTS.md`.
+
 ## Files in the hands of an agent
 
 A wall never takes a power that models use: an engine of 6,000 tokens that empowers wins over a small one. In 16,333 programs of models in furb-land from 19 to 22 December, `span` stands in 5,875, `read` in 5,842, `write` in

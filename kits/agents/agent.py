@@ -1,7 +1,7 @@
 """agents: others beside you, which work while you do. A fresh one judges well, since it knows only what you tell it. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values."""
 
 def start_agent(label, model="", first_programs=()):
-  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it: agents with the same ones read them from one cache.
+  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"] makes the owner of a folder.
   await agents() lists all and who began each, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs)
 
@@ -76,6 +76,8 @@ def _begun(*_):
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
   if (own := settings["first_programs"]) and "by" not in me.given: receive("ask", "setup", "None", "Your setup, by the settings.", [*own, "answer()"], me.name)
+  for name, told in _stood.items():  # a skill that your copy does not read is off for it
+    if any(id(part) in cut for part, _ in told): stays.pop(name, None)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
 
 def _ended(created):

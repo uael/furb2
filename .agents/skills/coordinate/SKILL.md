@@ -44,4 +44,4 @@ The rule of one tree stood in writing from the morning of 23 December 2026. That
 | A leader who plans each step | each question passed through him, and the others waited for his next reply | experts ask each other, and decide with those whom it touches |
 | All checks before each landing | 17 agents waited seven hours in sum in one morning | the build before it, the checks after it |
 | Tools that anybody changes and nobody owns | the program for places changed 39 times in seven hours by four agents, and the landings stood still for 42 minutes | `dx` owns them, and is told what costs the most |
-| An expert who forgets his craft at a compaction | seven of ten replies on Rust came after the skills of Rust had gone | his skills are told as his, and a compaction names those that went |
+| An expert who forgets his craft at a compaction | seven of ten replies on Rust came after the skills of Rust had gone | his skills are told as his, and each stands whole after a compaction until he turns it off |

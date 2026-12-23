@@ -36,9 +36,9 @@ for one in CHECKS.values(): LINES |= getattr(one, "LINES", {})
 PROGRAM = """
 import inspect
 try:
-  got = {name}(**{words!r})
-  if inspect.isawaitable(got): got = await got
-  ended = ["ends", "" if got is None else got if isinstance(got, str) else repr(got)]
+  _got = {name}(**{words!r})
+  if inspect.isawaitable(_got): _got = await _got
+  ended = ["ends", "" if _got is None else _got if isinstance(_got, str) else repr(_got)]
 except furb.Refused as why: ended = ["refuses", str(why)]
 except Exception as why: ended = ["breaks", repr(why)]
 """
@@ -60,6 +60,10 @@ def begun(texts):
 
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
+def valued(walk, kind):
+  """A value of this type."""
+  return {k: valued(walk, one) for k, one in kind.items()} if isinstance(kind, dict) else next(v for v in (7, "some", True, ["a"], [50, 50], [["a"], "some"]) if walk.kernel.fits(v, kind))
+
 def settle(walk, keep):
   """End each call but a reply, and let the clock run once none is open, since a kit may set it for what lasts."""
   for _ in range(40):
@@ -67,7 +71,7 @@ def settle(walk, keep):
     for name, (kind, _, words) in ends:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
-      elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"], {"weights": [50, 50], "why": "some"}) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
+      elif kind == "ask": walk.give(name, valued(walk, eval(words[1], {"typing": typing})))
       else: walk.give(name, walk.good(kind, words))
     if ends: continue
     if walk.clock is not None: walk.tick()

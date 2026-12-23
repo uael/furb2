@@ -20,7 +20,6 @@ PLANTS = [
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
   ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
-  ("an expert forgets his craft", "  if gone: to_inbox", "  if False: to_inbox"),
   ("the owner of the tools hears nothing", "and tools != _me() and", "and False and"),
 ]
 
@@ -113,7 +112,6 @@ def tells(texts, Walk):
   if _all(w).count("the expert of src/store") != 1: return f"he reads who he is {_all(w).count('the expert of src/store')} times"
   _does(w, "forget([], 'short')"); _files(w); w.say("")
   if _all(w).count("the expert of src/store") != 1: return "after a compaction he does not know what is his"
-  if "await skill('sqlite')" not in _all(w): return "a skill of his craft went, and he does not know"
   _does(w, "await slow('the build')"); [n] = _open(w, "bash"); w.give(n, [0, json.dumps({"loud": "the build: 15 minutes"})]); _live(w, "dx")
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
 

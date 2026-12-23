@@ -123,9 +123,3 @@ async def _tells(*_):
   pace_ = dict(await files([".git/team/pace.txt"], before_reply=True)).get(".git/team/pace.txt", "")
   now = (f"You are {me.name}, the expert of {', '.join(one.get('owns', []))}: what changes there is yours to decide, to test and to keep good." if one else "You own no part here. Give each thing to its expert.") + f"\nExperts: {_table()}"
   if not any(now in t[1] for t in history + inbox): to_inbox("team", "\n".join([now, pace_] if pace_ else [now]))
-
-@on("forget")
-def _craft():
-  """An expert who let a skill of his craft go would work on without it and not know."""
-  gone = [s for s in (_named(me.name) or {}).get("skills", []) if not in_history(f"skill {s}")]
-  if gone: to_inbox("team", f"Of the skills of your craft these went with your past. Read again what your work needs: {'; '.join(f'await skill({s!r})' for s in gone)}")

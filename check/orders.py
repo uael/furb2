@@ -58,7 +58,7 @@ told before all.
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1", "--plants"]
 # ///
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
+import ast, asyncio, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -104,6 +104,16 @@ finally: awaits.pop(program.get())"""  # each of the programs that await one cal
 SHARES = [SHARED, SHARED.replace("await common\n", "await asyncio.gather(common, asyncio.sleep(0))\n"), SHARED.replace("try: awaits[program.get()] = 0; await common", "try:\n  awaits[program.get()] = 1\n  async with asyncio.timeout(1): await common")]
 PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a kit that comes first holds a person", "if not self.called and not self.first and", "if not self.first and"),
+  ("what comes first waits for what it asks itself", "(p := calls[id].by) and p.first)", "False)"),
+  ("a copy trusts what it never read", "  while any(id(part) not in held for part, _ in told):", "  while False:"),
+  ("a text that stands is told again", "  if text != old:\n", "  if True:\n"),
+  ("a compaction takes what stays", " or stays.get(t[0]) is t", ""),
+  ("a compaction leaves a text without its change", "told[0][0] if len(told) == 1 else None", "told[0][0]"),
+  ("a text that changed is gone after a compaction", "  for name, one in texts.items(): stand(name, one)\n", ""),
+  ("a change of a text that is gone waits to be read", "    inbox[:] = [t for t in inbox if t is not part]", "    pass"),
+  ("a text that is nearly all new is told as a change", "0 < len(new) < len(text) + 300", "0 < len(new)"),
+  ("a kit changes what its verbs take and nobody hears", ' and f"kit {name}" not in stays', ""),
   ("a command says in Python which word lacks", "  if lacks: raise", "  if False: raise"),
   ("what came of a failure is bound to nothing", "if (came := _came(x)) is None: raise", "raise"),
   ("a program goes on past what failed", "    if late: raise late[0]", "    pass"),
@@ -136,8 +146,8 @@ PLANTS = [
   ("news is told and wakes nobody", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
-  ("what a person said is forgotten", ' or t[0][0] == "@"]', "]"),
-  ("an open ask is forgotten", " or t[0] in asks", ""),
+  ("what a person said is forgotten", ' or t[0][0] == "@" or', " or"),
+  ("an open ask is forgotten", "return t[0] in asks or ", "return "),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
   ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, \"\"\n", ""),
@@ -146,7 +156,7 @@ PLANTS = [
   ("what a show picks is told to nobody", "    try: seen.told = a.space.run(seen.show, a.show) is None", "    try: pass"),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
-  ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): to_inbox(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
+  ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): stand(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
   ("what was printed stays for ever", 'who = f"from {program.get() or me.name}"', 'who = p.id if p else me.name'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
@@ -465,7 +475,9 @@ class Walk:
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
-        return [[path, text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
+        base = "" if words[3:] in ([], ["."]) else words[3] + "/"  # a path with no other beginning counts from there
+        at = lambda path: base * (path[0] not in "~/$" and path[:5] != "furb:") + path
+        return [[path[len(at(where)) - len(where):], text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if re.fullmatch("[^/]*".join(map(re.escape, at(where).split("*"))), path) and new(path[len(at(where)) - len(where):], text)]
       case _: return 1
 
   def moves(self, rnd):
@@ -549,7 +561,7 @@ class Walk:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):
         by = self.open[name][1]
-        self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer([])" if self.answer_types[by].startswith("list") else "answer(0)", 100])
+        self.give(name, ["say('noted')" if by not in self.answer_types else "answer({k: 'in short' if k == 'know' else [] for k in asking.get().answer_type})" if self.answer_types[by][0] == "{" else "answer([])" if self.answer_types[by].startswith("list") else "answer(0)", 100])
       elif name := first(lambda n, *a: agent(n, *a) and n not in self.given): self.given.add(name); self.step("ask", name, *self.open[name][2][1:], self.furb.me.name)
       elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not agent(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))
@@ -626,6 +638,31 @@ def loosened(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100]); w.undone(None)
   name = next(n for n, a in w.open.items() if a[0] == "bash"); w.give(name, [0, "its end"])
   if not any(t == [name, "its end"] for t in w.furb.history + w.furb.inbox): return "the end of the command is told to nobody"
+
+@own("a text that stays")
+def stays(texts, Walk):
+  """A text that stays is read whole once and then by its changes. After a compaction it stands once, as it is then, and where it did not change it is not paid again. A copy that never read a change reads it."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  told = lambda name="rules": [(n, t) for n, t in w.furb.history + w.furb.inbox if n.removeprefix("from ") == name]
+  long = "\n".join(f"rule {n}" for n in range(200))
+  w.kernel.names["long"] = long
+  give("stand('rules', long); stand('rules', long); stand('other', 'as it was')")
+  if told() != [("rules", long)]: return f"it is told {[(n, len(t)) for n, t in told()]}"
+  part = next(t for t in w.furb.history if t[0] == "other")
+  give("stand('rules', long + '\\nand one more')")
+  if len(told()) != 2 or "+and one more" not in told()[1][1] or len(told()[1][1]) > 100: return f"its change is told as {told()[1:]}"
+  give("forget([], 'in short')")
+  if told() != [("rules", long + "\nand one more")]: return f"after a compaction it stands as {[(n, len(t), t[-20:]) for n, t in told()]}"
+  if not any(t is part for t in w.furb.history): return "a text that did not change is paid again after a compaction"
+  give("stand('rules', long.replace('rule', 'word'))")
+  if told()[-1][1][:6] != "word 0": return f"all of it is new, and it is told as {told()[-1][1][:80]!r}"
+  give("stand('other', 'as it was, ' + 'and new ' * 99); forget([], 'again')")
+  if [t for _, t in told("other")] != ["as it was, " + "and new " * 99]: return f"it changed and nobody had read so, and after a compaction it stands as {told('other')}"
+  w.furb.stand("other", "one that nobody read"); w.copy(); w.furb.stand("other", "one that nobody read")
+  if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
+  w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
+  if "m=2" not in str(told("kit extra")[-1]): return f"a verb takes another word, and the agent reads {told('kit extra')}"
 
 @own("a kit with no verb")
 def silent(texts, Walk):
