@@ -208,7 +208,7 @@ def writes(a):
   lo = max(0, len(rows) - FEW)
   return plate(column(text(*who, ("writes a program", ""), lead=(spin() + " ", "accent"), right=[(f"{int(a.lasted)}s", "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], lo + 1)]))
 
-SAYS = re.compile(r"(?:await )?(?:tell|close)\((?:text=|value=)?[rf]?(\"\"\"|\'\'\'|\"|\')")
+SAYS = re.compile(r"(?:(?:await )?(?:say|answer)\((?:text=|value=)?|(?:text|said|reply|words|message|answer_text) = (?=[rf]?(?:\"\"\"|\'\'\')))[rf]?(\"\"\"|\'\'\'|\"|\')")
 def saying(code):
   """The answer that a program gives while it is still written, or None when it does something else first."""
   if not (m := SAYS.match(code.lstrip())): return None
@@ -339,6 +339,7 @@ def label(a):
     case "reply", [model, *_]: return [f"{a.agent} writes", (f" with {model}", "dim")]
     case "ask", [to, answer_type, asked, *_]: return [(f"ask {'itself' if to == a.agent else to.lstrip('@')} ", "dim"), short(asked)]
     case "agent", [name, *_]: return [("start ", "dim"), name]
+    case "back", [row, *_]: return [("go back to before row ", "dim"), str(row)]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
 def sign(a):

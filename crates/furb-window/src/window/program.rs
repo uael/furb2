@@ -1,51 +1,97 @@
-//! program: what a widget of a kit starts beside the window, where the person sits and not where the session runs: a microphone, a camera or
-//! a browser is there. Both sides speak in lines of JSON. The end of what it reads tells a program that nobody needs it any more, or that
-//! the window is gone, and it ends by itself, so it can bring to a good end what it does.
-use super::{Events, lines::Lines};
-use crate::{Result, tree::Tree};
-use serde_json::Value;
-use std::{fs, io, mem, os::{fd::OwnedFd, unix::{net::UnixStream, process::CommandExt as _}}, path::Path, process::{Child, Command}};
+//! program: a process beside the window that speaks in lines of JSON, both ways, and never makes it wait. One links the window to its session, and
+//! the widgets of a kit start others where the person sits: a microphone, a camera or a browser is there. The end of what it reads tells
+//! a program that nobody needs it any more, or that the window is gone, and it ends by itself, so it can bring to a good end what it does.
+use crate::{Fault, Result};
+use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
+use serde_json::value::RawValue;
+use std::{io::{self, ErrorKind, Read as _, Write as _}, mem, net::Shutdown, os::{fd::OwnedFd, unix::net::UnixStream}, process::{Child, Command}};
 
-pub(crate) struct Program {
+/// The most that it reads before the window draws, so a side that says much holds no key back.
+const MOST: u64 = 1 << 20;
+
+pub(super) struct Program {
   child: Child,
-  pub(crate) lines: Lines,
-  /// It said {"busy": true}, as while a person speaks, so nothing may cut it now.
-  pub(crate) busy: bool,
+  stream: UnixStream,
+  rest: Vec<u8>,
+  /// What it did not take yet, and whether nothing follows that.
+  out: Vec<u8>,
+  ends: bool,
   /// Its last line that was no JSON, as the last one of a traceback, which says why it failed.
   why: String,
 }
 
+/// Wait until one of them has something to say, or for so long.
+pub(super) fn wait(all: &mut [PollFd<'_>], most: Option<&Timespec>) -> Result<()> {
+  match poll(all, most) {
+    Ok(_) | Err(Errno::INTR) => Ok(()),
+    Err(why) => Err(Fault::File("the terminal".to_owned(), why.into())),
+  }
+}
+
 impl Program {
-  /// It runs in a folder where it can keep what it needs, in a group of its own, so the end of the terminal does not cut it.
-  #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
-  pub(crate) fn start(program: &Path, words: Tree<'_>, place: &Path) -> io::Result<Self> {
-    fs::create_dir_all(place)?;
-    let (ours, its) = UnixStream::pair()?;
+  pub(super) fn start(mut command: Command) -> io::Result<Self> {
+    let (stream, its) = UnixStream::pair()?;
+    stream.set_nonblocking(true)?;
     let (input, faults) = (OwnedFd::from(its.try_clone()?), OwnedFd::from(its.try_clone()?));
-    let words = words.list().iter().map(|word| word.text());
-    let child = Command::new(program).args(words).current_dir(place).process_group(0).stdin(input).stdout(OwnedFd::from(its)).stderr(faults).spawn()?;
-    Ok(Self { child, lines: Lines::of(ours)?, busy: false, why: String::new() })
+    let child = command.stdin(input).stdout(OwnedFd::from(its)).stderr(faults).spawn()?;
+    Ok(Self { child, stream, rest: Vec::new(), out: Vec::new(), ends: false, why: String::new() })
   }
 
-  /// Give what it said since the last look to the widgets, and say whether it ended. One that closed what it writes has ended.
-  pub(crate) fn receive(&mut self, name: &str, next: &mut Events) -> Result<bool> {
-    let lost = self.lines.receive(|line| {
-      let Ok(said) = serde_json::from_slice::<Value>(line) else {
-        self.why = String::from_utf8_lossy(line).into_owned();
-        return Ok(());
-      };
-      self.busy = said.get("busy").and_then(Value::as_bool).unwrap_or(self.busy);
-      next.add(&("said", name, said))
-    })?;
-    if lost {
-      let why = match self.child.kill().and_then(|()| self.child.wait()) {
-        Ok(status) if status.success() => String::new(),
-        Ok(status) if self.why.is_empty() => status.to_string(),
-        Ok(_) => mem::take(&mut self.why),
-        Err(why) => why.to_string(),
-      };
-      next.add(&("ended", name, why))?;
+  pub(super) fn waits(&self) -> PollFd<'_> {
+    PollFd::new(&self.stream, if self.out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT })
+  }
+
+  /// Say a line, as soon as it takes it.
+  pub(super) fn give(&mut self, line: &str) {
+    self.out.extend_from_slice(line.as_bytes());
+    self.out.push(b'\n');
+    self.send();
+  }
+
+  /// Tell it that nobody needs it any more, once it took all that waits.
+  pub(super) fn end(&mut self) {
+    self.ends = true;
+    self.send();
+  }
+
+  /// One that is gone takes nothing, and `receive` says so.
+  fn send(&mut self) {
+    while let Ok(size @ 1..) = self.stream.write(&self.out) {
+      self.out.drain(..size);
     }
+    if self.ends && self.out.is_empty() {
+      drop(self.stream.shutdown(Shutdown::Write));
+    }
+  }
+
+  /// Send what waits, and give each whole line that came to `each`, or nothing for one that is no JSON. It says whether the program is gone:
+  /// one that closed what it writes has ended.
+  pub(super) fn receive(&mut self, mut each: impl FnMut(Option<&str>) -> Result<()>) -> Result<bool> {
+    self.send();
+    // It ends before so many bytes only when the other side is gone, or with the fault that says that nothing more is there now.
+    let lost = match (&self.stream).take(MOST).read_to_end(&mut self.rest) {
+      Ok(size) => (size as u64) < MOST,
+      Err(why) => why.kind() != ErrorKind::WouldBlock,
+    };
+    let end = self.rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
+    for line in self.rest.get(..end).unwrap_or_default().split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+      let said = serde_json::from_slice::<&RawValue>(line).ok();
+      if said.is_none() {
+        self.why = String::from_utf8_lossy(line).trim().to_owned();
+      }
+      each(said.map(RawValue::get))?;
+    }
+    self.rest.drain(..end);
     Ok(lost)
+  }
+
+  /// End it, and say why it ended, or nothing when it ended well.
+  pub(super) fn ended(&mut self) -> String {
+    match self.child.kill().and_then(|()| self.child.wait()) {
+      Ok(status) if status.success() => String::new(),
+      Ok(status) if self.why.is_empty() => status.to_string(),
+      Ok(_) => mem::take(&mut self.why),
+      Err(why) => why.to_string(),
+    }
   }
 }

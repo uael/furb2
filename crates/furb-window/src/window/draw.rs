@@ -1,17 +1,11 @@
 //! draw: a tree of widgets becomes rows of cells, and what changed of them becomes the bytes for a terminal.
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
-use crate::{arena::{Arena, List}, tree::Tree};
-use serde::{Serialize, Serializer};
-use std::{alloc::Allocator, collections::HashMap, fmt::Write as _, iter::{chain, repeat_n}, mem, ops::Range};
+use crate::{List, tree::Tree};
+use bumpalo::Bump;
+use std::{collections::HashMap, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
-const BOLD: u16 = 1;
-const DIM: u16 = 2;
-const ITALIC: u16 = 4;
-const UNDER: u16 = 8;
-const STRIKE: u16 = 16;
-const REVERSE: u16 = 32;
 /// The caret stands on this cell.
 const CARET: u16 = 64;
 /// A mark beside a text, such as the number of its line. A copy leaves it out.
@@ -19,7 +13,8 @@ const ASIDE: u16 = 128;
 /// The text of a row goes on in the next one: in the same word, or after a space.
 const ON: u16 = 256;
 const SPACED: u16 = 512;
-const MARKS: [(&str, u16, u8); 6] = [("bold", BOLD, 1), ("dimmed", DIM, 2), ("italic", ITALIC, 3), ("under", UNDER, 4), ("strike", STRIKE, 9), ("reverse", REVERSE, 7)];
+/// Each word of a style with its mark and with what a terminal calls it, if it shows.
+const MARKS: [(&str, u16, u8); 7] = [("bold", 1, 1), ("dimmed", 2, 2), ("italic", 4, 3), ("under", 8, 4), ("strike", 16, 9), ("reverse", 32, 7), ("aside", ASIDE, 0)];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
 /// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
@@ -43,23 +38,24 @@ struct Style {
 struct Cell {
   glyph: u32,
   style: Style,
-  /// The place of the name that a click here has, from 1 on.
-  on: u16,
+  /// Where the name stands that a press here has, or 0.
+  on: u32,
   wide: u8,
 }
 
+const BLANK: Cell = Cell { glyph: SPACE, style: Style { ink: 0, paper: 0, marks: 0 }, on: 0, wide: 1 };
+
 type Line<'a> = List<'a, Cell>;
+type Rows<'a> = List<'a, Line<'a>>;
 
 /// What outlives a frame. Each list keeps its memory from one frame to the next.
 #[derive(Default)]
 pub(crate) struct Painter {
   theme: HashMap<String, Style>,
   clusters: Vec<Box<str>>,
-  /// The names that a press can have, one after the other, and where each one ends.
+  /// The names that a press can have, each with a zero before it, and where the last one stands.
   names: String,
-  ends: Vec<usize>,
-  /// The number of each item of a feed, from 1 on.
-  items: HashMap<Box<str>, usize>,
+  last: u32,
   /// What the last frame says of itself, and what of that was told.
   news: Vec<u8>,
   told: Vec<u8>,
@@ -80,21 +76,22 @@ pub(crate) struct Painter {
 }
 
 /// A row of an item by the number of the item, or a row of the screen by 0.
-type Id = (usize, usize);
+type Id = (u64, usize);
 
 /// What a drag of the mouse went over. It holds each row that it met, so a text can be longer than the screen.
 struct Drag {
   from: (Id, usize),
   to: (Id, usize),
-  at: (usize, usize),
+  /// The place of the screen where it stands, or nothing for a word or a line that was taken whole.
+  at: Option<(usize, usize)>,
   rows: Vec<(Id, Vec<Cell>)>,
-  feed: bool,
 }
 
-/// One frame while it is laid out. Its rows stand in the arena of the step.
+/// One frame while it is laid out. Its rows stand in the memory of the step.
 struct Frame<'p, 'a> {
   painter: &'p mut Painter,
-  arena: Arena<'a>,
+  arena: &'a Bump,
+  /// How tall each item of the feed is, by its name.
   laid: List<'a, (&'a str, usize)>,
   skip: usize,
   rows: &'a [usize],
@@ -103,16 +100,7 @@ struct Frame<'p, 'a> {
   /// The bar beside the feed: how many rows stand above the screen, how many on it, and how many there are.
   bar: &'a [Tree<'a>],
   /// What stands over the frame: a column, a row and its lines.
-  floats: List<'a, (usize, usize, List<'a, Line<'a>>)>,
-}
-
-/// How tall each item of a feed is, by its name.
-struct Laid<'a>(&'a [(&'a str, usize)]);
-
-impl Serialize for Laid<'_> {
-  fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
-    to.collect_map(self.0.iter().copied())
-  }
+  floats: List<'a, (usize, usize, Rows<'a>)>,
 }
 
 impl Style {
@@ -127,41 +115,47 @@ impl Style {
     if let Some(paper) = word.strip_prefix("on:") {
       return Self { paper: color(paper), ..Self::default() };
     }
-    if word == "aside" {
-      return Self { marks: ASIDE, ..Self::default() };
-    }
-    let marks = MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit);
-    Self { ink: color(word), paper: 0, marks }
+    Self { ink: color(word), paper: 0, marks: MARKS.iter().find(|(name, ..)| *name == word).map_or(0, |(_, bit, _)| *bit) }
   }
 
   fn codes(self, to: &mut String) {
     to.push_str("\x1b[0");
-    for (_, bit, code) in MARKS {
-      if self.marks & bit != 0 {
-        let _all = write!(to, ";{code}");
-      }
+    for (_, _, code) in MARKS.iter().filter(|(_, bit, code)| self.marks & bit != 0 && *code > 0) {
+      let _all = write!(to, ";{code}");
     }
-    for (color, code) in [(self.ink, 38), (self.paper, 48)] {
-      if color != 0 {
-        let [_, red, green, blue] = color.to_be_bytes();
-        let _all = write!(to, ";{code};2;{red};{green};{blue}");
-      }
+    for (color, code) in [(self.ink, 38), (self.paper, 48)].into_iter().filter(|(color, _)| *color != 0) {
+      let [_, red, green, blue] = color.to_be_bytes();
+      let _all = write!(to, ";{code};2;{red};{green};{blue}");
     }
     to.push('m');
   }
-}
-
-fn blank(style: Style) -> Cell {
-  Cell { glyph: SPACE, style, on: 0, wide: 1 }
 }
 
 fn span(line: &[Cell]) -> usize {
   line.iter().map(|cell| usize::from(cell.wide)).sum()
 }
 
+fn widest(lines: &[Line<'_>]) -> usize {
+  lines.iter().map(|line| span(line)).max().unwrap_or(0)
+}
+
+fn blanks(arena: &Bump, many: usize) -> Line<'_> {
+  List::from_iter_in(repeat_n(BLANK, many), arena)
+}
+
 fn pad(line: &mut Line<'_>, wide: usize) {
-  let more = wide.saturating_sub(span(line));
-  line.extend(repeat_n(blank(Style::default()), more));
+  line.extend(repeat_n(BLANK, wide.saturating_sub(span(line))));
+}
+
+/// Put cells before each row, and after it once it is as wide as the others may be.
+fn beside<'a>(lines: &mut Rows<'a>, before: &Line<'a>, after: &[Cell], inner: usize) {
+  for line in lines.iter_mut().filter(|_| !(before.is_empty() && after.is_empty())) {
+    if !after.is_empty() {
+      pad(line, inner);
+    }
+    let own = mem::replace(line, before.clone());
+    line.extend(own.into_iter().chain(after.iter().copied()));
+  }
 }
 
 /// The part of a line that stands in so many columns.
@@ -175,8 +169,8 @@ fn clip(line: &[Cell], wide: usize) -> &[Cell] {
 }
 
 /// Where a text breaks: after a space where it can, or anywhere when `any`. With `keep`, a space that no longer fits begins the next row.
-fn breaks<'a>(arena: Arena<'a>, cells: &[Cell], (first, rest): (usize, usize), (any, keep): (bool, bool)) -> List<'a, Range<usize>> {
-  let (mut found, mut room) = (arena.list(), first.max(2));
+fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (any, keep): (bool, bool)) -> List<'a, Range<usize>> {
+  let (mut found, mut room) = (List::new_in(arena), first.max(2));
   let (mut start, mut used, mut space) = (0, 0, 0);
   for (at, cell) in cells.iter().enumerate() {
     let wide = usize::from(cell.wide);
@@ -200,30 +194,42 @@ fn breaks<'a>(arena: Arena<'a>, cells: &[Cell], (first, rest): (usize, usize), (
 }
 
 /// Give a style to each place of a line where a text stands, whatever its case.
-fn light(arena: Arena<'_>, line: &mut [Cell], sought: &[char], style: Style) {
-  let signs = arena.all(line.iter().map(|cell| char::from_u32(cell.glyph).and_then(|sign| sign.to_lowercase().next()).unwrap_or(' ')));
+fn light(arena: &Bump, line: &mut [Cell], sought: &[char], style: Style) {
+  let signs = List::from_iter_in(line.iter().map(|cell| char::from_u32(cell.glyph).and_then(|sign| sign.to_lowercase().next()).unwrap_or(' ')), arena);
   for (at, _) in signs.windows(sought.len()).enumerate().filter(|(_, part)| *part == sought) {
-    for cell in line.iter_mut().skip(at).take(sought.len()) {
-      cell.style = cell.style.with(style);
-    }
+    line.iter_mut().skip(at).take(sought.len()).for_each(|cell| cell.style = cell.style.with(style));
   }
 }
 
-/// Put a line on a grid of cells, where a wide sign takes two.
-fn grid<A: Allocator>(to: &mut Vec<Cell, A>, line: &[Cell], wide: usize) {
-  let end = to.len() + wide;
-  for cell in clip(line, wide) {
-    to.push(*cell);
-    if cell.wide > 1 {
-      to.push(Cell { glyph: HALF, ..*cell });
-    }
+/// Put a line on a row of the screen from a column on, where a wide sign takes two cells. What is under a blank stays.
+fn lay(row: &mut [Cell], line: &[Cell], from: usize) {
+  let line = clip(line, row.len().saturating_sub(from));
+  let halves = line.iter().flat_map(|cell| [Some(*cell), (cell.wide > 1).then_some(Cell { glyph: HALF, ..*cell })]).flatten();
+  for (place, cell) in row.iter_mut().skip(from).zip(halves).filter(|(_, cell)| *cell != BLANK) {
+    *place = cell;
   }
-  to.resize(end, blank(Style::default()));
+}
+
+/// The number of an item of a feed by its name.
+fn item(key: &str) -> u64 {
+  let mut hash = DefaultHasher::new();
+  key.hash(&mut hash);
+  hash.finish() | 1
+}
+
+fn put(clusters: &[Box<str>], to: &mut String, glyph: u32) {
+  match glyph.checked_sub(CLUSTERS) {
+    Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| clusters.get(at)).map_or(" ", |sign| sign)),
+    None => to.push(char::from_u32(glyph).unwrap_or(' ')),
+  }
 }
 
 impl Painter {
   pub(crate) fn dress(&mut self, theme: Tree<'_>) {
-    self.theme = theme.table().iter().map(|(name, said)| ((*name).to_owned(), said.text().split(' ').fold(Style::default(), |all, one| all.with(Style::word(one))))).collect();
+    self.theme.clear();
+    let looks: Vec<_> = theme.table().iter().map(|(name, said)| ((*name).to_owned(), self.look(said.text()))).collect();
+    self.theme.extend(looks);
+    self.forget();
   }
 
   /// Forget what stands on the terminal, so the next frame writes each cell.
@@ -232,41 +238,22 @@ impl Painter {
   }
 
   /// The rows of the last frame.
-  fn stands(&self) -> impl Iterator<Item = &[Cell]> {
+  fn stands(&self) -> impl DoubleEndedIterator<Item = &[Cell]> + ExactSizeIterator {
     self.base.chunks(self.wide.max(1))
   }
 
-  /// How many rows the last frame has.
-  fn high(&self) -> usize {
-    self.base.len() / self.wide.max(1)
-  }
-
-  /// The place of a name that a press can have, from 1 on.
-  fn name(&mut self, name: &str) -> u16 {
-    let last = u16::try_from(self.ends.len()).unwrap_or(0);
-    if last > 0 && self.named(last) == name {
-      return last;
+  /// The place of a name that a press can have, or 0 for none.
+  fn name(&mut self, name: &str) -> u32 {
+    if !name.is_empty() && self.named(self.last) != name {
+      self.names.push('\0');
+      self.last = u32::try_from(self.names.len()).unwrap_or(0);
+      self.names.push_str(name);
     }
-    self.names.push_str(name);
-    self.ends.push(self.names.len());
-    u16::try_from(self.ends.len()).unwrap_or(0)
+    if name.is_empty() { 0 } else { self.last }
   }
 
-  fn named(&self, on: u16) -> &str {
-    let on = usize::from(on);
-    let Some(end) = on.checked_sub(1).and_then(|on| self.ends.get(on)) else { return "" };
-    let start = on.checked_sub(2).and_then(|on| self.ends.get(on)).copied().unwrap_or(0);
-    self.names.get(start..*end).unwrap_or_default()
-  }
-
-  /// The number of an item of a feed.
-  fn item(&mut self, key: &str) -> usize {
-    if let Some(item) = self.items.get(key) {
-      return *item;
-    }
-    let item = self.items.len() + 1;
-    self.items.insert(key.into(), item);
-    item
+  fn named(&self, on: u32) -> &str {
+    usize::try_from(on).ok().filter(|on| *on > 0).and_then(|on| self.names.get(on..)?.split('\0').next()).unwrap_or_default()
   }
 
   /// The name that a press at this place has.
@@ -295,34 +282,30 @@ impl Painter {
 
   /// Begin to mark at this place, or mark nothing.
   pub(crate) fn mark(&mut self, from: Option<(usize, usize)>) {
-    self.drag = from.map(|(y, x)| {
-      let from = (self.id(y), x);
-      Drag { from, to: from, at: (y, x), rows: Vec::new(), feed: from.0.0 > 0 }
-    });
+    self.drag = from.map(|(y, x)| Drag { from: (self.id(y), x), to: (self.id(y), x), at: Some((y, x)), rows: Vec::new() });
     self.meet();
   }
 
   /// Mark up to this place. It says how the feed must move when the place is at an edge of it.
   pub(crate) fn drag(&mut self, y: usize, x: usize) -> i32 {
-    let (top, end) = (self.top, self.top + self.ids.len());
     let Some(drag) = &mut self.drag else { return 0 };
-    drag.at = (y, x);
-    let feed = drag.feed;
+    drag.at = Some((y, x));
+    let feed = drag.from.0.0 > 0;
     self.meet();
-    if !feed { 0 } else if y <= top { 1 } else if y + 1 >= end { -1 } else { 0 }
+    if feed { i32::from(y <= self.top) - i32::from(y + 1 >= self.top + self.ids.len()) } else { 0 }
   }
 
   /// The next thing under or over a place that takes a press, as a column and a row. With no place it is the first of the screen or the last of the room.
   pub(crate) fn beside(&self, from: Option<(usize, usize)>, down: bool) -> Option<(usize, usize)> {
     let (x, y) = from.unwrap_or((0, if down { 0 } else { self.top + self.ids.len() }));
     let (here, wide) = (self.at(x, y), self.wide.max(1));
-    let place = |at: usize| (at % wide, at / wide);
-    let takes = |(x, y): &(usize, usize)| {
-      let name = self.at(*x, *y);
+    let takes = |at: &usize| {
+      let name = self.at(at % wide, at / wide);
       !(name.is_empty() || name == here || name == "bar" || name.starts_with("caret "))
     };
     let from = y * wide + x;
-    let (x, y) = if down { (from + 1..self.base.len()).map(place).find(takes) } else { (0..from).rev().map(place).find(takes) }?;
+    let found = if down { (from + 1..self.base.len()).find(takes) } else { (0..from).rev().find(takes) }?;
+    let (x, y) = (found % wide, found / wide);
     Some(((0..x).rev().take_while(|left| self.at(*left, y) == self.at(x, y)).last().unwrap_or(x), y))
   }
 
@@ -336,54 +319,50 @@ impl Painter {
   pub(crate) fn take(&mut self, y: usize, x: usize, line: bool) {
     self.mark(Some((y, x)));
     let part = |cell: &Cell| cell.glyph > 127 || char::from_u32(cell.glyph).is_some_and(|sign| sign.is_alphanumeric() || "_-./".contains(sign));
-    let goes = |y: usize| self.stands().nth(y).is_some_and(|row| row.iter().any(|cell| cell.style.marks & (ON | SPACED) != 0));
+    let goes = |row: &&[Cell]| row.iter().any(|cell| cell.style.marks & (ON | SPACED) != 0);
     let row = self.stands().nth(y).unwrap_or_default();
     let (mut from, mut to) = ((y, x), (y, x));
     if line {
-      from = ((0..y).rev().take_while(|y| goes(*y)).last().unwrap_or(y), 0);
-      to = ((y..self.high()).take_while(|y| goes(*y)).last().map_or(y, |y| y + 1), row.len());
+      from = (y - self.stands().take(y).rev().take_while(goes).count(), 0);
+      to = (y + self.stands().skip(y).take_while(goes).count(), row.len());
     } else if row.get(x).is_some_and(part) {
-      from.1 = row.iter().take(x).rposition(|cell| !part(cell)).map_or(0, |at| at + 1);
-      to.1 = x + row.iter().skip(x).position(|cell| !part(cell)).unwrap_or(row.len() - x) - 1;
+      from.1 -= row.iter().take(x).rev().take_while(|cell| part(cell)).count();
+      to.1 += row.iter().skip(x + 1).take_while(|cell| part(cell)).count();
     }
-    let (one, two) = (self.id(from.0), self.id(to.0));
+    let (from, to) = ((self.id(from.0), from.1), (self.id(to.0), to.1));
     if let Some(drag) = &mut self.drag {
-      (drag.from, drag.to, drag.at) = ((one, from.1), (two, to.1), (usize::MAX, 0));
+      (drag.from, drag.to, drag.at) = (from, to, None);
     }
   }
 
   /// Give a drag the rows that the frame shows now, beside those that it met before.
   fn meet(&mut self) {
     let Some(mut drag) = self.drag.take() else { return };
-    let shown = if drag.feed { self.top..self.top + self.ids.len() } else { 0..self.high() };
-    let rows = self.stands().enumerate().skip(shown.start).take(shown.len()).map(|(y, row)| (self.id(y), row.to_vec()));
-    let new: Vec<(Id, Vec<Cell>)> = rows.filter(|(id, _)| !drag.feed || id.0 > 0).collect();
-    if let Some((first, _)) = new.first() {
-      if let Some(at) = drag.rows.iter().position(|(id, _)| id == first) {
-        let end = drag.rows.len().min(at + new.len());
-        drag.rows.splice(at..end, new);
-      } else if let Some(at) = drag.rows.first().and_then(|(old, _)| new.iter().position(|(id, _)| id == old)) {
-        let end = drag.rows.len().min(new.len() - at);
-        drag.rows.splice(..end, new);
-      } else if drag.rows.is_empty() {
-        drag.rows = new;
-      }
+    let feed = drag.from.0.0 > 0;
+    let shown = if feed { self.top..self.top + self.ids.len() } else { 0..self.stands().len() };
+    let new: Vec<_> = self.stands().enumerate().take(shown.end).skip(shown.start).map(|(y, row)| (self.id(y), row.to_vec())).filter(|(id, _)| !feed || id.0 > 0).collect();
+    let place = |rows: &[(Id, Vec<Cell>)], of: &[(Id, Vec<Cell>)]| of.first().and_then(|(first, _)| rows.iter().position(|(id, _)| id == first));
+    if let Some(at) = place(&drag.rows, &new) {
+      drag.rows.splice(at..drag.rows.len().min(at + new.len()), new);
+    } else if let Some(at) = place(&new, &drag.rows) {
+      drag.rows.splice(..drag.rows.len().min(new.len() - at), new);
+    } else if drag.rows.is_empty() {
+      drag.rows = new;
     }
-    if drag.at.0 != usize::MAX {
-      let y = drag.at.0.clamp(shown.start, shown.end.saturating_sub(1).max(shown.start));
-      drag.to = (self.id(y), drag.at.1);
+    if let Some((y, x)) = drag.at {
+      drag.to = (self.id(y.clamp(shown.start, shown.end.saturating_sub(1).max(shown.start))), x);
     }
     self.drag = Some(drag);
   }
 
   /// The columns that a drag marks of the row with this name.
   fn marks(&self, id: Id) -> Range<usize> {
-    let Some(drag) = &self.drag else { return 0..0 };
-    let place = |id: Id| drag.rows.iter().position(|(one, _)| *one == id);
-    let (Some(one), Some(two), Some(here)) = (place(drag.from.0), place(drag.to.0), place(id)) else { return 0..0 };
-    let (one, two) = ((one, drag.from.1), (two, drag.to.1));
-    let (from, to) = (one.min(two), one.max(two));
-    if from == to && drag.at.0 != usize::MAX || here < from.0 || here > to.0 {
+    let place = |id: Id| self.drag.as_ref()?.rows.iter().position(|(one, _)| *one == id);
+    let ends = self.drag.as_ref().and_then(|drag| Some([(place(drag.from.0)?, drag.from.1), (place(drag.to.0)?, drag.to.1)]));
+    let (Some(mut ends), Some(here)) = (ends, place(id)) else { return 0..0 };
+    ends.sort_unstable();
+    let [from, to] = ends;
+    if from == to && self.drag.as_ref().is_some_and(|drag| drag.at.is_some()) || here < from.0 || here > to.0 {
       return 0..0;
     }
     (if here == from.0 { from.1 } else { 0 })..(if here == to.0 { to.1 + 1 } else { usize::MAX })
@@ -396,27 +375,24 @@ impl Painter {
       let marks = self.marks(*id);
       let (mut text, mut on, mut aside) = (String::new(), 0, false);
       for cell in line.iter().take(marks.end).skip(marks.start).filter(|cell| cell.glyph != HALF) {
-        if cell.style.marks & ASIDE == 0 {
-          put(&self.clusters, &mut text, cell.glyph);
-        } else {
-          aside |= cell.glyph != SPACE && cell.glyph != BAR;
-          text.push(' ');
-        }
-        on |= cell.style.marks & (ON | SPACED);
+        let beside = cell.style.marks & ASIDE != 0;
+        aside |= beside && cell.glyph != SPACE && cell.glyph != BAR;
+        put(&self.clusters, &mut text, if beside { SPACE } else { cell.glyph });
+        on |= cell.style.marks;
       }
       let lead = line.iter().filter(|cell| cell.glyph != HALF).take_while(|cell| cell.glyph == SPACE || cell.style.marks & ASIDE != 0).count();
-      let joined = (on != 0).then_some(if on & SPACED == 0 { "" } else { " " });
+      let joined = if on & SPACED != 0 { Some(" ") } else { (on & ON != 0).then_some("") };
       (!(marks.is_empty() || aside && text.trim().is_empty())).then(|| (text.trim_end().to_owned(), joined, lead, marks.start))
     }).collect()
   }
 
   /// How tall each item of the feed is, how many of its rows are hidden below, and where each row of the input begins, when it changed.
-  pub(crate) fn news(&mut self) -> Option<&[u8]> {
+  pub(crate) fn news(&mut self) -> Option<&str> {
     if self.news == self.told {
       return None;
     }
     self.told.clone_from(&self.news);
-    Some(&self.told)
+    str::from_utf8(&self.told).ok()
   }
 
   fn look(&self, words: &str) -> Style {
@@ -424,15 +400,15 @@ impl Painter {
   }
 
   /// The text that brings the terminal from the last frame to this one.
-  pub(crate) fn frame(&mut self, tree: Tree<'_>, (wide, high): (usize, usize), arena: Arena<'_>) -> serde_json::Result<&str> {
+  pub(crate) fn frame(&mut self, tree: Tree<'_>, (wide, high): (usize, usize), arena: &Bump) -> serde_json::Result<&str> {
     self.names.clear();
-    self.ends.clear();
+    self.last = 0;
     mem::swap(&mut self.before, &mut self.ids);
-    let mut frame = Frame { painter: self, arena, laid: arena.list(), skip: 0, rows: &[], ids: arena.list(), top: 0, bar: &[], floats: arena.list() };
+    let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, rows: &[], ids: List::new_in(arena), top: 0, bar: &[], floats: List::new_in(arena) };
     let lines = frame.block(tree, wide, Some(high));
     let Frame { laid, skip, rows, ids, top, bar, floats, .. } = frame;
     self.news.clear();
-    serde_json::to_writer(&mut self.news, &("laid", Laid(&laid), skip, rows))?;
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows))?;
     if self.wide != wide {
       self.forget();
     }
@@ -441,29 +417,19 @@ impl Painter {
     self.ids.extend_from_slice(&ids);
     let mut base = mem::take(&mut self.base);
     base.clear();
-    for y in 0..high {
-      grid(&mut base, lines.get(y).map_or(&[], Vec::as_slice), wide);
-    }
+    base.resize(wide * high, BLANK);
+    base.chunks_mut(wide.max(1)).zip(&lines).for_each(|(row, line)| lay(row, line, 0));
     if let [from, size, of] = bar && of.size() > 0 {
-      let (style, on, tall, of) = (self.look("line"), self.name("bar"), ids.len(), of.size());
+      let (style, on, tall, of) = (self.look("line aside"), self.name("bar"), ids.len(), of.size());
       let long = size.size().saturating_mul(tall).div_ceil(of).max(2);
       let from = (from.size().saturating_mul(tall) / of).min(tall.saturating_sub(long));
-      for (at, row) in base.chunks_mut(wide.max(1)).skip(top).take(tall).enumerate() {
-        if let Some(cell) = row.last_mut() {
-          *cell = Cell { glyph: if (from..from + long).contains(&at) { BAR } else { SPACE }, style: Style { marks: ASIDE, ..style }, on, wide: 1 };
-        }
+      for (at, cell) in base.chunks_mut(wide.max(1)).skip(top).take(tall).filter_map(<[Cell]>::last_mut).enumerate() {
+        *cell = Cell { glyph: if (from..from + long).contains(&at) { BAR } else { SPACE }, style, on, wide: 1 };
       }
     }
     for (x, y, lines) in floats {
-      let across = lines.iter().map(|line| span(line)).max().unwrap_or(0);
-      let (x, y) = (x.min(wide.saturating_sub(across)), y.min(high.saturating_sub(lines.len())));
-      for (line, row) in lines.iter().zip(base.chunks_mut(wide.max(1)).skip(y)) {
-        let mut over = arena.list();
-        grid(&mut over, line, across);
-        for (cell, place) in over.into_iter().zip(row.iter_mut().skip(x)).filter(|(cell, _)| *cell != blank(Style::default())) {
-          *place = cell;
-        }
-      }
+      let (x, y) = (x.min(wide.saturating_sub(widest(&lines))), y.min(high.saturating_sub(lines.len())));
+      base.chunks_mut(wide.max(1)).skip(y).zip(&lines).for_each(|(row, line)| lay(row, line, x));
     }
     self.base = base;
     self.meet();
@@ -488,41 +454,34 @@ impl Painter {
         }
       }
     }
-    self.changes(&new, self.wide);
+    self.changes(&new);
     self.new = mem::replace(&mut self.old, new);
     &self.out
   }
 
-  fn changes(&mut self, new: &[Cell], wide: usize) {
-    let to = &mut self.out;
+  fn changes(&mut self, new: &[Cell]) {
+    let (to, wide) = (&mut self.out, self.wide.max(1));
     to.clear();
     to.push_str("\x1b[?2026h\x1b[?25l");
-    let (mut pen, mut caret) = (None, None);
-    let mut olds = self.old.chunks(wide.max(1));
-    for (y, row) in new.chunks(wide.max(1)).enumerate() {
-      let old = olds.next();
-      let mut next = usize::MAX;
-      for (x, cell) in row.iter().enumerate() {
-        if cell.style.marks & CARET != 0 && cell.glyph != HALF {
-          caret = Some((x, y));
-        }
-        let same = old.and_then(|old| old.get(x)).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style);
-        if same || cell.glyph == HALF {
-          continue;
-        }
-        if next != x {
-          let _all = write!(to, "\x1b[{};{}H", y + 1, x + 1);
-        }
-        if pen != Some(cell.style) {
-          cell.style.codes(to);
-          pen = Some(cell.style);
-        }
-        next = x + usize::from(cell.wide);
-        if cell.glyph >= CLUSTERS {
-          next = usize::MAX; // terminals differ on how far such a sign goes
-        }
-        put(&self.clusters, to, cell.glyph);
+    let (mut pen, mut caret, mut next) = (None, None, usize::MAX);
+    for (at, cell) in new.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
+      let (x, y) = (at % wide, at / wide);
+      if cell.style.marks & CARET != 0 {
+        caret = Some((x, y));
       }
+      if self.old.get(at).is_some_and(|was| was.glyph == cell.glyph && was.style == cell.style) {
+        continue;
+      }
+      if next != at || x == 0 {
+        let _all = write!(to, "\x1b[{};{}H", y + 1, x + 1);
+      }
+      if pen != Some(cell.style) {
+        cell.style.codes(to);
+        pen = Some(cell.style);
+      }
+      // Terminals differ on how far a sign of several characters goes.
+      next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
+      put(&self.clusters, to, cell.glyph);
     }
     to.push_str("\x1b[0m");
     if let Some((x, y)) = caret {
@@ -532,21 +491,22 @@ impl Painter {
   }
 }
 
-fn put(clusters: &[Box<str>], to: &mut String, glyph: u32) {
-  match glyph.checked_sub(CLUSTERS) {
-    Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| clusters.get(at)).map_or(" ", |sign| sign)),
-    None => to.push(char::from_u32(glyph).unwrap_or(' ')),
-  }
-}
-
 impl<'a> Frame<'_, 'a> {
+  fn list<T>(&self) -> List<'a, T> {
+    List::new_in(self.arena)
+  }
+
+  fn all<T>(&self, items: impl IntoIterator<Item = T>) -> List<'a, T> {
+    List::from_iter_in(items, self.arena)
+  }
+
   fn push(&mut self, line: &mut Line<'a>, sign: &str, style: Style) {
     let mut signs = sign.chars();
     let Some(first) = signs.next() else { return };
     if sign.ends_with('\n') {
       line.push(Cell { glyph: NEWLINE, style, on: 0, wide: 0 });
     } else if first == '\t' {
-      line.extend([blank(style); 2]);
+      line.extend([Cell { style, ..BLANK }; 2]);
     } else if !first.is_control() && sign.width() > 0 {
       let glyph = if signs.next().is_none() { u32::from(first) } else { self.cluster(sign) };
       line.push(Cell { glyph, style, on: 0, wide: 1 + u8::from(sign.width() > 1) });
@@ -562,90 +522,77 @@ impl<'a> Frame<'_, 'a> {
     CLUSTERS + u32::try_from(at).unwrap_or(0)
   }
 
-  fn cells(&mut self, pieces: Tree<'a>) -> Line<'a> {
-    let mut line = self.arena.list();
-    for piece in pieces.list() {
-      let from = line.len();
-      self.signs(&mut line, piece.at(0).text(), piece.at(1).text());
-      if let Tree::Text(name) = piece.at(2) {
-        let on = self.painter.name(name);
-        line.iter_mut().skip(from).for_each(|cell| cell.on = on);
-      }
+  fn said(&mut self, text: &str, look: &str) -> Line<'a> {
+    let (mut line, style) = (List::with_capacity_in(text.len(), self.arena), self.painter.look(look));
+    for sign in text.graphemes(true) {
+      self.push(&mut line, sign, style);
     }
     line
   }
 
-  fn signs(&mut self, line: &mut Line<'a>, text: &str, look: &str) {
-    let style = self.painter.look(look);
-    line.reserve(text.len());
-    for sign in text.graphemes(true) {
-      self.push(line, sign, style);
+  fn cells(&mut self, pieces: Tree<'a>) -> Line<'a> {
+    let mut line = self.list();
+    for piece in pieces.list() {
+      let (part, on) = (self.said(piece.at(0).text(), piece.at(1).text()), self.painter.name(piece.at(2).text()));
+      line.extend(part.into_iter().map(|cell| Cell { on, ..cell }));
     }
-  }
-
-  fn said(&mut self, text: &str, look: &str) -> Line<'a> {
-    let mut line = self.arena.list();
-    self.signs(&mut line, text, look);
     line
   }
 
   /// The rows of a widget. A widget that takes the rest gives exactly `high` rows when that is known.
-  fn block(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
+  fn block(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let (tag, opts) = (node.at(0).text(), node.at(1));
-    let left = opts.get("left").size().min(wide / 2);
-    let inner = (wide - left).saturating_sub(opts.get("inset").size()).max(1);
+    let mut before = blanks(self.arena, opts.get("left").size().min(wide / 2));
+    before.extend(self.cells(opts.get("before")));
+    let after = self.cells(opts.get("after"));
+    let inner = wide.saturating_sub(span(&before) + span(&after) + opts.get("inset").size()).max(1);
     let mut lines = match tag {
       "t" => self.text(node, opts, inner),
       "c" => self.column(node.at(2).list(), inner, high),
       "r" => self.row(node.at(2).list(), inner),
-      "b" => self.framed(node, opts, inner),
+      "b" => self.block(node.at(2), inner, None),
       "m" => self.middle(node, inner, high),
       "f" => self.feed(node, inner, high),
       "e" => self.edit(node, opts, inner),
       "o" => {
         let lines = self.block(node.at(2), opts.get("w").size().clamp(1, inner), None);
         self.floats.push((opts.get("x").size(), opts.get("y").size(), lines));
-        self.arena.list()
+        self.list()
       }
       other => {
-        let line = self.said(self.arena.text(format_args!("no widget has the kind {other:?}")), "bad");
-        self.arena.all([line])
+        let line = self.said(text!(self.arena, "no widget has the kind {other:?}"), "bad");
+        self.all([line])
       }
     };
     let most = opts.get("most").size();
     if most > 0 && tag != "e" {
       lines = self.fit(lines, most, opts.get("tail").yes());
     }
-    let (fill, name) = (self.painter.look(opts.get("fill").text()), opts.get("on").text());
-    let on = if name.is_empty() { 0 } else { self.painter.name(name) };
-    for line in &mut lines {
-      if left > 0 {
-        *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
-      }
+    beside(&mut lines, &before, &after, inner);
+    let (fill, on) = (self.painter.look(opts.get("fill").text()), self.painter.name(opts.get("on").text()));
+    for line in lines.iter_mut().filter(|_| fill != Style::default() || on > 0) {
       if fill != Style::default() {
         pad(line, wide);
-        for cell in &mut *line {
-          cell.style = fill.with(cell.style);
-        }
       }
-      if on > 0 {
-        line.iter_mut().filter(|cell| cell.on == 0).for_each(|cell| cell.on = on);
+      for cell in line {
+        (cell.style, cell.on) = (fill.with(cell.style), if cell.on == 0 { on } else { cell.on });
       }
     }
     lines
   }
 
   /// At most so many rows, of which one says how many are hidden.
-  fn fit(&mut self, mut lines: List<'a, Line<'a>>, most: usize, tail: bool) -> List<'a, Line<'a>> {
+  fn fit(&mut self, mut lines: Rows<'a>, most: usize, tail: bool) -> Rows<'a> {
     let hidden = lines.len().saturating_sub(most.max(1)) + 1;
     if hidden == 1 {
       return lines;
     }
     let beside = if tail { lines.last() } else { lines.first() };
     let inset = beside.map_or(0, |line| line.iter().take_while(|cell| cell.glyph == SPACE).count());
-    let told = self.said(self.arena.text(format_args!("{:inset$}… {hidden} more rows", "")), "faint");
+    let told = self.said(text!(self.arena, "{:inset$}… {hidden} more rows", ""), "faint");
     if tail {
-      lines = self.arena.all(chain([told], lines.into_iter().skip(hidden)));
+      lines.drain(..hidden);
+      lines.insert(0, told);
     } else {
       lines.truncate(lines.len() - hidden);
       lines.push(told);
@@ -653,50 +600,40 @@ impl<'a> Frame<'_, 'a> {
     lines
   }
 
-  fn text(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> List<'a, Line<'a>> {
+  fn text(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> Rows<'a> {
     let (lead, right, body) = (self.cells(opts.get("lead")), self.cells(opts.get("right")), self.cells(node.at(2)));
     let rest = self.cells(opts.get("rest")).first().copied();
     let indent = span(&lead);
-    let measure = match opts.get("measure").size() {
-      0 => wide,
-      some => some.min(wide),
-    };
+    let measure = Some(opts.get("measure").size()).filter(|most| *most > 0).map_or(wide, |most| most.min(wide));
     let inner = measure.saturating_sub(indent).max(2);
     let right = clip(&right, wide / 2);
     let first = if right.is_empty() { inner } else { inner.min(wide.saturating_sub(indent + span(right) + 1)).max(2) };
-    // each part with the mark that says how it goes on in the next one
-    let (mut parts, mut more) = (self.arena.list(), None);
-    if opts.get("cut").yes() {
-      let line = body.split(|cell| cell.glyph == NEWLINE).next().unwrap_or_default();
+    let mut more = None;
+    let found = if opts.get("cut").yes() {
+      let mut line = body.split(|cell| cell.glyph == NEWLINE).next().unwrap_or_default();
       if span(line) > first {
-        let short = clip(line, first - 1);
-        more = Some(short.last().map_or_else(Style::default, |cell| cell.style));
-        parts.push((short, 0));
-      } else {
-        parts.push((line, 0));
+        line = clip(line, first - 1);
+        more = Some(line.last().map_or_default(|cell| cell.style));
       }
+      self.all(once(0..line.len()))
     } else {
-      let found = breaks(self.arena, &body, (first, inner), (opts.get("char").yes(), false));
-      parts.extend(found.iter().enumerate().map(|(at, part)| {
-        let gap = found.get(at + 1).map(|next| body.get(part.end..next.start).unwrap_or_default());
-        let joins = gap.map_or(0, |gap| if gap.is_empty() { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 });
-        (body.get(part.clone()).unwrap_or_default(), joins)
-      }));
-    }
-    let mut rows = self.arena.list();
-    for (at, (part, joins)) in parts.into_iter().enumerate() {
-      let mut row = self.arena.list();
-      if at == 0 { row.extend_from_slice(&lead) } else { row.extend(repeat_n(blank(Style::default()), indent)) }
-      row.extend_from_slice(part);
-      if !part.is_empty() && let Some(last) = row.last_mut() {
-        last.style.marks |= joins;
-      }
+      breaks(self.arena, &body, (first, inner), (opts.get("char").yes(), false))
+    };
+    let mut rows = self.list();
+    for (at, part) in found.iter().enumerate() {
+      let mut row = if at == 0 { lead.clone() } else { blanks(self.arena, indent) };
+      row.extend_from_slice(body.get(part.clone()).unwrap_or_default());
       if let Some(style) = more {
         self.push(&mut row, "…", style);
       }
+      // the last cell says how its text goes on in the next row
+      if let (false, Some(next), Some(last)) = (part.is_empty(), found.get(at + 1), row.last_mut()) {
+        let gap = body.get(part.end..next.start).unwrap_or_default();
+        last.style.marks |= if gap.is_empty() { ON } else if gap.iter().all(|cell| cell.glyph == SPACE) { SPACED } else { 0 };
+      }
       if at == 0 && (rest.is_some() || !right.is_empty()) {
         let gap = wide.saturating_sub(span(&row) + span(right));
-        row.extend(repeat_n(rest.unwrap_or_else(|| blank(Style::default())), gap));
+        row.extend(repeat_n(rest.unwrap_or(BLANK), gap));
         row.extend_from_slice(right);
       }
       rows.push(row);
@@ -705,55 +642,52 @@ impl<'a> Frame<'_, 'a> {
   }
 
   /// One widget under the other. When all do not fit, the tallest one gives rows first, and never the one with the caret.
-  fn column(&mut self, nodes: &'a [Tree<'a>], wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
+  fn column(&mut self, nodes: &'a [Tree<'a>], wide: usize, high: Option<usize>) -> Rows<'a> {
     let grows = |node: &Tree<'a>| high.is_some() && matches!(node.at(0).text(), "f" | "m");
-    let mut made = self.arena.list();
+    let mut made = self.list();
     for node in nodes {
-      made.push(if grows(node) { self.arena.list() } else { self.block(*node, wide, None) });
+      made.push(if grows(node) { self.list() } else { self.block(*node, wide, None) });
     }
-    let Some(high) = high else { return self.arena.all(made.into_iter().flatten()) };
+    let Some(high) = high else { return self.all(made.into_iter().flatten()) };
     // a widget that is lifted stands over the rows before it, so it moves none of them
-    let mut lifted = self.arena.list();
+    let mut lifted = self.list();
     for (at, (_, lines)) in nodes.iter().zip(&mut made).enumerate().filter(|(_, (node, _))| node.at(1).get("lift").yes()) {
-      lifted.push((at, mem::replace(lines, self.arena.list())));
+      lifted.push((at, mem::replace(lines, self.list())));
     }
     let least = if nodes.iter().any(grows) { LEAST } else { 0 };
-    let total = |made: &[List<'a, Line<'a>>]| made.iter().map(Vec::len).sum::<usize>();
-    while total(&made) + least > high {
-      let over = total(&made) + least - high;
+    let above = |made: &[Rows<'a>], at: usize| made.iter().take(at).map(List::len).sum::<usize>();
+    while let over @ 1.. = (above(&made, nodes.len()) + least).saturating_sub(high) {
       let free = made.iter_mut().filter(|lines| lines.len() > 1 && !lines.iter().flatten().any(|cell| cell.style.marks & CARET != 0));
       let Some(tallest) = free.max_by_key(|lines| lines.len()) else { break };
-      let lines = mem::replace(tallest, self.arena.list());
+      let lines = mem::replace(tallest, self.list());
       let most = lines.len().saturating_sub(over).max(1);
       *tallest = self.fit(lines, most, false);
     }
-    let mut rest = high.saturating_sub(total(&made));
+    let mut rest = high.saturating_sub(above(&made, nodes.len()));
     for (node, lines) in nodes.iter().zip(&mut made).filter(|(node, _)| grows(node)) {
       *lines = self.block(*node, wide, Some(mem::take(&mut rest)));
     }
-    let above = |at: usize| made.iter().take(at).map(Vec::len).sum::<usize>();
     if let Some(at) = nodes.iter().position(|node| node.at(0).text() == "f") {
-      self.top = above(at);
+      self.top = above(&made, at);
     }
     for (at, lines) in lifted.into_iter().filter(|(_, lines)| !lines.is_empty()) {
-      self.floats.push((0, above(at).saturating_sub(lines.len()), lines));
+      self.floats.push((0, above(&made, at).saturating_sub(lines.len()), lines));
     }
-    self.arena.all(made.into_iter().flatten())
+    self.all(made.into_iter().flatten())
   }
 
   /// Widgets side by side. When those with a width of their own do not fit, the widest gives first, so the rows of a table stay in line.
-  fn row(&mut self, nodes: &'a [Tree<'a>], wide: usize) -> List<'a, Line<'a>> {
+  fn row(&mut self, nodes: &'a [Tree<'a>], wide: usize) -> Rows<'a> {
     let grows = |node: &Tree<'a>| node.at(1).get("grow").yes();
-    let mut widths = self.arena.all(nodes.iter().map(|node| node.at(1).get("w").size()));
+    let mut widths = self.all(nodes.iter().map(|node| node.at(1).get("w").size()));
     while widths.iter().sum::<usize>() > wide.max(4 * nodes.len()) {
       let Some(widest) = widths.iter_mut().max() else { break };
       *widest -= 1;
     }
-    let mut rest = wide;
-    let mut made: List<'a, (usize, List<'a, Line<'a>>)> = self.arena.list();
+    let (mut rest, mut made) = (wide, self.list());
     for (node, fixed) in nodes.iter().zip(widths) {
       if grows(node) {
-        made.push((0, self.arena.list()));
+        made.push((0, self.list()));
         continue;
       }
       let mut lines = self.block(*node, if fixed > 0 { fixed.min(rest) } else { rest }.max(1), None);
@@ -761,7 +695,7 @@ impl<'a> Frame<'_, 'a> {
         // the next row of a cell is no next row of its line
         lines.iter_mut().flatten().for_each(|cell| cell.style.marks &= !(ON | SPACED));
       }
-      let used = if fixed > 0 { fixed } else { lines.iter().map(|line| span(line)).max().unwrap_or(0) }.min(rest);
+      let used = if fixed > 0 { fixed } else { widest(&lines) }.min(rest);
       rest -= used;
       made.push((used, lines));
     }
@@ -770,102 +704,82 @@ impl<'a> Frame<'_, 'a> {
       *part = (rest / many, self.block(*node, (rest / many).max(1), None));
     }
     let high = made.iter().map(|(_, lines)| lines.len()).max().unwrap_or(0);
-    self.arena.all((0..high).map(|at| {
-      let mut line = self.arena.list();
+    self.all((0..high).map(|at| {
+      let (mut line, mut end) = (self.list(), 0);
       for (used, lines) in &made {
-        let part = lines.get(at).map_or(&[][..], |part| clip(part, *used));
-        line.extend_from_slice(part);
-        line.extend(repeat_n(blank(Style::default()), used.saturating_sub(span(part))));
+        line.extend_from_slice(lines.get(at).map_or(&[], |part| clip(part, *used)));
+        end += used;
+        pad(&mut line, end);
       }
       line
     }))
   }
 
-  fn framed(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> List<'a, Line<'a>> {
-    let (before, after) = (self.cells(opts.get("before")), self.cells(opts.get("after")));
-    let inner = wide.saturating_sub(span(&before) + span(&after)).max(2);
-    let mut lines = self.block(node.at(2), inner, None);
-    for line in &mut lines {
-      if !after.is_empty() {
-        pad(line, inner);
-      }
-      *line = self.arena.all(chain(before.iter().copied(), mem::replace(line, self.arena.list())));
-      line.extend_from_slice(&after);
-    }
-    lines
-  }
-
-  fn middle(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
+  fn middle(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let mut lines = self.block(node.at(2), wide, None);
-    let left = wide.saturating_sub(lines.iter().map(|line| span(line)).max().unwrap_or(0)) / 2;
-    for line in &mut lines {
-      *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
-    }
+    let left = blanks(self.arena, wide.saturating_sub(widest(&lines)) / 2);
+    beside(&mut lines, &left, &[], 0);
     if let Some(high) = high {
       lines.truncate(high);
       let top = (high - lines.len()) / 2;
-      lines = self.arena.all(chain(repeat_n(self.arena.list(), top), lines));
-      lines.resize(high, self.arena.list());
+      lines = self.all(repeat_n(self.list(), top).chain(lines));
+      lines.resize(high, self.list());
     }
     lines
   }
 
   /// The end of a list of named widgets, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
-  fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
+  fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
-    let (mut parts, mut tall) = (self.arena.list(), 0);
-    for item in node.at(2).list().iter().rev() {
-      let (key, lines) = (item.at(0).text(), self.block(item.at(1), wide, None));
+    let (mut parts, mut tall) = (self.list(), 0);
+    for one in node.at(2).list().iter().rev() {
+      let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
       self.laid.push((key, lines.len()));
       let shown = tall < high + skip;
       tall += lines.len();
       if shown {
-        parts.push((self.painter.item(key), lines));
+        parts.push((item(key), lines));
       } else if tall > 2 * high + skip {
         break;
       }
     }
-    let (mut ids, mut lines) = (self.arena.list(), self.arena.list());
+    let mut lines = self.list();
     for (item, part) in parts.into_iter().rev() {
-      ids.extend((0..part.len()).map(|at| (item, at)));
+      self.ids.extend((0..part.len()).map(|at| (item, at)));
       lines.extend(part);
     }
-    self.skip = skip.min(lines.len().saturating_sub(high));
+    let most = lines.len().saturating_sub(high);
+    self.skip = skip.min(most);
     // An item that grew or shrank keeps its first row where a person pressed it.
-    if let Some(held) = self.painter.items.get(opts.get("hold").text())
-      && let Some(y) = self.painter.before.iter().position(|(item, _)| item == held)
-      && let Some(at) = ids.iter().position(|id| Some(id) == self.painter.before.get(y))
-    {
-      self.skip = (lines.len() + y).saturating_sub(high + at).min(lines.len().saturating_sub(high));
+    let (before, held) = (&self.painter.before, item(opts.get("hold").text()));
+    if let Some((y, id)) = before.iter().enumerate().find(|(_, id)| id.0 == held) && let Some(at) = self.ids.iter().position(|one| one == id) {
+      self.skip = (lines.len() + y).saturating_sub(high + at).min(most);
     }
     lines.truncate(lines.len() - self.skip);
     if high < usize::MAX / 4 {
       let over = lines.len().saturating_sub(high);
+      lines.drain(..over);
+      self.ids.drain(..over);
       // what does not fill the screen stands at its top, so a new row moves none that is there
-      lines = self.arena.all(lines.into_iter().skip(over));
-      lines.resize(high, self.arena.list());
-      self.ids = self.arena.all(ids.into_iter().skip(over).take(high));
-      self.ids.truncate(high);
+      lines.resize(high, self.list());
       self.ids.resize(high, (0, 0));
     }
     self.bar = opts.get("bar").list();
-    let sought = self.arena.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
+    let sought = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     if !sought.is_empty() {
       let found = self.painter.look("found");
-      for line in &mut lines {
-        light(self.arena, line, &sought, found);
-      }
+      lines.iter_mut().for_each(|line| light(self.arena, line, &sought, found));
     }
     lines
   }
 
-  fn edit(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> List<'a, Line<'a>> {
-    let (value, caret) = (node.at(2).text(), node.at(3).size());
-    let lead = self.cells(opts.get("lead"));
-    let inner = wide.saturating_sub(span(&lead)).max(2);
-    let (mut cells, mut places, mut at) = (self.arena.list(), self.arena.list(), 0);
-    let mark = Cell { style: Style { marks: CARET, ..Style::default() }, ..blank(Style::default()) };
+  fn edit(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> Rows<'a> {
+    let (value, caret, lead) = (node.at(2).text(), node.at(3).size(), self.cells(opts.get("lead")));
+    let edge = span(&lead);
+    let inner = wide.saturating_sub(edge).max(2);
+    let (mut cells, mut places, mut at) = (self.list(), self.list(), 0);
+    let mark = Cell { style: Style { marks: CARET, ..Style::default() }, ..BLANK };
     for sign in value.graphemes(true) {
       let many = sign.chars().count();
       let here = (at..at + many).contains(&caret);
@@ -885,32 +799,31 @@ impl<'a> Frame<'_, 'a> {
       places.push(at);
     }
     if value.is_empty() {
-      self.signs(&mut cells, opts.get("hint").text(), "faint");
+      cells.extend(self.said(opts.get("hint").text(), "faint"));
     }
     let rows = breaks(self.arena, &cells, (inner, inner), (false, true));
-    self.rows = self.arena.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).leak();
+    self.rows = self.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).into_bump_slice();
     let most = opts.get("most").size().max(1);
-    let stands = rows.iter().position(|row| cells.get(row.clone()).is_some_and(|row| row.iter().any(|cell| cell.style.marks & CARET != 0))).unwrap_or(0);
+    let stands = cells.iter().position(|cell| cell.style.marks & CARET != 0).and_then(|at| rows.iter().position(|row| row.contains(&at))).unwrap_or(0);
     let top = (stands + 1).saturating_sub(most);
-    let mut lines = self.arena.all(rows.iter().enumerate().skip(top).take(most).map(|(at, row)| {
-      let mut line = if at == 0 { lead.clone() } else { self.arena.all(repeat_n(blank(Style::default()), span(&lead))) };
-      line.extend(cells.get(row.clone()).unwrap_or_default().iter().filter(|cell| cell.glyph != NEWLINE).copied());
-      line
-    }));
     let picked = if let from @ Tree::Number(_) = opts.get("from") { from.size().min(caret)..from.size().max(caret) } else { 0..0 };
     let mark = self.painter.look("mark");
-    // a press sets the caret where it falls, and past the end of a row at that end
-    for (line, row) in lines.iter_mut().zip(rows.iter().skip(top)) {
-      let (lead, end) = (span(&lead), places.get(row.end).copied().unwrap_or(at));
-      pad(line, wide);
+    let mut lines = self.list();
+    for (at_row, row) in rows.iter().enumerate().skip(top).take(most) {
+      let mut line = if at_row == 0 { lead.clone() } else { blanks(self.arena, edge) };
+      line.extend(cells.get(row.clone()).unwrap_or_default().iter().filter(|cell| cell.glyph != NEWLINE).copied());
+      pad(&mut line, wide);
+      // a press sets the caret where it falls, and past the end of a row at that end
+      let end = places.get(row.end).copied().unwrap_or(at);
       for (x, cell) in line.iter_mut().enumerate() {
-        let here = (row.start + x.saturating_sub(lead)).min(row.end);
+        let here = row.start + x.saturating_sub(edge);
         let to = if here < row.end { places.get(here).copied().unwrap_or(end) } else { end };
-        cell.on = self.painter.name(self.arena.text(format_args!("caret {to}")));
-        if x >= lead && here < row.end && picked.contains(&to) {
+        cell.on = self.painter.name(text!(self.arena, "caret {to}"));
+        if x >= edge && here < row.end && picked.contains(&to) {
           cell.style = cell.style.with(mark);
         }
       }
+      lines.push(line);
     }
     self.beyond(&mut lines, (top, rows.len().saturating_sub(top + most)), wide);
     lines
@@ -920,7 +833,7 @@ impl<'a> Frame<'_, 'a> {
   fn beyond(&mut self, lines: &mut [Line<'a>], (above, below): (usize, usize), wide: usize) {
     for (hidden, sign, line) in [(above, "↑", 0), (below, "↓", lines.len().saturating_sub(1))] {
       if hidden > 0 && let Some(line) = lines.get_mut(line) {
-        let told = self.said(self.arena.text(format_args!(" {sign} {hidden}")), "dim");
+        let told = self.said(text!(self.arena, " {sign} {hidden}"), "dim");
         let room = wide.saturating_sub(span(&told));
         line.truncate(clip(line, room).len());
         pad(line, room);
@@ -933,13 +846,11 @@ impl<'a> Frame<'_, 'a> {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use bumpalo::Bump;
   use serde_json::{Value, json};
 
   fn framed(painter: &mut Painter, tree: &Value, wide: usize, high: usize) -> String {
     let bump = Bump::new();
-    let arena = Arena::of(&bump);
-    painter.frame(Tree::of(&tree.to_string(), arena).unwrap(), (wide, high), arena).unwrap().to_owned()
+    painter.frame(Tree::of(&tree.to_string(), &bump).unwrap(), (wide, high), &bump).unwrap().to_owned()
   }
 
   fn drawn(tree: &Value, wide: usize, high: usize) -> (Painter, Vec<String>) {
@@ -970,8 +881,8 @@ mod tests {
     let items: Vec<Value> = (0..50).map(|n| json!([format!("i{n}"), ["t", {}, [[format!("{n}\n-"), ""]]]])).collect();
     let (mut painter, rows) = drawn(&json!(["f", {"skip": 1}, items]), 9, 4);
     assert_eq!(rows, ["-", "48", "-", "49"]);
-    let news: Value = serde_json::from_slice(painter.news().unwrap()).unwrap();
-    assert_eq!((&news[1]["i46"], news[1].get("i10")), (&json!(2), None));
+    let news: Value = serde_json::from_str(painter.news().unwrap()).unwrap();
+    assert_eq!((&news[1][0], news[1].as_array().unwrap().len()), (&json!(["i49", 2]), 5));
     assert_eq!(painter.news(), None);
   }
 
