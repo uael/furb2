@@ -1,18 +1,14 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site};
-use serde_json::{Map, Value, json};
-use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process, thread, time::{Duration, UNIX_EPOCH}};
+use serde_json::{Value, json};
+use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
 /// So many tries at most wait for the socket, which is ten minutes.
 const TRIES: u32 = 12_000;
 /// So often at most this process starts a daemon, so one that ends at once is told and not started for ever.
-const STARTS: u32 = 20;
-
-pub(crate) fn socket(site: &Site) -> PathBuf {
-  site.session.join("socket")
-}
+pub(crate) const STARTS: u32 = 3;
 
 pub(crate) fn build(program: &Path) -> Option<String> {
   let file = fs::metadata(program).ok()?;
@@ -40,12 +36,12 @@ pub(crate) fn lock(site: &Site) -> Result<Option<fs::File>> {
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
 /// which is when this process ends, however it ends.
 #[expect(clippy::disallowed_methods, reason = "nothing here waits for the daemon")]
-pub(crate) fn start(site: &Site) -> Result<process::Child> {
+fn start(site: &Site) -> Result<process::Child> {
   let path = site.session.join("daemon.log");
   let log = fs::OpenOptions::new().append(true).create(true).open(&path).map_err(Fault::at(&path))?;
   let program = env::current_exe().map_err(Fault::at(&path))?;
   let mut command = process::Command::new(&program);
-  command.arg("serve").arg(&site.folder).args(&site.once).args(&site.model).process_group(0).stdout(process::Stdio::null()).stderr(log);
+  command.arg("serve").arg(&site.folder).args(&site.once).process_group(0).stdout(process::Stdio::null()).stderr(log);
   command.stdin(if site.once.is_some() { process::Stdio::piped() } else { process::Stdio::null() });
   command.spawn().map_err(Fault::at(&program))
 }
@@ -67,21 +63,22 @@ pub(crate) fn end(daemon: Daemon) -> io::Result<()> {
 
 /// A connection to the daemon of a session. One is started when none holds the session.
 #[expect(clippy::disallowed_methods, reason = "this process serves one person and has nothing else to do while it waits")]
-fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
+pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
+  let may = daemon.starts > 0;
   for tries in 0..TRIES {
-    if let Ok(stream) = UnixStream::connect(socket(site)) {
+    if let Ok(stream) = UnixStream::connect(site.socket()) {
       return Ok(stream);
     }
-    let runs = match &mut daemon.child {
-      Some(child) => child.try_wait().map_err(Fault::at(&site.session))?.is_none(),
-      None => false,
-    };
+    let runs = daemon.child.as_mut().map_or(Ok(false), |child| child.try_wait().map(|end| end.is_none())).map_err(Fault::at(&site.session))?;
     if !runs && lock(site)?.is_some() {
-      if daemon.starts == STARTS {
+      if !may {
+        return Err(Fault(format!("nothing of {} runs", site.session.file_name().unwrap_or_default().display())));
+      }
+      if daemon.starts == 0 {
         break;
       }
       daemon.child = Some(start(site)?);
-      daemon.starts += 1;
+      daemon.starts -= 1;
     }
     if tries == 100 {
       writeln!(io::stderr(), "furb: the daemon still starts").map_err(Fault::at(Path::new("stderr")))?;
@@ -90,35 +87,40 @@ fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
   }
   let path = site.session.join("daemon.log");
   let log = fs::read_to_string(&path).map_err(Fault::at(&path))?;
-  let end = log.get(log.floor_char_boundary(log.len().saturating_sub(2000))..).unwrap_or_default();
-  Err(Fault(format!("the daemon does not answer. Its log {} ends:\n{end}", path.display())))
+  let end = log.lines().rev().find(|line| !line.trim().is_empty()).unwrap_or("nothing");
+  Err(Fault(format!("the daemon does not answer. The last line of {} says: {end}", path.display())))
 }
 
-/// Say one event, and give each entry from its own row on to `each` until that one is content. With no event it gives all entries. A lost
-/// connection is made again, from the last row that came of each agent, and the key of the event lets the socket know it again.
+/// Say one event, and give each line from its own row on to `each` until that one is content. A lost connection is made again, from the last
+/// row that came of each agent, and the key of the event lets the session know it again.
 pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
-  let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
-  let mut from = Map::new();
+  let mut from = BTreeMap::<String, i64>::new();
   loop {
     let mut stream = join(site, daemon)?;
     // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
-    let said = event.map_or_else(|| format!("{}\n", json!({"who": who, "entries": from})), |event| format!("{}\n{event}\n", json!({"who": who, "entries": {}, "last": 0})));
+    let said = event.map_or_else(|| json!({"entries": from}).to_string(), |event| format!("{}\n{event}", json!({"entries": from, "last": 0})));
     let Ok(lines) = stream.try_clone() else { continue };
-    if stream.write_all(said.as_bytes()).is_err() {
+    if writeln!(stream, "{said}").is_err() {
       continue;
     }
-    for line in BufReader::new(lines).lines() {
-      let Ok(line) = line else { break };
+    let mut lines = BufReader::new(lines);
+    loop {
+      // A link that is cut can leave a part of a line, which the next connection gives whole.
+      let mut line = String::new();
+      if !lines.read_line(&mut line).is_ok_and(|_| line.ends_with('\n')) {
+        break;
+      }
       let line: Value = serde_json::from_str(&line)?;
       let halted = line.get("halted").and_then(Value::as_array).and_then(|all| all.iter().find(|one| one.get(0).is_some_and(|name| name == MAIN)));
       if let Some(why) = line.get("why").or_else(|| halted?.get(1)).and_then(Value::as_str) {
         return Err(Fault(why.to_owned()));
       }
-      if let (Some(agent), Some(row)) = (line.get("agent").and_then(Value::as_str), line.get("row").and_then(Value::as_i64)) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {
+      let place = |line: &Value| Some((line.get("agent")?.as_str()?.to_owned(), line.get("row")?.as_i64()?));
+      if let Some((agent, row)) = place(&line) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {
         break;
       }
-      if let (Some(agent), Some(row)) = (line.pointer("/entry/agent").and_then(Value::as_str), line.pointer("/entry/row")) {
-        from.insert(agent.to_owned(), row.clone());
+      if let Some((agent, row)) = line.get("entry").and_then(place) && from.insert(agent, row).is_some_and(|last| last >= row) {
+        continue;
       }
       for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
         let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));

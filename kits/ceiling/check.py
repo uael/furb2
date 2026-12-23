@@ -1,4 +1,5 @@
 """Past its ceiling, or held, an agent asks no model before a person answers, and what runs goes on."""
+LINES = {"/ceiling 5": {"usd": 5}, "/ceiling 2.5 90000": {"usd": 2.5, "tokens": 90000}}
 PLANTS = [
   ("a ceiling holds nothing", "[], made=made, before_reply=True)", "[], made=made)"),
   ("a copy begins with what its source spent", "[usd, tokens], [0, 0], loop()", "[usd, tokens], getattr(me, 'spent', [0, 0]), loop()"),

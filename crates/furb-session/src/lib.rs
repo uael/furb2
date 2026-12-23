@@ -31,6 +31,11 @@
 //! two steps, and commands and replies run on. A build that cannot open the session leaves it to the one before, so [`Build::begin`] comes
 //! before [`Session::new`], and [`Build::failed`] after a session that ended with a fault.
 //!
+//! # Who may do what
+//!
+//! That stands in one file beside the agents, `people.json`, and each line of each client is held against it. So a right counts at once,
+//! whatever an agent does then.
+//!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
 
 use compio::net::UnixListener;
@@ -43,13 +48,13 @@ mod build;
 mod call;
 mod client;
 mod disk;
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;
 mod home;
 mod host;
 mod look;
+mod people;
 mod pool;
 mod session;
 mod trial;

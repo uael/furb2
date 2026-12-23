@@ -1,7 +1,7 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
 use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
-use furb_machine::files::{Kept, Kind, digest, keep, kept, replace};
+use furb_machine::files::{Kind, digest, keep, kept, replace};
 use std::{collections::HashMap, fs, io::Read as _, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
@@ -132,7 +132,7 @@ impl Interpreter {
   /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. The file ends with the digest of the rest.
   async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
     let path = from.snapshot;
-    let Kept::Whole(mut file, long) = kept(path, SNAPSHOT).map_err(at(path))? else { return Ok(None) };
+    let Some((mut file, long)) = kept(path, SNAPSHOT).map_err(at(path))? else { return Ok(None) };
     let Some(long) = long.checked_sub(END).filter(|long| *long <= MOST) else { return Ok(None) };
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = from.chance.cast_unsigned();

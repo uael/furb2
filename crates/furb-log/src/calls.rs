@@ -1,6 +1,6 @@
 //! The calls that something outside must do.
 
-use crate::{Open, Result, STOP};
+use crate::{Open, Result, STOP, events::spend};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::Value;
 use std::result;
@@ -22,6 +22,13 @@ pub(crate) fn stopped(db: &Connection, name: &str) -> Result<bool> {
 pub(crate) fn settle(db: &Connection, name: &str) -> Result<()> {
   db.prepare_cached("delete from call where name = ?")?.execute([name])?;
   Ok(())
+}
+
+pub(crate) fn stop(db: &mut Connection, name: &str, said: &str) -> Result<()> {
+  let to = db.transaction()?;
+  spend(&to, said)?;
+  settle(&to, name)?;
+  Ok(to.commit()?)
 }
 
 /// The row that the name of an ask holds.

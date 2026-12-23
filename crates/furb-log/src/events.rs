@@ -85,7 +85,7 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
 }
 
 /// Add what a reply spent to what was spent on that model with that account, in the transaction that keeps the reply, so each one counts once.
-fn spend(to: &Transaction, said: &str) -> Result<()> {
+pub(crate) fn spend(to: &Transaction, said: &str) -> Result<()> {
   if kind(said) == "done" {
     to.prepare_cached("
       insert into spent select json_extract(ask.said, '$[2]') || coalesce(' as ' || json_extract(?1, '$[2][2].who'), ''), 1, coalesce(json_extract(?1, '$[2][2].read'), 0), coalesce(json_extract(?1, '$[2][2].written'), 0),

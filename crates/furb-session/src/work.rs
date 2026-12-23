@@ -146,11 +146,12 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
 /// What a program of furb or of a kit told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
 fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
   if end.how == How::Stopped {
-    return Err("it was stopped".to_owned());
+    let spent = if work == Work::Reply { furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()) } else { None };
+    return spent.ok_or_else(|| "it was stopped".to_owned());
   }
-  if end.how != How::Lost && (end.how != How::Ended || end.code != 0) {
+  if end.how != How::Lost && (end.how != How::Ended || end.code.get() != 0) {
     let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
-    let why = Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code));
+    let why = Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get()));
     return Err(if end.how == How::Late { format!("it ran longer than its limit and was ended. {why}") } else { why });
   }
   let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
@@ -161,7 +162,7 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
   let supervisor = build::supervisor()?;
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let code = end.code;
+    let code = end.code.get();
     if work != Work::Command {
       let got = answered(&folder, work, end);
       if work == Work::Trial {

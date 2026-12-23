@@ -713,6 +713,7 @@ dependencies = [
  "compio",
  "furb-agent",
  "furb-config",
+ "furb-log",
  "furb-machine",
  "furb-protocol",
  "furb-session",
@@ -2180,10 +2181,6 @@ dependencies = [
 [[package]]
 name = "xtask"
 version = "0.1.0"
-dependencies = [
- "serde",
- "toml",
-]
 
 [[package]]
 name = "zmij"

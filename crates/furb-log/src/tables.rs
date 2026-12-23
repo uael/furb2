@@ -91,6 +91,13 @@ fn refused(path: &Path, what: &str) -> Fault {
   Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
 }
 
+/// The log of an agent that another process may write now, for reading alone.
+pub(crate) fn beside(path: &Path) -> Result<Connection> {
+  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  db.busy_timeout(Duration::from_secs(5))?;
+  Ok(db)
+}
+
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
   whole(path, |new| {
     let Log { db } = ready(new)?;
@@ -134,13 +141,6 @@ fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<
   ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(fault)?;
   make(&new)?.close().map_err(|(_, why)| why)?;
   fs::rename(&new, path).map_err(fault)
-}
-
-/// A log for reading alone, whoever writes there meanwhile.
-fn beside(path: &Path) -> Result<Connection> {
-  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
-  db.busy_timeout(Duration::from_secs(5))?;
-  Ok(db)
 }
 
 pub(crate) fn look(path: &Path) -> Result<Log> {

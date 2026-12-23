@@ -5,8 +5,8 @@
   python3 check/repair.py FOLDER --once     repair the first fault that comes, and end
   python3 check/repair.py --control         give the judge eight bad repairs and a good one
 
-The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a worktree on a branch `repair/<name>`. It writes
-check/cases/<name>.py and changes the Python of furb. Then this program judges, in a second worktree that begins as the commit from before the
+The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a copy of the repository on a branch `repair/<name>`. It writes
+check/cases/<name>.py and changes the Python of furb. Then this program judges, in a second copy that begins as the commit from before the
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
 The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
 committed here and what the session takes with /reload. A refusal goes back to the agent, three times at most, and then to the people of the session."""
@@ -20,8 +20,7 @@ committed here and what the session takes with /reload. A refusal goes back to t
 # ///
 import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
-FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+from kills import FURB, ROOT
 TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/"  # what runs without a build
 CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3
@@ -32,7 +31,7 @@ TASK = '''A session of furb met this fault, inside the text of furb and not in t
 The program that met it, or its end:
 {program}
 
-This folder is a worktree of the repository of furb, on a branch of your own. AGENTS.md says what stands where. Another copy of furb runs you.
+This folder is a copy of the repository of furb, on a branch of your own. AGENTS.md says what stands where. Another copy of furb runs you.
 1. Find the cause. When the fault is right, such as a clear refusal of a wrong use, change nothing and answer with "no fault: " and why.
 2. Write check/cases/{name}.py: one function `{name}(s)` that plays the fault on the real program, as the cases in check/breaks.py do. Its first line
    says in one sentence what went wrong for a person or an agent. law() must break in it on the text of now, by what the session does and never by a
@@ -45,10 +44,33 @@ def ran(*words, cwd=ROOT, **more):
   got = subprocess.run([*map(str, words)], cwd=cwd, capture_output=True, text=True, **more)
   return got.returncode, (got.stdout + got.stderr).strip()
 
-def git(*words, cwd=ROOT):
-  code, out = ran("git", *words, cwd=cwd)
+def git(*words, cwd=ROOT, **more):
+  code, out = ran("git", *words, cwd=cwd, **more)
   if code: raise RuntimeError(f"git {' '.join(map(str, words))}: {out}")
   return out
+
+def shared():
+  """The git folder that all worktrees of this repository share."""
+  return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+def own(folder):
+  """The git folder of a copy. It stands beside the lock of the builds, since each check finds the folder tmp from the place of its git folder."""
+  return shared().parents[1] / f"tmp/{folder.name}.git"
+
+def copied(prefix, *at):
+  """A folder that holds a commit, as a repository of its own that reads the objects of this one. Two worktrees share one list, and git fails when it
+  reads an entry there that another run takes away."""
+  folder = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
+  own(folder).parent.mkdir(exist_ok=True)
+  git("clone", "-q", "--shared", "--no-checkout", "--separate-git-dir", own(folder), ROOT, folder); git("checkout", "-q", *at, cwd=folder)
+  return folder
+
+def dropped(folder):
+  for one in own(folder), folder: shutil.rmtree(one, ignore_errors=True)
+
+def here():
+  """The words with which git writes the objects of a copy into this repository, where a commit is made of them."""
+  return {"env": {**os.environ, "GIT_OBJECT_DIRECTORY": str(shared() / "objects")}}
 
 def met(log, since=0):
   """Each fault that rose inside the text of furb for one agent, as (row of its log, its key, its text, the program)."""
@@ -73,11 +95,10 @@ def judged(tree, base, name):
   texts = [path for path in paths if path != case]
   if wrong := [path for path in texts if not path.startswith(TEXTS) or path.endswith("/check.py")]: return f"these files belong to the judge, so put them back: {wrong}", None
   if not texts: return "no text of furb changed", None
-  court = pathlib.Path(tempfile.mkdtemp(prefix="furb-court-"))
+  court = copied("furb-court-", "--detach", base)
   env = {**os.environ, "FURB": FURB, "FURB_ROOT": str(court), "CARGO_TARGET_DIR": str(ROOT / "target")}
   def play(): return ran(sys.executable, "-B", "check/breaks.py", name, cwd=court, env=env)
   try:
-    git("worktree", "add", "-q", "--detach", court, base)
     (court / case).parent.mkdir(exist_ok=True); shutil.copy(tree / case, court / case)
     code, out = play()
     if not code: return "the case holds on the old text too, so it shows no fault", None
@@ -89,17 +110,18 @@ def judged(tree, base, name):
     if code: return f"the case still breaks:\n{out[-2500:]}", None
     code, out = ran("cargo", "xtask", "check", *CHECKS, cwd=court, env=env)
     if code: return f"a check that held breaks:\n{out[-3500:]}", None
-    git("add", "--", *paths, cwd=court)
-    return "", git("write-tree", cwd=court)
-  finally: ran("git", "worktree", "remove", "--force", court); shutil.rmtree(court, ignore_errors=True)
+    git("add", "--", *paths, cwd=court, **here())
+    return "", git("write-tree", cwd=court, **here())
+  finally: dropped(court)
 
 def repaired(folder, key, fault, program):
   """Repair one fault, and give whether its agent can go on with it, and what the session reads."""
   first = re.sub(r"\W+", "_", key[1].split(".")[-1]).strip("_").lower()[:12] or key[0]  # a longer name makes the path of a socket too long
   taken = {path.stem for path in (ROOT / "check/cases").glob("*.py")} | {line.strip("*+ ").split("/")[-1] for line in git("branch", "--list", "repair/*").splitlines()}
   name = next(one for one in (first, *(f"{first}_{n}" for n in range(2, 99))) if one not in taken)
-  base, tree = git("rev-parse", "HEAD"), pathlib.Path(tempfile.mkdtemp(prefix="furb-repair-"))
-  git("worktree", "add", "-q", "-b", f"repair/{name}", tree, base)
+  base = git("rev-parse", "HEAD")
+  git("branch", f"repair/{name}", base)  # the name is taken from here on
+  tree = copied("furb-repair-", "-b", f"repair/{name}", base)
   said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB), "", None
   try:
     for n in range(TRIES):
@@ -111,7 +133,7 @@ def repaired(folder, key, fault, program):
       print(f"  judge: {why or 'holds'}", flush=True)
       if kept: break
       said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
-    if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree)
+    if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree); git("fetch", "-q", tree, f"+HEAD:repair/{name}")
     if not kept: return False, f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
@@ -120,7 +142,7 @@ def repaired(folder, key, fault, program):
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
     stop(tree)
-    ran("git", "worktree", "remove", "--force", tree); shutil.rmtree(tree, ignore_errors=True)
+    dropped(tree)
     if kept: ran("git", "branch", "-D", f"repair/{name}")
 
 def place(folder):
@@ -132,7 +154,7 @@ def tell_people(session, said):
   """Say what only a person can act on. Its agent would take it for a task, and repair furb beside its own work."""
   link = socket.socket(socket.AF_UNIX)
   link.connect(str(session / "socket"))
-  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "repair"}, {"key": f"repair{time.time()}", "to": "", "for": "@people", "say": said})).encode())
+  link.sendall((json.dumps({"key": f"repair{time.time()}", "to": "", "for": "@people", "say": said}) + "\n").encode())
   link.recv(1 << 16); link.close()
 
 def stop(folder):
@@ -144,17 +166,17 @@ def control():
   """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted."""
   good, bad = "return self if self.before is None else self.before", "return self.before if self.before.before is None else self.before.before"
   case, wrong = (ROOT / "check/cases/undo.py").read_text(), 0
-  tree = pathlib.Path(tempfile.mkdtemp(prefix="furb-repair-"))
-  git("worktree", "add", "-q", "--detach", tree, "HEAD")
+  tree = copied("furb-repair-", "--detach", git("rev-parse", "HEAD"))
   def put(files):
     for path, text in files.items(): (tree / path).parent.mkdir(exist_ok=True); (tree / path).write_text(text)
   try:
     engine = (tree / "text/engine.py").read_text()
     if engine.count(good) != 1: sys.exit("the place of the planted fault is gone")
     (tree / "check/cases/undo.py").unlink(missing_ok=True)
-    put({"text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree)
-    base = git("commit-tree", git("write-tree", cwd=tree), "-p", "HEAD", "-m", "plant", cwd=tree)
+    put({"text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
+    base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
     for name, files, says in (
+      ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, ""),
       ("it changes its judge", {"check/breaks.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("it changes the check of a kit", {"kits/memory/check.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("no case", {"text/engine.py": engine}, "is missing"),
@@ -162,13 +184,13 @@ def control():
       ("a case that fails by itself", {"check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"check/cases/undo.py": case, "text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
-      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails"),
-      ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, "")):
+      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails")):
       git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
       why, kept = judged(tree, base, "undo")
       seen = says in why and bool(kept) == (not says); wrong += not seen
       print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
-  finally: ran("git", "worktree", "remove", "--force", tree); shutil.rmtree(tree, ignore_errors=True)
+      if not (says or seen): sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
+  finally: dropped(tree)
   print(f"9 repairs judged, {wrong} wrong"); return bool(wrong)
 
 def main():
