@@ -91,6 +91,7 @@ def says_yes(w):
   assert "in place of" not in w.text(), w.text()
 
 WINDOWS = {"says_yes": ("""await config("kits.guard.others", "ask", place="session")
+await config("kits.guard.on", True, place="session")
 await kit("guard")
 got = await bash("echo held")
 say(f"got {got.strip()} {got.code}")""", says_yes)}

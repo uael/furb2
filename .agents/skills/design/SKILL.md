@@ -849,6 +849,29 @@ it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has
 
 A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
 
+### 35. A say in what commands do
+
+His words ask for a harness that a person can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where a command is stopped | At the event `call`, in the step that made it, so it never began | 90. A wrapper of `bash()` (48): `call("bash")` and the verbs of other kits pass it. A rule of the core (40): the core then knows of guards |
+| What a yes does | Another command begins in its place, and the first ends by what that gives, so the program that waited sees no difference | 84. The core holds the call until the yes (60): one more state of a call, in the log and at each restart |
+| What a rule means | Its words anywhere in the command, with `*` for any text. A rule that lets run means the whole command, so nothing rides along | 86. A pattern language (55): a person reads it wrong. A parser of the shell (50): never whole, and it looks safe |
+| A program that hides what it does | `writes` names folders, and macOS holds each command to them | 82. A container (45): another machine, with none of his tools. Rules alone (30): they stop a mistake and no more |
+| Who waits | Only what an agent commands. What a person commands himself, and what kits do for themselves, runs | 88. All (35): he is asked for his own word |
+| From the start | Off | 85. On (35): work then waits for a person who asked for no guard |
+
+### 36. Changes as people read them
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. The agent gets one line | 86. In a message (40): the model pays for each line that only a person reads |
+| New files | An index of its own, so they show and nothing of his index changes | 90. `git add -N` in his (20): it changes what he staged |
+| What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
+| What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
+| A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
