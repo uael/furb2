@@ -12,7 +12,7 @@ const WALK: usize = 20_000;
 /// The name of what is seen, with its value.
 pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {
   match look {
-    Look::Files { patterns, most } => {
+    Look::Files(patterns, most) => {
       let wanted = Wanted { patterns, known: HashMap::new(), most, cwd: ".".to_owned() };
       ("files", files::find(places, &wanted).value)
     }

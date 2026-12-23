@@ -27,7 +27,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["real"]
 # ///
-import array, asyncio, contextlib, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, contextlib, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -263,7 +263,7 @@ async def answers(yard, phone):
   said = speech("Please count all the files of the project.")
   await phone.speak(said)
   await until("the voice", lambda: phone.told("rests"))
-  assert yard.log("message") == [["@ada", "", "voice", "Count the files."]], yard.log("message")
+  assert yard.log("message") == [[f"@{getpass.getuser()}", "", "voice", "Count the files."]], yard.log("message")
   assert phone.texts("furb") == ["There are forty two files."] and phone.seconds == 1, (phone.texts("furb"), phone.seconds)
   assert yard.services.read == [["fr_marie_neutral", "There are forty two files."]], yard.services.read
   assert yard.services.heard[0]["seconds"] > len(said) / 32000 - 0.5, "a part of what he said is lost"
@@ -382,7 +382,7 @@ async def typed(yard, phone):
   """The same session in writing: what answers words that he typed is not read aloud when he calls later."""
   await phone.drop()
   reader, writer = await asyncio.open_unix_connection(yard.session / "socket")
-  writer.write(b'{"who": "ada"}\n{"key": "k", "to": "voice", "say": "How many files?"}\n')
+  writer.write(b'{"key": "k", "to": "voice", "say": "How many files?"}\n')
   await until("an answer", lambda: yard.log("say", True))
   await until("the server to read it", yard.told)  # it is read aloud to who is in a call by then
   await phone.call()
@@ -411,7 +411,7 @@ async def off(yard, phone):
   await until("Tailscale", (yard.base / "bin/serving").exists)
   serving = int((yard.base / "bin/serving").read_text())
   window = await asyncio.open_unix_connection(yard.session / "socket")  # with nobody there, furb looks for new settings once a minute
-  window[1].write(b'{"who": "ada", "entries": {}, "last": 0}\n')
+  window[1].write(b'{"entries": {}, "last": 0}\n')
   yard.furb("config", "kits.voice.on", "false")
   await until("the end of the page", lambda: not yard.stands(), 20)
   await until("the end of its place in the network", lambda: subprocess.run(["kill", "-0", str(serving)], capture_output=True).returncode, 5)

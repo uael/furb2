@@ -1,5 +1,5 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
-import asyncio, json, os, secrets, subprocess, time
+import asyncio, json, os, pwd, secrets, subprocess, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
 
@@ -7,7 +7,7 @@ DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what i
 class Room:
   def __init__(self, session, folder, furb, agent, store, says):
     self.session, self.folder, self.furb, self.agent, self.store, self.says = session, folder, furb, agent, store, says
-    self.who, self.rows, self.asked = "@" + os.environ.get("USER", "somebody"), {}, False  # rows are the last ones that came of each agent
+    self.who, self.rows, self.asked = "@" + pwd.getpwuid(os.getuid()).pw_name, {}, False  # the name that the session gives the owner of its socket, and the last row that came of each agent
     self.open, self.waits, self.why, self.halted, self.config = {}, {}, {}, {}, {}
     self.down, self.out, self.proof, self.began = "furb starts", None, None, 0
     self.changed, self.known = asyncio.Event(), asyncio.Event()
@@ -23,7 +23,6 @@ class Room:
         await asyncio.sleep(0.3)
         continue
       try:
-        self.put(who=self.who[1:])
         told = self.store["told"]
         self.put(entries=self.rows or ({self.agent: told} if told else {}), last=0)
         self.flush()

@@ -7,7 +7,7 @@ order, last, fresh = itertools.count(1), {}, []  # two looks can run at once, so
 @on("created", "kit", "ask", "message", "forget", "back")
 async def look(*words):
   """Tell what you lack, of all folders."""
-  if words[1:2] == ("@people",): return
+  if str(words[1:2])[2:3] == "@": return
   follow("", "_")
   await _tell(["~/.agents", "~/.claude", *tops])
 
