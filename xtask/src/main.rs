@@ -1,4 +1,4 @@
-//! `cargo xtask`: the one door to all that is done on furb itself, for a person and for an agent.
+//! `cargo xtask`: the one socket to all that is done on furb itself, for a person and for an agent.
 //!
 //! It proves a change, lands it, runs it, measures it, begins a kit and builds a release. What a command does in Python stands in `check/`.
 #![expect(clippy::print_stdout, clippy::print_stderr, reason = "it speaks to the terminal of who called it")]
@@ -73,9 +73,9 @@ fn release(repo: &Repo, words: &[String]) -> Result<bool> {
 }
 
 /// Each command: its name, its words, what it is for, and what it does. It says whether all held.
-type Door = (&'static str, &'static str, &'static str, fn(&Repo, &[String]) -> Result<bool>);
+type Socket = (&'static str, &'static str, &'static str, fn(&Repo, &[String]) -> Result<bool>);
 
-const DOORS: [Door; 6] = [
+const DOORS: [Socket; 6] = [
   ("check", "[NAME[:CASE,..].. | --all | --list]", "prove what you changed. A check that held on the same files is not run again. --all adds the long ones, and a name runs that one alone", |repo, words| check::run(repo, words, false)),
   ("land", "[BRANCH..] [--free] | --look", "the one way into main: merge, prove, then move main. --look says what waits", |repo, words| repo.script("check/land.py", words)),
   ("run", "[WORDS..]", "build furb of this tree and run it here", run),
@@ -90,16 +90,16 @@ fn usage() -> String {
 
 fn main() -> ExitCode {
   let words: Vec<String> = env::args().skip(1).collect();
-  let door = words.split_first().and_then(|(name, rest)| Some((DOORS.iter().find(|door| door.0 == name)?, rest)));
-  let Some((door, rest)) = door else {
+  let socket = words.split_first().and_then(|(name, rest)| Some((DOORS.iter().find(|socket| socket.0 == name)?, rest)));
+  let Some((socket, rest)) = socket else {
     print!("{}", usage());
     return if words.is_empty() || words == ["--help"] { ExitCode::SUCCESS } else { ExitCode::FAILURE };
   };
-  match Repo::here().and_then(|repo| (door.3)(&repo, rest)) {
+  match Repo::here().and_then(|repo| (socket.3)(&repo, rest)) {
     Ok(true) => ExitCode::SUCCESS,
     Ok(false) => ExitCode::FAILURE,
     Err(why) => {
-      eprintln!("cargo xtask {}: {}", door.0, why.trim_end());
+      eprintln!("cargo xtask {}: {}", socket.0, why.trim_end());
       ExitCode::FAILURE
     }
   }

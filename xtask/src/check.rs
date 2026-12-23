@@ -23,7 +23,7 @@ use std::{collections::{BTreeMap, BTreeSet}, fs::{self, File}, path::Path, proce
 /// All that a build of the workspace reads.
 const RUST: [&str; 7] = ["crates", "xtask", "Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml", ".cargo"];
 /// What the program reads as it runs.
-const TEXTS: [&str; 4] = ["text", "guest", "kits", "window"];
+const TEXTS: [&str; 4] = ["text", "interpreter", "kits", "window"];
 /// The words of a line that names a fault, which can stand far above the end of what a check said.
 const NAMED: [&str; 4] = ["FAULT", "NOT SEEN", "Error", "Broken"];
 /// How many of the long checks run at once: each starts daemons and windows of its own, and waits for them by the clock.

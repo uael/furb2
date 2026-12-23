@@ -6,7 +6,7 @@ PLANTS = [
 
 def falls(texts, Walk):
   w = Walk(texts, ["claude"]); w.furb.kits["claude"].settings = {"fallback": "other"}
-  w.step("prompt", "prompt9", "int", "work", [])
+  w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next((n, a[2][0]) for n, a in w.open.items() if a[0] == "reply")
   seen = []
   def give(*x): name, model = reply(); seen.append(model); w.give(name, *x)
