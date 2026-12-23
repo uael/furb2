@@ -6,8 +6,9 @@ A command of a window that has no case here is a fault. Keys that move the view 
 The walks play no daemon, so the real one is asked too: it must answer each kind of call that furb and its kits send, and a command whose work
 goes on behind it must wake no model.
 
-  uv run --no-project -p 3.15 --with pyte python -B check/doors.py
+  uv run --no-project -p 3.15 --with pyte python -B check/doors.py [command of a window ..]
 
+With names it plays these alone, in seconds, such as `copy changes`.
 The controls: without the place where a window hears an agent the ways of an agent must fail, and the daemon must refuse a call that nobody knows."""
 # /// script
 # requires-python = "==3.15.*"
@@ -19,50 +20,72 @@ The controls: without the place where a window hears an agent the ways of an age
 import multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
 from kills import goes
-from window import FURB, ROOT, SCRIPT, Window
+from window import FURB, ROOT, SCRIPT, Window, around
 
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
 OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
 HEARS = '      case "say", [to, "/", line]'
-# What is given, and what the window then shows. Bytes are for the terminal, and None is the end of the window.
-CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", b"]52;c;aGVhcmQ="), "help": ("/help", "• /write"), "config": ("/config", "enter changes"), "wishes": ("/wishes", "Nothing is on the list")}
+# What is given, what the window then shows, and whether esc takes it away. COPIED is a text on the clipboard, and None the end of the window. One session plays them in this order,
+# and /sign_in stands near the end, since what an agent may not do for a person comes back into his input.
+COPIED = "copied 1 line"
+WAITS = "tab or a click answers"  # a question that no key of this person opened takes none of his keys before that
+CASES = {
+  "copy": ("/copy", COPIED, False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "context": ("/context", "■ Engine", False), "config": ("/config", "↵ changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
+  "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Go back to before", True), "people": ("/people", "owns this machine", False),
+  "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
+}
+HAND = {"stop": "furb refused it", "changes": "Nobody looked at the changes here yet"}  # what goes on as an act of this person needs his key: an agent has stop(name) for its own work, and people no program that ends theirs
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
-def given(name, door, root):
-  """One command through one door in a session of its own: nothing, or what is wrong."""
-  line, sought = CASES[name]
+def given(door, names, root):
+  """These commands through one door, one after the other in one session: what is wrong."""
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.rex.on = true\nkits.claude.command = ["false"]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
-  env, side = {**os.environ, "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
-  furb = lambda text: side.append(subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
-  w = Window(base, env=env)
-  feed, wrote = w.stream.feed, bytearray()
-  w.stream.feed = lambda got: (wrote.extend(got), feed(got))
+  env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
+  furb = lambda text: subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  w = Window(base, 130, 34, env=env)
+  def comes(sought, there=True):
+    end = time.monotonic() + 20
+    while bool(re.search(sought, w.text())) != there:
+      assert time.monotonic() < end, f"{sought!r} {'did not come' if there else 'stands there before or after its time'}:\n{w.text()}"
+      w.read(0.05)
   try:
-    w.until("● script", 60)
-    if name == "copy": w.type("go\r"); w.until("Worked for[^$]*heard", 20); w.rest(0.5)  # a window shows what a program tells before the log holds it
-    if name == "stop": furb("/bash sleep 60"); w.until("sleep 60", 20); w.rest(0.5)
-    said = DOORS[door](line)
-    if said: furb(said)
-    else: w.type(line + "\r")
-    if sought is None: ended(w)
-    elif isinstance(sought, str): w.until(sought, 15)
-    else:
-      end = time.monotonic() + 15
-      while sought not in wrote and time.monotonic() < end: w.read(0.05)
-      assert sought in wrote, f"the terminal never got {sought}:\n{w.text()}"
-  except AssertionError as why: return f"{line}, {door}: {str(why)[-900:]}{''.join(one.communicate()[0] for one in side if one.poll() is not None)[-300:]}"
+    w.until("to main +script", 60)
+    w.type("go\r"); w.until("heard", 20)
+    w.until(r"Context ▸ +\d", 60)  # the end of the reply: a window shows what a program tells before it is said
+    for name in names:
+      (line, sought, shuts), said = CASES[name], None
+      if door != "typed": sought = HAND.get(name, sought); w.type("\x1b[1;5F")  # ctrl+end: what an agent does never moves the place at which he reads
+      work = furb("/bash sleep 60") if name == "stop" else None
+      try:
+        if work: w.until("sleep 60", 20)
+        if sought is not None: comes(sought, there=False)
+        said = furb(DOORS[door](line)) if DOORS[door](line) else w.type(line + "\r")
+        if sought is None: ended(w)
+        else: comes(sought)
+        if sought == COPIED: assert w.copied() == "heard", f"the clipboard has {w.copied()!r}"
+        if shuts and re.search(WAITS, w.text()): w.type("\t"); comes(WAITS, there=False)
+        if shuts: w.type("\x1b"); comes(sought, there=False)
+      except AssertionError as why: bad.append(f"{line}, {door}: {brief(why)}"); w.type("\x1b"); w.rest(0.3)  # what stands open takes the keys of the next one, and an esc with a sign right behind it is alt and that sign
+      try: said and said.communicate(timeout=30)
+      except subprocess.TimeoutExpired: said.kill(); bad.append(f"{line}, {door}: the command does not end:\n{brief(w.text())}")
+      if work: work.kill(); work.wait()
+  except (AssertionError, subprocess.TimeoutExpired) as why: bad.append(f"{door}: {brief(why)}")
   finally:
     try: w.kill()
     except OSError: pass
-    for pid in subprocess.run(["pgrep", "-f", f"furb keep {base}/"], capture_output=True, text=True).stdout.split(): subprocess.run(["pkill", "-KILL", "-P", pid])
     subprocess.run(["pkill", "-KILL", "-f", f"furb (serve|keep) {base}/"])
-    for one in side: one.kill(); one.wait()
     shutil.rmtree(base, ignore_errors=True)
+  return bad
+
+def brief(why):
+  """The end of what went wrong, with a screen as one line."""
+  return " / ".join(row for one in str(why).split("\n") if (row := one.strip(" ▄▀━")))[-700:]
 
 def ended(w):
   """The window leaves the terminal: its end gives the screen back."""
@@ -71,20 +94,17 @@ def ended(w):
     w.read(0.1)
   raise AssertionError(f"the window goes on:\n{w.text()}")
 
-def played(root, names, doors=DOORS):
-  """A process for each session: a window of check/window.py reads for all others of its process, and two threads would read one terminal."""
-  with multiprocessing.Pool(6) as pool: return [f for f in pool.starmap(given, [(n, d, root) for n in names for d in doors]) if f]
-
 def real():
   """What the daemon does otherwise than the walks: how many kinds of call were asked, and what is wrong."""
   root, bad, s = pathlib.Path(os.environ.get("FURB_ROOT", ROOT)), [], Play("doors")
-  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bcall\("(\w+)"', path.read_text())})
+  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bcall\("(\w+)"', path.read_text())} - {"ask", "reply"})  # by these two this very question comes and is answered
   try:
-    told = s.answer(s.ask("kinds", f"""told = {{}}
-for kind in {[*kinds, "nonesuch"]}:
-  try: await furb.call(kind); told[kind] = ""
-  except Exception as why: told[kind] = str(why)
-answer(told)"""), most=60)
+    told = s.answer(s.ask("kinds", f"""async def one(kind):
+  try: return await asyncio.wait_for(furb.call(kind), 30) and ""
+  except TimeoutError: return "waits for ever"
+  except Exception as why: return str(why)
+kinds = {[*kinds, "nonesuch"]}
+answer(dict(zip(kinds, await asyncio.gather(*map(one, kinds)))))"""), most=60)
     if "nothing here answers" not in told.pop("nonesuch"): bad.append("the control is not seen: a call that nobody knows is answered")
     for kind, why in told.items():
       if "nothing here answers" in why: bad.append(f"a program can send {kind}, and the daemon says: {why}")
@@ -99,23 +119,32 @@ answer(told)"""), most=60)
   finally: s.daemon.kill(); s.daemon.wait(); shutil.rmtree(s.folder, ignore_errors=True)
   return len(kinds), bad
 
-def main():
+def main(names=()):
+  if names:
+    with multiprocessing.Pool(3) as pool: bad = sum(pool.starmap(given, [(door, names, ROOT) for door in DOORS]), [])
+    sys.exit("\n".join(f"FAULT {one}" for one in bad) or print(f"{len(names)} commands of a window through {len(DOORS)} doors, 0 faults"))
   bad = [f"no case here for /{name} of a window" for name in OWN if name not in CASES] + [f"no window has /{name}" for name in CASES if name not in OWN]
-  got = subprocess.run([sys.executable, "-B", "check/commands.py"], cwd=ROOT, capture_output=True, text=True)
-  if got.returncode: bad.append(f"commands: {(got.stdout + got.stderr)[-900:]}")
-  bad += played(ROOT, [n for n in CASES if n in OWN])
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve())
   for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code = (base / "window/window.py").read_text()
   if HEARS not in code: bad.append("the place of the control is gone")
   (base / "window/window.py").write_text(code.replace(HEARS, HEARS + " if False"))
-  if len(played(base, ["help"])) != 2: bad.append("the control is not seen")
-  shutil.rmtree(base, ignore_errors=True)
-  kinds, wrong = real()
+  # All at once, each in a process of its own: a window of check/window.py reads for all others of its process, and two threads would read one terminal.
+  once = subprocess.Popen([sys.executable, "-B", "check/commands.py"], cwd=ROOT, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  with multiprocessing.Pool(6) as pool:
+    ways = pool.starmap_async(given, [(door, [name for name in CASES if name in OWN], ROOT) for door in DOORS])
+    deaf = pool.starmap_async(given, [(door, ["people"], base) for door in DOORS if door != "typed"])
+    asked = pool.apply_async(real)
+    for one in ways.get(): bad += one
+    if not all(any("/people" in fault for fault in one) for one in deaf.get()): bad.append("the control is not seen")
+    kinds, wrong = asked.get()
+  out = once.communicate()[0]
+  if once.returncode: bad.append(f"commands: {out[-900:]}")
   bad += wrong
+  shutil.rmtree(base, ignore_errors=True)
   print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))
-  print(got.stdout.splitlines()[0] if got.stdout else "", f"{len(CASES)} commands of a window through {len(DOORS)} doors, {kinds} kinds of call, {len(bad)} faults", sep="\n")
+  print(out.split("\n")[0], f"{len(CASES)} commands of a window through {len(DOORS)} doors, {kinds} kinds of call, {len(bad)} faults", sep="\n")
   sys.stdout.flush()
   os._exit(bool(bad))
 
-if __name__ == "__main__": main()
+if __name__ == "__main__": main(sys.argv[1:])
