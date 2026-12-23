@@ -353,9 +353,19 @@ impl Session {
     (self.stand, self.life, self.clock) = (Stand::Ended, None, None);
     self.waits.note("{}".to_owned(), &mut self.news);
     for (event, _) in mem::take(&mut self.queue) {
-      self.tell(&event, Err(format!("{} has ended", self.name)));
+      self.misses(&event)?;
     }
     self.answered()
+  }
+
+  /// An event does not reach the agent any more, since it has ended. Who said it hears so. No other end comes of a call that it would have ended.
+  fn misses(&mut self, event: &Event) -> Result<()> {
+    self.tell(event, Err(format!("{} has ended", self.name)));
+    for call in &event.settles {
+      self.open.remove(call);
+      self.log.stop(call, &event.said)?;
+    }
+    Ok(())
   }
 
   pub(crate) fn ended(&self) -> bool {
@@ -629,6 +639,9 @@ impl Session {
 
   /// Hear an event once more, right after the text of furb that comes.
   pub(crate) fn retry(&mut self, event: Event) -> Result<()> {
+    if self.ended() {
+      return self.misses(&event);
+    }
     self.rouse()?;
     let at = self.queue.iter().position(|(event, _)| kind(&event.said) == "furb").map_or(0, |at| at + 1);
     self.queue.insert(at, (event, 0));
@@ -650,10 +663,7 @@ impl Session {
   pub(crate) fn took(&mut self, done: Done) -> Result<()> {
     match done {
       Done::Opened(got) => self.woke(got),
-      Done::Stepped { step, .. } if self.life.is_none() => {
-        self.tell(&step.event, Err(format!("{} has ended", self.name)));
-        Ok(())
-      }
+      Done::Stepped { step, .. } if self.life.is_none() => self.misses(&step.event),
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
       Done::Saved(got) => {
         self.saves = false;
@@ -874,8 +884,7 @@ impl Session {
   /// hears why, and the question stays open.
   pub(crate) fn undo(&mut self, step: Step, why: Stopped) -> Result<()> {
     if self.life.is_none() {
-      self.tell(&step.event, Err(format!("{} has ended", self.name)));
-      return Ok(());
+      return self.misses(&step.event);
     }
     let (program, why, told) = match why {
       Stopped::Cut { program, why } => {

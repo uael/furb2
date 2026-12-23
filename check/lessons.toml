@@ -282,6 +282,7 @@ held = [
   { law = "A kit that is off leaves no verb, no hook, no program and no call.", case = "check/orders.py a kit that is off leaves its calls" },
   { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
   { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
+  { law = "An agent that is deleted goes at once, also when the end of its command is on the way to it.", case = "check/breaks.py undying", at = "crates/furb-session", line = 'if self.life.is_none() => self.misses(&step.event)', instead = 'if self.life.is_none() => { self.tell(&step.event, Err(String::new())); Ok(()) }' },
   { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
   { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
   { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
