@@ -216,6 +216,9 @@ impl Config {
   /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
   /// stands in its turns, so taking one leaves the start of each request as it was.
   pub fn system(&self, texts: &Texts) -> Result<String> { shipped::system(self, texts) }
+
+  /// The same as its parts, each with its name: the instructions, the engine as furb, and each kit.
+  pub fn parts(&self, texts: &Texts) -> Result<Vec<(String, String)>> { shipped::parts(self, texts) }
 }
 
 impl Texts {

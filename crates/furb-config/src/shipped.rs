@@ -64,9 +64,13 @@ pub(crate) fn texts(config: &Config, model: &str) -> Result<Texts> {
 }
 
 pub(crate) fn system(config: &Config, texts: &Texts) -> Result<String> {
-  let instructions = text(&config.0.shipped.root.join("text/instructions.md"))?;
+  Ok(parts(config, texts)?.into_iter().map(|(_, text)| text).collect())
+}
+
+pub(crate) fn parts(config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
+  let instructions = ("instructions".to_owned(), text(&config.0.shipped.root.join("text/instructions.md"))?);
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
-  Ok([instructions].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
+  Ok([instructions].into_iter().chain(codes.map(|(name, code)| (name.to_owned(), format!("\n# {name}\n\n{}\n", read(code))))).collect())
 }

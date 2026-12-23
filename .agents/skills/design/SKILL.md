@@ -367,8 +367,25 @@ when that very line began in one before (90). The state of the widgets as the pr
 the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
 moves, a wheel, a focus or a key that goes up is no act of his.
 
+What a person sees of an agent, settled on the session that the owner judged on 23 December:
+
+| Question | Taken | Weight, and what lost |
+|---|---|---|
+| What a program shows | One row for each act: the act as its shortest Python, and at its right what came of it. Six rows at most, the last ones. A press on a row opens all of it there, and the arrow opens the whole source | 90. The source with each output under it (45): it filled 40 rows, and the answer stood below them. One folded row (70): he wants to see the program live |
+| Where an answer is typed | Always in the input, which turns amber while a question has the keys. The card never changes its height | 88. In the card, with the input gone (40): the card moved under the pointer, so a second press missed |
+| Where a notice stands | In the empty row under the room, while nothing runs | 85. A row of its own (50): the room moved for `copied 1 line` |
+| What gets shorter at the end of the room | It leaves empty rows, which what comes next fills | 88. The rows above move down (30). A block that keeps its greatest height (60): empty plates stay for good |
+| The list of agents | It stands once a second agent works, until a person says otherwise with ctrl+b | 82. Always (45): 35 columns for one line |
+| A word of an answer that streams | It shows once it is whole | 84. Letter by letter (60): the part stands on a row that the whole does not fit, then leaves it |
+
 Frames, plates and tables are Python in `window.py`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
+
+The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its counts and its bar (88). What fills
+it opens above these rows (84, below them as in his picture 62), so the second press at one place folds it again. Under 110 columns it stands
+in the top row. The session says how many bytes each part has, `{"look": k, "to": agent, "context": true}`, and the window scales them to the
+tokens that the provider counted (86). A tokenizer for each model (40) is a table of its own that no provider keeps for us, and the size of the
+turns alone, counted in the window (45), needs the whole past there. After a cut and before the first answer the number is an estimate, `≈`.
 
 The price is about 32 MB for each window.
 
@@ -782,7 +799,8 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
-- **What runs on Linux.** The checks of a change once a day and by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. At each push 45: the
+- **What runs on Linux.** The checks of a change by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. Once a day
+  85, as soon as main holds each check there: until then it is a red mail each morning that says what is known. At each push 45: the
   repository is private, so each minute there counts, and it has a hundred pushes a day. Only a Mac builds the interpreter, so a release of the repository with the
   digest in its name holds it. After a new `interpreter.lock` that run fails until the release stands, and says the command that makes it.
 - **What a check may not trust.** The names that git gives a hook, such as `GIT_DIR`, 95: `check/all.py` and `check/kills.py` drop them first. A `git init` of a check wrote
@@ -825,11 +843,13 @@ Every allocation counts: arenas and allocators fit to each need, and no global o
 
 | Path | Calls at most | Counted | Of these in the crates of others |
 |---|---|---|---|
-| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
-| A step with a call and its end | 63 | 62 | 39 |
-| A key in the window | 19 | 18 | 18 |
+| A message, from the socket to the log, the agent and back | 30 | 30 | 21 |
+| A step with a call and its end | 67 | 67 | 46 |
+| A key in the window | 13 | 12 | 12 |
 
-- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
+- The second copy of what a person says takes 8 of the calls of a message. Each time that another program runs in an agent, the kernel tells the host its
+  name for two calls, so what the kernel hangs on a task runs in the context of that task.
+- An open is told and has no bound (74): some 38,400 calls and 8 MB, nearly all to read the settings and the kits. That number moves with each
   setting, so a bound (52) would fail for changes that waste nothing.
 - `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).

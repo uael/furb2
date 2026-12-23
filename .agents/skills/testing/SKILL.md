@@ -12,6 +12,7 @@ A test of a race asserts that the race came, as "a stop stood in the log and no 
 To hold a program at a read, let the file be a named pipe with a second hard link: an open of the link with `O_NONBLOCK` holds once the reader waits, and what you write there is what it reads.
 While you change Rust, the window or a case, run `cargo xtask check lint window:<scenario>,<scenario>! breaks:<case>`, all in one: it builds first and runs no case when the build fails. After a build joined to its checks by `;` had failed, eight scenarios ran on the program before the change, and each held.
 `python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there. A case that breaks prints the last rows of its log.
+A fault that a session met gets a file of its own, `check/cases/<name>.py`, with one function of that name, so two branches never edit one list. Then name it in `check/lessons.toml` by its cause.
 `python3 check/accept.py --broke <revision> <criterion>` does the same with the check of a criterion.
 After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls, and `'--see=me.used'` what that is after each. A seed gives the same walk again only with the hash seed of the interpreter, which `orders.py` sets: in each process of Python a set of texts has another order.
 To prove a repair on the session that broke, copy its home and its room into the folders of a `Session` of `check/kills.py` and start the daemon there: a script stands in place of the model, and the log says whether the session goes on.
@@ -31,6 +32,9 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for real time or a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`. A test awaits the event, never a sleep.
 - Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
 - A case that needs a text that furb itself writes, such as an ask as a model reads it, takes its form from the file that writes it, as `kits/acp/try.py` does from `text/engine.py`.
+- A script that a kit gives to `bash` plays in its `try.py` as furb runs a command: `bash -o pipefail -c`. Under `sh -c` a `grep` that found nothing hid in a pipe, each case held, and in furb each going back lost its files.
+- A change of `text/`, `interpreter/kernel.py` or `kits/` needs no build: play its cases before it lands, with `FURB` and `FURB_BIN` as `target/ready/furb` of the main folder and `FURB_ROOT` as your tree, as `check/breaks.py back`, `check/window.py rewinds`.
+- In a tree that others write in, a case of `check/window.py` reads their open changes too. When it fails, play it on a copy of `git archive main` with your files over it, before you look for the cause in your kit.
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
 - A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.
@@ -54,6 +58,8 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb. To prove that something does not wait for a limit, such as a quiet of 1.8 s, set that limit to a minute in the check, and never count tenths of a second.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
+- A line of `text/` or of a kit stands elsewhere word for word: `check/aware.toml` quotes the texts, and the planted faults of `check/orders.py` and `check/window.py` replace lines of them. When you change such a line, search for it in `check/`, and play `awarely` and your planted faults.
+- To say that a part is gone from a window, name words that this part alone shows. A scenario that looked for "waits for", which a row of the room says too, failed on a good main.
 - To play a command of a kit on the real program with no model, give furb a home of its own: `FURB_HOME=<folder>/h furb say '/page <address>'` in `<folder>/w`, with `[kits.web]` and `on = true` in `h/furb.toml`. Its host goes on after that, so end it.
 - A program of a kit runs on the `python3` of the person, which is 3.9 on macOS. Play its `try.py` with `/usr/bin/python3` too: that one refused a page that had moved for good, and 3.14 followed it.
 
