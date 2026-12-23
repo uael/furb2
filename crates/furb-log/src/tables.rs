@@ -1,12 +1,12 @@
-//! The tables of the file, and how one of an older furb gets what it lacks.
+//! The tables of the file, and which older ones this furb can go on with.
 
 use crate::{Fault, Log, Result};
 use rusqlite::Connection;
 use std::path::Path;
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
-/// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there.
-const VERSION: i64 = 2;
+/// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
+const VERSION: i64 = 3;
 
 /// Each commit waits until the disk itself has it, since a call starts right after it.
 const COMMITS: &str = "
@@ -44,20 +44,18 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
       path.display()
     )));
   }
-  if version < 2 {
-    // A view knows only the columns of its day.
-    to.execute_batch("drop view if exists entry")?;
+  // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
+  if version < 2 && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+    return Err(Fault(format!(
+      "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
+      path.display()
+    )));
+  // The first log of the new words did not know the line of a call. A view knows only the columns of its day.
+  if version == 2 {
+    to.execute_batch("drop view if exists entry; alter table log add column line text")?;
+  }
   }
   to.execute_batch(TABLES)?;
-  if version < 2 {
-    // The builds before the first version made logs without the first two, and the first version knew no line. A clock of 0 lets a saved
-    // sandbox hear the time at once, a chance of 0 is that of its row alone, and a call with no line does not know which one asked for it.
-    for (table, column, kind) in [("agent", "clock", "real default 0"), ("agent", "chance", "integer not null default 0"), ("log", "line", "text")] {
-      if !to.prepare("select 1 from pragma_table_info(?) where name = ?")?.exists([table, column])? {
-        to.execute_batch(&format!("alter table {table} add column {column} {kind}"))?;
-      }
-    }
-  }
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
   Ok(Log { db })

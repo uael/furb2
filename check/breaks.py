@@ -539,26 +539,25 @@ answer([a.id, b.id])""")
 
 @case
 def tables(s):
-  """A log of an older build was changed with no version, and one of a newer build was opened as if it were known."""
+  """A log of another build was opened as if it were known, or was changed on the way to the refusal."""
   law(s.answer(s.ask("a", "x = 41\nanswer(x)")) == 41, "the first answer is", s.said("answer")); s.rest()
-  def change(*asks):
+  def change(sql):
     db = sqlite3.connect(s.place / "log", isolation_level=None)
-    try: return [db.execute(ask).fetchall() for ask in asks]
+    try: return db.execute(sql).fetchall()
     finally: db.close()
-  names = lambda table: {name for name, in s.rows(f"select name from pragma_table_info('{table}')")}
-  tables_of = lambda: (s.rows("pragma user_version")[0][0], names("agent") >= {"clock", "chance"} and "line" in names("log") & names("entry"))
-  now, _ = tables_of()
+  now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
-  # The three logs that builds made before the first version, and that of the first one. None of them knew the line of a call.
-  view = "create view entry as select n, agent, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long"
-  for n, (version, gone) in enumerate(((0, ["clock", "chance"]), (0, ["chance"]), (0, []), (1, []))):
-    s.end(); change("drop view entry", "alter table log drop column line", view, *(f"alter table agent drop column {name}" for name in gone), f"pragma user_version = {version}")
-    s.begin_again()
-    law(s.answer(s.ask(f"b{n}", "answer(x)")) == 41 and tables_of() == (now, True), "a log without", gone, "is now", tables_of(), s.said("answer")); s.rest()
-  s.end(); change(f"pragma user_version = {now + 1}")
-  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
-  law(asked.returncode and "a newer furb" in asked.stderr, "of a log of a newer build furb says", asked)
-  law(change("pragma user_version") == [[(now + 1,)]], "a log of a newer build has another version now")
+  s.end()
+  for version, says in ((0, "Begin a new one"), (1, "Begin a new one"), (now + 1, "a newer furb")):
+    change(f"pragma user_version = {version}")
+    asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+    law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
+    law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
+  # The first log of the new words did not know the line of a call.
+  for sql in ("drop view entry", "alter table log drop column line", "create view entry as select n, agent, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long", "pragma user_version = 2"): change(sql)
+  s.begin_again()
+  law(s.answer(s.ask("b", "answer(x)")) == 41, "a log with no lines goes on", s.said("answer")); s.end()
+  law(change("pragma user_version") == [(now,)] and ("line",) in change("select name from pragma_table_info('log')"), "a log with no lines is of version", change("pragma user_version"))
   change(f"pragma user_version = {now}"); s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
 
