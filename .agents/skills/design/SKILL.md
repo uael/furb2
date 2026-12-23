@@ -122,7 +122,7 @@ A law is held at the first of these steps that can hold it:
 
 ## Walls
 
-- At most 12,000 lines of Rust that ship, the window included. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall in `cargo xtask check`.
+- At most 12,000 lines of Rust that ship, the window included. Correct code is never cut to meet that count: only what is dead, stands twice or is wrong goes. Tests and documentation, `///` and `//!`, are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall in `cargo xtask check`.
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
