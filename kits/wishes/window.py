@@ -22,6 +22,9 @@ def written(said):
   match said:
     case {"fact": {"mind": mind, "said": ["done", id, *_]}} if (a := acts.get((mind, id))) and a.kind == "write" and a.words[0] == PATH and KEY in seen: seen[KEY]["at"] = 0
 
+@wrap("hides")
+def housekeeping(below, a): return below or a.kind in ("write", "files") and PATH.rpartition("/")[0] in str(a.words[0])
+
 def of(state): return [r for r in those() if r["state"] == state]
 
 @wrap("requests")
@@ -31,7 +34,7 @@ def line(below):
   if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
   if not open_ and not rules or panel in dialogs: return below
   count = [(f"{len(open_)} open", "accent")] * bool(open_) + [("  " * bool(open_) + many(len(rules), "rule"), "dim")] * bool(rules) + [(f"  {len(done)} done", "good")] * bool(done)
-  return column(below, text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=(" ☐ ", "accent"), right=("/wishes ", "faint"), cut=True, on="wishes"))
+  return column(below, text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=(" ☐ ", "accent") if open_ else (" ∞ ", "you"), right=("/wishes ", "faint"), cut=True, on="wishes"))
 
 @wrap("talk")
 def became(node, i):
@@ -60,13 +63,12 @@ def whole(room):
   for n, r in enumerate(rows[lo:lo + high], lo):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
     how = r.get("proof") or r.get("saw") or ""
-    shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[(short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=True, fill="mark" if on else "", on=f"wish {n}"))
+    shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[("" if on else short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
-    if len(flat(r["words"])) > me.width - 60 or "\n" in r["words"]: shown.append(text((r["words"], "dim"), lead="   ", most=8))
     shown.append(text((f"{r['who'].strip('@')} to {r['mind']}, {when(r.get('at'))}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
-  return column("", text(("Wishes ", "bold accent"), ("  ".join(f"{len(of(s))} {w}" for s, w in (("open", "open"), ("rule", "hold always"), ("done", "done"), ("dropped", "dropped")) if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)
+  return column("", text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box

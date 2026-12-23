@@ -121,6 +121,8 @@ def lasts(texts, Walk):
   if again.replies_open(): return "a new session goes on by itself"
   again.say(""); again.settle()
   if "wish1 is open: message 0" not in str(again.furb.turns): return f"a new session reads {again.furb.turns}"
+  over = other(w.disk[PATH].replace('state = "open"', 'state = "done"\nsaw = "exit 0"')); over.say(""); over.settle()
+  if "what is over, 1 done" not in str(over.furb.turns): return f"a new session knows nothing of what was done: {over.furb.turns}"
   mind = other(w.disk[PATH].replace('mind = "mind1"', 'mind = "other"')); mind.step("prompt", "prompt9", "int", "work", []); mind.settle()
   if "wish2 holds always: of ada" not in str(mind.furb.turns) or "wish1" in str(mind.furb.turns): return f"another mind reads {mind.furb.turns}"
 

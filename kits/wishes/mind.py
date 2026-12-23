@@ -153,8 +153,9 @@ async def _look():
   new = [r for r in rows if told.get(r["id"]) != _line(r) and (r["id"] in told or r["state"] == "rule" or r["state"] == "open" and r["mind"] == me.name)]
   how = "how" not in told and (_own["said"] or any(r["mind"] == me.name for r in new))
   if how: told["how"] = True
+  past = [f"{n} {state}" for state in ("done", "dropped") if (n := sum(r["state"] == state for r in rows))]
   told.update({r["id"]: _line(r) for r in new})
-  if how or new: say("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new]))
+  if how or new: say("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new] + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(True)) before you say what was asked or done here."] * bool(how and past)))
 
 @on("born")
 async def _born(*_):

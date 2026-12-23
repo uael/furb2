@@ -459,7 +459,7 @@ def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
   return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
-def look(words):
+def only(words):
   """Play the scenes whose name holds these words, and tell all that the last mind of each one read."""
   made, first, bad = [], Walk.__init__, 0
   def begun(self, *a, **k): made.append(self); first(self, *a, **k)
@@ -500,6 +500,6 @@ def main(walks, seed):
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
-  code = main(int(sys.argv[1]), sys.argv[2]) if sys.argv[1].isdecimal() else look(" ".join(sys.argv[1:]))
+  code = main(int(sys.argv[1]), sys.argv[2]) if sys.argv[1].isdecimal() else only(" ".join(sys.argv[1:]))
   sys.stdout.flush()
   os._exit(code)  # words that still wait must not run while Python ends
