@@ -17,8 +17,9 @@ PLANTS = [
   ("a past that was cut is kept", "_same() == len(sent) > 0", "sent"),
   ("another model is asked to keep a past", 'if re.match(_CLAUDE, me.model) and not busy', "if not busy"),
   ("a past is still kept while its agent asks", "one.cancel()  # the", "pass  # the"),
-  ("a sign-in leaves the question", '  _goes_on("signed out")\n  return', "  return"),
-  ("a sign-in elsewhere leaves the question", '  await looks\n  _goes_on("signed out")', "  await looks"),
+  ("a sign-in leaves the question", '  _back()\n  return f"{last}', '  return f"{last}'),
+  ("a sign-in elsewhere leaves the question", '  await looks\n  _back()', "  await looks"),
+  ("an account that Claude shut leaves the question", '"signed out", "shut by Claude"', '"signed out",'),
   ("who failed to sign in is told that he did", "if said.code: raise", "if False: raise"),
   ("a new account replaces the others", "[mine, *own]", "[mine]"),
   ("an account keeps its old token", 'known if known and "token" not in known', "known if known"),
@@ -111,14 +112,16 @@ def keeps(texts, Walk):
 def signs(texts, Walk):
   """A person signs in: the question of who could not go on goes away and it asks again, also in an agent that only waited. A new account comes first, and one with a token gets a folder in its place."""
   a, b = {"name": "a", "token": {"file": "a"}}, {"name": "b", "folder": "b"}
-  def out():
+  def out(why="a is signed out: say /sign_in a, b is signed out: say /sign_in b"):
     w = Walk(texts, ["claude"]); w.step("kit", "claude", texts["claude"], {"folder": "/k", "command": ["claude"], "order": "reset", "accounts": [a, b]}); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask99", "int", "work", [])  # a question of the agent itself can be ask9
     w.all = lambda kind: [(n, one[2]) for n, one in w.open.items() if one[0] == kind]
-    w.give(w.all("reply")[0][0], None, "needs a person: a is signed out: say /sign_in a, b is signed out: say /sign_in b"); return w
+    w.give(w.all("reply")[0][0], None, f"needs a person: {why}"); return w
   w = out(); [(looks, words)] = w.all("bash")
   if len(w.all("ask")) != 1 or w.all("reply") or not words[0].endswith("/claude.py signed"): return f"signed out, there are open {w.open}"
   w.give(looks, [0, ""])
   if w.all("ask") or len(w.all("reply")) != 1: return f"once somebody signed in elsewhere there are open {w.open}"
+  w = out("a is shut by Claude: Your account is on hold"); [(looks, _)] = w.all("bash"); w.give(looks, [0, ""])
+  if w.all("ask") or len(w.all("reply")) != 1: return f"once an account that was shut is tried again there are open {w.open}"
   def says(line, account, *changes, code=0):
     w = out(); w.command(line)
     [_, (name, (run, stdin, *_))] = w.all("bash")

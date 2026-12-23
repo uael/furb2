@@ -5,19 +5,20 @@ It reads ask.json in its folder and writes JSON lines: text, waits, and done at 
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times.
-The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
+each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times,
+and an account that Claude itself shut is left alone for a day. The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
-import base64, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
+import base64, contextlib, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, signs, tidy
+from accounts import KEEPS, LOCKED, SHUT, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, signs, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
 # What the words of Claude Code mean, since they are all that it gives. The first that fits counts.
 CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
+  (SHUT, 'account is on hold|organization has been disabled|disabled Claude subscription access'),
   ('limit', '(?<!not your )(usage|spend) limit|out of (extra )?usage|limit.*resets'),
   (SIGNED_OUT, '/login|not logged in|invalid api key|oauth (access )?token|authentication_error|invalid bearer'),
   ('too long', 'too long|context (limit|window)|request too large'),
@@ -167,9 +168,9 @@ class Reply:
 
 
 def fault(said, status=None):
-  """The class of an error of Claude Code. A limit names itself in its words alone, and any other by its status first."""
+  """The class of an error of Claude Code. A limit and an account that is shut name themselves in their words alone, and any other by its status first."""
   found = next((kind for kind, words in CLASSES if words.search(said)), 'refused' if said else 'odd')
-  return Fault(found if found == 'limit' else STATUS.get(status, found), said)
+  return Fault(found if found in ('limit', SHUT) else STATUS.get(status, found), said)
 
 
 def parsed(line):
@@ -319,7 +320,7 @@ def main():
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
       why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
       if accounts.lost():
-        sys.exit('needs a person: ' + why)
+        sys.exit('needs a person: ' + why + '. /sign_in NAME adds another account' * any(map(accounts.shut, states)))
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
       kind = 'limit' if resets else SIGNED_OUT
       if settings.get('fallback') and resets and min(resets) > time.time() + 60:
@@ -338,7 +339,7 @@ def main():
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name, since)))
-      say(done=dict(paid(done, 2), passed=accounts.passed(name)))
+      say(done=dict(paid(done, 2), passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
       return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
@@ -358,6 +359,8 @@ def main():
       sys.exit('%s: %s' % (problem.kind, why))
     if problem.kind in (SIGNED_OUT, LOCKED):
       accounts.signed_out(name, why, 4 if problem.kind == LOCKED else 1)
+    elif problem.kind == SHUT:
+      accounts.park(name, '%s: %s' % (SHUT, why[:200]), time.time() + 86400)
     elif problem.kind == 'limit':
       accounts.until(name) > time.time() or accounts.park(name, 'at its limit: ' + why[:200], time.time() + 300)
     else:
@@ -432,16 +435,18 @@ def sign_in(name, given):
 
 
 def signed():
-  """Wait until one of the accounts that were signed out has a login, by whatever way the person took."""
+  """Wait until one of the accounts that were signed out has a login or another token, by whatever way the person took, or one that was shut is to be tried again."""
   settings, began, looked = json.load(sys.stdin), time.time(), time.time()
   accounts = Accounts('', settings, '', [])
-  while True:
+  shut = [one['name'] for one in accounts.all if accounts.shut(one['name'])]
+  while all(map(accounts.shut, shut)):
     for one in accounts.all:
       path = accounts.path(one['name'], 'payer.json')
       if os.path.exists(path) and os.path.getmtime(path) > began and 'out' not in (load(path) or {'out': 0}):
         return
-      if 'token' not in one and time.time() - looked > 60 and accounts.login(one).get('loggedIn'):
-        return
+      if time.time() - looked > 60 and one['name'] not in shut and 'keychain' not in one.get('token', {}):  # that one would ask the person each minute
+        with contextlib.suppress(Fault):
+          return Accounts('', settings, '', []).who(one) and None
     looked = time.time() if time.time() - looked > 60 else looked
     time.sleep(1)
 

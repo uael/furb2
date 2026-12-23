@@ -48,17 +48,21 @@ async def sign_in(name="", code=""):
     if not known: await config("kits.claude.order", "list")
     await config("kits.claude.accounts", new)  # _other hears of it
   elif re.match(_CLAUDE, me.model): _again()
-  _goes_on("signed out")
+  _back()
   return f"{last}."
+
+def _back():
+  """Somebody may answer now, so each question that waited for that goes away."""
+  for words in ("signed out", "shut by Claude"): _goes_on(words)
 
 @on("done")
 async def _signed(id, value=None, error=None):
-  """A person signs in once, and each agent that could not go on without it does."""
-  if not re.match("needs a person: .*signed out", error or "", re.S) or getattr(me, "looks", "") in calls: return
+  """A person signs in once, or has an account tried again that Claude shut, and each agent that could not go on without it does."""
+  if not re.match("needs a person: .*(signed out|shut by Claude)", error or "", re.S) or getattr(me, "looks", "") in calls: return
   looks = bash(_runs("signed"), _json.dumps(settings), timeout=7 * 86400)
   me.looks = looks.id
   await looks
-  _goes_on("signed out")
+  _back()
 
 @on("done")
 def _full(id, value=None, error=None):
@@ -79,6 +83,7 @@ def _other(name, *_):
   if name != __name__: return
   who, me.claude = getattr(me, "claude", None), [settings.get(k) for k in ("fallback", "accounts", "credits", "order")]
   if who in (None, me.claude): return
+  _back()
   if not _returns(who[0]) and re.match(_CLAUDE, me.model): _again()
 
 def _returns(fallback):

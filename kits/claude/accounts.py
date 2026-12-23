@@ -1,8 +1,8 @@
 """The accounts of Claude: which one serves an ask, what is known of its limits, and how Claude Code runs as it."""
-import contextlib, fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
+import contextlib, fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time
 
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
-SIGNED_OUT, LOCKED = 'signed out', 'locked'
+SIGNED_OUT, LOCKED, SHUT = 'signed out', 'locked', 'shut by Claude'
 WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 SOON = 60  # and after so long by one ask alone while no other account serves: he lifted it and looks on. What Claude refuses costs no token
@@ -186,11 +186,18 @@ class Accounts:
     with self.changes(name) as known:
       if known.get('asked', 0) < began:
         known['tried'], known['until'] = 0, {key: at for key, at in known['until'].items() if key not in self.full(known)}
+    if name in self.tokens and 'out' in (load(self.path(name, 'payer.json')) or {}):
+      self.pays(name)
 
   def soon(self, name):
     """Whether nobody asked a full account for a minute, so that its limit may be lifted by now."""
     known = self.limits(name)
-    return name not in self.out and time.time() - max(known.get('asked', 0), known.get('tried', 0)) >= SOON
+    return name not in self.out and not self.shut(name) and time.time() - max(known.get('asked', 0), known.get('tried', 0)) >= SOON
+
+  def shut(self, name):
+    """Whether Claude shut the account itself. No time ends that and each more ask only adds to it, so it is tried once a day, or when a person says so."""
+    known = self.limits(name)
+    return known['why'].startswith(SHUT) and known['until'].get('all', 0) > time.time()
 
   def why(self, name):
     """Why the account does not serve now."""
@@ -200,10 +207,12 @@ class Accounts:
     """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
     times, how = self.out.get(name, (0,))[0] + count, door({'name': name})
     self.out[name] = times, time.time() + min(600, 2 ** times), '%s%s: %s' % (SIGNED_OUT, '' if '/login' in why else ' (%s)' % why, how)
+    if name in self.tokens:  # nothing but an answer of Claude says whether a token holds
+      tidy(lambda: self.pays(name, out='Claude refuses the token of %s: %s' % (name, how)))
 
   def lost(self):
-    """Whether each account said four times, over 14 seconds, that it is signed out, so that only a person can help."""
-    return all(self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
+    """Whether only a person can help: each account said four times, over 14 seconds, that it is signed out, or Claude shut it."""
+    return all(self.shut(one['name']) or self.out.get(one['name'], (0,))[0] > 3 for one in self.all)
 
   def pick(self, full=False):
     """The first account of the list that is free, else none, or with `full` one whose limit may be lifted by now. With the order `reset` the one whose cache holds the most of this conversation, else the one that resets first."""
@@ -286,7 +295,7 @@ class Accounts:
     try:
       new = self.payer(account, known)
     except Fault as no:
-      if no.kind == SIGNED_OUT and known != {'out': str(no)}:
+      if no.kind == SIGNED_OUT and known.get('out') != str(no):
         tidy(lambda out=str(no): save(path, json.dumps({'out': out})))
       raise
     if new != known:
@@ -294,31 +303,25 @@ class Accounts:
     return '%s (%s)' % (name, new['org']) if new['org'] else name
 
   def payer(self, account, known):
-    """The organization of an account, as `org`. The API gives a token the number of its organization and no name, so the name comes from the login when both
-    are of the same one, and a number is told to nobody. It is asked once a day."""
+    """The organization of an account, as `org`. Only a login says it. A token of a subscription is for Claude Code alone, so furb itself asks nobody with it, and the name that the person gave has to do."""
     if 'token' not in account:
       login = self.login(account)
       if not login.get('loggedIn'):
         raise Fault(SIGNED_OUT, '%s is signed out: %s' % (called(account['name']), door(account)))
       return {'org': ', '.join(login[key] for key in ('email', 'orgName') if login.get(key))}
-    token = self.token(account)
-    mark = hashlib.sha256(token.encode()).hexdigest()[:16]
-    if 'org' in known and known.get('mark') == mark and time.time() - known['at'] < 86400:
-      return known
-    heads = {'Authorization': 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01'}
-    try:
-      with urllib.request.urlopen(urllib.request.Request(os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com') + '/v1/models?limit=1', headers=heads), timeout=5) as got:
-        number = got.headers.get('anthropic-organization-id') or ''
-    except urllib.error.HTTPError as no:
-      if no.code == 401:
-        raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: %s' % (account['name'], door(account)))
-      number = ''
-    except OSError:
-      number = ''
-    if not number:
-      return known if known.get('mark') == mark else {'org': ''}  # with no mark or an old one, so the next one asks again
-    login = self.login({})
-    return {'mark': mark, 'at': time.time(), 'org': login.get('orgName') or '' if login.get('orgId') == number and login.get('loggedIn') else ''}
+    new = self.of(self.token(account))
+    if known.get('mark') != new['mark']:
+      return new
+    if 'out' in known:
+      raise Fault(SIGNED_OUT, known['out'])
+    return known
+
+  def of(self, token):
+    """What is known of a token at first. A build before this one, which can run beside it, reads `at`."""
+    return {'mark': hashlib.sha256(token.encode()).hexdigest()[:16], 'at': time.time(), 'org': ''}
+
+  def pays(self, name, **more):
+    save(self.path(name, 'payer.json'), json.dumps(dict(self.of(self.tokens[name]), **more)))
 
   def token(self, account, say=None):
     """The token of an account, read once, since a keychain can ask the person each time."""

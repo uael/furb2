@@ -40,6 +40,7 @@ def accounts():
     mine, why = [at for of, at in shut.items() if of in ("all", model)], known.get("why") or ""
     a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=re.sub(r"^(\S+), \1's Organization$", r"\1", who.get("org") or ""), state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
     if who.get("out"): a.state, a.why = "signed out", "enter signs you in, on a page of your browser" if "say /sign_in" in who["out"] else who["out"]
+    elif "all" in shut and why.startswith("shut by Claude"): a.state, a.why, a.opens = "shut by Claude", why.partition(": ")[2], 0  # no time opens it
     elif full: a.state = f"full until {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", tried again {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
     a.sign = signed.get(name)

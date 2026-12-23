@@ -24,11 +24,12 @@ WORDS = {
   'a busy host that speaks of a limit': ('API Error: Server is temporarily limiting requests (not your usage limit)', 429),
   'spend limit': ("You've hit your monthly spend limit \u00b7 raise it at clau.de/usage-credits", 429),
   'no credits': ("You're out of usage credits \u00b7 /usage-credits to buy more", None),
+  'shut': ("Your account is on hold and can't use Claude Code. View details or appeal: https://claude.ai/restricted", 403),
+  'all shut': ('This organization has been disabled.', 400),
 }
 THOUGHT = {'type': 'thinking', 'thinking': '', 'signature': 'c2lnbmVk'}
 LOGIN = {'loggedIn': True, 'email': 'ada@x.org', 'orgName': 'Acme', 'orgId': 'n1'}
-NUMBERS = {'secret-a': 'n1', 'secret-b': 'n2345678-9'}  # the organization of each token, as the API gives it
-PAYERS = 'Claude (ada@x.org, Acme)', 'a (Acme)', 'b'
+PAYERS = 'Claude (ada@x.org, Acme)', 'a', 'b'
 A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
 
 
@@ -89,7 +90,7 @@ def play(case):
     return end()
   if case in ('signed in since', 'signed out elsewhere') and first:
     return tell(type='result', is_error=True, result='Failed to authenticate. API Error: 401 OAuth access token is invalid.', api_error_status=401)
-  if case in WORDS and (first or case in ('too long', 'no model')):
+  if case in WORDS and (case == 'shut' and account == 'a' or case != 'shut' and first or case in ('too long', 'no model', 'all shut')):
     said, status = WORDS[case]
     return tell(type='result', is_error=True, result=said, api_error_status=status)
   if case == 'network' and first:
@@ -110,6 +111,8 @@ def play(case):
   if 'thought' in case:
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [THOUGHT]})
     tell(type='assistant', message={'model': 'claude-x-1', 'content': [{'type': 'text', 'text': 'x = 1'}]})
+  if case == 'what is left':
+    tell(type='rate_limit_event', rate_limit_info={'status': 'allowed', 'unifiedWindows': {'five_hour': {'status': 'allowed', 'utilization': 0.25, 'resetsAt': 2000000000}}})
   if case == 'fence':
     begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
   elif case in MADE_UP:
@@ -184,6 +187,9 @@ CASES = {
   'a busy host that speaks of a limit': ({'accounts': [A, B]}, ['busy: '] + REPLY, None, ("(?<!not your )", "")),
   'spend limit': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*spend limit'] + REPLY, None, ("(usage|spend) limit", "usage limit")),
   'no credits': ({'accounts': [A, B]}, ['b goes on in place of a, which is at its limit: .*credits'] + REPLY, None, ("out of (extra )?usage|", "")),
+  'shut': ({'accounts': [A, B]}, ['b goes on in place of a, which is shut by Claude: .*on hold.*restricted'] + REPLY, None, ("(SHUT, 'account is on hold|", "(SHUT, '")),
+  'all shut': ({'accounts': [A]}, [], r'\Aneeds a person: .*a is shut by Claude: .*disabled.*/sign_in NAME', ("self.shut(one['name']) or self.out", "self.out")),
+  'what is left': ({}, REPLY, None, ("limits=accounts.limits(name).get('windows') or {}", "limits={}")),
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
@@ -285,16 +291,18 @@ def order(source):
 
 
 class Api(http.server.BaseHTTPRequestHandler):
-  """What the API says of a token: the number of its organization."""
+  """What only Claude Code may ask with a token of a subscription, by the terms of Claude. The stand-in never asks it, so each request is one of furb itself."""
+  asked = []
+
   def log_message(self, *_):
     pass
 
   def do_GET(self):
-    number = NUMBERS.get(self.headers['Authorization'].partition(' ')[2])
-    self.send_response(200 if number else 401)
-    self.send_header('anthropic-organization-id', number or '')
+    self.asked.append(self.path)
+    self.send_response(200)
     self.send_header('Content-Length', '0')
     self.end_headers()
+  do_POST = do_GET
 
 
 def payers(folder, program):
@@ -303,17 +311,25 @@ def payers(folder, program):
   os.makedirs(os.path.dirname(older))
   with open(older, 'w') as file:
     file.write('{"at": 0}')  # of a build before, which reads it beside this one
+  refused = os.path.join(folder, 'who/furb/claude/accounts/a/payer.json')
+  os.makedirs(os.path.dirname(refused))
+  Api.asked.clear()
 
   def told(accounts, **more):
     env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'who'), TOKEN_A='secret-a', TOKEN_B='secret-b', **more)
     said = json.dumps({'models': ['opus', 'haiku'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
-    got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout)
+    got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout)
     return got['haiku'] == got['opus'] and got['opus']
-  for accounts, more, who, why in ([], {}, PAYERS[0], None), ([A, B], {}, '%s, then %s' % PAYERS[1:], None), ([A, B], {'TOKEN_A': ''}, PAYERS[2], None), ([A], {'TOKEN_A': 'old'}, None, 'refuses the token of a'), ([A], {'TOKEN_A': ''}, None, 'no token in env TOKEN_A'):
+  for accounts, more, who, why in ([], {}, PAYERS[0], None), ([A, B], {}, '%s, then %s' % PAYERS[1:], None), ([A, B], {'TOKEN_A': ''}, PAYERS[2], None), ([A], {'TOKEN_A': 'old'}, None, 'refuses the token of a'), ([A], {'TOKEN_A': 'new'}, PAYERS[1], None), ([A], {'TOKEN_A': ''}, None, 'no token in env TOKEN_A'):
     env = dict(more)
+    if 'old' in more.values():  # an ask met it
+      with open(refused, 'w') as file:
+        json.dump({'mark': hashlib.sha256(b'old').hexdigest()[:16], 'out': 'Claude refuses the token of a: say /sign_in a'}, file)
     got = told(accounts, **env) if not env else told_with(told, accounts, env)
     if not got or got['who'] != who or (why or '') not in (got['why'] or '') or bool(why) != bool(got['why']):
       return '%s answer as %s' % ([one['name'] for one in accounts], got)
+  if Api.asked:
+    return 'furb itself asks Claude for %s' % Api.asked
   return read(*os.path.split(older)) != '{"at": 0}' and 'the file of a build before was written over'
 
 
@@ -410,6 +426,7 @@ KNOWN = {  # what the files of an account hold, at 1e6: Monday 13:46
   'b': {'payer': {'out': 'no token in file ~/b'}},
   'c': {'limits': {'resets': 1000009, 'until': {'opus': 1000060}, 'why': 'at its limit: You are out of credits', 'windows': {'five_hour': [0.62, 999999], 'seven_day': [0.85, 1080000]}}},
   'd': {}, 'e': {'limits': {'until': 5}},
+  'f': {'limits': {'resets': 0, 'until': {'all': 1080000}, 'why': 'shut by Claude: Your account is on hold. Appeal: https://x.y'}},
 }
 LEFT = ['     5 h   <bad ' + '━' * 14 + '><bad  100% used>  resets Mon 18:00', '     week  ' + '━' * 4 + '─' * 10 + '  25% used  resets Tue 14:46']
 SPENT = ['     5 h   ' + '─' * 14 + '   0% used  is whole again', '     week  <warn ' + '━' * 12 + '>──<warn   85% used>  resets Tue 12:00', '     You are out of credits']
@@ -418,6 +435,7 @@ LISTS = [  # the accounts, their order, the model, who gave the last answer, mor
   ('ab', 'list', 'opus/high', 'a (Acme)', {}, ['<warn a opens first, Mon 18:00. The work goes on by itself then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>   gave the last answer', *LEFT, '', '  2  b |  <bad signed out>', '     no token in file ~/b']),
   ('a', 'list', 'opus', None, {'fallback': 'other/x'}, ['<warn a opens first, Mon 18:00. other/x answers until then.>', '', '  1  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
   ('b', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  b |  <bad signed out>', '     no token in file ~/b']),
+  ('f', 'list', 'opus', None, {}, ['<warn None can answer before you sign in.>', '', '  1  f |  <bad shut by Claude>', '     Your account is on hold. Appeal: https://x.y']),
   ('ac', 'reset', 'sonnet', 'c', {}, ['', '  1  c |  <warn full for opus, tried again Mon 13:47>   <accent answers now>', *SPENT, '', '  2  a  Acme |  <bad full until Mon 18:00>', *LEFT]),
   ('dc', 'list', 'haiku', 'c', {}, ['', '  1  d |  <accent answers next>', NEW, '', '  2  c |  <warn full for opus, tried again Mon 13:47>   gave the last answer', *SPENT]),
   ('cd', 'list', 'opus', 'other', {}, ['', '  1  c |  <bad full for opus, tried again Mon 13:47>', *SPENT, '', '  2  d |  <accent answers next>', NEW]),
@@ -569,6 +587,9 @@ def wrong(folder, program, case):
   passed = [one['done'].pop('passed', None) for one in got if 'done' in one]
   if passed and passed != ([re.search('a, which (is .*)', got[0]['waits'])[1].join(('a ', ''))] if 'b goes on' in got[0].get('waits', '') else ['']):
     return 'the reply says of the accounts before its own: %s' % passed
+  left = [one['done'].pop('limits', None) for one in got if 'done' in one]
+  if None in left or case == 'what is left' and left != [{'five_hour': [0.25, 2000000000]}]:
+    return 'the reply says of the limits: %s' % left
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
@@ -578,6 +599,14 @@ def wrong(folder, program, case):
   if case == 'no secret':
     held = [os.path.join(at, name) for at, _, names in os.walk(folder) for name in names]
     return any('secret-' in text for text in [out, err] + [read('', path) for path in held]) and 'a file or a line holds a token'
+  if case in ('signed out', 'signed in since'):  # the list and the first screen read it there
+    known = json.loads(read(folder, 'state/furb/claude/accounts/a/payer.json'))
+    return ('Claude refuses the token of a: say /sign_in a' == known.get('out')) != (case == 'signed out') and 'of the token of a others read %s' % known
+  if 'shut' in case:  # more asks of an account that Claude shut only add to what it holds against it
+    before = read(folder, 'starts').split()
+    out, err = ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
+    more = read(folder, 'starts').split()[len(before):]
+    return [one[0] for one in more] != ['b'] * (case == 'shut') and 'the next ask goes to %s' % more
   if case == 'signed out elsewhere':
     os.remove(os.path.join(folder, 'starts'))
     first = ask(folder, program, case, GROWN[:3])
@@ -757,6 +786,7 @@ def main():
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
+  Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
   shown = read(HERE, 'window.py')
   known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
   failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
@@ -765,7 +795,7 @@ def main():
   bad and failed.append('order: ' + bad)
   for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
-  for old, new in ('', ''), ("login.get('orgId') == number and ", ''), ('one is not first)', 'one is first)'), ('if no.code == 401:', 'if False:'):
+  for old, new in ('', ''), ("    new = self.of(self.token(account))\n", "    new = self.of(self.token(account))\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:
