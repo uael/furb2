@@ -309,7 +309,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
     let code = end.code;
     if reply {
       if end.how == How::Stopped {
-        return furb_protocol::spent(&fs::read_to_string(&place).unwrap_or_default()).map(ended).ok_or_else(|| "it was stopped".to_owned());
+        return furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()).map(ended).ok_or_else(|| "it was stopped".to_owned());
       }
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };
