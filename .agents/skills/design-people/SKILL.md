@@ -10,7 +10,7 @@ What a line may hold stands at the head of `crates/furb-protocol/src/lib.rs`. Ho
 
 Each message says who said it, to whom it goes, and what it is about: a call, a place in a file, or nothing. The daemon writes the
 author from the connection. The sender names the reader, so people can talk without waking a model, and an agent hears that talk later as
-one block. A thread is a kit that groups messages by what they are about (89 for the room, 38 for threads in the core).
+one block. A thread would be a kit that groups messages by what they are about, and none is built (89 for the room, 38 for threads in the core).
 
 ## The socket
 
@@ -28,7 +28,7 @@ clicks for the window, and each list lacked something of the others.
 | Two lists, and a check that compares them | 55 | Each action is written twice, and the check comes after the fault. |
 | Commands for people alone | 0 | An agent then lacks a power that a person has. |
 
-- `/stop reply12` calls `stop("reply12")`, and `/start_agent reader source=me` calls `start_agent("reader", source="me")`. A word takes the type that the
+- `/stop reply12` calls `stop("reply12")`, and `/fork reader source=me` calls `fork("reader", source="me")`. A word takes the type that the
   signature gives, and the last text takes the rest of the line, so `/bash cargo test` needs no quotes. `/run` takes any Python.
 - A command is an event of the log with its author, and the answer goes to him. The model is told in its next turn what he ran, and is not
   woken by it.
@@ -38,7 +38,7 @@ clicks for the window, and each list lacked something of the others.
 - An agent can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what an agent
   does is signed by the agent.
 - What a command left to run belongs to its person to the end: he is told each end under the name of the command, and it wakes no model, which reads it in its next turn. 93, against the room as its owner (10): each background command of a person then paid for a reply.
-- What a person types after a name reaches the argument that it means. Each argument takes one word while another must follow, and so does a name or a number before a text. Else it takes all that is left. The signature says so, with an argument called `id`, `name`, `key` or `label` as a name, 86. A mark in each signature (70): a kit that forgets it loses words and says nothing. Only the arguments that must be there (0): `/drop wish3 not blue` lost the reason. `LINES` of `check/commands.py` and of each kit holds what a line means, and a function with several words and no line fails.
+- What a person types after a name reaches the argument that it means. Each argument takes one word while another must follow, and so does a name or a number before a text. Else it takes all that is left. The signature says so, with an argument called `id`, `to`, `name`, `key` or `label` as a name, 86. A mark in each signature (70): a kit that forgets it loses words and says nothing. Only the arguments that must be there (0): `/drop wish3 not blue` lost the reason. `LINES` of `check/commands.py` and of each kit holds what a line means, and a function with several words and no line fails.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that an agent can call, runs it once as a function and once as a command, and compares the events. A function
@@ -46,7 +46,7 @@ with no first line fails, since a person could not be offered it. A word with no
 
 - An unknown command is refused at the socket with the nearest names, so no log holds it and no model reads it.
 - A function of a kit whose name begins with `_`, and a hook, is no action.
-- A word that no text can be, such as the show of `read`, is offered through `/run` alone. The check lists each one.
+- A word that no text can be, such as the show of `read`, can be given through `/run` alone. The check lists each one.
 
 ## People
 

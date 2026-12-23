@@ -32,7 +32,7 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 
 - `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
 - The exit code is read from the `Out`, never from a refusal: `bash()` raises nothing for a search that finds nothing or a pipe that was cut, and `test -f a.txt` once proved a file that was not there.
-- A wish that is over is told with all the words that were added to it. Without them a new session left out half of what he had asked.
+- A wish that is over is told with each text that was added to it, cut to its first words. Without them a new session left out half of what he had asked.
 - A file that a person broke by hand is never written over, and the agent and the window say what is wrong in it.
 - A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
 - `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
@@ -123,6 +123,6 @@ A person needs a harness that he can trust with his machine and that waits for n
 
 ## Learnings, a step back and a ceiling
 
-- **Learnings before a compaction**: the kit `learn` asks an agent what its past taught, while it is whole, through an event `shrink` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each agent for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each agent has something to teach.
+- **Learnings before a compaction**: the kit `learn` asks an agent what its past taught, while it is whole, through the event `compact` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each agent for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each agent has something to teach.
 - **A step back in the middle of work**: `learn` also asks after each 15 minutes of work which step cost the most, and wants a change and no report. Work that ends brings the question (90), so an agent at rest or a night that was off costs nothing. A timer (45) asks who does nothing, and keeps furb from ending a program that nothing can wake. A line in the text of each agent (25) is paid by all and forgotten in long work. A count of replies alone (60) knows no minutes. It counts from the end of the last question, so its own work brings no next one. Five replies must stand between two, and since a person spoke while the agent works. A copy begins its own count. One long program that waits brings no question, which is for `patience`.
 - **A ceiling and a hold**: the kit `ceiling` asks a person with a call that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.

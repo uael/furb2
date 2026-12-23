@@ -73,7 +73,7 @@ a case in `check/cases/` and the repair, the judge takes it, and `/reload` bring
 
 ## What furb-land teaches
 
-`check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
+`check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it in `cargo xtask check`.
 
 | Form | Weight | Why |
 |---|---|---|
@@ -89,7 +89,7 @@ It is sorted by cause since one cause made many faults: the loss of a whole reco
 ## What proves that furb is ready
 
 `cargo xtask check` is quick and judges each change. `check/accept.py` runs the check of each criterion, for hours or against a model, and keeps what
-it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof, and the tag `ready` waits for it.
+it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof. The tag `ready` waits for the checks after a landing and for `check/ready.py`, not for it.
 
 | Question | Taken | Weighed against |
 |---|---|---|
