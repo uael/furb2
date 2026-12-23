@@ -1,0 +1,88 @@
+"""usage: does each command of furb tell its own usage, does a mistyped one name the nearest, and does none of this start a daemon?
+
+  python3 check/usage.py
+
+A script stands in place of the model, so a word that goes there by mistake costs nothing. Each planted fault is a program in front of furb
+that brings the fault back, and the same judge must see it. At the end a text that only speaks of --help must still reach the session."""
+import os, shutil, sqlite3, subprocess, sys
+from kills import FURB, TMP, Session
+
+COMMANDS = "run", "ask", "say", "watch", "config", "serve", "keep", "compile"
+HELP = [[name, flag] for name in COMMANDS for flag in ("--help", "-h")] + [["run", "--model", "scripted", "--help"], ["run", "--model", "scripted", "-h"], ["config", "--here", "--help"], ["config", "--project", "-h"], ["say", "--help", "me"]]
+MISTYPED = {"rnu": "run", "aks": "ask", "sya": "say", "wacth": "watch", "confg": "config", "server": "serve", "kepe": "keep", "compil": "compile"}
+WRONG = ["say"], ["ask"], ["run"], ["say", ""], ["ask", "--hlep"], ["say", "--hlep", "me"], ["run", "--model", "scripted"], ["run", "--model", "scripted", "--hlep"], ["watch", "now"], ["serve"], ["keep"], ["compile", "guest"]
+PLANTS = [  # each with the call that must show it, and what stands in front of "$FURB"
+  ("the word --help goes to the model", "say --help", 'case "$*" in "say --help") exec "$FURB" say "the word --help";; esac; exec "$FURB" "$@"'),
+  ("a command is not listed", "--help", 'case "$1" in --help) "$FURB" --help | grep -v "furb watch";; *) exec "$FURB" "$@";; esac'),
+  ("a usage has no example", "run -h", 'case "$2" in -h) "$FURB" "$@" | grep -v Example;; *) exec "$FURB" "$@";; esac'),
+  ("a mistyped command names no other", "sya", '[ "$1" != sya ] || { echo "furb: no command has the name sya" >&2; exit 1; }; exec "$FURB" "$@"'),
+  ("help is told as a fault", "run --help", 'case "$2" in --help) "$FURB" "$@"; exit 1;; esac; exec "$FURB" "$@"'),
+]
+
+BOUND = 5  # seconds that each case of the check may take
+
+class Place(Session):
+  """A folder whose session no command has opened yet. The model answers at once, so a word that reaches it by mistake starts no long work."""
+  def __init__(self, folder):
+    super().__init__(folder, 1)
+    (folder / "h/kits/scripted/words").write_text("tell('the model answers') if furb.mine.get().id == 'room' else close('the model answers')")
+
+  def furb(self, program, *words, bound=BOUND):
+    try: got = subprocess.run([*program, *words], cwd=self.work, env={**self.env, "FURB": FURB}, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=bound)
+    except subprocess.TimeoutExpired: return None, "", f"it never ended in {bound} s"
+    return got.returncode, got.stdout, got.stderr
+
+  def daemons(self): return subprocess.run(["pgrep", "-f", f"serve {self.work.resolve()}"], capture_output=True, text=True).stdout.split()
+
+  def clean(self):
+    subprocess.run(["pkill", "-KILL", "-f", f"serve {self.work.resolve()}"])
+    shutil.rmtree(self.folder, ignore_errors=True)
+
+def judge(place, program):
+  faults = []
+  def law(holds, words, *seen): holds or faults.append(f"furb {' '.join(words)}: {' '.join(map(repr, seen))[:400]}")
+  code, listed, err = place.furb(program, "--help")
+  about = {row.split()[1]: row.split(None, 2)[2] for row in listed.splitlines() if row.startswith("  furb ") and row.split()[1] in COMMANDS}
+  law((code, err) == (0, "") and [*about] == [*COMMANDS], ["--help"], "lists", [*about], code, err)
+  for word in "-h", "help": law(place.furb(program, word) == (0, listed, ""), [word], "is not furb --help")
+  for words in HELP:
+    code, out, err = place.furb(program, *words)
+    rows = out.splitlines()
+    law((code, err, len(rows)) == (0, "", 3) and rows[0].startswith(f"furb {words[0]}") and rows[1] == about.get(words[0]) and rows[2].startswith(f"Example: furb {words[0]}"), words, code, out, err)
+  for word, name in MISTYPED.items():
+    code, out, err = place.furb(program, word, "--help")
+    law((code, out) == (1, "") and f"no command has the name {word}. Did you mean {name}" in err, [word], code, out, err)
+  for words in WRONG:
+    code, out, err = place.furb(program, *words)
+    law((code, out) == (1, "") and f"\nfurb {words[0]}" in err and "\nExample: " in err, words, code, out, err)
+  law(not (place.folder / "h/sessions").exists(), ["..."], "a session was made")
+  law(not (runs := place.daemons()), ["..."], "daemons run", runs)
+  return faults
+
+def said(place):
+  """A text that speaks of --help is no call for help, and it shows that a daemon would be seen."""
+  words = ["say", "what", "does", "--help", "do"]
+  code, out, err = place.furb([FURB], *words)
+  if code or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
+  db = sqlite3.connect(place.place / "log")
+  try: kept = db.execute("select count(*) from fact where kind = 'say' and said like '%what does --help do%'").fetchone()[0]
+  finally: db.close()
+  return [] if kept == 1 else [f"furb {' '.join(words)}: the text stands {kept} times in the log"]
+
+def main():
+  base = TMP / f"furb-usage/{os.getpid()}"
+  place, wrong = Place(base / "0"), []
+  try: wrong += judge(place, [FURB]) + said(place)
+  finally: place.clean()
+  for n, (name, call, script) in enumerate(PLANTS, 1):
+    place = Place(base / str(n))
+    try: seen = judge(place, ["sh", "-c", script, "furb"])  # no new file to execute, which macOS would examine for seconds
+    finally: place.clean()
+    print(f"planted: {name}: {seen[0][:150] if seen else 'NOT SEEN'}", flush=True)
+    if not seen or not seen[0].startswith(f"furb {call}: ") or any("never ended" in one for one in seen): wrong.append(f"a planted fault is not seen by its own call: {name}: {seen[:3]}")
+  shutil.rmtree(base, ignore_errors=True)
+  print(f"{len(COMMANDS)} commands, {len(HELP)} calls for help, {len(MISTYPED)} mistyped, {len(WRONG)} with wrong words, {len(PLANTS)} planted faults")
+  print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
+  return bool(wrong)
+
+if __name__ == "__main__": sys.exit(main())

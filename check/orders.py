@@ -24,11 +24,11 @@ programs, files, laws and faults. An event can also be another text of furb, a k
   free     what a program printed goes when the model forgets it
   owed     a call that nobody awaits, and one that cannot work here, are told
   runs     a turn names all that still runs for its prompt
-  gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn says so
+  gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn names its verbs and nothing else of it
   command  a command wakes no model, and who gave it gets one answer
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault."""
-import asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -87,6 +87,8 @@ PLANTS = [
   ("a kit that is off still runs", "    if name in (getattr(t, \"kit\", None)", "    if name in (None"),
   ("a kit that is off leaves its acts", "  for a in [a for a in acts.values() if a.kit == name]:\n", "  for a in []:\n"),
   ("nobody is told that a kit is off", "  say(f\"kit {name}\", f\"it was turned off", "  str(f\"it was turned off"),
+  ("a kit that is off names its constants and its hooks as gone", "  gone = [*_verbs(kits[name])]\n", "  gone = kits[name].__all__\n"),
+  ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
   ("a command has no answer", "  tell(cut(\"\\n\".join([*seen, told]).strip()) or \"done\", who, own)\n", ""),
   ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
@@ -207,7 +209,9 @@ class Walk:
     left = [k for k, v in self.kernel.names.items() if getattr(v, "__module__", "") == name]; self.law(not left, "gone", name, "still gives", left)
     left = [a.id for a in furb.acts.values() if a.kit == name]; self.law(not left, "gone", name, "still runs", left)
     left = [t for t in asyncio.all_tasks(self.kernel.loop) if getattr(t, "kit", "") == name and not t.cancelling()]; self.law(not left, "gone", name, "still has the programs", left)
-    self.law(any(t[0] == f"kit {name}" and "turned off" in t[1] for t in furb.turns + furb.news), "gone", name, "goes and nobody is told")
+    told = [t[1] for t in furb.turns + furb.news if t[0] == f"kit {name}" and "turned off" in t[1]]; self.law(told, "gone", name, "goes and nobody is told")
+    verbs = [d.name for d in ast.parse(self.kits[name][1]).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not any(ast.unparse(by).startswith("on(") for by in d.decorator_list)]
+    self.law(told[-1].endswith(f"these are gone: {', '.join(verbs) or 'its hooks'}"), "gone", name, "has the verbs", verbs, "and the turn says", told[-1])
 
   def turned(self, name):
     """A person turns a kit off, or on again, or changes its text or its settings."""
