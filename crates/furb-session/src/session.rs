@@ -1163,7 +1163,7 @@ impl Session {
     life.sent.truncate(one.same);
     let same = life.sent.len();
     life.sent.extend(one.new);
-    let system = home.shipped.system(&home.config, &life.texts)?;
+    let system: String = home.shipped.parts(&home.config, &life.texts)?.into_iter().map(|(_, text)| text).collect();
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, reply: true }));
