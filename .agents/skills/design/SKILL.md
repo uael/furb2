@@ -472,7 +472,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 
 - An open is told and has no bound (74): some 5,400 calls and 2.4 MB, nearly all to read the settings and the kits. That number moves with each
   setting, so a bound (52) would fail for changes that waste nothing.
-- `FURB_TRACE=1` with the tests named `counts` prints the lines that take the most.
+- `python3 check/counts.py` tells the calls of each path, and `python3 check/counts.py key` also the lines that take the most for a key.
 
 ## The ladder of proof
 
