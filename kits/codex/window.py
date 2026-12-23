@@ -32,7 +32,7 @@ def codex_row(below, wide):
 
 @wrap("foot")
 def codex_limits(foot):
-  if me.beside: return foot  # the side tells them
+  if dialogs or me.beside: return foot  # a question or a view needs the row for its keys, and the side tells them
   kept = kept_()
   if windows := windows_(kept):
     told = [("  codex", "dim")]

@@ -65,7 +65,7 @@ def accounts():
 @wrap("foot")
 def limits(foot):
   """What is nearly used up stands at the right of the keys, and the rest of it where the row has room."""
-  if panel in dialogs or me.beside: return foot  # the side tells them
+  if dialogs or me.beside: return foot  # a question or a view needs the row for its keys, and the side tells them
   long, told = lambda x: sum(len(one[0]) for one in x), []
   for a in accounts():
     shares = {kind: known for kind, known in a.windows.items() if kind in SPANS}

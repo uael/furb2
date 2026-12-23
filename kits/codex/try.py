@@ -371,7 +371,7 @@ def foot(source):
   for wide, used, ends, other, want in FEET:
     kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends})), ('torn', '{"en')]
     space = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
-      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide, beside=False)}
+      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide, beside=False), 'dialogs': []}
     exec(source, space)
     keys = [text('  ')] + [text(('enter sends   ', ''))] * 5 + ([text('', grow=True), text(other), text('  ')] if other else [text('')])
     got = ''.join(one[0] for each in space['codex_limits'](row(*keys))[2][1:] for one in each[2]).replace('enter sends   ', '').rstrip()
@@ -380,6 +380,9 @@ def foot(source):
     space['me'].beside, whole = True, row(*keys)
     if space['codex_limits'](whole) is not whole:
       return 'it tells the limits that the side beside it tells'
+    space['me'].beside, space['dialogs'] = False, ['a question']
+    if space['codex_limits'](whole) is not whole:
+      return 'it takes the keys of a question away'
   for used, ends, want in SIDE:
     kept[:2] = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends}))]
     got = space['codex_row']([('main', '', 'week', 0.5, 'accounts')], 36)
@@ -394,11 +397,11 @@ def main():
     bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(PLANTED, faults) if not one.result()]
   with open(os.path.join(HERE, 'window.py')) as file:
     shown = file.read()
-  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'), ('if me.beside', 'if False'), ('free_(kept)[1] or ', ''), ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[', '[*[], *['):
+  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'), ('if dialogs or me.beside', 'if dialogs'), ('if dialogs or me.beside', 'if me.beside'), ('free_(kept)[1] or ', ''), ('f"reset by {day}" if soon else ', ''), (', reverse=True', ''), ('[*(below or []), *[', '[*[], *['):
     seen = old in shown and foot(shown.replace(old, new) if old else shown)
     if bool(seen) != bool(old):
       bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
-  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 10, len(bad)))
+  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 11, len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 
