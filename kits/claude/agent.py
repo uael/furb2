@@ -1,6 +1,6 @@
 """claude: the models of Claude."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/claude/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/claude/agent.py", span()) shows it.
 
 @on("done")
 def _full(id, value=None, error=None):
@@ -12,5 +12,5 @@ def _full(id, value=None, error=None):
     _take(back[0])
   elif not back and settings.get("fallback") and error and (end := re.search(r"^limit: .*\[(\d+)\]\s*$", error, re.S)):
     me.back = me.model, float(end[1])
-    say("claude", f"{error} {settings['fallback']} goes on in its place until then.")
+    to_inbox("claude", f"{error} {settings['fallback']} goes on in its place until then.")
     _take(settings["fallback"])

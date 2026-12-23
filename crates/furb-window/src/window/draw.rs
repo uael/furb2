@@ -1,4 +1,4 @@
-//! draw: a tree of parts becomes rows of cells, and what changed of them becomes the bytes for a terminal.
+//! draw: a tree of widgets becomes rows of cells, and what changed of them becomes the bytes for a terminal.
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
 use serde_json::{Value, json};
 use std::{collections::HashMap, fmt::Write as _, iter::repeat_n, mem, ops::Range};
@@ -27,7 +27,7 @@ const BAR: u32 = 0x2590;
 const HALF: u32 = 0;
 /// A glyph from here on names a sign of several characters.
 const CLUSTERS: u32 = 0x11_0000;
-/// The least rows of the part that takes the rest.
+/// The least rows of the widget that takes the rest.
 const LEAST: usize = 3;
 
 /// A color is 0 for that of the terminal, else red, green and blue under a bit that says so.
@@ -417,7 +417,7 @@ impl Painter {
     self.cells(Some(&json!([[text, look]])))
   }
 
-  /// The rows of a part. A part that takes the rest gives exactly `high` rows when that is known.
+  /// The rows of a widget. A widget that takes the rest gives exactly `high` rows when that is known.
   fn block(&mut self, node: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
     let nothing = Value::Null;
     let opts = node.get(1).unwrap_or(&nothing);
@@ -436,7 +436,7 @@ impl Painter {
         self.floats.push((size(opts, "x"), size(opts, "y"), lines));
         Vec::new()
       }
-      other => vec![self.said(&format!("no part has the kind {other:?}"), "bad")],
+      other => vec![self.said(&format!("no widget has the kind {other:?}"), "bad")],
     };
     let most = size(opts, "most");
     if most > 0 && tag(node) != "e" {
@@ -527,12 +527,12 @@ impl Painter {
     rows
   }
 
-  /// One part under the other. When all do not fit, the tallest one gives rows first, and never the one with the caret.
+  /// One widget under the other. When all do not fit, the tallest one gives rows first, and never the one with the caret.
   fn column(&mut self, nodes: &[Value], wide: usize, high: Option<usize>) -> Vec<Line> {
     let grows = |node: &Value| high.is_some() && matches!(tag(node), "f" | "m");
     let mut made: Vec<Vec<Line>> = nodes.iter().map(|node| if grows(node) { Vec::new() } else { self.block(node, wide, None) }).collect();
     let Some(high) = high else { return made.into_iter().flatten().collect() };
-    // a part that is lifted stands over the rows before it, so it moves none of them
+    // a widget that is lifted stands over the rows before it, so it moves none of them
     let lifted: Vec<(usize, Vec<Line>)> = nodes.iter().enumerate().filter(|(_, node)| node.get(1).is_some_and(|opts| yes(opts, "lift"))).filter_map(|(at, _)| Some((at, made.get_mut(at).map(mem::take)?))).collect();
     let least = if nodes.iter().any(grows) { LEAST } else { 0 };
     let total = |made: &[Vec<Line>]| made.iter().map(Vec::len).sum::<usize>();
@@ -558,7 +558,7 @@ impl Painter {
     made.into_iter().flatten().collect()
   }
 
-  /// Parts side by side. When those with a width of their own do not fit, the widest gives first, so the rows of a table stay in line.
+  /// Widgets side by side. When those with a width of their own do not fit, the widest gives first, so the rows of a table stay in line.
   fn row(&mut self, nodes: &[Value], wide: usize) -> Vec<Line> {
     let grows = |node: &Value| node.get(1).is_some_and(|opts| yes(opts, "grow"));
     let mut widths: Vec<usize> = nodes.iter().map(|node| node.get(1).map_or(0, |opts| size(opts, "w"))).collect();
@@ -627,7 +627,7 @@ impl Painter {
     lines
   }
 
-  /// The end of a list of named parts, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
+  /// The end of a list of named widgets, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
   fn feed(&mut self, node: &Value, wide: usize, high: Option<usize>) -> Vec<Line> {
     let opts = node.get(1).unwrap_or(&Value::Null);
     let (skip, high) = (size(opts, "skip"), high.unwrap_or(usize::MAX / 4));
@@ -793,7 +793,7 @@ impl Painter {
     self.again().into_bytes()
   }
 
-  /// The bytes for what the pointer changed alone. No part of the window runs for it.
+  /// The bytes for what the pointer changed alone. No widget of the window runs for it.
   pub(crate) fn again(&mut self) -> String {
     let (mark, over) = (self.look("mark"), self.look("over"));
     let wide = self.base.first().map_or(0, Vec::len);

@@ -12,11 +12,11 @@ Never pass a lint by another spelling: `drop(result)`, `_ = result` and `let _ke
 ## Leave no place for a class of defects
 
 Think in classes, not in single defects. For each class that the code can have, take the first step that can hold it.
-1. **No place.** The code where it could stand does not exist: one truth in place of two, one thread in place of locks, a crate feature left off. The guest reaches no clock, chance or file of the machine: its linker gives it the time of the event, numbers drawn from its row, and the texts of the library.
+1. **No place.** The code where it could stand does not exist: one truth in place of two, one thread in place of locks, a crate feature left off. The interpreter reaches no clock, chance or file of the machine: its linker gives it the time of the event, numbers drawn from its row, and the texts of the library.
 2. **A type.** The wrong state has no value: an enum of the cases, never flags and `Option`s that must agree. A private field and one constructor guard the rest, in a module of their own, since all code of a module reaches its private fields.
-3. **Ownership.** The wrong order or author does not compile: a step returns a token that only it can make, and the next step consumes it. As `Log::took` commits the acts of a step and gives an `Open` for each one that the world must end, and `Session::start` takes it by value. The token carries the data that it permits, so nobody pairs it with other data. Give it private fields, so nobody else makes it, and `#[must_use]`, since a call that ends in `?;` drops it in silence.
+3. **Ownership.** The wrong order or author does not compile: a step returns a token that only it can make, and the next step consumes it. As `Log::record` commits the calls of a step and gives an `Open` for each one that the world must end, and `Session::start` takes it by value. The token carries the data that it permits, so nobody pairs it with other data. Give it private fields, so nobody else makes it, and `#[must_use]`, since a call that ends in `?;` drops it in silence.
 4. **One door.** One function parses what enters, from a file, a peer or a person, into a type that needs no second check.
-5. **A proof with no process, disk or clock**: many orders of events, as `check/orders.py` plays them on the text that a mind runs.
+5. **A proof with no process, disk or clock**: many orders of events, as `check/orders.py` plays them on the text that an agent runs.
 6. **A run of the real program** with real kills: `check/kills.py` at random moments, `check/breaks.py` for each order that once broke it.
 
 Plant the wrong form once, and read that it is refused for the reason that you meant. Say which classes stay possible.
@@ -26,11 +26,11 @@ Go one step down when the type costs its readers more than the defect: no brand 
 ## State
 
 - What must survive a restart is data in the store. The locals of a future die with the process, so they hold only what can be made again.
-- What comes next is computed from values: `Heap::step` takes the event, its row and the time, and returns the acts. Only one function of the session reads the clock.
+- What comes next is computed from values: `Sandbox::step` takes the event, its row and the time, and returns the calls. Only one function of the session reads the clock.
 - Each fact has one home. Compute what follows from it: a stored copy drifts.
 - Each value has one owner, which lends `&mut`. When two parts need it, split its fields or move the decision to the owner.
-- The log comes first: `Session::stepped` commits an event with its acts, and only then changes the session and starts what they ask. So the session never runs ahead of the disk.
-- An order and its effect are two facts: a stop is stored when it is asked, and the act stays open until its job has ended.
+- The log comes first: `Session::stepped` commits an event with its calls, and only then changes the session and starts what they ask. So the session never runs ahead of the disk.
+- An order and its effect are two facts: a stop is stored when it is asked, and the call stays open until its job has ended.
 
 ## Types
 
@@ -40,7 +40,7 @@ Go one step down when the type costs its readers more than the defect: no brand 
 - Take `&str`, `&Path` and `&[T]` for what you read, and the value for what you keep. A generic needs two types that call it.
 - `From` never fails and never guesses: a conversion with a fallback is `TryFrom`.
 - A number from outside takes `checked_` or `saturating_` operations: an overflow panics in release too.
-- Compare a length that a guest or a peer gives with a bound before you take memory for it. Fuel does not count the work of a host function, so bound that work too ([source](https://github.com/pinguxx/skills/blob/d2f49dd9e8dc379ef910e421cc7e898ad01d7632/skills/rust-wasm-sandbox/SKILL.md), no license, so copy none of its text).
+- Compare a length that an interpreter or a peer gives with a bound before you take memory for it. Fuel does not count the work of a host function, so bound that work too ([source](https://github.com/pinguxx/skills/blob/d2f49dd9e8dc379ef910e421cc7e898ad01d7632/skills/rust-wasm-sandbox/SKILL.md), no license, so copy none of its text).
 
 ## Errors
 
@@ -65,13 +65,13 @@ A person reads this code, not only an agent. He opens a crate at its `lib.rs`, a
 ```rust
 //! Commands that outlive the daemon that started them.
 //!
-//! A job is a folder, and a keeper of its own runs it.
+//! A job is a folder, and a supervisor of its own runs it.
 
-mod keeper;
+mod supervisor;
 
 /// Asks the job in `folder` to stop. It stays open until [`run`] gives its end.
 pub fn stop(folder: &Path) -> io::Result<()> {
-    keeper::stop(folder)
+    supervisor::stop(folder)
 }
 ```
 

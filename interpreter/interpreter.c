@@ -1,9 +1,9 @@
-/* guest: stock CPython as one value. The memory of an instance is its whole state, so a copy of the memory is a copy of the mind.
+/* interpreter: stock CPython as one value. The memory of an instance is its whole state, so a copy of the memory is a copy of the agent.
 
    The host answers three doors: `library` gives the text of a module, `clock_time_get` the time of the event, `random_get` a chance that
-   its row alone decides. Each other door of WASI is defined and shut here, so guest.wasm has no name for a file, a socket or a process.
+   its row alone decides. Each other door of WASI is defined and shut here, so interpreter.wasm has no name for a file, a socket or a process.
 
-   room(size) lends the memory for an argument. boot(size) reads [kernel, engine, kits] as JSON and makes the image; step(size) reads
+   room(size) lends the memory for an argument. boot(size) reads [kernel, engine, kits] as JSON and makes the snapshot; step(size) reads
    [now, row, event]. Both return the size of the answer that stands at said() until the next one. Below zero it is the text of a fault. */
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
@@ -51,7 +51,7 @@ static PyObject *library(PyObject *self, PyObject *name) {
 void __real__Py_Dealloc(PyObject *op);
 void __wrap__Py_Dealloc(PyObject *op) { volatile char slot = 0; __real__Py_Dealloc(op); (void)slot; }
 
-static PyMethodDef methods[] = {{"library", library, METH_O, "The text of a module that the image does not hold, after p for a package or m, or nothing."}, {NULL, NULL, 0, NULL}};
+static PyMethodDef methods[] = {{"library", library, METH_O, "The text of a module that the snapshot does not hold, after p for a package or m, or nothing."}, {NULL, NULL, 0, NULL}};
 static struct PyModuleDef module = {PyModuleDef_HEAD_INIT, "_furb", NULL, -1, methods};
 static PyObject *make(void) { return PyModule_Create(&module); }
 

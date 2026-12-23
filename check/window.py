@@ -17,7 +17,7 @@ SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
-print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["turns"]), len(words) - 1)]}))
+print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]}))
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
@@ -106,7 +106,7 @@ class Window:
     shutil.rmtree(self.base, ignore_errors=True)
   def said(self):
     """What people said, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
+    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from entry where kind = 'message' order by n"], capture_output=True, text=True).stdout
     return [json.loads(line)[4] for line in got.splitlines()]
 
 def draft(w):
@@ -157,7 +157,7 @@ def line_of(key): return {"key": key, "say": "ROGUE wrote it"}
 '''
 
 def speaks(w):
-  """No part of a kit says a thing in the name of the person with no key or click of his. What he sent himself still goes on after a restart."""
+  """No widget of a kit says a thing in the name of the person with no key or click of his. What he sent himself still goes on after a restart."""
   w.until("● script")
   kit = w.base / "home/kits/mine"
   kit.mkdir(parents=True)
@@ -235,7 +235,7 @@ def fill(w, many):
   """Another client says so many things to the people."""
   import socket
   link = socket.socket(socket.AF_UNIX)
-  back = os.getcwd(); os.chdir(w.session()); link.connect("door"); os.chdir(back)
+  back = os.getcwd(); os.chdir(w.session()); link.connect("socket"); os.chdir(back)
   link.sendall(b'{"who":"bob"}\n' + b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
@@ -247,7 +247,7 @@ def scrolls(w):
   w.until("899 of many")
   at = [y for y, line in enumerate(w.screen.display) if "of many" in line]
   each = at[-1] - at[-2]
-  w.type("\x1b[<64;20"); w.rest(0.3); w.type(";10M")  # a terminal that is busy gives a key in two parts
+  w.type("\x1b[<64;20"); w.rest(0.3); w.type(";10M")  # a terminal that is busy gives a key in two widgets
   w.until("to the end")
   assert ";10M" not in w.text(), w.text()
   w.type("\x1b[1;5F"); w.until("899 of many")
@@ -267,8 +267,8 @@ def scrolls(w):
   w.type("\x1b[<64;20;10M" * 3000)
   w.until("thing 0 of many")
 
-def part(w):
-  """A part of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
+def widget(w):
+  """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
   w.until("● script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
@@ -277,14 +277,14 @@ def part(w):
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   took = w.until("MY OWN ROW")
-  print(f"    a new part shows after {took * 1000:.0f} ms")
+  print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert not FREE or took < 0.5, took
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
   w.until("top of mine failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
-  (kit / "window.py").write_text('@part("foot")\ndef mine(:\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
   w.until("does not run, so the one before stays")
-  (kit / "window.py").write_text('@part("foot")\ndef mine():\n  while True: pass\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine():\n  while True: pass\n')
   w.until("computed too long")
   w.type("Z")
   w.until("a draZft")
@@ -346,16 +346,16 @@ def header(top): return column(top, text(("HEADER", "accent")))              # s
 @wrap("foot")
 def footer(foot): return column(text(f"FOOTER {where.count}"), foot)          # setFooter, setStatus
 @wrap("input")
-def widget(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
+def framed(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
 @wrap("theme")
 def pink(colors): return colors | {"accent": "#ff00ff"}                       # setTheme
 @wrap("talk")
 def renderer(node, item): return column(node, text("RENDERED"))               # registerMessageRenderer
-@part("act bash")
+@widget("call bash")
 def tool(a, *_): return text("TOOL " + a.words[0])                                # renderCall, renderResult
 @wrap("program")
 def working(node, item): return column(node, text("WORKING"))                    # setWorkingMessage, setWorkingIndicator
-@part("welcome")
+@widget("welcome")
 def hello(): return middle(text("HELLO"))
 @complete("#")
 def issues(word): return [["12-crash", "an issue"], ["13-slow", "another"]]   # addAutocompleteProvider
@@ -596,8 +596,8 @@ PLANTS = {
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
-  "tall": '@part("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
-  "order": '@part("top")\ndef other(): return text("● script")\n',
+  "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
+  "order": '@widget("top")\ndef other(): return text("● script")\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
   "asks": 'took = []\n@wrap("questions")\ndef takes(node):\n  if questions() and state("draft").text and not took: took.append(1); press("tab")\n  return node\n',
@@ -608,26 +608,26 @@ WORDS = {
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
 await wish("")
-tell("sorted")
+say("sorted")
 ---
 try: await prove("wish1", "test -f a.txt")
-except Refused: tell("no proof yet")
+except Refused: say("no proof yet")
 ---
 await bash("touch a.txt")
 await prove("wish1", "test -f a.txt")
 await wish("")
-tell("proved")
+say("proved")
 ---
-tell("heard")''',
-  "draws": "tell(" + repr("| name | what it is |\n|---|---|\n| 日本 | a long text " + "of many words " * 10 + "FINIS |\n| b | short |") + ")",
-  "mouse": 'got = await bash("echo one; echo two")\ntell("All is said.")',
-  "colors": 'got = await bash("echo one; echo two")\ntell("All is said.")',
-  "copies": "tell(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
-  "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\ntell("The first is done.")\n---\nawait bash("exit 4")\n---\ntell("Over.")',
-  "asks": 'one = await prompt(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
+say("heard")''',
+  "draws": "say(" + repr("| name | what it is |\n|---|---|\n| 日本 | a long text " + "of many words " * 10 + "FINIS |\n| b | short |") + ")",
+  "mouse": 'got = await bash("echo one; echo two")\nsay("All is said.")',
+  "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
+  "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
+  "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
+  "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -642,20 +642,20 @@ def stage(name):
   (base / "room").mkdir()
   kit = base / "home/kits/script"
   kit.mkdir(parents=True)
-  if images := os.environ.get("IMAGES"): (base / "home/images").symlink_to(images)
+  if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
   off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE else ""
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
-  (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
+  (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
 
 def main():
   names = sys.argv[1:]
   if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
-    warm = Window(stage(""))  # the heaps that the first start of a home builds, once for all of them
+    warm = Window(stage(""))  # the sandboxes that the first start of a home builds, once for all of them
     warm.until("● script"); warm.kill()
-    def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "IMAGES": str(warm.base / "home/images")})
+    def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "SNAPSHOTS": str(warm.base / "home/snapshots")})
     with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 2)) as pool: each = [*pool.map(one, names or [*SCENARIOS, *(f"{name}!" for name in PLANTS)])]
     warm.over()
     print("".join(one.stdout for one in each), end="")

@@ -1,7 +1,7 @@
 //! sent: what a person said from his window, and so what may go out in his name.
 //!
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
-//! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no heap reaches, so no part
+//! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no sandbox reaches, so no widget
 //! can claim that an event began with a key.
 use crate::{Fault, Result};
 use furb_machine::files;
@@ -36,7 +36,7 @@ impl Sent {
     if key(line).is_empty() || self.lines.contains(line) {
       return Ok(true);
     }
-    if !acting && self.promise.take_if(|(shape, until)| now <= *until && fits(shape, line)).is_none() {
+    if !acting && self.promise.take_if(|(answer_type, until)| now <= *until && fits(answer_type, line)).is_none() {
       return Ok(false);
     }
     self.lines.push(line.clone());
@@ -47,9 +47,9 @@ impl Sent {
   }
 
   /// Let one event go later with no key, since its last words are still on their way. All but the words is fixed now.
-  pub(super) fn promises(&mut self, acting: bool, shape: &Value, now: f64) {
-    if acting && !key(shape).is_empty() {
-      self.promise = Some((shape.clone(), now + LATER));
+  pub(super) fn promises(&mut self, acting: bool, answer_type: &Value, now: f64) {
+    if acting && !key(answer_type).is_empty() {
+      self.promise = Some((answer_type.clone(), now + LATER));
     }
   }
 
@@ -58,17 +58,17 @@ impl Sent {
     self.promise = None;
   }
 
-  /// Forget what no longer waits. It gives nobody a right, so a heap may ask for it.
+  /// Forget what no longer waits. It gives nobody a right, so a sandbox may ask for it.
   pub(super) fn keeps(&mut self, waiting: Option<&Value>) {
     self.lines.retain(|line| waiting.and_then(|those| those.get(key(line))).is_some());
   }
 }
 
 /// Whether a line is the promised event with its words, and nothing else.
-fn fits(shape: &Value, line: &Value) -> bool {
+fn fits(answer_type: &Value, line: &Value) -> bool {
   let mut bare = line.clone();
-  let words = bare.as_object_mut().and_then(|bare| bare.remove("say"));
-  words.is_some_and(|words| words.is_string()) && bare == *shape
+  let words = bare.as_object_mut().and_then(|bare| bare.remove("message"));
+  words.is_some_and(|words| words.is_string()) && bare == *answer_type
 }
 
 fn key(line: &Value) -> &str {
@@ -91,8 +91,8 @@ mod tests {
     let mut sent = Sent::open(path.clone(), "ada".to_owned());
     assert!(sent.takes(false, &one, 0.0).unwrap());
     assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
-    assert!(sent.takes(false, &json!({"who": "ada", "facts": 0}), 0.0).unwrap());
-    assert!(!sent.takes(true, &json!({"who": "bob", "facts": 0}), 0.0).unwrap());
+    assert!(sent.takes(false, &json!({"who": "ada", "entries": 0}), 0.0).unwrap());
+    assert!(!sent.takes(true, &json!({"who": "bob", "entries": 0}), 0.0).unwrap());
     sent.keeps(Some(&json!({})));
     assert!(!sent.takes(false, &one, 0.0).unwrap());
     fs::remove_file(path).unwrap();
@@ -101,17 +101,17 @@ mod tests {
   #[test]
   fn a_promise_lets_one_event_go_to_the_reader_of_that_key_and_only_soon() {
     let path = env::temp_dir().join(format!("furb-promise-{}.json", process::id()));
-    let (shape, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
+    let (answer_type, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
     let mut sent = Sent::open(path.clone(), "ada".to_owned());
-    sent.promises(false, &shape, 0.0);
+    sent.promises(false, &answer_type, 0.0);
     assert!(!sent.takes(false, &line, 1.0).unwrap(), "no key promised it");
-    sent.promises(true, &shape, 0.0);
+    sent.promises(true, &answer_type, 0.0);
     assert!(!sent.takes(false, &other, 1.0).unwrap(), "it goes to another reader");
     assert!(!sent.takes(false, &line, 11.0).unwrap(), "it comes too late");
-    sent.promises(true, &shape, 20.0);
+    sent.promises(true, &answer_type, 20.0);
     assert!(sent.takes(false, &line, 21.0).unwrap());
     assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "more"}), 21.0).unwrap(), "it goes once");
-    sent.promises(true, &shape, 30.0);
+    sent.promises(true, &answer_type, 30.0);
     sent.moves();
     assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "late"}), 31.0).unwrap(), "he did something else since");
     fs::remove_file(path).unwrap();
