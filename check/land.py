@@ -90,10 +90,10 @@ def land(branches, own=""):
   mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own) if own else set()
   open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
   if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
-  code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace")
+  code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace", "--release")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
-  built, ready = TREE / "target/debug/furb", ROOT / "target/ready"
+  built, ready = TREE / "target/release/furb", ROOT / "target/ready"
   at = placed(built, ready.with_name("builds"))
   life = subprocess.Popen([sys.executable, "-B", TREE / "check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # while main moves, so it costs little
   before = must("git", "rev-parse", "main", at=ROOT)

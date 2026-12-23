@@ -26,7 +26,7 @@ PLANTS = [  # what stands there, what takes its place, and the law that must see
 ]
 CARGO = """#!/bin/sh
 grep -q BROKEN kits/web/agent.py && { echo "it is BROKEN"; exit 1; }
-mkdir -p target/debug; printf '#!/bin/sh\\nexit 0\\n' > target/debug/furb; chmod +x target/debug/furb
+mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
 """
 
 def git(*words, at, ok=True):

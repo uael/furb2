@@ -42,6 +42,9 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
+- **What a landing builds.** The release build, 90, since a person uses it. Beside our crates with no optimization the window draws 100 frames a second under the wheel in place of 51, a step takes 2.3 to 3.3 ms of processor in place of 4.0, and the
+  program 18 MB in place of 38. The last eight changes of Rust built in 2.5 s each and 5.3 at most, and with no optimization in 1.4 and 2.8. Our crates at level 2 in the build of the checks 80: as fast to use, but 3.9 s and 10.7 to build. The quick one
+  at once and the optimized one after it 45: two takeovers of each session, to save 1 s. Only the first landing, and one that changes a crate from outside, takes a minute more. The checks build with no optimization, and see a broken `debug_assert`.
 - **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
   6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
   it dropped a part of its store: measure again before it is taken for cold builds.

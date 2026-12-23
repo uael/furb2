@@ -22,15 +22,17 @@ PLANTS = [
   ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone"),
   ("each build stays for ever", "[:-2]:", "[:0]:", "these builds stand"),
   ("a build that does not live is given to all", 'if life.wait() else ""', 'if life.wait() < 0 else ""', "one that does not live"),
+  ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized"),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner"),
 ]
 LIVES = """import pathlib, sys
 sys.exit("planted" if "broken" in (pathlib.Path(sys.argv[1]).parent / "text/engine.py").read_text() else 0)
 """
 CARGO = """#!/bin/sh
-mkdir -p target/debug
-printf '#!/bin/sh\\n# %s\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' $(git rev-parse HEAD) > target/debug/new
-chmod +x target/debug/new; mv target/debug/new target/debug/furb
+mkdir -p target/release
+case "$*" in *--release*) how=fast ;; *) how=slow ;; esac
+printf '#!/bin/sh\\n# %s '$how'\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' $(git rev-parse HEAD) > target/release/new
+chmod +x target/release/new; mv target/release/new target/release/furb
 """
 
 def git(*words, at): return subprocess.run(["git", *words], cwd=at, check=True, capture_output=True, text=True).stdout.strip()
@@ -58,7 +60,8 @@ def played(box, plant=None):
 
   def whole(at):
     """What is wrong with one build: its texts must be those of the commit that its program names."""
-    commit = (at / "furb").read_text().split()[2]
+    commit, how = (at / "furb").read_text().split()[2:4]
+    if how != "fast": return "a program that is not optimized"
     for name in ("text/engine.py", "text/instructions.md", "kits/web/agent.py", "window/window.py", "interpreter/kernel.py"):
       if (commit, name) not in texts: texts[commit, name] = git("show", f"{commit}:{name}", at=main)
       if (at / name).read_text().strip() != texts[commit, name]: return f"{name} is not that of its program"
