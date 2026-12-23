@@ -24,6 +24,7 @@ Each answer of a model says how long its past is. One that was asked before a cu
 
 Measured on 23 December 2026 on the logs of ten agents at work here, all on one model of a million tokens. Read a row of `done` for a reply: its size, then what was read from the cache, written and answered.
 
+- What fills a past is looked at again after each change of what agents are told, and when `check/room.py` finds that they begin too large: `check/room.py --grows --hours 1` gives each kind of turn with its tokens and the largest ones. Read those in the log, and take what changed no act away where it comes from.
 - A past grew by 6,000 tokens a reply. A compaction took four replies and some 0.5 dollars at list price, and the first request after it 0.35, since it writes 60,000 to 75,000 tokens anew.
 - **`limit`.** Over a whole life a reply then costs 0.09 dollars with a limit of 150,000, 0.068 with 200,000, 0.062 with 250,000, 0.060 with 300,000 and 0.063 with 400,000. So 250,000 is within 3 % of the cheapest, and ends below 300,000 with what is learned and chosen.
 - **`rest`.** From some 150,000 tokens on, to write the past again after its cache ended costs as much as to shrink it before. That point is 110,000 to 145,000 by the size of the first request, so with a start of 90,000 a lower value costs more than it saves. 3 of 39 compactions came by rest.

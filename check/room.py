@@ -1,6 +1,7 @@
 """room: does an agent begin with a past that leaves it room to work, at its start and after each compaction?
 
   uv run -q --no-project -p 3.14 python -B check/room.py [--hours N] [folder...]    more folders of furb. ~/.furb is always read, and nothing is written
+  ... check/room.py --grows [--hours N]    what filled the past of each agent, one reply after the other: each kind of turn with its tokens, then the largest ones. It judges nothing
 
 It reads the first request of each agent and the first one after each time that it let go of a part, in the last 24 hours, by the tokens that Claude
 counted. None may pass kits.compact.start as kit.toml gives it. For one that does it names the agent, when, and its heaviest parts by their letters.
@@ -11,7 +12,7 @@ The control is planted at each run: a log of an agent that begins well, passes t
 # [tool.furb.room]
 # when = "asked"
 # ///
-import argparse, collections, json, pathlib, sqlite3, sys, time, tomllib
+import argparse, collections, json, pathlib, re, sqlite3, sys, time, tomllib
 import cached
 
 BOUND = tomllib.loads((pathlib.Path(__file__).parents[1] / "kits/compact/kit.toml").read_text())["settings"]["start"]["default"]
@@ -33,6 +34,21 @@ def firsts(db, since):
     for name, text in json.loads(said)[4]: parts[name] += len(text)
     yield at, found[row], cached.size(used), parts.most_common(5)
 
+def kinds(name, text):
+  """What a turn holds, each part with its kind, what it is and its tokens. Prose has 3.1 letters a token, and code and output 2.2."""
+  if name.startswith("reply"): yield "its own program", "", len(text) / 2.2; return
+  if ".md" in name or re.match(r"(from )?skill|rules$|kit ", name): yield "a skill or a file for agents, or its change", name, len(text) / 3.1; return
+  if not name.startswith("from "): yield "a message" if name[0] == "@" else f"end of {re.sub(r'\d+', '', name)}", name, len(text) / (3.1 if name[0] == "@" else 2.2); return
+  marks = [(m.start(), m[1]) for m in re.finditer(r"^(\$ .*|[^\n]{1,200}?), \d+ of \d+ lines$", text, re.M)]
+  if first := marks[0][0] if marks else len(text): yield "printed", name, first / 2.2
+  for (at, what), end in zip(marks, [at for at, _ in marks[1:]] + [len(text)]): yield "a command" if what[0] == "$" else "a file", what, (end - at) / 2.2
+
+def grows(db, since):
+  """The parts that each reply since then read for the first time. One that begins its past anew, as after a compaction, counts for nothing."""
+  for row, said in db.execute("select row, said from entry where kind = 'reply' and at > ? order by row", (since,)):
+    _, _, _, same, turns = json.loads(said)
+    for name, text in turns if same else (): yield from ((row, *one) for one in kinds(name, text))
+
 def judged(name, those):
   """A fault for each of these requests that passes the bound."""
   return [f"{name} {'after a compaction' if cut else 'at its start'} on {time.strftime('%d %b %H:%M', time.localtime(at))}: {size:,} tokens, and {BOUND:,} is the most. The heaviest: {', '.join(f'{part} {letters:,} letters' for part, letters in parts)}" for at, cut, size, parts in those if size > BOUND]
@@ -50,18 +66,27 @@ def planted():
   return db
 
 def main():
-  told = argparse.ArgumentParser(); told.add_argument("--hours", type=float, default=24); told.add_argument("folder", nargs="*", type=pathlib.Path)
+  told = argparse.ArgumentParser(); told.add_argument("--hours", type=float, default=24); told.add_argument("--grows", action="store_true"); told.add_argument("folder", nargs="*", type=pathlib.Path)
   given = told.parse_args(); control = [*firsts(planted(), 0)]
   if [size for _, _, size, _ in control] != [1000, BOUND + 1, BOUND] or len(got := judged("a", control)) != 1 or "after a compaction" not in got[0] or "skill big 90" not in got[0] or [*firsts(planted(), 60)]: sys.exit(f"FAULT the judge does not tell a start that is too large: {control}")
-  faults, sizes, agents = [], [], 0
+  faults, sizes, agents, read = [], [], 0, []
   for home in [pathlib.Path.home() / ".furb", *given.folder]:
     for place in sorted(home.glob("sessions/*")):
       for log in cached.logs(place):
         db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
-        try: those = [*firsts(db, time.time() - 3600 * given.hours)]
+        try:
+          if given.grows: read += [(log.parent.name, *one) for one in grows(db, time.time() - 3600 * given.hours)]
+          those = [] if given.grows else [*firsts(db, time.time() - 3600 * given.hours)]
         except sqlite3.OperationalError: continue  # a log from before each agent had its own
         finally: db.close()
         agents += bool(those); sizes += [size for _, _, size, _ in those]; faults += judged(f"{log.parent.name} of {place.name}", those)
+  if given.grows:
+    of, whole = collections.defaultdict(collections.Counter), sum(tokens for *_, tokens in read)
+    for who, _, kind, _, tokens in read: of["all"][kind] += tokens; of[who][kind] += tokens
+    for who, those in sorted(of.items(), key=lambda one: -one[1].total())[:15]: print(f"{who}: {those.total():,.0f} tokens. {', '.join(f'{kind} {tokens / those.total():.0%}' for kind, tokens in those.most_common(5))}")
+    large = sorted((one for one in read if one[4] > 4000), key=lambda one: -one[4])
+    print(f"{len(large)} parts of more than 4,000 tokens are {sum(one[4] for one in large) / max(whole, 1):.0%} of all, the largest:", *(f"  {tokens:,.0f} {who} before reply{row}: {kind} {what[:100]}" for who, row, kind, what, tokens in large[:15]), sep="\n")
+    return False
   if not sizes: faults.append(f"no agent of Claude began in the last {given.hours:g} hours, so nothing is proven")
   print(f"{len(sizes)} first requests of {agents} agents were read, the largest with {max(sizes, default=0):,} tokens, and the control is seen", *(f"FAULT {fault}" for fault in faults), sep="\n")
   return bool(faults)
