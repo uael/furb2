@@ -7,13 +7,13 @@ use crate::{
   call::Call,
   look,
   pool::Pool,
-  session::{BORN, Home, Session, Want, flows, known},
+  session::{BORN, Home, Session, Stand, Want, flows, known},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
-use furb_log::{Birth, Event, Log, kind};
+use furb_log::{Birth, Event, Log, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN};
 use futures_util::{FutureExt as _, select_biased};
@@ -90,7 +90,7 @@ impl Host {
     let mut host = Self { folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
     if !main.exists() {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
-      host.create(MAIN, BORN, &first, None)?;
+      host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
     }
     for one in fs::read_dir(&host.folder).map_err(Fault::at(&host.folder))? {
       let one = one.map_err(Fault::at(&host.folder))?;
@@ -104,15 +104,15 @@ impl Host {
   }
 
   /// Make the file of an agent, fresh or as a copy of another one up to the step of an event.
-  fn create(&self, name: &str, made: &str, first: &str, copy: Option<(&Session, i64)>) -> Result<()> {
+  fn create(&self, name: &str, birth: Birth, copy: Option<(&Session, i64)>) -> Result<()> {
     let folder = self.folder.join(name);
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     let path = folder.join("log");
     if let Some((source, row)) = copy {
-      return Ok(source.log.copy(&path, Birth { made, first, source: &source.name }, (row > 0).then_some(row))?);
+      return Ok(source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?);
     }
     let texts = self.home.shipped.texts(&self.home.config)?;
-    Ok(Log::begin(&path, Birth { made, first, source: "" }, &texts.digest(), &texts.said())?)
+    Ok(Log::begin(&path, birth, &texts.digest(), &texts.said())?)
   }
 
   /// Read the settings again when a file of them changed, and bring each agent what is new.
@@ -133,23 +133,24 @@ impl Host {
     Ok(())
   }
 
-  /// All that is due now: a step of each agent that rests, what follows from it, and what clients have not read yet.
+  /// All that is due now, and what clients have not read yet.
   fn due(&mut self) -> Result<Vec<Job>> {
     let now = now();
     if now >= self.looked + LOOK {
       self.look()?;
     }
-    for session in self.agents.values_mut() {
-      session.due(now)?;
-    }
-    self.follow()?;
+    self.follow(now)?;
     self.sends()?;
     Ok(mem::take(&mut self.jobs))
   }
 
-  /// Do what the agents want, until none wants more. A word of one to another is there before anything else runs.
-  fn follow(&mut self) -> Result<()> {
+  /// A step of each agent that rests, and what follows from it, until none wants more. So a word of one to another is there before the loop
+  /// waits, and never lies in a queue that nothing wakes.
+  fn follow(&mut self, now: f64) -> Result<()> {
     loop {
+      for session in self.agents.values_mut() {
+        session.due(now)?;
+      }
       let wants: Vec<(String, Vec<Want>)> = self.agents.values_mut().filter(|session| !session.wants.is_empty()).map(|session| (session.name.clone(), mem::take(&mut session.wants))).collect();
       if wants.is_empty() {
         break;
@@ -160,7 +161,7 @@ impl Host {
         }
       }
     }
-    for (name, _) in self.agents.extract_if(.., |_, session| session.gone && session.open.is_empty()) {
+    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
       let folder = self.folder.join(name);
       fs::remove_dir_all(&folder).map_err(Fault::at(&folder))?;
     }
@@ -243,20 +244,20 @@ impl Host {
       }
       Ok(Asked::Past { to, key, row }) => {
         let past = self.agents.get(&to).map(|session| session.past(row)).transpose()?.flatten();
-        return self.put(client, &past.map_or_else(|| refused(&key, &format!("nothing of an agent stands at {to}")), |past| json!({"seen": key, "past": past}).to_string()));
+        return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
       Ok(Asked::Older { to, before, most }) => {
         let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
         // What stands before its creation is of its source.
         one.said.extend_from_slice(br#"{"older":["#);
         if let Some((session, born)) = self.agents.get(&to).and_then(|session| Some((session, session.born?))) {
-          session.log.older((born, before), most, &session.also, &mut one.said)?;
+          session.log.older((born, before), most, Out { also: &session.also, to: &mut one.said })?;
         }
         one.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
         return Ok(());
       }
-      Ok(Asked::Begin { label, key, begin }) => return self.begin(client, &who, &label, key, &begin),
-      Ok(Asked::End { to, key, delete }) => return self.end(client, &to, &key, delete),
+      Ok(Asked::Begin { label, key, begin }) => return self.begin((format!("{who} {key}"), (client, key)), &label, &begin),
+      Ok(Asked::End { to, key, delete }) => return self.end((client, &key), &to, delete),
       Ok(Asked::Event { to, key, said, command }) => (to, key, said, command, Vec::new()),
       Ok(Asked::Answer { to, name, key, value }) => match self.agents.get(&*to).map(|session| session.log.question(&name)).transpose()?.flatten().map(|said| Call::of(&said)) {
         Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => (to, key, text(&("answered", &who, &name, value, asked.answer_type)), None, vec![name.into_owned()]),
@@ -275,16 +276,15 @@ impl Host {
   }
 
   /// Begin an agent, once for each key. Who asks hears its name when its creation stands in its log.
-  fn begin(&mut self, client: u64, who: &str, label: &str, key: String, begin: &Begin) -> Result<()> {
-    let made = format!("{who} {key}");
+  fn begin(&mut self, (made, client): (String, (u64, String)), label: &str, begin: &Begin) -> Result<()> {
     let known = self.agents.values().find(|session| session.made == made).map(|session| session.name.clone());
     let name = if let Some(name) = known { name } else {
-      let source = (!begin.source.is_empty()).then(|| self.agents.get(&begin.source).filter(|source| !source.ended).ok_or(&begin.source)).transpose();
+      let source = (!begin.source.is_empty()).then(|| self.agents.get(&begin.source).filter(|source| !source.ended()).ok_or(&begin.source)).transpose();
       let source = match source {
         Ok(source) => source,
         Err(name) => {
-          let why = format!("no agent is named {name}");
-          return self.put(client, &refused(&key, &why));
+          let line = refused(&client.1, &format!("no agent is named {name}"));
+          return self.put(client.0, &line);
         }
       };
       let plain: String = label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
@@ -294,25 +294,27 @@ impl Host {
         name = format!("{plain}{n}");
       }
       let first = json!([BORN, name, begin.model, begin.given]).to_string();
-      self.create(&name, &made, &first, source.map(|source| (source, begin.row)))?;
+      self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, begin.row)))?;
       let session = Session::new(&name, self.folder.join(&name), Rc::clone(&self.home))?;
       self.agents.insert(name.clone(), session);
       name
     };
     let Some(session) = self.agents.get_mut(&name) else { return Ok(()) };
     let first = session.log.life()?.first;
-    session.hear(Event { key: Some(made), said: first, client: Some((client, key)), ..Event::default() }, None)
+    session.hear(Event { key: Some(made), said: first, client: Some(client), ..Event::default() }, None)
   }
 
   /// End an agent. One that is gone has ended.
-  fn end(&mut self, client: u64, to: &str, key: &str, delete: bool) -> Result<()> {
+  fn end(&mut self, (client, key): (u64, &str), to: &str, delete: bool) -> Result<()> {
     if to == MAIN {
       return self.put(client, &refused(key, &format!("{MAIN} is where people come in, so it stays")));
     }
     let row = match self.agents.get_mut(to) {
       Some(session) => {
         session.finish()?;
-        session.gone |= delete;
+        if delete {
+          session.stand = Stand::Gone;
+        }
         session.row
       }
       None => 0,
@@ -386,7 +388,7 @@ impl Host {
             let works = session.name == MAIN || !session.open.is_empty() || session.waits.now != "{}";
             from.entry(session.name.clone()).or_insert(if works { session.row.saturating_sub(last) } else { session.row });
             let before = bytes.len();
-            session.log.open_entries(&session.also, &mut bytes)?;
+            session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
             if bytes.len() > before {
               bytes.push(b',');
             }
@@ -402,7 +404,7 @@ impl Host {
           let place = if let Some(place) = from.get_mut(&session.name) { place } else { from.entry(session.name.clone()).or_default() };
           *place = (*place).max(born - 1);
           if *place < session.row {
-            *place = session.log.entries(*place, 500, &session.also, &mut bytes)?;
+            *place = session.log.entries(*place, 500, Out { also: &session.also, to: &mut bytes })?;
           }
         }
         client.caller.from = Some(from);
@@ -427,7 +429,7 @@ impl Host {
 
 /// What changed for a client that reads along, of what no row holds.
 fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Config, read: u64) -> Result<()> {
-  let live = |session: &Session| !session.ended && session.born.is_some();
+  let live = |session: &Session| !session.ended() && session.born.is_some();
   for session in agents.values().filter(|session| live(session)) {
     let agent = &session.name;
     let heard = client.heard.get(agent).copied().unwrap_or(0);

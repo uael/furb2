@@ -1,10 +1,10 @@
 //! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Result, calls};
+use crate::{Out, Result, calls};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
 
-pub(crate) fn entries(db: &Connection, after: i64, most: i64, also: &str, to: &mut Vec<u8>) -> Result<i64> {
+pub(crate) fn entries(db: &Connection, after: i64, most: i64, Out { also, to }: Out) -> Result<i64> {
   let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 order by row limit ?2"#)?;
   let (mut rows, mut last) = (ask.query(params![after, most, also])?, after);
   while let Some(row) = rows.next()? {
@@ -14,11 +14,11 @@ pub(crate) fn entries(db: &Connection, after: i64, most: i64, also: &str, to: &m
   Ok(last)
 }
 
-pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, also: &str, to: &mut Vec<u8>) -> Result<()> {
+pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out { also, to }: Out) -> Result<()> {
   put(db, "select string_agg('{' || ?4 || entry, ',' order by row) from (select * from shown where row >= ?1 and row < ?2 order by row desc limit ?3)", params![from, before, most, also], to)
 }
 
-pub(crate) fn open_entries(db: &Connection, also: &str, to: &mut Vec<u8>) -> Result<()> {
+pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {
   put(db, "select string_agg('{' || ?1 || entry, ',' order by row) from shown where row in (select row from call)", [also], to)
 }
 

@@ -161,7 +161,7 @@ def take_back(s):
   law(s.answer(id, most=60) == "kid", "the copy has another name")
   s.until("creation of the copy", 30, lambda: s.created("kid"))
   law(s.answer(s.ask("b", "answer(me.name)", to="kid"), "kid", 30) == "kid", "the copy takes itself for", s.said("answer", "kid"))
-  law(s.rows("select waits from agent", "kid") == [("{}",)], "the copy waits for", s.rows("select waits from agent", "kid"))
+  law(s.rows("select waits from life", "kid") == [("{}",)], "the copy waits for", s.rows("select waits from life", "kid"))
 
 @case
 def writes(s):
@@ -217,9 +217,9 @@ def ticks(s):
   """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
   s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nanswer(1)")); s.rest()
   for n in range(80):
-    if n and not s.rows("select 1 from agent where saved < (select max(row) from log)")[0:]: break
+    if n and not s.rows("select 1 from life where saved < (select max(row) from log)")[0:]: break
     s.send({"key": f"n{n}", "to": "main", "stop": "none"})
-  law(not s.rows("select 1 from agent where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
+  law(not s.rows("select 1 from life where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
   s.again()
   s.answer(s.ask("b", "answer(2)")); s.rest()
   law(not s.said("tick", calls=False) and s.file("ticked") is None, "the clock came", s.said("tick", calls=False), "and the hook wrote", s.file("ticked"))
@@ -283,7 +283,7 @@ def alarm(s):
   while count() < 29: s.send({"key": f"n{count()}", "to": "main", "stop": "none"})
   for wait in 1.5, 5, 15, 45:  # a busy machine can take longer to its checkpoint than a short timer lasts
     id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); answer('awake')")
-    while s.rows("select saved < (select max(row) from log) from agent")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
+    while s.rows("select saved < (select max(row) from log) from life")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
     if not [1 for said in s.said("answer") if said[2] == id]: break
   else: law(False, "each timer was due before its checkpoint, so this proves nothing")
   s.end(); time.sleep(wait + 0.1); s.begin_again()
@@ -295,7 +295,7 @@ def cancel(s):
   word = "try: got = await ask(str, 'Q', {to}, first_programs=[\"await asyncio.sleep(60); answer('A')\"])\nexcept Refused as why: got = f'refused: {{why}}'\nanswer(got)"
   for key, to, agent, kill in ("a", "await start_agent('kid')", "kid", True), ("b", "''", "main", False):
     id = s.ask(key, word.format(to=to))
-    name = s.until("sleep", 20, lambda: [name for said, in s.rows("select waits from agent", agent) for name, names in json.loads(said).items() if names == ["clock"] and name != id])[0]
+    name = s.until("sleep", 20, lambda: [name for said, in s.rows("select waits from life", agent) for name, names in json.loads(said).items() if names == ["clock"] and name != id])[0]
     s.send({"key": f"stop {key}", "to": agent, "stop": name})
     if kill: s.again()
     law(str(s.answer(id, most=10)).startswith("refused: "), "the asker got", s.said("answer"))
@@ -450,7 +450,7 @@ def undone(s):
   deep = s.ask("a", """class Stuck(asyncio.Future):
   def cancel(self, msg=None): raise ValueError("it holds on")
 await Stuck()""", "answer([t[1][-300:] for t in history if t[0].startswith('from')])")
-  s.until("programs that wait", 20, lambda: len([1 for said, in s.rows("select waits from agent") for _ in json.loads(said)]) == 2)
+  s.until("programs that wait", 20, lambda: len([1 for said, in s.rows("select waits from life") for _ in json.loads(said)]) == 2)
   (s.work / "go").touch()
   x, ends, why = s.answer(told, most=30)
   law(s.rows("select 1 from log where undone is not null"), "no step failed, so this proves nothing")
@@ -609,7 +609,7 @@ await retire(kid)
 try: got = await asked
 except Refused as why: got = str(why)
 answer([before, got, [m['name'] for m in await agents()], 'work' in await read('agent:kid'), await start_agent('kid')])""")
-  law(s.answer(id, most=40) == [["kid", "main"], "kid was retired before it answered this", ["main"], True, "kid2"], "the asker got", s.said("answer"))
+  law(s.answer(id, most=40) == [["kid", "main"], "kid has ended before it answered this", ["main"], True, "kid2"], "the asker got", s.said("answer"))
   got = s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   law("refused" in got[0], "an agent that has ended was asked:", got)
   s.rest(); s.again(); s.rest()
@@ -621,7 +621,7 @@ answer([before, got, [m['name'] for m in await agents()], 'work' in await read('
 def leaves(s):
   """An agent that ends itself has nobody left who hears that it did, so its call stayed open."""
   id = s.ask("a", "try: got = await ask(str, 'end', await start_agent('kid'), first_programs=['await retire(me.name)'])\nexcept Refused as why: got = str(why)\nanswer(got)")
-  law(s.answer(id, most=40) == "kid was retired before it answered this", "the asker got", s.said("answer"))
+  law(s.answer(id, most=40) == "kid has ended before it answered this", "the asker got", s.said("answer"))
   s.rest(); s.again(); s.rest()
 
 @case
@@ -643,7 +643,7 @@ except Refused: answer({n})""")
     s.begin_again()
     law(s.answer(id, most=40) == n, "the asker got", s.said("answer"))
     s.rest()
-    lives = [agent for agent in s.agents() if not s.rows("select ended from agent", agent)[0][0]]
+    lives = [agent for agent in s.agents() if not s.rows("select ended from life", agent)[0][0]]
     law(lives == ["main"], "there live", lives)
   law(met, "no kill met an end under way, so this proves nothing")
 
@@ -660,7 +660,7 @@ answer(await fork('kid', keep=[]))""")
   law(not s.created("kid"), "the copy was created before the kill, so this proves nothing")
   s.begin_again()
   law(s.answer(id, most=60) == "kid", "the copy is named", s.said("answer"))
-  seen = "answer([me.name, any(t[0] == 'past' for t in history), any('[answer with' in t[1] and t[1].startswith('old') for t in history)])"
+  seen = "answer([me.name, any(t[0] == 'past' for t in history), any('asks: answer with' in t[1] and t[1].startswith('old') for t in history)])"
   law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("answer", "kid"))
   law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("answer"))
   law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda history: 1 / 0)\nexcept ZeroDivisionError: answer('raised')")) == "raised", "the fault of a filter", s.said("answer"))
@@ -685,7 +685,7 @@ def halts(s):
   db.close()
   s.begin_again()
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
-  s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
+  s.until("word of it", 30, lambda: [1 for said in s.said("done", calls=False) if "kid cannot go on" in str(said[3])])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
 
 @case

@@ -2,7 +2,7 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested};
 use rusqlite::{Connection, params};
-use std::{fs, path::{Path, PathBuf}};
+use std::{fs, io::ErrorKind, path::{Path, PathBuf}};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -88,7 +88,7 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
 /// Makes a file under another name, and gives it its own once it is whole and closed.
 fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<()> {
   let new = path.with_extension("new");
-  let gone = |end: &str| fs::remove_file(format!("{}{end}", new.display())).or_else(|why| if why.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(why) });
+  let gone = |end: &str| fs::remove_file(format!("{}{end}", new.display())).or_else(|why| if why.kind() == ErrorKind::NotFound { Ok(()) } else { Err(why) });
   let fault = |why| Fault(format!("{}: {why}", new.display()));
   ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(fault)?;
   make(&new)?.close().map_err(|(_, why)| why)?;

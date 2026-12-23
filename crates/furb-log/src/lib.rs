@@ -160,6 +160,14 @@ pub struct Pages {
   pub data: Vec<u8>,
 }
 
+/// Where entries are written.
+pub struct Out<'a> {
+  /// The fields with which each of them begins, each with a comma after it.
+  pub also: &'a str,
+  /// The bytes to whose end they go.
+  pub to: &'a mut Vec<u8>,
+}
+
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
 pub fn kind(said: &str) -> &str {
   events::kind(said)
@@ -302,25 +310,25 @@ impl Log {
 
 /// What people look at.
 ///
-/// A row goes to a client as an *entry*, a JSON object. It begins with the fields `also`, which end with a comma or are empty. `row` and `at`
-/// are its number and its time. `cause` is the row of the event that caused a call, and 0 for an event. `undone` says why the step of an
-/// event was undone, or null. `said` is the event or the call itself. Entries are written to the end of `to`, straight from the file, so a
-/// long text is copied once.
+/// A row goes to a client as an *entry*, a JSON object. It begins with the fields [`Out::also`]. `row` and `at` are its number and its
+/// time. `cause` is the row of the event that caused a call, and 0 for an event. `undone` says why the step of an
+/// event was undone, or null. `said` is the event or the call itself. Entries come straight from the file, so a long text is
+/// copied once.
 impl Log {
   /// Writes the rows after `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or `after`
   /// when there is none.
-  pub fn entries(&self, after: i64, most: i64, also: &str, to: &mut Vec<u8>) -> Result<i64> {
-    entries::entries(&self.db, after, most, also, to)
+  pub fn entries(&self, after: i64, most: i64, out: Out) -> Result<i64> {
+    entries::entries(&self.db, after, most, out)
   }
 
   /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between.
-  pub fn older(&self, span: (i64, i64), most: i64, also: &str, to: &mut Vec<u8>) -> Result<()> {
-    entries::older(&self.db, span, most, also, to)
+  pub fn older(&self, span: (i64, i64), most: i64, out: Out) -> Result<()> {
+    entries::older(&self.db, span, most, out)
   }
 
   /// Writes the row of each call that is still open, in order, with commas between.
-  pub fn open_entries(&self, also: &str, to: &mut Vec<u8>) -> Result<()> {
-    entries::open_entries(&self.db, also, to)
+  pub fn open_entries(&self, out: Out) -> Result<()> {
+    entries::open_entries(&self.db, out)
   }
 
   /// The text of a question that the agent was asked, by its name, and who asked it.

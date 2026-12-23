@@ -126,7 +126,8 @@ async fn opened(from: Snapshot) -> Result<Opened> {
     let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
-      return Err(Fault::Refused(format!("row {} of the past gives other calls now: {calls:?} and not {:?}", event.row, event.calls)));
+      let now: Vec<&str> = calls.iter().map(|call| call.get()).collect();
+      return Err(Fault::Refused(format!("row {} of the past gives other calls now: [{}] and not [{}]", event.row, now.join(", "), event.calls.join(", "))));
     }
     clock = said.clock;
   }

@@ -1,6 +1,7 @@
 //! counts: what one step of an agent takes from the global allocator, through the real loop, the real interpreter and a real client.
 use super::*;
 use crate::count;
+use furb_machine::files::replace;
 use compio::runtime::Runtime;
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
@@ -29,7 +30,7 @@ impl<F: Future<Output = Came>> Room<F> {
   async fn open(folder: &Path, interpreter: Rc<Interpreter>, run: fn(Job) -> F) -> Self {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     fs::create_dir_all(folder.join("w")).unwrap();
-    furb_machine::files::replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
+    replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
     let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone() };
     let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), model: None };
     let host = Host::new(folder.join("s"), places, shipped, interpreter).unwrap();

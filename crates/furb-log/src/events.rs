@@ -1,6 +1,6 @@
 //! How an event and its calls come into the log.
 
-use crate::{Open, Rest, Result, Step};
+use crate::{Open, Rest, Result, Step, calls::settle};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::value::RawValue;
@@ -23,7 +23,7 @@ pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], rest
   put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None })?;
   spend(&to, &event.said)?;
   for name in &event.settles {
-    crate::calls::settle(&to, name)?;
+    settle(&to, name)?;
   }
   for (path, digest) in &event.saw {
     to.prepare_cached("insert into seen values(?1, ?2) on conflict(path) do update set digest = ?2")?.execute([path, digest])?;
