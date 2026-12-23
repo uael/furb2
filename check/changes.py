@@ -70,9 +70,11 @@ CACHE = r'''if asking.get().id != "room":
   if k == 7: answer("[]")
   print(k)'''
 
+class Session(kills.Session): shares = True
+
 def session(case, words):
   """A session of the real daemon that played these words, with what the last of them answered."""
-  s = kills.Session(kills.TMP / f"furb-changes/{os.getpid()}-{case}", 1)
+  s = Session(kills.TMP / f"furb-changes/{os.getpid()}-{case}", 1)
   (s.folder / "h/kits/scripted/words").write_text(words)
   s.start()
   try:

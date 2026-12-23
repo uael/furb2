@@ -110,7 +110,33 @@ def clone(path, n):
   subprocess.run(["cp", *(["-c"] if sys.platform == "darwin" else []), FURB, new], check=True)
   os.utime(new, (1e9 + n, 1e9 + n)); new.replace(path)
 
+@functools.cache
+def program():
+  """The furb of this run as one file for all sessions of all checks: macOS examines each new file at its first start, 0.45 s. Nobody can write into it, and a session links it."""
+  own = os.stat(FURB)
+  one = TMP / f"programs/{own.st_size}-{own.st_mtime_ns}"
+  if not one.exists():
+    one.parent.mkdir(parents=True, exist_ok=True)
+    new = one.with_name(f".{one.name}-{os.getpid()}-{threading.get_ident()}")
+    clone(new, 1); new.chmod(0o555); new.replace(one)
+  few(one.parent, 6)
+  return one
+
+@functools.cache
+def shared():
+  """The first snapshots of all sessions with the same texts, 1.1 s of a processor each: its name is the digest of what it holds."""
+  (at := TMP / "snapshots").mkdir(parents=True, exist_ok=True)
+  few(at, 60)
+  return at
+
+def few(folder, most):
+  """Leave the newest of a folder. One that is used was made within the hour, or it is made again."""
+  with contextlib.suppress(OSError):
+    for old in sorted(folder.iterdir(), key=lambda one: -one.stat().st_ctime)[most:]:
+      if time.time() - old.stat().st_ctime > 3600: old.unlink()
+
 class Session:
+  shares = False  # whether it begins from the first snapshot that another session made. The kills make their own, since one can come while it is written
   def __init__(self, folder, seed):
     fresh(FURB)
     sweep(next(one for one in folder.parents if one.parent == TMP))
@@ -129,7 +155,8 @@ class Session:
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
     self.first = (folder / "root/text/engine.py").read_text()  # as it stood when this session began, since an edit of the tree can come meanwhile
-    self.builds, self.program = 0, str(folder / "furb"); self.rebuild()
+    self.builds, self.program = 1, str(folder / "furb"); os.link(program(), folder / "furb")
+    if self.shares: (folder / "h/snapshots").symlink_to(shared())
     self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "FURB_ROOT": str(folder / "root"), "GIT_CEILING_DIRECTORIES": str(TMP)}
     self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
 
@@ -254,8 +281,13 @@ class Session:
     if left := [p.name for p in (self.place / "main/jobs").iterdir() if p.name.startswith("try")]: told.append(f"trials left {left}")
     return told
 
+  def raised(self):
+    """What the programs of the task raised, as the next reply read it. A round that ended so leaves its files and its text of furb as they were, which looks like lost work."""
+    told = (part for said, in self.rows("select said from entry where kind = 'reply' order by row") for part in json.loads(said)[4])
+    return [*dict.fromkeys(text for who, text in told if who.startswith("from ") and "Traceback (most recent call last)" in text)]
+
   def seen(self):
-    """The control of the texts: each planted fault must be told, in the session that was found right."""
+    """The control of the texts and of what a program raised: each planted fault must be told, in the session that was found right."""
     disk, names, missed = self.folder / "root/text/engine.py", self.place / "texts.json", []
     def look(name):
       if not any(name in told for told in self.texts(self.n)): missed.append(name)
@@ -265,11 +297,16 @@ class Session:
     with contextlib.closing(sqlite3.connect(self.place / "reader/log", isolation_level=None)) as db: db.execute("delete from log where row = (select max(row) from log where kind = 'furb')")
     look("the agent reader runs")
     held = self.held(); held[""]["now"] += "#"; names.write_text(json.dumps(held)); look("texts.json names a text")
+    row, said = self.rows("select row, said from entry where kind = 'reply' order by row desc limit 1")[0]
+    said = json.loads(said); said[4].append(["from reply0", "Traceback (most recent call last): planted"])
+    with contextlib.closing(sqlite3.connect(self.place / "main/log", isolation_level=None)) as db: db.execute("update log set said = ?, long = null where row = ?", (json.dumps(said), row))
+    if not any("planted" in text for text in self.raised()): missed.append("what a program raised")
     return missed
 
   def judge(self, n):
     self.n, see = n, self.wrong.append
     for told in self.texts(n): see(told)
+    if raised := self.raised(): see(f"{len(raised)} programs of the task raised, the first: {raised[0][-900:]}")
     lines = collections.Counter((self.work / "out.txt").read_text().split())
     want = {f"{x}{i}" for i in range(1, n + 1) for x in "ab"}
     if twice := [x for x, count in lines.items() if count > 1]: see(f"done twice: {twice[:5]}")

@@ -45,6 +45,7 @@ class Play(Session):
   """A session whose model never has anything to say: each ask brings its own first programs."""
   words = "pass"
   def __init__(self, name):
+    self.shares = name not in ("early", "stillborn", "damaged", "foreign", "snapshot", "snapshot2")  # these harm the first snapshot, or count how many there are
     super().__init__(TMP / f"furb-breaks/{os.getpid()}/{name}", 1)
     (self.folder / "h/kits/scripted/words").write_text(self.words)
     self.begin()
