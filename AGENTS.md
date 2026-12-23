@@ -7,7 +7,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `window/window.py` is each widget of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
-- `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
+- `cargo xtask` is the one door for who works on furb: `check` is the only way to test. It proves what you changed and skips what held on the same files, and each change waits for it, so make it faster before you add to it, `land` is the one way into
   main and waits for a build alone, `land --after` plays each check there, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts the Rust that ships and what a model
   reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
@@ -18,6 +18,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Load the skill `window` before you design, change or judge what a person sees or does there.
+- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 

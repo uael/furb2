@@ -580,7 +580,7 @@ def line(said):
       me.dirty = True
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
-    case {"agents": now}:
+    case {"agents": dict(now)}:
       for name, about in now.items():
         if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about)

@@ -73,7 +73,7 @@ def boot(program, engine=orders.TEXTS["engine"], kits=(), **k):
   g = Interpreter(program, **k); g.ask("boot", json.dumps([orders.KERNEL, engine, kits]).encode())
   return g
 
-SCRIPT = [["created", "agent1", "script"], ["ask", "ask0", "int", "go", []],
+SCRIPT = [["created", "agent1", "script"], ["ask", "ask0", "int", "go", [], "@ada"],
   "import colorsys, os, time\nseen = [time.time(), random.random(), uuid.uuid4().hex, os.urandom(4), id(colorsys)]\nprint(seen)",
   "big = [str(i) * 3 for i in range(400000)]\nwait = asyncio.create_task(asyncio.sleep(5))\nprint(len(big))",
   "print(await bash('ls'))", ["done", "bash", [0, "src"], None], ["message", "@ada", "", "", "hello"],

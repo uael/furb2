@@ -695,6 +695,15 @@ def stillborn(s):
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
 @case
+def named(s):
+  """An agent whose name was that of a file of the session, such as its socket, ended the daemon."""
+  for label in "socket", "lock":
+    law((s.place / label).exists(), "no file is named", label, "so this proves nothing")
+    law(s.answer(s.ask(label, f"answer(await start_agent({label!r}))")) == f"{label}2", "the agent is named", s.said("answer")[-1])
+  s.rest(); s.again()
+  law(s.answer(s.ask("a", "answer(me.name)", to="socket2"), "socket2") == "socket2", "after a start it says", s.said("answer", "socket2"))
+
+@case
 def damaged(s):
   """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
   s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
@@ -731,13 +740,15 @@ def tables(s):
   now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
   s.end()
-  for version, says in (*((old, "Begin a new") for old in range(now)), (now + 1, "a newer furb")):
+  for version, says in (*((old, "Begin a new") for old in range(5)), (now + 1, "a newer furb")):
     change(f"pragma user_version = {version}")
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
-  change(f"pragma user_version = {now}"); s.begin_again()
+  for sql in "create table page(one integer)", "alter table life add column saved integer", "alter table life add column size integer", "pragma user_version = 5": change(sql)  # the first form with one agent
+  s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
+  law(change("pragma user_version") == [(now,)], "the log of version 5 has the version", change("pragma user_version"))
 
 @case
 def between(s):
@@ -891,7 +902,13 @@ def halts(s):
   s.until("way back", 30, lambda: s.said("back", "kid", calls=False))
   law(s.answer(s.ask("c", "answer(3)", to="kid"), "kid") == 3, "after the way back the agent says", s.said("answer", "kid"))
   law(not any(name.startswith("bash") for of, name in s.calls() if of == "kid"), "what it left still runs", s.calls())
-  s.send({"key": "end", "to": "main", "stop": id}); s.rest(); s.again()
+  s.send({"key": "end", "to": "main", "stop": id})
+  def asked():
+    """main has no answer for kid, and nothing waits for the whole, so a person is asked and nobody else."""
+    [of] = {said[1] for said in s.said("ask", calls=False) if said[5] == "kid"}
+    return [name for agent, name in s.calls() if agent == "main"] == [s.question(f"{of} cannot go on: two replies did nothing. What now?")]
+  s.until("one question to the people", 20, lambda: s.said("ask", calls=False)[-1][5] == "kid" and asked()); time.sleep(1); law(asked(), "after the question there runs", s.calls())
+  s.again()
   law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
 
 @case

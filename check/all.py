@@ -79,7 +79,7 @@ def imports(files, path, places):
 def found(files):
   """Each check of this tree by its name, as its head says it."""
   own = {"when": "change", "builds": False, "args": [], "places": RUST}
-  checks = dict.fromkeys(OWN, own)
+  checks = {name: {**own, "when": "after" if name == "docs" else "change"} for name in OWN}  # a broken link in a doc hurts nobody before the landing
   for path in files:
     if not re.fullmatch(r"check/[^/]+\.py|kits/[^/]+/try[^/]*\.py", path): continue
     head = re.search(r"(?ms)^# /// script$(.*?)^# ///$", (ROOT / path).read_text())
