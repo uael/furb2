@@ -16,6 +16,13 @@
 //! `row` numbers the events and the calls in the order in which they came. A call is named by its kind and its row, such as `bash12`, so no
 //! two calls share a name.
 //!
+//! # Going back
+//!
+//! An agent can go back to the moment before any event that it heard. That is an event too, `["back", row, ...]`, and it takes the next row as
+//! each event does. From there on the agent is what it was before `row`, and then heard this. The rows between the two stay in the log
+//! and are no part of its past any more, until it goes back to a moment among them. So nothing that happened is lost, and to undo a going
+//! back is to go back once more.
+//!
 //! # A copy
 //!
 //! [`Log::copy`] gives a whole file that stands at the end of an earlier step. It owes nothing to the file that it came from, so either of
@@ -162,6 +169,7 @@ pub struct Life {
 }
 
 /// The saved pages of an agent.
+#[derive(Default)]
 pub struct Pages {
   /// The place of each in the memory, counted in [`PAGE`].
   pub at: Vec<usize>,
@@ -263,9 +271,14 @@ impl Log {
     calls::question(&self.db, name)
   }
 
-  /// What the agent answered to a question that it was asked, by its name.
-  pub fn answer(&self, name: &str) -> Result<Option<Value>> {
+  /// What the agent answered to a question that it was asked, by its name, or why it has no answer.
+  pub fn answer(&self, name: &str) -> Result<Option<result::Result<Value, String>>> {
     calls::answer(&self.db, name)
+  }
+
+  /// Whether the agent went back to before a question that it was asked, by its name.
+  pub fn left(&self, name: &str) -> Result<bool> {
+    calls::left(&self.db, name)
   }
 
   /// The person who gave the command in this row.
@@ -286,19 +299,27 @@ impl Log {
     life::end(&mut self.db)
   }
 
-  /// The events after a row, each with its calls. A step that was cut is not among them.
-  pub fn past(&self, after: i64) -> Result<Vec<Past>> {
-    life::past(&self.db, after)
+  /// The moment to which a row belongs, as the row of its event: the row itself, or that of the event which caused the call in it. It is
+  /// none for a row that does not stand here, and for the event with which the agent begins and what came before that.
+  pub fn moment(&self, row: i64) -> Result<Option<i64>> {
+    life::moment(&self.db, row)
   }
 
-  /// Each change of the engine or of a kit that the agent heard, the oldest first.
-  pub fn changes(&self) -> Result<Vec<String>> {
-    life::changes(&self.db)
+  /// The events after a row, each with its calls. A step that was cut is not among them, and neither is what the agent left when it went
+  /// back. With `before` they are those that it had before the event in that row.
+  pub fn past(&self, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
+    life::past(&self.db, after, before)
+  }
+
+  /// Each change of the engine or of a kit that the agent heard, the oldest first, `before` as in [`Log::past`].
+  pub fn changes(&self, before: Option<i64>) -> Result<Vec<String>> {
+    life::changes(&self.db, before)
   }
 
   /// The turns with which its model was last asked. The next request begins with the same ones, so its provider finds them in its cache.
-  pub fn sent(&self) -> Result<Vec<Box<RawValue>>> {
-    life::sent(&self.db)
+  /// `before` is as in [`Log::past`].
+  pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
+    life::sent(&self.db, before)
   }
 
   /// The saved pages.
@@ -361,7 +382,9 @@ impl Log {
     entries::settings(&self.db)
   }
 
-  /// Its model as JSON: the name as `model`, the tokens that its last reply read as `used`, and the most that it can read as `window`.
+  /// Its model as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens its last
+  /// reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told one, and
+  /// `plan` says whether a subscription covers some of them.
   pub fn works(&self) -> Result<String> {
     entries::works(&self.db)
   }
@@ -372,7 +395,7 @@ impl Log {
     entries::about(&self.db)
   }
 
-  /// What the agent spent on each model, in words for a person.
+  /// What the agent spent on each model, in words for a person. A price that is unknown is said to be so.
   pub fn cost(&self) -> Result<String> {
     entries::cost(&self.db)
   }

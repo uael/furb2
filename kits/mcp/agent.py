@@ -2,7 +2,7 @@
 import json, shlex
 
 def _ask(words, given, show=None):
-  asked = {"servers": settings["servers"], "given": given}
+  asked = {"servers": settings["servers"], "given": given, "file": getattr(me, "mcp", "")}
   return bash(f"python3 -B {shlex.quote(settings['folder'] + '/mcp.py')} {shlex.join(words)}", json.dumps(asked), show=show)
 
 class Server:
@@ -18,6 +18,13 @@ class Server:
   def ask(self, method, **words):
     """Any other request, such as s.ask("resources/list"), for its JSON."""
     return _ask(["ask", self.name, method], words)
+
+async def _given(file):
+  """Take the servers of a file in the form of .mcp.json, for this agent and its copies alone, such as those that an editor names. No model is asked before each was tried."""
+  me.mcp = file
+  tried = _ask(["given"], {})
+  tried.before_reply = True
+  return f'Servers for you alone. await mcp("name") shows what the tools of one take.\n{await tried}'
 
 async def mcp(server="", show=None):
   """Connect to a server and read what its tools take, for its Server. With no name: which servers there are."""

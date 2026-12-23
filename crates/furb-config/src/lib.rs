@@ -14,7 +14,8 @@
 //! # Which value holds
 //!
 //! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. A
-//! model on the command line holds over them all. Kits stand in the project, in the home of furb and in furb itself. Of two with one name,
+//! model on the command line holds over them, and the file of the session over them all. A part `models."opus*"` of a file says what a kit
+//! does with some models alone: it holds over what that file and those before it say for all models. Kits stand in the project, in the home of furb and in furb itself. Of two with one name,
 //! the first of these places wins.
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
@@ -44,7 +45,9 @@ pub struct Shipped {
   pub home: PathBuf,
   /// The file with the settings of the person.
   pub mine: PathBuf,
-  /// The model that the command line gives for one run, over each file.
+  /// The file with the settings of this session alone, in its folder.
+  pub own: PathBuf,
+  /// The model that the command line gives for one run, over each file but that of the session.
   pub model: Option<String>,
 }
 
@@ -65,19 +68,25 @@ pub struct Kit {
   pub models: Vec<String>,
   /// The program in its folder that asks these models.
   pub program: String,
-  about: String,
-  default: bool,
+  /// Whether that program says who answers, when it is started with the word `who`.
+  pub who: bool,
+  /// The models that its manifest names, and the setting whose names are the start of more.
+  fixed: Vec<String>,
+  names: String,
+  /// The setting that turns it on, with what the kit is for.
+  on: config::Setting,
   settings: Vec<config::Setting>,
 }
 
 /// What somebody wants a setting to be.
 #[derive(Debug)]
 pub struct Wish {
-  /// The key, such as `kits.<name>.on`.
+  /// The key, such as `kits.<name>.on`, or `models."opus*".kits.<name>.<setting>` for some models alone.
   pub key: String,
   /// The value. A text is read as a person types it, and `default` takes the setting back.
   pub value: Value,
-  /// Where it goes: `mine` is the file of the person, `here` the part of that file for this folder, and `project` the file of the project.
+  /// Where it goes: `mine` is the file of the person, `here` the part of that file for this folder, or a folder such as `~/src` for the part
+  /// of that one, `project` the file of the project, and `session` that of the session.
   /// Nothing stands for the place where it counts.
   pub place: String,
 }
@@ -117,9 +126,14 @@ pub fn renewal(kernel: &str) -> String {
   shipped::renewal(kernel)
 }
 
-/// What a kit brings to an agent, or nothing when it brings no code.
-pub fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
-  shipped::run(config, kit)
+/// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
+pub fn names(pattern: &str, model: &str) -> bool {
+  config::names(pattern, model)
+}
+
+/// What a kit brings to an agent that works with a model, or nothing when it brings no code.
+pub fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
+  shipped::run(config, kit, model)
 }
 
 /// Reading the settings.
@@ -215,14 +229,20 @@ impl Config {
     self.0.trusts(shipped, home, name)
   }
 
-  /// The value of each setting of a kit, by its name without that of the kit.
-  pub fn given(&self, kit: &Kit) -> Value {
-    self.0.given(kit)
+  /// Whether a kit that is on answers for a model, or which models they answer for.
+  pub fn takes(&self, model: &str) -> Outcome<()> {
+    self.0.takes(model)
   }
 
-  /// Each model that a kit answers for, and what that kit still lacks before it can.
-  pub fn models(&self, home: &Path) -> Value {
-    self.0.models(home)
+  /// The value of each setting of a kit for a model, by its name without that of the kit.
+  pub fn given(&self, kit: &Kit, model: &str) -> Value {
+    self.0.given(kit, model)
+  }
+
+  /// Each model that a kit answers for, who answers for it, and why it cannot be used now when it cannot. `ask` starts the program of a kit
+  /// with the word `who`, and gives what it says.
+  pub fn models(&self, home: &Path, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
+    self.0.models(home, ask)
   }
 }
 
@@ -234,9 +254,9 @@ impl Kit {
 }
 
 impl Shipped {
-  /// What an agent runs on under these settings.
-  pub fn texts(&self, config: &Config) -> Result<Texts> {
-    shipped::texts(self, config)
+  /// What an agent that works with a model runs on under these settings.
+  pub fn texts(&self, config: &Config, model: &str) -> Result<Texts> {
+    shipped::texts(self, config, model)
   }
 
   /// What each kit that is on brings to a window: its name and its code.

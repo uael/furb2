@@ -412,11 +412,15 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
     match kind, w[1:]:
+      case "say", [to, "/", line]:  # an agent gives a command of a window
+        mine = line[1:].split(" ")[0] in sorts("command")
+        put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
+        if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text]:
         talk(agent, at, key, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
-      case "answer", [id, value]:
-        if asks(agent, id): talk(agent, at, key, who=agent, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+      case "answer", [id, value, *why]:
+        if asks(agent, id): talk(agent, at, key, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(agent, id, at, error="stopped")
       case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last")): put("ask", at, key, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
@@ -446,6 +450,9 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       over(agent, id, at, value)
       if (agent, id) in calls: calls[agent, id].answered = who
     case "stop", [id]: over(agent, id, at, error="stopped")
+    case "back", [_, _, stands, *_]:
+      for a in running(agent):
+        if a.name not in stands: over(agent, a.name, at, error="stopped")
     case "created", _: agents.setdefault(agent, State())
 
 def landed(text, at):
@@ -485,6 +492,7 @@ class Flow:
     for l in whole:
       try: l = json.loads(l)
       except ValueError: continue
+      if "again" in l: self.text = ""
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]
 
