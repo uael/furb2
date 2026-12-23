@@ -91,12 +91,13 @@
 //! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
 //! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
+pub use furb_machine::{Fault, Result};
+
 use compio::net::UnixStream;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap, fs, io, os, path::PathBuf, process::Child, result};
 
-mod fault;
 mod site;
 mod socket;
 
@@ -105,14 +106,6 @@ pub const MAIN: &str = "main";
 
 /// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
 pub const KEPT: usize = 256 << 10;
-
-/// Why no session can be reached, or why it refused, in words for a person.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
-
-/// What a session gives, or why it cannot be reached.
-pub type Result<T> = result::Result<T, Fault>;
 
 /// Where a session stands, and with what its daemon is started.
 pub struct Site {
@@ -257,7 +250,7 @@ impl Site {
 
 impl Daemon {
   /// None yet. `starts` says whether one may be started: who asks what only a daemon that runs can answer starts none.
-  pub fn new(starts: bool) -> Self { Self { child: None, starts: if starts { site::STARTS } else { 0 } } }
+  pub fn new(starts: bool) -> Self { site::daemon(starts) }
 
   /// Lets the daemon of a run end: its stdin ends, so it stops its jobs and goes. One that does not go is killed.
   pub fn end(self) -> io::Result<()> { site::end(self) }
@@ -283,7 +276,7 @@ impl May {
   pub const fn word(self) -> &'static str { socket::word(self) }
 
   /// What an ask takes. Its first programs run as they stand, and so does a type that calls something, with no model between.
-  pub fn asking(answer_type: &str, crafted: bool) -> Self { if crafted || answer_type.contains('(') { Self::Command } else { Self::Speak } }
+  pub fn asking(answer_type: &str, crafted: bool) -> Self { socket::asking(answer_type, crafted) }
 }
 
 /// The name of a person as a session writes it, such as `@bob` for `bob`, or why it is none.

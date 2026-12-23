@@ -24,8 +24,8 @@ pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item =
   put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
   spend(&to, &event.said)?;
   if kind(&event.said) == "back" {
-    // The saved pages, and what the agent knows of each file, are of a moment that it left.
-    to.execute_batch("delete from page; delete from seen; update life set saved = 0, size = 0;")?;
+    // What the agent knows of each file is of a moment that it left.
+    to.execute("delete from seen", [])?;
   }
   for name in &event.settles {
     settle(&to, name)?;

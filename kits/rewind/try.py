@@ -19,6 +19,8 @@ PLANTS = [
   ("no store ever goes", "tail -n +5", "tail -n +500"),
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
+  ("a repository inside is walked", "grep -zv '/$'", "cat"),
+  ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
 ]
 
 class Place:
@@ -30,6 +32,7 @@ class Place:
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True)
     (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
+    (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
     self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n")
     self.git("add", "."); self.git("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first")
 
@@ -90,7 +93,20 @@ def large(at):
   (at.work / "huge file").write_bytes(b"x" * (22 << 20))
   assert at.keep()[0] == tree and at.keep()[1] != big, big
 
-CASES = one_change, weeks, large
+def inside(at):
+  """A repository inside is of its own: it is not walked, nothing of it is kept, and it is counted."""
+  for name in "in ner", "other":
+    (at.work / name).mkdir(); (at.work / name / "x").write_text("x\n")
+    for words in ("init", "-q"), ("add", "."), ("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "its own"): subprocess.run(["git", *words], cwd=at.work / name, check=True)
+  (at.work / "new").write_text("mine\n")
+  tree, big = at.keep()
+  assert big == "0 2 /\t", big
+  assert not (at.base / "walked").exists(), (at.base / "walked").read_text()
+  store = {"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(at.work / ".git/furb/2026-01")}
+  held = subprocess.run(["git", "ls-tree", "--name-only", tree], cwd=at.work, env={**os.environ, **store}, capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
+  assert held == [".gitignore", "a", "new"], held
+
+CASES = one_change, weeks, large, inside
 
 def broken(text):
   told = []

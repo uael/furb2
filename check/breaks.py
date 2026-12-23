@@ -250,14 +250,39 @@ def who(s):
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
+def checkpoint(s):
+  """Send events until the memory on the disk is the one after the last of them. It goes there at each 32nd event since the daemon began."""
+  pages = s.place / "main/pages"
+  def row():
+    if not pages.is_file(): return 0
+    with pages.open("rb") as file: return int(file.read(200).split(b"\n")[1].split()[0])
+  count = lambda: s.rows("select count(*) from log where cause = 0")[0][0]
+  for _ in range(80):
+    end = time.monotonic() + 20
+    while count() % 32 == 0 and time.monotonic() < end:
+      if row() == s.rows("select max(row) from log")[0][0]: return
+      time.sleep(0.01)
+    s.send({"key": f"event{count()}", "to": "main", "stop": "none"})
+  law(False, "no checkpoint came, so this proves nothing")
+
+@case
+def slow(s):
+  """While the disk was slow to take the memory of an agent, no command of its session began and no end was heard."""
+  checkpoint(s)
+  pages, pipe = s.place / "main/pages", s.place / "main/pipe"
+  os.mkfifo(pipe)
+  pipe.rename(pages)  # who opens it waits for a writer, as for a disk that gives nothing
+  for n in range(32): s.send({"key": f"slow{n}", "to": "main", "stop": "none"})
+  law(s.answer(s.ask("a", "answer((await bash('echo on')).code)"), most=10) == 0, "the command did not end well")
+  try: os.close(os.open(pages, os.O_WRONLY | os.O_NONBLOCK))
+  except OSError: law(False, "no save waited, so this proves nothing")
+  checkpoint(s)
+
 @case
 def ticks(s):
   """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
   s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nanswer(1)")); s.rest()
-  for n in range(80):
-    if n and not s.rows("select 1 from life where saved < (select max(row) from log)")[0:]: break
-    s.send({"key": f"n{n}", "to": "main", "stop": "none"})
-  law(not s.rows("select 1 from life where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
+  checkpoint(s)
   s.again()
   s.answer(s.ask("b", "answer(2)")); s.rest()
   law(not s.said("tick", calls=False) and s.file("ticked") is None, "the clock came", s.said("tick", calls=False), "and the hook wrote", s.file("ticked"))
@@ -321,7 +346,7 @@ def alarm(s):
   while count() < 29: s.send({"key": f"n{count()}", "to": "main", "stop": "none"})
   for wait in 1.5, 5, 15, 45:  # a busy machine can take longer to its checkpoint than a short timer lasts
     id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); answer('awake')")
-    while s.rows("select saved < (select max(row) from log) from life")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
+    checkpoint(s)
     if not [1 for said in s.said("answer") if said[2] == id]: break
   else: law(False, "each timer was due before its checkpoint, so this proves nothing")
   s.end(); time.sleep(wait + 0.1); s.begin_again()
@@ -1247,7 +1272,7 @@ def spared(s, agent):
     db = sqlite3.connect(log); db.execute("pragma wal_checkpoint(truncate)").fetchall(); db.close()
     whole = log.read_bytes(); log.write_bytes(keeps(whole))
   def middle(whole):
-    at = whole.index(b"x" * 9000) // 4096 * 4096 + 4096
+    at = whole.index(b"x" * 4000) // 4096 * 4096  # a page of a long text holds nothing else but the number of the next one
     return whole[:at] + b"?" * 4096 + whole[at + 4096:]
   def gone():
     for p in home.glob("log*"):
@@ -1259,7 +1284,7 @@ def spared(s, agent):
     "damaged": lambda: broken(lambda whole: whole[:4096] + b"?" * (len(whole) - 4096)), "damaged in the middle": lambda: broken(middle), "gone": gone, "set aside just before a kill": half,
   }
   for n, (how, harm) in enumerate(harms.items(), 1):
-    fresh(); law(len(proven()) == 2, "after", n, "spares there stand", proven())
+    fresh(); s.until("two spares", 20, lambda: len(proven()) == 2)
     if how == "gone with its newest spare": fresh()
     lost = s.ask(f"lost{n}", f"await bash('echo {n}')\nanswer({n})", to=agent); s.answer(lost, agent); s.rest(); s.daemon.kill(); s.daemon.wait()
     harm()
@@ -1272,7 +1297,7 @@ def spared(s, agent):
           if turn == 0: s.daemon.kill(); s.daemon.wait(); continue  # a kill just after the spare took the place of the log
           id = s.ask(f"b{n}", "answer(x + 1)", to=agent)
           got = s.answer(id, agent, 40)
-          if told(): return id, got
+          if len(told()) == n: return id, got
           aged()  # nothing has read the damage yet, so the next spare finds it
           for _ in range(50): poke()
         s.daemon.kill(); s.daemon.wait()
@@ -1281,10 +1306,10 @@ def spared(s, agent):
     law(got == 42, "with a log that is", how, "the agent says", s.said("answer", agent))
     law(int(id[3:]) > int(lost[3:]), "with a log that is", how, "the name", id, "can be that of a lost call, after", lost)
     heard = told()
-    law(len(heard) == 1 and str(home / "log.lost") in heard[0], "with a log that is", how, "the agent hears", heard)
+    law(len(heard) == n and str(home / "log.lost") in heard[-1], "with a log that is", how, "the agent hears", heard)
     law(was is None or how in ("cut", "damaged", "damaged in the middle") or was in [p.read_bytes() for p in home.glob("log.lost*")], "with a log that is", how, "what stood in its place is gone")
     law(f'lost{n}"' in (home / "words.jsonl").read_text(), "what a person said after the spare stands nowhere")
-    s.again(); s.answer(s.ask(f"c{n}", "answer(1)", to=agent), agent); law(len(told()) == 1, "one more start tells it again", told())
+    s.again(); s.answer(s.ask(f"c{n}", "answer(1)", to=agent), agent); law(len(told()) == n, "one more start tells it again", told())
 
 @case
 def spare(s):

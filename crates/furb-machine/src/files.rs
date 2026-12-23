@@ -16,7 +16,8 @@
 //!
 //! # The files of furb itself
 //!
-//! What furb keeps for itself alone goes through [`keep`] and [`kept`]. Its first line says that furb made it, its [`Kind`] and its length.
+//! What furb keeps for itself alone goes through [`keep`] and [`kept`]. Its first line says that furb made it, its [`Kind`] and its length, and
+//! its second one is a note of who keeps it.
 //! Any other file in that place, and one that is torn, is set aside under another name. So nothing of another program is written over or
 //! deleted, whatever stands where furb looks for its own.
 //!
@@ -98,12 +99,31 @@ pub struct Kind {
   pub version: u32,
 }
 
-/// Opens a file that furb keeps for itself: it stands at the first byte of the text that [`keep`] put there, and the number says how many bytes
-/// there are. It gives nothing when no such text is there. Something else, or a part of a text, is set [`aside`] first.
-pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<(File, usize)>> { kept::kept(path, kind) }
+/// How many bytes stand before the text of a file that furb keeps for itself. A file can be mapped only from a multiple of the page of the
+/// machine, and this is one on each.
+pub const FRONT: usize = 1 << 16;
 
-/// Keeps `text` at `path` for furb itself, as [`replace`] does. A file of another kind that stands there is set [`aside`] first.
-pub fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, text) }
+/// A file that furb keeps for itself. No byte of it changes any more, since a new one takes its place whole. So it can be mapped.
+#[derive(Debug)]
+pub struct Kept {
+  /// The file.
+  pub file: File,
+  /// The line that was kept with the text.
+  pub note: String,
+  /// Where the text begins, which is after [`FRONT`] bytes.
+  pub from: u64,
+  /// How many bytes the text has.
+  pub size: usize,
+}
+
+/// Opens a file that furb keeps for itself, or gives nothing when none stands there. Something else, and a part of a text, gets another name.
+pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> { kept::kept(path, kind) }
+
+/// Keeps `text` and one line about it at `path` for furb itself, as [`replace`] does. Something else that stands there is set aside first.
+pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, note, text) }
+
+/// The [`FRONT`] bytes that [`keep`] puts before a text of this size. Who writes only what changed in a clone of the file needs them.
+pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind, note, size) }
 
 /// Copies an open file to a place where nothing stands. On a disk that can, both share their blocks, so it takes no time.
 ///

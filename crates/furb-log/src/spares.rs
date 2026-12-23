@@ -54,6 +54,8 @@ fn next(log: &Path, now: f64) -> i64 {
 
 pub(crate) fn stand(log: &Path) -> bool { !spares(log).is_empty() }
 
+pub(crate) fn log_or_spare(log: &Path) -> bool { log.exists() || stand(log) }
+
 /// When the last spare was taken, in seconds since 1970, or 0 when none stands.
 #[expect(clippy::cast_precision_loss, reason = "a time in whole seconds is exact in it")]
 pub(crate) fn last(log: &Path) -> f64 { spares(log).first().map_or(0.0, |time| *time as f64) }
