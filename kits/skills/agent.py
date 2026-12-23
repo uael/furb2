@@ -95,7 +95,7 @@ async def listed(*event):
     about = front["description"] or next((row.strip() for row in re.sub(r"(?s)^---.*?\n---", "", text).split("\n") if row.strip() and row[0] != "#"), "")  # a command may say nothing of itself
     found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
     own = any(f"{machine.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
-    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(HOMES) else 1
+    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path and path[:7] != "furb://" else 2 if path.startswith(HOMES) else 1  # what comes with furb is cut as late as those of this project
   if mine < me.looks: return found  # a look that began later knows more
   me.skills = found
   if not me.given.get("bare"): stand("skills", _list(found, ranks))  # one that answers from what it is sent alone gets a skill by its name

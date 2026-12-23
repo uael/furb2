@@ -25,6 +25,7 @@ PLANTS = [
   ("the code of a skill that is off runs on", "in kits: _off(code)", "in kits: pass"),
   ("a skill changes on disk and its agent goes on with the old text", "    if on[path] in stays: stand(on[path], text)", "    pass"),
   ("a skill whose file is gone still binds", "    if name not in found: _let_go(name),", "    if False: _let_go(name),"),
+  ("a skill of furb is as far as that of any kit", ' and path[:7] != "furb://"', ""),
   ("the list has no bound", "      if len(text()) <= MOST: break", "      if True: break"),
   ("a list that was cut does not say so", " * any(len(found[name][0]) >", " * any(False and len(found[name][0]) >"),
   ("the skills of a far place take the room of those of this repository", "  for rank in 4, 3, 2, 1, 0:", "  for rank in 0, 1, 2, 3, 4:"),
@@ -157,12 +158,13 @@ def bounded(texts, Walk):
   """However many skills there are the list is short, each name stands there, the nearest ones keep what is said of them, and it says that it was cut."""
   long = "Use when " + "a task that takes many words to tell " * 8
   has = {f"~/.agents/skills/own{n}/SKILL.md": place(f"own{n}", f"Use when own {n} is what the task needs.") for n in range(60)} | {f"/plug/skills/p{n}/SKILL.md": place(f"p{n}", long) for n in range(90)}
-  has[".agents/skills/near/SKILL.md"] = place("near", long); has["~/.agents/skills/zone/SKILL.md"] = place("zone", long, "metadata:\n  github: https://github.com/one\n")
+  has[".agents/skills/near/SKILL.md"] = place("near", long); has["furb://kits/on/skills/works/SKILL.md"] = place("works", long); has["~/.agents/skills/zone/SKILL.md"] = place("zone", long, "metadata:\n  github: https://github.com/one\n")
   w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": "https://github.com/one/repo/tree/main"}')
   [text] = w.reads("skills")
   if len(text) > 11_000 or "skills(" not in text.split("\n")[-1]: return f"the list has {len(text)} characters and ends with {text[-200:]}"
-  if lacks := [n for n in ("own59", "near", "zone", "p0", "p89") if n not in text]: return f"the list lacks {lacks}"
+  if lacks := [n for n in ("own59", "near", "works", "zone", "p0", "p89") if n not in text]: return f"the list lacks {lacks}"
   if not text.startswith("zone (for this repository): " + long.strip()): return f"the list begins with {text[:200]}"
+  if text.find(f"works: {long.strip()}") not in range(text.index("own0:")): return "what is said of a skill of furb is cut with those of far places"
   if f"near: {long.strip()}" not in text or "Use when own 59 is what the task needs." not in text: return "what is said of a near skill is cut before that of a far one"
 
 def heads(texts, Walk):
