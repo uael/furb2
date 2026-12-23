@@ -846,7 +846,14 @@ socket, so what is said stands in the log like what is typed.
 | How the voice plays | As a media stream through an `<audio>`, since WebKit takes only that out of what the microphone hears | 86. Straight from Web Audio (40): the phone can hear the voice and take it for him |
 | How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
 | How he finds the page | `/voice` writes its address and a code for the camera, as text, so any window and any terminal shows it | 90. A part of the window (55): more code for the same text |
+| What becomes of a lost connection | The page keeps each packet until the server has it, and sends it again. The server keeps the phone only as long as its connection, so an answer that nobody can hear waits in the log for his next call | 90. A phone that counts as there until 12 s of silence (30) reads the answer to nobody |
+| When the machine starts again | The page answers once furb is opened | 80. A service of the system that opens it (0): he wants none |
 | What another agent asks him | The server gives it to `voice` once, as a message about `question`, while he is in a call, with what `choose()` says of each answer. `voice` says it in his language, and gives his answer back to the server, which takes none before he spoke | 84. The text of the question read aloud as it stands (60): it can hold code, and another language. A hook of the agent that asks (55): it cannot know whether he is there |
+
+`kits/voice/try.py` proves this with stand-ins, its `page` in two browsers and its `real` with a real model, and it pays nothing for speech. What it
+cannot show needs his yes, since each call of speech is paid, and his phone: that he is understood in a car, that the voice comes soon enough, that an
+iPhone gives its microphone back after a call and a lock, and that Tailscale serves the page. After such a talk, `voice/heard.jsonl` in the folder of
+the session holds each piece with its `turn` and the quiet before it: set `FINISHED` in `voice.py` on that, and never on a feeling.
 
 ### 32. Going back
 
