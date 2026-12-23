@@ -53,10 +53,10 @@ n = sum(name.startswith("reply") for name, _ in ask["history"])
 print(json.dumps({"text": words[n] if n < len(words) else "pass"}), flush=True)
 print(json.dumps({"done": {"used": 1000 + n}}), flush=True)
 '''
-TAILSCALE = '''#!/bin/sh
+TAILSCALE = '''#!/bin/bash
 cd "$(dirname "$0")"
 [ "$1" = status ] && echo '{"Self": {"DNSName": "mac.tail.ts.net.", "UserID": 7}, "User": {"7": {"LoginName": "ada@example.com"}}}' && exit
-echo "$@" >> served; echo $$ > serving; exec sleep 600
+echo "$@" >> served; echo $$ > serving; exec -a "$0" sleep 600
 '''
 
 
@@ -70,6 +70,36 @@ def free():
   with socket.socket() as one:
     one.bind(("127.0.0.1", 0))
     return one.getsockname()[1]
+
+
+def processes(folder, word=""):
+  """The processes that name a folder and a word in their command. With no word also all that they started, which may name neither."""
+  lines = subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()
+  rows = [(int(pid), int(parent), command) for pid, parent, command in (line.split(None, 2) for line in lines if len(line.split(None, 2)) == 3)]
+  found = {pid for pid, _, command in rows if f"{folder}/" in command and word in command}
+  while not word and (more := {pid for pid, parent, _ in rows if parent in found} - found):
+    found |= more
+  return found
+
+
+def kill(folder, word=""):
+  """End the processes of a folder, and give those that were there."""
+  found = processes(folder, word)
+  for pid in found:
+    with contextlib.suppress(ProcessLookupError):
+      os.kill(pid, signal.SIGKILL)
+  return found
+
+
+def remove(folder):
+  """Delete a folder with each process that still works in it."""
+  for _ in range(100):
+    kill(folder)
+    shutil.rmtree(folder, ignore_errors=True)
+    if not folder.exists():
+      return
+    time.sleep(0.1)
+  print(f"{folder} cannot be deleted", flush=True)
 
 
 @functools.cache
@@ -169,8 +199,7 @@ class Yard:
     return self
 
   async def __aexit__(self, *_):
-    for word in "voice.py", " keep ", " serve ", "bin/tailscale":  # the server first, since it starts a daemon that ends
-      self.kill(word)
+    await until("the end of its programs", lambda: not kill(self.base))  # one that is ended can have started another one just before
     await self.services.runner.cleanup()
 
   def serve(self):
@@ -180,14 +209,10 @@ class Yard:
     with socket.socket() as one:
       return one.connect_ex(("127.0.0.1", self.port)) == 0
 
-  def pids(self, word):
-    lines = subprocess.run(["ps", "-axo", "pid=,command="], capture_output=True, text=True).stdout.splitlines()
-    return [int(line.split()[0]) for line in lines if str(self.base) in line and word in line]
-
-  def kill(self, word):
-    for pid in self.pids(word):
-      with contextlib.suppress(ProcessLookupError):
-        os.kill(pid, signal.SIGKILL)
+  async def ends(self):
+    """Kill the server of the page, and wait until that one is gone. Another one can take its port within a second, so the port alone does not say it."""
+    old = kill(self.base, "voice.py")
+    await until("the end of the server", lambda: not old & processes(self.base, "voice.py"))
 
   def furb(self, *words):
     return subprocess.run([FURB, *words], cwd=self.room, env=self.env, capture_output=True, text=True, timeout=60).stdout
@@ -233,10 +258,28 @@ class Phone:
     self.reads = asyncio.ensure_future(self.read())
 
   async def drop(self):
+    if not self.socket:
+      return
     self.reads.cancel()
     await self.socket.close()
     await self.http.close()
     self.socket = None
+
+  async def cut(self):
+    """The phone is gone while sound of it is on its way. The server stands still until then, so it always finds that sound and nobody to answer."""
+    server = processes(self.yard.base, "voice.py")
+    for pid in server:
+      os.kill(pid, signal.SIGSTOP)
+    await asyncio.sleep(0.5)  # what the server sent before is read by then: a socket that closes on unread bytes takes the sound along
+    self.reads.cancel()
+    for _ in range(10):
+      await self.send(bytes(2 * FRAME))
+    self.socket._writer.transport.abort()
+    await self.http.close()
+    self.socket = None
+    await asyncio.sleep(0.2)
+    for pid in server:
+      os.kill(pid, signal.SIGCONT)
 
   async def read(self):
     async for message in self.socket:
@@ -265,16 +308,19 @@ class Phone:
       if "ack" in state:
         self.queue = [one for one in self.queue if one[0] > state["ack"]]
 
+  async def send(self, pcm):
+    self.count += 1
+    packet = struct.pack("<IB", self.count, 0) + sound.pack(array.array("h", pcm))[0]
+    self.queue.append((self.count, packet))
+    if self.socket:
+      with contextlib.suppress(ConnectionError):
+        await self.socket.send_bytes(packet)
+
   async def speak(self, pcm, quiet=3):
     """Send sound at the pace of a microphone, with some quiet after it."""
     pcm += bytes(int(quiet * 32000))
     for at in range(0, len(pcm) - 2 * FRAME, 2 * FRAME):
-      self.count += 1
-      packet = struct.pack("<IB", self.count, 0) + sound.pack(array.array("h", pcm[at:at + 2 * FRAME]))[0]
-      self.queue.append((self.count, packet))
-      if self.socket:
-        with contextlib.suppress(ConnectionError):
-          await self.socket.send_bytes(packet)
+      await self.send(pcm[at:at + 2 * FRAME])
       await asyncio.sleep(0.1)
 
   def told(self, kind):
@@ -297,8 +343,7 @@ async def answers(yard, phone):
   assert yard.services.read == [["fr_marie_neutral", "There are forty two files."]], yard.services.read
   assert yard.services.heard[0]["seconds"] > len(said) / 32000 - 0.5, "a part of what he said is lost"
   await phone.drop()
-  yard.kill("voice.py")
-  await until("the end of the server", lambda: not yard.stands(), 5)
+  await yard.ends()
   await until("another server", yard.stands)
   await phone.call()
   await asyncio.sleep(2)
@@ -383,13 +428,12 @@ async def lost(yard, phone):
   half = len(said) // 6400 * 3200
   await phone.speak(said[:half], 0)
   await phone.drop()
-  yard.kill("voice.py")
-  await until("the end of the server", lambda: not yard.stands(), 5)
+  await yard.ends()
   await phone.speak(said[half:])
   await until("another server", yard.stands)
   await phone.call()
   await until("his words", lambda: phone.told("sent") or phone.told("waits"))
-  yard.kill(" serve ")
+  kill(yard.base, " serve ")
   await until("the voice", lambda: phone.told("rests"))
   assert [one[3] for one in yard.log("message")] == ["Count the files."], yard.log("message")
   assert yard.services.heard[-1]["seconds"] > len(said) / 32000 - 0.5, f"a part of what he said is lost: {yard.services.heard}"
@@ -397,13 +441,15 @@ async def lost(yard, phone):
 
 
 async def away(yard, phone):
-  """He hangs up before the answer comes, and the server ends. The answer waits for his next call."""
+  """His phone is gone before the answer comes, with sound on its way, and then the server ends. The answer is read to nobody, and waits for his next
+  call."""
   await phone.speak(speech("Please count all the files of the project."), 2.5)
   await until("his words", lambda: yard.log("message"))
-  await phone.drop()
+  await phone.cut()
   await until("an answer", lambda: yard.log("say", True))
-  yard.kill("voice.py")
-  await until("another server", lambda: not yard.stands(), 5)
+  await until("the server to read it", yard.told)
+  await asyncio.sleep(1)
+  await yard.ends()
   await until("another server", yard.stands)
   assert not yard.services.read, "it speaks to nobody"
   await phone.call()
@@ -486,6 +532,7 @@ PLANTS = [
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
   (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
+  (away, "voice.py", "with contextlib.suppress(ConnectionError):  # he can be gone", "with contextlib.nullcontext():  # he can be gone"),
   (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
   (stranger, "voice.py", "or login != self.owner", ""),
   (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),
@@ -769,18 +816,25 @@ async def main(names):
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
     if why and not (plant and ran):
       print(why, past(BASE / name), flush=True)
+    if good:
+      await asyncio.to_thread(remove, BASE / name)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
   await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
-  while not bad and BASE.exists():  # a program that a killed session left can still write there
-    shutil.rmtree(BASE, ignore_errors=True)
   return f"{bad} faults, see {BASE}" if bad else 0
 
 
 if __name__ == "__main__":
   if not os.path.exists(FURB):
     sys.exit(f"{FURB} is not built")
+  for old in BASE.parent.glob("[0-9]*"):  # what broke stays until the next run. The name is the process of the run, so one that goes on keeps its folder
+    if old == BASE or subprocess.run(["ps", "-p", old.name], capture_output=True).returncode:
+      remove(old)
   BASE.mkdir(parents=True)
   if "page" in sys.argv:
-    sys.exit(asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else BASE / "pictures"))))
-  sys.exit(asyncio.run(real() if "real" in sys.argv else main(sys.argv[1:])))
+    bad = asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else TMP / "furb-voice-pictures")))
+  else:
+    bad = asyncio.run(real() if "real" in sys.argv else main(sys.argv[1:]))
+  if not bad:
+    remove(BASE)
+  sys.exit(bad)
