@@ -1,42 +1,31 @@
-//! The log as people look at it.
+//! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
 use crate::Result;
-use rusqlite::{Connection, OptionalExtension as _, Params, Row, params};
-use serde::Serialize;
-
-/// A row, but what it says.
-#[derive(Serialize)]
-struct Fact<'a> {
-  n: i64,
-  mind: &'a str,
-  row: i64,
-  cause: i64,
-  at: f64,
-  cut: Option<&'a str>,
-}
-
-/// The columns that `fact` reads, for those rows.
-macro_rules! rows {
-  ($which:literal) => { concat!("select n, mind, row, cause, at, cut, said from fact ", $which) };
-}
+use rusqlite::{Connection, OptionalExtension as _, Params, params};
 
 pub(crate) fn facts(db: &Connection, after: i64, most: i64, to: &mut Vec<u8>) -> Result<i64> {
-  let mut ask = db.prepare_cached(rows!("where n > ? order by n limit ?"))?;
+  let mut ask = db.prepare_cached(r#"select n, '{"fact":' || fact || '}' || char(10) from shown where n > ? order by n limit ?"#)?;
   let (mut rows, mut last) = (ask.query(params![after, most])?, after);
   while let Some(row) = rows.next()? {
-    to.extend_from_slice(b"{\"fact\":");
-    last = fact(row, to)?;
-    to.extend_from_slice(b"}\n");
+    last = row.get(0)?;
+    to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);
   }
   Ok(last)
 }
 
 pub(crate) fn older(db: &Connection, before: i64, most: i64, to: &mut Vec<u8>) -> Result<()> {
-  list(db, "older", rows!("where n in (select n from log where n < ? order by n desc limit ?) order by n"), (params![before, most], to))
+  let ask = r#"select '{"older":[' || coalesce(string_agg(fact, ',' order by n), '') || ']}' || char(10) from (select * from shown where n < ? order by n desc limit ?)"#;
+  put(db, ask, params![before, most], to)
 }
 
 pub(crate) fn open_facts(db: &Connection, to: &mut Vec<u8>) -> Result<()> {
-  list(db, "open", rows!("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n"), ([], to))
+  let ask = r#"select '{"open":[' || coalesce(string_agg(fact, ',' order by n), '') || ']}' || char(10) from shown where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row)"#;
+  put(db, ask, [], to)
+}
+
+/// Write the one text that a question gives.
+fn put(db: &Connection, ask: &str, words: impl Params, to: &mut Vec<u8>) -> Result<()> {
+  Ok(db.prepare_cached(ask)?.query_row(words, |row| Ok(to.extend_from_slice(row.get_ref(0)?.as_bytes()?)))?)
 }
 
 pub(crate) fn heard(db: &Connection, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
@@ -87,35 +76,8 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
   Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
 }
 
-/// Write the rows of a question as one line, under this name.
-fn list(db: &Connection, name: &str, ask: &str, (words, to): (impl Params, &mut Vec<u8>)) -> Result<()> {
-  let mut ask = db.prepare_cached(ask)?;
-  let (mut rows, mut between) = (ask.query(words)?, "");
-  to.extend([r#"{""#, name, r#"":["#].into_iter().flat_map(str::bytes));
-  while let Some(row) = rows.next()? {
-    to.extend_from_slice(between.as_bytes());
-    fact(row, to)?;
-    between = ",";
-  }
-  to.extend_from_slice(b"]}\n");
-  Ok(())
-}
-
 fn pairs(db: &Connection, ask: &str) -> Result<Vec<(String, String)>> {
   let mut ask = db.prepare_cached(ask)?;
   let got = ask.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
   Ok(got.collect::<rusqlite::Result<_>>()?)
-}
-
-/// Write a row as JSON, straight from the page of the store, and give its number. What it says is JSON already, so it goes as it stands.
-fn fact(row: &Row, to: &mut Vec<u8>) -> Result<i64> {
-  let text = |at| Ok::<_, rusqlite::Error>(row.get_ref(at)?.as_str_or_null()?);
-  let n = row.get(0)?;
-  let fact = Fact { n, mind: text(1)?.unwrap_or_default(), row: row.get(2)?, cause: row.get(3)?, at: row.get(4)?, cut: text(5)? };
-  serde_json::to_writer(&mut *to, &fact)?;
-  to.pop();
-  to.extend_from_slice(b",\"said\":");
-  to.extend_from_slice(text(6)?.unwrap_or("null").as_bytes());
-  to.push(b'}');
-  Ok(n)
 }

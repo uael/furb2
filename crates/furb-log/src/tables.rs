@@ -4,7 +4,7 @@ use crate::{Log, Result};
 use rusqlite::Connection;
 use std::path::Path;
 
-const TABLES: &str = "
+const TABLES: &str = r#"
 pragma journal_mode = wal;
 pragma synchronous = full;
 create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
@@ -22,7 +22,9 @@ create table if not exists spent(
   primary key(mind, model)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
-";
+create temp view if not exists shown as
+  select n, format('{"n":%d,"mind":%s,"row":%d,"cause":%d,"at":%!.17g,"cut":%s,"said":%s}', n, json_quote(mind), row, cause, at, json_quote(cut), coalesce(said, 'null')) as fact from fact;
+"#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   let db = Connection::open(path)?;

@@ -38,14 +38,14 @@ use crate::{look::Look, session::MAIN};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize, Serializer};
 use serde_json::{Value, json, value::RawValue};
-use std::{borrow::Cow, collections::BTreeMap, rc::Rc};
+use std::{borrow::Cow, collections::BTreeMap, io::Write as _, rc::Rc};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
 /// So much of it is read at once.
 const PART: usize = 16 << 10;
 /// Room larger than this is given back once what filled it is gone.
-const KEPT: usize = 256 << 10;
+pub(crate) const KEPT: usize = 256 << 10;
 
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -74,7 +74,6 @@ pub(crate) enum Asked<'a> {
 }
 
 /// What a session last said of something, with a number that grows at each change of anything.
-#[derive(Default)]
 pub(crate) struct News<T> {
   pub(crate) n: u64,
   pub(crate) now: T,
@@ -153,21 +152,16 @@ impl Client {
   /// What was sent leaves its room to what is said next.
   pub(crate) fn sent(&mut self, mut bytes: Vec<u8>) {
     self.sending = false;
-    if self.said.is_empty() && bytes.capacity() <= KEPT {
+    if self.said.is_empty() {
       bytes.clear();
+      bytes.shrink_to(KEPT);
       self.said = bytes;
     }
   }
 
   /// Say that the log holds what it sent.
   pub(crate) fn keep(&mut self, key: &str, n: i64, row: i64) {
-    #[derive(Serialize)]
-    struct Took<'a> {
-      kept: &'a str,
-      n: i64,
-      row: i64,
-    }
-    self.put(&Took { kept: key, n, row });
+    let _whole = writeln!(self.said, r#"{{"kept":{},"n":{n},"row":{row}}}"#, json!(key));
   }
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {
@@ -231,15 +225,6 @@ pub(crate) async fn lines(mut stream: &UnixStream, mut text: Vec<u8>) -> Option<
       return Some((before + end + 1, text));
     }
   }
-}
-
-/// Take away what was read of a room, and the room itself when one long line made it large.
-pub(crate) fn rest(mut text: Vec<u8>, end: usize) -> Vec<u8> {
-  text.drain(..end);
-  if text.is_empty() && text.capacity() > KEPT {
-    return Vec::new();
-  }
-  text
 }
 
 pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {

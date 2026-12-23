@@ -10,7 +10,7 @@ use crate::{
   shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_agent::{Guest, Heap, Said, Stopped};
+use furb_agent::{Guest, Heap, Stopped};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Answer, Change, Got, Places, Wanted}, job::{self, How, Keeper, Spec}};
 use futures_util::{FutureExt as _, select_biased};
@@ -207,17 +207,9 @@ fn flows(said: &str) -> bool {
 
 /// Keep what is said of a mind, with a new number when it is new.
 fn note<T: PartialEq>(all: &mut BTreeMap<String, News<T>>, (mind, now): (&str, T), news: &mut u64) {
-  match all.get_mut(mind) {
-    Some(old) if old.now == now => {}
-    old => {
-      *news += 1;
-      let new = News { n: *news, now };
-      if let Some(old) = old {
-        *old = new;
-      } else {
-        all.insert(mind.to_owned(), new);
-      }
-    }
+  if all.get(mind).is_none_or(|old| old.now != now) {
+    *news += 1;
+    all.insert(mind.to_owned(), News { n: *news, now });
   }
 }
 
@@ -285,7 +277,7 @@ async fn opened(from: Image) -> Result<Opened> {
   let prints = prints(heap.memory());
   for event in past {
     heap.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
-    let said = Said::of(heap.said()).map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let said = heap.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let acts: Vec<&RawValue> = serde_json::from_str(said.acts.get())?;
     if !acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
       return Err(Fault::Refused(format!("row {} of the past gives other acts now: {acts:?} and not {:?}", event.row, event.acts)));
@@ -668,7 +660,7 @@ impl Session {
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step) -> Result<Vec<Task>> {
-    let said = Said::of(heap.said()).map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let said = heap.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
     let (event, clock, says) = (&step.event, said.clock, serde_json::from_str::<Vec<&RawValue>>(said.acts.get())?);
     let (acts, count) = (self.log.took(step, &says, said.waits.get())?, says.len());
     if self.waits.get(&event.mind).is_none_or(|old| old.now != said.waits.get()) {
@@ -1136,7 +1128,7 @@ impl Session {
 
   /// What a client asked, line by line.
   fn heard(&mut self, client: u64, lines: Option<(usize, Vec<u8>)>) -> Result<Vec<Task>> {
-    let Some((end, text)) = lines else {
+    let Some((end, mut text)) = lines else {
       self.clients.remove(&client);
       return Ok(Vec::new());
     };
@@ -1194,7 +1186,9 @@ impl Session {
         None => self.hear(&event.mind.clone(), event),
       }
     }
-    tasks.extend(self.clients.get(&client).map(|one| Task::Hear { client, stream: Rc::clone(&one.stream), rest: door::rest(text, end) }));
+    text.drain(..end);
+    text.shrink_to(door::KEPT);
+    tasks.extend(self.clients.get(&client).map(|one| Task::Hear { client, stream: Rc::clone(&one.stream), rest: text }));
     Ok(tasks)
   }
 

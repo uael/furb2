@@ -29,22 +29,10 @@ impl<'a> Arena<'a> {
     Vec::new_in(self)
   }
 
-  /// A list with room for so many.
-  pub(crate) fn room<T>(self, many: usize) -> List<'a, T> {
-    let mut list = self.list();
-    list.reserve_exact(many);
-    list
-  }
-
   pub(crate) fn all<T>(self, items: impl IntoIterator<Item = T>) -> List<'a, T> {
     let mut list = self.list();
     list.extend(items);
     list
-  }
-
-  /// Items with others before them.
-  pub(crate) fn led<T>(self, first: impl IntoIterator<Item = T>, items: impl IntoIterator<Item = T>) -> List<'a, T> {
-    self.all(first.into_iter().chain(items))
   }
 
   pub(crate) fn copy(self, text: &str) -> &'a str {

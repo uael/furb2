@@ -1,7 +1,7 @@
 //! One living Python, and how words pass into it and out of it.
 
 use crate::{Fault, Said, Stopped, doors::{Door, Doors, Host}, fault::guest};
-use std::{io::{Cursor, Write as _}, ops::Range, pin::pin, task::{Context, Poll, Waker}};
+use std::{io::{Cursor, Write as _}, ops::Range};
 use wasmtime::Store;
 
 pub(crate) struct Heap {
@@ -12,19 +12,6 @@ pub(crate) struct Heap {
   pub(crate) boot: Door,
   /// Where in its memory the answer of the last step stands.
   pub(crate) said: Range<usize>,
-}
-
-pub(crate) fn whole<T>(work: impl Future<Output = T>) -> T {
-  let (mut work, mut again) = (pin!(work), Context::from_waker(Waker::noop()));
-  loop {
-    if let Poll::Ready(got) = work.as_mut().poll(&mut again) {
-      return got;
-    }
-  }
-}
-
-pub(crate) fn read(text: &str) -> Result<Said<'_>, Stopped> {
-  serde_json::from_str(text).map_err(|why| Stopped::Raised(why.to_string()))
 }
 
 impl Heap {
@@ -41,7 +28,11 @@ impl Heap {
     self.doors.memory.write(&mut self.store, at, bytes).map_err(guest)
   }
 
-  pub(crate) fn said(&self) -> &str {
+  pub(crate) fn said(&self) -> Result<Said<'_>, Stopped> {
+    serde_json::from_str(self.text()).map_err(|why| Stopped::Raised(why.to_string()))
+  }
+
+  fn text(&self) -> &str {
     self.memory().get(self.said.clone()).and_then(|text| str::from_utf8(text).ok()).unwrap_or_default()
   }
 
@@ -61,7 +52,7 @@ impl Heap {
   pub(crate) async fn call(&mut self, door: &Door, words: &[&[u8]]) -> Result<(), Stopped> {
     match self.pass(door, words).await {
       Ok(true) => Ok(()),
-      Ok(false) => Err(Stopped::Raised(self.said().to_owned())),
+      Ok(false) => Err(Stopped::Raised(self.text().to_owned())),
       Err(why) => Err(Stopped::Cut { program: self.store.data().runs.clone(), why: format!("{:#}", why.root_cause()) }),
     }
   }

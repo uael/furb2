@@ -5,10 +5,11 @@ mod counts;
 mod draw;
 mod term;
 
-use crate::{Here, arena::Arena, config::{Config, Stamp, stamp}, fault::{Fault, Result}, shipped::Shipped, talk, tree::{Tree, each}};
+use crate::{Here, arena::Arena, config::{Config, Stamp, stamp}, fault::{Fault, Result}, shipped::Shipped, talk, tree::Tree};
 use bumpalo::Bump;
-use furb_agent::{Guest, Heap, Said, Stopped, whole};
+use furb_agent::{Guest, Heap, Stopped};
 use furb_machine::files;
+use futures_executor::block_on;
 use draw::Painter;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::Serialize;
@@ -40,6 +41,9 @@ struct Texts {
   base: String,
   kits: BTreeMap<String, String>,
 }
+
+/// What the parts ask of the window: a kind and two words, of which some are null.
+type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
 
 /// What the parts must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
 #[derive(Default)]
@@ -142,12 +146,12 @@ fn fresh(here: &Here, guest: &Guest, texts: &Texts) -> Result<Heap> {
   let image = match fs::read(&path) {
     Ok(image) => image,
     Err(_) => {
-      let image = whole(guest.boot(&texts.base))?;
+      let image = block_on(guest.boot(&texts.base))?;
       files::replace(&path, &image).map_err(Fault::at(&path))?;
       image
     }
   };
-  Ok(whole(guest.wake(&image, 0))?.with_fuel(FUEL))
+  Ok(block_on(guest.wake(&image, 0))?.with_fuel(FUEL))
 }
 
 /// What the parts kept when they last ran, or nothing.
@@ -449,20 +453,19 @@ impl Window<'_> {
   /// Give the events of one moment to the parts, do what they ask, and show what they give.
   fn step(&mut self, acting: bool, events: &mut Events, arena: Arena<'_>) -> Result<()> {
     self.row += 1;
-    let done = whole(self.heap.step(now(), self.row, events.whole()));
+    let done = block_on(self.heap.step(now(), self.row, events.whole()));
     events.0.clear();
-    let said = done.and_then(|()| Said::of(arena.copy(self.heap.said())));
-    let said = said.and_then(|said| Ok((said, Tree::of(said.waits.get(), arena).map_err(|why| Stopped::Raised(why.to_string()))?)));
-    let (said, tree) = match said {
+    let said = done.and_then(|()| self.heap.said()).map(|said| (said.clock, arena.copy(said.acts.get()), arena.copy(said.waits.get())));
+    let (clock, acts, tree) = match said {
       Ok(said) => said,
       Err(why) => return self.failed(why),
     };
     self.faults = 0;
-    self.clock = said.clock;
-    for act in each(said.acts.get(), arena)? {
+    self.clock = clock;
+    for act in serde_json::from_str::<Vec<Ask>>(acts)? {
       self.act(acting, act, arena)?;
     }
-    let text = self.painter.frame(tree, self.size, arena)?;
+    let text = self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?;
     self.term.write(text.as_bytes())?;
     if let Some(news) = self.painter.news() {
       self.next.made(&[news]);
@@ -488,11 +491,9 @@ impl Window<'_> {
     self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
   }
 
-  fn act(&mut self, acting: bool, act: &str, arena: Arena<'_>) -> Result<()> {
-    let words = each(act, arena)?;
-    let one = words.get(1).copied().unwrap_or("null");
-    let tree = |json| Tree::of(json, arena);
-    match tree(words.first().copied().unwrap_or("null"))?.text() {
+  fn act(&mut self, acting: bool, (kind, one, more): Ask<'_>, arena: Arena<'_>) -> Result<()> {
+    let (one, tree) = (one.get(), |json| Tree::of(json, arena));
+    match tree(kind.get())?.text() {
       "send" => {
         // An event has a key. One that the state holds already began with a key press of an earlier step.
         let key = tree(one)?.get("key").text();
@@ -505,7 +506,7 @@ impl Window<'_> {
       }
       "keep" => {
         one.clone_into(&mut self.state);
-        if words.get(2) == Some(&"true") {
+        if more.get() == "true" {
           self.due = 0.0;
           self.keep(f64::INFINITY)?;
         } else {

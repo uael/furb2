@@ -29,9 +29,9 @@ fn a_heap_goes_on_from_its_image_and_a_loop_is_cut_with_its_name() {
     let image = one.memory().to_vec();
     let answer = r#"["done","reply3",["close(1 + 1)",10],null]"#;
     one.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
-    assert!(one.said().starts_with(r#"{"acts": [["reply", "prompt2""#), "{}", one.said());
+    assert!(one.said().unwrap().acts.get().starts_with(r#"[["reply", "prompt2""#), "{:?}", one.said());
     one.step(3.0, 4, answer.as_bytes()).await.unwrap();
-    assert!(one.said().contains(r#"["close", "prompt2", "prompt2", 2]"#), "{}", one.said());
+    assert!(one.said().unwrap().acts.get().contains(r#"["close", "prompt2", "prompt2", 2]"#), "{:?}", one.said());
 
     let mut two = guest.wake(&image, 0).await.unwrap().with_fuel(FUEL);
     two.step(2.0, 2, ASKED.as_bytes()).await.unwrap();

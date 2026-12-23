@@ -72,21 +72,6 @@ pub fn compile(folder: &Path, target: &str) -> Result<(), Fault> {
   host::compile(folder, target)
 }
 
-/// Brings work of a heap to its end on this thread, with no runtime.
-///
-/// A heap waits for nothing outside, and gives way only to be asked again. So a program that serves nobody else needs no more than this.
-/// Work that waits for anything else would spin here.
-pub fn whole<T>(work: impl Future<Output = T>) -> T {
-  heap::whole(work)
-}
-
-impl<'a> Said<'a> {
-  /// Reads an answer, as [`Heap::said`] gives it.
-  pub fn of(text: &'a str) -> Result<Self, Stopped> {
-    heap::read(text)
-  }
-}
-
 impl Guest {
   /// Takes the guest in `folder`, already compiled when [`compile`] ran there. Else it compiles it, and keeps the result in `cache` for
   /// the next start.
@@ -124,8 +109,8 @@ impl Heap {
     self.0.step(now, row, event).await
   }
 
-  /// The answer to the last event, which [`Said::of`] reads. It stands in the memory of the mind until the next step.
-  pub fn said(&self) -> &str {
+  /// The answer to the last event. It stands in the memory of the mind until the next step.
+  pub fn said(&self) -> Result<Said<'_>, Stopped> {
     self.0.said()
   }
 

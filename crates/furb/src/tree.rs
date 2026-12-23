@@ -1,7 +1,7 @@
 //! tree: JSON as values in an arena. A text with no escape stays where it came in, and what is not there reads as nothing.
-use crate::arena::{Arena, List};
+use crate::arena::Arena;
 use serde::de::{DeserializeSeed, Deserializer, Error, MapAccess, SeqAccess, Visitor};
-use serde_json::{Deserializer as Json, Result, value::RawValue};
+use serde_json::{Deserializer as Json, Result};
 use std::{fmt, result};
 
 #[derive(Clone, Copy, Debug)]
@@ -48,29 +48,6 @@ impl<'a> Tree<'a> {
   #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a size is small, and one below zero is none")]
   pub(crate) fn size(self) -> usize {
     if let Self::Number(size) = self { size as usize } else { 0 }
-  }
-}
-
-/// Each element of a list, as its text stands.
-pub(crate) fn each<'a>(json: &'a str, arena: Arena<'a>) -> Result<List<'a, &'a str>> {
-  Json::from_str(json).deserialize_seq(Each(arena))
-}
-
-struct Each<'a>(Arena<'a>);
-
-impl<'a> Visitor<'a> for Each<'a> {
-  type Value = List<'a, &'a str>;
-
-  fn expecting(&self, to: &mut fmt::Formatter) -> fmt::Result {
-    to.write_str("a list")
-  }
-
-  fn visit_seq<A: SeqAccess<'a>>(self, mut from: A) -> result::Result<Self::Value, A::Error> {
-    let mut list = self.0.list();
-    while let Some(one) = from.next_element::<&RawValue>()? {
-      list.push(one.get());
-    }
-    Ok(list)
   }
 }
 

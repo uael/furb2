@@ -25,16 +25,15 @@ impl Parts {
       self.events.add(&("type", typed)).unwrap();
     }
     self.row += 1;
-    whole(self.heap.step(1e9, self.row, self.events.whole())).unwrap();
+    block_on(self.heap.step(1e9, self.row, self.events.whole())).unwrap();
     self.events.0.clear();
-    let said = Said::of(arena.copy(self.heap.said())).unwrap();
-    for act in each(said.acts.get(), arena).unwrap() {
-      let words = each(act, arena).unwrap();
-      if words[0] == "\"theme\"" {
-        self.painter.dress(Tree::of(words[1], arena).unwrap());
+    let said = self.heap.said().unwrap();
+    for (kind, one, _) in serde_json::from_str::<Vec<Ask>>(arena.copy(said.acts.get())).unwrap() {
+      if kind.get() == "\"theme\"" {
+        self.painter.dress(Tree::of(one.get(), arena).unwrap());
       }
     }
-    let size = self.painter.frame(Tree::of(said.waits.get(), arena).unwrap(), (100, 30), arena).unwrap().len();
+    let size = self.painter.frame(Tree::of(arena.copy(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
     if let Some(news) = self.painter.news() {
       self.next.made(&[news]);
     }
@@ -49,7 +48,7 @@ fn a_key() {
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let guest = Guest::new(&home.join("guest"), &home).unwrap();
   let base = json!([text("guest/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let heap = whole(guest.wake(&whole(guest.boot(&base)).unwrap(), 0)).unwrap();
+  let heap = block_on(guest.wake(&block_on(guest.boot(&base)).unwrap(), 0)).unwrap();
   let mut parts = Parts { heap, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/parts.py"))).unwrap();
