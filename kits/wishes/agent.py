@@ -6,7 +6,7 @@ _FOLDER = ".furb/wishes"
 _RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
-- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work here, and everywhere=True for what holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
 - await wish("their words", of="wish3") when they say more of one, or say it again: then it is open again.
 - print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
