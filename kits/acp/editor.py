@@ -153,7 +153,7 @@ class Session:
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
     self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
-    self.tools, self.texts, self.flows, self.last, self.held, self.calls = {}, {}, {}, "", [], {}
+    self.tools, self.texts, self.flows, self.spoke, self.held, self.calls = {}, {}, {}, False, [], {}
 
   @property
   def id(self): return f"{os.path.basename(place(self.cwd))}.{self.agent}"
@@ -161,8 +161,9 @@ class Session:
   def tell(self, kind, /, **words):
     """One update of the session. Those of a new session wait until the editor knows its name."""
     if self.closed or self.muted or not (self.ready or self.show): return
-    if kind == "agent_message_chunk" and self.last == kind: words["content"]["text"] = "\n\n" + words["content"]["text"]
-    if kind.endswith("chunk") or kind.startswith("tool"): self.last = kind
+    # Each message is a paragraph of its own, whatever came between, since an editor may join those of one turn.
+    if kind == "agent_message_chunk" and self.spoke: words["content"]["text"] = "\n\n" + words["content"]["text"]
+    if kind.endswith("message_chunk"): self.spoke = kind[0] == "a"
     update = {"sessionUpdate": kind, **words}
     if self.new and not self.ready: self.held.append(update)
     else: self.editor.send({"method": "session/update", "params": {"sessionId": self.id, "update": update}})
@@ -397,7 +398,7 @@ class Session:
 
   def ask(self, rpc, blocks):
     text = flat(blocks)
-    turn = Turn(rpc, text)
+    turn, self.spoke = Turn(rpc, text), False
     if not self.titled:
       self.titled = True
       self.tell("session_info_update", title=first(text))
