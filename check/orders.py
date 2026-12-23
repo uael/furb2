@@ -663,9 +663,10 @@ def printed(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   open_ = lambda *kinds: [n for n, a in w.open.items() if a[0] in kinds]
   def give(code, *ends):
+    was = len(w.furb.history)
     w.give(open_("reply")[0], [code, 100])
     for end in ends: w.give(open_("read", "write", "bash")[0], end)
-    return "\n".join(t[1] for t in w.furb.history[-8:] + w.furb.inbox)
+    return "\n".join(t[1] for t in (w.furb.history + w.furb.inbox)[was:])
   if "row 7" in give("t = await read('f', show=span(1, 2))\nprint(t, str(t))", "".join(f"row {n}\n" for n in range(1, 9))): return "a text that was shown is printed whole"
   if "row 7" not in give("print(t.replace('row 1', 'row 0'))"): return "a text that a program changed is not printed"
   if "row 7" in give("print(await write(t.replace('row 1', 'row 0')))", True): return "a text that was written is printed whole"

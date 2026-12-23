@@ -28,7 +28,9 @@ def pause(name=""):
   """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on."""
   return _pause(name, "/pause")
 
-def wake(name=""): return _pause(name, "/wake")
+def wake(name=""):
+  """End a pause."""
+  return _pause(name, "/wake")
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
 async def agents(ended=False):
