@@ -58,8 +58,7 @@ way = [
 lines = [
   { says = "He signs in to a provider from the window, sees why it failed when it does, and has its models at once.", at = "kits/claude", run = "window:signs_in + walks:a person signs in" },
   { says = "With no account named, the login of this machine answers, the first screen says so, and when it is full it offers how another one goes on.", at = "kits/claude", run = "claude" },
-  { says = "At a limit the next account answers the same request, and no statement runs twice.", run = "claude", at = "kits/claude" },
-  { says = "A limit that says no time, such as one of spending, moves on to the next account too.", run = "claude", at = "kits/claude" },
+  { says = "At a limit, also one of spending that says no time, the next account answers the same request, and no statement runs twice.", run = "claude", at = "kits/claude" },
   { says = "A new order of the accounts moves the talk that is under way, and one command puts an account first.", at = "kits/claude", run = "claude + window:accounts + walks:an account is put first,another account while a reply waits" },
   { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude + limits" },
   { says = "The window lists each account with a bar for each limit in the color of its own share, their order, which one serves and when each comes back.", at = "kits/claude", run = "window:accounts" },
@@ -386,6 +385,7 @@ way = [
 ]
 lines = [
   { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "bench" },
+  { says = "A table sets it beside the first furb, opencode, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "text" },
   { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled", at = "text" },
@@ -461,6 +461,7 @@ way = [
   "In the evening he says what must stand in the morning.",
   "Limits, a lost network and kills come in the night.",
   "In the morning he reads what is done and what was decided, and takes one thing back.",
+  { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", at = "kits" },
 ]
 lines = [
   { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
@@ -587,4 +588,5 @@ lines = [
   { says = "A model understands what runs it.", run = "self-aware", at = "text" },
   { says = "No mistake of the first furb comes back, and what was good there is kept.", run = "no-old-fault", at = "check" },
   { says = "A small benchmark runs by itself and tells when furb gets slower or dearer.", at = "bench" },
+  { says = "What another harness can do and furb cannot stands in one list, each thing built, refused with its reason, or with a line here.", at = "docs" },
 ]
