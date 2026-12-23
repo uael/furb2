@@ -459,6 +459,23 @@ How each ring opens:
   each crate and tells no reader what can fail.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
+### 24. What furb-land teaches
+
+`check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
+
+| Form | Weight | Why |
+|---|---|---|
+| A list in TOML that a check proves, asked by file or word | 85 | An agent reads the ten lines of its file. A dead reference, an empty law and a gap with no owner are faults |
+| One check with a proof for each old symptom | 70 | It proves as much, but a new fault of an old cause finds no place in it |
+| A tag at each test | 62 | The cause and the good parts have no home |
+| A skill | 40 | It is read whole, and nothing proves it |
+
+It is sorted by cause since one cause made many faults: the loss of 22 December is one case of "what matters stood where something else may delete it, and nobody had decided so". Four readers of 2,533 repairs gave seven causes that the owner had not named: a check that is right and late, a rule that guesses by a proxy, a failure made final, an interaction with one side alone, a name that is unique in too small a place, code that ends all on another shape, and a window with no rule for its look.
+
+- **Learnings before a compaction**: the kit `learn` asks a mind what its past taught, while it is whole, through an event `shrink` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each chain for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each chain has something to teach.
+- **A ceiling and a hold**: the kit `ceiling` asks a person with an act that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
+- **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/guest.py` runs the hard proof on the one that was chosen.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
