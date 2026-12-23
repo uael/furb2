@@ -21,7 +21,7 @@
 //! furb_machine::job::make(folder, &spec, &[])?;
 //!
 //! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
-//! if end.how == How::Ended && end.code == 0 {
+//! if end.how == How::Ended && end.code.get() == 0 {
 //!   println!("{}", furb_machine::job::output(&folder.join("out")).text);
 //! }
 //! # Ok(())
@@ -50,7 +50,7 @@
 //!
 //! They grow while the command runs, and [`more`] reads along. All other files belong to the supervisor.
 
-use puns::Pun;
+use puns::{Pun, num::i32le};
 use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}};
 
@@ -98,8 +98,9 @@ pub enum How {
   Full = 5,
 }
 
-/// The end of a job.
-#[derive(Clone, Copy, Debug)]
+/// The end of a job, as its file `end` holds it.
+#[derive(Pun, Clone, Copy, Debug)]
+#[repr(C)]
 pub struct End {
   /// What brought it about.
   pub how: How,
@@ -107,7 +108,7 @@ pub struct End {
   pub left: bool,
   /// The exit code, or 128 and the number of the signal that ended the command. It is 127 for [`How::Failed`]. Only [`How::Ended`]
   /// and [`How::Failed`] give it a meaning.
-  pub code: i32,
+  pub code: i32le,
 }
 
 /// What a command wrote, as far as an agent can hold it.
@@ -123,9 +124,7 @@ pub struct Output {
 /// after a kill does no harm.
 ///
 /// The folder comes into its place whole: where it stands, nothing of it is missing.
-pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> {
-  folder::make(folder, spec, files)
-}
+pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> { folder::make(folder, spec, files) }
 
 /// Runs a job to its end, or waits for the end when it runs already. It needs a runtime of compio.
 ///
@@ -133,48 +132,36 @@ pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<(
 ///
 /// # Errors
 ///
-/// It gives up when five keepers in a row were killed, and a part of the command may then still run. The error says so in words for a
-/// person, with what the keepers wrote.
-pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> {
-  folder::run(folder, supervisor).await
-}
+/// It gives up when five supervisors in a row were killed, and a part of the command may then still run. The error says so in words for a
+/// person, with what they wrote.
+pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> { folder::run(folder, supervisor).await }
 
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
 ///
 /// The command and what it started in its process group get the signal TERM. What is left of them gets KILL as soon as the command
 /// itself has ended, and after two seconds in any case. The wish is written down before the signal is sent, so no kill loses it, and a
 /// command that has not begun never runs.
-pub fn stop(folder: &Path) -> io::Result<()> {
-  folder::stop(folder)
-}
+pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
 /// Stops each job in the folder `jobs`, and waits until all of them have ended.
 ///
 /// It does not reach what a command left behind when it ended, which is [`End::left`].
-pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
-  folder::stop_all(jobs, supervisor)
-}
+pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }
 
 /// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
 /// between them that says how much is left out and where all of it stands. A program reads [`Output::cut`] and never looks for that line.
 ///
 /// It never fails: a file that cannot be read gives the reason in its place, in brackets.
-pub fn output(path: &Path) -> Output {
-  output::output(path)
-}
+pub fn output(path: &Path) -> Output { output::output(path) }
 
 /// Reads what came into `out` after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives
 /// nothing when nothing came.
 ///
 /// A character that is only half written waits for the next call.
-pub fn more(path: &Path, from: u64) -> Option<(String, u64)> {
-  output::more(path, from)
-}
+pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path, from) }
 
 /// The whole life of a supervisor. The program of [`Supervisor`] calls it when it is started with `keep <folder>`, and ends when it returns. It
 /// needs a runtime of compio.
 ///
 /// Call it nowhere else: it takes the process out of its session, and it relies on the lock that [`run`] gives it as stdin.
-pub async fn keep(folder: &Path) -> io::Result<()> {
-  supervisor::keep(folder).await
-}
+pub async fn keep(folder: &Path) -> io::Result<()> { supervisor::keep(folder).await }

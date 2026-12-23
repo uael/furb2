@@ -138,7 +138,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
   let supervisor = Supervisor(env::current_exe().map_err(|why| why.to_string())?);
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let code = end.code;
+    let code = end.code.get();
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };

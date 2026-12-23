@@ -6,28 +6,17 @@ use std::{fs, io::{self, Read as _, Seek as _, SeekFrom}, path::Path};
 /// The first line of a file is never longer than this.
 const LINE: u64 = 80;
 
-/// How the first line of each file of a kind begins, whatever its version.
-fn mark(kind: Kind) -> String {
-  format!("furb {} ", kind.name)
-}
-
 fn head(kind: Kind, size: usize) -> String {
-  format!("{}{} {size}\n", mark(kind), kind.version)
+  format!("furb {} {} {size}\n", kind.name, kind.version)
 }
 
-/// A file and how it begins, or nothing where none stands.
-fn begins(path: &Path) -> io::Result<Option<(fs::File, Vec<u8>)>> {
+pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Kept> {
   let mut file = match fs::File::open(path) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
+    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(Kept::Nothing),
     file => file?,
   };
   let mut line = Vec::new();
   file.by_ref().take(LINE).read_to_end(&mut line)?;
-  Ok(Some((file, line)))
-}
-
-pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Kept> {
-  let Some((mut file, line)) = begins(path)? else { return Ok(Kept::Nothing) };
   if let Some(end) = line.iter().position(|byte| *byte == b'\n') {
     let long = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?.saturating_sub(end + 1);
     if line.starts_with(head(kind, long).as_bytes()) {
@@ -39,8 +28,6 @@ pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Kept> {
 }
 
 pub(crate) fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> {
-  if begins(path)?.is_some_and(|(_, line)| !line.starts_with(mark(kind).as_bytes())) {
-    aside(path)?;
-  }
+  kept(path, kind)?;
   replace(path, &[head(kind, text.len()).as_bytes(), text].concat())
 }

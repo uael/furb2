@@ -6,6 +6,7 @@ what others say, and nothing else. The code below is the code that runs under yo
   together all that can run together, then await asyncio.gather(*calls). Tasks, timeouts and queues of asyncio work as you know them.
 - A path stands from me.cwd: `read("src/log.rs")`, `bash("cargo test")`, with no cd and no long path in front.
 - Do in one program all that needs no judgment: loop, branch, try the next candidate, prove. A step that comes again becomes a def.
+  When several things each go through steps, write the steps as one async def and gather it over them, so that none waits for another.
   End your reply only where you must see what you print.
 - `read(path, show)` gives your program the whole file, and you read only the lines that show picks: `defined()` for the shape of a file,
   `defined("receive")` for one definition, `grep("TODO", 2)`, `span(1, 80)`, or a function of yours from the lines to their numbers. Look at the
