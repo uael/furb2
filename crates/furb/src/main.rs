@@ -65,12 +65,17 @@ impl Here {
     Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
-  /// The folder of the interpreter. A folder of furb that was copied holds its own.
-  fn interpreter(&self) -> PathBuf {
-    env::var_os("FURB_INTERPRETER").map_or_else(|| {
-      let own = self.shipped.root.join("interpreter");
-      if own.join("interpreter.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/interpreter") }
-    }, PathBuf::from)
+  /// The folder of the interpreter: the one that a person names, else that of a furb that was copied, else the one that `build.sh` fills.
+  fn interpreter(&self) -> Result<PathBuf> {
+    let own = self.shipped.root.join("interpreter");
+    let folders = env::var_os("FURB_INTERPRETER").map_or_else(|| vec![own.clone(), self.cache().join("interpreter")], |named| vec![named.into()]);
+    let (mut lacks, build) = (Vec::new(), own.join("build.sh"));
+    for folder in &folders {
+      let Some(gone) = ["interpreter.wasm", "library.json"].map(|name| folder.join(name)).into_iter().find(|file| !file.is_file()) else { return Ok(folder.clone()) };
+      lacks.push(gone.display().to_string());
+    }
+    let way = if build.is_file() { format!("Make it with {} {}", build.display(), folders.last().unwrap_or(&own).display()) } else { "Copy the folder of furb here again, whole".to_owned() };
+    Err(Fault::Refused(format!("the Python that furb runs its agents in is missing: there is no {}. {way}, or name in FURB_INTERPRETER a folder that holds interpreter.wasm and library.json", lacks.join(" and no "))))
   }
 
   /// The folder that keeps the compiled interpreter.
@@ -84,7 +89,7 @@ fn serve(here: &Here) -> Result<()> {
   let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
   let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
-    let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
+    let interpreter = Rc::new(Interpreter::new(&here.interpreter()?, &here.cache())?);
     let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
     let socket = site.socket();
     match fs::symlink_metadata(&socket) {
@@ -102,7 +107,7 @@ fn serve(here: &Here) -> Result<()> {
 /// Open the window on the session of this folder.
 fn window() -> Result<()> {
   let here = here()?;
-  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter(), cache: &here.cache() })?)
+  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter()?, cache: &here.cache() })?)
 }
 
 /// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
