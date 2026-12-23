@@ -838,6 +838,18 @@ Each kit here reaches out by a command of its own program, so the core got no do
 | The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
 | Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
+What other harnesses have, by the lists of pages of Claude Code and Codex, and what stands here. The weight is of building what lacks.
+
+| They have | Here | Weight |
+|---|---|---|
+| Work on a schedule, such as `/loop` | Nothing: an agent rests until somebody writes or a call ends | 74, as a kit |
+| `/goal`, which goes on until a judge says that it is met | `prove(wish, command)` ends a wish by a command, but nothing asks again after a proof that failed | 60, in the kit wishes |
+| Errors of a language server after an edit | A command of the project, which the agent runs | 45 |
+| Import of what another harness holds | Skills, `CLAUDE.md` and the servers of MCP are read where they stand. Commands and settings are not | 40 |
+| A library | `furb say` in a script, or ACP from any language through `kits/acp/editor.py` | 34 |
+| A browser, or the whole screen | A server of MCP, such as chrome-devtools | 20. A kit of our own would say the same again |
+| Bots on pull requests, and machines in a cloud | Nothing: they are services of a company | 15 |
+
 ### 31. Live talk
 
 The kit `voice` lets a person talk with a session from his phone. The core and the other kits know nothing of it: its server is one more client of the
@@ -1034,6 +1046,9 @@ kills and no fault.
 
 Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, a view, and
 the undo of a step. The library of the interpreter comes from a build published by one person: v2 must build it from the source of CPython.
+
+Not shown either, since only a person can sign in: a finished sign-in to a server of MCP, and the models of ChatGPT on a real account. `kits/mcp/try.py`
+and `kits/codex/try.py` play both on stand-ins. The server of figma answers 403 to a program that it does not know.
 
 ## What proved false
 
