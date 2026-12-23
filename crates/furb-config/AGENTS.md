@@ -10,7 +10,7 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
 | Form | TOML. Comments stay when furb changes a file | 95 |
-| Files | `~/.config/furb/furb.toml` is yours. `.furb/furb.toml` is what a project shares in git. What you alone want for one project stands in your file, under `[project."~/code/name"]` | 85. A third file that git ignores (70): each worktree lacks it, and it is easy to lose |
+| Files | `~/.config/furb/furb.toml` is yours. `.furb/furb.toml` is what a project shares in git. What you alone want for one project stands in your file, under `[project."~/code/name"]`, and counts in the worktrees of that repository too, until one has a part of its own | 85. A third file that git ignores (70): each worktree lacks it, and it is easy to lose |
 | Who wins | Your part for the project, then the project, then your file, then the default. Tables join key by key, and a list replaces a list | 88. Lists that join (45): nobody can take one value out |
 | No file | furb works with none: it finds the login of Claude, and each key has a default | 95 |
 | How to change one | Say it to furb, use the window, run `furb config <key> <value>`, or edit the file. All four write the same line and show the file, the old value and the new one | 90 |

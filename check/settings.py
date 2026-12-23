@@ -185,6 +185,16 @@ def layers(s, law):
   other.mkdir(exist_ok=True)
   got = subprocess.run([FURB, "config", word], cwd=other, env=s.env, capture_output=True, text=True).stdout
   law(was in got and "now" not in got, "another folder does not see the value of this session", got)
+  repo, tree = s.folder.resolve() / "repo", s.folder.resolve() / "trees/side"  # what he set for a repository counts in its worktrees, until one has a value of its own
+  (repo / "sub").mkdir(parents=True); (repo / "sub/a").touch()
+  git = lambda *words: subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a@b", "-c", "core.hooksPath=/dev/null", *words], cwd=repo, env=s.env, check=True, capture_output=True)
+  for words in ("init", "-q"), ("add", "."), ("commit", "-qm", "one"), ("worktree", "add", "-q", str(tree)): git(*words)
+  told = lambda at, *words: subprocess.run([FURB, "config", *words], cwd=at, env=s.env, capture_output=True, text=True).stdout
+  s.mine.write_text(kept + f'\n[project."{s.folder.resolve()}"]\nkits.greets.word = "of all"\n[project."{repo}"]\nkits.greets.word = "of the repository"\n')
+  for at, want in (repo, "of the repository"), (tree, "of the repository"), (tree / "sub", "of the repository"), (other.resolve(), "of all"): law(f'"{want}"' in (got := told(at, word)), f"{at.name} has the value {want}", got)
+  told(tree, "--here", word, "of the worktree")
+  for at, want in (repo, "of the repository"), (tree / "sub", "of the worktree"): law(f'"{want}"' in (got := told(at, word)), f"with a value of the worktree {at.name} has the value {want}", got)
+  s.mine.write_text(kept)
   for at, says in (s.work / ".furb/kits/own", "of the project"), (s.place / ".furb/kits/own", "of the session"):  # the folder of a session has none of them at first
     at.mkdir(parents=True)
     (at / "kit.toml").write_text(f'about = "One more."\ndefault = true\n[settings.says]\ntype = "text"\ndefault = "{says}"\nabout = "What it says"\n')

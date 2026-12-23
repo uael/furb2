@@ -73,6 +73,8 @@ pub(crate) struct Config {
   /// Each file and folder that was read, as it stood before.
   stamps: Vec<Stamp>,
   machine: String,
+  /// The folder that this one is a worktree of. What the person set for that one counts here too.
+  origin: Option<PathBuf>,
 }
 
 /// A file as it was read, by the name that a person gives it.
@@ -93,6 +95,14 @@ fn machine() -> String {
 
 pub(crate) fn stamp(path: &Path) -> Mark {
   fs::metadata(path).ok().map(|one| (one.mtime(), one.mtime_nsec(), one.size(), one.ino()))
+}
+
+/// The same folder in the repository from which git made this worktree. A repository itself, and a module in one, has none.
+fn origin(folder: &Path) -> Option<PathBuf> {
+  let root = folder.ancestors().find(|one| one.join(".git").exists())?;
+  let git = root.join(fs::read_to_string(root.join(".git")).ok()?.strip_prefix("gitdir: ")?.trim_end());
+  let common = fs::canonicalize(git.join(fs::read_to_string(git.join("commondir")).ok()?.trim_end())).ok()?;
+  (common.file_name()? == ".git").then_some(common.parent()?.join(folder.strip_prefix(root).ok()?))
 }
 
 fn on(kit: &str) -> String {
@@ -323,7 +333,8 @@ fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
 impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
-    let mut all = Self { shipped, places, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
+    let origin = origin(&places.folder);
+    let mut all = Self { shipped, places, origin, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
@@ -343,9 +354,9 @@ impl Config {
       }
     }
     if let Some((mine, all_parts)) = mine.as_ref().and_then(|mine| Some((mine, mine.doc.get("project")?.as_table_like()?))) {
-      let mut here: Vec<_> = all_parts.iter().filter(|(path, _)| all.places.folder.starts_with(all.long(path))).collect();
-      here.sort_by_key(|(path, _)| path.len());
-      for (rank, table) in (PART..).zip(here.iter().filter_map(|(_, part)| part.as_table_like())) {
+      let mut here: Vec<_> = all_parts.iter().filter_map(|(path, part)| Some((all.covers(path)?, part.as_table_like()?))).collect();
+      here.sort_by_key(|(near, _)| *near);
+      for (rank, (_, table)) in (PART..).zip(here) {
         all.walk(mine, table, ("", rank));
       }
     }
@@ -379,6 +390,14 @@ impl Config {
   fn long(&self, path: &str) -> PathBuf {
     let home = &self.places.home;
     if path == "~" { home.clone() } else { path.strip_prefix("~/").map_or_else(|| PathBuf::from(path), |rest| home.join(rest)) }
+  }
+
+  /// How near a part for some folder is to this one, or nothing when it is for others. What is for both a worktree and its repository gives way
+  /// to what is for the repository, and that to what is for the worktree alone. Of two such the longer path wins.
+  fn covers(&self, part: &str) -> Option<(bool, bool, usize)> {
+    let part = self.long(part);
+    let (here, there) = (self.places.folder.starts_with(&part), self.origin.as_ref().is_some_and(|one| one.starts_with(&part)));
+    (here || there).then(|| (!there, !here, part.as_os_str().len()))
   }
 
   /// The file of the project.
@@ -818,11 +837,11 @@ impl Config {
     let folder = &self.places.folder;
     let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
     let within = |item: &Item, key: &str| parts(key).iter().try_fold(item, |item, part| item.get(part)).is_some();
-    let gives = |key: &str| parted().filter(|(name, item)| folder.starts_with(self.long(name)) && within(item, key)).max_by_key(|(name, _)| name.len());
+    let gives = |key: &str| parted().filter(|(_, item)| within(item, key)).filter_map(|(name, _)| Some((self.covers(name)?, name))).max().map(|(_, name)| name);
     let here = || parted().find(|(name, _)| self.long(name) == *folder).map_or_else(|| self.short(folder), |(name, _)| name.to_owned());
     let part = match place {
       "here" => Some(here()),
-      "" if path == mine => gives(key).or_else(|| gives(plain)).map(|(name, _)| name.to_owned()).or_else(|| (from == Some(&self.short(&shared))).then(here)),
+      "" if path == mine => gives(key).or_else(|| gives(plain)).map(str::to_owned).or_else(|| (from == Some(&self.short(&shared))).then(here)),
       _ => place.starts_with(['~', '/']).then(|| place.to_owned()),
     };
     let way: Vec<String> = part.map(|part| ["project".to_owned(), part]).into_iter().flatten().chain(parts(key).into_iter().map(str::to_owned)).collect();
