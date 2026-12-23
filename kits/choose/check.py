@@ -111,7 +111,7 @@ def picks(w):
   w.type(f"\x1b[<0;12;{y}M\x1b[<0;12;{y}m"); w.until(r"\[✓\] door")
   w.type("and tests\r")
   w.until(r"got \['Postgres', \['log', 'door', 'window', 'and tests'\]\]")
-  w.until(f"{getpass.getuser()}: log, door, window, and tests")
+  w.until("log, door, window, and tests +[0-9]")
   w.until("a draft"); w.type("!"); w.until("a draft!")
 
 def runs_out(w):
