@@ -48,12 +48,12 @@ def met(log, since=0):
   try: rows = db.execute("select n, said, undone from entry where n > ? and (kind = 'reply' or undone is not null) order by n", (since,)).fetchall()
   finally: db.close()
   for n, said, undone in rows:
-    turns = dict(json.loads(said)[4]) if json.loads(said)[0] == "reply" else {}
-    for text in [*turns.values(), *([undone] if undone else [])]:
+    turns = json.loads(said)[4] if json.loads(said)[0] == "reply" else []
+    for text in [*(turn for _, turn in turns), *([undone] if undone else [])]:
       frames = re.findall(r'(?m)^\s*File "([^"]+)", line \d+(?:, in (\S+))?', str(text)) if "Traceback (most recent call last)" in str(text) else []
       last = next((line for line in reversed(str(text).strip().splitlines()) if re.match(r"[\w.]+(:|$)", line)), "")
       if frames and frames[-1][0] in ours and "Refused" not in last.split(":")[0] and "Cancelled" not in last.split(":")[0]:
-        yield n, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns.items() if name.startswith("reply"))[-4000:]
+        yield n, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
 
 def judged(tree, base, name):
   """Why a repair is refused, or its commit."""
@@ -86,7 +86,9 @@ def judged(tree, base, name):
 
 def repaired(folder, key, fault, program):
   """Repair one fault, and give what the people of the session read."""
-  name = "_".join(re.sub(r"\W+", "_", word.split(".")[-1]).strip("_").lower() for word in key if word)[:40] + f"_{int(time.time()) % 100000}"
+  first = re.sub(r"\W+", "_", key[1].split(".")[-1]).strip("_").lower()[:12] or key[0]  # a longer name makes the path of a socket too long
+  taken = {path.stem for path in (ROOT / "check/cases").glob("*.py")} | {line.strip("*+ ").split("/")[-1] for line in git("branch", "--list", "repair/*").splitlines()}
+  name = next(one for one in (first, *(f"{first}_{n}" for n in range(2, 99))) if one not in taken)
   base, tree = git("rev-parse", "HEAD"), pathlib.Path(tempfile.mkdtemp(prefix="furb-repair-"))
   git("worktree", "add", "-q", "-b", f"repair/{name}", tree, base)
   said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB), "", None
@@ -100,6 +102,7 @@ def repaired(folder, key, fault, program):
       print(f"  judge: {why or 'holds'}", flush=True)
       if kept: break
       said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
+    if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree)
     if not kept: return f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
