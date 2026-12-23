@@ -852,7 +852,7 @@ way = [
   "He builds something of his own on it.",
 ]
 lines = [
-  { says = "The README says in its first lines why furb and not another, with a short film that a command makes anew.", at = "docs" },
+  { says = "The README says in its first lines why furb and not another, with images and a short film of the window. They are made anew by themselves after a landing that changed how it looks, once a day at most, and no landing waits for them.", at = "docs" },
   { says = "The window works as one quiet column of words, with no color and no motion.", at = "window" },
   { says = "furb has a mark that reads at the size of an icon.", at = "window" },
   { says = "He opens a session from Rust, Python or TypeScript in a few lines.", at = "crates" },
