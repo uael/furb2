@@ -30,6 +30,11 @@ def save(path, text):
   os.replace(part, path)
 
 
+def called(name):
+  """What a person calls an account. The one login of a machine has no name of its own."""
+  return 'Claude' if name == 'login' else name
+
+
 def load(path, other=None):
   try:
     with open(path) as file:
@@ -131,8 +136,9 @@ class Accounts:
 
   def signed_out(self, name, why, count=1):
     """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
-    times = self.out.get(name, (0,))[0] + count
-    self.out[name] = times, time.time() + min(600, 2 ** times), '%s (%s): run `claude setup-token` or `claude /login`' % (SIGNED_OUT, why)
+    times, token = self.out.get(name, (0,))[0] + count, any(one['name'] == name and 'token' in one for one in self.all)
+    how = 'make another token with `claude setup-token`' if token else 'run `claude /login` in a terminal'
+    self.out[name] = times, time.time() + min(600, 2 ** times), '%s%s: %s' % (SIGNED_OUT, '' if '/login' in why else ' (%s)' % why, how)
 
   def lost(self):
     """Whether each account said four times, over 14 seconds, that it is signed out, so that only a person can help."""
@@ -188,7 +194,7 @@ class Accounts:
     if 'token' not in account:
       known = self.login(account)
       if not known.get('loggedIn'):
-        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login`' % account['name'])
+        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login` in a terminal' % called(account['name']))
       return '%s (%s)' % (account['name'], ', '.join(known[key] for key in ('email', 'orgName') if known.get(key)) or 'organization unknown')
     token = self.token(account)
     path, mark = self.path(account['name'], 'who.json'), hashlib.sha256(token.encode()).hexdigest()[:16]

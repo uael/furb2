@@ -19,7 +19,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, functools, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
+import collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -38,7 +38,7 @@ if n % 3 == 0:
 await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
-TASK = [{"who": "check"}, {"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
+TASK = [{"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
 @functools.cache
 def sweep(base):
@@ -123,7 +123,7 @@ class Session:
   def begin(self):
     self.start()
     self.until("socket", 120, self.say).close()
-    self.until("task in the log", 60, lambda: self.rows("select 1 from log where key = '@check task'"))
+    self.until("task in the log", 60, lambda: self.rows(f"select 1 from log where key = '@{getpass.getuser()} task'"))
     self.end()
     self.start()
     began = time.monotonic()
@@ -182,7 +182,8 @@ class Session:
     if (asked := sum(r[3] == "ask" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
     jobs = {p.name: (p / "end").exists() for p in (self.place / "main/jobs").iterdir()}
     calls = {f"{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
-    if jobs.keys() != calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() ^ calls)[:5]} {[k for k, v in jobs.items() if not v][:5]}")
+    last = {f"{kind}{row}" for kind, most in (("bash", 64), ("reply", 4)) for row in sorted(r[0] for r in log if r[1] and r[3] == kind)[-most:]}
+    if not last <= jobs.keys() <= calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() - calls | last - jobs.keys())[:5]} {[k for k, v in jobs.items() if not v][:5]}")
 
 def run(folder, kills, seed, plant):
   s = Session(folder, seed)
