@@ -18,6 +18,8 @@ A person or an agent goes back to a message, with the files as they were or not,
   since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
 - The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
   to them. The kit is not named back (40), since that is the word of the event.
+- A person reads where he is in his own words, `Back to before “…”`, and undoes it by a press on the line of what was set aside (86). The row and the call `rewind(48)` in his text (20) are for the agent alone, which reads them in its turn.
+- The entry `back` names in what still stands the call that asked for it, since that one ends only there. Who follows calls ends it at that entry, as `window/window.py` does.
 
 The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
