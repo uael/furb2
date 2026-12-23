@@ -149,7 +149,7 @@ def walks(program, base):
     def step(self, *event):
       if not isinstance(self.kernel, Pair):
         kits = json.dumps(self.kits)
-        if kits not in self.images: self.images[kits] = boot(program, self.word(self.engines[0]), self.kits).image
+        if kits not in self.images: self.images[kits] = boot(program, self.word(self.engines[0]), [*self.kits.values()]).image
         self.kernel = Pair(self.kernel, Guest(program, self.images[kits]))
       super().step(*event)
     word = staticmethod(lambda text: text)
