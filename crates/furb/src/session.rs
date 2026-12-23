@@ -299,7 +299,7 @@ impl Session {
     let mut known = Known::new();
     for (_, said) in log.settings()? {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
-      known.insert(key, (value, file.zip(line)));
+      if value.is_null() { known.remove(&key) } else { known.insert(key, (value, file.zip(line))) };
     }
     let config = Config::read(&shipped, &places, None, &known).kept(&shipped, &places);
     Ok(Self {
@@ -341,7 +341,7 @@ impl Session {
     if let Some(source) = copy {
       return self.log.copy(name, source);
     }
-    let texts = self.shipped.texts(&self.config)?;
+    let texts = self.shipped.texts(&self.config, self.model(name))?;
     let path = self.shipped.home.join("images").join(texts.digest() + ".json");
     if !path.exists() {
       files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
@@ -349,10 +349,16 @@ impl Session {
     self.log.birth(name, &texts.digest())
   }
 
-  /// Look up what model a mind has, for those who look on.
-  fn know(&mut self, mind: &str) -> Result<()> {
+  /// Look up what model a mind has, for those who look on, and whether that is another one than before.
+  fn know(&mut self, mind: &str) -> Result<bool> {
+    let was = self.model(mind).to_owned();
     self.works.insert(mind.to_owned(), serde_json::from_str(&self.log.works(mind)?)?);
-    Ok(())
+    Ok(self.model(mind) != was)
+  }
+
+  /// The model that a mind works with, by which its kits are set.
+  fn model(&self, mind: &str) -> &str {
+    self.works.get(mind).and_then(|works| works.get("model")?.as_str()).unwrap_or_else(|| self.config.text("model"))
   }
 
   /// Open the heap of a mind, at a start or after a step that was cut.
@@ -389,7 +395,8 @@ impl Session {
 
   /// Give a mind each text of furb that changed since it last ran, and name them.
   fn renew(&mut self, name: &str) -> Result<Vec<String>> {
-    let new = self.shipped.texts(&self.config)?;
+    let model = self.model(name);
+    let new = self.shipped.texts(&self.config, model)?;
     let Some(life) = self.minds.get(name) else { return Ok(Vec::new()) };
     let mut events = Vec::new();
     let kernel = life.texts.kernel != new.kernel;
@@ -401,7 +408,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
     for old in life.texts.kits.iter().filter(|(kit, ..)| !self.config.runs(kit)) {
-      match self.config.kit(&old.0).map(|kit| shipped::run(&self.config, kit)).transpose()?.flatten() {
+      match self.config.kit(&old.0).map(|kit| shipped::run(&self.config, kit, model)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -640,9 +647,8 @@ impl Session {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
       self.commands.insert(event.mind.clone(), can);
     }
-    if matches!(kind(&event.said), "born" | "done") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
-      self.know(&event.mind)?;
-    }
+    let works = matches!(kind(&event.said), "born" | "done" | "set") || said.acts.iter().any(|act| kind(act.get()) == "reply");
+    let another = works && self.know(&event.mind)?;
     for act in &event.settles {
       self.open.remove(act);
     }
@@ -655,6 +661,9 @@ impl Session {
       }
     }
     self.known(event)?;
+    if another {
+      self.renew(&event.mind)?;
+    }
     let mut tasks = Vec::new();
     for act in acts {
       tasks.extend(self.start(act)?);
@@ -675,8 +684,9 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
-    if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
+    let mut words = rest.split_whitespace().filter(|word| !word.starts_with("place=")).map(|word| ["key=", "value="].iter().find_map(|name| word.strip_prefix(name)).unwrap_or(word));
+    let (key, value) = (words.next()?, words.collect::<Vec<_>>().join(" "));
+    if name == "config" && !value.is_empty() { self.config.wants(key, &json!(value)).err() } else { None }
   }
 
   /// A prompt that its mind took away with no answer, since a person stopped it or its step was cut, ends for who asked it. The log says so
@@ -939,7 +949,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "settings": self.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "settings": self.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { act, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }
@@ -955,7 +965,7 @@ impl Session {
           return Ok(());
         }
       };
-      runs.extend(shipped::run(&self.config, kit)?);
+      runs.extend(shipped::run(&self.config, kit, self.model(&act.0))?);
       for need in &kit.needs {
         if !names.contains(need) {
           names.push(need.clone());

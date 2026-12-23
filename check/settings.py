@@ -78,9 +78,10 @@ WRONG = [  # what the schema and furb must both refuse, each for the key that it
   ("modle", 'modle = "opus"'), ("model", "model = 7"), ("order", 'order = "claude"'), ("kits.greets.wrod", 'kits.greets.wrod = "x"'), ("kits.gretes", "kits.gretes.on = true"),
   ("kits.greets.on", 'kits.greets.on = "yes"'), ("kits.greets.key", f'kits.greets.key = "{SECRET}"'), ("kits.greets.key", 'kits.greets.key = { file = "a", env = "B" }'),
   ("kits.claude.quiet", "kits.claude.quiet = -1"), ("kits.claude.order", 'kits.claude.order = "rest"'), ("kits.claude.command", "kits.claude.command = [1]"),
-  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
+  ("kits.claude.accounts", 'kits.claude.accounts = [{ nme = "a" }]'), ('models."scripted*".kits.greets.wrod', '[models."scripted*".kits.greets]\nwrod = "x"'),
+  ('models."scripted*".kits.greets.on', '[models."scripted*".kits.greets]\non = false'), ('models."scripted*".kits.greets.word', '[models."scripted*".kits.greets]\nword = 7'), ('models."scripted*".model', '[models."scripted*"]\nmodel = "opus"'), ("model", '[project."~"]\nmodel = 7'), ("kits.greets.wrod", '[project."~"]\nkits.greets.wrod = "x"'),
 ]
-RIGHT = ['kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"']
+RIGHT = ['kits.greets.key = { env = "KEY" }', 'kits.claude.accounts = [{ name = "a", token = { file = "~/a" } }]', "kits.claude.quiet = 1.5", 'kits.claude.order = "list"', '[project."~/else"]\nkits.only-there.word = "x"', '[models."scripted*".kits.greets]\nword = "x"', '[project."~".models."opus*".kits.claude]\nquiet = 9']
 
 def toml(value):
   if isinstance(value, dict): return "{ " + ", ".join(f"{key} = {toml(one)}" for key, one in value.items()) + " }"
@@ -124,6 +125,48 @@ def schema(s, law):
   law({"local", "greets", "claude"} <= set(told["properties"]["kits"]["properties"]), "each kit of this machine is in the schema", told["properties"]["kits"]["properties"].keys())
   law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
   for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
+
+def layers(s, law):
+  """A value for this session alone, and one for some models alone."""
+  word, some = "kits.greets.word", 'models."scripted-*".kits.greets.word'
+  kept, was = s.mine.read_text(), s.value(word)
+  def greets(want, why):
+    s.wait(f"{want}, {why}", WITHIN + 1, lambda: s.command("/greet ada") == f"{want} ada")
+  ways = {"/config": lambda: s.command(f"/config {word} here place=session"), "config()": lambda: s.command(f"/run await config('{word}', 'there', place='session')"), "furb config": lambda: s.furb("config", "--session", word, "now")}
+  for (how, give), want in zip(ways.items(), ("here", "there", "now")):
+    got = give()
+    s.wait(f"value of the session by {how}: {got}", WITHIN, lambda: s.value(word) == want)
+    greets(want, f"of the session by {how}")
+  law(s.mine.read_text() == kept, "a value of the session leaves the file of the person", s.mine.read_text())
+  law(s.config[word]["file"].endswith("furb.toml") and "sessions/" in s.config[word]["file"], "its source is the file of the session", s.config[word])
+  other = s.folder / "other"
+  other.mkdir(exist_ok=True)
+  got = subprocess.run([FURB, "config", word], cwd=other, env=s.env, capture_output=True, text=True).stdout
+  law(was in got and "now" not in got, "another folder does not see the value of this session", got)
+  s.end(); s.open()
+  greets("now", "after a kill")
+  s.mine.write_text(kept + '\n[models."scripted-*".kits.greets]\nword = "for some"\n')
+  s.wait("value for some models", WITHIN, lambda: some in s.config)
+  s.command("/model scripted-b")
+  greets("now", "since the session wins over a file of the person for some models")
+  s.command(f"/config {word} default")
+  s.wait("value of the file again", WITHIN, lambda: s.value(word) == was)
+  greets("for some", "for its model")
+  law("For scripted-*" in (got := s.command(f"/config {word} {was}")), "a change of the value for all models names the one that wins for some", got)
+  s.end(); s.open()
+  greets("for some", "for its model after a kill")
+  s.command("/model scripted")
+  greets(was, "for another model")
+  law((got := s.command(f"/config {some} again")).startswith(some) and '"again"' in s.mine.read_text(), "a value for some models is set by a command", got)
+  s.command("/model scripted-b")
+  greets("again", "for its model")
+  s.command(f"/config {some} default")
+  greets(was, "once no value for some models is left")
+  s.command("/model scripted")
+  for line, why in {'/config models."nobody*".kits.greets.word x': "no kit answers for a model such as nobody*", '/config models."scripted*".model x': "counts for all models", f"/config {word} x place=moon": "and not to moon"}.items():
+    law(why in (got := s.command(line)), f"{line} is refused", got)
+  s.mine.write_text(kept)
+  s.wait("file as before", WITHIN, lambda: s.value(word) == was and some not in s.config)
 
 def check(s):
   faults = []
@@ -179,6 +222,7 @@ def check(s):
   s.command("/config kits.greets.on default")
   s.wait("the kit again", WITHIN, lambda: "greet" in s.can and "twice" in s.can)
   law((got := s.command("/twice ada")) == "by a mind ada by a mind ada", "it comes back with its settings", got)
+  layers(s, law)
 
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)

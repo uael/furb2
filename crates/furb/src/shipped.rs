@@ -23,7 +23,9 @@ pub(crate) struct Shipped {
   pub(crate) home: PathBuf,
   /// The file with the settings of the person.
   pub(crate) mine: PathBuf,
-  /// The model that the command line gives for one run, over each file.
+  /// The file with the settings of this session alone, in its folder.
+  pub(crate) own: PathBuf,
+  /// The model that the command line gives for one run, over each file but that of the session.
   pub(crate) model: Option<String>,
 }
 
@@ -86,15 +88,15 @@ impl Texts {
   }
 }
 
-/// What a kit brings to a mind, when it brings something.
-pub(crate) fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
+/// What a kit brings to a mind on a model, when it brings something.
+pub(crate) fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
   let path = kit.folder.join("mind.py");
-  if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit)))) } else { Ok(None) }
+  if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit, model)))) } else { Ok(None) }
 }
 
 impl Shipped {
-  pub(crate) fn texts(&self, config: &Config) -> Result<Texts> {
-    let kits = config.running().filter_map(|kit| run(config, kit).transpose()).collect::<Result<_>>()?;
+  pub(crate) fn texts(&self, config: &Config, model: &str) -> Result<Texts> {
+    let kits = config.running().filter_map(|kit| run(config, kit, model).transpose()).collect::<Result<_>>()?;
     Ok(Texts { kernel: text(&self.root.join("guest/kernel.py"))?, engine: text(&self.root.join("text/engine.py"))?, kits })
   }
 

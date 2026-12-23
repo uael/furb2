@@ -392,12 +392,16 @@ impl Log {
     self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
   }
 
-  /// As JSON: the model that a mind was last asked with, else that of its birth, what its last reply read, and the window that this one had.
+  /// As JSON: the model that a mind works with, which is the last that its birth, a setting, a person or a reply of it named, what its last
+  /// reply read, and the window that this one had.
   pub(crate) fn works(&self, mind: &str) -> Result<String> {
-    let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
+    let word = |which: &str| format!("select * from (select row, json_extract(said, '$[2]') as model from fact where mind = ?1 and {which} order by row desc limit 1)");
+    let named = "select * from (select done.row, json_extract(done.said, '$[2]') as model from log as act join log as done on done.mind = ?1 and done.key = 'done model' || act.row
+      where act.mind = ?1 and act.kind = 'model' and act.cause > 0 and json_type(done.said, '$[2]') = 'text' order by act.row desc limit 1)";
+    let model = [word("kind = 'born'"), word("kind = 'reply' and cause > 0"), word("kind = 'set' and cause = 0 and cut is null and json_extract(said, '$[1]') = 'model'"), named.to_owned()].join(" union all ");
     let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-    let mut ask = self.db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'),
-      'usd', (select iif(sum(priced), sum(usd), null) from spent where mind = ?1), 'plan', json(iif((select sum(plan) from spent where mind = ?1), 'true', 'false'))) from (select {last} as last)", word("reply"), word("born")))?;
+    let mut ask = self.db.prepare_cached(&format!("select json_object('model', (select model from ({model}) where model is not null order by row desc limit 1), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'),
+      'usd', (select iif(sum(priced), sum(usd), null) from spent where mind = ?1), 'plan', json(iif((select sum(plan) from spent where mind = ?1), 'true', 'false'))) from (select {last} as last)"))?;
     Ok(ask.query_row([mind], |r| r.get(0))?)
   }
 

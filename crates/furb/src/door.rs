@@ -33,7 +33,9 @@
 //! stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with
 //! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
-//! it back. Its answer names the file, the line, the old value and the new one.
+//! it back. Its answer names the file, the line, the old value and the new one. `place=session` sets it for this session alone, `place=project` in
+//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.compact.limit` sets
+//! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 use crate::{look::Look, session::MAIN};
 use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;

@@ -289,7 +289,7 @@ def kit(name):
   return act("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set, which acts at once. Each function here is a command too: a person says /config model opus."""
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set, which acts at once: place="session" sets it here alone, and the key models."opus*".kits.compact.limit for some models alone. Each function here is a command too: a person says /config model opus."""
   return act("config", key, value, place)
 
 def model(name):
