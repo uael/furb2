@@ -368,8 +368,12 @@ impl Session {
 
   /// Look up what model an agent has, for those who look on, and whether that is another one than before.
   fn know(&mut self, agent: &str) -> Result<bool> {
+    let works = self.log.works(agent)?;
+    if self.works.get(agent).is_some_and(|old| old.now == works) {
+      return Ok(false);
+    }
     let was = self.model(agent).into_owned();
-    note(&mut self.works, (agent, self.log.works(agent)?), &mut self.news);
+    note(&mut self.works, (agent, works), &mut self.news);
     Ok(self.model(agent) != was)
   }
 

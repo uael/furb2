@@ -64,13 +64,19 @@ pub(crate) fn settings(db: &Connection) -> Result<Vec<(String, String)>> {
 }
 
 pub(crate) fn works(db: &Connection, agent: &str) -> Result<String> {
-  let word = |which: &str| format!("select * from (select row, json_extract(said, '$[2]') as model from entry where agent = ?1 and {which} order by row desc limit 1)");
-  let named = "select * from (select done.row, json_extract(done.said, '$[2]') as model from log as call join log as done on done.agent = ?1 and done.key = 'done model' || call.row
-    where call.agent = ?1 and call.kind = 'model' and call.cause > 0 and json_type(done.said, '$[2]') = 'text' order by call.row desc limit 1)";
-  let model = [word("kind = 'created'"), word("kind = 'reply' and cause > 0"), word("kind = 'set' and cause = 0 and undone is null and json_extract(said, '$[1]') = 'model'"), named.to_owned()].join(" union all ");
-  let last = "(select json_extract(said, '$[2]') from entry where agent = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-  let mut ask = db.prepare_cached(&format!("select json_object('model', (select model from ({model}) where model is not null order by row desc limit 1), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
-    'usd', (select iif(sum(priced), sum(usd), null) from spent where agent = ?1), 'plan', json(iif((select sum(plan) from spent where agent = ?1), 'true', 'false'))) from (select {last} as last)"))?;
+  let mut ask = db.prepare_cached("
+    select json_object('model', (select model from (
+        select * from (select row, json_extract(said, '$[2]') as model from entry where agent = ?1 and kind = 'created' order by row desc limit 1)
+        union all select * from (select row, json_extract(said, '$[2]') as model from entry where agent = ?1 and kind = 'reply' and cause > 0 order by row desc limit 1)
+        union all select * from (select row, json_extract(said, '$[2]') as model from entry
+          where agent = ?1 and kind = 'set' and cause = 0 and undone is null and json_extract(said, '$[1]') = 'model' order by row desc limit 1)
+        union all select * from (select done.row, json_extract(done.said, '$[2]') as model from log as call join log as done on done.agent = ?1 and done.key = 'done model' || call.row
+          where call.agent = ?1 and call.kind = 'model' and call.cause > 0 and json_type(done.said, '$[2]') = 'text' order by call.row desc limit 1)
+      ) where model is not null order by row desc limit 1),
+      'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
+      'usd', (select iif(sum(priced), sum(usd), null) from spent where agent = ?1), 'plan', json(iif((select sum(plan) from spent where agent = ?1), 'true', 'false')))
+    from (select (select json_extract(said, '$[2]') from entry where agent = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%'
+      and json_type(said, '$[2]') = 'array' order by row desc limit 1) as last)")?;
   Ok(ask.query_row([agent], |r| r.get(0))?)
 }
 
