@@ -65,7 +65,7 @@ async def _grown(id, value=None, error=None):
   if id.startswith("reply") and isinstance(value, list) and replies == 1 and turns[0][0] != "past": me.base = value[1]  # what each request begins with
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None: me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
-  if error and error.startswith("too long"):
+  if id.startswith("reply") and error and error.startswith("too long"):
     me.over = getattr(me, "over", 0) + 1
     last = turns[max(0, len(turns) - 6 // me.over ** 2):]
     heads = "\n".join(f"{name}: {' '.join(text[:300].split())}" for name, text in turns)

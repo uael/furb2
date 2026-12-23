@@ -137,6 +137,14 @@ pub struct Mind {
   pub chance: i64,
 }
 
+/// Where a mind comes from.
+pub struct Kin {
+  /// The mind that it is a copy of, or nothing when it began fresh.
+  pub source: Option<String>,
+  /// The mind that asked for it, or nothing for the one that each session begins with.
+  pub by: Option<String>,
+}
+
 /// How far the saved pages of a mind go.
 #[derive(Debug)]
 pub struct Saved {
@@ -240,7 +248,7 @@ impl Log {
 
 /// Minds, and what brings one back after a restart.
 impl Log {
-  /// Each mind, by its name.
+  /// Each mind that lives, by its name.
   pub fn minds(&self) -> Result<Vec<Mind>> {
     minds::minds(&self.db)
   }
@@ -265,6 +273,22 @@ impl Log {
   /// Takes back a mind whose birth failed.
   pub fn unborn(&mut self, name: &str) -> Result<()> {
     minds::unborn(&mut self.db, name)
+  }
+
+  /// Whether a mind has this name or had it. The name of one that ended is never given again, since the rows go on naming it.
+  pub fn named(&self, name: &str) -> Result<bool> {
+    minds::named(&self.db, name)
+  }
+
+  /// Ends a mind. Its memory goes and its rows stay, so a person still reads what it did, and a copy of it keeps its past. It is not
+  /// among [`Log::minds`] any more. Its open acts are not touched: settle them first.
+  pub fn retire(&mut self, name: &str) -> Result<()> {
+    minds::retire(&mut self.db, name)
+  }
+
+  /// Where a mind comes from, also one that has ended. It must stand in the log.
+  pub fn kin(&self, name: &str) -> Result<Kin> {
+    minds::kin(&self.db, name)
   }
 
   /// The events of a mind after a row, each with its acts. A step that was cut is not among them. A copy gets those of its source
@@ -320,6 +344,17 @@ impl Log {
   /// The row of each act that is still open, in order.
   pub fn open_facts(&self) -> Result<Vec<Fact>> {
     facts::open_facts(&self.db)
+  }
+
+  /// The text of a request that a mind heard. It stands under `key` when another mind asked, as `prompt main.prompt7`, else in the row
+  /// that `name` gives, as `prompt7`.
+  pub fn heard(&self, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
+    facts::heard(&self.db, mind, key, name)
+  }
+
+  /// What a mind heard and did since its model was last asked, which [`Log::asked`] does not hold yet, each with its row.
+  pub fn since(&self, mind: &str) -> Result<Vec<(i64, String)>> {
+    facts::since(&self.db, mind)
   }
 
   /// The number of the last row.
