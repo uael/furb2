@@ -28,6 +28,7 @@ mod client;
 mod counts;
 mod agents;
 mod disk;
+mod stream;
 
 use client::{Client, News, One, line, said};
 use disk::Disk;
@@ -131,6 +132,8 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// What each open reply wrote so far.
+  streams: BTreeMap<Name, stream::Stream>,
 }
 
 /// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
@@ -307,9 +310,15 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
 
 impl Session {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
+    let (path, jobs) = (folder.join("log"), folder.join("jobs"));
+    // A session makes its log first, so jobs with no log are those of a log that was lost. A new one would give their names again.
+    if !path.exists() && fs::read_dir(&jobs).is_ok_and(|mut all| all.next().is_some()) {
+      return Err(Fault::Refused(format!("{} is gone, and the jobs of its session still stand beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", path.display(), folder.display())));
+    }
+    fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
+    let log = Log::open(&path)?;
+    fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
-    let log = Log::open(&folder.join("log"))?;
     let disk = Disk::new(&folder);
     let mut known = Known::new();
     for (_, said) in log.settings()? {
@@ -319,7 +328,7 @@ impl Session {
     let config = Arc::new(Config::read(&shipped, &places, &known).kept(&shipped, &places));
     Ok(Self {
       log, interpreter, shipped, places: Arc::new(places), folder, disk, config, known, read: 1, looked: now(), agents: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0,
+      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0, streams: BTreeMap::new(),
     })
   }
 
@@ -546,6 +555,9 @@ impl Session {
       self.look()?;
     }
     let (mut tasks, full) = (Vec::new(), self.disk.full.is_some());
+    if !full {
+      self.stream()?;
+    }
     let rest: Vec<String> = self.agents.iter().filter(|(_, life)| !full && life.sandbox.is_some() && life.halted.is_none() && (!life.queue.is_empty() || life.clock.is_some_and(|due| due <= now))).map(|(name, _)| name.clone()).collect();
     for name in rest {
       let next = self.next(&name)?;
@@ -575,7 +587,8 @@ impl Session {
     }
     let due = self.agents.values().filter(|life| life.sandbox.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    let writes = self.open.values().any(|said| kind(said) == "reply");
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
@@ -729,7 +742,8 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
+    let rest = rest.split_whitespace().filter(|word| !word.starts_with("place=")).collect::<Vec<_>>().join(" ");
+    let (key, value) = rest.split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
   }
 
@@ -916,17 +930,22 @@ impl Session {
         let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", one.name, near(&one.name, models.iter().copied()), models.join(", "));
         self.end(&call, if self.config.running().any(|kit| kit.answers(&one.name)) { Ok(json!(one.name)) } else { Err(why()) }, None);
       }
-      Ok(Call::Setting(one)) => {
-        if one.value.is_null() || one.value == "" {
-          self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
-        } else {
-          return Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places, wish: one.into() }));
-        }
-      }
+      Ok(Call::Setting(one)) => return self.set(call, one),
       Ok(Call::Cost(_)) => self.end(&call, Ok(json!(self.log.cost()?)), None),
       Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
+  }
+
+  /// Tell a setting, or lay the task that changes it.
+  fn set(&mut self, call: Name, one: call::Setting) -> Result<Option<Task>> {
+    // A kit or a file that a command made just now counts already.
+    self.look()?;
+    if one.value.is_null() || one.value == "" {
+      self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
+      return Ok(None);
+    }
+    Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places: Arc::clone(&self.places), wish: one.into() }))
   }
 
   /// Bring each agent what changed in its texts and its settings, and say what that was.
@@ -995,7 +1014,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "settings": self.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "folder": self.places.folder, "settings": self.config.given(kit)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }

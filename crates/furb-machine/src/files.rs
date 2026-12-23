@@ -14,11 +14,18 @@
 //! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: a new one takes its place whole,
 //! by [`replace`] for the files of furb and by [`Change::make`] for those that others write too.
 //!
+//! # The files of furb itself
+//!
+//! What furb keeps for itself alone goes through [`keep`] and [`kept`]. Its first line says that furb made it, its [`Kind`] and its length.
+//! Any other file in that place, and one that is torn, is set aside under another name. So nothing of another program is written over or
+//! deleted, whatever stands where furb looks for its own.
+//!
 //! Each function here waits for the disk. A caller that must not wait runs it on another thread.
 
 use serde_json::Value;
-use std::{collections::HashMap, io, path::{Path, PathBuf}};
+use std::{collections::HashMap, fs::File, io, path::{Path, PathBuf}};
 
+mod kept;
 mod place;
 mod texts;
 mod whole;
@@ -78,6 +85,36 @@ pub struct Change {
   /// The digest of the new text.
   pub after: String,
   text: String,
+}
+
+/// What a file of furb is for.
+#[derive(Clone, Copy, Debug)]
+pub struct Kind {
+  /// One word, such as `snapshot`.
+  pub name: &'static str,
+  /// The version of its form. A furb that knows another one sets the file aside.
+  pub version: u32,
+}
+
+/// What stood at the place of a file of furb.
+#[derive(Debug)]
+pub enum Kept {
+  /// The text that [`keep`] put there: a file that stands at its first byte, and how many there are.
+  Whole(File, usize),
+  /// No file.
+  Nothing,
+  /// Something else, or a part of a text. It has this name now, and its place is free.
+  Aside(PathBuf),
+}
+
+/// Opens a file that furb keeps for itself.
+pub fn kept(path: &Path, kind: Kind) -> io::Result<Kept> {
+  kept::kept(path, kind)
+}
+
+/// Keeps `text` at `path` for furb itself, as [`replace`] does. A file of another kind that stands there is set aside first.
+pub fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> {
+  kept::keep(path, kind, text)
 }
 
 /// Gives the text of a file, or the names in a folder, one on a line.
