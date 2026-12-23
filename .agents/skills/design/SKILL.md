@@ -838,8 +838,10 @@ A person or an agent goes back to a message, with the files as they were or not,
 
 The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
-- They are kept before anybody is asked, for at most 5 s (85). Beside the work (60) the first change of a program stood in the tree already.
-  At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
+- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer is read beside the reply,
+  and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
+  two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
+- A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
 - Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
@@ -929,7 +931,11 @@ His words ask for a harness that a person can trust with his machine and that wa
 | What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
 | What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
 | A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
-| What each agent reads of it at its start | One line that names its three functions | 88. The functions whole (40): 334 tokens in each start, for what few sessions use |
+| The threads of its review | A file, `.furb/git/threads.jsonl`, that `threads()` writes and the window draws at the lines. GitHub holds the truth | 86. A copy that both sides change (35): two truths to settle |
+| How an agent hears of a new word there | `threads(wait=True)`, one command that ends when a person said something new | 88. The agent looks again and again (40): a reply for each look |
+| Who speaks on GitHub | 🤖 stands before what an agent wrote, and nothing before what a person wrote in the window | 85. All in the name of the account (30): nobody sees who spoke, and an agent wakes on its own words |
+| A comment that GitHub refuses | It stays in the window, with the reason | 90. Lost with a notice (10) |
+| What each agent reads of it at its start | One line that names its functions | 88. The functions whole (40): hundreds of tokens in each start, for what few sessions use |
 
 ## The ladder of proof
 
@@ -995,7 +1001,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
 - **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `interpreter/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `say()`. `check/replies.py` holds it.
 - **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it ran, did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write, and each other reply that Python cannot read is told what a reply is.
-- **An agent that cannot go on asks who gave the whole task.** The question of an agent that cannot go on with a part names the ask of that part. When who gets it has no answer either, he asks who gave him the whole (90), and a missing login goes to the people. To ask back who asked (5) let two agents ask each other for ever, and each reply is paid.
+- **An agent that cannot go on asks who gave the whole task.** The question of an agent that cannot go on with a part names the ask of that part. When who gets it has no answer either, he asks who gave him the whole (90), or the people once the part is over, and a missing login goes to the people. He finds the part by who does it, since each agent counts by itself (85): its number (10) is that of the other. To ask back who asked (5) let two agents ask each other for ever, and each reply is paid.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that an ask started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had a call for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, an agent and `forget()` serve any kit. `check/apart.py` holds it.

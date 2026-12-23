@@ -65,7 +65,7 @@ class Program(asyncio.Task):
     return got
 
 class Loop(asyncio.AbstractEventLoop):
-  now, row, made, runs, works = 0.0, 0, 0, "", False
+  now, row, made, runs, works, ended = 0.0, 0, 0, "", False, []
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
@@ -86,7 +86,9 @@ class Loop(asyncio.AbstractEventLoop):
     code = getattr(coro, "cr_code", None)
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
-    return (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
+    t = (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
+    t.add_done_callback(self.ended.append)
+    return t
   def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
     while True:
@@ -133,6 +135,15 @@ def rest():
     loop.drain()
     if not stuck: return
   if stuck := {t.id for t in furb.cancel_deadlocked() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
+
+def raised():
+  """Tell the fault of each task that ended and that nobody awaited. Python tells it once the collector finds the task, which is at no moment of a log."""
+  while loop.ended:
+    t = loop.ended.pop(0)
+    if not t._log_traceback: continue
+    context = t.get_context()
+    if p := furb.hearer(context.get(furb.asking)): p.unread = True
+    furb.to_inbox(f"from {context.get(program) or t.get_name()}", f"A task raised that nobody awaits:\n{furb._fault(t.exception())}")
 
 def untied():
   """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
@@ -217,7 +228,8 @@ def fault(rows):
 def prose(rows):
   """Whether these lines are words, and no statement stands there, also no broken one."""
   text = "\n".join(rows)
-  words = lambda row: fault([row]) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
+  misspelled = lambda row: "(" in row and row.split()[1:] and not fault([row.split(None, 1)[1]])  # a word before a call, such as awiat bash("x"), is no prose
+  words = lambda row: fault([row]) and not misspelled(row) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
   return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
 
 def speech(rows):
@@ -294,7 +306,7 @@ def step(data):
   elif event[0] == "back": back(*event[1:])
   else: furb.receive(*event)
   rest()
-  while furb.ask_model() or rested(): loop.drain()
+  while raised() or furb.ask_model() or rested(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
@@ -361,7 +373,7 @@ def sources(code):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, pieces=pieces)
+  vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, leave=leave, pieces=pieces)
 
 def typed(s):
   """The text of a type whose values JSON holds, as an ask sends it. A text is read as the type that it names. Any other type is refused here, in the program that asks."""

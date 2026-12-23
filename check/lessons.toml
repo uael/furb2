@@ -235,7 +235,7 @@ name = "ages"
 cause = "Two programs of different ages meet, and one refuses the other or reads it wrongly."
 once = "90 versions of the protocol in 50 days, windows that could not attach after an update, a daemon started by an old program, an old text that a new one took for its own."
 held = [
-  { law = "A line with a key and no known event is refused by name.", case = "check/breaks.py misspelled", at = "crates/furb-protocol", line = 'if !reads && !words.is_empty() {', instead = 'if false && !words.is_empty() {' },
+  { law = "A line with a key and no known event is refused by name.", case = "check/breaks.py misspelled", at = "crates/furb-protocol", line = 'if !reads && !words.is_empty() {', instead = 'if !reads && words.is_empty() {' },
   { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "check/breaks.py protocol" },
   { law = "A kernel of any age takes the next one.", at = "interpreter/renew.py", line = 'space["renewed"](old, code)' },
 ]

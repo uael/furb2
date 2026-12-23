@@ -62,6 +62,7 @@ import ast, asyncio, fnmatch, functools, gc, hashlib, json, multiprocessing, os,
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # the check of a kit makes a repository, and in a hook it would commit into this one
 sys.modules["_furb"] = types.ModuleType("_furb")
 sys.modules["_furb"].library = lambda name: None
 KERNEL, RENEW = (root / "interpreter/kernel.py").read_text(), (root / "interpreter/renew.py").read_text()
@@ -105,7 +106,7 @@ PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asynci
 PLANTS = [
   ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
-  ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, True, 0, \"\"", "room.idle = True, True, True, 0"),
+  ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, True, True, 0, \"\"", "room.idle = True, True, True, True, 0"),
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
@@ -114,7 +115,7 @@ PLANTS = [
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
-  ("a question goes back to who cannot answer it", "return hearer(a.by) if a and a.by else p", "return p"),
+  ("a question goes back to who cannot answer it", "is not p), None)", "is not p), p)"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.unread, p.now, p.why, p.called = True, True, "",'),
@@ -134,10 +135,10 @@ PLANTS = [
   ("an open ask is forgotten", " or t[0] in asks", ""),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.now, room.unread, room.idle, room.why = True, True, True, 0, \"\"\n", ""),
+  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, \"\"\n", ""),
   ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
-  ("a stop by name ends nothing", "if id in calls | running: stop(id)", "if id in calls | running: pass"),
-  ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
+  ("a stop by name ends nothing", "stop\", id]: _force(id)", "stop\", id]: pass"),
+  ("what a show picks is told to nobody", "    try: seen.told = a.space.run(seen.show, a.show) is None", "    try: pass"),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
   ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): to_inbox(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
@@ -174,11 +175,20 @@ PLANTS = [
   ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
   ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
   ("a command wakes the model", "  to_inbox(name, f\"{who} gave {line}\")\n", "  to_inbox(name, f\"{who} gave {line}\")\n  asks[\"room\"].unread = True\n"),
+  ("a show that fails takes the result along", 'except Exception as why: a.space.run(print, f"{a.id} ran', 'except ZeroDivisionError as why: a.space.run(print, f"{a.id} ran'),
+  ("a command that failed shows nothing of what was picked", '    seen = getattr(why, "out", None)\n', '    seen = None\n'),
+  ("a pattern is refused after the command ran", '  find = re.compile(pattern).search\n', '  find = lambda row: re.search(pattern, row)\n'),
+  ("half a character stops an agent for ever", '.encode(errors="replace").decode()])', '])'),
+  ("a person who spoke is left with no answer", ' or p.owed and "(" in code and not p.live(calls)', ''),
+  ("a program that catches its stop runs for ever", "    if t.cancelling() and t is not", "    if False and t is not"),
+  ("a name that a program binds breaks each command", "await __import__('sys').modules['furb']._called", "await furb._called"),
 ]
 
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a task in the background ends in silence", "  while raised() or furb", "  while furb"),
+  ("a call with a word that is misspelled before it becomes a comment", " and not misspelled(row)", ""),
   ("a task that cannot be done has to look done", "return isinstance(v, furb.Refused) or shaped(v, s)", "return shaped(v, s)"),
   ("the reason of a refusal is no reason", "*words[:-1], None, str(words[-1]) or \"it gave no reason\"", "*words[:-1], str(words[-1])"),
   ("a clause that comes later is a fault", "(?!(else|elif|except|finally)\\b)", ""),
@@ -444,7 +454,7 @@ class Walk:
       case "first_programs": return [words[0], 0]
       case "model": return words[0]
       case "config" | "reload" | "cost": return "told"
-      case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else True
+      case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else [{"name": name, "may": may, "owner": may == "command", "here": may == "command", "gone": None} for name, may in (("@ada", "command"), ("@bob", "read"))] if "people" in words[1] else True
       case "bash": return [0, "ok"]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
@@ -831,6 +841,63 @@ def shaped(texts, Walk):
     else:
       if text == "datetime.date": return "a client can ask for a type that nobody knows"
 
+@own("nothing that an agent began ends in silence")
+def told(texts, Walk):
+  """What ran and went wrong in one way each: a word that no Python knows after a call, a task in the background, a show of a good and of a failed command, and half a character. Each time the agent reads why, and goes on."""
+  long = "\n".join(["fine"] * 9000)
+  for name, codes, end, reads, never in (
+    ("a word that is misspelled", ["x = 1\nawiat bash('two')"], None, "invalid syntax", None),
+    ("a task in the background", ["async def watch():\n  await bash('one')\n  raise ValueError('it broke')\nt = asyncio.create_task(watch())", "pass"], [0, ""], "ValueError: it broke", None),
+    ("a task that is awaited", ["async def watch(): raise ValueError('it broke')\ntry: await asyncio.create_task(watch())\nexcept ValueError: pass\nprint('on')"], None, "on", "it broke"),
+    ("a show that fails", ["got = await bash('one', show=lambda rows: rows.none)\nprint('on', got)"], [0, "its end"], "on its end", None),
+    ("a show of what failed", ["await bash('one', show=grep('needle'))"], [1, f"{long}\nneedle\n{long}"], "@9001\nneedle", None),
+    ("half a character", ["print(chr(0xd83d), 'half')"], None, "? half", None),
+  ):
+    w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+    for code in codes:
+      if reply := next((n for n, a in w.open.items() if a[0] == "reply"), None): w.give(reply, [code, 100])
+      for n in [n for n, a in w.open.items() if a[0] == "bash"]: w.give(n, end)
+    seen = [t[1] for t in w.furb.history if t[0].startswith("from")]
+    if not any(reads in one for one in seen): return f"{name}: the agent reads {seen}"
+    if never and any(never in one for one in seen): return f"{name}: the agent reads {seen}"
+    if not any(a[0] == "reply" for a in w.open.values()): return f"{name}: nobody is asked what now"
+
+@own("a pattern that is none stops the line that gives it")
+def early(texts, Walk):
+  """grep() refuses its pattern before the command runs, so what ran is never told as failed."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('one', show=grep('error('))", 100])
+  if any(a[0] == "bash" for a in w.open.values()): return "the command runs"
+
+@own("a person who speaks gets an answer or a rest that was meant")
+def owes(texts, Walk):
+  """A reply for a person that called something and said nothing is not the end. One that calls nothing is, and so is one whose command still runs."""
+  for code, more in ("t = await read('a')", True), ("say('done')", False), ("pass", False), ("a = bash('left')", False), ("t = await read('a'); say('done')", False):
+    w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    for n in [n for n, a in w.open.items() if a[0] == "read"]: w.give(n, "a text")
+    if any(a[0] == "reply" for a in w.open.values()) != more: return f"{code}: another reply is {'missing' if more else 'asked'}"
+
+@own("a program that catches its stop")
+def forced(texts, Walk):
+  """A program goes on after it was stopped. The next stop lets it go, by its own name or by that of its ask."""
+  for whole in False, True:
+    w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+    name = next(n for n, a in w.open.items() if a[0] == "reply")
+    w.give(name, ["for _ in range(9):\n  try: await asyncio.sleep(1)\n  except BaseException: pass", 100])
+    which = "ask9" if whole else name
+    w.kernel.step(json.dumps([w.now, w.rows + 1, ["stop", which]]))
+    if name not in w.furb.running: return "it ends at the first stop, so this proves nothing"
+    w.kernel.step(json.dumps([w.now, w.rows + 2, ["stop", which]]))
+    if name in w.furb.running: return f"after two stops of {which} it still runs"
+
+@own("a program that binds the name furb")
+def bound(texts, Walk):
+  """A command of a person works whatever names the programs of the agent bound."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["furb = 'mine'", 100]); w.command("/bash echo x  y")
+  for n in [n for n, a in w.open.items() if a[0] == "bash"]: w.give(n, [0, "ok"])
+  if [answers for _, answers in w.asks.values()] != [["ok"]]: return f"the command has the answers {w.asks}"
+
 @own("another model")
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
@@ -871,16 +938,17 @@ def signed_out(texts, Walk):
 
 @own("a question of who cannot go on")
 def circles(texts, Walk):
-  """An agent cannot go on with a part and asks so here. When this one has no answer either, it asks who gave it the whole. If it asked back, the two would ask each other for ever, and each reply is paid."""
-  for whole, to in ("@ada", "@people"), ("boss", "boss"):
+  """An agent cannot go on with a part and asks so here. When this one has no answer either, it asks who gave it the whole, or the people once the part is over. If it asked back, the two would ask each other for ever, and each reply is paid. Each agent counts by itself, so the number in the question is that of the other."""
+  for whole, over, *wanted in ("@ada", False, ("@people", "ask90")), ("boss", False, ("boss", "ask90")), ("boss", True, ("@people", "ask91"), ("boss", "ask90")):
     w = Walk(texts, []); w.step("ask", "ask90", "int", "the whole", [], whole)
     give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
     give("await ask(int, 'part', 'kid')")
     [part] = [n for n, a in w.open.items() if a[0] == "ask"]
-    w.step("ask", "ask91", "str", f"{part} cannot go on: two replies did nothing. What now?", [], "kid")
-    give("pass"); give("pass")
+    if over: w.give(part, None, "it ended")
+    w.step("ask", "ask91", "str", "ask7 cannot go on: two replies did nothing. What now?", [], "kid")
+    for _ in range(9): any(a[0] == "reply" for a in w.open.values()) and give("pass")
     asked = [(a[2][0], a[2][2].partition(" cannot")[0]) for n, a in w.open.items() if a[0] == "ask" and n != part]
-    if asked != [(to, "ask90")]: return f"the whole is of {whole}, and it asks {asked}"
+    if sorted(asked) != wanted: return f"the whole is of {whole}, and it asks {asked}"
 
 @own("a kit goes while it acts")
 def quits(texts, Walk):

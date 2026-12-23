@@ -728,13 +728,15 @@ def tables(s):
   now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
   s.end()
-  for version, says in (*((old, "Begin a new") for old in range(now)), (now + 1, "a newer furb")):
+  for version, says in (*((old, "Begin a new") for old in range(5)), (now + 1, "a newer furb")):
     change(f"pragma user_version = {version}")
     asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
     law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
     law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
-  change(f"pragma user_version = {now}"); s.begin_again()
+  for sql in "create table page(one integer)", "alter table life add column saved integer", "alter table life add column size integer", "pragma user_version = 5": change(sql)  # the first form with one agent
+  s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
+  law(change("pragma user_version") == [(now,)], "the log of version 5 has the version", change("pragma user_version"))
 
 @case
 def between(s):

@@ -11,7 +11,7 @@ so furb needs no Python where it runs.
 # reads = ["check/scripted"]
 # ///
 import json, os, pathlib, shutil, subprocess, sys, time
-from kills import FURB, ROOT, TMP
+from kills import FURB, ROOT, TMP, fresh
 
 # The reply after n replies is line n+1 of $WORDS, which holds one program in each line, as JSON. The last line comes again.
 SCRIPT = r'''#!/bin/sh
@@ -33,6 +33,7 @@ class Where:
       self.furb = str(dist / "furb")
       self.box = subprocess.run(["docker", "run", "-d", "--rm", "--network", "none", "-v", f"{base}:{base}", "-v", f"{dist}:{dist}:ro", "ubuntu:24.04", "sleep", "900"], capture_output=True, text=True, check=True).stdout.strip()
     else:
+      fresh(FURB)
       (base / "home/.cache").mkdir(parents=True)
       (base / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
       self.env = {**os.environ, "HOME": str(base / "home"), "FURB_HOME": str(base / "h")}
@@ -79,6 +80,16 @@ def judge(base, where, see):
   work = case(base, "answered", 'await write("out.txt", "hello\\n")\nawait bash("cat out.txt >> more.txt; cat out.txt >> more.txt")\nanswer("done")')
   holds(work, run(work), 0, "done\n", "$ cat out.txt")
   if text(work / "more.txt") != "hello\nhello\n": see(f"answer: more.txt holds {text(work / 'more.txt')!r}")
+
+  if not where.box:  # with git a kit keeps the files around each reply, and a kit of the case fails
+    work = case(base, "kept", 'await bash("echo mine")\nanswer("done")')
+    subprocess.run(["git", "init", "-q", work], check=True)
+    (work / ".furb/kits/scripted/agent.py").write_text('@on("ask")\ndef lost(*words): call("read", "/nowhere/at-all", me.cwd)\n')
+    got = run(work)
+    holds(work, got, 0, "done\n", "$ echo mine")
+    if not (work / ".git/furb").is_dir(): see("kept: no kit kept the files, so nothing here shows that its script is not told")
+    if got.stderr.count("$ ") != 1 or "GIT_" in got.stderr: see(f"kept: it tells the calls of kits: {got.stderr[-1500:]!r}")
+    if got.stderr.count("/nowhere/at-all") != 1: see(f"kept: it does not tell once what a kit could not do: {got.stderr[-1500:]!r}")
 
   work = case(base, "killed", f'await bash({KILL!r})\nanswer("survived")')
   holds(work, run(work), 0, "survived\n")
@@ -146,7 +157,7 @@ def reached(base, where, see, made):
   def stopped(client, name):
     try: _, err = client.communicate(timeout=60)
     except subprocess.TimeoutExpired: client.kill(); return see(f"reached: {name} waits on after it was stopped")
-    if client.returncode != 1 or "it was stopped" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
+    if client.returncode != 1 or "was told to stop this ask" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
   longs = 'await bash("echo > started; sleep 20; echo > late")\nanswer("never")'
 
   work, away = made("long", longs), made("away", 'answer("begun")')
