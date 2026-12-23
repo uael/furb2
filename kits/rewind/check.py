@@ -30,7 +30,7 @@ def follows(texts, Walk):
       if done[-1][0] in ("drop", "put") and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files are back"
       w.give(name, [0, got])
   def works(tree):
-    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work')", 100])
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('work'); say('done')", 100])
     w.give(next(n for n, a in w.open.items() if a[2][:1] == ["work"]), [0, "ok"])
     git(tree)
   first = w.rows + 1

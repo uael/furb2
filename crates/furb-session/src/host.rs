@@ -15,7 +15,7 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
-use furb_log::{Birth, Event, Log, Out, kind};
+use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job, now};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
 use futures_util::{FutureExt as _, select_biased};
@@ -137,7 +137,8 @@ impl Host {
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     let path = folder.join("log");
     if let Some((source, row)) = copy {
-      return source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row));
+      source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?;
+      return Memory::copy(&self.folder.join(&*source.name).join("log"), &path);
     }
     let first: Vec<Value> = serde_json::from_str(birth.first)?;
     let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
@@ -207,7 +208,7 @@ impl Host {
         break;
       }
     }
-    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
+    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
       let (folder, mut left) = (self.folder.join(name), false);
       for one in fs::read_dir(&folder).map_err(Fault::at(&folder))? {
         let path = one.map_err(Fault::at(&folder))?.path();
