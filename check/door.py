@@ -1,26 +1,39 @@
 """door: `cargo xtask check` plays what a change calls for and nothing else, and tells a fault each time it is asked.
 
-It plays check/all.py in a repository of its own, with checks of one line that write down that they ran. Each planted fault is one edit of all.py, and the law that it names must see it."""
+It plays check/all.py in a repository of its own, with checks of one line that write down that they ran, and one that waits for ever: that is stopped with all that it started, and says where it stood and whose it is. Each planted fault is one edit of all.py, and the law that it names must see it."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.door]
 # when = "change"
-# reads = ["check/all.py"]
+# reads = ["check/all.py", "check/stacks"]
 # ///
-import pathlib, subprocess, sys, tempfile
+import os, pathlib, shutil, signal, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from kills import ROOT, TMP
 
 HEAD = '# /// script\n# requires-python = "==3.14.*"\n# [tool.furb.{name}]\n# when = "commit"\n# reads = ["{reads}"]\n# ///\nimport os, pathlib, signal\nopen("{out}/ran", "a").write("{name} ")\n'
-CHECKS = {"holds": ("a.txt", ""), "breaks": ("b.txt", 'raise SystemExit("the bridge is out")'), "killed": ("c.txt", 'if not pathlib.Path("{out}/calm").exists(): os.kill(os.getpid(), signal.SIGKILL)')}
+CHECKS = {"holds": ("a.txt", ""), "falls": ("b.txt", 'raise SystemExit("the bridge is out")'), "killed": ("c.txt", 'if not pathlib.Path("{out}/calm").exists(): os.kill(os.getpid(), signal.SIGKILL)')}
+STANDS = """
+import subprocess, threading
+child = subprocess.Popen(["sleep", "600"], start_new_session=True)
+open("{out}/child", "w").write(str(child.pid))
+def bridge(): threading.Event().wait()
+threading.Thread(target=bridge).start()
+"""
+EXPERTS = '[[kits.team.experts]]\nname = "ada"\nowns = ["check"]\n[[kits.team.experts]]\nname = "bob"\nowns = ["check/stands.py"]\n'
 PLANTS = [  # the law that sees it, and the edit
   ("what held", 'and not bench and proof(name, digest).exists()]', "and False]"), ("what broke", 'due if row[0] not in held and row[0] not in broke', "due if row[0] not in held"),
-  ("what broke", "good, cold = not broke,", "good, cold = True,"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
-  ("a name", "if name not in asked and not bench and name not in held and", "if name not in held and"), ("a kill", "if wrong and not 0 <= CODES.get(name, 1) <= 128:", "if False:"),
+  ("what broke", "  good = not broke\n", "  good = True\n"), ("an edit", 'hashlib.sha256(repr([row', 'hashlib.sha256(repr([row[0]'),
+  ("a name", "if name not in asked and not bench and name not in held and", "if name not in held and"), ("a kill", "elif wrong and not 0 <= CODES.get(name, 1) <= 128:", "elif False:"),
+  ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
+  ("two at once", '{who}.{os.getpid()}.index', '{who}.index'),
+  ("a slow one", "if time.monotonic() - run.began > run.most and", "if False and"), ("a slow one", "self.signal(lives, signal.SIGKILL)", "self.signal([self.pid], signal.SIGKILL)"),
+  ("a slow one", "self.signal(asked, signal.SIGUSR1)", "asked = []"), ("a slow one", "max(((len(place)", "min(((len(place)"),
+  ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
 ]
 
 def played(source):
-  """The law that this all.py breaks first, with what was seen, or nothing."""
+  """The law that this all.py breaks first, with what was seen, or nothing. A check has two seconds in place of 30 where one stands still."""
   with tempfile.TemporaryDirectory(dir=TMP, prefix="furb-door-") as at:
     root = pathlib.Path(at) / "r"
     (root / "check").mkdir(parents=True)
@@ -34,18 +47,36 @@ def played(source):
     def check(*words):
       """What ran, the exit code and what was told."""
       (root.parent / "ran").write_text("")
-      got = subprocess.run([sys.executable, "-B", "check/all.py", *(words or ["--quick"])], cwd=root, capture_output=True, text=True)
-      return sorted((root.parent / "ran").read_text().split()), got.returncode, got.stdout + got.stderr
+      run = subprocess.Popen([sys.executable, "-B", "check/all.py", *(words or ["--quick"])], cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, start_new_session=True)
+      try: told = run.communicate(timeout=12 if words == ("stands",) else 60)[0]
+      except subprocess.TimeoutExpired: os.killpg(run.pid, signal.SIGKILL); told = run.communicate()[0]
+      return sorted((root.parent / "ran").read_text().split()), run.returncode, told
+    def stands():
+      """One that waits for ever, with a command that left its group, in a repository where each part has an owner."""
+      (root / ".furb").mkdir(); (root / ".furb/furb.toml").write_text(EXPERTS)
+      (root / "check/stands.py").write_text((HEAD + STANDS).format(name="stands", reads="a.txt", out=root.parent))
+      shutil.copytree(ROOT / "check/stacks", root / "check/stacks")
+      (root / "check/all.py").write_text(source.replace("MOST = 30 ", "MOST = 2 "))
+      return check("stands")
+    def lives():
+      try: os.kill(int((root.parent / "child").read_text()), 0)
+      except ProcessLookupError: return False
+      return True
     laws = [
-      ("the first run", lambda: check(), lambda ran, code, told: ran == ["breaks", "holds", "killed"] and code and "the bridge is out" in told and "holds: holds (" in told),
+      ("the first run", lambda: check(), lambda ran, code, told: ran == ["falls", "holds", "killed"] and code and "the bridge is out" in told and "holds: holds (" in told),
       ("what held", lambda: check(), lambda ran, code, told: "holds" not in ran and "held before on the same files: holds" in told),
       ("a kill", lambda: (root.parent / "calm").write_text("x") and check(), lambda ran, code, told: "killed" in ran and "killed: holds (" in told),
       ("what broke", lambda: check(), lambda ran, code, told: ran == [] and code and "the bridge is out" in told),
-      ("a name", lambda: check("breaks"), lambda ran, code, told: ran == ["breaks"] and code and told.count("the bridge is out") == 1),
+      ("a name", lambda: check("falls"), lambda ran, code, told: ran == ["falls"] and code and told.count("the bridge is out") == 1),
       ("an edit", lambda: (root / "a.txt").write_text("two\n") and check(), lambda ran, code, told: ran == ["holds"]),
+      ("two at once", lambda: (root / "target/xtask/all.index.lock").write_text("") or (root / "a.txt").write_text("three\n") and check(), lambda ran, code, told: ran == ["holds"] and "index.lock" not in told),
+      ("a slow one", stands, lambda ran, code, told: ran == ["stands"] and code == 1 and "stands: fails, stopped (" in told and "did not end in 2 s" in told and "It is of bob" in told and " in bridge" in told and not lives()),
     ]
-    for law, act, holds in laws:
-      if not holds(*(got := act())): return law, got
+    try:
+      for law, act, holds in laws:
+        if not holds(*(got := act())): return law, got
+    finally:
+      if (root.parent / "child").exists() and lives(): os.kill(int((root.parent / "child").read_text()), signal.SIGKILL)
   return None
 
 def main():
@@ -54,7 +85,7 @@ def main():
   with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)])
   if right: return print(f"FAULT {right[0]}: {right[1]}") or True
   missed = [f"{law}: {old!r} became {new!r}, and {seen[0] if seen else 'nothing'} saw it" for (law, old, new), seen in zip(PLANTS, wrong) if not seen or seen[0] != law]
-  print(*(f"NOT SEEN {one}" for one in missed), f"6 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
+  print(*(f"NOT SEEN {one}" for one in missed), f"8 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")
   return bool(missed)
 
 if __name__ == "__main__": sys.exit(main())

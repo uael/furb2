@@ -29,6 +29,7 @@ for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[
 if os.getpriority(os.PRIO_PROCESS, 0) < 10: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / ".tmp"  # hidden, so Spotlight reads none of what the checks write: it took 4 cores for hours
+TMP.mkdir(exist_ok=True)  # a clone that nobody checked yet has none, and each check there broke
 FURB = os.environ.get("FURB") or str(next((furb for name in ("debug", "ready") if (furb := ROOT / "target" / name / "furb").exists()), ROOT / "target/debug/furb"))  # a tree that built nothing plays on the newest that landed
 HOLDS = next((up for up in pathlib.Path(FURB).resolve().parents if (up / "text/engine.py").exists()), None)
 if HOLDS in (None, pathlib.Path(FURB).resolve().parent): os.environ.setdefault("FURB_ROOT", str(ROOT))  # a copy elsewhere, or a build that landed with its own texts: a check judges those of this tree

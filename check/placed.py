@@ -7,7 +7,7 @@ goes on from the first landing on, and a reader looks at target/ready all the ti
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.placed]
-# when = "change"
+# when = "after"
 # reads = ["check/land.py", "check/kills.py"]
 # ///
 import json, os, pathlib, shutil, subprocess, sys, threading, time

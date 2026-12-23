@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import fcntl, os, pathlib, re, subprocess, sys, tempfile, time
+import ast, fcntl, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
@@ -67,6 +67,17 @@ def taken(title, paths):
   if tree == must("git", "rev-parse", f"{base}^{{tree}}", at=ROOT): sys.exit("nothing to land: main holds these paths as they stand")
   return must("git", "commit-tree", tree, "-p", base, "-m", title, at=ROOT)
 
+def slow(at):
+  """The checks that may take longer than the bound at a revision, each with its seconds, or None before there was one."""
+  code, text = ran("git", "show", f"{at}:check/all.py", at=ROOT)
+  found = {} if code else {row.targets[0].id: ast.literal_eval(row.value) for row in ast.parse(text).body if isinstance(row, ast.Assign) and getattr(row.targets[0], "id", "") in ("SLOW", "LONG")}
+  return {**dict.fromkeys(found.get("LONG", []), 7200), **found["SLOW"]} if found else None
+
+def joins(before, now):
+  """Each check that would get more time than before. The bound of check/all.py holds only as long as none can."""
+  old, new = slow(before), slow(now) or {}
+  return [] if old is None else [f"{name} {most} s" for name, most in new.items() if most > old.get(name, 0)]
+
 def differ(*what): return {name for name in must("git", *what, "-z", at=ROOT).split("\0") if name}
 
 def land(branches, own=""):
@@ -90,6 +101,7 @@ def land(branches, own=""):
   mine = differ("diff", "--name-only", "--no-renames", f"{own}^", own) if own else set()
   open_ = differ("diff", "--name-only", "--no-renames", "HEAD") | differ("ls-files", "-o", "--exclude-standard")
   if meets := differ("diff", "--name-only", "--no-renames", "main", must("git", "rev-parse", "HEAD")) - mine & open_: sys.exit(f"nothing moved: these files of the main folder hold edits that did not land yet. Land them first, or ask who writes there: {' '.join(sorted(meets))}")
+  if more := joins("main", must("git", "rev-parse", "HEAD")): sys.exit(f"nothing moved: SLOW and LONG of check/all.py only get shorter, and this gives more time to {', '.join(more)}. A check has 30 s: make it do less, wait for nothing, or play its cases side by side")
   code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace", "--release")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open

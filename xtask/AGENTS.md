@@ -16,6 +16,7 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 | a crate on which all stand | 70.1 s | 10.1 s | 15 s |
 
 - **Where the time went.** One check waited 59 s for looks at files that come twice a second, since its client left unread bytes in a socket, and took 6 s of processor. When the seconds of a check are far above those of its processor, it waits for something: find what.
+- **A check has 30 s by the clock.** Past that it is stopped, as red, and says where it stood, what it used and whose it is. `MOST` in `check/all.py` is that one number, `SLOW` beside it names the debts and `LONG` what only its name calls. No landing adds to these two.
 - **What costs the most now.** For a text and a kit, the random orders and `commands`, some 9 s. For Rust, the link of the tests and of `furb`.
 - Beside these keep the time of `cargo xtask bench lands`, and how often `land --after` tells a fault that a second play does not show. `python3 check/steady.py` plays the whole check many times, at rest and under load.
 

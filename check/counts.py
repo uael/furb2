@@ -8,7 +8,7 @@ The bounds stand in the tests that it runs. It exits 1 when one does not hold.""
 # requires-python = "==3.14.*"
 # [tool.furb.counts]
 # when = "change"
-# reads = ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo", "text", "interpreter", "kits", "window"]
+# builds = "tests"
 # ///
 import os, re, subprocess, sys
 from kills import ROOT
@@ -36,7 +36,7 @@ def places(out, most=40):
 def main(names):
   if wrong := [name for name in names if name not in PATHS]: sys.exit(f"no path is named {', '.join(wrong)}: take {', '.join(PATHS)}")
   if names: os.environ["FURB_TRACE"] = "1"  # a trace has many lines, so these run one at a time
-  got = subprocess.run(["cargo", "test", "-j", "4", "-p", "furb-session", "-p", "furb-window", "--no-fail-fast", "--", "--nocapture", *(["--test-threads", "1"] if names else []), *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  got = subprocess.run(["cargo", "test", "-j", "4", "--workspace", "--no-fail-fast", "--", "--nocapture", *(["--test-threads", "1"] if names else []), *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   told = re.findall(rf"(?m)(?:^|\.\.\. )( *(?:{'|'.join(PATHS)})\b.* calls.*)$", got.stdout)
   print(*told, *places(got.stdout), sep="\n")
   missing = {name for name in names or PATHS if not any(line.split(":")[0].strip() == name for line in told)}

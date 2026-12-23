@@ -48,9 +48,10 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
   6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
   it dropped a part of its store: measure again before it is taken for cold builds.
-- **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. A check that
-  is slow is a fault each time, so nobody gets used to it. By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
-  first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
+- **What keeps it fast.** A check has 30 s by the clock from its own start. One that takes longer is stopped at once with all that it started, as red, and says where it stood, what it used and whose it is, 86.
+  The checks of a change start together, so these 30 s hold for all of them. One clock for the whole run, with its builds, 70: a red that names no test teaches people to pass over red. The processor alone, 120 s for all, 45: it told of a slow
+  check only after its end, and one that waits uses no processor. The build of what changed is told apart and has no bound. What was stopped is no verdict on the files, so a busy machine leaves no false fault behind. The checks that took longer
+  when the bound came stand in `SLOW` of `check/all.py` with their seconds, each a debt of its owner, and `check/land.py` refuses a landing that adds a name or raises a number. `LONG` beside it names what only its name calls, such as a thousand kills or a model that is paid, and takes no other either. All of them red at once 30: main would be red for days, and nobody would look.
 - **Which program others use.** `target/ready/furb` of the main folder, the newest that lives, 90. Each landing puts it there whole, by one rename, so a kit and
   the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
 - **When a build that landed reaches the others.** Once that very program, with its texts, started a daemon in a home of its own, opened its window and showed the answer to a message: `check/lives.py`, 90. It plays
@@ -62,7 +63,7 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   To try an open edit on it, name its folder: `FURB_ROOT=$PWD target/ready/furb`. The checks do so by themselves.
 - **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
   each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
-  any more would stand. That each one still has its place costs nothing, so the short check says it.
+  any more would stand. That each one still has its place costs nothing, so the short check says it. It plays the first 250 walks, 84, and `walks_all` all 600 on main: these took 28 s in a whole run on a busy machine, so the bound would have stopped them there.
 - **What is told of a check that failed.** On the same files its words come again at once, and its name plays it again, 88. To play it each time 45: a check that was red on main cost each author its 60 s at each run,
   and said what he knew. One that a signal ended is played again, since it says nothing of the files. `check/door.py` holds all this.
 - **At which priority the checks run.** `nice -n 10`, 90. At 15 and more macOS keeps a program on its four slow cores: 600 walks took 11 s and 50 s of processor there, and 4 s and 27 s at 10. A person who types still goes first.

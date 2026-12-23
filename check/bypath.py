@@ -22,6 +22,7 @@ PLANTS = [  # what stands there, what takes its place, and the law that must see
   ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land"),
   ("an open edit is found after the build alone", "- mine & open_:", "- mine & set():", "is not told"),
   ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand"),
+  ("a slow check joins those of before", 'if most > old.get(name, 0)', 'if most > old.get(name, most)', "joins the slow ones"),
   ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside"),
 ]
 CARGO = """#!/bin/sh
@@ -92,6 +93,11 @@ def played(box, plant=None):
   (main / "kits/web/agent.py").write_text("BROKEN\n")
   code, said = land("feat: One that does not build", "kits/web")
   if not code or git("rev-parse", "main", at=main) != stands or " M kits/web/agent.py" not in git("status", "--porcelain", at=main): return f"one that does not build ended with {code} and moved something: {said}"
+  every = main / "check/all.py"; whole = every.read_text()
+  every.write_text(whole.replace("SLOW = {", 'SLOW = {"one_more": 60,').replace("LONG = [", 'LONG = ["another",'))
+  code, said = land("feat: A check that takes a minute", "check/all.py")
+  if not code or "one_more 60 s" not in said or "another 7200 s" not in said or git("rev-parse", "main", at=main) != stands: return f"a new check joins the slow ones, ended with {code}: {said}"
+  every.write_text(whole)
   code, said = land("feat: From another folder", "kits/web", at=work)
   if not code or "is no path below" not in said: return f"a path outside gives {code}: {said}"
   (work / "text/engine.py").write_text("# whole\n"); git("commit", "-qam", "feat: Of a branch", at=work)
