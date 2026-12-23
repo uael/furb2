@@ -13,6 +13,9 @@ pub(crate) enum Fault {
   Guest(String),
   #[error("{0}")]
   Refused(String),
+  /// A command was given other words than it takes. Who called it knows its usage.
+  #[error("these words do not fit")]
+  Words,
 }
 
 impl Fault {
