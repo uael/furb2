@@ -2,7 +2,7 @@ def lets(s):
   """A write that was told to stop while it waited for its turn changed the file later, when nothing named it as open any more."""
   import fcntl
   target = s.work / "p"; target.write_text("old")
-  writes = lambda: s.rows("select state from call where name like 'write%'")
+  writes = lambda: s.rows("select state from call join entry on call.name = 'write' || entry.row where kind = 'write' and said like '%\"mine\"%'")  # a kit writes files of its own
   for n, killed in enumerate((False, True)):
     held = os.open(s.work, os.O_RDONLY); fcntl.flock(held, fcntl.LOCK_EX)
     try:
