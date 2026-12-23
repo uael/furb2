@@ -109,14 +109,14 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("a person is asked what now and reads no cause", "{p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
   ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
-  ("the count of idle replies never falls", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.unread, p.why, p.called = True, "",'),
+  ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.unread, p.now, p.why, p.called = True, True, "",'),
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
@@ -125,15 +125,15 @@ PLANTS = [
   ("a fault in a library hides the line that called it", " if f.filename in _yours][-3:]", "][-3:]"),
   ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
   ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
-  ("a print that was read wakes the agent again", "p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
-  ("news is told and wakes nobody", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
+  ("a print that was read wakes the agent again", "p.unread, p.called, p.now, p.loud = asking.set(p), p.idle + 1, False, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
+  ("news is told and wakes nobody", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
   ("what a person said is forgotten", ' or t[0][0] == "@"]', "]"),
   ("an open ask is forgotten", " or t[0] in asks", ""),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.owed, room.unread, room.idle, room.why = True, True, True, 0, \"\"\n", ""),
+  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, \"\"\n", ""),
   ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
   ("a stop by name ends nothing", "stop\", id]: _force(id)", "stop\", id]: pass"),
   ("what a show picks is told to nobody", "    try: a.space.run(seen.show, a.show)\n", "    try: pass\n"),
@@ -164,6 +164,9 @@ PLANTS = [
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a reply is asked before the end of the program before it", " and (self.now or self.last not in running)", ""),
+  ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
+  ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
   ("a command wakes the model", "  to_inbox(name, f\"{who} gave {line}\")\n", "  to_inbox(name, f\"{who} gave {line}\")\n  asks[\"room\"].unread = True\n"),
   ("a show that fails takes the result along", 'except Exception as why: a.space.run(print, f"{a.id} ran', 'except ZeroDivisionError as why: a.space.run(print, f"{a.id} ran'),
   ("a command that failed shows nothing of what was picked", '    seen = getattr(why, "out", None)\n', '    seen = None\n'),
@@ -298,7 +301,7 @@ class Walk:
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
     if event[0] == "created": self.marks = []  # an agent has no moment before its creation
-    if event[0] == "created" and event[3:] and event[3].get("first_programs"): self.answer_types["setup"] = "None"
+    if event[0] == "created" and "setup" in furb.asks: self.answer_types["setup"] = "None"
     self.twin = next((words[1]["begin"]["given"] for kind, _, *words in got["calls"] if kind == "talk" and words[1].get("begin", {}).get("source") == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
     if event[0] == "stop":
       self.law(event[1] not in furb.running, "stop", event[1], "still runs")
@@ -580,7 +583,7 @@ def scene(texts, name):
     if (count if asked else None) != most: return f"after {count} replies {'a person' if asked else 'nobody'} is asked, and not after {most}"
     if not asked: return
     (n, words), told = asked[0], [t for t in w.furb.history if t[0] == "idle"]
-    if isinstance(program, Exception) and str(program) not in words[2]: return f"the person reads {words[2]}"
+    if isinstance(program, Exception) and str(program).removeprefix("needs a person: ") not in words[2]: return f"the person reads {words[2]}"
     if (most > 4 or most == 2) and len(told) != part + 1: return f"the agent was told {len(told)} times"
     w.give(n, "go on")
 
@@ -645,6 +648,19 @@ def cutoff(texts, Walk):
   name = next(n for n, a in w.open.items() if a[0] == "reply"); w.give(name, ["await bash('x')", 100])
   w.undone(name)
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
+
+@own("news while a program runs")
+def behind(texts, Walk):
+  """A command that ended while a reply was on its way had each later reply asked before the end of the program before it, so its model never read what that did."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  open_ = lambda kind: [n for n, a in w.open.items() if a[0] == kind]
+  give = lambda code: w.give(open_("reply")[0], [code, 100])
+  give("bash('quick')\nprint('begun')"); w.give(open_("bash")[0], [0, "x"]); give("await bash('slow')")
+  if open_("reply"): return "a reply is asked while the program of the last one runs"
+  w.say("ask9")
+  if not open_("reply"): return "a message waits for the end of a program"
+  give("print('seen')")
+  if not open_("reply"): return "what the last program printed waits for the end of the one before it"
 
 @own("a copy of a program that waits")
 def left(texts, Walk):
@@ -831,7 +847,7 @@ def forced(texts, Walk):
   for whole in False, True:
     w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
     name = next(n for n, a in w.open.items() if a[0] == "reply")
-    w.give(name, ["while True:\n  try: await asyncio.sleep(1)\n  except BaseException: pass", 100])
+    w.give(name, ["for _ in range(9):\n  try: await asyncio.sleep(1)\n  except BaseException: pass", 100])
     which = "ask9" if whole else name
     w.kernel.step(json.dumps([w.now, w.rows + 1, ["stop", which]]))
     if name not in w.furb.running: return "it ends at the first stop, so this proves nothing"

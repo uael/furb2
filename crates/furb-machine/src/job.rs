@@ -102,6 +102,9 @@ pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> 
 /// ended, or after two seconds. The wish is written down first, so no kill loses it, and a command that has not begun never runs.
 pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
+/// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
+pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
+
 /// Stops each job in the folder `jobs`, and waits until all have ended. It does not reach what a command left behind, which is
 /// [`End::left`].
 pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }

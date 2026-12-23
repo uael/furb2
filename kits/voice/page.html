@@ -40,6 +40,7 @@
   <meter id="level" max="0.3" aria-label="Microphone level" hidden></meter>
 </header>
 <main id="feed"></main>
+<audio id="out" hidden></audio>
 <footer>
   <button id="update" hidden>Update</button>
   <button id="mute" hidden>Mute</button>
@@ -316,14 +317,16 @@ function arrives(data) {
 }
 
 async function start() {
-  const now = call = { sources: new Set(), until: 0, items: [], before: [], hang: 0 };
+  const now = call = { sources: new Set(), until: 0, items: [], before: [], hang: 0, typed: 0 };
   paint();
   try {
     if (navigator.audioSession) navigator.audioSession.type = "play-and-record";
     now.audio = new AudioContext();
     // The voice has a context of its own, so a pause of it leaves the microphone on.
     now.out = new AudioContext();
+    now.way = now.out.createGain();
     now.out.resume().catch(() => {});
+    lend(now);
     const resumed = now.audio.resume();
     resumed.catch(() => {});
     await listen(now);
@@ -343,6 +346,28 @@ async function start() {
   dial();
   paint();
 }
+
+// An iPhone takes out of its microphone only what plays as a media stream, not the sound of a context. So all that the page
+// says goes through an <audio>, which must begin in a tap, and straight to the loudspeaker while that one does not play.
+function lend(now) {
+  now.stream ??= now.out.createMediaStreamDestination();
+  $("out").srcObject = now.stream.stream;
+  route(now);
+  return $("out").play().catch(no => console.warn("the voice plays with no echo filter:", no));
+}
+
+function route(now) {
+  now.way.disconnect();
+  now.way.connect(now.plays ? now.stream : now.out.destination);
+}
+for (const event of ["playing", "pause", "emptied"]) $("out").addEventListener(event, () => {
+  if (!call?.stream) return;
+  call.plays = event === "playing";
+  route(call);
+});
+
+// An <audio> that holds a stream can keep other apps silent, so it holds none while the page has no call or is paused.
+const free = () => { $("out").srcObject = null; };
 
 async function listen(now) {
   now.mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } });
@@ -364,7 +389,10 @@ function pause(now) {
   rest(now);
   now.before = [];
   now.mic.getTracks().forEach(track => track.stop());
+  // After a lock WebKit can call it running while its clock stands. Only a resume that follows a suspend moves it.
+  now.audio.suspend().catch(() => {});
   flow(now);
+  free();
   now.lock?.release();
   paint();
 }
@@ -380,8 +408,10 @@ async function goOn(now) {
   try {
     const resumed = now.audio.resume();
     resumed.catch(() => {});
+    // What furb said meanwhile starts at once, so it waits for the <audio> too.
+    const lent = lend(now);
     await listen(now);
-    await Promise.race([resumed, new Promise(done => setTimeout(done, 3000))]);
+    await Promise.race([Promise.all([resumed, lent]), new Promise(done => setTimeout(done, 3000))]);
     if (now.audio.state !== "running" || now.mic.getAudioTracks()[0].muted) throw new Error("the sound is taken");
     if (call !== now) return now.mic.getTracks().forEach(track => track.stop());
     now.paused = now.muted = false;
@@ -390,6 +420,7 @@ async function goOn(now) {
     flow(now);
   } catch (no) {
     now.mic.getTracks().forEach(track => track.stop());
+    free();
     now.paused = "The phone does not give the microphone back yet. End the call, then tap Go on.";
   } finally {
     now.opens = false;
@@ -433,6 +464,7 @@ function release(old) {
   old.mic?.getTracks().forEach(track => track.stop());
   old.audio?.close();
   old.out?.close();
+  free();
   old.lock?.release();
 }
 
@@ -455,26 +487,46 @@ function stop(why) {
   paint();
 }
 
-// The soft sound of work, each few seconds. It comes only when the server just heard from furb that it works for him, so a
-// quiet page means that something stopped. SOFT is its level, where the voice goes to about 0.5.
-const SOFT = 0.03;
-function soft(now, owes) {
+// The sound of work is a hand on a keyboard, in short runs with a rest between them. A run comes only when the server just heard
+// from furb that it works for him, so a page that stays quiet means that something stopped. While he waits for an answer a run
+// comes at each such word. Once he has it, the work that goes on is a short run now and then, at half the level.
+// The recording is by Anton, https://freesound.org/s/137/, under CC BY 4.0. A run is its [start, end] there, in seconds.
+const RUNS = [[0, 2.4], [1.85, 3.2], [3.75, 5.95], [5.95, 8.55], [6.65, 8.35]], TAPS = [[1.85, 2.45], [2.45, 3.15], [3.75, 4.4], [8.85, 9.6]];
+const TYPING = 0.5, REST = 10000;
+let keys;
+async function soft(now, owes) {
   now.asked ||= owes;
   now.stuck = false;
   paint();
-  if (now.paused || now.muted || now.hearing || now.thinking || now.sources.size) return;
-  const wave = now.soft = now.out.createOscillator(), loud = now.out.createGain(), from = now.out.currentTime + 0.02;
-  wave.frequency.value = 330;
-  loud.gain.setValueAtTime(0, from);
-  loud.gain.linearRampToValueAtTime(SOFT, from + 0.08);
-  loud.gain.exponentialRampToValueAtTime(SOFT / 100, from + 0.7);
-  wave.connect(loud).connect(now.out.destination);
-  wave.start(from);
-  wave.stop(from + 0.7);
+  const busy = () => call !== now || now.paused || now.muted || now.hearing || now.thinking || now.sources.size;
+  if (busy() || !owes && Date.now() - now.typed < REST) return;
+  try {
+    keys ??= fetch("/typing.m4a").then(got => got.arrayBuffer()).then(bytes => now.out.decodeAudioData(bytes));
+    await keys;
+  } catch (no) {
+    console.warn("no sound of work:", no);
+    keys = null;
+    return;
+  }
+  // The answer can come while the sound loads.
+  if (busy() || owes && !now.asked) return;
+  still(now);
+  const runs = (owes ? RUNS : TAPS).filter(one => one !== now.run), [start, end] = now.run = runs[Math.floor(Math.random() * runs.length)];
+  const source = now.out.createBufferSource(), loud = now.out.createGain(), at = now.out.currentTime + 0.02;
+  source.buffer = await keys;
+  loud.gain.value = owes ? TYPING : TYPING / 2;
+  source.connect(loud).connect(now.way);
+  source.start(at, start, end - start);
+  now.typed = Date.now();
+  now.soft = { source, loud };
 }
 
+// It fades in a moment, since a hard end would click.
 function still(now) {
-  now.soft?.stop();
+  if (!now.soft) return;
+  const { source, loud } = now.soft, at = now.out.currentTime;
+  loud.gain.setTargetAtTime(0, at, 0.015);
+  source.stop(at + 0.08);
   now.soft = null;
 }
 
@@ -510,7 +562,7 @@ function sounds(now, pcm, rate) {
   buffer.copyToChannel(pcm, 0);
   const source = now.out.createBufferSource();
   source.buffer = buffer;
-  source.connect(now.out.destination);
+  source.connect(now.way);
   const at = Math.max(now.until, now.out.currentTime + 0.15);
   now.until = at + buffer.duration;
   now.sources.add(source);
