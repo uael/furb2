@@ -81,7 +81,7 @@ def seen_rows(): return [r for r in those() if r[0] == "f" or r[3] not in view.s
 def name(r): return f"{r[3]}:{r[1]}" + " before" * (r[0] == "-")
 
 @wrap("hides")
-def housekeeping(below, a): return below or a.kind in ("write", "files") and ".furb/git/" in str(a.words[0]) or a.kind == "bash" and str(a.words[0]).startswith(("top=$(git rev-parse --git-dir)", "# the threads of review"))
+def housekeeping(below, a): return below or a.kind in ("write", "files") and ".furb/git/" in str(a.words[0]) or a.kind == "bash" and str(a.words[0]).startswith(("top=$(git rev-parse --git-dir)", "# the threads of review", "# where git stands"))
 
 def talked(r):
   """What stands at a row: the threads of GitHub, and what this person wrote there."""

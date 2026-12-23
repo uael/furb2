@@ -73,3 +73,30 @@ async def comment(at, text, done=False, person=False):
     return (await bash(f"""gh api "repos/{{owner}}/{{repo}}/pulls/$(gh pr view --json number -q .number)/comments" -F body=@- -f commit_id="$(gh pr view --json headRefOid -q .headRefOid)" -f path={shlex.quote(m[1])} -F line={m[2]} -f side={"LEFT" if m[3] else "RIGHT"} -q .html_url""", said)).strip()
   end = f""" && gh api graphql -f t={shlex.quote(at)} -f query='mutation($t:ID!){{resolveReviewThread(input:{{threadId:$t}}){{thread{{id}}}}}}' >/dev/null""" * done
   return (await bash(f"""gh api graphql -f t={shlex.quote(at)} -F b=@- -f query='mutation($t:ID!,$b:String!){{addPullRequestReviewThreadReply(input:{{pullRequestReviewThreadId:$t,body:$b}}){{comment{{url}}}}}}' -q .data.addPullRequestReviewThreadReply.comment.url""" + end, said)).strip()
+
+# Where git stands, and each move of HEAD with its own date: `--since` would take the dates of the commits, and a pull brings old ones.
+_STANDS = """# where git stands
+git --no-optional-locks -c core.quotePath=off status --short --branch && git --no-pager reflog -n 200 --date=unix --format='@%gd %h %gs%x09%s' 2>/dev/null || true"""
+_AWAY = 1800  # from here on others can have changed what the agent holds for true
+
+def _moved(said, was):
+  """What the status and the reflog say to who was away since then."""
+  rows = said.split("\n")
+  if rows[0][:3] != "## ": return ""  # no repository, or git has a fault that the next command tells
+  changed = [row[3:] for row in rows[1:] if row[:1] not in ("@", "")]
+  moves = [f"{m[2]} {m[4] if re.match('commit|merge|pull|cherry-pick|revert', m[3]) else m[3]}" for row in rows if (m := re.match(r"@\S*@\{(\d+)\} (\S+) (.*)\t(.*)", row)) and int(m[1]) > was]
+  few = lambda each, most: [*each[:most], *[f"and {len(each) - most} more"] * (len(each) > most)]
+  stands = f"{rows[0][3:]}, " + (f"{len(changed)} file{'s' * (len(changed) > 1)} not committed: {', '.join(few(changed, 8))}" if changed else "all is committed")
+  return f"{stands}\n" + ("\n".join(["What moved it since your last turn, the newest first:", *few(moves, 8)]) if moves else "No commit and no other branch since your last turn.")
+
+@on("ask", "message")
+async def _back(id, to="", *_):
+  """Who comes back reads it before the next reply, once for each absence."""
+  was = getattr(me, "turned", None)
+  if was is None or loop().time() - was < _AWAY or vars(me).get("back_since") == was or str(to)[:1] == "@" or getattr(me, "given", {}).get("bare"): return
+  me.back_since = was
+  if text := _moved(await call("bash", _STANDS, "", 20, me.cwd, before_reply=True, made=lambda got: got[1]), was): to_inbox("git", text)
+
+@on("done")
+async def _ended(id, *_):
+  if id in names: await _back(id)

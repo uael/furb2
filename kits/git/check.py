@@ -8,6 +8,9 @@ PLANTS = [
   ("an agent writes as a person", 'text if person else f"🤖 {text}"', "text"),
   ("a new file is no change", "git add -A -N . && ", ""),
   ("a change of the same size in the moment of a commit is no change", "cp -p ", "cp "),
+  ("who comes back reads it after the reply", "before_reply=True, made=lambda got: got[1]", "made=lambda got: got[1]"),
+  ("each message brings where git stands", "loop().time() - was < _AWAY", "False"),
+  ("what was before is told as new", " and int(m[1]) > was", ""),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
   ("a commit takes what nobody named", "git commit -q -F - -- {0}", "git commit -q -a -F -"),
   ("a commit fails while another git holds the index", '*"index.lock\': File exists"*|', ""),
@@ -26,10 +29,10 @@ def looks(texts, Walk):
   with tempfile.TemporaryDirectory() as room:
     at = pathlib.Path(room); run = lambda *words: _shell(" ".join(words), "", room)[1]
     run("git init -q . && git config user.email a@b && git config user.name a && git config diff.noprefix true && git config core.trustctime false")
-    (at / "a.py").write_text("one\ntwo\n"); (at / "b c.py").write_text("gone\n"); (at / "quick").write_text("old\n"); run("git add . && git commit -qm first")
+    (at / "a.py").write_text("one\ntwo\n"); (at / "b c.py").write_text("gone\n"); (at / "quick").write_text("old\n"); past = (1_700_000_000, 1_700_000_000); os.utime(at / "quick", past); run("git add . && git commit -qm first")
     (at / "a.py").write_text("one\n2\n"); (at / "b c.py").unlink(); (at / "new é.py").write_text("fresh\n"); (at / "staged").write_text("s\n"); run("git add staged")
-    at_once = (at / "quick").stat().st_mtime_ns; (at / "quick").write_text("new\n")
-    for one in "quick", ".git/index": os.utime(at / one, ns=(at_once, at_once))  # changed to the same size in the moment of the commit
+    (at / "quick").write_text("new\n")
+    for one in "quick", ".git/index": os.utime(at / one, past)  # changed to the same size in the moment of the commit, which is long gone when the kit looks
     before = run("git --no-optional-locks status --porcelain")
     w = Walk(texts, ["git"]); w.step("ask", "ask9", "int", "work", [])
     def settle():
@@ -117,7 +120,34 @@ def outside(texts, Walk):
     finally: os.environ.pop("GIT_DIR") if was is None else os.environ.update(GIT_DIR=was)
     return found or ("a scene writes into the repository from outside" if held() != before else None)
 
-SCENES = {"a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews}
+def back(texts, Walk):
+  """Who comes back after an hour reads where git stands and what moved it meanwhile, before the next reply and once. After a minute, and where no repository is, nothing is told."""
+  import re, tempfile, time
+  with tempfile.TemporaryDirectory() as room:
+    run = lambda command: _shell(command, "", room)[1]
+    w = Walk(texts, ["git"]); w.now = time.time() - 3600; w.step("ask", "ask9", "int", "work", [])
+    reads = lambda: "\n".join(t[1] for t in w.furb.history + w.furb.inbox if t[0] == "git")
+    looks_ = lambda: [n for n, a in w.open.items() if a[0] == "bash"]
+    def rests(): w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["say('so far')", 100])
+    def comes(after):
+      w.now += after; w.say("")
+      if found := looks_():
+        if any(a[0] == "reply" for a in w.open.values()): return "the model is asked before git was"
+        w.give(found[0], _shell(w.open[found[0]][2][0], "", room))
+    if looks_(): return "an agent that begins looks at git"
+    if why := comes(60): return why
+    if reads(): return f"after a minute it reads {reads()}"
+    run(f"git init -q -b door . && git config user.email a@b && git config user.name a && echo 1 > a.py && git add a.py && GIT_COMMITTER_DATE=@{int(w.now) - 3600} git commit -qm early && echo 1 > b.py && git add b.py && git commit -qm late && git switch -qc side && echo 2 > a.py")
+    rests()
+    if why := comes(3540): return why
+    now = reads()
+    if not now.startswith("side, 1 file not committed: a.py") or "checkout: moving from door to side" not in now or not re.search("(?m)^[0-9a-f]+ late$", now) or "early" in now: return f"after an hour it reads {now!r}"
+    rests(); comes(60)
+    if reads() != now: return f"it is told again: {reads()}"
+    rests(); run("rm -rf .git"); comes(7200)
+    if reads() != now: return f"with no repository it reads {reads()}"
+
+SCENES = {"who comes back": back, "a repository from outside": outside, "a commit beside another": beside, "the changes of a repository": looks, "the threads of a review": reviews}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
