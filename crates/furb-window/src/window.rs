@@ -3,7 +3,8 @@
 mod draw;
 mod term;
 
-use crate::{Here, far::{self, Far, PING, Ssh}, fault::{Fault, Result}, shipped::Shipped, talk};
+use crate::{Far, Fault, Here, Result, far::{self, PING, Ssh}};
+use furb_config::{Config, Known, Shipped};
 use furb_machine::files;
 use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
@@ -62,7 +63,7 @@ struct Slot {
 }
 
 struct Window<'a> {
-  here: &'a Here,
+  here: &'a Here<'a>,
   runtime: Runtime,
   guest: Guest,
   heap: Heap,
@@ -172,18 +173,18 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
-fn texts(here: &Here) -> Result<Texts> {
+fn texts(here: &Here<'_>) -> Result<Texts> {
   let text = |name: &str| {
     let path = here.shipped.root.join(name);
     fs::read_to_string(&path).map_err(Fault::at(&path))
   };
   let base = json!([text("guest/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&here.config())?).collect();
+  let kits = [("furb".to_owned(), text("window/parts.py")?)].into_iter().chain(Shipped::windows(&Config::read(here.shipped, here.places, &Known::new()))?).collect();
   Ok(Texts { base, kits })
 }
 
 /// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
-fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
+fn fresh(here: &Here<'_>, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
   let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
   runtime.block_on(async {
     let image = match fs::read(&path) {
@@ -199,24 +200,24 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
 }
 
 /// Open the window of a folder, until the person closes it.
-pub(crate) fn open(here: &Here) -> Result<()> {
+pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let texts = texts(here)?;
-  let first = match &here.far {
+  let first = match here.far {
     None => None,
     Some(far) => {
       writeln!(io::stderr(), "furb: reaching {}", far.host).map_err(|why| Fault::File("the terminal".to_owned(), why))?;
       let (stream, ssh) = far.enter(here)?;
-      stream.set_nonblocking(true).map_err(Fault::at(&here.session))?;
+      stream.set_nonblocking(true).map_err(Fault::at(&here.site.session))?;
       Some(Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: Some(ssh) })
     }
   };
   let term = Term::enter()?;
-  let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
+  let runtime = Runtime::new().map_err(Fault::at(&here.site.session))?;
   let (mut link, early) = first.map_or((Link::Down { child: None, next: 0.0 }, None), |link| (link, Some(json!(["linked"]).to_string())));
   let early = early.or_else(|| join(here, &mut link, now()));
-  let guest = here.guest()?;
+  let guest = Guest::new(here.guest, here.cache)?;
   let heap = fresh(here, &runtime, &guest, &texts)?;
-  let (slot, old) = Slot::open(&here.session)?;
+  let (slot, old) = Slot::open(&here.site.session)?;
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, slot, ping: 0.0, missed: 0, shut: BTreeMap::new(), goes: Goes::On, build: built() };
@@ -241,13 +242,13 @@ fn again(slot: &str) -> Result<()> {
 }
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
-fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
+fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
   let Link::Down { child, next } = link else { return None };
   if *next > now {
     return None;
   }
-  if let Some(far) = &here.far {
-    let got = far.reach(here, false).and_then(|(stream, ssh)| stream.set_nonblocking(true).map(|()| (stream, ssh)).map_err(Fault::at(&here.session)));
+  if let Some(far) = here.far {
+    let got = far.reach(here, false).and_then(|(stream, ssh)| stream.set_nonblocking(true).map(|()| (stream, ssh)).map_err(Fault::at(&here.site.session)));
     return match got {
       Ok((stream, ssh)) => {
         *link = Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: Some(ssh) };
@@ -260,7 +261,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
     };
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
+  if let Ok(stream) = UnixStream::connect(here.site.door()) && stream.set_nonblocking(true).is_ok() {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new(), ssh: None };
     return Some(json!(["linked"]).to_string());
   }
@@ -271,7 +272,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
       Ok(Some(_)) | Err(_) => Some(()),
     },
   };
-  let started = talk::start(here);
+  let started = here.site.start();
   let why = match (&started, ended) {
     (Err(why), _) => Some(why.to_string()),
     (Ok(_), Some(())) => Some(last(here)),
@@ -285,16 +286,16 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
 }
 
 /// What a daemon that ended wrote last.
-fn last(here: &Here) -> String {
-  let said = fs::read_to_string(here.session.join("daemon.log")).unwrap_or_default();
+fn last(here: &Here<'_>) -> String {
+  let said = fs::read_to_string(here.site.session.join("daemon.log")).unwrap_or_default();
   said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
 }
 
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &Value) -> Result<()> {
-    let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
-    let folder = self.here.far.as_ref().map_or(folder, Far::name);
+    let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    let folder = self.here.far.map_or(folder, Far::name);
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     self.state = Some((old.clone(), f64::INFINITY));
@@ -447,7 +448,7 @@ impl Window<'_> {
     }
     events.extend(lines.map(|line| format!("[\"line\",{line}]")));
     if lost {
-      let ended = ssh.as_mut().zip(self.here.far.as_ref()).map(|(ssh, far)| ssh.ended(far, self.here));
+      let ended = ssh.as_mut().zip(self.here.far).map(|(ssh, far)| ssh.ended(far, self.here));
       // A machine that is away is tried again after 1, 2, 4, 8 and then each 15 seconds.
       let next = if ended.is_some() { now() + f64::from(1_u32 << self.missed.min(4)).min(15.0) } else { 0.0 };
       self.missed += u32::from(ended.is_some());

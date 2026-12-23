@@ -1,51 +1,23 @@
 //! people: what each person may do in a session, and who is there. The log holds both in rows of no mind, so no heap is asked and no model
 //! wakes: a right counts from the moment at which its row stands, also while a mind computes or cannot go on.
-use crate::{config::near, fault::{Fault, Result}};
+use crate::{Fault, Result};
+use furb_config::near;
 use furb_machine::files::Answer;
+use furb_protocol::{May, ago, person};
 use serde_json::{Value, json};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, fmt::Write as _, path::Path, process::Command};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
 
-/// What a person may do. Each right holds those before it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-pub(crate) enum May {
-  Nothing,
-  Read,
-  Speak,
-  Command,
-}
-
-impl May {
-  pub(crate) fn of(word: &str) -> Answer<Self> {
-    let known = [Self::Nothing, Self::Read, Self::Speak, Self::Command].into_iter().find(|may| may.word() == word);
-    known.ok_or_else(|| format!("a person may read, speak or command, each with those before it, or nothing, and not {word:?}"))
-  }
-
-  pub(crate) const fn word(self) -> &'static str {
-    match self {
-      Self::Nothing => "nothing",
-      Self::Read => "read",
-      Self::Speak => "speak",
-      Self::Command => "command",
-    }
-  }
-
-  /// What an event of a person takes.
-  pub(crate) fn needed(kind: &str, said: &str) -> Self {
-    match kind {
-      "say" | "answer" | "stop" => Self::Speak,
-      "prompt" => serde_json::from_str::<Vec<Value>>(said).map_or(Self::Command, |words| {
-        Self::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|craft| !craft.is_empty()))
-      }),
-      _ => Self::Command,
-    }
-  }
-
-  /// What a prompt takes. Its first programs run as they stand, and so does a shape that calls something, with no model between.
-  pub(crate) fn asking(shape: &str, crafted: bool) -> Self {
-    if crafted || shape.contains('(') { Self::Command } else { Self::Speak }
+/// What an event of a person takes.
+pub(crate) fn needs(kind: &str, said: &str) -> May {
+  match kind {
+    "say" | "answer" | "stop" => May::Speak,
+    "prompt" => serde_json::from_str::<Vec<Value>>(said).map_or(May::Command, |words| {
+      May::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|craft| !craft.is_empty()))
+    }),
+    _ => May::Command,
   }
 }
 
@@ -90,25 +62,6 @@ pub(crate) fn account() -> Result<String> {
   let done = Command::new("id").arg("-un").output().map_err(Fault::at(Path::new("id")))?;
   let name = String::from_utf8_lossy(&done.stdout).trim().to_owned();
   if name.is_empty() { Err(Fault::Refused("this account has no name: id -un gives none".to_owned())) } else { Ok(format!("@{name}")) }
-}
-
-/// The name of a person as a session writes it, or why it is none.
-pub(crate) fn name(word: &str) -> Answer<String> {
-  let plain = word.strip_prefix('@').unwrap_or(word);
-  let fits = plain.starts_with(|sign: char| sign.is_ascii_alphanumeric()) && plain.chars().all(|sign| sign.is_ascii_alphanumeric() || "._-".contains(sign));
-  if !fits || plain == "people" {
-    return Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob"));
-  }
-  Ok(format!("@{plain}"))
-}
-
-pub(crate) fn ago(seconds: f64) -> String {
-  match seconds {
-    s if s < 60.0 => format!("{s:.0} s"),
-    s if s < 3600.0 => format!("{:.0} min", s / 60.0),
-    s if s < 172_800.0 => format!("{:.0} h", s / 3600.0),
-    s => format!("{:.0} days", s / 86400.0),
-  }
 }
 
 /// Somebody of whom the log says nothing yet.
@@ -156,13 +109,13 @@ impl People {
   /// Who gets which right, when `by` may give it. A mind does what each speaker asks of it, so it takes rights and gives none: a speaker
   /// would get more than he has by asking for it.
   pub(crate) fn gives(&self, by: &str, who: &str, may: &str) -> Answer<(String, May)> {
-    let (who, may) = (name(who)?, May::of(may)?);
-    let person = by.starts_with('@');
+    let (who, may) = (person(who)?, May::of(may)?);
+    let mind = !by.starts_with('@');
     if who == self.owner {
       Err(format!("{who} owns this machine and all that stands on it, so nobody gives or takes his rights"))
-    } else if person && self.may(by) < May::Command {
+    } else if !mind && self.may(by) < May::Command {
       Err(format!("{by} may not change who takes part here"))
-    } else if !person && may > self.may(&who) {
+    } else if mind && may > self.may(&who) {
       Err(format!("only a person gives a right: he types /allow {} {} himself", who.trim_start_matches('@'), may.word()))
     } else {
       Ok((who, may))
@@ -269,16 +222,8 @@ mod tests {
 
   #[test]
   fn a_prompt_that_runs_code_takes_the_right_of_a_command() {
-    let needs = |shape: &str, craft: Value| May::needed("prompt", &json!(["prompt", null, shape, "text", craft, "@bob"]).to_string());
-    assert_eq!(needs("list[str]", json!([])), May::Speak);
-    assert_eq!([needs("str", json!(["close(1)"])), needs("print(1)", json!([])), May::needed("prompt", "no JSON")], [May::Command; 3]);
-  }
-
-  #[test]
-  fn a_name_holds_nothing_that_a_shell_or_a_file_of_keys_reads() {
-    assert_eq!(name("@bob.b-2"), Ok("@bob.b-2".to_owned()));
-    for bad in ["", "@", "people", "a b", "a\"b", "a'b", "-a", "a\nb", "$a"] {
-      assert!(name(bad).is_err(), "{bad:?}");
-    }
+    let asks = |shape: &str, craft: Value| needs("prompt", &json!(["prompt", null, shape, "text", craft, "@bob"]).to_string());
+    assert_eq!(asks("list[str]", json!([])), May::Speak);
+    assert_eq!([asks("str", json!(["close(1)"])), asks("print(1)", json!([])), needs("prompt", "no JSON")], [May::Command; 3]);
   }
 }

@@ -1,34 +1,25 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
-mod act;
-mod config;
-mod door;
 mod far;
 mod fault;
-mod look;
-mod people;
-mod session;
 mod sessions;
-mod shipped;
 mod talk;
-mod window;
 
-use crate::{config::{Config, Known, near}, far::Far, fault::{Fault, Result}, session::Session, shipped::Shipped};
+use crate::fault::{Fault, Result};
 use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Guest;
+use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
-use serde_json::json;
+use furb_protocol::Site;
+use furb_session::Session;
+use furb_window::Far;
+use serde_json::Value;
 use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
-
-const DOOR: &str = "door";
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
   shipped: Shipped,
   home: PathBuf,
-  folder: PathBuf,
-  session: PathBuf,
-  /// What names the session of one run, whose daemon ends with the process that started it.
-  once: Option<String>,
+  site: Site,
   /// The session on another machine that this one only shows. Its folder here holds what a window keeps, and no log.
   far: Option<Far>,
 }
@@ -47,9 +38,9 @@ impl Here {
   fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
     let here = Self::find(folder, once, model)?;
     // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
-    let door = here.door();
+    let door = here.site.door();
     SocketAddr::from_pathname(&door).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", door.display(), door.as_os_str().len())))?;
-    fs::create_dir_all(&here.session).map_err(Fault::at(&here.session))?;
+    fs::create_dir_all(&here.site.session).map_err(Fault::at(&here.site.session))?;
     Ok(here)
   }
 
@@ -58,9 +49,9 @@ impl Here {
     let mut here = Self::find(Path::new("/"), None, None)?;
     let mut name = digest(far.name().as_bytes());
     name.truncate(12);
-    here.session = here.shipped.home.join("far").join(name);
-    fs::create_dir_all(&here.session).map_err(Fault::at(&here.session))?;
-    (here.folder, here.far) = (here.session.clone(), Some(far));
+    here.site.session = here.shipped.home.join("far").join(name);
+    fs::create_dir_all(&here.site.session).map_err(Fault::at(&here.site.session))?;
+    (here.site.folder, here.far) = (here.site.session.clone(), Some(far));
     Ok(here)
   }
 
@@ -78,54 +69,56 @@ impl Here {
     if let Some(once) = once {
       name = format!("{name}-{once}");
     }
-    let session = place.join("sessions").join(name);
+    let site = Site { session: place.join("sessions").join(name), folder, once: once.map(str::to_owned), model: model.map(str::to_owned) };
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
-    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, folder, session, once: once.map(str::to_owned), far: None })
+    Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site, far: None })
   }
 
   fn places(&self) -> Places {
-    Places { folder: self.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
+    Places { folder: self.site.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
   }
 
   /// The settings of now, as one that looks at the files alone sees them.
   fn config(&self) -> Config {
-    Config::read(&self.shipped, &self.places(), None, &Known::new())
+    Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
-  fn guest(&self) -> Result<Guest> {
-    // A folder of furb that was copied holds its own guest.
-    let folder = env::var_os("FURB_GUEST").map_or_else(|| {
+  /// The folder of the guest. A folder of furb that was copied holds its own.
+  fn guest(&self) -> PathBuf {
+    env::var_os("FURB_GUEST").map_or_else(|| {
       let own = self.shipped.root.join("guest");
       if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
-    }, PathBuf::from);
-    Ok(Guest::new(&folder, &self.home.join(".cache/furb-v2"))?)
+    }, PathBuf::from)
   }
 
-  pub(crate) fn door(&self) -> PathBuf {
-    self.session.join(DOOR)
+  /// The folder that keeps the compiled guest.
+  fn cache(&self) -> PathBuf {
+    self.home.join(".cache/furb-v2")
+  }
+
+  /// Open the window on it.
+  fn open(&self) -> Result<()> {
+    Ok(furb_window::open(&furb_window::Here { site: &self.site, shipped: &self.shipped, places: &self.places(), guest: &self.guest(), cache: &self.cache(), far: self.far.as_ref() })?)
   }
 }
 
 fn serve(here: &Here) -> Result<()> {
-  let path = here.session.join("lock");
-  let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(Fault::at(&path))?;
-  if lock.try_lock().is_err() {
-    return Err(Fault::Refused("another daemon serves this session".to_owned()));
-  }
-  let runtime = Runtime::new().map_err(Fault::at(&here.session))?;
+  let site = &here.site;
+  let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
+  let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
-    let guest = Rc::new(here.guest()?);
-    let session = Session::new(here.session.clone(), here.places(), here.shipped.clone(), guest)?;
-    let door = here.door();
+    let guest = Rc::new(Guest::new(&here.guest(), &here.cache())?);
+    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), guest)?;
+    let door = site.door();
     if door.exists() {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
     sessions::keep(here)?;
     far::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
-    session::live(session, listener, here.once.is_some()).await?;
-    env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))
+    session.live(listener, site.once.is_some()).await?;
+    env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&site.session))
   })
 }
 
@@ -143,8 +136,8 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
     ["--schema"] => Ok(format!("{:#}", all.schema())),
     [key] => all.told(key),
     [key, value @ ..] => {
-      let asked = serde_json::from_value(json!(["config", null, key, value.join(" "), place]))?;
-      all.set(&here.shipped, &places, &asked)
+      let wish = Wish { key: (*key).to_owned(), value: Value::String(value.join(" ")), place: place.to_owned() };
+      all.set(&here.shipped, &places, &wish)
     }
   };
   print(told.map_err(Fault::Refused)?.trim_end())
@@ -317,7 +310,7 @@ fn act() -> Result<()> {
     all => (At(None), all),
   };
   let (name, words) = match words {
-    [] => return window::open(&at.here()?),
+    [] => return at.here()?.open(),
     ["--help" | "-h" | "help", ..] => {
       let list: Vec<String> = COMMANDS.iter().map(|one| format!("  furb {:<8} {}", one.name, one.about)).collect();
       return print(&format!("  furb          Open the window on the session of this folder.\n{}\n  furb <machine>:<folder>  Open the window on a session of another machine, by ssh.\nfurb <command> --help tells what a command takes, with an example.", list.join("\n")));
@@ -326,7 +319,7 @@ fn act() -> Result<()> {
   };
   let Some(command) = COMMANDS.iter().find(|one| one.name == name) else {
     if let (At(None), [], Some(far)) = (&at, words, Far::of(name)) {
-      return window::open(&Here::far(far)?);
+      return Here::far(far)?.open();
     }
     let near = near(name, COMMANDS.iter().map(|one| one.name));
     return Err(Fault::Refused(format!("no command has the name {name}{near}\nfurb --help lists each one")));

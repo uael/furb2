@@ -9,14 +9,13 @@ workspace = true
 
 [dependencies]
 furb-agent = { workspace = true }
+furb-config = { workspace = true }
 furb-log = { workspace = true }
 furb-machine = { workspace = true }
-rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
+furb-protocol = { workspace = true }
+furb-session = { workspace = true }
+furb-window = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }
 compio = { workspace = true }
-toml_edit = { version = "0.25.22", default-features = false, features = ["display", "parse"] }
-futures-util = { workspace = true, default-features = false, features = ["std", "async-await-macro"] }
-unicode-segmentation = "1.13"
-unicode-width = "0.2"

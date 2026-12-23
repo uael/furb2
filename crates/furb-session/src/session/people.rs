@@ -1,8 +1,9 @@
 //! people: how the rights of a person change in a session that runs, and what ends with them.
 use super::{Name, Session, now};
-use crate::{act::{self, Act}, door::Stage, fault::{Fault, Result}, people::May};
+use crate::{Fault, Result, act::{self, Act}, people::needs};
 use furb_log::{Event, kind, who};
 use furb_machine::files::Answer;
+use furb_protocol::{May, Stage};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, fs, path::Path, time::{Duration, UNIX_EPOCH}};
 
@@ -29,10 +30,10 @@ impl Session {
   /// daemon lives, so a start after a kill knows since when he is gone.
   pub(super) fn presence(&mut self) -> Result<()> {
     let now = now();
-    for one in self.clients.values_mut().filter(|one| one.stage == Stage::Window && now > one.heard + SILENT) {
-      (one.from, one.stage) = (None, Stage::Ends);
+    for one in self.clients.values_mut().filter(|one| one.caller.stage == Stage::Window && now > one.heard + SILENT) {
+      one.end();
     }
-    let here: BTreeSet<String> = self.clients.values().filter(|one| one.stage == Stage::Window).map(|one| one.who().to_owned()).collect();
+    let here: BTreeSet<String> = self.clients.values().filter(|one| one.caller.stage == Stage::Window).map(|one| one.caller.who.clone()).collect();
     if !here.is_empty() && now > self.beat + BEAT {
       let path = self.folder.join("lock");
       fs::OpenOptions::new().append(true).open(&path).and_then(|lock| lock.set_modified(UNIX_EPOCH + Duration::from_secs_f64(now))).map_err(Fault::at(&path))?;
@@ -85,8 +86,9 @@ impl Session {
   fn lost(&mut self, who: &str) -> Result<()> {
     let may = self.people.may(who);
     if may == May::Nothing {
-      for one in self.clients.values_mut().filter(|one| one.who() == who) {
-        one.end("your invitation to this session ended");
+      for one in self.clients.values_mut().filter(|one| one.caller.who == who) {
+        one.refuse("", "your invitation to this session ended");
+        one.end();
       }
     }
     if may < May::Speak {
@@ -95,7 +97,7 @@ impl Session {
         self.end(&act, Err(format!("{who} may not answer any more: ask somebody else")), None);
       }
     }
-    let mut stops: Vec<Name> = self.log.unfinished(who)?.into_iter().filter(|(_, _, said)| may < May::needed(kind(said), said)).map(|(mind, name, _)| (mind, name)).collect();
+    let mut stops: Vec<Name> = self.log.unfinished(who)?.into_iter().filter(|(_, _, said)| may < needs(kind(said), said)).map(|(mind, name, _)| (mind, name)).collect();
     if may < May::Command {
       for act in self.open.keys() {
         if self.author(act)?.as_deref() == Some(who) {
@@ -126,7 +128,7 @@ impl Session {
   /// Why an event of a person counts no more, when he lost its right after he said it and before a mind heard it.
   pub(super) fn denied(&self, event: &Event) -> Option<String> {
     let who = event.key.as_deref().and_then(who)?;
-    let needs = May::needed(kind(&event.said), &event.said);
-    (self.people.may(who) < needs).then(|| format!("{who} may not {} here any more", needs.word()))
+    let may = needs(kind(&event.said), &event.said);
+    (self.people.may(who) < may).then(|| format!("{who} may not {} here any more", may.word()))
   }
 }

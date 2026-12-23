@@ -1,9 +1,10 @@
 //! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and each `furb run`
 //! makes one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
-use crate::{Here, fault::{Fault, Result}, people::ago, session::now, talk::note};
+use crate::{Here, fault::{Fault, Result}, talk::note};
 use furb_log::Log;
 use furb_machine::files;
-use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}};
+use furb_protocol::ago;
+use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -17,14 +18,19 @@ struct One {
   first: String,
 }
 
+#[expect(clippy::disallowed_methods, reason = "the one place where the list of the sessions reads the clock")]
+fn now() -> f64 {
+  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+}
+
 /// Keep for which folder a session stands, since its name does not say it.
 pub(crate) fn keep(here: &Here) -> Result<()> {
-  let path = here.session.join(FOLDER);
-  files::replace(&path, here.folder.as_os_str().as_encoded_bytes()).map_err(Fault::at(&path))
+  let path = here.site.session.join(FOLDER);
+  files::replace(&path, here.site.folder.as_os_str().as_encoded_bytes()).map_err(Fault::at(&path))
 }
 
 fn name(here: &Here) -> String {
-  here.session.file_name().unwrap_or_default().to_string_lossy().into_owned()
+  here.site.session.file_name().unwrap_or_default().to_string_lossy().into_owned()
 }
 
 /// Every session that has a log, those that run first and then the latest.
@@ -79,7 +85,7 @@ pub(crate) fn meant() -> Result<Here> {
   let here = Here::find(Path::new("."), None, None)?;
   let (ours, all) = (name(&here), all(&here.shipped.home));
   let beside: Vec<&One> = all.iter().filter(|one| one.runs && one.name != ours && one.name.starts_with(&ours)).collect();
-  let (begun, place) = (here.session.join("log").exists(), here.folder.display());
+  let (begun, place) = (here.site.session.join("log").exists(), here.site.folder.display());
   let list = told(&beside, &here.home);
   match (begun, beside.as_slice()) {
     (true, []) => {}

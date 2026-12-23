@@ -1,0 +1,20 @@
+[package]
+name = "furb-window"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+furb-agent = { workspace = true }
+furb-config = { workspace = true }
+furb-machine = { workspace = true }
+furb-protocol = { workspace = true }
+compio = { workspace = true }
+rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+unicode-segmentation = "1.13"
+unicode-width = "0.2"
