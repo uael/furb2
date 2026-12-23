@@ -395,7 +395,7 @@ def asks(w):
   w.type("1\r")
   w.until("sleep 2")
   w.type("a draft")
-  w.until("Which one[^›]*tab or a press answers it")
+  w.until("tab or a press answers it[^›]*Which one")
   w.type("s"); w.until("▎ a drafts")
   assert "answered main: blue" not in w.text(), w.text()
   w.type("\x15\t"); w.until("or type its number")

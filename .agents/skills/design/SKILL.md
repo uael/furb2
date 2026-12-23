@@ -367,6 +367,17 @@ when that very line began in one before (90). The state of the widgets as the pr
 the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
 moves, a wheel, a focus or a key that goes up is no act of his.
 
+What a person sees of an agent, settled on the session that the owner judged on 23 December:
+
+| Question | Taken | Weight, and what lost |
+|---|---|---|
+| What a program shows | One row for each act: the act as its shortest Python, and at its right what came of it. Six rows at most, the last ones. A press on a row opens all of it there, and the arrow opens the whole source | 90. The source with each output under it (45): it filled 40 rows, and the answer stood below them. One folded row (70): he wants to see the program live |
+| Where an answer is typed | Always in the input, which turns amber while a question has the keys. The card never changes its height | 88. In the card, with the input gone (40): the card moved under the pointer, so a second press missed |
+| Where a notice stands | In the empty row under the room, while nothing runs | 85. A row of its own (50): the room moved for `copied 1 line` |
+| What gets shorter at the end of the room | It leaves empty rows, which what comes next fills | 88. The rows above move down (30). A block that keeps its greatest height (60): empty plates stay for good |
+| The list of agents | It stands once a second agent works, until a person says otherwise with ctrl+b | 82. Always (45): 35 columns for one line |
+| A word of an answer that streams | It shows once it is whole | 84. Letter by letter (60): the part stands on a row that the whole does not fit, then leaves it |
+
 Frames, plates and tables are Python in `window.py`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 

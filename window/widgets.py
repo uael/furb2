@@ -39,7 +39,8 @@ def theme():
 
 @widget("screen")
 def screen():
-  return column(paged(show("top")), "", *[paged(show("settings")), middle("")] if now.form else [show("room")], paged(show("runs")) or "", *map(paged, (show("questions"), show("notices"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
+  works_, said = show("runs"), show("notices")  # a notice takes the empty row under the room, so it moves nothing
+  return column(paged(show("top")), "", *[paged(show("settings")), middle("")] if now.form else [show("room")], paged(works_ or said) or "", paged(show("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
@@ -74,7 +75,7 @@ def room():
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
-  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
+  old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
@@ -219,7 +220,9 @@ def did(those, bad, key):
     lead = (spin() + " ", "accent aside") if b.end is None else ("✗ ", "bad aside") if fails else ("  ", "aside")
     which = f"{b.agent} {b.name}"
     made.append(text(*called(b), lead=lead, right=[*came_of(b), (f"{(after(b) or [''])[0]:>7}", "faint")], cut=True, char=True, on=f"open {which}"))
-    if folds.get(which) and (all_ := show("call " + b.kind if has("call " + b.kind) else "call", b, True, True)): made.append(box(all_, edge="none", left=2))
+    look = "call " + b.kind if has("call " + b.kind) else "call"
+    own = brought["widget", look][-1][0] != "furb"  # what a kit draws of a call stands there with no press
+    if (own or folds.get(which)) and (all_ := show(look, b, True, bool(folds.get(which)))): made.append(box(all_, edge="none", left=2))
   if bad and not any(str(b.error or "") in bad[1] for b in those if b.error): made.append(text((bad[1], "bad"), lead=("✗ ", "bad aside"), most=4))
   return made
 
@@ -235,9 +238,12 @@ def called(b):
 
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
-  few = lambda s, look="faint": [("  " + short(s, max(12, me.width // 3)), look)] if s else []
+  few = lambda s, look="faint": [("  " + short(s, max(12, me.width // (2 if b.kind == "ask" else 3))), look)] if s else []
   if b.error: return few(plain(str(b.error)), "dim" if b.error == "stopped" else "bad")
-  if b.kind == "ask" and b.end is None: return few("waits for an answer", "warn")
+  if b.kind == "ask" and b.end is None:
+    to = str(b.words[0]).lstrip("@")
+    if to not in agents: return few("waits for an answer", "warn")
+    return few("".join(s for s, _ in pieces(doing(to)[0]))) if any(a.agent == to for a in going()) else []
   if b.kind == "bash":
     flow = live.get((b.agent, b.name))
     rows = [r.strip() for r in plain(b.value[1] if b.value else flow.text if flow else "").split("\n") if r.strip()]
@@ -255,11 +261,12 @@ def writes(a):
   again(1 - me.now % 1)
   flow = live.get((a.agent, a.name))
   who = [] if a.agent == view.agent else [(a.agent + " ", "bold")]
-  if not flow or not flow.text.strip():
+  said = saying(flow.text) if flow else None
+  if not flow or said == "" or re.fullmatch(r"\s*(await )?\w*\(?\s*", flow.text):  # one word says nothing yet
     why = flow.waits if flow and flow.waits else ""
     quiet = not why or "think" in why.lower()
-    return column("", text(*who, ("thinks" if quiet else short(why), "dim" if quiet else "warn"), lead=(spin() + " ", "accent"), right=[(f"{int(a.lasted)}s", "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], left=2, inset=2, most=3))
-  if said := saying(flow.text): return column("", box(markdown(said), edge="none", left=2, inset=2), "")
+    return column("", text(*who, ("thinks" if quiet else short(why), "dim" if quiet else "warn"), lead=(spin() + " ", "accent"), right=[(f"{int(a.lasted)}s", "dim"), ("  ■ stop", "faint", f"halt {a.agent}")] if a.lasted >= 1 else None, left=2, inset=2, most=3))
+  if said: return column("", box(markdown(said), edge="none", left=2, inset=2))
   rows = flow.text.rstrip().split("\n")
   lo = max(0, len(rows) - FEW)
   return plate(column(text(*who, ("writes a program", ""), lead=(spin() + " ", "accent"), right=[(f"{int(a.lasted)}s", "dim"), ("  ■ stop", "faint", f"halt {a.agent}")], cut=True), *[text(*python(r), lead=(f"{n:>3}  ", "faint aside"), cut=True, char=True) for n, r in enumerate(rows[lo:], lo + 1)]))
@@ -270,7 +277,8 @@ def saying(code):
   if not (m := SAYS.match(code.lstrip())): return None
   rest = code.lstrip()[m.end():]
   end = re.search(r"(?<!\\)" + re.escape(m[1]), rest)
-  return re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "  "}.get(e[1], e[1]), rest[:end.start()] if end else rest)
+  said = re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "  "}.get(e[1], e[1]), rest[:end.start()] if end else rest.removesuffix("\\"))
+  return said if end else re.sub(r"\S+$", "", said)  # a word shows once it is whole, since a part of it can stand on a row that the whole does not fit
 
 def fell(a):
   """The fault that ended a program as (line, what it said), or None."""
@@ -595,7 +603,7 @@ def meant(a, said):
 def answer(a, value):
   send(answer=a.name, to=a.agent, value=value)
   now.answers, now.pick, now.offered = None, 0, False
-  notice(f"answered {a.agent}: {chosen(a, value)}", "good", 4)
+  if not me.linked: notice(f"your answer goes out once the session is back: {chosen(a, value)}", "warn")
 
 def turned():
   """The question that the input answers now, or None."""
@@ -614,8 +622,7 @@ def asks():
   for a in questions():
     on = a is turned()
     those = [text(t, lead=(f"{'›' if on and i == now.pick else ' '} {i + 1}  ", "bold warn" if on and i == now.pick else "dim"), on=f"pick {i} {a.agent} {a.name}", fill="mark" if on and i == now.pick else "") for i, (t, _) in enumerate(picks(a))]
-    how = edit(draft.text, draft.caret, hint="or type its number" if those else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn"), **({"from": now.start} if picked() else {})) if on else text(("tab or a press answers it", "faint"))
-    rows.append(plate(column(text((a.agent if a.agent != view.agent or a.agent != "main" else (agents.get("main", {}).get("model") or "furb"), "bold warn"), (" asks", "dim"), right=(f"{seconds(int(a.lasted))}", "faint"), cut=True), markdown(a.words[2]), *those, "" if on and not those else None, how), "fill", edge="bar", style="warn", on=f"answer {a.agent} {a.name}"))
+    rows.append(plate(column(text((a.agent if a.agent != view.agent or a.agent != "main" else (agents.get("main", {}).get("model") or "furb"), "bold warn"), (" asks", "dim"), right=[("" if on else "tab or a press answers it  ", "faint"), (f"{seconds(int(a.lasted))}", "faint")], cut=True), markdown(a.words[2]), *those), "fill", edge="bar", style="warn", on=f"answer {a.agent} {a.name}"))
   if rows: again(1 - me.now % 1)
   return column(*rows) if rows else None
 
@@ -740,7 +747,7 @@ def listed():
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
   if now.form or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
-  if turned(): return None  # the question holds what answers it
+  if a := turned(): return plate(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": now.start} if picked() else {})), "fill", edge="bar", style="warn")
   to = aimed(draft.text)[0]
   goes = to.get("for") or to["to"] * (to["to"] != view.agent)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
@@ -944,7 +951,7 @@ def leave():
 
 @click("dialog")
 def _(_): tab()
-@click("answered")
+@click("answer")
 def _(which): now.answers, now.pick = tuple(which.split(" ")), 0
 @click("pick")
 def _(which):
