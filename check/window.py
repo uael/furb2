@@ -91,7 +91,7 @@ class Window:
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait = time.monotonic(), wait or LAST
-    while not re.search(sought, self.text()):
+    while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise AssertionError(f"the window ended before {sought!r} came:\n{self.text()}")
@@ -553,7 +553,7 @@ def side(w):
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
   w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for"); w.rest(0.5)  # a frame can come in two reads
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for")
   w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
 
 def settings(w):
