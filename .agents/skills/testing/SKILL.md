@@ -36,6 +36,8 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - What leaves furb is a result as much as what stays in it: a law compares each word of an act with the state that it stands for. The walks held the past of a mind right and never looked at the turns with which a reply was asked, so a model was asked with a past that it had forgotten.
 - A law follows a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
 - Let two hold one thing in the random orders, then stop one: where each act has one that awaits it, no order shows what a stop takes from others.
+- A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the mind read.
+- Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
 - The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.

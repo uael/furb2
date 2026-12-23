@@ -168,7 +168,7 @@ def stop(name):
 
 def halt(p):
   for one in [x for x in (running | acts).values() if x.by is p and not (x.id in acts and _foreign(x, p))]: one.cancel()
-  end(p)
+  if p.id != "room": end(p)
 
 def tell(text, to="", about=""):
   """Speak to the room, or to one in it, about an act or a place such as "src/log.rs:12". Nobody reads what you print."""
@@ -275,11 +275,6 @@ def waits(p):
   works = q.live(running)
   return p.live(acts) or q.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
-def free():
-  """Stop each program that nothing can wake."""
-  if outside() or loop().timers: return
-  for t in [t for t in running.values() if not heir(t.by).live(acts)]: t.cancel("since nothing that runs can wake it")
-
 def kit(name):
   """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
   return act("kit", name)
@@ -341,6 +336,13 @@ async def run(p, name, code):
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def free():
+  """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""
+  if outside() or loop().timers: return []
+  stuck = [t for t in running.values() if not heir(t.by).live(acts)]
+  for t in stuck: t.cancel("since nothing that runs can wake it")
+  return stuck
 
 def _awaits(a):
   """Each await has a future of its own, so a stop of one leaves the others. The act belongs to the program that began it, then to one that still awaits it, and the last of these takes it along when it is stopped."""
