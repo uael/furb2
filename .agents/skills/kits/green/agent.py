@@ -9,7 +9,7 @@ async def green(command: str, keep=True) -> str:
   _kept[command] = ""
   return f"`{command}` holds, and runs again after each write()."
 
-# What follows is in no text that you read at your start. await read("furb:kits/green/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/green/agent.py", span()) shows it.
 _kept = vars(me).setdefault("green", {})  # each command, with why it broke, or "" while it holds
 
 def _runs(command): return bash(command, timeout=60 * settings["minutes"])

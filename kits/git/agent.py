@@ -1,6 +1,6 @@
 """git: `await changes()` shows people your diff and brings notes. Also commit(message, paths), pull_request() and threads()."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/git/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/git/agent.py", span()) shows it.
 import json, shlex
 _FOLDER = ".furb/git"
 _PATH = f"{_FOLDER}/changes.diff"  # as in window.py

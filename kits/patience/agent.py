@@ -1,6 +1,6 @@
 """patience: asks you about a long wait."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/patience/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/patience/agent.py", span()) shows it.
 
 def _next():
   """The time at which a wait is asked about, and its ask. A wait on a person or on another agent is theirs, and one that nothing can end is not armed, since furb ends it."""

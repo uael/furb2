@@ -12,7 +12,7 @@ PLANTS = [
   ("a skill that a message named is lost when its agent goes back meanwhile", '@on("back")\nasync def _bring', "async def _bring"),
   ("a compaction loses the list", '"kit", "forget", "back")\nasync def listed', '"kit", "back")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
-  ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
+  ("a kit of furb brings no skill", '"furb://kits/*", ', ""),
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" in is_on: continue', "if False: continue"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
@@ -40,7 +40,7 @@ PLANTS = [
   ("what a compaction lets go stays on", "lambda names: [_let_go(name) for name in names if name in _on()]", "lambda names: None"),
 ]
 # compact can be turned off, none is off, and plain is on and has no code for an agent.
-KITS = {"$FURB_HOME/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none": "n", "furb:kits/plain": "p", "furb:kits/skills": "z"}
+KITS = {"$FURB_HOME/kits/skills": "h", "furb://kits/compact": "c", "furb://kits/none": "n", "furb://kits/plain": "p", "furb://kits/skills": "z"}
 
 def files(walk):
   text = lambda name: f"---\nname: {name}\ndescription: Use when {name}.\n---\n"
@@ -50,8 +50,8 @@ def files(walk):
     ".agents/skills/y/code.py": f"def more():\n  'Give a number.'\n  return {getattr(walk, 'edited', 2)}\n\n@on('tick')\ndef _hear(*_): pass",
     "~/.agents/skills/x/SKILL.md": "---\ndescription: hidden\n---\n",
     **{f"{kit}/skills/{name}/SKILL.md": text(name) for kit, name in KITS.items()},
-    "furb:kits/compact/skills/c/SKILL.md": "---\ndescription: Use when c.\nmetadata:\n  furb: code.py\n---\n",
-    "furb:kits/compact/skills/c/code.py": "def less():\n  'Give one.'\n  return 1",
+    "furb://kits/compact/skills/c/SKILL.md": "---\ndescription: Use when c.\nmetadata:\n  furb: code.py\n---\n",
+    "furb://kits/compact/skills/c/code.py": "def less():\n  'Give one.'\n  return 1",
   }
 
 def world(walk):
@@ -225,10 +225,10 @@ def beside(texts, Walk):
 def listed(texts, Walk):
   """The list has what each kit that is on brings, with all that is said of a skill in whatever form of YAML. The code of a skill comes anew with a reload and goes with its kit, and of two looks the later one counts."""
   code = "def more(): return {}"
-  has = {"furb:kits/on/skills/k/SKILL.md": "---\nname: k\ndescription: >-\n  Use when\n\n  k.\nmetadata:\n  furb: code.py\n---\n", "furb:kits/on/skills/k/code.py": code.format(1), "$FURB_HOME/kits/own/skills/h/SKILL.md": '---\nname: h\ndescription: "Use when\n  h."\n---\n', "furb:kits/none/skills/n/SKILL.md": place("n", "Use when n.")}
+  has = {"furb://kits/on/skills/k/SKILL.md": "---\nname: k\ndescription: >-\n  Use when\n\n  k.\nmetadata:\n  furb: code.py\n---\n", "furb://kits/on/skills/k/code.py": code.format(1), "$FURB_HOME/kits/own/skills/h/SKILL.md": '---\nname: h\ndescription: "Use when\n  h."\n---\n', "furb://kits/none/skills/n/SKILL.md": place("n", "Use when n.")}
   w = stood(texts, Walk, has)
   if sorted(w.reads("skills")[0].split("\n")) != ["h: Use when h.", "k (runs code): Use when k."]: return f"the list is {w.reads('skills')}"
-  w.do("await skill('k')"); has["furb:kits/on/skills/k/code.py"] = code.format(2); w.do("reload()")
+  w.do("await skill('k')"); has["furb://kits/on/skills/k/code.py"] = code.format(2); w.do("reload()")
   if w.kernel.names["more"]() != 2: return "the code of k changed, and a reload keeps the old one"
   looks = lambda: [n for n, a in w.open.items() if a[0] in ("config", "files", "bash")]
   w.step("set", "kits.on.on", False); old = looks(); w.config += "\nkits.on.on = false"

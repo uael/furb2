@@ -1,6 +1,6 @@
 """store: make_kit() when a person wants furb itself to do or show more, and /install owner/repo."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/store/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/store/agent.py", span()) shows it.
 import json, shlex
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())

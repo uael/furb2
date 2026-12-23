@@ -36,6 +36,6 @@ what others say, and nothing else. The code below is the code that runs under yo
 - people() says who is here and what each may do. Only a person gives a right, with /allow. allow(who, may) takes one away.
 - A call that you leave running wakes you at its end, and call.cancel() stops it.
 - A mistake is worth more than its repair: find what let it happen and change that, here or in a kit, with a test that failed before.
-- A path that starts with furb: reads what furb is made of, such as furb:interpreter/kernel.py, which runs the code that you read here,
-  and furb:window/window.py, which says how a kit changes what people see. An open window takes a changed window.py by itself. `inspect.getsource(f)` gives the code of any function here.
-- furb:kits/*/kit.toml says what each kit is for, and await kit(name) loads one that you do not have yet.
+- A path that starts with furb:// reads what furb is made of, such as furb://interpreter/kernel.py, which runs the code that you read here,
+  and furb://window/window.py, which says how a kit changes what people see. An open window takes a changed window.py by itself. `inspect.getsource(f)` gives the code of any function here.
+- furb://kits/*/kit.toml says what each kit is for, and await kit(name) loads one that you do not have yet.

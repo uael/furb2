@@ -811,7 +811,7 @@ before = [m['name'] for m in await agents()]
 await retire(kid)
 try: got = await asked
 except Refused as why: got = str(why)
-answer([before, got, [m['name'] for m in await agents()], 'work' in await read('agent:kid'), await start_agent('kid')])""")
+answer([before, got, [m['name'] for m in await agents()], 'work' in await read('agent://kid'), await start_agent('kid')])""")
   law(s.answer(id, most=40) == [["kid", "main"], "kid has ended before it answered this", ["main"], True, "kid2"], "the asker got", s.said("answer"))
   got = s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   law("refused" in got[0], "an agent that has ended was asked:", got)
@@ -1007,18 +1007,18 @@ def long(s):
   """The middle of a long message was cut out of what an agent reads, and nothing gave it back."""
   middle = "\n".join(f"{n:05d} fine" for n in range(9000)).replace("04500 fine", "04500 needle")
   [got] = s.send({"key": "m", "to": "main", "say": middle})
-  id = s.ask("a", """at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history + inbox if 'characters hidden' in t[1])
+  id = s.ask("a", """at = next(re.search(r'agent://\\S+/\\d+', t[1])[0] for t in history + inbox if 'characters hidden' in t[1])
 gone = bash('seq 1 9000; exit 0')
 await bash('while ! test -f go; do sleep 0.01; done')
 bad = []
-for path in 'agent:main/99999', 'agent:main/0', 'agent:none/1':
+for path in 'agent://main/99999', 'agent://main/0', 'agent://none/1':
   try: await read(path)
   except Refused as why: bad.append(str(why))
 log = await read(at)
 answer([len(log), log.path, [r for r in log.lines if 'needle' in r], len(bad)])""")
   (s.work / "go").touch()
-  law(s.answer(id) == [len(middle), f"agent:main/{got['row']}", ["04500 needle"], 3], "the agent finds", s.said("answer"))
-  id = s.ask("b", "bash('seq 1 9000')", "at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history[::-1] + inbox if t[0].startswith('bash') and 'characters hidden' in t[1])\nanswer((await read(at)).lines[4499])")
+  law(s.answer(id) == [len(middle), f"agent://main/{got['row']}", ["04500 needle"], 3], "the agent finds", s.said("answer"))
+  id = s.ask("b", "bash('seq 1 9000')", "at = next(re.search(r'agent://\\S+/\\d+', t[1])[0] for t in history[::-1] + inbox if t[0].startswith('bash') and 'characters hidden' in t[1])\nanswer((await read(at)).lines[4499])")
   law(s.answer(id) == "4500", "of an output that nobody awaited the agent finds", s.said("answer"))
 
 @case

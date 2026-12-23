@@ -8,7 +8,7 @@ def remember(name, about="", on=True):
   """Name a def or a value of yours that you will use again: after each compaction you read its signature and its use. All that you bound stays bound, but no other name is told again. on=False ends it. make_kit() shares a def."""
   _remember(name, about, on)
 
-# What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
 PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
@@ -114,9 +114,9 @@ def _fitting(chosen, text):
 def _cut(stay, text):
   """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
   row = loop().row
-  if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent:{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
+  if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
-  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}@{row}', grep(r'^#@', 3)) finds them."
+  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent://{me.name}@{row}', grep(r'^#@', 3)) finds them."
   _leave([t for t in history if _part(t[0]) in stay or (id(t) in said if t[0][0] == "@" else _lasts(t))], text)
 
 def _due(size):
@@ -194,7 +194,7 @@ async def _grown(id, value=None, error=None):
     if (one := getattr(me, "compact", None)) and not one.done(): one.cancel()  # its questions need a past that is gone now
     last = history[max(0, len(history) - 6 // me.over ** 2):]
     heads = "\n".join(f"{name}: {' '.join(text[:300].split())}" for name, text in history)
-    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent:" + f"{me.name}@{loop().row}" + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
+    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent://" + f"{me.name}@{loop().row}" + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
   if _due(min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))): return await compact()
   asked, keeps = getattr(me, "asked", now), getattr(me, "keeps", None)
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return

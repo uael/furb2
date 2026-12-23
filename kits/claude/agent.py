@@ -1,6 +1,6 @@
 """claude: the models of Claude. For a person who asks, account() says what each account has left and account(name) puts one first. No work waits for that."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/claude/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/claude/agent.py", span()) shows it.
 
 import json as _json, shlex as _shlex
 from datetime import date as _date

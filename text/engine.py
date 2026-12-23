@@ -175,7 +175,7 @@ def forget(keep: list, text):
 
 def shorten(text, most=40000, row=0):
   half = most // 2
-  return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters]\n{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent:{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
+  return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters]\n{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent://{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
@@ -301,7 +301,7 @@ async def run(p, name, parts):
   if p.loud or p.owed and ("(" in code or not code) and not p.live(calls): p.unread = True
   _wake(p)
 
-# What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+# What follows is in no text that you read at your start. await read("furb://text/engine.py", defined()) names it.
 import posixpath as _paths, time as _time
 
 _unread = {}  # by path the lines that a show had to leave out and that none has shown since

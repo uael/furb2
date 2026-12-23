@@ -5,7 +5,7 @@ def skills(_):
   about, off = {}, {one["key"] for one in me.config["keys"] if one["value"] is False}
   held = next((text for path, text in look(files=["~/.claude/plugins/installed_plugins.json"]) if path.endswith("installed_plugins.json")), "{}")
   tops = {one[0]["installPath"]: name.partition("@")[0] for name, one in (json.loads(held).get("plugins") or {}).items() if one}  # one that is off is no skill of the agent, which then passes over its name
-  for path, text in look(files=[top + "/skills/*/SKILL.md" for top in (*tops, "furb:kits/*", "$FURB_HOME/kits/*", "~/.claude", "~/.agents", "*/.claude", "*/.agents", ".furb/kits/*", ".claude", ".agents")], most=1500):  # as in agent.py
+  for path, text in look(files=[top + "/skills/*/SKILL.md" for top in (*tops, "furb://kits/*", "$FURB_HOME/kits/*", "~/.claude", "~/.agents", "*/.claude", "*/.agents", ".furb/kits/*", ".claude", ".agents")], most=1500):  # as in agent.py
     if not path.endswith("/SKILL.md"): continue
     top, _, name, _ = path.rsplit("/", 3)
     found = re.search(r"^ *description: *(.+)", text, re.M)

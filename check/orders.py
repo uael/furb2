@@ -543,7 +543,7 @@ class Walk:
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
         base = "" if words[3:] in ([], ["."]) else words[3] + "/"  # a path with no other beginning counts from there
-        at = lambda path: base * (path[0] not in "~/$" and path[:5] != "furb:") + path
+        at = lambda path: base * (path[0] not in "~/$" and path[:7] != "furb://") + path
         wheres = [re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]]
         found = sorted(self.files().items()) if wheres else []
         fits = [(len(at(where)) - len(where), re.compile("[^/]*".join(map(re.escape, at(where).split("*")))).fullmatch) for where in wheres]

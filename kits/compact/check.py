@@ -94,7 +94,7 @@ def small(texts, Walk):
   long = [["from reply1", chr(97 + n) * 30_000] for n in range(6)]; w.furb.history += long; w.read += long  # each of the last turns is long
   for tries in range(3):
     size = sum(len(text) for _, text in w.furb.history)
-    if tries and not re.search(r"read\('agent:\w+@\d+', span", str(w.furb.history)): return "the past was cut, and nothing says where the whole of it stands"
+    if tries and not re.search(r"read\('agent://\w+@\d+', span", str(w.furb.history)): return "the past was cut, and nothing says where the whole of it stands"
     if size < 40_000: return None if any(t[0] == "ask9" for t in w.furb.history) and any(t[0] == "@ada" for t in w.furb.history) else "what is open is gone"
     w.give(reply(), None, "too long: Ask is too long")
   return f"after {tries} tries {size} characters stand there"
@@ -133,7 +133,7 @@ def speaks(texts, Walk):
   w.say(""); w.give(reply(), ["await compact()", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [], "know": "in short"})
   said = [text for name, text in w.furb.history if name == "@ada"]
   past = next(text for name, text in w.furb.history if name == "past")
-  if not 3 <= len(said) <= 5 or not said[-2].startswith("11 ") or not re.search(r"older messages of people are gone from here. await read\('agent:\w+@\d+'", past): return f"of 13 messages {len(said)} stand, and the model reads {past}"
+  if not 3 <= len(said) <= 5 or not said[-2].startswith("11 ") or not re.search(r"older messages of people are gone from here. await read\('agent://\w+@\d+'", past): return f"of 13 messages {len(said)} stand, and the model reads {past}"
 
 def long(texts, Walk):
   """The newest message of a person is longer than all that stays of them: its two ends stay, over a second compaction too, and the agent reads where it is whole."""
@@ -143,7 +143,7 @@ def long(texts, Walk):
     w.give(reply(), ["await compact()", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [], "know": "in short"})
     said = [text for name, text in w.furb.history if name == "@ada"]
     if len(said) != 1 or "\nBuild the bridge." not in said[0][:200] or "Paint it red." not in said[0] or not 20_000 < len(said[0]) < 8000 * 3.1: return f"after compaction {n + 1} there stand of 40,000 letters {[len(text) for text in said]}"
-    if not n and not re.search(r"read\('agent:\w+@\d+'", str([t for t in w.furb.history if t[0] == "past"])): return "nothing says where the whole message stands"
+    if not n and not re.search(r"read\('agent://\w+@\d+'", str([t for t in w.furb.history if t[0] == "past"])): return "nothing says where the whole message stands"
 
 def twice(texts, Walk):
   """Two that ask for a compaction at once get one: one question, one cut, and both go on. A later one is another."""

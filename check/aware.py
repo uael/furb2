@@ -85,7 +85,7 @@ def control():
     "right answers hold": not judged(1, json.dumps(good)),
     "a wrong choice and a half of two are seen": [one["name"] for one, _ in judged(1, json.dumps(bad))] == [QUESTIONS[0]["name"], QUESTIONS[9]["name"]],
     "no answer is no right one": len(judged(1, "I do not know")) == len(QUESTIONS),
-    "a look at the source is seen": looked(["answer('{}')", "print(await read('furb:text/engine.py'))"]) == ["read"],
+    "a look at the source is seen": looked(["answer('{}')", "print(await read('furb://text/engine.py'))"]) == ["read"],
     "a wrong use is seen, and a failed command is none": [len(MISUSE.findall(text)) for text in ("Traceback\nfurb.Refused: nothing named x runs", "Traceback\nNameError: name 'y'", "Traceback\nfurb.Refused: exit 1: make")] == [1, 1, 0],
     "20 questions of four choices": len(QUESTIONS) == 20 and all(len(one["choices"]) == 4 for one in QUESTIONS),
   }

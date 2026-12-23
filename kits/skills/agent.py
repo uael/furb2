@@ -8,12 +8,12 @@ def skills(find=""):
   """Which skills are on, with their size, or all that is said of each one that find matches."""
   return _told(find)
 
-# What follows is in no text that you read at your start. await read("furb:kits/skills/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/skills/agent.py", span()) shows it.
 import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
 from fnmatch import fnmatchcase as _fnmatch
 MOST = 10500  # characters of the list, which is about 2,600 tokens
 HEAD = 1500  # so much of each file holds what is said of it
-FAR = "furb:kits/*", "$FURB_HOME/kits/*", "~/.codex", "~/.claude", "~/.agents", "*/.codex", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
+FAR = "furb://kits/*", "$FURB_HOME/kits/*", "~/.codex", "~/.claude", "~/.agents", "*/.codex", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
 UP = range(12, 0, -1)
 NEAR = [f"{'../' * n}{place}" for n in UP for place in (".codex", ".claude", ".agents")] + [".furb/kits/*", ".codex", ".claude", ".agents"]
 # A command of Claude Code or a prompt of Codex is one file, whose name is its own. A skill of that name goes before it.
@@ -33,7 +33,7 @@ def _called(path):
   return folder if file == "SKILL.md" else file[:-3]
 def _ours_here():
   """The files of the skills of this project."""
-  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith((*HOMES, "furb:", "$"))]
+  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith((*HOMES, "furb://", "$"))]
 def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
 def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.1  # as the kit of compaction counts prose
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
@@ -73,7 +73,7 @@ async def listed(*event):
   kit_on.before_reply = True
   me.looks = mine = getattr(me, "looks", 0) + 1
   me.listed = me.cwd
-  here = lambda path: path if path[0] in "/~$" or path[:5] == "furb:" else _os.path.normpath(f"{me.cwd}/{path}")
+  here = lambda path: path if path[0] in "/~$" or path[:7] == "furb://" else _os.path.normpath(f"{me.cwd}/{path}")
   there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
   machine = me.about  # a reload takes it from me while this look waits

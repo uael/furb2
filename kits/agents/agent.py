@@ -2,7 +2,7 @@
 
 def start_agent(label, model="", first_programs=(), bare=False):
   """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
-  One that answered rests out of sight until you ask again. await agents() lists all, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  One that answered rests out of sight until you ask again. await agents() lists all, read("agent://judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
@@ -28,7 +28,7 @@ def wake(name=""):
   """End a pause."""
   return _pause(name, "wake")
 
-# What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/agents/agent.py", span()) shows it.
 import shlex as _shlex
 
 async def agents(ended=False):
@@ -36,7 +36,7 @@ async def agents(ended=False):
   return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
 
 def retire(name, delete=False):
-  """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
+  """End an agent. Its past stays, await read("agent://judge", span(-40)), unless you delete it."""
   me.begun.pop(name, None)
   return talk(name, end="delete" if delete else "keep")
 

@@ -5,7 +5,7 @@ def choose(question, options: dict | list, best="", many=False, within=0, to="@p
   options maps each answer to [weight of 100, pros and cons, preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best is the most correct one. It holds after within=3600 seconds unanswered."""
   return _choose(question, options, best, many, within, to)
 
-# What follows is in no text that you read at your start. await read("furb:kits/choose/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/choose/agent.py", span()) shows it.
 
 def _choose(question, options, best, many, within, to):
   """The answers stand in the answer_type, so any client can offer them. What each one does and shows goes beside it, in the place that an agent has for its first replies."""

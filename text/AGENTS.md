@@ -2,7 +2,7 @@
 
 Each line here is paid at each reply of each agent of everybody who uses furb. Load the skill `model-text` for the words and `design-agent` for how an agent runs. What only this repository needs never stands here.
 
-- A model reads `engine.py` at its start down to the line that begins `# What follows is in no text`. What no model must know to call or to judge stands below it, with a `_` before its name. It runs all the same, and `read("furb:text/engine.py", defined())` shows it.
+- A model reads `engine.py` at its start down to the line that begins `# What follows is in no text`. What no model must know to call or to judge stands below it, with a `_` before its name. It runs all the same, and `read("furb://text/engine.py", defined())` shows it.
 - A line of `text/` or of a kit stands elsewhere word for word: `check/aware.toml` and `check/changes.py` quote it, and the planted faults of `orders.py`, `shows.py` and `replies.py` replace it. When you change such a line, play `cargo xtask check walks awarely shows replies`: each names the quote whose place is gone.
 - Before you land a change of `engine.py` or of the kernel, play `orders.py 60 7` last and read all that it prints. A planted fault names a line word for word, and one whose place is gone ends that check for everyone. A `tail` hides it.
 - `orders.py` plays the scenes of each kit on your engine, and one fault there ends it before the first planted fault: a new head of `shorten()` broke a scene of `compact`. So play `check/kit.py` for every kit beside it, and take no `0 walks` for a verdict.

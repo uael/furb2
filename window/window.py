@@ -2,7 +2,7 @@
 
 A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
 .furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all of them, with a kit.toml beside it that holds
-about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb:window/widgets.py holds
+about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb://window/widgets.py holds
 the widgets of furb: top, side, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
   @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
   @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.

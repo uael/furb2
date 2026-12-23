@@ -66,7 +66,7 @@ print(await ask(list[str], "Which functions of src/ does no other file name?", r
 
 - Write each as the best reply that you want next: a real call on real files, several at once, a show that picks, a def that it will use again, and an end that prints what the next step needs. One that prints nothing teaches that this is right.
 - Two or three do more than a longer brief. Give agents that begin together the same ones, and what differs in the ask: they read the start from one cache.
-- Read afterwards what it read, `await read("agent:reader", span())`, and try the task once without them.
+- Read afterwards what it read, `await read("agent://reader", span())`, and try the task once without them.
 
 ## 5. The second time, make it a function
 
@@ -117,7 +117,7 @@ When several asks of yours rest on one thing, such as a landing, each of them is
 | A new worker for each item, with a long brief | You, item by item. For a long list a few, each with a share: 43 readers of one list once stood side by side, and each read the same beginning. A fork knows the matter, and `first_programs` give the thing itself |
 | Several asks that one piece of work answers, each looked at in turn | Do the work under one of them, and let each other wait: `await landed.wait()` on one `asyncio.Event`, set when it stands. Else each is asked again whenever nothing of it runs: 47 replies in 15 minutes that only waited |
 | A list in prose that you tick | A list in a name, and a loop over it |
-| "Tell me how it goes" to an agent | `await` its answer. `read("agent:tests", span(-40))` shows what it does |
+| "Tell me how it goes" to an agent | `await` its answer. `read("agent://tests", span(-40))` shows what it does |
 | `long command \| tail` | `bash(command, show=span(-40))`: you see it fail by its own code, and your program keeps all of it |
 | A rename over thirty folders by `write()` or `>` in each | One script that `bash` runs once. A first change in a folder brings its agent files into your past: 25 of them were some 60,000 tokens |
 | To write file after file as you go | Make each new text first and write them together at the end, so a refusal leaves nothing half changed |

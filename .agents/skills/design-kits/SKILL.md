@@ -55,7 +55,7 @@ answers only while its kit is on.
 
 ## What comes from elsewhere
 
-Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb:kits/<name>` shows all of it.
+Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb://kits/<name>` shows all of it.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|

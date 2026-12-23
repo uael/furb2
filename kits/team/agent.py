@@ -20,7 +20,7 @@ async def pace(repaired=""):
   """How long a change takes from its first edit until all use it, how many landings repair one of before, and what the time is lost on, the largest first. repaired="the build" says that this one is mended, and it counts from zero."""
   return await _program("pace", *[repaired] * bool(repaired))
 
-# What follows is in no text that you read at your start. await read("furb:kits/team/agent.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb://kits/team/agent.py", span()) shows it.
 import contextlib, json, shlex as _shlex
 CLOSE = 10  # a smaller lead than this says that the two are as good as each other
 _own = vars(me).setdefault("team", {"edits": {}})
