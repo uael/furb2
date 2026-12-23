@@ -173,6 +173,9 @@ second lock, so it is known whether one still lives. The end is told once nothin
 writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
 that looks for it by the session that the killed one led needs `ps` and a guess (55).
 
+A command runs with `pipefail`, so a pipe whose first part failed is told as failed, and an end by SIGPIPE, as before a `head`, is none (86). Without `-e` (52):
+an agent often looks at several things in one command, and a `grep` that finds nothing would end it before the rest.
+
 Each agent has a scratch folder of its own, `tmp` beside its log, and its commands get it as `TMPDIR` (90). Agents name a folder there by
 their ask, such as `ask8`, so two of them met in the one of the machine, and `write()` refused the file of the other. A folder for each
 session leaves its agents to meet, since each counts its asks from 1 (55), and a rule in the text leaves it to the model (25). It stays over
