@@ -1,0 +1,22 @@
+about = "Talk with a session from your phone: a page in your Tailscale network hears you, and one voice answers while the work goes on."
+default = false  # whether each agent runs it from its start
+
+[settings.model]
+type = "text"
+default = "sonnet/low"
+about = "The model that answers you. A fast one: it hands each longer work to the main agent"
+
+[settings.port]
+type = "number"
+default = 7790
+about = "The port of the page, on this machine and in your Tailscale network"
+
+[settings.hearing]
+type = "text"
+default = "elevenlabs/scribe-v2"
+about = "The model of OpenRouter that writes down what you say. The key is that of kits.openrouter.key"
+
+[settings.url]
+type = "text"
+default = ""
+about = "Another address than kits.openrouter.url for the two models of speech, such as that of a stand-in"

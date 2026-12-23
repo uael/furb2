@@ -716,7 +716,9 @@ impl Session {
     };
     self.disk.stands()?;
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
-    let (calls, count) = (self.log.record(&step, &says, waits)?, says.len());
+    let lines: Vec<Option<Word>> = said.lines.map_or_else(|| Ok(Vec::new()), |lines| serde_json::from_str(lines.get()))?;
+    let asked = says.iter().enumerate().map(|(at, call)| furb_log::Call { said: call.get(), line: lines.get(at).and_then(Option::as_ref).map(|Word(line)| &**line) });
+    let (calls, count) = (self.log.record(&step, asked, waits)?, says.len());
     if self.waits.get(&event.agent).is_none_or(|old| old.now != waits) {
       note(&mut self.waits, (&event.agent, waits.to_owned()), &mut self.news);
     }
