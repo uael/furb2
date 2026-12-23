@@ -125,11 +125,21 @@ pub(crate) fn files(places: &Places, wanted: &Files) -> Got {
     if known.get(&path) == Some(&now) {
       continue;
     }
-    let part = if *most == 0 { text } else { text.chars().take(*most).collect() };
+    let whole = *most == 0 || text.chars().nth(*most).is_none();
+    let part = if whole { text } else { text.chars().take(*most).collect() };
+    // A look at a part gives no right to replace the whole.
+    if whole {
+      seen.push((real.display().to_string(), now));
+    }
     value.push(json!([path, part]));
-    seen.push((real.display().to_string(), now));
   }
   Got { value: json!(value), seen }
+}
+
+/// What names a file whatever its spelling, by a link, by another case or by a longer path. Two files that share it only wait for each other.
+pub(crate) fn one(real: &Path) -> String {
+  let new = || Some(fs::canonicalize(real.parent()?).ok()?.join(real.file_name()?));
+  fs::canonicalize(real).ok().or_else(new).unwrap_or_else(|| real.to_path_buf()).display().to_string().to_lowercase()
 }
 
 /// A file as a whole. It must be new, or stand as the mind last saw it.
@@ -138,7 +148,7 @@ pub(crate) fn write(real: PathBuf, path: &str, new: String, seen: Option<&str>) 
   if let Some(now) = &before {
     match seen {
       None => return Err(format!("{path} stands already, and you never read it: read it first")),
-      Some(old) if old != now => return Err(format!("{path} changed since you last saw it: read it again")),
+      Some(old) if old != now => return Err(format!("{path} holds another text than the one that yours was made from: read it again")),
       Some(_) => {}
     }
   }
@@ -148,6 +158,10 @@ pub(crate) fn write(real: PathBuf, path: &str, new: String, seen: Option<&str>) 
 impl Change {
   pub(crate) fn make(&self) -> Answer<Got> {
     let path = self.path.display().to_string();
+    // Something else than furb can write here too, such as a command, so what stood there is read once more at the last moment.
+    if text(&self.path).map_err(of(&path))?.map(|text| digest(text.as_bytes())) != self.before {
+      return Err(format!("{path} changed while it was written: read it again"));
+    }
     replace(&self.path, self.text.as_bytes()).map_err(|why| format!("{path}: {why}"))?;
     Ok(self.made())
   }
