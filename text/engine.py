@@ -408,10 +408,10 @@ def _nothing(p):
   return count
 
 def _stuck(p, idle):
-  """A reply that did nothing, or three that brought nothing new, are told to the mind. Two that did nothing, six, three that failed, or one that needs a person, are asked of who gave the task: another mind, or the people."""
+  """A reply that did nothing, or three that brought nothing new, are told to the mind. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another mind, or the people."""
   nothing = 0 if p.why else _nothing(p)
   if nothing == 1: say("idle", f"That reply did nothing, and each reply is paid. Act, close {p.id} with its answer, or close(Refused(why)).")
-  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
+  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
     asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
     prompt(str, f"{p.id} cannot go on: {p.why or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
@@ -422,10 +422,13 @@ def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
-    for a in [a for a in acts.values() if a.id.startswith("reply")]:
-      if a.by: a.by.news = True
-      a.cancel()
+    _again()
   return name
+
+def _again():
+  for a in [a for a in acts.values() if a.id.startswith("reply")]:
+    if a.by: a.by.news, a.by.idle = True, max(0, a.by.idle - 1)
+    a.cancel()
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 

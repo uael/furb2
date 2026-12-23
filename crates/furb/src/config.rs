@@ -40,8 +40,13 @@ pub(crate) struct Kit {
   pub(crate) needs: Vec<String>,
   pub(crate) models: Vec<String>,
   pub(crate) program: String,
-  about: String,
-  default: bool,
+  /// Whether its program says who answers, when it is started with the word `who`.
+  pub(crate) who: bool,
+  /// The models that its manifest names, and the setting whose names are the start of more.
+  fixed: Vec<String>,
+  names: String,
+  /// The setting that turns it on, with what the kit is for.
+  on: Setting,
   settings: Vec<Setting>,
 }
 
@@ -162,7 +167,7 @@ fn parts(key: &str) -> Vec<&str> {
 }
 
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
-fn names(pattern: &str, model: &str) -> bool {
+pub(crate) fn names(pattern: &str, model: &str) -> bool {
   pattern.strip_suffix('*').map_or_else(|| pattern == model || model.split('/').next() == Some(pattern), |head| model.starts_with(head))
 }
 
@@ -333,10 +338,12 @@ impl Kit {
     Ok(Self {
       name: name.to_owned(),
       folder,
-      about: text(item.get("about")),
-      default: item.get("default").and_then(Item::as_bool).unwrap_or(false),
+      on: Setting { key: format!("kits.{name}.on"), kind: "yes or no".to_owned(), default: json!(item.get("default").and_then(Item::as_bool).unwrap_or(false)), about: text(item.get("about")), fields: Vec::new() },
       needs: texts(item.get("needs")),
       models: texts(provider.and_then(|one| one.get("models"))),
+      fixed: texts(provider.and_then(|one| one.get("models"))),
+      names: provider.and_then(|one| one.get("names")).and_then(Item::as_str).map_or_else(String::new, |one| format!("kits.{name}.{one}")),
+      who: provider.and_then(|one| one.get("who")).and_then(Item::as_bool).unwrap_or(false),
       program: text(provider.and_then(|one| one.get("program"))),
       settings,
     })
@@ -344,10 +351,6 @@ impl Kit {
 
   pub(crate) fn answers(&self, model: &str) -> bool {
     self.models.iter().any(|one| names(one, model))
-  }
-
-  fn on(&self) -> Setting {
-    Setting { key: format!("kits.{}.on", self.name), kind: "yes or no".to_owned(), default: json!(self.default), about: self.about.clone(), fields: Vec::new() }
   }
 }
 
@@ -359,8 +362,9 @@ impl Config {
     all.find([folder.join(".furb/kits"), shipped.home.join("kits"), shipped.root.join("kits")], home, old);
     let core = CORE.parse::<DocumentMut>().map_err(|why| why.to_string()).and_then(|doc| settings(doc.as_item(), ""));
     let core = core.unwrap_or_else(|why| { all.wrong.push(Wrong { file: "furb".to_owned(), line: 0, key: String::new(), why }); Vec::new() });
-    let kits = all.kits.iter().flat_map(|kit| [kit.on()].into_iter().chain(kit.settings.clone()));
+    let kits = all.kits.iter().flat_map(|kit| [kit.on.clone()].into_iter().chain(kit.settings.clone()));
     all.keys = core.into_iter().chain(kits).map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, with: Vec::new(), why: None }).collect();
+    all.name();
 
     let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml"), shipped.own.clone()];
     let files = paths.each_ref().map(|path| short(home, path));
@@ -440,7 +444,9 @@ impl Config {
   /// Take each value that a table gives, over what the tables before it gave. `rank` is the place of that table among them, and `pattern`
   /// names the models that its part is for, or nothing.
   fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank, pattern): (&str, usize, &str)) {
-    for (name, item) in table.iter() {
+    // What is for some models comes last, since the same table can name the service that they are of.
+    let (last, first): (Vec<_>, Vec<_>) = table.iter().partition(|(name, _)| *name == "models");
+    for (name, item) in first.into_iter().chain(last) {
       let plainly = format!("{head}{name}");
       let key = if pattern.is_empty() { plainly.clone() } else { moded(pattern, &plainly) };
       let at = table.key(name).and_then(toml_edit::Key::span).or_else(|| item.span()).map_or(0, |span| span.start);
@@ -477,6 +483,17 @@ impl Config {
       (key.value, key.from, key.rank) = (value, Some(from), rank);
     } else {
       self.keys.push(Key { one, value, from: Some(from), rank, with: Vec::new(), why: None });
+    }
+    self.name();
+  }
+
+  /// Give each kit the models that its settings name.
+  fn name(&mut self) {
+    for kit in &mut self.kits {
+      let given = self.keys.iter().find(|key| key.one.key == kit.names).and_then(|key| key.value.as_array());
+      let more = given.into_iter().flatten().filter_map(|one| Some(format!("{}/*", one.get("name")?.as_str()?)));
+      let more: Vec<String> = more.filter(|one| !kit.fixed.contains(one)).collect();
+      kit.models = kit.fixed.iter().cloned().chain(more).collect();
     }
   }
 
@@ -556,8 +573,8 @@ impl Config {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
   }
 
-  /// Each model that a kit answers for, and why it cannot be used now when it cannot.
-  pub(crate) fn models(&self, home: &Path) -> Value {
+  /// Each model that a kit answers for, who answers for it as the program of the kit says it, and why it cannot be used now when it cannot.
+  pub(crate) fn models(&self, home: &Path, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
     let lacks = |key: &Key| {
       let word = |name: &str| key.value.get(name).and_then(Value::as_str);
       if let Some(name) = word("env") && env::var_os(name).is_none_or(|value| value.is_empty()) {
@@ -573,9 +590,21 @@ impl Config {
     for kit in self.running() {
       let head = format!("kits.{}.", kit.name);
       let why = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(lacks);
-      models.extend(kit.models.iter().map(|name| json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why})));
+      let told = if kit.who && why.is_none() { ask(kit, &json!({"models": kit.models, "settings": self.given(kit, "")})) } else { Value::Null };
+      models.extend(kit.models.iter().map(|name| {
+        let said = |what: &str| told.get(name)?.get(what)?.as_str();
+        let why = why.as_deref().or_else(|| said("why"));
+        json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why, "who": said("who")})
+      }));
     }
     json!(models)
+  }
+
+  /// Whether a kit that runs answers for a model, or which models they answer for.
+  pub(crate) fn takes(&self, model: &str) -> Answer<()> {
+    let models = || self.running().flat_map(|kit| kit.models.iter().map(String::as_str));
+    if self.running().any(|kit| kit.answers(model)) { return Ok(()) }
+    Err(format!("no kit that is on answers for the model {model}{}. They answer for {}", near(model, models()), models().collect::<Vec<_>>().join(", ")))
   }
 
   /// A kit that a mind asks for by itself, unless a person turned it off.
@@ -642,8 +671,8 @@ impl Config {
   /// A JSON Schema of `furb.toml`, by which an editor completes and checks each key as `walk` does.
   pub(crate) fn schema(&self) -> Value {
     let kits = self.kits.iter().map(|kit| {
-      let all = schemas([&kit.on()].into_iter().chain(&kit.settings), &format!("kits.{}.", kit.name));
-      (kit.name.clone(), json!({"type": "object", "description": kit.about, "properties": all, "additionalProperties": false}))
+      let all = schemas([&kit.on].into_iter().chain(&kit.settings), &format!("kits.{}.", kit.name));
+      (kit.name.clone(), json!({"type": "object", "description": kit.on.about, "properties": all, "additionalProperties": false}))
     });
     let kits: Map<_, _> = kits.collect();
     let core = schemas(self.keys.iter().map(|key| &key.one).filter(|one| !one.key.starts_with("kits.") && modeled(&one.key).is_none()), "");
@@ -735,7 +764,8 @@ impl Config {
       "" | "mine" | "here" => &shipped.mine,
       "project" => &shared,
       "session" => &shipped.own,
-      _ => return Err(format!("a setting goes to mine, here, project or session, and not to {place}")),
+      other if other.starts_with(['~', '/']) => &shipped.mine,
+      _ => return Err(format!("a setting goes to mine, here, project, session or a folder such as ~/src, and not to {place}")),
     };
     let fault = |why: io::Error| format!("{}: {why}", path.display());
     let _lock = locked(shipped).map_err(fault)?;
@@ -751,6 +781,7 @@ impl Config {
     let common = from == Some(&short(home, &shared));
     let part = match place {
       "" if *path == shipped.mine => gives(key).or_else(|| gives(plain)).or(own.filter(|_| common)).map(|(name, _)| name.to_owned()).or_else(|| common.then(|| short(home, folder))),
+      other if other.starts_with(['~', '/']) => Some(other.to_owned()),
       "here" => Some(own.map_or_else(|| short(home, folder), |(name, _)| name.to_owned())),
       _ => None,
     };

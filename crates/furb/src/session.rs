@@ -40,6 +40,7 @@ pub(crate) enum Task {
   Plan { act: Name, real: PathBuf, new: act::Write, seen: Option<String>, was: Option<(PathBuf, Option<String>, String)> },
   Make { act: Name, change: Change },
   Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, one: act::Setting },
+  Cost { act: Name, told: String, config: Box<Config>, places: Places, model: String },
   Accept(Rc<UnixListener>),
   Hear { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
@@ -235,6 +236,7 @@ async fn run(task: Task) -> Done {
     }
     Task::Make { act, change } => Done::Ended { act, got: apart(move || change.make()).await },
     Task::Set { act, config, shipped, places, one } => Done::Ended { act, got: apart(move || config.set(&shipped, &places, &one).map(|told| ended(json!(told)))).await },
+    Task::Cost { act, told, config, places, model } => Done::Ended { act, got: apart(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))).await },
     Task::Accept(door) => {
       let stream = door.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { door, stream }
@@ -863,11 +865,7 @@ impl Session {
       Ok(Act::Tell(one)) => self.tells(act, &one)?,
       Ok(Act::Mind(one)) => return self.mind(&act, &one, state),
       Ok(Act::Take(one)) => self.take(&act, &one.name)?,
-      Ok(Act::Model(one)) => {
-        let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
-        let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", one.name, near(&one.name, models.iter().copied()), models.join(", "));
-        self.end(&act, if self.config.running().any(|kit| kit.answers(&one.name)) { Ok(json!(one.name)) } else { Err(why()) }, None);
-      }
+      Ok(Act::Model(one)) => self.end(&act, self.config.takes(&one.name).map(|()| json!(one.name)), None),
       Ok(Act::Setting(one)) => {
         if one.value.is_null() || one.value == "" {
           self.end(&act, self.config.told(&one.key).map(|told| json!(told)), None);
@@ -875,7 +873,10 @@ impl Session {
           return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
         }
       }
-      Ok(Act::Cost(_)) => self.end(&act, Ok(json!(self.log.cost()?)), None),
+      Ok(Act::Cost(_)) => {
+        let (told, model) = (self.log.cost()?, self.model(&act.0).to_owned());
+        return Ok(Some(Task::Cost { act, told, config: Box::new(self.config.clone()), places, model }));
+      }
       Ok(Act::Reload(_)) => {
         self.look()?;
         let mut changed = BTreeSet::new();

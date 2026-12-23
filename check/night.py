@@ -44,6 +44,7 @@ except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {
   stream(type="message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 6})
   tell(type="result", is_error=False, total_cost_usd=0.01, modelUsage={"m": {"contextWindow": 200000}})
 
+if sys.argv[1:2] == ["play"] and sys.argv[-1] == "status": sys.exit(print("{}"))
 if sys.argv[1:2] == ["play"]: sys.exit(play(pathlib.Path(sys.argv[2])))
 
 from kills import TMP, Session
@@ -61,7 +62,7 @@ order = "list"
 quiet = {quiet}
 stall = {quiet + 1.5}
 """)
-    self.env |= {"XDG_STATE_HOME": str(self.folder / "state"), "NIGHT_A": "a", "NIGHT_B": "b"}
+    self.env |= {"XDG_STATE_HOME": str(self.folder / "state"), "NIGHT_A": "a", "NIGHT_B": "b", "ANTHROPIC_BASE_URL": "http://127.0.0.1:9"}
     self.lines, self.items, self.killed, self.asked = [], {}, collections.Counter(), set()
     self.skies = ["hang"] if plant else SKIES
     self.sky("clear")

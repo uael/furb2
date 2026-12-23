@@ -84,7 +84,7 @@ PLANTS = [
   ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
   ("a reply that did nothing is not told so", "  if nothing == 1: say(", "  if False: say("),
   ("a mind that waits is told that it does nothing", "0 if p.live(acts) or p.live(running) else p.idle", "p.idle"),
-  ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
+  ("a missing login is asked of the model", ' or p.why.startswith(("needs a person", "refused"))', ""),
   ("a mind that is stuck is not told", "  if idle == 4: say(", "  if False: say("),
   ("a prompt can starve", "  prompts[p.id] = prompts.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.news, p.idle, p.why, p.called = True, 0, "",', '        p.news, p.why, p.called = True, "",'),
@@ -113,8 +113,8 @@ PLANTS = [
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
   ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
-  ("a reply waits at the limit of a model that the mind left", "    for a in [a for a in acts.values() if a.id.startswith(\"reply\")]:\n", "    for a in []:\n"),
-  ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.news = True\n", ""),
+  ("a reply waits at the limit of a model that the mind left", "    _again()\n  return name", "  return name"),
+  ("a reply of the model before is stopped and nobody is asked again", "a.by.news, a.by.idle = True, max", "a.by.idle = max"),
   ("a command has no answer", "  send(\"tell\", who, own, cut(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
   ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
 ]
@@ -413,7 +413,7 @@ SCENES = {  # what the model answers each time, how each command ends the nth ti
   "one failing command": (FAILS, lambda n: [1, f"failed in {n} s"], 7), "one failing command that is caught and told": (SAYS, lambda n: [1, f"failed in {n} s"], 7),
   "two failing commands in turn": (lambda n: f"await bash('{n % 2}')", lambda n: [1, "failed"], 8), "the same good answer": (SAYS, lambda n: [0, "not yet"], 7), "a command that comes further": (SAYS, lambda n: [0, f"{n} of 90"], None),
   "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 2), "words alone": ("# All is done.\n'it holds'", None, 2),
-  "a reply that is refused": (Exception("refused: a filter"), None, 3), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
+  "a reply that is refused": (Exception("refused: a filter"), None, 1), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
 }
 
 def scene(texts, name):

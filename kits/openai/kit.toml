@@ -1,0 +1,34 @@
+about = "Any model of OpenRouter with your key there, and of each other service that speaks as OpenAI does, such as one on a machine of yours."
+default = true  # whether each mind runs it from its start
+
+[provider]
+models = ["openrouter/*"]
+names = "services"  # each name in this setting is the start of more models, such as desk/*
+program = "openai.py"
+who = true  # `openai.py who` says whose key answers
+
+[settings.services]
+type = "list of tables"
+default = []
+about = "Services that speak as OpenAI does. A model of one is named by its name first, such as desk/qwen3. One named openrouter says where your key of OpenRouter stands, which is else the variable OPENROUTER_API_KEY"
+
+[settings.services.fields]
+name = { type = "text", about = "What you call it, and what the names of its models begin with" }
+url = { type = "text", about = "Its address, up to the part before /chat/completions, such as http://desk.local:8080/v1" }
+key = { type = "secret", about = "Where its key stands: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }. With none, it is asked with no key" }
+window = { type = "number", about = "How many tokens its models read, when it does not say so itself" }
+
+[settings.hosts]
+type = "list of texts"
+default = []
+about = """The hosts of OpenRouter that may run a model, first choice first, such as ["deepinfra/fp8"]. With none, OpenRouter chooses"""
+
+[settings.quiet]
+type = "seconds"
+default = 30
+about = "After how much silence of the model you are told"
+
+[settings.stall]
+type = "seconds"
+default = 600
+about = "After how much silence of the model it is asked again"

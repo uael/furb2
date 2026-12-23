@@ -53,7 +53,7 @@ pub(crate) fn works(db: &Connection, mind: &str) -> Result<String> {
     where act.mind = ?1 and act.kind = 'model' and act.cause > 0 and json_type(done.said, '$[2]') = 'text' order by act.row desc limit 1)";
   let model = [word("kind = 'born'"), word("kind = 'reply' and cause > 0"), word("kind = 'set' and cause = 0 and cut is null and json_extract(said, '$[1]') = 'model'"), named.to_owned()].join(" union all ");
   let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-  let mut ask = db.prepare_cached(&format!("select json_object('model', (select model from ({model}) where model is not null order by row desc limit 1), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'),
+  let mut ask = db.prepare_cached(&format!("select json_object('model', (select model from ({model}) where model is not null order by row desc limit 1), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
     'usd', (select iif(sum(priced), sum(usd), null) from spent where mind = ?1), 'plan', json(iif((select sum(plan) from spent where mind = ?1), 'true', 'false'))) from (select {last} as last)"))?;
   Ok(ask.query_row([mind], |r| r.get(0))?)
 }

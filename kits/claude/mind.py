@@ -24,7 +24,4 @@ def _other(name, *_):
   if (back := getattr(me, "back", None)) and me.model == who[0]:
     me.back = None
     _take(back[0])
-  elif re.match("claude-|haiku|sonnet|opus|fable", me.model):
-    for a in [a for a in acts.values() if a.id.startswith("reply")]:
-      if a.by: a.by.news = True
-      a.cancel()
+  elif re.match("claude-|haiku|sonnet|opus|fable", me.model): _again()

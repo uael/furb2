@@ -21,10 +21,18 @@ def theme():
 def screen():
   return column(show("top"), *[show("settings"), middle("")] if now.form else [show("room")], "", show("requests"), show("runs"), show("questions"), show("notices"), show("list"), show("dialog"), show("input"), show("foot"))
 
+def ready(model):
+  """What the kit of a model says of it: whether it is ready, and who answers for it."""
+  return next((m for m in look(models=True) if any(fnmatch.fnmatch(name, m["name"]) for name in (model, model.split("/")[0]))), {})
+
+def payer(mind):
+  """Who answers a mind: the account of its last reply, or the one that the first will take."""
+  return mind.get("who") or (ready(mind.get("model") or "").get("who") or "").split(", then ")[0]
+
 @part("top")
 def top():
   mind = minds.get("main", {})
-  right = [("● ", "good"), (mind.get("model", ""), "dim")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn")]
+  right = [("● ", "good"), (mind.get("model", ""), "dim"), (f" as {payer(mind)}" if payer(mind) and me.width >= 100 else "", "faint")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn")]
   if me.linked and mind.get("used"): right.append((f"  {mind['used'] / 1000:.0f}k read", "faint"))
   spent = [m for m in minds.values() if m.get("usd") is not None]  # of all minds, over each compaction, at list price
   if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}{' subscription' * all(m.get('plan') for m in spent)}", "faint"))
@@ -79,8 +87,9 @@ def _(): where.at, where.skip = None, 0
 @part("welcome")
 def welcome():
   model = minds.get("main", {}).get("model") or ""
-  shut = next((f"{model} is not ready. {m['why']}" for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) and not m["ready"]), "")
-  return middle(column(text(("furb", "bold accent")), "", text((shut, "bad")) if shut else None, text("Say what you want done, and press enter."), text(("What you start goes on when you close this window.", "dim"))), align=True)
+  one = ready(model)
+  shut = f"{model} is not ready. {one['why']}" if one and not one["ready"] else ""
+  return middle(column(text(("furb", "bold accent")), "", text((shut, "bad")) if shut else text((f"{model} answers as {one['who']}", "accent")) if one.get("who") else None, text("Say what you want done, and press enter."), text(("What you start goes on when you close this window.", "dim"))), align=True)
 
 @part("talk")
 def talked(i):

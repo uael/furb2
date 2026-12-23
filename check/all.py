@@ -24,6 +24,10 @@ def alone():
     fcntl.flock(lock, fcntl.LOCK_EX)
     yield
 
+def short(out):
+  """What a failed check said: a line that holds a whole request or a screen leaves room for the others, so no run is needed only to read them."""
+  return "\n".join(line[:500] for line in out.splitlines())[-6000:]
+
 def lint():
   with alone(): code, out = ran(*CARGO, "clippy", "-j", "4", "--workspace", "--all-targets", "--message-format", "short")
   found = dict.fromkeys(re.findall(r"(?m)^(\S+?):(\d+):\d+: (?:warning|error)(?:\[\w+\])?: (.+)$", out))
@@ -31,12 +35,12 @@ def lint():
   for path, line, why in found:
     lines = (ROOT / path).read_text().splitlines() if (ROOT / path).exists() else []
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
-  return told or ([out[-1500:]] if code else [])
+  return told or ([short(out)] if code else [])
 
 def docs():
   """Each link of a contract leads somewhere, each example of one compiles, and the tests of each crate pass."""
   with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-q", "-j", "4", "--workspace")]
-  return [out[-1500:] for code, out in got if code]
+  return [short(out) for code, out in got if code]
 
 
 @functools.cache
@@ -50,7 +54,7 @@ def built():
 def kills():
   if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "80", str(int(time.time())), "4")
-  return [out[-1500:]] if code else []
+  return [short(out)] if code else []
 
 def breaks():
   if faults := built(): return faults
@@ -60,7 +64,7 @@ def breaks():
 def control():
   if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/kills.py", "--plant")
-  return [out[-1500:]] if code else []
+  return [short(out)] if code else []
 
 def walks():
   code, out = ran(*UV, "-p", "3.15", "python", "-B", "check/orders.py", "600", "1")
@@ -70,25 +74,25 @@ def walks():
 def runs():
   if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/run.py")
-  return [out[-1500:]] if code else []
+  return [short(out)] if code else []
 
 def tries():
   """Each program that a kit brings is proved by the try beside it, with nobody asked."""
   found = sorted(ROOT.glob("kits/*/try*.py"))
-  told = [f"{path.relative_to(ROOT)}: {out[-1500:]}" for path in found for code, out in [ran(sys.executable, "-B", str(path))] if code]
+  told = [f"{path.relative_to(ROOT)}: {short(out)}" for path in found for code, out in [ran(sys.executable, "-B", str(path))] if code]
   return told if found else ["no kit brings a try"]
 
 def usage():
   if faults := built(): return faults
   code, out = ran(sys.executable, "-B", "check/usage.py")
-  return [out[-1500:]] if code else []
+  return [short(out)] if code else []
 
 def plain(*command, runs=False):
   """A check that is one command, after a build when it runs furb."""
   def check():
     if faults := runs and built(): return faults
     code, out = ran(*command)
-    return [out[-1500:]] if code else []
+    return [short(out)] if code else []
   return check
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
