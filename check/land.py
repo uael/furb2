@@ -9,7 +9,7 @@ sys.dont_write_bytecode = True
 from kills import TMP
 
 ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
-SHORT = ("walks", "commands", "size", "apart", "contracts", "shows", "replies")  # what a landing proves: under a minute, and no process is killed
+SHORT = ("walks", "commands", "size", "apart", "contracts", "shows", "replies", "lessons")  # what a landing proves: under a minute, and no process is killed
 
 def ran(*command, at=TREE, told=False):
   """The exit code and the output of a command. told prints it as it comes."""
