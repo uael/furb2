@@ -177,6 +177,7 @@ def control():
     put({"text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
     base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
     for name, files, says in (
+      ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, ""),
       ("it changes its judge", {"check/breaks.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("it changes the check of a kit", {"kits/memory/check.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("no case", {"text/engine.py": engine}, "is missing"),
@@ -184,12 +185,12 @@ def control():
       ("a case that fails by itself", {"check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "text/engine.py": engine}, "by a law of its own"),
       ("no repair", {"check/cases/undo.py": case}, "no text of furb"),
       ("a repair of nothing", {"check/cases/undo.py": case, "text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
-      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails"),
-      ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, "")):
+      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "walks: fails")):
       git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
       why, kept = judged(tree, base, "undo")
       seen = says in why and bool(kept) == (not says); wrong += not seen
       print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
+      if not (says or seen): sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
   finally: dropped(tree)
   print(f"9 repairs judged, {wrong} wrong"); return bool(wrong)
 
