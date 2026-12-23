@@ -91,7 +91,7 @@ lines = [
   { says = "A program shows each act in one line with what came of it beside it, the one that runs is lit, and each opens to all of it.", run = "flows:opens", at = "window" },
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
   { says = "With an empty input the key up brings the last message that still waits into the input, and it stays sent until he sends it changed or takes it back.", at = "window" },
-  { says = "By one key or one word at the input he asks for thinking and an answer alone: no file changes and no command runs until he takes it back, and the input shows it.", at = "kits/guard" },
+  { says = "By one key or one word at the input he asks for thinking and an answer alone: no file changes and no command runs until he takes it back, and the input shows it.", run = "flows:plan + breaks:plans", at = "kits/plan" },
   { says = "When an agent waits for one that waits itself, its row names what holds it up at the end of that chain, and a press leads there.", at = "window" },
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", at = "window" },
   { says = "At each reply he can see what made the model be asked, and which messages and requests are still open.", at = "window" },
@@ -611,7 +611,7 @@ lines = [
   { says = "It gives chosen names, functions and values to another agent or session, or begins as a copy of one from there.", at = "kits/agents" },
   { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
   { says = "An agent puts a text into the clipboard of the person, at home and over ssh, and one line says what lies there.", at = "window" },
-  { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", at = "kits/mcp" },
+  { says = "One command starts a server of MCP anew, so an agent has its changed tools at once.", run = "mcp", at = "kits/mcp" },
   { says = "It knows from its start in which folder it works, which model with which effort it is, and which models it can ask.", at = "text" },
   { says = "It takes the output and the errors of a command apart, each with what it wants to read of it, also while the command still runs.", at = "text" },
 ]
@@ -836,9 +836,9 @@ way = [
 lines = [
   { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice", at = "kits/voice" },
   { says = "It works on a real phone in a car, after a call, and while it is locked.", at = "kits/voice" },
-  { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", at = "kits/voice" },
-  { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", at = "kits/voice" },
-  { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", at = "kits/voice" },
+  { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", run = "voice", at = "kits/voice" },
+  { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", run = "voice", at = "kits/voice" },
+  { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", run = "paid: voice-view", at = "kits/voice" },
   { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "text" },
 ]
 
