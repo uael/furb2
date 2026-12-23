@@ -921,7 +921,11 @@ His words ask for a harness that a person can trust with his machine and that wa
 | What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
 | What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
 | A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
-| What each agent reads of it at its start | One line that names its three functions | 88. The functions whole (40): 334 tokens in each start, for what few sessions use |
+| The threads of its review | A file, `.furb/git/threads.jsonl`, that `threads()` writes and the window draws at the lines. GitHub holds the truth | 86. A copy that both sides change (35): two truths to settle |
+| How an agent hears of a new word there | `threads(wait=True)`, one command that ends when a person said something new | 88. The agent looks again and again (40): a reply for each look |
+| Who speaks on GitHub | 🤖 stands before what an agent wrote, and nothing before what a person wrote in the window | 85. All in the name of the account (30): nobody sees who spoke, and an agent wakes on its own words |
+| A comment that GitHub refuses | It stays in the window, with the reason | 90. Lost with a notice (10) |
+| What each agent reads of it at its start | One line that names its functions | 88. The functions whole (40): hundreds of tokens in each start, for what few sessions use |
 
 ## The ladder of proof
 
