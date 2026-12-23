@@ -137,7 +137,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
   apart(move || {
     let place = folder.join("out");
     let Output { text: out, cut } = job::output(&place);
-    let code = end.code;
+    let code = end.code.get();
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { furb_protocol::replied(&fs::read_to_string(&place).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
