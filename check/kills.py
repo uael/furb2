@@ -26,6 +26,7 @@ import collections, functools, concurrent.futures, contextlib, getpass, hashlib,
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
+os.nice(max(0, 10 - os.nice(0)))  # what a person uses goes first, whoever plays this
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
 FURB = os.environ.get("FURB") or str(next((furb for name in ("debug", "ready") if (furb := ROOT / "target" / name / "furb").exists()), ROOT / "target/debug/furb"))  # a tree that built nothing plays on the newest that landed
