@@ -1,8 +1,11 @@
-"""rename.py TREE [--write] [--left]: give a whole tree of furb its new words, at any moment and on any branch.
+"""rename.py TREE [--write] [--left] | --branch [TREE [MAIN]]: give a whole tree of furb its new words, at any moment and on any branch.
+
+A branch that began before main had the new words takes them with `python3 check/rename.py --branch`, then merges main as ever. Run it as often
+as you like: where the new words stand it changes only the words that are old everywhere. Take this program from main, not an older copy.
 
 Without --write it only says what it would do. It ends with a fault while one old word stands that no rule takes or keeps, and names its line.
 A file is read as code, strings and prose. A rule takes a word where its pattern finds it, the first rule wins, and all changes come at once,
-so `tell` can become `say` while `say` becomes `add_to_inbox`. STRICT words are old wherever they stand. Others are plain English too, so
+so `tell` can become `say` while `say` becomes `to_inbox`. STRICT words are old wherever they stand. Others are plain English too, so
 they are old only in the forms of a name: called where the file has no function of that name, quoted alone, or read from furb. After --write, `sh interpreter/build.sh --lock` builds the interpreter, whose lock names its files."""
 import collections, io, pathlib, re, subprocess, sys, tokenize
 
@@ -37,16 +40,16 @@ def kinds(path, text):
 
 def whole(word):
   """A word where it stands alone or as a part of a name, in any case."""
-  return rf"(?<![A-Za-z])(?i:{word})(?![a-z])|(?<=[a-z]){word.capitalize()}(?![a-z])"
+  return rf"(?:(?<![A-Za-z])|(?<=\\n))(?i:{word})(?![a-z])|(?<=[a-z]){word.capitalize()}(?![a-z])"
 
 STRICT = {"mind": "agent", "minds": "agents", "chain": "agent", "chains": "agents", "prompt": "ask", "prompts": "asks", "act": "call", "acts": "calls", "fact": "entry", "facts": "entries",
-  "guest": "interpreter", "guests": "interpreters", "heap": "sandbox", "heaps": "sandboxes", "keeper": "supervisor", "craft": "first_replies", "shape": "answer_type", "shapes": "answer_types", "doctrine": "instructions",
-  "heir": "who_is_told", "born": "created", "unborn": "take_back", "birth": "creation", "image": "snapshot", "images": "snapshots"}
+  "guest": "interpreter", "guests": "interpreters", "heap": "sandbox", "heaps": "sandboxes", "keeper": "supervisor", "craft": "first_programs", "shape": "answer_type", "shapes": "answer_types", "doctrine": "instructions",
+  "heir": "hearer", "born": "created", "unborn": "take_back", "birth": "creation", "image": "snapshot", "images": "snapshots"}
 CALLS = "tell say close answer done hear free holds turn cut shrink trial part".split()
 QUOTED = "tell say close answer hear shrink trial part turns news".split()
 
 PY, MIND, WINDOW = r"\.py$", r"text/engine|kits/\w+/mind\.py", r"^window/|kits/\w+/window\.py|check/(window|commands)\.py"
-CALLED = r"(?<![.\w])%s(?=\((?!self\b))"  # a method of its own that a check has is another thing
+CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own that a check has is another thing
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
@@ -64,7 +67,7 @@ RULES = [
   ("", "p", r"\b(?:of that|of the|those of the) (?P<w>craft)\b", None),
   ("kernel.py", "p", r"has the shape that", "=has the type that"),
   ("text/engine", "cs", r"\bshape(?= = lambda|\(p, t\))", "described"),
-  ("kits/chains", "p", r"chains with one craft read it from", "=agents with the same first_replies read them from"),
+  ("kits/chains", "p", r"chains with one craft read it from", "=agents with the same first_programs read them from"),
   ("SKILL", "p", r"\bdoctrine holds\b", "=instructions hold"),
   ("SKILL", "p", r"\bdoctrine (?:now asks|teaches)\b", "=instructions teach"),
   ("skills/(rust|rust-io|sqlite)/", "p", r"(?i:\bshape\b)", None),
@@ -75,46 +78,48 @@ RULES = [
   ("text/engine|kits/", "p", r"(?<![\"'])\bshape\b(?![\"'])", "answer_type"),
   ("", "p", r"(?<![\"'])\bshape\b(?![\"'])", "type"),
   ("", "s", r"(?<=another )shape\b", "type"),
-  ("check/teach", "s", r"Rename the function say of", "=Rename the function add_to_inbox of"),
+  ("check/teach", "s", r"Rename the function say of", "=Rename the function to_inbox of"),
   ("check/teach", "s", r"The event \"say\" keeps its\nname, and so does each other function that is called say\.", "=Each other function\nkeeps its name."),
   ("check/teach", "s", r"\^def say\(' kits/claude/claude\.py", "=^def say(' text/engine.py"),
-  ("check/teach", "s", r"\bsay(?=\\\\\()", "add_to_inbox"),
+  ("check/teach", "s", r"\bsay(?=\\\\\()", "to_inbox"),
   ("check/teach", "s", r"\bClose(?= with )", "answer"),
   # a program of an agent was called a word
   ("skills/design/", "p", r"(?i:(?<=past )word|word(?=s that wait survive)|(?<=what a )word(?= does)|(?<=its )word(?= runs| is exactly)|(?<=where )word(?=s run)|(?<=holds )word(?=s, act)|(?<=runs no )word(?= and)|(?<=cuts no )word|(?<=that a )word(?= or a person asked)|\bword(?= that times| has no compiled)|(?<=running )word(?=s too))", "program"),
   ("engine|kernel", "p", r"once no word of its prompt runs, since that word may", "=once no program of its ask runs, since that program may"),
   ("engine|kernel", "p", r"\bword(?= of it may)|(?<=and a )word(?= that runs)|(?<=the )word(?=s of the mind run)", "program"),
-  # the core says agent of what it runs, so neither the kit nor its verb can have that name
-  ("", "csp", r"(?<=kits/)chains\b|(?<=kits\.)chains\b|(?<=[`\"'])chains(?=[`\"'])|(?<=\"\"\")chains(?=:)", "team"),
-  (PY + r"|\.md$|\.toml$", "csp", r"(?<![.\w])chain(?=\()|(?<=[`\"'/])chain(?=[`\"' ])", "start_agent"),
+  # the core says agent of what it runs, so the verb of the kit has another name
+  ("", "csp", r"(?<=kits/)chains\b|(?<=kits\.)chains\b|(?<=[`\"'])chains(?=[`\"'])|(?<=\"\"\")chains(?=:)", "agents"),
+  (PY + r"|\.md$|\.toml$", "csp", r"(?:(?<![.\w])|(?<=\\n))chain(?=\()|(?<=[`\"'/])chain(?=[`\"' ])", "start_agent"),
   # what an agent calls
-  ("window/window.py|window/parts.py|window/kernel.py", "c", r"(?<![.\w])tell(?=\()", "emit"),
+  ("check/shows", "s", r"\bhear\b", "receive"),
+  ("window/window.py|window/parts.py|window/kernel.py", "c", r"(?:(?<![.\w])|(?<=\\n))tell(?=\()", "emit"),
   ("check/teach", "c", r"\bholds\b", None),
   ("check/(guest|settings|kills)|claude/claude|claude/accounts|claude/try|openrouter/", "c", r"\b(?:tell|say|close|answer|cut|done|holds|word)\b", None),
   ("", "sp", r"prompt close stop tell forget", "=ask answer stop say forget"),
   ("", "sp", r"in end close hear;", "=in end answer receive;"),
   (PY + r"|\.md$|\.toml$", "csp", CALLED % "tell" + r"|(?<=furb\.)tell(?=\()", "say"),
-  (PY + r"|\.md$|\.toml$", "csp", r"(?<![.\w])say(?=\((?!self\b))|(?<=furb\.)say(?=\()|(?<=\.)say\\\\(?=\()", "add_to_inbox"),
+  (PY + r"|\.md$|\.toml$", "csp", r"(?:(?<![.\w])|(?<=\\n))say(?=\((?!self\b))|(?<=furb\.)say(?=\()|(?<=\.)say\\\\(?=\()", "to_inbox"),
   (PY + r"|\.md$|\.toml$", "csp", CALLED % "close", "answer"),
   ("", "sp", r"(?<=\[)close(?= with)", "answer"),
-  ("text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?<![.\w])answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
-  (MIND + r"|check/orders|kits/\w+/check", "csp", r"(?<![.\w])done(?=\((?!self\b))(?!\(event)|(?<=furb\.)done(?=\()", "finish"),
+  ("text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
+  (MIND + r"|check/orders|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))done(?=\((?!self\b))(?!\(event)|(?<=furb\.)done(?=\()", "finish"),
   (PY + r"|\.md$", "csp", CALLED % "hear" + r"|(?<=furb\.)hear(?=\()|(?<=[\"'])hear(?=[\"'])", "receive"),
   ("", "csp", r"(?<=furb\.)free(?=\(\))|(?<=def )free(?=\(\))", "cancel_deadlocked"),
   (MIND + r"|kits/\w+/check", "csp", CALLED % "holds" + r"|(?<=furb\.)holds(?=\()", "in_history"),
-  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word)|(?<=furb\.)mine\b", "current_ask"),
+  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word)|(?<=furb\.)mine\b", "asking"),
   (PY, "csp", r"(?<!\w)word(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")word|(?<=^mine, )word|(?<=furb\.)word\b", "program"),
+  ("", "p", r"(?<=`)turn(?=\(\)`)", "ask_model"),
   (PY, "csp", r"(?<=def )turn(?=\(\))|(?<=furb\.)turn(?=\(\))", "ask_model"),
-  (MIND + "|check/|kits/", "csp", r"(?<![.\w])cut(?=\((?!program|w\b|s\b))|(?<=furb\.)cut(?=\()", "shorten"),
+  (MIND + "|check/|kits/", "csp", r"(?:(?<![.\w])|(?<=\\n))cut(?=\((?!program|w\b|s\b))|(?<=furb\.)cut(?=\()", "shorten"),
   ("kits/compact|check/|SKILL|AGENTS", "csp", r"(?<!\w)shrink(?=\()|(?<=me\.)shrink|(?<=[\"'])shrink(?=[\"'])", "compact"),
-  ("", "csp", r"(?<![.\w])trial(?=\()|(?<=[\"'])trial(?=[\"'])", "test_on_past"),
-  ("kits/|text/", "csp", r"(?<![.\w])mind(?=\((?:name|label|source))", "create_agent"),
-  ("text/engine|check/orders", "csp", r"(?<![.\w])first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
-  ("kits/|check/", "csp", r"(?<![.\w])first(?==(?:True|False))", "before_reply"),
+  ("", "csp", r"(?:(?<![.\w])|(?<=\\n))trial(?=\()|(?<=[\"'])trial(?=[\"'])", "test_on_past"),
+  ("kits/|text/", "csp", r"(?:(?<![.\w])|(?<=\\n))mind(?=\((?:name|label|source))", "create_agent"),
+  ("text/engine|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
+  ("kits/|check/", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False))", "before_reply"),
   ("text/engine", "p", r"while a first act runs", "=while a call with before_reply runs"),
   ("text/engine", "p", r"craft holds its first replies, written by you,", "=first_replies holds programs that you write for it,"),
   # what the engine keeps
-  ("text/engine", "c", r"(?<![.\w])asked\b", "sent"),
+  ("text/engine", "c", r"(?:(?<![.\w])|(?<=\\n))asked\b", "sent"),
   ("", "csp", r"(?<=furb\.)news\b", "inbox"),
   (PY, "cs", r"(?<=\.)news\b", "unread"),
   (PY, "cs", r"(?<!\w)news\b(?! is told)(?! \{)", "inbox"),
@@ -147,7 +152,7 @@ RULES = [
   (r"\.rs$|SKILL", "cp", r"(?<=log\.)took\b|(?<=Log::)took\b|(?<=events::)took\b|(?<=fn )took(?=\((?:&mut self, step|db))", "record"),
   (r"\.rs$|SKILL", "cp", r"(?<=log\.)cut\b|(?<=Log::)cut\b|(?<=events::)cut\b|(?<=fn )cut(?=\((?:&mut self, step: &|db))", "record_undone"),
   (r"session.rs", "c", r"(?<=fn )cut\b|(?<=self\.)cut\b", "undo"),
-  (r"furb-log/|talk\.rs", "csp", r"(?<![.\w])cut\b(?=[:,]? ?(?:Option|row|None|Some|text|said|from|\}|\) values|, coalesce))|(?<=line\.)cut\b|(?<=fact\.)cut\b|(?<= )cut(?= is null)", "undone"),
+  (r"furb-log/|talk\.rs", "csp", r"(?:(?<![.\w])|(?<=\\n))cut\b(?=[:,]? ?(?:Option|row|None|Some|text|said|from|\}|\) values|, coalesce))|(?<=line\.)cut\b|(?<=fact\.)cut\b|(?<= )cut(?= is null)", "undone"),
   (PY, "s", r"(?<=said, )cut(?= from)|(?<=kind, )cut(?= from)|\bcut(?= is (?:not )?null)", "undone"),
   ("window/window.py", "cs", r"(?<=said, )cut(?==None)|(?<=if )cut(?=:)|(?<=short\()cut(?=\.strip)", "undone"),
   (r"\.rs$", "c", r"(?<=fn )asked(?=\((?:&self, mind|db))|(?<=minds::)asked|(?<=log\.)asked|(?<=life\.)asked|\basked(?=: Vec)|Life \{.*?\b(?P<w>asked)\b", "sent"),
@@ -182,20 +187,23 @@ def dressed(old, new, code):
   if old[0].isupper(): return "".join(part.capitalize() for part in new.split("_")) if code else new[0].upper() + new[1:]
   return new
 
-def changed(path, text):
-  """The text with its new words, how often each rule took one, and what no rule takes."""
+def changed(path, text, new_tree=False):
+  """The text with its new words, how often each rule took one, and what no rule takes. A tree that has the new words keeps `say` and each
+  other word that is new there and was old before, so it takes only what is old wherever it stands: a second run changes nothing."""
   kind, taken, spans, uses = kinds(path, text), bytearray(len(text)), [], collections.Counter()
   strict = [("", "", whole(old), new) for old, new in STRICT.items()]
   for n, (where, those, pattern, new) in enumerate(RULES + strict):
-    if where and not re.search(where, path): continue
+    if where and not re.search(where, path) or new_tree and new and n < len(RULES): continue
     for m in re.finditer(pattern, text, re.M):
       lo, hi = m.span("w" if "w" in m.re.groupindex and m["w"] else 0)
       if those and kind[lo] not in those or any(taken[lo:hi]): continue
       taken[lo:hi] = b"x" * (hi - lo); uses[n] += 1
       if new: spans.append((lo, hi, dressed(text[lo:hi], new, kind[lo] == "c" or path.endswith(".rs") and new == "Outcome")))
-  left, own = [], {m[1] for m in re.finditer(r"^\s*(?:async )?def (\w+)|^\s*(\w+) = lambda", text, re.M)}
-  called = [CALLED % word for word in CALLS if word not in own and path.endswith((".py", ".md", ".toml"))]
-  for form in [*map(whole, STRICT), *called, *(rf"(?<=furb\.){word}\b" for word in CALLS + QUOTED), *(QUOTED_AS % (word, word) for word in QUOTED)]:
+  left, own, forms = [], {m[1] for m in re.finditer(r"^\s*(?:async )?def (\w+)|^\s*(\w+) = lambda", text, re.M)}, [*map(whole, STRICT)]
+  if not new_tree:
+    called = [CALLED % word for word in CALLS if word not in own and path.endswith((".py", ".md", ".toml"))]
+    forms += [*called, *(rf"(?<=furb\.){word}\b" for word in CALLS + QUOTED), *(QUOTED_AS % (word, word) for word in QUOTED)]
+  for form in forms:
     left += [at for m in re.finditer(form, text) if not taken[(at := m.start("w") if "w" in m.re.groupindex and m["w"] else m.start())] and kind[at] != " "]
   out, at = [], 0
   for lo, hi, new in sorted(spans):
@@ -207,27 +215,58 @@ def changed(path, text):
 
 def moved(path):
   """Where a file stands under the new words."""
-  parts = [re.sub("|".join(whole(old) for old in STRICT), lambda m: STRICT[m[0].lower()], part) for part in path.replace("kits/chains/", "kits/team/").split("/")]
+  parts = [re.sub("|".join(whole(old) for old in STRICT), lambda m: STRICT[m[0].lower()], part) for part in path.replace("kits/chains/", "kits/agents/").split("/")]
   stem, dot, end = parts[-1].partition(".")
   return "/".join([*parts[:-1], (FILES.get(stem, stem) if path.startswith(("crates/", "window/")) else stem) + dot + end])
 
-def main(root, write, all_left):
-  root, faults, uses, met = pathlib.Path(root), [], collections.Counter(), collections.Counter()
-  for path in subprocess.run(["git", "-C", root, "ls-files"], capture_output=True, text=True, check=True).stdout.splitlines():
+def git(root, *words, ok=False):
+  ran = subprocess.run(["git", "-C", root, *words], capture_output=True, text=True)
+  if ran.returncode and not ok: sys.exit(f"git {' '.join(words)}: {ran.stdout}{ran.stderr}")
+  return ran.stdout.strip() if not ran.returncode else None
+
+def rename(root, write, told):
+  """Every text is worked out before the first is written, so a fault on the way leaves the tree as it was."""
+  root, faults, uses, words, texts = pathlib.Path(root), [], collections.Counter(), 0, []
+  paths = git(root, "ls-files").splitlines()
+  old, new = "text/doctrine.md" in paths, "text/instructions.md" in paths
+  if old == new: sys.exit(f"{root} is no tree of furb, or two trees in one: text/doctrine.md and text/instructions.md {'both stand' if old else 'are gone'}")
+  for path in paths:
     if path == "check/rename.py" or path.endswith((".png", "Cargo.lock")) or not (root / path).is_file(): continue
     text = (root / path).read_text("utf-8")
-    new, used, left = changed(path, text)
-    uses += used; met["files"] += 1; met["words"] += sum(used.values())
-    faults += [f"{path}:{row}: {there}" for row, there in left]
-    if write:
-      (root / path).write_text(new, "utf-8")
-      if (to := moved(path)) != path:
-        (root / to).parent.mkdir(parents=True, exist_ok=True); (root / path).rename(root / to)
-  for n, rule in enumerate(RULES):
-    if not uses[n]: print(f"no use: {rule}")
-  print(*(faults if all_left else faults[:40]), f"{met['words']} words in {met['files']} files, {len(faults)} old words that no rule takes", sep="\n")
-  return bool(faults)
+    now, used, left = changed(path, text, new)
+    uses += used; words += sum(used.values()); faults += [f"{path}:{row}: {there}" for row, there in left]
+    texts.append((path, moved(path), text, now))
+  if write:
+    for path, to, text, now in texts:
+      if now != text: (root / path).write_text(now, "utf-8")
+      if to != path: (root / to).parent.mkdir(parents=True, exist_ok=True); (root / path).rename(root / to)
+  if told and old: print(*(f"no use: {rule}" for n, rule in enumerate(RULES) if not uses[n]), sep="\n")
+  changes = sum(text != now or path != to for path, to, text, now in texts)
+  print(*(faults if told else faults[:40]), f"{'the new words stand here already: ' * new}{changes} of {len(texts)} files change, {words} words met, {len(faults)} old words that no rule takes", sep="\n")
+  return faults
+
+def branch(root, main):
+  """Give the branch that stands in root the new words, so that it merges main with no conflict of words. The commit that renamed main is the
+  words of the commit before it and nothing else. So the branch takes the one before, then its own words change by the same program, and the
+  result has both as parents: git then compares only what each side did beyond the words."""
+  if git(root, "rev-parse", "-q", "--verify", "MERGE_HEAD", ok=True): sys.exit("a merge is open here: end it with git merge --abort, then run this again")
+  if git(root, "status", "--porcelain", "-uno"): sys.exit("commit what stands in the tree first, then run this again")
+  made = git(root, "log", "-1", "--format=%H", "--diff-filter=A", main, "--", "text/instructions.md")
+  if not made: sys.exit(f"{main} has no new words yet")
+  if git(root, "merge-base", "--is-ancestor", made, "HEAD", ok=True) is None:
+    if git(root, "merge", "--no-edit", made + "^", ok=True) is None:
+      sys.exit(f"{git(root, 'status', '--short')}\nthe main of before the new words does not merge by itself: solve it in the old words, commit, and run this again")
+    faults = rename(root, True, True)
+    git(root, "add", "-A", "-u"); git(root, "add", *{to for path in git(root, "ls-tree", "-r", "--name-only", "HEAD").splitlines() if (to := moved(path)) != path and (pathlib.Path(root) / to).is_file()})
+    tree = git(root, "write-tree")
+    git(root, "reset", "-q", "--soft", git(root, "commit-tree", tree, "-p", "HEAD", "-p", made, "-m", "feat: Take the new words"))
+    print("the branch has the new words. Repair each line above, run its checks, then: git merge", main)
+    return faults
+  return rename(root, True, True)
 
 if __name__ == "__main__":
   words = [word for word in sys.argv[1:] if word[:2] != "--"]
-  sys.exit(main(words[0] if words else ".", "--write" in sys.argv, "--left" in sys.argv))
+  root = words[0] if words else "."
+  if "--branch" in sys.argv: sys.exit(bool(branch(root, words[1] if len(words) > 1 else "main")))
+  if "--write" in sys.argv and [row for row in git(root, "status", "--porcelain", "-uno").splitlines() if "check/rename.py" not in row]: sys.exit("commit what stands in the tree first, so that git can take this back")
+  sys.exit(bool(rename(root, "--write" in sys.argv, "--left" in sys.argv)))
