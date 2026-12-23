@@ -245,7 +245,7 @@ def listen(child, reply, settings, told, begun):
         used.update({key: value for key, value in (event.get('usage') or {}).items() if value})
         why = event['delta'].get('stop_reason')
         if why not in ('end_turn', 'stop_sequence'):
-          words = {'max_tokens': 'longer than Claude may write', 'refusal': 'stopped by a safety check of Claude'}
+          words = {'max_tokens': 'longer than Claude may write', 'refusal': 'stopped by a safety check of Claude, and the same words would be stopped again. Say it in another way, go back before them with /rewind, or take another model with /model'}
           raise Fault('too much' if why == 'max_tokens' else 'refused', words.get(why, str(why)))
         whole = True
         threading.Thread(target=lambda: time.sleep(5) or child.kill(), daemon=True).start()  # only its last words are still to come

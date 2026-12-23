@@ -161,7 +161,7 @@ CASES = {
   'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
   'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
-  'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check', ("if why not in (", "if why in ('x', ")),
+  'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check.*/rewind.*/model', ("if why not in (", "if why in ('x', ")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,

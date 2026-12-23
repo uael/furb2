@@ -24,7 +24,7 @@ def replies(db):
     _, name, value, *_ = json.loads(said)
     used = next((part for part in value or [] if isinstance(part, dict) and "written" in part), None) if isinstance(value, list) else None
     at, asked = db.execute("select at, said from entry where row = ?", (int(name.removeprefix("reply")),)).fetchone()
-    if used and (model := json.loads(asked)[2]).startswith(CLAUDE): yield row, at, model, used
+    if used and size(used) and (model := json.loads(asked)[2]).startswith(CLAUDE): yield row, at, model, used  # with no token it is a past that no account held any more, so nobody was asked
 
 def logs(place):
   """The log of each agent of a session. What stands in a folder with a dot is a copy that furb makes of them."""

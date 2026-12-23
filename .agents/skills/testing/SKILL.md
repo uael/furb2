@@ -75,7 +75,8 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - **A retry eats a fault that is planted once.** Fail each request of the step, and cut the work in its middle.
 - **A race says that it came.** End with a law such as "a stop stood in the log and no mark in the folder at the kill", whose fault reads "this proves nothing". A random run counts what each kind of fault met, and fails when it never met one, at the size that the check really runs.
 - **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day. That stopped the landing of a kit twice.
-- **Play a new planted fault of a race five times.** One was seen in 1 of 3 runs, since chance chose the order.
+- **Play a new planted fault of a race five times.** One was seen in 1 of 3 runs, since chance chose the order. When several look at one thing each second, let the stand-in hold it for longer than that, so that two always meet.
+- **"Each of them says it" also says how many.** `all()` of nothing holds, so a wait went on before one of three agents had written its file.
 - `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test.
 - The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it. In `kits/ceiling` the whole guard against a second question could go, and each scene held.
 
