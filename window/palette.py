@@ -22,7 +22,7 @@ def deeds():
   for n, (takes, about) in usage().items():
     if n == "do": continue
     said = SAME.search(told.get(n, ""))
-    made.append(deed(CALLED.get(n) or n.replace("_", " ").capitalize(), lambda n=n: opened().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: opened().goes(n))))
+    made.append(deed(CALLED.get(n) or n.replace("_", " ").capitalize(), lambda n=n: palette_().begins(n), f"/{n}", SAME.sub("", about).rstrip(" ."), said[1] if said else HAS_KEY.get(n, ""), "Here" if n in mine else "More", stands_.get(n, ""), takes and (lambda n=n: palette_().goes(n))))
   made.append(deed("Hide the side" if me.beside else "Show the side", lambda: press("ctrl+b"), about="Who works, the accounts and the context", key="ctrl+b", group="Here"))
   taken = {one.key for one in made}
   made += [deed(what.capitalize(), lambda does=does: press(does), key=does, group="Here") for _, what, does in (one for one in show("offers") or [] if isinstance(one, tuple)) if does and does not in taken | {"esc", "ctrl+p"}]
@@ -108,9 +108,9 @@ class Palette(Dialog):
         super().__call__(name, *x)
         if name in ("type", "paste", "backspace", "ctrl+u"): self.pick = self.first = 0
 
-def opened(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
+def palette_(): return next((d for d in reversed(dialogs) if type(d).__name__ == "Palette"), None)
 @once
-def fitting(): return opened().found()
+def fitting(): return palette_().found()
 
 @key("ctrl+p")
 def do_():
@@ -120,12 +120,12 @@ command(do_)
 
 @on("pressed")
 def _(name):
-  if (p := opened()) and name and name.split(" ")[0] not in ("choose", "key", "tell", "do"): p.end(None)
+  if (p := palette_()) and name and name.split(" ")[0] not in ("choose", "key", "tell", "do"): p.end(None)
 
 @wrap("list")
 def listed_deeds(below):
   """The things that fit, over the page, so nothing below or above them moves."""
-  if not (p := opened()): return below
+  if not (p := palette_()): return below
   those = fitting()
   if not those: return plate(text(("Type it, then enter" if not sorts("complete").get(f"/{p.of}") else "Nothing is known yet that it can be", "dim")), "fill", soft=False)
   p.pick %= len(those)
@@ -151,7 +151,7 @@ def listed_deeds(below):
 @wrap("dialog")
 def sought(below):
   """The place where he types stands on that of the input, which keeps what he wrote there."""
-  if not (p := opened()): return below
+  if not (p := palette_()): return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
   hint = p.hint if not p.of else " ".join(w["name"] for w in usage()[p.of][0]) if not sorts("complete").get(f"/{p.of}") else "Find one"
@@ -161,11 +161,11 @@ def sought(below):
 
 @tip("choose")
 def _(n):
-  if (p := opened()) and int(n) < len(those := p.found()): return [(those[int(n)].about or those[int(n)].name, "")]
+  if (p := palette_()) and int(n) < len(those := p.found()): return [(those[int(n)].about or those[int(n)].name, "")]
 
 @wrap("foot")
 def _(below):
-  if not (p := opened()) or me.tip: return below
+  if not (p := palette_()) or me.tip: return below
   those = fitting()
   one = those[p.pick % len(those)] if those else None
   return hints(("↑ ↓", "choose", ""), ("enter", "takes it" if p.of else "goes to it" if one and one.slash[:1] == "@" else "does it", "enter"), *[("tab", "adds words", "tab")] * bool(one and one.also and not p.of), ("esc", "goes back" if p.of else "closes", "esc"))
