@@ -103,9 +103,10 @@ def shows_threads(w):
   import json, subprocess
   subprocess.run("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", shell=True, cwd=w.room, check=True)
   (w.room / ".furb/git").mkdir(parents=True)
+  (w.room / ".furb/git/.gitignore").write_text("*\n")
   (w.room / ".furb/git/threads.jsonl").write_text("\n".join(json.dumps(one) for one in [{"id": "T1", "at": "a.py:2", "who": "ada", "said": "why **two**"}, {"id": "T2", "at": "far.py:9", "who": "bob", "said": "and here"}]))
   w.until("● script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here")
-  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub")
+  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
   w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
 
 WINDOWS = {"shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}

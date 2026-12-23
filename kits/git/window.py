@@ -73,7 +73,7 @@ def whole(room):
   if own.waits and not rows: return middle(text((f"{spin_()} looks at what changed", "dim")))
   if not rows: return middle(column(text(("Nothing changed.", "bold")), "", text((f"The folder holds what {own.since} holds.", "dim"))))
   view.pick = max(0, min(view.pick, len(rows) - 1))
-  high = max(3, me.height - 8)
+  high = max(3, me.height - 9)
   lo = max(0, min(view.pick - high // 2, len(rows) - high))
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
   head = text(("Changes  ", "bold accent"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f" −{less}", "bad"), (f"  since {own.since}", "faint"), right=((spin_() if own.waits else f"{view.pick + 1} of {len(rows)}") + "  ", "faint"), lead="  ", cut=True)
@@ -88,7 +88,12 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 def keys(foot):
   if panel not in dialogs: return foot
   notes = len(view.notes)
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"changing {k}") for k, what in [("enter", "comments"), ("tab", "next file"), *[("s", f"sends {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), ("t", "threads"), ("c", "commits"), ("p", "pull request"), ("r", "looks again"), ("esc", "closes")]])
+  lines, wide = [[]], 0
+  for k, what in [("enter", "comments"), ("tab", "next file"), *[("s", f"sends {many(notes, 'comment')}"), ("g", "to GitHub")] * bool(notes), ("t", "threads"), ("c", "commits"), ("p", "pull request"), ("r", "looks again"), ("esc", "closes")]:
+    size = len(f"{k} {what}   ")
+    if lines[-1] and wide + size > me.width - 4: lines.append([]); wide = 0  # a narrow window shows each key on a second line
+    lines[-1].append(text((k, "dim"), (f" {what}   ", "faint"), on=f"changing {k}")); wide += size
+  return column(*[row(text("  "), *line) for line in lines])
 
 def ask_again(since=""):
   own.waits = True
