@@ -226,6 +226,15 @@ then gives that text to the open session and cuts no program. The kernel changes
 kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
+`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault. A session of its own writes
+a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
+
+- The judge works in a second worktree that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
+  A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
+- The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
+- It repairs what runs without a build. A fault of the Rust goes to people, since a build takes a minute and the place of all others.
+- A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
+
 ### 14. What stays out until the core holds
 
 Old sessions, a second language, furb as a library, going back in time, a sandbox for commands, MCP and web in the core, and Windows.

@@ -10,7 +10,7 @@ check/cases/<name>.py and changes the Python of furb. Then this program judges, 
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
 The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
 committed here and what the session takes with /reload. A refusal goes back to the agent, three times at most, and then to the people of the session."""
-import argparse, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
+import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
@@ -86,7 +86,7 @@ def judged(tree, base, name):
   finally: ran("git", "worktree", "remove", "--force", court); shutil.rmtree(court, ignore_errors=True)
 
 def repaired(folder, key, fault, program):
-  """Repair one fault, and give what the people of the session read."""
+  """Repair one fault, and give whether its agent can go on with it, and what the session reads."""
   first = re.sub(r"\W+", "_", key[1].split(".")[-1]).strip("_").lower()[:12] or key[0]  # a longer name makes the path of a socket too long
   taken = {path.stem for path in (ROOT / "check/cases").glob("*.py")} | {line.strip("*+ ").split("/")[-1] for line in git("branch", "--list", "repair/*").splitlines()}
   name = next(one for one in (first, *(f"{first}_{n}" for n in range(2, 99))) if one not in taken)
@@ -98,28 +98,34 @@ def repaired(folder, key, fault, program):
       code, title = ran(FURB, "ask", cwd=tree, input=said, env={**os.environ, "FURB_ROOT": str(ROOT)})
       print(f"  try {n + 1}: {title[:300]}", flush=True)
       if code: why = title; break
-      if title.lower().startswith("no fault"): return title
+      if title.lower().startswith("no fault"): return False, title
       why, kept = judged(tree, base, name)
       print(f"  judge: {why or 'holds'}", flush=True)
       if kept: break
       said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
     if not kept: git("commit", "-q", "--allow-empty", "-m", f"wip: {why[:60]}", cwd=tree)
-    if not kept: return f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
+    if not kept: return False, f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
     git("merge", "-q", "--no-edit", commit)
     code, out = ran(FURB, "say", "/reload", cwd=folder)
-    return f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
+    return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
     stop(tree)
     ran("git", "worktree", "remove", "--force", tree); shutil.rmtree(tree, ignore_errors=True)
     if kept: ran("git", "branch", "-D", f"repair/{name}")
 
 def place(folder):
-  """Where the session of a folder stands. An ask of the settings makes it when it is new."""
-  import hashlib
+  """Where the session of a folder stands."""
   home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
   return home / "sessions" / hashlib.sha256(os.fsencode(folder)).hexdigest()[:12]
+
+def tell_people(session, said):
+  """Say what only a person can act on. Its agent would take it for a task, and repair furb beside its own work."""
+  link = socket.socket(socket.AF_UNIX)
+  link.connect(str(session / "socket"))
+  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "repair"}, {"key": f"repair{time.time()}", "to": "", "for": "@people", "say": said})).encode())
+  link.recv(1 << 16); link.close()
 
 def stop(folder):
   """End the daemon of a session that this program began, by its lock."""
@@ -171,9 +177,10 @@ def main():
       known.add(key)
       print(f"row {since}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
       if words.met: continue
-      said = repaired(folder, key, fault, program)
+      good, said = repaired(folder, key, fault, program)
       print(said, flush=True)
-      ran(FURB, "say", said, cwd=folder)
+      if good: ran(FURB, "say", said, cwd=folder)
+      else: tell_people(log.parent, said)
       if words.once: return
     if words.met: return
     time.sleep(1)
