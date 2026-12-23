@@ -21,6 +21,8 @@ description: Use before you change the tables or the pragmas of the log of an ag
 
 - The daemon forks an agent by a clone of its file, right after `wal_checkpoint(truncate)` took all of the WAL. It alone writes there, so nothing comes between the two. Nobody else can count on that.
 - Copy a log with `vacuum into` or the backup API. The last commits can stand in `log-wal` alone, so a copy of the file `log` lacks them, and a copy beside a writer can be torn.
+- Inside the daemon, open the path of a log that is open only through SQLite: a `File` that closes takes the locks of SQLite with it. `Log` holds one handle for its copies.
+- `spares/<time>` beside the log is a whole copy with nothing beside it, so `mode=ro` reads it.
 - A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
 - The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
 

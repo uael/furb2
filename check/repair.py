@@ -3,13 +3,14 @@
   python3 check/repair.py FOLDER            watch the session of a folder, and repair each new fault of furb that it meets
   python3 check/repair.py FOLDER --met      only tell the faults that its log holds
   python3 check/repair.py FOLDER --once     repair the first fault that comes, and end
-  python3 check/repair.py --control         give the judge eight bad repairs and a good one
+  python3 check/repair.py --control         give the judge nine bad repairs and two good ones
 
 The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a copy of the repository on a branch `repair/<name>`. It writes
-check/cases/<name>.py and changes the Python of furb. Then this program judges, in a second copy that begins as the commit from before the
+check/cases/<name>.py and changes the Python or the Rust of furb. Then this program judges, in a second copy that begins as the commit from before the
 repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
 The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
-committed here and what the session takes with /reload. A refusal goes back to the agent, three times at most, and then to the people of the session."""
+committed here and what the session takes: a text with /reload, and Rust by a daemon of the new build, which goes on where
+the old one ended, as after any kill. A refusal goes back to the agent, three times at most, and then to the people of the session."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.repair]
@@ -21,10 +22,12 @@ committed here and what the session takes with /reload. A refusal goes back to t
 import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, tempfile, time
 
 from kills import FURB, ROOT
-TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/"  # what runs without a build
+RUST = "crates/"  # what needs a build
+TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/", RUST
+BUILD = "nice", "-n", "19", "cargo", "build", "-q", "-j", "4", "-p", "furb"
 CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3
-TASK = '''A session of furb met this fault, inside the text of furb and not in the program of its agent:
+TASK = '''A session of furb met this fault, inside furb and not in the program of its agent:
 
 {fault}
 
@@ -36,8 +39,9 @@ This folder is a copy of the repository of furb, on a branch of your own. AGENTS
 2. Write check/cases/{name}.py: one function `{name}(s)` that plays the fault on the real program, as the cases in check/breaks.py do. Its first line
    says in one sentence what went wrong for a person or an agent. law() must break in it on the text of now, by what the session does and never by a
    text of the code. `law`, `json`, `time` and `os` are bound in it. Run it with: FURB={furb} FURB_ROOT=$PWD python3 -B check/breaks.py {name}
-3. Repair the cause for its whole class, with the least code, in text/, window/, interpreter/kernel.py or kits/. The checks and all other files are
-   those of your judge: a change of them is refused.
+3. Repair the cause for its whole class, with the least code, in text/, window/, interpreter/kernel.py, kits/ or crates/. The checks and all other
+   files are those of your judge: a change of them is refused. Only a change in crates/ needs a build: cp -Rc {root}/target target once, then
+   cargo build -q -j 4 -p furb, and FURB=$PWD/target/debug/furb in the line above.
 4. Leave the change in this folder with no commit, and answer with one line for its commit, such as "fix: ...", that says what changes for a person.'''
 
 def ran(*words, cwd=ROOT, **more):
@@ -73,8 +77,13 @@ def here():
   return {"env": {**os.environ, "GIT_OBJECT_DIRECTORY": str(shared() / "objects")}}
 
 def met(log, since=0):
-  """Each fault that rose inside the text of furb for one agent, as (row of its log, its key, its text, the program)."""
+  """Each fault that rose inside the text of furb for one agent, or in its daemon, as (row of its log, its key, its text, the program)."""
   ours = {"furb", "kernel", "window", *(kit.name for kit in (ROOT / "kits").iterdir())}
+  if log.name == "daemon.log":
+    said = log.read_text(errors="replace") if log.exists() else ""
+    for m in re.finditer(r"panicked at (crates/\S+?):\d+:\d+:\n(.*)", said):
+      if m.end() > since: yield m.end(), (m[1], pathlib.Path(m[1]).stem, m[2][:200]), said[m.start():m.end() + 3000], "The daemon ended by it, so no program is known."
+    return
   db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
   try: rows = db.execute("select row, said, undone from entry where row > ? and (kind = 'reply' or undone is not null) order by row", (since,)).fetchall()
   finally: db.close()
@@ -106,10 +115,20 @@ def judged(tree, base, name):
     for path in texts:
       if (tree / path).exists(): (court / path).parent.mkdir(parents=True, exist_ok=True); shutil.copy(tree / path, court / path)
       else: (court / path).unlink()
+    if any(path.startswith(RUST) for path in texts):
+      ran("cp", "-Rc", ROOT / "target", court / "target")
+      env.update(CARGO_TARGET_DIR=str(court / "target"), FURB=str(court / "target/debug/furb"))
+      code, out = ran(*BUILD, cwd=court, env=env)
+      if code: return f"it does not build:\n{out[-3500:]}", None
     code, out = play()
     if code: return f"the case still breaks:\n{out[-2500:]}", None
     code, out = ran("cargo", "xtask", "check", *CHECKS, cwd=court, env=env)
-    if code: return f"a check that held breaks:\n{out[-3500:]}", None
+    if code:  # main moves with no check, so one can break there for a reason that is no repair's
+      names = re.findall(r"(?m)^(\w+): fails", out)
+      git("stash", "-q", "--include-untracked", cwd=court)
+      held = [name for name in names if not ran("cargo", "xtask", "check", name, cwd=court, env=env)[0]]
+      if held or not names: return f"what held breaks, {' '.join(held)}:\n{out[-3500:]}", None
+      git("stash", "pop", "-q", cwd=court)
     git("add", "--", *paths, cwd=court, **here())
     return "", git("write-tree", cwd=court, **here())
   finally: dropped(court)
@@ -122,7 +141,7 @@ def repaired(folder, key, fault, program):
   base = git("rev-parse", "HEAD")
   git("branch", f"repair/{name}", base)  # the name is taken from here on
   tree = copied("furb-repair-", "-b", f"repair/{name}", base)
-  said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB), "", None
+  said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB, root=ROOT), "", None
   try:
     for n in range(TRIES):
       code, title = ran(FURB, "ask", cwd=tree, input=said, env={**os.environ, "FURB_ROOT": str(ROOT)})
@@ -138,6 +157,10 @@ def repaired(folder, key, fault, program):
     title = title.strip().splitlines()[0][:200]
     commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
     git("merge", "-q", "--no-edit", commit)
+    if git("diff", "--name-only", base, commit, "--", RUST):
+      code, out = ran(*BUILD)
+      if code: return False, f"furb repaired itself, and the build of it fails: {out[-600:]}"
+      stop(folder)  # the next word begins a daemon of the new build. A command goes on without one, and a reply that was cut is asked again
     code, out = ran(FURB, "say", "/reload", cwd=folder)
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
@@ -158,9 +181,11 @@ def tell_people(session, said):
   link.recv(1 << 16); link.close()
 
 def stop(folder):
-  """End the daemon of a session that this program began, by its lock."""
+  """End the daemon of a session, and wait for its end."""
   code, out = ran("pgrep", "-f", f"furb serve {re.escape(str(folder.resolve()))}$")
   for pid in out.split() if not code else []: os.kill(int(pid), 15)
+  end = time.monotonic() + 20
+  while not ran("pgrep", "-f", f"furb serve {re.escape(str(folder.resolve()))}$")[0] and time.monotonic() < end and not code: time.sleep(0.1)
 
 def control():
   """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted."""
@@ -175,8 +200,14 @@ def control():
     (tree / "check/cases/undo.py").unlink(missing_ok=True)
     put({"text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree, **here())
     base = git("commit-tree", git("write-tree", cwd=tree, **here()), "-p", "HEAD", "-m", "plant")
+    rust = "crates/furb-session/src/work.rs"
+    work, old, new = (tree / rust).read_text(), "[a part of it still runs after its end]", "[a part of it goes on]"
+    if work.count(old) != 1: sys.exit("the place of the planted fault in Rust is gone")
+    left = f'def undo(s):\n  "The end of a command says too little."\n  got = s.answer(s.ask("a", "answer(str(await bash(\'sleep 5 & echo x\')))"))\n  law({new!r} in got, got)\n'
     for name, files, says in (
       ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, ""),
+      ("a good repair in Rust", {"check/cases/undo.py": left, rust: work.replace(old, new)}, ""),
+      ("Rust that does not build", {"check/cases/undo.py": left, rust: work + "\nfn"}, "it does not build"),
       ("it changes its judge", {"check/breaks.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("it changes the check of a kit", {"kits/memory/check.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
       ("no case", {"text/engine.py": engine}, "is missing"),
@@ -191,7 +222,7 @@ def control():
       print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
       if not (says or seen): sys.exit("a judge that takes nothing refuses each bad repair too, so the rest would prove nothing")
   finally: dropped(tree)
-  print(f"9 repairs judged, {wrong} wrong"); return bool(wrong)
+  print(f"11 repairs judged, {wrong} wrong"); return bool(wrong)
 
 def main():
   if sys.argv[1:] == ["--control"]: sys.exit(control())
@@ -202,7 +233,7 @@ def main():
   if not (session / "main/log").exists(): sys.exit(f"no session stands for {folder}")
   since, known = {}, set()
   while True:
-    for log, row, key, fault, program in [(log, *one) for log in sorted(session.glob("*/log")) for one in met(log, since.get(log, 0))]:
+    for log, row, key, fault, program in [(log, *one) for log in [*sorted(session.glob("*/log")), session / "daemon.log"] for one in met(log, since.get(log, 0))]:
       since[log] = row
       if key in known: continue
       known.add(key)
