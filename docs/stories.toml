@@ -299,7 +299,7 @@ lines = [
   { says = "Before he goes back, he reads how many commands ran since, for what they did elsewhere stays.", at = "kits/rewind" },
   { says = "He reads the changes in the window, leaves a word at a line, and the agent has it with its place.", at = "kits/git", run = "flows:reads + window:reads_changes" },
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
-  { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "kits/rewind" },
+  { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session" },
 ]
 
 [[story]]
