@@ -160,6 +160,8 @@ lines = [
   { says = "The same events give the same session.", run = "no-drift", at = "interpreter" },
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
+  { says = "A stop holds also when the link was cut between it and what it stops: that never starts.", at = "crates/furb-session" },
+  { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", at = "crates/furb" },
 ]
 
 [[story]]
@@ -372,6 +374,7 @@ lines = [
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
   { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
   { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude" },
+  { says = "A provider that he turns off writes nothing more from that moment, also when another one has the same model.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -574,6 +577,7 @@ lines = [
   { says = "He opens a session from Rust, Python or TypeScript in a few lines.", at = "crates" },
   { says = "He gives a session to others as one file for a browser with nothing secret in it, and they can prove that it is true.", at = "crates/furb-log" },
   { says = "A kit of the first release goes on working in later ones.", at = "kits" },
+  { says = "What is called ready has a proof for each criterion that costs nothing.", at = "check" },
 ]
 
 [[story]]
