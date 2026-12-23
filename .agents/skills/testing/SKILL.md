@@ -66,7 +66,7 @@ Each step costs far more than the one above it and says less of where the fault 
 | Does the session that broke go on with my repair? | Copy its home and its room into the folders of a `Session` of `check/kills.py`, with a script as its model, and start the daemon there |
 
 `cargo xtask try`, which is `trial.py`, and `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed. Whether a fault is gone in what people use says the `probe.py` of the main folder: one in a clone plays the texts of the clone, whatever `FURB_ROOT` says. `try` keeps what it built for the next call: the first build of Rust in a copy takes two minutes, and one after an edit some 10 s.
-A build joined to its checks by `;` once failed, and eight scenarios held on the program from before the change. So let `cargo xtask check` build, or join them by `&&`.
+Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` eight scenarios held on the program from before the change.
 
 ## 4. See it fail, for the right reason
 - **Without the repair it fails.** Else it proves nothing of the repair, however right both look.
@@ -75,8 +75,8 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - **What is judged is there first.** A check that nothing wrong shows also passes on an empty screen, an empty log and a refusal by another guard than the one that is meant.
 - **A retry eats a fault that is planted once.** Fail each request of the step, and cut the work in its middle.
 - **A race says that it came.** End with a law such as "a stop stood in the log and no mark in the folder at the kill", whose fault reads "this proves nothing". A random run counts what each kind of fault met, and fails when it never met one, at the size that the check really runs.
-- **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day. That stopped the landing of a kit twice.
-- **Play a new planted fault of a race eight times at once**, with `&` and `wait`, which costs as much as two. One was seen in 1 of 3 runs, since chance chose the order. When several look at one thing each second, let the stand-in hold it for longer than that, so that two always meet. One on a file that changed in the second of a commit landed, and then 3 of 8 runs did not see it: give such files their times by `os.utime`, long ago, and never hope for one second.
+- **Each planted fault has a scene.** The random walks change with each new kit, program or event, so a fault that they alone see is missed one day.
+- **Play a new planted fault of a race eight times at once**, with `&` and `wait`, which costs as much as two. One was seen in 1 of 3 runs, since chance chose the order. When several look at one thing each second, let the stand-in hold it for longer than that, so that two always meet. Give a file whose time matters one long ago, by `os.utime`: a fault that needed the second of a commit was missed by 3 of 8 runs.
 - **"Each of them says it" also says how many.** `all()` of nothing holds, so a wait went on before one of three agents had written its file.
 - `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test.
 - The faults that an author plants show what his check sees, never what it misses. `mutants.py` makes each single edit. For each one that survives, add the law that it lacks, or take the code away when no rule asks for it. In `kits/ceiling` the whole guard against a second question could go, and each scene held.
@@ -87,12 +87,12 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
 - Each test has a folder, a server and a port of its own, and ends its processes and theirs: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each, then remove its folder. Cases and planted faults of a `try.py` run at once.
-- A check that runs others says each result as it ends, and gives each a limit. One that gathered them was silent for 20 minutes, and nobody could say which stood still.
+- A check that runs others says each result as it ends, and gives each a limit.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 
 ## 6. When it is red
 A test that fails sometimes is a defect. Look for the race in the product first, then in the test.
-1. **Is it yours?** `cargo xtask try main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already. To find the commit that broke it, play the tree of each commit with one build and then one tree with each build: the texts come from the tree, so when both changed at once a landing of Rust was blamed for a line of the window.
+1. **Is it yours?** `cargo xtask try main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already. To find the commit that broke it, play the tree of each commit with one build, then one tree with each build: the texts come from the tree.
 2. In a tree that others write in, a case reads their open changes too, and a merge with conflict marks stops each session that starts. `cargo xtask try <your paths> -- <command>` plays it without them.
 3. **Make it small.** Take events out one at a time while the same law still breaks. Then read what is left.
 4. A walk that held again is no repair, since any change draws another walk for the same number. The proof is a scene with that order in it.
@@ -104,7 +104,7 @@ A test that fails sometimes is a defect. Look for the race in the product first,
 
 ## What no check sees
 
-The newest build is used as a person does, with no word from anybody. One expert who stays begins it, by `await schedule(landed, every="30m")`, where `async def landed(): return await bash("python3 check/used.py")`. It asks no model, and wakes him with a brief only when a build stands that nobody used. Each finding goes to the expert of its part.
+The newest build is used as a person does, with no word from anybody. One expert who stays begins it, by `await schedule(landed, every="30m")`, where `async def landed(): return await bash("python3 check/used.py")`. It asks no model, and wakes him with a brief only when a build stands that nobody used. Each finding names the commit that brought it, and goes to the expert of its part.
 
 ## A unit test: try them all, with values from the rule
 `sent.rs` in `crates/furb-window` remembers what a person sent, so that a click works once and still works after a restart:
