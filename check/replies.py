@@ -33,10 +33,10 @@ SPOKEN = [  # in the room
 ANSWERED = [  # of an ask that takes a str
   ("Done.", True), ("The port is 8080, since `PORT = 8080` stands in a.py.", True), ("I changed two files:\n\n- `a.py`: x = 3 now\n- b.py (line 4)\n\nAll 12 tests pass.", True), ("notes.txt", False), ("**Fixed.** See https://a.b/c?d=1", True),
   ("I'll look at the files first.", False), ("I see it.\n\nNow I change the line.", False), ("The files:", False), ("", False), ("y = foo(", False), ("x = = 1", False), ("I look.\nx = = 1", False), ("if a\n  print(1)", False), ('await bash("cd x"', False),
-  ("bash(ls -la)", False), ("import os,\nprint 1", False), ("for x in y print(x)", False),
+  ("bash(ls -la)", False), ("import os,\nprint 1", False), ("for x in y print(x)", False), ("\n<parameter_placeholder>", False), ("<b>Fixed.</b>", True),
 ]
 PLANTS = [
-  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("words are the answer while its commands run", " and not p.live(furb.calls)", ""),
+  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("a tag alone is the answer", "not ran and said and", "not ran and text.strip() and"), ("words are the answer while its commands run", " and not p.live(furb.calls)", ""),
   ("words alone in the room raise", 'to == "say" and speech(rows) or', "False or"), ("a broken program is said in the room", '"=" not in row and ', ""),
   ("a broken statement is taken for words", "fault([row]) and not misspelled(row) and not keyword.iskeyword(row.split()[0]) ", "fault([row]) "), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows, ran))\n", ""),

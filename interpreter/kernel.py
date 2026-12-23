@@ -273,7 +273,8 @@ def mended(text, to="", ran=False):
     tail = len(body) if at is None else at - 1
     held = body[:tail]
     if (ran or any(row.strip() and row.lstrip()[0] != "#" for row in held)) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + acting(held, ran) + aside(body[tail:]))
-  return f"{to}({text.strip()!r})" if to == "say" and speech(rows) or to == "answer" and not ran and text.strip() and final(rows) else text
+  said = re.search(r"\w", re.sub(r"</?[\w:]+[^<>]*>", "", text))  # a tag alone, such as <parameter>, is a call that broke and no words
+  return f"{to}({text.strip()!r})" if to == "say" and speech(rows) or to == "answer" and not ran and said and final(rows) else text
 
 def pieces(text, last=False, p=None, ran=False):
   """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
