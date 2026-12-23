@@ -134,6 +134,7 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
   can begin with `class`. The patterns stand below the line that a model does not read at its start.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
+- One output holds 40,000 characters, and more is cut in its middle with a word that says so (88). Counted over 2,068 replies of a day of ten agents, with what later programs said of the part that a cut would take: a bound of 12,000 saves 2.0 % of all that was read and costs 4.5 %, since the middle was used in two of three outputs and each new look is one more request over the whole past, and one of 20,000 saves 0.7 % and costs 1.2 %. Text that stood there already is 0.9 %. Of 977 files shown after a write 42 were looked at again, so the changed lines are enough. The agents bound 62 % of their commands themselves.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   it runs only when it is named.
