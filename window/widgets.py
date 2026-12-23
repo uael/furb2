@@ -56,7 +56,7 @@ def top():
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
-  if me.linked and agent.get("used"): right.append((f"  {agent['used'] / 1000:.0f}k", "faint", "model"))
+  if me.linked and me.wide < 110: right += brief(view.agent)
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))
   spent = [m for m in agents.values() if m.get("usd") is not None]  # of all agents, over each compaction, at list price
   if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}", "faint"))

@@ -75,10 +75,10 @@ pub(crate) fn texts(shipped: &Shipped, config: &Config, model: &str) -> Result<T
 
 /// What each model reads before its turns: how to work here, and the code that runs under it. A kit that an agent took by itself
 /// stands in its turns, so taking one leaves the start of each request as it was.
-pub(crate) fn system(shipped: &Shipped, config: &Config, texts: &Texts) -> Result<String> {
-  let instructions = text(&shipped.root.join("text/instructions.md"))?;
+pub(crate) fn parts(shipped: &Shipped, config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
+  let instructions = ("instructions".to_owned(), text(&shipped.root.join("text/instructions.md"))?);
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
-  Ok([instructions].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
+  Ok([instructions].into_iter().chain(codes.map(|(name, code)| (name.to_owned(), format!("\n# {name}\n\n{}\n", read(code))))).collect())
 }
