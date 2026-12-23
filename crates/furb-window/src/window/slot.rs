@@ -65,7 +65,7 @@ impl Slot {
       _ => slot.read(),
     };
     if own.is_none() && let Some(all) = state.as_object_mut() {
-      all.retain(|name, _| name != "draft" && name != "sent");
+      all.retain(|name, _| !matches!(name.as_str(), "draft" | "sent" | "places" | "panels" | "form" | "held"));
     }
     for other in &free {
       slot.sends_for(other, &mut state)?;

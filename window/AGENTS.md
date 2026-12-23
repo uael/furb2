@@ -32,9 +32,12 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 |---|---|
 | `widgets.py`, `side.py`, `context.py`, `inner.py` | it shows in a quarter of a second, with the draft and the folds. One that does not parse, or raises as it is read, is told in a line, and the version before stays |
 | a new file | nothing, until one of the others is saved |
-| `window.py`, `kernel.py` | the window begins again in about two seconds and reads the session anew. What stands in `state()` stays |
+| `window.py`, `kernel.py` | a process beside the window tries it first, then the window begins again. The last page stands until the new one is whole. What stands in `state()` stays, and each view in `dialogs` that is a plain function |
 
-**A `window.py` or a `kernel.py` that does not parse ends each window that is open on this tree.** Write such a change in a copy of the tree, or parse it before you save it here.
+A `window.py` or a `kernel.py` that does not parse changes no window that is open, but a window that opens then does not start. So write such a change in a copy of the tree, or parse it before you save it here.
+
+- **What the window shows before its past is here is `held(name)`**, the part as the last frame drew it. A new part of the page goes through it too, else it blinks at each restart. `check/reload.py` holds that.
+- A kill says no word before it, so keep what must outlive one as it changes, by `@on("drawn")`, and not at the end.
 
 ## Prove it
 

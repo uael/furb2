@@ -5,8 +5,8 @@ pressed = types.SimpleNamespace(at=0.0, put=None)  # when esc was pressed, and t
 
 @on("line")
 def heard(said):
-  if "older" in said: firsts.clear()
-  for f in [said["entry"]] if "entry" in said else said.get("older") or []:
+  if "past" in said: firsts.clear()
+  for f in [said["entry"]] if "entry" in said else said.get("past") or []:
     agent, row, words = f["agent"], f["row"], f["said"]
     if f["cause"] or f.get("undone"): continue
     match words:
@@ -87,9 +87,8 @@ async def rewind(line=""):
     one = await choose("Go back to before", those + older)
     if one is None: return
     if one != OLDER: break
-    first = {**me.first}
     more()
-    while me.first == first and me.linked: await asyncio.sleep(0.1)
+    while me.asking and me.linked: await asyncio.sleep(0.1)
   ran = since(one.agent, one.row)
   how = await choose(f"Take back, from {short(one.text, 40)}" + (f". {many(ran, 'command')} ran since, and what {'it' if ran == 1 else 'they'} did elsewhere stays" if ran else ""), [*HOW])
   if how is None: return

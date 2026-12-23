@@ -48,6 +48,8 @@ const FAULTS: u32 = 3;
 const CALM: f64 = 30.0;
 /// So many seconds at most a newer build takes to show the session in its trial, on a machine that is full of work too.
 const TRIAL: f64 = 60.0;
+/// After so many seconds with no key and no move of the pointer he is taken to have left what he was at.
+const LEFT: f64 = 300.0;
 /// The line by which it says that it did.
 const SHOWN: &str = "\"shown\"";
 
@@ -98,6 +100,16 @@ impl Events {
     self.0.push(b']');
     &self.0
   }
+}
+
+/// What the widgets say of the hands of the person.
+#[derive(PartialEq, Eq)]
+enum Hands {
+  Free,
+  /// He is at something that no restart brings back.
+  Full,
+  /// The view that takes his keys is not here yet, so they wait in the terminal.
+  Wait,
 }
 
 #[derive(PartialEq, Eq)]
@@ -179,6 +191,9 @@ struct Window<'a> {
   /// What the widgets of the kits started here, by the name that they gave it.
   /// Whether nothing may cut one now, as while a person speaks, stands beside it: it says so as {"busy": true}.
   programs: BTreeMap<String, (Program, bool)>,
+  hands: Hands,
+  /// When he last did something here.
+  touched: f64,
   /// The build that this process runs, by the time of its file.
   program: PathBuf,
   build: Option<SystemTime>,
@@ -187,6 +202,8 @@ struct Window<'a> {
   stands: PathBuf,
   /// The newer build that was tried last, and what comes of it.
   tried: Option<SystemTime>,
+  /// The text of a window that was tried last, by its digest.
+  proves: String,
   newer: Newer,
 }
 
@@ -249,9 +266,9 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
     next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, slot, others, sent,
-    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build, shipped, stands, tried: None, newer: Newer::Out,
+    shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), hands: Hands::Free, touched: 0.0, program, build, shipped, stands, tried: None, proves: String::new(), newer: Newer::Out,
   };
-  let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live());
+  let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live()).and_then(|()| window.leaves());
   window.keep(f64::INFINITY)?;
   window.link.end();
   let (goes, slot) = window.left();
@@ -282,8 +299,18 @@ fn again() -> Result<()> {
 
 impl Window<'_> {
   /// Give the terminal back and end all that ran beside it. A newer build needs these two.
-  fn left(self) -> (Goes, Slot) {
+  fn left(mut self) -> (Goes, Slot) {
+    if self.goes == Goes::Over {
+      self.term.goes_over();
+    }
     (self.goes, self.slot)
+  }
+
+  /// Let the widgets keep the page as it stands, which the next sandbox shows until it knows the session.
+  fn leaves(&mut self) -> Result<()> {
+    let mut events = Events::default();
+    events.add(&["goes"])?;
+    self.step(false, &mut events, &Bump::new())
   }
 
   /// Give a new sandbox what it needs before its first frame.
@@ -292,7 +319,7 @@ impl Window<'_> {
     let folder = self.here.far.map_or(folder, str::to_owned);
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
-    (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
+    (self.state, self.due, self.hands) = (old.get().to_owned(), f64::INFINITY, Hands::Free);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
     let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "opened": opened, "anew": anew, "words": words});
@@ -354,7 +381,7 @@ impl Window<'_> {
     let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
-    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), PollFlags::IN)];
+    let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), if self.hands == Hands::Wait { PollFlags::empty() } else { PollFlags::IN })];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
     if let Newer::Tries(one, _) = &self.newer {
       all.push(one.waits());
@@ -368,6 +395,7 @@ impl Window<'_> {
     }
     let mut acting = false;
     for input in inputs.into_iter().flatten() {
+      self.touched = now;
       // A terminal that does not tell when it turns light or dark is asked each time that a person comes back to it.
       if input.what == "turned" || input.what == "focused" && !input.text.is_empty() {
         self.term.ask()?;
@@ -581,11 +609,31 @@ impl Window<'_> {
     Some((Shipped { root, ..self.shipped.clone() }, stands))
   }
 
+  /// Whether a newer build would cut something now: a program that is busy, or what he is at and no restart brings back, such as a menu, a question
+  /// of the window or a text that he marked. He can also have left that, so it holds nothing for ever.
+  fn cuts(&self, now: f64) -> bool {
+    self.programs.values().any(|(_, busy)| *busy) || self.held.is_some() || (self.hands == Hands::Full || self.painter.marked()) && now - self.touched < LEFT
+  }
+
+  /// Whether a window on this text showed the session in a process of its own. So a text that fails cuts nothing, and the snapshot of a new one,
+  /// which takes a second to make, stands before this window needs it.
+  fn proven(&mut self, base: &str, now: f64) -> Result<bool> {
+    let name = files::digest(base.as_bytes()).to_string();
+    if self.proves != name && !matches!(self.newer, Newer::Tries(..)) {
+      self.proves = name;
+      match self.tries() {
+        Ok(program) => self.newer = Newer::Tries(program, now + TRIAL),
+        Err(why) => self.stays(&why.to_string())?,
+      }
+    }
+    Ok(matches!(self.newer, Newer::Good))
+  }
+
   /// Take each text of a widget that changed, and the size of a terminal that does not tell it.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
     let new = built(&self.program);
-    let busy = self.programs.values().any(|(_, busy)| *busy);
+    let busy = self.cuts(now);
     if !self.here.trial && !matches!(self.newer, Newer::Tries(..)) && new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
       if new != self.tried {
         self.tried = new;
@@ -609,7 +657,10 @@ impl Window<'_> {
     let (shipped, stands) = moved.unwrap_or_else(|| (self.shipped.clone(), self.stands.clone()));
     let config = settings(self.here, &shipped);
     let new = match texts(&shipped.root, &config, &self.taken) {
-      Ok((new, _)) if busy && new.base != self.texts.base => return Ok(()),
+      Ok((new, _)) if new.base != self.texts.base && (busy || !self.proven(&new.base, now)?) => {
+        self.watch = now + 1.0;
+        return Ok(());
+      }
       Ok((new, stamps)) => {
         (self.shipped, self.stands) = (shipped, stands);
         (self.config, self.stamps) = (config, stamps);
@@ -623,6 +674,8 @@ impl Window<'_> {
     };
     let old = mem::replace(&mut self.texts, new);
     if old.base != self.texts.base {
+      self.newer = Newer::Out;
+      self.leaves()?;
       return self.again("");
     }
     for (name, (at, code)) in self.texts.kits.iter().filter(|(name, kit)| old.kits.get(*name) != Some(kit)) {
@@ -665,6 +718,9 @@ impl Window<'_> {
     self.clock = clock;
     for call in serde_json::from_str::<Vec<Ask>>(calls)? {
       self.call(acting, call, arena)?;
+    }
+    if tree == "null" {
+      return Ok(());
     }
     self.term.write(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
     self.news = self.painter.tells().then(|| now() + STILL);
@@ -720,6 +776,7 @@ impl Window<'_> {
         }
       }
       "theme" => self.painter.dress(tree(one)?),
+      "hands" => self.hands = match tree(one)?.text() { "wait" => Hands::Wait, "full" => Hands::Full, _ => Hands::Free },
       "open" if acting => self.opens(tree(one)?.text())?,
       // no text of a widget can say more to the terminal than these
       kind @ ("copy" | "title") => {

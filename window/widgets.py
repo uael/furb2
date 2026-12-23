@@ -53,11 +53,12 @@ def looks_on(paper):
 
 @widget("screen")
 def screen():
-  works_, said = show("runs"), show("notices")  # a notice takes the empty row under the room, so it moves nothing
-  page = [paged(show("settings")), middle("")] if now.form else [show("room")]
+  works_, said, room = held("runs"), show("notices"), held("room")  # a notice takes the empty row under the room, so it moves nothing
+  if not me.whole and room and room[0] == "f" and "room" in me.held: room = [*room[:2], room[2] + [[i.key, show(i.sort, i)] for i in unsent()]]
   if fresh(): return opening(works_, said)
-  if not now.form and page[0] and page[0][0] == "c": page = page[0][2]  # a view of a kit: its middle("") takes what is free, so the foot stands at the bottom
-  return column(paged(show("top")), "", *page, paged(works_ or said) or "", paged(show("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
+  page = [paged(held("settings")), middle("")] if now.form else [room]
+  if not now.form and room and room[0] == "c": page = room[2]  # a view of a kit: its middle("") takes what is free, so the foot stands at the bottom
+  return column(paged(show("top") if late() else held("top")), "", *page, paged(works_ or said) or "", paged(held("questions")), paged(said) if works_ else None, paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
 def ready(model):
   """What the kit of a model says of it: whether it is ready, and who answers for it."""
@@ -77,7 +78,7 @@ def top():
   agent, some = agents.get(view.agent, {}), living()
   before, _, last = me.folder.rstrip("/").rpartition("/")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
-  right = [] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  right = [] if me.linked and me.whole else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
   if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), ("   ", "")]
   if here: right = [(short(", ".join(here), 40) + " here", "dim"), *right]
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))
@@ -106,19 +107,24 @@ def stand(at, skip):
   """Show the room up to an item, without so many rows at its end. What is shown fills the screen as long as the room has as much."""
   last, most = len(items) - 1, usual()
   rows = lambda i: me.laid.get(items[i].key, most)
-  while at > 0 and skip >= rows(at): skip -= rows(at); at -= 1
+  while at > 0 and items[at].key in me.laid and skip >= rows(at): skip -= rows(at); at -= 1  # after a kill no height is known, and a guess would move him
   full, i = 0, at
   while i >= 0 and full - skip < me.height: full += rows(i); i -= 1
   while at < last and (skip < 0 or full < me.height): at += 1; skip += rows(at); full += rows(at)
   if i < 0 and not behind(): skip = min(skip, max(full - me.room, 0))  # its first row is the end of the way up
   where.at, where.skip, where.drew = (None, 0, None) if at == last and skip <= 0 else (at, skip, None)
 
+def unsent():
+  """What this person sent and the log does not hold yet."""
+  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or "main") for k, p in state("sent").items() if p["text"]]
+  return [i for i in sent if shows(i)]
+
 sending = []  # what this person sent and no log holds yet, as the last frame showed it
 @widget("room")
 def room():
   ends_at()
-  sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"], agent=p["line"].get("to") or "main") for k, p in state("sent").items() if p["text"]]
-  sending[:] = sent = [i for i in sent if shows(i)]
+  sending[:] = sent = unsent()
+  if not me.whole and not items and not sent: return middle(text(("Reading what was said here", "dim")) if late() else "")
   if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
@@ -137,9 +143,8 @@ def room():
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
   return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, left=edge(), inset=edge(), **bar)
 
-places = {}  # where each view was left, as the item that was the last on the screen and how many of its rows were below
-@on("leaves")
-def _(agent): places[agent] = where.at is not None and where.at < len(items) and (items[where.at].key, where.skip)
+@on("drawn")
+def _(agent): setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
 @on("shows")
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
@@ -195,17 +200,19 @@ def signed():
 
 def fresh():
   """Whether nothing was said here yet, so that the first words stand in the middle of the screen, where he looks."""
-  return bool(me.known and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
+  if not me.whole: return bool(me.held.get("fresh") and not unsent())
+  me.shown["fresh"] = got = bool(me.known and not items and not behind() and not dialogs and not now.form and now.seek is None and view.agent == home() and not any(p["text"] for p in state("sent").values()))
+  return got
 def opening(works_, said):
   """The first screen: what to do here, the place to say it and its keys, as one thing. It goes to its place at the foot with the first message."""
   wide, me.width = me.width, min(me.width, 84)
   try:
-    shown = [show("welcome"), "", show("input"), show("list"), show("foot")]
+    shown = [held("welcome"), "", show("input"), show("list"), show("foot")]
     low = 14 if me.height >= 22 else 9
     page = column(*[text((r, "accent"), lead="  ") for r in marked_()] * (low == 14), "" if low == 14 else None, *shown, works_ or said or "", text(("What you start goes on when you close this window.", "faint"), lead="  "))
     side = (wide - me.width) // 2 + edge()
   finally: me.width = wide
-  return column(paged(show("top")), *[""] * max(1, (me.height - low) * 2 // 5), box(page, edge="none", left=side, inset=side), middle(""), show("menu"))
+  return column(paged(show("top") if late() else held("top")), *[""] * max(1, (me.height - low) * 2 // 5), box(page, edge="none", left=side, inset=side), middle(""), show("menu"))
 def marked_():
   """The name of furb in half blocks, from its points."""
   letters = (".##", "#..", "###", "#..", "#..", "#.."), ("....", "....", "#..#", "#..#", "#..#", "####"), ("...", "...", "###", "#..", "#..", "#.."), ("#...", "#...", "####", "#..#", "#..#", "####")
@@ -813,9 +820,9 @@ def status():
 
 # The input.
 
-draft = state("draft", text="", caret=0)
+draft = state("draft", text="", caret=0, start=None, back=0, held="")  # start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(back=0, held="", pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=None, menu=None, start=None, hold="", works=0.0, offered=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", works=0.0, offered=False, hit=None, to=0, past="", none="", fold=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -917,22 +924,25 @@ def steers(agent, person, soon):
   """Who reads what he types, its model and how much it thinks. A press on each opens its choices."""
   if me.height < 20: return [text(soon)] if soon else []
   one, here = agents.get(agent, {}), agent == view.agent and not person
+  if not me.whole and here and not soon and "steers" in me.held: return me.held["steers"]  # no model is known yet
   model, level = leveled(one.get("model") or "")
   who = payer(one) if me.width >= 70 else ""
   said = [("to ", "dim", "key type @"), (person or agent, "dim" if here else "bold accent", "key type @")]
   if not person: said += [("   ", ""), (model or "no model" * me.known, "", *["model"] * here), ("   " if level else "", ""), (level, "", *["effort"] * here), (" effort" if level else "", "dim", *["effort"] * here)]
-  return ["", text(*said, right=soon or (f"  {who}", "faint", "model"), cut=True)]
+  rows = ["", text(*said, right=soon or (f"  {who}", "faint", "model"), cut=True)]
+  if me.whole and here and not soon: me.shown["steers"] = rows
+  return rows
 
 @widget("input")
 def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
   if now.form or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
-  if a := turned(): return plate(column(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": now.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"))]) * (me.height >= 20)), "fill", edge="bar", style="warn")
+  if a := turned(): return plate(column(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *([""] + [text(("answers ", "dim"), (a.agent, "warn"))]) * (me.height >= 20)), "fill", edge="bar", style="warn")
   goes = aimed(draft.text)
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items or sending else "Say what you want done"
+  hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items or sending or me.back and not me.whole and not fresh() else "Say what you want done"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
-  return plate(column(edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": now.start} if picked() else {})), *steers(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="accent" if me.focused else "line")
+  return plate(column(edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": draft.start} if picked() else {})), *steers(goes if goes[:1] not in ("", "@") else view.agent, goes if goes[:1] == "@" else "", soon)), "fill", edge="bar", style="accent" if me.focused else "line")
 
 @widget("offers")
 def offered():
@@ -969,11 +979,11 @@ def rows():
 
 @key("type", "paste")
 def types_(said):
-  if p := picked(): change(*p); now.start = None
+  if p := picked(): change(*p); draft.start = None
   a = turned()
   if a and not draft.text and said.isdecimal() and 0 < int(said) <= len(picks(a)): now.pick = int(said) - 1; return
   change(draft.caret, draft.caret, said)
-  now.back = 0
+  draft.back = 0
 
 @key("enter")
 def enter():
@@ -997,7 +1007,7 @@ def enter():
     where.at, where.skip = None, 0
     send(say=said, to="" if view.agent == "main" else view.agent)
   past.said = [p for p in past.said if p != said][-499:] + [said]
-  now.back = 0
+  draft.back = 0
   fill("")
   save()
 
@@ -1040,10 +1050,10 @@ def _(): change(draft.caret, (draft.text + "\n").find("\n", draft.caret))
 
 def older(step):
   """Go through what was said before. What was being typed waits at its end."""
-  if not now.back: now.held = draft.text
-  back = min(max(now.back + step, 0), len(past.said))
-  if back != now.back: fill(past.said[-back] if back else now.held)
-  now.back = back
+  if not draft.back: draft.held = draft.text
+  back = min(max(draft.back + step, 0), len(past.said))
+  if back != draft.back: fill(past.said[-back] if back else draft.held)
+  draft.back = back
 
 @key("*")
 def moves(name, *x):
@@ -1270,6 +1280,7 @@ def menus(name, *x):
     case "down" | "wheeldown" | "tab": m.pick = (m.pick + 1) % len(m.those)
     case "enter": f = m.those[m.pick][1]; shut_menu(); f()
     case _: shut_menu()
+menus.lasts = False
 
 @click("do")
 def _(i): now.menu.pick = int(i); menus("enter")
@@ -1289,31 +1300,31 @@ def pointed(at, how):
   if now.form: now.form.caret = min(at, len(now.form.edit or "")); return
   if d := next((d for d in dialogs if isinstance(d, Dialog) and d.on), None): d.caret = min(at, len(d.value)); return
   at = min(at, len(draft.text))
-  if how == "drag": now.start = draft.caret if now.start is None else now.start; draft.caret = at; return
-  now.start = None
-  if how == "word": now.start = len(re.search(r"\w*$", draft.text[:at])[0]) * -1 + at; at += len(re.match(r"\w*", draft.text[at:])[0])
-  if how == "line": now.start = draft.text.rfind("\n", 0, at) + 1; at = (draft.text + "\n").find("\n", at)
+  if how == "drag": draft.start = draft.caret if draft.start is None else draft.start; draft.caret = at; return
+  draft.start = None
+  if how == "word": draft.start = len(re.search(r"\w*$", draft.text[:at])[0]) * -1 + at; at += len(re.match(r"\w*", draft.text[at:])[0])
+  if how == "line": draft.start = draft.text.rfind("\n", 0, at) + 1; at = (draft.text + "\n").find("\n", at)
   draft.caret = at
 
 def picked():
   """The part of the draft that is selected, as where it begins and ends, or None."""
-  return None if now.start is None or now.start == draft.caret else tuple(sorted((min(now.start, len(draft.text)), draft.caret)))
+  return None if draft.start is None or draft.start == draft.caret else tuple(sorted((min(draft.start, len(draft.text)), draft.caret)))
 
 @on("key", "type", "paste")
 def unpick(name):
-  if name[:6] != "shift+" and name not in ("ctrl+c", "ctrl+x"): now.start = None
+  if name[:6] != "shift+" and name not in ("ctrl+c", "ctrl+x"): draft.start = None
 
 @key("shift+left", "shift+right", "shift+home", "shift+end", "shift+up", "shift+down", "shift+alt+left", "shift+alt+right", "alt+shift+left", "alt+shift+right")
 def _(): pass
 @on("key")
 def selects(name):
   if name[:6] != "shift+" and "shift+" not in name or name in ("shift+enter", "shift+tab", "shift+backspace"): return
-  if now.start is None: now.start = draft.caret
+  if draft.start is None: draft.start = draft.caret
   if name in ("shift+up", "shift+down"): moves(name[6:])
   elif f := sorts("key").get(name.replace("shift+", "")): f()
 @key("ctrl+x")
 def _():
-  if p := picked(): copy(draft.text[p[0]:p[1]]); change(*p); now.start = None
+  if p := picked(): copy(draft.text[p[0]:p[1]]); change(*p); draft.start = None
 
 @on("pull")
 def pulled(rows_): scroll(rows_)
@@ -1416,7 +1427,8 @@ def config(change=""):
   """Show every setting and change it in its place, or change one: /config key value."""
   key, _, value = change.partition(" ")
   if value: return put_setting(key, value.strip())
-  now.form = types.SimpleNamespace(so=key, pick=0, edit=None, caret=0, sure=None)
+  now.form, me.dirty = state("form"), True
+  now.form.update(so=key, pick=0, edit=None, caret=0, sure=None)
   dialogs.append(settle)
 
 def formed():
@@ -1428,7 +1440,7 @@ def settle(name, *x):
   """The keys while the settings are open."""
   f, those = now.form, formed()
   k = those[f.pick % len(those)] if those else None
-  if name in ("esc", "ctrl+c") and f.edit is None: now.form = None; dialogs.remove(settle); return
+  if name in ("esc", "ctrl+c") and f.edit is None: now.form, me.dirty = None, bool(kept.pop("form", 1)); dialogs.remove(settle); return
   if f.edit is not None:
     match name:
       case "esc" | "ctrl+c": f.edit = None

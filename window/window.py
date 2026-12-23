@@ -21,7 +21,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -257,6 +257,8 @@ def load(name, code, at=None):
   made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
   for one in old: one.heard = lambda line: None; one.end()  # what the new version started as it was read stays
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
+  for kit, what, on in panels.those:  # a view that was open stays open, over a new version of its file as over a restart
+    if kit == name and callable(d := space.get(what)): dialogs.append(d); d.on = on
   if code: kits[name] = code
   else: kits.pop(name, None)
   brought.clear()
@@ -301,6 +303,9 @@ def state(name, **first):
   return one
 me.dirty = me.acting = False
 view = state("view", agent="main")  # the agent whose work the window shows, and to whom a message goes that names nobody
+places = state("places")  # where each view was left, as the last thing on the screen and how many of its rows were below, or None at its end
+panels = state("panels", those=[])  # the views that take the keys, each as its kit, its function and whether it takes them now
+def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
 looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question for which he was called
 
 def title(text): do("title", text)
@@ -429,7 +434,7 @@ class Program:
 
 class Call:
   """Something that an agent did or still does. end is the time of its end, or None."""
-  end = value = error = answered = None
+  end = value = error = answered = guess = None  # guess: its end was not told, so an open one of that name takes it back
   line = row = 0  # the line of the program that made it, and its row in the log of its agent
   printed = ""  # what a program printed, or the fault that ended it, once its agent was told
   def __init__(self, agent, name, kind, by, words, at): self.agent, self.name, self.kind, self.by, self.words, self.at, self.known = agent, name, kind, by, words, at, {}
@@ -444,7 +449,8 @@ calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {},
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
 heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
-me.last, me.first, me.asking = {}, {}, False  # of each agent the last row that is here, the first one with its time, and whether older ones are on their way
+me.last, me.past, me.asking = {}, {}, None  # of each agent the last row that is here, of each view the place before which more stands, None once all is here, and the view that waits for more
+here = set()  # each row that is here, since a view and that of main both bring what an agent told people
 me.empty = 0  # how many answers in a row brought nothing older to the view
 
 unended = []  # the calls that run, so that no frame looks at all that ever ran
@@ -518,7 +524,7 @@ def opens(agent): return [*me.words, "--agent", agent] if me.words else []
 def go(agent):
   """Show the work of an agent. Each view comes back where it was left."""
   if agent == view.agent or agent not in agents: return
-  emit("leaves", view.agent)
+  if not me.whole: me.held = {}  # it is of the view before
   view.agent, me.empty = agent, 0
   items[:] = filter(shows, every)
   heights[:] = [me.laid.get(i.key, -1) for i in items]
@@ -591,7 +597,8 @@ def asks(agent, id):
 
 def entry(agent, row, cause, at, said, undone=None, line=None, **_):
   me.last[agent] = max(me.last.get(agent, 0), row)
-  if agent not in me.first or row < me.first[agent][0]: me.first[agent] = row, at
+  if (agent, row) in here: return
+  here.add((agent, row))
   own = agents.setdefault(agent, State())
   own["at"] = max(at, own.get("at") or 0)
   key, (kind, *w) = f"{agent}.{row}", said
@@ -659,29 +666,46 @@ def landed(text, at):
   sent = next((k for k, p in state("sent").items() if text in (p["text"], fronted(p["text"])[1]) and at >= p["at"] - 2), None)
   if sent: del state("sent")[sent]; me.dirty = True
 
-def older(entries, agent):
-  """Entries of an agent from before what is here. A call among them runs only when the session said that it is open."""
-  me.asking = False
-  if not entries: me.first[agent] = 1, 0; return
-  own, known, many = agents.setdefault(agent, State()), {*calls}, len(items)
-  last, own["last"] = own.get("last"), ""
+def past(entries, name, before):
+  """A part of the past of a view, from before what is here, all of it at once. A call among them runs only when the session said that it is open."""
+  asked, me.asking, known, many = me.asking or not me.whole, None, {*calls}, len(items)
+  if asked: me.past[name] = before  # else it is the last page once more, for what an agent said that began while the link was cut
+  lasts = {f["agent"]: agents.setdefault(f["agent"], State()).get("last") for f in entries}
+  for agent in lasts: agents[agent]["last"] = ""
   for f in entries: entry(**f)
-  own["last"] = last or own.get("last")
+  for agent, last in lasts.items(): agents[agent]["last"] = last or agents[agent].get("last")
   for k in calls.keys() - known:
     a = calls[k]
-    if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
-  me.empty = 0 if len(items) > many else me.empty + 1
+    if a.end is None: a.guess = k not in ended; a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
+  me.empty = 0 if len(items) > many else me.empty + bool(asked)
+  if not me.whole and name == view.agent:
+    me.pages += 1
+    key = (places.get(name) or [""])[0]
+    if key and before is not None and me.pages < 10 and not any(i.key == key for i in items): more()  # he read further up, so the page holds until that is here
+    else: me.whole = True; emit("shows", name)
   emit("grown", 0, 0)
 
 def behind():
-  """The agents of which older entries are not here and that the view of now can show, each with its first row here and the time of it. One at rest brings no row until it is asked."""
-  return {agent: (row, at) for agent in (agents.keys() | me.first.keys() if view.agent == "main" else [view.agent]) for row, at in [me.first.get(agent, (1 << 53, 0))] if row > 1}
+  """Whether more of the past of this view stands in the session, as far as is known here."""
+  return me.past.get(view.agent, "") is not None
 
 def more():
-  """Ask for what came before, of the agent whose past here is the shortest, so that the room has no gap where it is read."""
-  if me.linked and not me.asking and (those := behind()):
-    me.asking, to = True, max(sorted(those), key=lambda agent: those[agent][1])
-    do("send", {"to": to, "before": those[to][0], "most": 400})
+  """Ask for what this view showed before what is here. That of main has in it what others told people, by its time, so no gap stands where it is read."""
+  if me.linked and not me.asking and behind(): me.asking = view.agent; do("send", {"view": view.agent, "before": me.past.get(view.agent), "most": PIECE})
+PIECE = 300  # rows: some screens of a page, so to open and to scroll cost the same in each session
+
+def late():
+  """Whether he waits for the past of this view for so long that he must read why."""
+  if me.whole: return False
+  again(max(me.began + 1 - me.now, 0.5))
+  return me.now - me.began >= 1
+
+def held(name, *x):
+  """A part of the page. Until the past of the view is here it stands as the last window of this person left it, so a window that begins anew shows no empty page."""
+  if not me.whole and name in me.held: return me.held[name]
+  node = show(name, *x)
+  if me.whole: me.shown[name] = node
+  return node
 
 class Flow:
   """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
@@ -719,8 +743,12 @@ def line(said):
     case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
     case {"open": entries}:
-      for f in entries: begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
-    case {"older": entries, "agent": agent}: older(entries, agent)
+      for f in entries:
+        a = begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
+        if a.guess: a.end = a.guess = None; unended.append(a)
+    case {"past": entries, "view": name, "before": before, **more_}:
+      for agent, row in more_.get("rows", {}).items(): me.last[agent] = max(me.last.get(agent, 0), row)
+      past(entries, name, before)
     case {"kept": key, **more}:
       if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
       if one := state("sent").get(key):
@@ -796,14 +824,18 @@ def receive(kind, *x):
   if me.acting: me.promised, me.focused, looks.away = None, True, False
   match [kind, *x]:
     case ["open", about, old, *others]:
-      me.__dict__.update(about); me.wide = me.width
+      me.__dict__.update(about); me.wide, me.began, me.back, left = me.width, me.now, bool(old), (old or {}).pop("held", None)
       for name, had in (old or {}).items(): state(name).update(had)
       for one in sum(others, []):  # the drafts of closed windows stand among what was typed
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
       if me.anew and me.opened: view.agent = me.opened
       me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
-    case ["size", wide, high]: me.room += high - me.height; me.wide, me.height = wide, high
+      if left: me.paper = left["paper"]
+      if left and [left["view"], left["size"]] == [view.agent, [me.wide, me.height]]: me.held = left["parts"]
+    case ["goes"]:  # a newer build or a new sandbox stands here in a moment
+      do("keep", {**kept, "held": {"view": view.agent, "size": [me.wide, me.height], "paper": me.paper, "parts": me.shown if me.whole else me.held}}, True)
+    case ["size", wide, high]: me.room += high - me.height; me.wide, me.height, me.held = wide, high, {}
     case ["cell", size]: me.cell = size
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
     case ["kit", name, code, *at]: load(name, code, *at)
@@ -811,17 +843,17 @@ def receive(kind, *x):
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear()
-      for key, one in [*seen.items()]:  # what a kit showed stays until its program says it anew
-        if "asked" in one: one["at"] = 0
-        else: del seen[key]
+      for key, one in seen.items():
+        if key[:1] == "{": one["at"] = 0
+      do("send", {"window": True, "entries": {**me.last}, "last": 0, "view": "main", "most": PIECE} if me.whole else {"window": True, "view": view.agent, "most": PIECE})
+      if not me.whole: me.asking = view.agent
       for shot in shots.values(): shot.asked = 0
-      do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       me.told = False
       # In the order in which they were said: a window that began anew read them sorted by their keys, where 10 comes before 2.
       for one in sorted(state("sent").values(), key=lambda one: (one["at"], len(one["line"]["key"]), one["line"]["key"])): do("send", one["line"])
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
-      me.linked, me.why, me.asking = False, why, False
+      me.linked, me.why, me.asking = False, why, None
     case ["said", name, what] if name in helpers:
       one = helpers[name]
       if isinstance(what, dict): one.busy = what.get("busy", one.busy)
@@ -831,7 +863,9 @@ def receive(kind, *x):
       one.why = why
       if why: notice(f"{one.file} of {one.kit} ended: {why}", "bad", 20)
       call(f"a program of {one.kit}", one.heard, None)
-    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in helpers.values() if one.busy})) + " is done", stay=2)
+    case ["newer"]:
+      those = sorted({one.kit for one in helpers.values() if one.busy})
+      notice("a newer furb takes over as soon as " + (" and ".join(those) + " is done" if those else "nothing is open or marked here"), stay=2)
     case ["paper", color]: me.paper = color
     case ["focused", value]: me.focused = bool(value); looks.away = not value
     case ["note", said]: notice(said, "bad", 30)
@@ -855,7 +889,11 @@ def laid(those):
     if (at := me.at.get(key)) is not None: heights[at] = rows
 
 def draw():
-  me.frame = {}
+  me.frame, opens = {}, not me.whole and me.now - me.began < 1
+  hands = "wait" if opens and dialogs else "" if all(map(lasts, dialogs)) else "full"  # his keys wait for the view that takes them, or no newer build cuts what he is at
+  if hands != me.hands: me.hands = hands; do("hands", hands)
+  if opens: again(me.began + 1 - me.now)
+  if opens and me.back and not me.held: return None  # what stands on the screen stays until the page is here
   try: return drawn()
   finally: me.frame = None
 def drawn():
@@ -863,7 +901,7 @@ def drawn():
   if me.tip: tipped()
   if notices: again(min(n[2] for n in notices) - me.now)
   known = {n[0] for n in notices}
-  side = show("side")  # it comes first, since each other widget measures by the width that it leaves
+  side = held("side")  # it comes first, since each other widget measures by the width that it leaves
   wide = me.wide - (side[1]["w"] if side and side[0] != "o" else 0)
   if wide != me.width: me.width = wide; me.laid.clear(); heights[:] = [-1] * len(heights)
   me.beside = wide < me.wide
@@ -873,7 +911,7 @@ def drawn():
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink
-  if (status := show("status")) != me.status:
+  if (me.whole or late()) and (status := show("status")) != me.status:
     me.status = status
     kind, said, *asked = status
     said = re.sub(r"[\0-\x1f\x7f-\x9f]", "", said)  # a terminal takes no status with a sign of control in it
@@ -881,6 +919,8 @@ def drawn():
     if asked and looks.told != asked[0]:
       looks.told = asked[0]
       if not me.focused: do("notify", f"furb in {me.folder.rstrip('/').split('/')[-1]} asks: {said}")
+  if me.whole: emit("drawn", view.agent)  # what must outlive a kill is kept as it changes, since a kill says no word before it
+  if me.whole: panels.those = [[d.__globals__["__name__"], d.__name__, getattr(d, "on", True)] for d in dialogs if lasts(d)]
   if me.dirty: me.dirty = False; do("keep", kept, False)
   if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree

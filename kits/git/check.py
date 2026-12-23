@@ -156,7 +156,7 @@ def reads(w):
   w.type("/changes\r"); w.until("Changes  2 files|Changes  3 files"); w.until("− two"); w.until(r"\+ 2"); w.until("b.py")
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("say two\r"); w.until("say two"); w.until("1 comment")
   w.rest(0.8); w.kill(); w.daemon(); w.open()
-  w.until("to main +script"); w.type("/changes\r"); w.until("say two"); w.type("s"); w.until("sent 1 comment")
+  w.until("say two"); w.until("sends 1 comment"); w.type("s"); w.until("sent 1 comment")
   w.rest(0.5)
   assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
 

@@ -29,6 +29,8 @@ pub(crate) struct Term {
   /// How it stood before. A window in its trial has no terminal, so it draws for nobody.
   was: Option<Termios>,
   rest: Vec<u8>,
+  /// A newer build takes this terminal in a moment.
+  over: bool,
   /// Whether it tells the person itself what a program waits for, by OSC 7501.
   reports: bool,
   /// The images that it holds, by their numbers, when it draws them.
@@ -58,7 +60,7 @@ impl Term {
   pub(crate) fn enter(trial: bool) -> Result<Self> {
     let stdin = io::stdin();
     if trial {
-      return Ok(Self { stdin, was: None, rest: Vec::new(), reports: false, images: None });
+      return Ok(Self { stdin, was: None, rest: Vec::new(), over: false, reports: false, images: None });
     }
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
       return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
@@ -67,7 +69,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was: Some(was), rest: Vec::new(), reports: false, images: None };
+    let term = Self { stdin, was: Some(was), rest: Vec::new(), over: false, reports: false, images: None };
     term.write(ENTER)?;
     term.ask()?;
     Ok(term)
@@ -159,6 +161,11 @@ impl Term {
     Some(got)
   }
 
+  /// The last frame stays on the screen until the first one of the newer build ends, and what he types meanwhile stays too.
+  pub(crate) fn goes_over(&mut self) {
+    self.over = self.write("\x1b[?2026h").is_ok();
+  }
+
   /// Whether an escape came alone, which is a key too. What goes on after it is a sequence, and the rest of that still comes, however late.
   pub(crate) fn halves(&self) -> bool {
     self.rest == [0x1b]
@@ -176,7 +183,7 @@ impl Drop for Term {
     let Some(was) = &self.was else { return };
     let held = self.images.iter().flatten().try_for_each(|number| self.write(&format!("\x1b_Ga=d,d=I,i={number},q=2\x1b\\"))).is_ok();
     let left = held && self.write(LEAVE).is_ok();
-    let back = termios::tcsetattr(&self.stdin, OptionalActions::Flush, was).is_ok();
+    let back = termios::tcsetattr(&self.stdin, if self.over { OptionalActions::Now } else { OptionalActions::Flush }, was).is_ok();
     debug_assert!(left && back, "the terminal is gone");
   }
 }

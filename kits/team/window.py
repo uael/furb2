@@ -3,7 +3,7 @@ SAYS = re.compile(r"\A\[waits for a place[^\n]*\]\n(\[has its place\]\n)?")
 
 @on("line")
 def _placed(said):
-  for f in [said["entry"]] if "entry" in said else said.get("older") or said.get("open") or []:
+  for f in [said["entry"]] if "entry" in said else said.get("past") or said.get("open") or []:
     if f["said"][0] == "done" and (a := calls.get((f["agent"], f["said"][1]))) and getattr(a, "heavy", False) and isinstance(a.value, list): a.value = [a.value[0], SAYS.sub("", a.value[1]), *a.value[2:]]
     if f["said"][0] != "bash": continue
     a = calls.get((f["agent"], f"bash{f['row']}"))

@@ -102,7 +102,7 @@ def picks(w):
   assert w.find("2  Postgres") == stood, "the card moves when another answer is lit"
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("to main +script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
+  w.until("Which store"); w.until("a draft"); w.until("my own wo")
   bob = w.guest("bob")
   try:
     bob.until("Which store"); bob.type("\t"); bob.until("↵ answers"); bob.type("2\r"); bob.until("answered main: Postgres")
@@ -144,7 +144,7 @@ def fields(w):
   w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("↵ answers"); w.type("all\r")
+  w.until("why  3 of 3"); w.until("how  squash"); w.until("↵ answers"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 def reads_on(w):

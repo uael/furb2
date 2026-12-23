@@ -67,7 +67,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 ## A view that takes the keys
 
 - It is open while its function stands in `dialogs`. The newest one gets each key as `panel(name, *x)`: a typed text comes as `("type", "a")`, a press as `("click", "ran main bash12")`. What it does not know does nothing, so no letter falls into the draft behind it.
-- A function that stands in `dialogs` goes when its file changes. What must outlive that stands in `state()`.
+- A plain function that stands in `dialogs` comes back over a new version of its file, a restart and a kill, by its name. What it shows must stand in `state()`, or set `panel.lasts = False`. A function made inside another one, or an `await choose(...)`, does not come back, so a newer build waits while one is open.
 - `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.

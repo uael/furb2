@@ -25,7 +25,7 @@ def keep(out, room=".", seconds="seconds=40"):
     if not select.select([p.stdout], [], [], 0.2)[0]: continue
     if not (got := os.read(p.stdout.fileno(), 1 << 20)): break
     *lines, left = (left + got).split(b"\n")
-    if lines and not rows: give({"entries": {}, "last": 400}); give({"look": "agents", "agents": True})
+    if lines and not rows: give({"window": True, "entries": {}, "last": 0, "view": "main", "most": 300}); give({"look": "agents", "agents": True})
     rows += [(now, line) for line in lines]
   p.terminate()
   pathlib.Path(out).write_bytes(b"".join(b"%.4f %s\n" % row for row in rows))

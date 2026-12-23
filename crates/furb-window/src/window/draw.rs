@@ -317,6 +317,10 @@ impl Painter {
     y.checked_sub(self.top).and_then(|at| self.ids.get(at)).copied().unwrap_or((0, y))
   }
 
+  pub(crate) fn marked(&self) -> bool {
+    self.drag.is_some()
+  }
+
   /// Begin to mark at this place, or mark nothing.
   pub(crate) fn mark(&mut self, from: Option<(usize, usize)>) {
     self.drag = from.filter(|(_, x)| *x < self.across).map(|(y, x)| Drag { from: (self.id(y), x), to: (self.id(y), x), at: Some((y, x)), rows: Vec::new() });

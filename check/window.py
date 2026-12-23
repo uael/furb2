@@ -110,13 +110,16 @@ class Window:
       look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
       pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(self.screen.buffer[y][x]) for x in range(self.screen.columns)] for y in range(self.screen.lines)]))
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
+  def brief(self):
+    """The screen for a fault: who reads it pays for each blank and each edge."""
+    return "\n".join(line for row in self.screen.display if (line := re.sub(r"([ ▀▄━─])\1{3,}", r"\1\1\1", row.rstrip())).strip(" ▀▄━─▐"))
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait = time.monotonic(), wait or LAST
     while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
-      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
-      if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.text()}")
+      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.brief()}" + "".join(f"\n\nanother window shows:\n{one.brief()}" for one in OPEN.values() if one is not self))
+      if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise Still(f"the window ended before {sought!r} came:\n{self.brief()}")
     return time.monotonic() - began
   def rest(self, wait=0.3):
     end = time.monotonic() + wait
@@ -1051,7 +1054,7 @@ PLANTS = {
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
   "tells": '@wrap("status")\ndef each(said): return [*said[:2], str(me.now)] if said[0] == "blocked" else said\n',
-  "asks": 'took = []\n@wrap("questions")\ndef takes(node):\n  if questions() and state("draft").text and not took: took.append(1); press("tab")\n  return node\n',
+  "asks": 'took = []\n@wrap("questions")\ndef takes(node):\n  if any("Which" in str(a.words) for a in questions()) and state("draft").text and not took: took.append(1); press("tab")\n  return node\n',
 }
 
 WORDS = {
