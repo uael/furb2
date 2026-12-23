@@ -169,6 +169,7 @@ CASES = {
   'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
   'kept': ({}, REPLY, None, ("raise Kept(got)", "pass")),
   'kept by its account alone': ({}, REPLY, None, ("one['name'] == mark.get('name')", "True")),
+  'kept by no full account': ({}, REPLY, None, ("not accounts.full(accounts.limits(one['name']))", "accounts.until(one['name']) <= time.time()")),
   'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
   'a thought behind an image': ({}, REPLY, None, ("if kept.get('beside', beside.hexdigest()) != beside.hexdigest()", "if False")),
   'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+\]', ("if settings.get('fallback')", "if None")),
@@ -523,7 +524,15 @@ def wrong(folder, program, case):
     sends = lambda: re.sub('"sessionId": "[^"]*"', '', read(folder, 'past.jsonl')) + read(folder, 'last.jsonl')  # Claude reads no name of a session
     asked = sends()
     mark = max((os.path.join(state, name) for name in os.listdir(state)), key=os.path.getsize)
-    os.utime(mark, (1, 1)) if case == 'kept' else os.remove(mark)
+    if case == 'kept by its account alone':
+      os.remove(mark)
+    elif case == 'kept by no full account':  # its limit is over by the clock, and nobody knows yet whether it is
+      limits = os.path.join(os.path.dirname(state), 'accounts', json.loads(read('', mark))['name'], 'limits.json')
+      os.makedirs(os.path.dirname(limits), exist_ok=True)
+      with open(limits, 'w') as file:
+        json.dump({'resets': 0, 'until': {'all': 1}, 'why': 'at its limit'}, file)
+    else:
+      os.utime(mark, (1, 1))
     os.remove(os.path.join(folder, 'starts'))
     out, err = ask(folder, program, case, GROWN[:3] + [['keep', '']]).communicate(timeout=20)
     got = [one for one in map(json.loads, out.splitlines()) if 'waits' not in one]

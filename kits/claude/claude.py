@@ -278,11 +278,12 @@ class Kept(Exception):
 
 
 def keep(ask):
-  """Ask the last ask once more and stop at its first word, so that Claude keeps the past 5 minutes longer. What stops this costs nobody a word: the next ask writes the past again."""
+  """Ask the last ask once more and stop at its first word, so that Claude keeps the past 5 minutes longer. What stops this costs nobody a word: the next ask writes the past again.
+  Nobody asks an account for it that was full and did not answer since, and no other account has that past."""
   said = messages(ask['history'][:-1])
   accounts, child, used = Accounts(ask['model'], ask['settings'], ask['system'], said), None, dict(spent({}), keeps=None)
   mark = load(accounts.marks[-1]) or {}
-  account = next((one for one in accounts.all if one['name'] == mark.get('name') and accounts.until(one['name']) <= time.time()), None)
+  account = next((one for one in accounts.all if one['name'] == mark.get('name') and not accounts.full(accounts.limits(one['name']))), None)
   accounts.asked = mark.get('model') or ask['model']
 
   def read(got):
