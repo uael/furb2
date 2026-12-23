@@ -157,7 +157,7 @@ impl Log {
   }
 
   pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
-    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock from mind order by name")?;
+    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock from mind where base != '' order by name")?;
     let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? } }))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
@@ -181,6 +181,41 @@ impl Log {
     to.execute("delete from mind where name = ?", [name])?;
     to.commit()?;
     Ok(())
+  }
+
+  /// Whether a mind has or had this name. That of one that ended is never given again, since the log goes on naming it.
+  pub(crate) fn named(&self, name: &str) -> Result<bool> {
+    Ok(self.db.prepare_cached("select 1 from mind where name = ?")?.exists([name])?)
+  }
+
+  /// End a mind: its heap goes, and its log stays. A mind with no base runs no more.
+  pub(crate) fn retire(&mut self, name: &str) -> Result<()> {
+    let to = self.db.transaction()?;
+    for table in ["page", "seen", "waits"] {
+      to.execute(&format!("delete from {table} where mind = ?"), [name])?;
+    }
+    to.execute("update mind set base = '', saved = 0, size = 0 where name = ?", [name])?;
+    to.commit()?;
+    Ok(())
+  }
+
+  /// The mind that one was copied from, and the one that asked for it.
+  pub(crate) fn kin(&self, name: &str) -> Result<(Option<String>, Option<String>)> {
+    let ask = "select parent, (select json_extract(fact.said, '$[3].by') from log join fact on fact.n = log.n where log.mind = name and log.key = 'born') from mind where name = ?";
+    Ok(self.db.prepare_cached(ask)?.query_row([name], |r| Ok((r.get(0)?, r.get(1)?)))?)
+  }
+
+  /// The text of a prompt that a mind heard: under its key when a mind asked it, else in the row that names it.
+  pub(crate) fn prompted(&self, mind: &str, key: &str, name: &str) -> Result<Option<String>> {
+    let row = name.strip_prefix("prompt").and_then(|row| row.parse::<i64>().ok());
+    let mut ask = self.db.prepare_cached("select json_extract(fact.said, '$[3]') from log join fact on fact.n = log.n where log.mind = ?1 and log.kind = 'prompt' and log.cause = 0 and (log.key = ?2 or log.row = ?3) limit 1")?;
+    Ok(ask.query_row(params![mind, key, row], |r| r.get(0)).optional()?.flatten())
+  }
+
+  /// The last reply of a mind, when no later one is asked.
+  pub(crate) fn replied(&self, mind: &str) -> Result<Option<(String, String)>> {
+    let mut ask = self.db.prepare_cached("select json_extract(said, '$[1]'), json_extract(said, '$[2][0]') from fact where mind = ?1 and kind = 'done' and cause = 0 and cut is null and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' and row > coalesce((select max(row) from log where mind = ?1 and kind = 'reply' and cause > 0), 0) order by row desc limit 1")?;
+    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
   }
 
   pub(crate) fn knows(&self, mind: &str, key: &str) -> Result<bool> {

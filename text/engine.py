@@ -94,6 +94,7 @@ class Prompt:
   def live(self, those): return [x.id for x in those.values() if x.by is self]
   @property
   def state(self):
+    if "setup" in prompts and self.id != "setup" and not self.called: return "waits"
     if self.news: return "asks"
     if self.live(running): return "works"
     if self.live(acts): return "waits"
@@ -177,11 +178,9 @@ def tell(text, to="", about=""):
   if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
 def forget(keep, text):
-  """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
-  turns[:] = [["past", text]] + [t for t in turns if {t[0], t[0].removeprefix('from ')} & {*keep} or t[0] in prompts or t[0][0] == "@"]
-  me.used = 0
-  send("forget", keep, text)
-  for f in hooks["forget"]: start(f)
+  """Your past changes only here: the parts that keep names, or that a function picks from turns, stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
+  own = {id(t) for t in _picked(keep)}
+  _leave([t for t in turns if id(t) in own or t[0] in prompts or t[0][0] == "@"], text)
 
 def cut(text, most=40000):
   half = most // 2
@@ -221,13 +220,14 @@ def start(f, *x):
 def hear(kind, *words):
   """The one way in: the same events always make the same you."""
   match [kind, *words]:
-    case ["born", name, model]:
+    case ["born", name, model, *given]:
       me.name, me.model = name, model
       random.seed(name)
       for old in acts, prompts, news: old.clear()
       for id in running: say(f"from {id}", "goes on in your source alone")
       detach()
       prompts["room"] = Prompt("room", None)
+      _setup(*given)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
       say(id, f"{text}\n[close with {shape}]")
@@ -273,8 +273,9 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
-  works, timers = p.live(running), loop().timers
-  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
+  q = prompts.get("setup", p)
+  works, timers = q.live(running), loop().timers
+  return p.live(acts) or q.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -344,6 +345,41 @@ async def run(p, name, code):
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
+def _picked(keep):
+  """The parts of turns that keep picks: those that it names, or those that a function gives back."""
+  if not callable(keep):
+    if not isinstance(keep, (list, tuple, set)): raise Refused(f"keep takes names, or a function from turns to those that stay, and not {keep!r}")
+    return [t for t in turns if {t[0], t[0].removeprefix("from ")} & {*keep}]
+  stay, known = [*keep([*turns])], {id(t) for t in turns}
+  if any(id(t) not in known for t in stay): raise Refused("a filter picks parts of the turns that it is given, and makes none")
+  return stay
+
+def _leave(stay, text):
+  """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
+  own = {id(t) for t in stay}
+  at = next((n for n, t in enumerate(turns) if id(t) not in own), len(turns))
+  turns[at:] = [["past", text]] + [t for t in turns[at:] if id(t) in own]
+  me.used = 0
+  send("forget", [t[0] for t in stay], text)
+  for f in hooks["forget"]: start(f)
+
+def _setup(given=None):
+  """A new mind runs the programs that its maker wrote for it before anybody asks it, so minds that begin alike read the same at their start."""
+  me.given = given or {}
+  if craft := me.given.get("craft"): hear("prompt", "setup", "None", "Your setup, by who made you.", [*craft, "close()"])
+
+def mind(name, source="", model="", given=None, made=None):
+  """Begin another mind, for its name, which gets a number when it is taken: a fresh one, or a copy of source as the log holds it at the end of this step. It finds given in me.given."""
+  return act("mind", name, source, model or me.model, given, made=made)
+
+def minds():
+  """Each mind of the session: its name, its source, its model, what its last reply read, what it is asked, and what each prompt waits for."""
+  return act("minds")
+
+def retire(name):
+  """End a mind: what runs for it stops, who waits for it hears so, and its memory is given back. Its past stays: await read("mind:reader", span(-40))."""
+  return act("retire", name)
+
 _offered = []
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
@@ -409,7 +445,7 @@ def _off(name):
 def _actions():
   """Each function that a person can call: those of furb, and each of a kit that is no hook."""
   hooked = [f for fs in hooks.values() for f in fs]
-  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
+  found = {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload minds retire".split()} | {k: getattr(one, k) for one in kits.values() for k in getattr(one, "__all__", ())}
   return {k: f for k, f in found.items() if isinstance(f, types.FunctionType) and f not in hooked}
 
 def _kind(t):

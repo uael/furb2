@@ -25,6 +25,8 @@ const EVERY: u32 = 32;
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
 
+mod minds;
+
 type Name = (String, String);
 
 /// What the loop waits for.
@@ -539,6 +541,10 @@ impl Session {
         self.woke(&mind, got)?;
         Ok(Vec::new())
       }
+      Done::Stepped { step, .. } if !self.minds.contains_key(&step.event.mind) => {
+        self.unheard(&step.event)?;
+        Ok(Vec::new())
+      }
       Done::Stepped { heap, step, said } => match said {
         Ok(said) => self.stepped(heap, &step, &said),
         Err(why) => {
@@ -784,6 +790,16 @@ impl Session {
       }
       Ok(Act::Reply(one)) => return self.ask(act, one),
       Ok(Act::Craft(one)) => self.end(&act, Ok(json!([one.code, 0])), None),
+      Ok(Act::Minds(_)) => {
+        let all = self.list()?;
+        self.end(&act, Ok(all), None);
+      }
+      Ok(Act::Retire(one)) => self.retire(act, &one.name)?,
+      Ok(Act::Read(one)) if one.path.starts_with("mind:") => {
+        let name = one.path.trim_start_matches("mind:");
+        let past = self.past(name)?.map(|text| json!(text)).ok_or_else(|| format!("no mind is named {name}"));
+        self.end(&act, past, None);
+      }
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
       Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted })),
       Ok(Act::Write(one)) => return self.plan(act, one, state),
@@ -961,23 +977,26 @@ impl Session {
 
   /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts.
   fn stop(&mut self, act: Name, name: &str) -> Result<()> {
-    let which: Name = (act.0.clone(), name.to_owned());
+    self.leave((act.0.clone(), name.to_owned()))?;
+    self.settle(&[act])
+  }
+
+  fn leave(&mut self, which: Name) -> Result<()> {
     match self.open.get(&which).map(|said| Act::of(said)) {
       Some(Ok(Act::Bash(_) | Act::Reply(_))) => {
         let folder = self.job(&which);
         self.log.state(&which.0, &which.1, STOP)?;
-        job::stop(&folder).map_err(Fault::at(&folder))?;
-        return self.settle(&[act]);
+        return job::stop(&folder).map_err(Fault::at(&folder));
       }
       // A birth goes to its end, since a mind that is not born yet cannot stand alone.
-      Some(Ok(Act::Mind(_))) => return self.settle(&[act]),
+      Some(Ok(Act::Mind(_))) => return Ok(()),
       Some(Ok(Act::Prompt(one))) if self.minds.contains_key(&one.to) => {
         let name = id(&which, &one.to);
         self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), ..Event::default() });
       }
       _ => {}
     }
-    self.settle(&[which, act])
+    self.settle(&[which])
   }
 
   /// A new mind, fresh or a copy of another one.
@@ -989,8 +1008,8 @@ impl Session {
       return Ok(None);
     }
     let name = state.unwrap_or_else(|| {
-      let plain: String = one.label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-      (1..=self.minds.len() + 2).map(|n| if n == 1 { plain.clone() } else { format!("{plain}{n}") }).find(|name| !name.is_empty() && !self.minds.contains_key(name)).unwrap_or_default()
+      let plain: String = one.name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
+      (1_u32..).map(|n| if n == 1 { plain.clone() } else { format!("{plain}{n}") }).find(|name| !name.is_empty() && !matches!(self.log.named(name), Ok(true))).unwrap_or_default()
     });
     self.log.state(&act.0, &act.1, &name)?;
     let mut task = None;
@@ -1002,7 +1021,9 @@ impl Session {
       self.end(act, Ok(json!(name)), None);
     } else if let Some(life) = self.minds.get_mut(&name) {
       // Nothing comes before it: a copy that hears another event first goes on as its source.
-      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() }, 0));
+      let mut given = one.given.as_object().cloned().unwrap_or_default();
+      given.insert("by".to_owned(), json!(act.0));
+      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model, given]).to_string(), ..Event::default() }, 0));
     }
     Ok(task)
   }
@@ -1019,6 +1040,9 @@ impl Session {
     if got.is_err() {
       self.minds.remove(name);
       self.log.unborn(name)?;
+    }
+    if !self.minds.contains_key(&act.0) {
+      return self.settle(&[act]);
     }
     self.end(&act, got.map(|()| json!(name)), None);
     Ok(())
@@ -1122,6 +1146,9 @@ impl Session {
             *from = upto;
             line(&mut bytes, &json!({"flow": [act.0, act.1, text]}));
           }
+        }
+        for gone in client.minds.extract_if(.., |mind, _| !self.works.contains_key(mind)) {
+          line(&mut bytes, &json!({"minds": {gone.0: null}}));
         }
         for (mind, works) in &self.works {
           if client.minds.get(mind) != Some(works) {
