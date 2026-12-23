@@ -1403,6 +1403,9 @@ def signed_out(s):
   s.send({"key": "on", "to": "main", "answer": name, "value": "go on"})
   s.until("a reply after his sign-in", 20, lambda: any(said[4] == "here again" for said in s.said("say")))
 
+# On a busy machine a program begins before the files are kept, and that moment then has none, as the scene "a repository is slow to read" holds. These cases go back to one that has them.
+KEPT = "for a in [*calls.values()]:\n  if 'furb keeps the files' in str(a.what): await a\n"
+
 def repository(s):
   """Make the folder of a session a repository of git with two files."""
   (s.work / "a").write_text("one\n"); (s.work / "own").write_text("mine\n")
@@ -1420,7 +1423,7 @@ def back(s):
   """An agent that went back kept what it had done since, erased what another hand had changed, or had no way to where it had been."""
   repository(s)
   s.answer(s.ask("a", "x = 1\nanswer(1)")); s.rest()
-  here = s.ask("b", "x = 2\nawait bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
+  here = s.ask("b", "x = 2\n" + KEPT + "await bash('echo two > a; echo new > made; mkdir -p deep/er; echo d > deep/er/f')\nanswer(2)")
   s.answer(here); s.rest()
   (s.work / "own").write_text("changed\n")
   s.answer(s.ask("c", "x = 3\nlate = bash('sleep 2; echo late > late')\nanswer(3)"))
@@ -1445,7 +1448,7 @@ def back(s):
 def itself_back(s):
   """An agent that takes itself back goes on with its note, and a kill on the way neither loses the going back nor does it twice."""
   repository(s)
-  first = s.ask("a", """told = [t[1] for t in history if t[0] == 'back']
+  first = s.ask("a", KEPT + """told = [t[1] for t in history if t[0] == 'back']
 if told: answer([globals().get('way'), told])
 else:
   await bash('echo two > a')
