@@ -66,6 +66,11 @@ def runs():
   code, out = ran(sys.executable, "-B", "check/run.py")
   return [out[-1500:]] if code else []
 
+def usage():
+  if faults := built(): return faults
+  code, out = ran(sys.executable, "-B", "check/usage.py")
+  return [out[-1500:]] if code else []
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -76,7 +81,7 @@ def plain(*command):
 LANES = [
   [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
-  [("walks", walks), ("run", runs)],
+  [("walks", walks), ("run", runs), ("usage", usage)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
   [("size", plain(*UV, "--with", "tiktoken", "python", "-B", "check/size.py"))],
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
