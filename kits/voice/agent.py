@@ -52,7 +52,7 @@ async def _begin(*_):
   """The first agent makes the one that speaks, once in a session."""
   if me.name != "main" or getattr(me, "voice", None): return
   me.voice = "soon"
-  try: me.voice = await talk("voice", begin={"model": settings["model"], "given": {"by": me.name, "voice": True}, "source": "", "row": 0})
+  try: me.voice = await talk("voice", begin={"model": settings["model"], "given": {"by": me.name, "voice": True, "kept": True}, "source": "", "row": 0})
   except Refused:
     me.voice = None
     raise
