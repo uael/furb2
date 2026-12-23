@@ -1,0 +1,97 @@
+"""No command that a rule holds or refuses begins before a person says yes, and one that he lets run ends as if it had never waited."""
+_RULES = [{"words": "git push", "do": "ask", "why": "others see it"}, {"words": "rm -rf", "do": "refuse", "why": "it cannot be undone"}, {"words": "make *", "do": "run"}]
+PROGRAMS = ["await bash('git push origin work')", "left = bash('git push')", "await asyncio.gather(bash('git push'), bash('git push'), bash('one'))", "async with asyncio.timeout(1): await bash('git push slow')", "bash('sudo x').cancel()", "await bash('rm -rf x')"]
+PLANTS = [
+  ("a command that is held begins", '  send("stop", a.id)\n', ""),
+  ("words that stand in the middle are not seen", "re.search(rf", "re.match(rf"),
+  ("a command rides along with one that may run", '[^;&|\\n`$<>()]*"', '.*"'),
+  ("a yes for one is a yes for ever", "if got == always:", "if got in (run, always):"),
+  ("a yes for all of a kind is forgotten", "me.guard.append(", "str("),
+  ("the end of a command that waited is told to nobody", "(b.result(),)", "([0, ''],)"),
+  ("a person is asked for a command that is stopped", "    b.cancel(msg)\n", ""),
+  ("a person waits for his own command", "or a.by.who ", ""),
+]
+
+def laws(walk):
+  held = [a[2][0] for n, a in walk.open.items() if a[0] == "bash" and a[1] and not a[1].startswith("command") and "# in place of" not in a[2][0] and walk.furb.kits["guard"]._rule(a[2][0])[0] != "run"]
+  walk.law(not held, "guard", "these run and nobody said yes:", held)
+
+def _begun(texts, Walk, code, **given):
+  w = Walk(texts, ["guard"]); w.step("kit", "guard", texts["guard"], {"rules": _RULES, "others": "run", "writes": [], **given}); w.step("ask", "ask9", "int", "work", [])
+  w.give(_open(w, "reply")[0], [code, 100])
+  return w
+def _open(w, kind): return [n for n, a in w.open.items() if a[0] == kind]
+def _says(w, value): name = _open(w, "ask")[0]; w.answer(name, w.open[name][2][1], value)
+def _reads(w): return "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+def _runs(w): return [w.open[n][2][0].partition("\n# in place of")[0] for n in _open(w, "bash")]
+
+def asks(texts, Walk):
+  """A command waits for a person, wherever its words stand in it, and then gives what it gave without him."""
+  for command in "git push origin work", "cd /tmp && git  push", "FOO=1 git push": 
+    w = _begun(texts, Walk, f"got = await bash({command!r})\nprint('GOT', got, got.code)")
+    if _open(w, "bash") or len(_open(w, "ask")) != 1: return f"{command} is open as {w.open}"
+    if command not in w.open[_open(w, "ask")[0]][2][2] or "others see it" not in w.open[_open(w, "ask")[0]][2][2]: return f"a person reads {w.open}"
+    _says(w, "Run it")
+    if _runs(w) != [command]: return f"after the yes there runs {_runs(w)}"
+    w.give(_open(w, "bash")[0], [0, "pushed"])
+    if "GOT pushed 0" not in _reads(w): return f"the program that waited reads {_reads(w)}"
+  w = _begun(texts, Walk, "for n in range(2): await bash('git push')"); _says(w, "Run it"); w.give(_open(w, "bash")[0], [0, ""])
+  if len(_open(w, "ask")) != 1: return "a yes for once let the next one run"
+
+def refuses(texts, Walk):
+  """A rule refuses with its reason, and a person with his words."""
+  w = _begun(texts, Walk, "await bash('sudo rm -rf /')")
+  if _open(w, "bash") or _open(w, "ask") or "it cannot be undone" not in _reads(w): return f"open is {w.open}, and the agent reads {_reads(w)}"
+  w = _begun(texts, Walk, "left = bash('git push')"); _says(w, "push to a branch")
+  if _open(w, "bash") or "He says: push to a branch" not in _reads(w): return f"a command that nobody awaited is refused, and the agent reads {_reads(w)}"
+  if not _open(w, "reply"): return "a command was refused and its agent sleeps"
+
+def always(texts, Walk):
+  """A yes for all of a kind holds, also in a copy, and lets nothing ride along."""
+  w = _begun(texts, Walk, "await bash('git push origin')\nawait bash('git push other')\nawait bash('git push x && rm y')")
+  _says(w, "Always run `git push *`"); w.give(_open(w, "bash")[0], [0, ""])
+  if _runs(w) != ["git push other"]: return f"the next of its kind waits: {w.open}"
+  w.give(_open(w, "bash")[0], [0, ""])
+  if _open(w, "bash") or not _open(w, "ask"): return "another command rode along"
+  w = _begun(texts, Walk, "await bash('make x; ls')", others="ask")
+  if not _open(w, "ask"): return "a command rode along with a rule that lets run"
+  w = _begun(texts, Walk, "await bash('make x -j 4')", others="ask")
+  if _runs(w) != ["make x -j 4"]: return f"what a rule lets run waits: {w.open}"
+
+def stops(texts, Walk):
+  """A program that ends takes its question back. What a person commands himself waits for nobody."""
+  w = _begun(texts, Walk, "async with asyncio.timeout(5): await bash('git push')")
+  while w.clock is not None and _open(w, "ask"): w.tick()
+  if _open(w, "ask") or _open(w, "bash"): return f"the time of a program is over, and open is {w.open}"
+  w = _begun(texts, Walk, "await bash('x')"); w.command("/bash git push")
+  if "git push" not in _runs(w): return f"a person asked for it, and open is {w.open}"
+  w = _begun(texts, Walk, "await bash('git push')"); w.on.discard("guard"); w.step("kit", "guard", None)
+  if _open(w, "ask") or "turned off" not in _reads(w): return f"the guard is off, and open is {w.open}"
+
+def walls(texts, Walk):
+  """With a wall macOS lets a command write in its folder and in those of the setting alone."""
+  import os, shutil, subprocess, tempfile
+  if not os.path.exists("/usr/bin/sandbox-exec"): return
+  home = os.path.realpath(tempfile.mkdtemp(dir=os.path.expanduser("~")))
+  try:
+    for name in "work", "other", "also": os.mkdir(f"{home}/{name}")
+    w = _begun(texts, Walk, "await bash('for one in work other also; do echo x > ../$one/a; done; false | cat')", writes=[f"{home}/also"])
+    got = subprocess.run(["bash", "-o", "pipefail", "-c", w.open[_open(w, "bash")[0]][2][0]], cwd=f"{home}/work", capture_output=True, text=True)
+    made = [os.path.exists(f"{home}/{name}/a") for name in ("work", "other", "also")]
+    if made != [True, False, True] or got.returncode != 1: return f"in the work, beside it and in a folder of the setting there stands {made}, exit {got.returncode}: {got.stderr[-300:]}"
+  finally: shutil.rmtree(home)
+
+SCENES = {"a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+
+def says_yes(w):
+  """The command stands in the card, a key lets it run, and its program goes on."""
+  w.until("● script"); w.type("Go\r")
+  w.until("May this run"); w.until("echo held"); w.type("\t"); w.until("enter answers"); w.type("1\r")
+  w.until("got held 0"); w.rest(0.3)
+  assert "in place of" not in w.text(), w.text()
+
+WINDOWS = {"says_yes": ("""await config("kits.guard.others", "ask", place="session")
+await config("kits.guard.on", True, place="session")
+await kit("guard")
+got = await bash("echo held")
+say(f"got {got.strip()} {got.code}")""", says_yes)}

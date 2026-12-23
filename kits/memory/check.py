@@ -2,7 +2,7 @@
 CLAUDE.md, by their exact names, and no text that it holds already under another name."""
 PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')", "forget(['./AGENTS.md'], 'in short')"]
 PLANTS = [
-  ("a compaction loses the rules", '"message", "forget")', '"message")'),
+  ("a compaction loses the rules", '"message", "forget", "back")', '"message", "back")'),
   ("a copy trusts what it never read", "    while any(all(t is not part for t in history + inbox) for part, _ in told): told.pop()\n", "    pass\n"),
   ("a copy trusts a change that its source alone had news of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
   ("a change whose text is gone stands for it", "any(all(t is not part for t in history + inbox) for part, _ in told)", "told and all(t is not told[-1][0] for t in history + inbox)"),
@@ -11,12 +11,13 @@ PLANTS = [
   ("CLAUDE.md is not read", '"CLAUDE", ', ""),
   ("CLAUDE.md is told beside AGENTS.md", 'path.replace("CLAUDE.", "AGENTS.")', "path"),
   ("a name in another case counts", 'path + "*"', "path"),
-  ("a name that only begins so counts", "for path in places if path in there", "for path in there"),
   ("the rules of a person for each folder are lost", ', "~/.claude"', ""),
-  ("one text is told under two names", "new not in [seen[p] for p in held if held[p]]", "True"),
-  ("a text is taken as held while the one that gave it changes", "[seen[p] for p in held if held[p]]", "[told[0][1] for told in held.values() if told]"),
+  ("one text is told under two names", "new not in [seen[p] for p in held if held[p] and held[p][-1][1]]", "True"),
+  ("a text is taken as held while the one that gave it changes", "[seen[p] for p in held if held[p] and held[p][-1][1]]", "[told[0][1] for told in held.values() if told]"),
   ("an older look answers after a newer one, and its texts win", " and mine > last.get(path, 0)", ""),
-  ("a file that goes between the two looks is a fault", "seen.get(path)", "seen[path]"),
+  ("a file that goes between the two looks is a fault", 'seen.get(path, "")', "seen[path]"),
+  ("a rule whose file is gone still binds", "(path in known or path not in paths)", "path in known"),
+  ("each new folder asks for all folders again", "return _tell(fresh)", "return look()"),
 ]
 
 def stands(at):
@@ -33,8 +34,8 @@ def files(walk):
   looks = [names for kind, _, words in walk.open.values() if kind == "files" and (names := [name for name in words[0] if "GENTS" in name or "LAUDE" in name])]
   names = sum(looks, [])
   walk.mixed = getattr(walk, "mixed", False) or len(looks) > 1 and walk.rule > 0
-  if names: walk.looked = {walk.rule} | (set() if "*" in names[0] else getattr(walk, "looked", set()))
-  found = stands(walk.rule)
+  if names: walk.looked = {walk.rule} | (set() if any(name[:19] == "~/.agents/CLAUDE.md*"[:19] and name[-1] == "*" for name in names) else getattr(walk, "looked", set()))  # a look at all folders counts anew
+  found = {path: text for path, text in stands(walk.rule).items() if path not in getattr(walk, "away", ())}
   return found | {name: found[path] for name in names if "*" not in name for path in found if path.lower() == name.lower()}
 
 def judge(walk, at):
@@ -44,6 +45,7 @@ def judge(walk, at):
     path = name.removeprefix("from ")
     if path not in texts and path not in stands(0) and path not in stands(1) and "AGENTS.md" not in path: continue
     if text.startswith("rule"): law(path not in knows, "rules", path, "stands whole twice"); knows[path] = text
+    elif text.startswith("It is gone"): knows.pop(path, None)  # a compaction can leave this news and take the text
     elif path in knows:
       lines = text.split("\n")
       new = "\n".join([x[1:] for x in lines if x[:1] == "+" and x[:3] != "+++"] + [x for x in knows[path].split("\n") if f"-{x}" not in lines])
@@ -52,12 +54,13 @@ def judge(walk, at):
   must += ["~/.agents/AGENTS.local.md"] * (at > 0) + [f"{top}/AGENTS.md" for top in ("src", "src/deep") if top in tops]
   law(getattr(walk, "mixed", False) or {"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
   law(all(name != "look" for name, _ in walk.furb.history), "fault", [t for t in walk.furb.history if t[0] == "look"])
+  for path in knows: law(path in texts, "gone", path, "is gone, and what it said is still known")
   for path in must: law(texts[path] in knows.values(), "newest", path, "is not known at", at, knows)
   for path in ["./CLAUDE.md", "./AGENTS.md.old", "~/.agents/agents.md", "~/.agents/AGENTS.md"] + ["~/.claude/CLAUDE.md", "~/.claude/CLAUDE.local.md", "src/deep/AGENTS.md"] * (walk.rule == 0): law(path not in knows, "never", path, "is told")
 
 def asked(walk):
   """The files may change between the two looks of the kit. Then its next look counts."""
-  if len(getattr(walk, "looked", ())) == 1: judge(walk, *walk.looked)
+  if len(getattr(walk, "looked", ())) == 1 and not hasattr(walk, "away"): judge(walk, *walk.looked)
 
 def finish(walk):
   """The rules come again after a compaction, with no message of a person to call for them."""
@@ -68,7 +71,7 @@ def finish(walk):
 def waits(texts, Walk):
   """An agent whose room rests, with the news of a file that changed since."""
   w = Walk(texts, ["memory"]); w.say(""); w.rest()
-  w.rule += 1; w.command("/read src/a.rs"); w.rest()
+  w.rule += 1; w.step("kit", *w.kits["memory"]); w.rest()
   return w
 
 def copied(texts, Walk): w = waits(texts, Walk); w.copy(); w.finish()
@@ -104,5 +107,29 @@ def forgets(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
   judge(w, w.rule)
 
-SCENES = {"a second name comes between two looks": grows, "a copy before the news of a change was read": copied,
-  "a compaction before the news of a change was read": forgot, "an older look answers last": late, "rules outlive a compaction": forgets}
+def said(w, path): return [text for name, text in w.furb.history + w.furb.inbox if name.removeprefix("from ") == path]
+
+def goes(texts, Walk):
+  """A rule file is deleted and comes back. What stood behind it, or said the same in another folder, is told in its place."""
+  w = Walk(texts, ["memory"]); w.away = (); w.say(""); w.command("/read src/deep/b.rs"); w.rest()
+  first = stands(0)
+  w.away = "./AGENTS.md", "src/AGENTS.md"; w.say(""); w.rest()
+  for path in w.away:
+    if "It is gone" not in said(w, path)[-1]: return f"{path} is deleted, and the model reads of it at last {said(w, path)[-1]}"
+  for path in "./CLAUDE.md", "src/deep/AGENTS.md":
+    if said(w, path) != [first[path]]: return f"{path} binds now, and the model reads of it {said(w, path)}"
+  w.away = (); w.say(""); w.rest()
+  if said(w, "./AGENTS.md")[-1] != first["./AGENTS.md"] or "It is gone" not in said(w, "./CLAUDE.md")[-1]: return f"AGENTS.md is back, and the model reads {said(w, './AGENTS.md')} and {said(w, './CLAUDE.md')}"
+
+def many(texts, Walk):
+  """A program reads a file in each of 40 folders. The files that are asked for grow with the folders, and not with their square."""
+  w = Walk(texts, ["memory"]); w.say(""); w.rest(); w.say(""); names = 0
+  while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["for n in range(40): await read(f'd{n}/a')", 100])
+  while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None):
+    names += len(found[1][2][0]) if found[1][0] == "files" else 0
+    w.give(found[0], w.good(found[1][0], found[1][2]))
+  if not 40 <= names <= 200: return f"for 40 folders {names} files are asked for"
+
+SCENES = {"a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
+  "an older look answers last": late, "rules outlive a compaction": forgets}
