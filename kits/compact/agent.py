@@ -5,7 +5,7 @@ def compact():
   return _shrink()
 
 def remember(name, about="", on=True):
-  """Name a def or a value of yours that you will use again: after each compaction you read its signature and its use. All that you bound stays bound, but no other name is told again. on=False ends it."""
+  """Name a def or a value of yours that you will use again: after each compaction you read its signature and its use. All that you bound stays bound, but no other name is told again. on=False ends it. make_kit() shares a def."""
   _remember(name, about, on)
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.

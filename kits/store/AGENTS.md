@@ -9,3 +9,13 @@ A number behind a way is its weight, and the skill `design` says how one is take
 | Your change in a clone | `/upgrade` leaves it alone and says so, and `/uninstall` keeps the clone | 95. Throw it away (0) |
 | The name of a kit that comes with furb | The installed one takes its place, and `/install` says so | 82. Refuse it (50): a stranger could then not replace what is built in |
 | Trust | `/install` says that the program of the kit runs with your rights. A sandbox for it waits, as the skill `design` says of what stays out | 75 |
+
+## What an agent makes for its session
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| A def for itself | It is bound, and `remember(land)` keeps its signature and its use in what the agent reads | 90 |
+| The same for others | `make_kit("tools", [land])` writes a kit into `.furb/kits/tools`, off by default, ignored by git, and turned on by the settings of this session alone. So it has all that a kit has: verbs, commands, hooks, settings, and with `window=` a part of the window | 90. Defs in a store of the session (55): a second mechanism beside kits, and none for the window |
+| What a shared def is | One text, which each agent runs in a module of its own. A new text reaches each of them, and who read what its verbs take reads what changed | 92. One object (0): each agent is a sandbox of its own |
+| For some agents | `to=["judge"]`: it stays off, and each of these loads it | 88 |
+| Its end | `on=False` turns it off and leaves the text in the folder | 85. It deletes the text (40): nothing else holds it |

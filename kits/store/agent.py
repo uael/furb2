@@ -1,9 +1,43 @@
-"""store: kits from repositories, by /install owner/repo, /upgrade and /uninstall."""
+"""store: kits from repositories, by /install owner/repo, /upgrade and /uninstall, and make_kit(), a kit of yours for this session alone."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/store/agent.py", span()) shows it.
-import shlex
+import json, shlex
 
 def _store(*words): return bash(shlex.join(["python3", "-B", settings["folder"] + "/store.py", *filter(None, words)]), timeout=300, show=span())
+
+_HERE = ".furb/kits"  # each session has a folder of its own, and git passes over what this makes there
+
+async def make_kit(name, agent="", window="", to: list = (), about="", on=True):
+  """Give this session alone a kit of yours. agent is its code, as a text or as defs of yours: each function there is a verb of every agent, also of one that begins later, and a command of people, and @on its hooks. window is that of its window.py.
+  to=["judge"] gives it to these agents alone. A later call with other code changes it wherever it runs, and on=False takes it back. Each agent runs the text in a module of its own, so what one binds there no other sees."""
+  if not re.fullmatch(r"[a-z][a-z0-9_]*", name): raise Refused(f"{name!r} is no name of a kit: take small letters and _")
+  folder, key = f"{_HERE}/{name}", f"kits.{name}.on"
+  look = lambda: call("files", [f"{folder}/{one}" for one in ("kit.toml", ".gitignore", "agent.py", "window.py")], {}, 0, ".", made=lambda got: dict(got))  # a def, which another text of furb can take over
+  there = await look()
+  if there and there.get(f"{folder}/.gitignore") != "*\n": raise Refused(f"{folder} is a kit of this project, which others have too: change its files, or take another name")
+  if not on: return await _ends(name, key, there)
+  if name in kits and not there: raise Refused(f"the kit {name} runs already and is none of this session: take another name")
+  code = agent if isinstance(agent, str) else "\n\n".join(map(inspect.getsource, agent if isinstance(agent, (list, tuple)) else [agent]))
+  new = {".gitignore": "*\n", "kit.toml": f"about = {json.dumps(about or f'What {me.name} made for this session')}\ndefault = false\n", **({"agent.py": code} if code else {}), **({"window.py": window} if window else {})}
+  if not {"agent.py", "window.py"} & {*new, *(path.rpartition("/")[2] for path in there)}: raise Refused("give it code: agent, window or both")
+  for text in code, window: compile(text, name, "exec")  # a fault of form is told here, and not in each agent or window
+  changed = {path: text for file, text in new.items() if there.get(path := f"{folder}/{file}") != text}
+  for path, text in changed.items():
+    for tries in range(4):  # another agent can change it at once, and the last one holds
+      try: await call("write", path, text, ".", hashlib.sha256(old.encode()).hexdigest() if (old := there.get(path)) is not None else None); break
+      except Refused:
+        if tries == 3: raise
+        there = await look()
+  await config(key, "default" if to else "yes", place="session")
+  await reload()  # it ends once each agent of the session has the text of now
+  if to: await asyncio.gather(*[kit(name) if one == me.name else ask(bool, f"{me.name} gives you the kit {name}: {about or 'its verbs are yours to call'}", one, first_programs=[f"await kit({name!r})", "answer(True)"]) for one in to])  # no model is asked for that
+  return f"The kit {name} runs for {', '.join(to) or 'all of this session'}. Its text stands in {folder}, and make_kit({name!r}, on=False) takes it back."
+
+async def _ends(name, key, there):
+  if not there: raise Refused(f"no kit {name} of this session stands in {_HERE}")
+  await config(key, "no", place="session")
+  await reload()
+  return f"The kit {name} is off. Its text stays in {_HERE}/{name}, and make_kit({name!r}) with its code brings it back."
 
 async def install(repository, kit="", version=""):
   """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit."""
