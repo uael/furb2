@@ -2,6 +2,8 @@
 
   uv run --no-project --with tree-sitter --with tree-sitter-rust python check/contracts.py
 
+With --uses and the path of a file, it tells what that module lets others reach, and each line that does: read it before you give a crate its contract.
+
 A contract is the lib.rs of a crate, and the file of each `pub mod` in one. These rules hold in each crate with a lib.rs:
 - hidden: a plain `pub` stands only in a contract. Elsewhere it is `pub(crate)` or less.
 - passed on: no `pub use` in a contract brings an item from a module of its own crate.
@@ -99,6 +101,20 @@ PLANTS = {
 
 def texts(crates): return {crate: {pathlib.Path(crate, path): code for path, code in files.items()} for crate, files in crates.items()}
 
+def uses(path):
+  """What a module lets others of its crate reach, each item with its signature and the lines that seem to use it: what its contract must hold once it is a crate."""
+  crate = next(folder for folder in path.parents if folder.name == "src")
+  files = {one: PARSER.parse(code) for one in sorted(crate.rglob("*.rs")) if path.stem.encode() in (code := one.read_bytes()) and one != path and not one.is_relative_to(path.with_suffix(""))}
+  for node in walk(PARSER.parse(path.read_bytes()).root_node):
+    if not any(child.type == "visibility_modifier" for child in node.children) or node.type in ("use_declaration", "mod_item"): continue
+    body, rows = node.child_by_field_name("body"), []
+    ways = {"field_declaration": ("field_expression", "field_initializer", "field_pattern"), "function_item": ("field_expression", "scoped_identifier", "use_list", "call_expression")}.get(node.type)
+    for one, tree in files.items():
+      found = sorted({n.start_point.row + 1 for n in walk(tree.root_node) if n.type in NAMES and text(n) == name(node) and (not ways or n.parent.type in ways)})
+      if found: rows.append(f"{one.relative_to(crate)} " + " ".join(map(str, found[:12])))
+    print(f"{node.start_point.row + 1}: " + " ".join(text(node)[:body.start_byte - node.start_byte if body else None].split())[:200], *rows, sep="\n    ")
+
+
 def main():
   told = [f"NOT GOOD: {fault}" for fault in faults(texts(GOOD))]
   for rule, (crate, path, code) in PLANTS.items():
@@ -111,4 +127,4 @@ def main():
   print(*told[:40], f"{len(shown)} contracts of {len(crates)} crates, {len(PLANTS)} planted faults, {len(told)} faults", sep="\n")
   return bool(told)
 
-if __name__ == "__main__": sys.exit(main())
+if __name__ == "__main__": sys.exit(uses(pathlib.Path(sys.argv[2]).resolve()) if "--uses" in sys.argv else main())

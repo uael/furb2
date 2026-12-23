@@ -1,0 +1,7 @@
+about = "A list of what people want, in their own words, which ends each wish only by a proof."
+default = true  # whether each mind runs it from its start
+
+[settings.push]
+type = "yes or no"
+default = true
+about = "Whether a mind that comes to rest goes on by itself with what is still open, once for each state of the list"

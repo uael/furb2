@@ -753,6 +753,12 @@ def asked_back(s):
   s.until("sleep", 20, lambda: "clock" in str(s.rows("select said from waits where mind = 'kid'")))
   s.send({"key": "back", "to": "kid", "command": f"/rewind {here[6:]}"})
   law(str(s.answer(id, most=20)).startswith("refused: "), "the asker got", s.said("close"))
+  (s.folder / "h/kits/scripted/words").write_text("await bash('sleep 60')")
+  asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+  s.until("the work of furb ask", 20, lambda: any(mind == "main" and name.startswith("bash") for mind, name in s.acts()))
+  [[row]] = s.rows("select max(row) from fact where mind = 'main' and kind = 'prompt' and cause = 0")
+  s.send({"key": "again", "to": "main", "command": f"/rewind {row}"})
+  law("went back to before this task" in asked.communicate(timeout=30)[1] and asked.returncode, "furb ask ends with", asked.returncode)
 
 def play(name):
   began, s = time.monotonic(), None

@@ -1,7 +1,7 @@
 //! back: how a mind goes back to a moment of its past. What it began since is stopped first, then its heap opens as it was, and there it hears
 //! that it came back. The act that asks for it stays open until that stands in the log, so a kill on the way begins it again.
 use super::{Name, Session, Task, id};
-use crate::{act::{self, Act}, fault::{Fault, Result}};
+use crate::{Fault, Result, act::{self, Act}};
 use furb_log::Event;
 use serde_json::json;
 

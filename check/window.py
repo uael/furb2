@@ -297,6 +297,37 @@ def people(w):
     w.until("heard"); bob.until("@ada"); bob.until("heard")
   finally: bob.kill()
 
+def rewinds(w):
+  """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
+  file = w.base / "room/a"; file.write_text("one\n")
+  subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
+  w.until("● script")
+  w.type("Write two\r"); w.until("wrote it"); w.rest(1)
+  assert file.read_text() == "two\n"
+  w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
+  w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
+  w.until("Take back, from Write two"); w.type("\r")
+  w.until("message set aside"); w.until("│ Write two")
+  w.until("are as they were"); w.rest(0.5)
+  assert file.read_text() == "one\n" and "wrote it" not in w.text(), w.text()
+  shown(w, "back")
+  at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
+  w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
+  shown(w, "open")
+  w.type("\x15" + re.search(r"/rewind \d+", w.text())[0] + "\r")
+  end = time.monotonic() + 10
+  while file.read_text() != "two\n":
+    assert time.monotonic() < end, w.text()
+    w.rest(0.2)
+  w.until("wrote it"); w.rest(0.5)
+  shown(w, "undone")
+
+def shown(w, name):
+  """Keep the screen for who looks at it, when a folder is named for that."""
+  if place := os.environ.get("FURB_SCREENS"):
+    look = lambda c: [c.data, c.fg, c.bg, c.bold, c.reverse]
+    pathlib.Path(place, f"{name}.json").write_text(json.dumps([[look(w.screen.buffer[y][x]) for x in range(w.screen.columns)] for y in range(w.screen.lines)]))
+
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
   w.until("● script")
@@ -310,11 +341,51 @@ def settings(w):
   assert "quiet = 45" not in (w.base / "home/furb.toml").read_text()
   w.type("\x1b"); w.until("enter send")
 
+def wishes(w):
+  """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
+  w.until("● script")
+  w.type("Make a.txt. Always write short texts. And paint it blue.\r")
+  w.until("▎ no proof yet")
+  w.until("2 open +1 rule"); w.until("wish1 Make a.txt")
+  assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
+  w.type("go\r"); w.until("▎ proved"); w.until("1 open +1 rule +1 done")
+  w.rest(0.5); w.daemon(); w.kill()
+  shutil.rmtree(w.session()); w.open()
+  w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until("(?m)^ ∞ +1 rule +1 done")
+  w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
+  w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
+  w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
+  w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
+  (w.room / "a.txt").unlink()
+  w.type("p"); w.until("its proof fails now", 10); w.until("1 open")
+  w.type("\x1b"); w.until("enter send")
+
 WORDS = {
+  "rewinds": 'await bash("echo two > a")\ntell("wrote it")',
+  "wishes": '''await wish("Make a.txt")
+await wish("Always write short texts", rule=True)
+await wish("paint it blue")
+await wish("")
+tell("sorted")
+---
+try: await prove("wish1", "test -f a.txt")
+except Refused: tell("no proof yet")
+---
+await bash("touch a.txt")
+await prove("wish1", "test -f a.txt")
+await wish("")
+tell("proved")
+---
+tell("heard")''',
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
+SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi)}
+BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
+for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
+  exec(compile(path.read_text(), str(path), "exec"), kit := {})
+  for name, (words, f) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name] = words, f
 
 def main():
   names = sys.argv[1:]
@@ -330,7 +401,8 @@ def main():
     (base / "room").mkdir()
     kit = base / "home/kits/script"
     kit.mkdir(parents=True)
-    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
+    off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name in BARE else ""
+    (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
     (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))

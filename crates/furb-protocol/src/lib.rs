@@ -1,0 +1,240 @@
+//! What a client and a session say to each other, and how a client reaches the daemon of a session.
+//!
+//! A *session* is one folder of work in which people and minds act. A *mind* is one model with its living Python. One *daemon* serves a
+//! session through a socket, its *door*. A *client* is whoever connects there, such as the window or `furb ask`. Each side writes one JSON
+//! object to a line.
+//!
+//! [`Site`] says where a session stands and starts its daemon. [`talk`] is a whole client. A daemon reads its clients by [`lines`] and
+//! [`Caller::asked`].
+//!
+//! # What a client reads
+//!
+//! It says `{"who": "ada"}` first, and `{"facts": n}` to read each row of the log after n, then each new one as it comes.
+//! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
+//! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
+//!
+//! Who reads facts also gets what no row holds:
+//! - `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each change.
+//! - `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
+//! - `{"halted": [[mind, why]]}` names each mind that cannot go on.
+//! - `{"minds": {name: {"model": m, "used": n, "window": w}}}` says what model each mind has, how many tokens its last reply read and how many
+//!   that model can read, at each change.
+//!
+//! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}` and `{"look": k, "models": true}` ask for what no log holds, and
+//! `{"seen": k, "files": [[path, text]]}`, or `paths` or `models` in its place, answers once.
+//!
+//! # What a client says
+//!
+//! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
+//! `{"key": k, "to": mind, "stop": name}` are events. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
+//!
+//! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
+//! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as fact n, which is row r of its mind, and
+//! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the shape. A field that nobody knows is
+//! passed over.
+//!
+//! The event `["back", row, model, [names], given]` in a mind says that it is again what it was before that row, and that of its acts only those
+//! names still stand. The facts from that row up to this event are no part of its past any more, and stay in the log.
+//!
+//! # Commands
+//!
+//! `{"key": k, "to": mind, "command": "/model opus"}` is an event as well: it calls the function `model` of that mind with no model between.
+//! After `kept` with the row r, its answer is the fact `["tell", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
+//! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
+//!
+//! `{"commands": {mind: [{"name": "bash", "about": text, "words": [{"name": "command", "type": "text", "must": true}, {"name": "timeout",
+//! "type": "number", "must": false, "default": 600}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
+//! their order and the last of them takes the rest of the line. The others are given as `timeout=60`, before or after those. A command
+//! where none must be there takes all in their order.
+//!
+//! # Settings
+//!
+//! `{"config": {"keys": [{"key": "kits.clock.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
+//! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line`
+//! are null when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of
+//! these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it
+//! stands: `{"file": path}`, `{"env": name}` or `{"keychain": service}`. `kits.<name>.on` turns a kit on and off, and comes with
+//! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
+//!
+//! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
+//! it back. Its answer names the file, the line, the old value and the new one.
+
+use compio::net::UnixStream;
+use serde_json::Value;
+use std::{fs, io, path::PathBuf, process::Child, result};
+
+mod door;
+mod fault;
+mod site;
+
+/// The mind that a person speaks to when he names nobody.
+pub const MAIN: &str = "main";
+
+/// Why no session can be reached, or why it refused, in words for a person.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct Fault(String);
+
+/// What a session gives, or why it cannot be reached.
+pub type Result<T> = result::Result<T, Fault>;
+
+/// Where a session stands, and with what its daemon is started.
+pub struct Site {
+  /// The folder with all that the session keeps.
+  pub session: PathBuf,
+  /// The folder in which it works.
+  pub folder: PathBuf,
+  /// What names the session of one run, whose daemon ends with the process that started it. A session that stays has none.
+  pub once: Option<String>,
+  /// The model of that run, over each file of settings.
+  pub model: Option<String>,
+}
+
+/// The daemon that this process started, if it did. Give the same one to each [`talk`] of a session.
+#[derive(Default)]
+pub struct Daemon {
+  child: Option<Child>,
+  starts: u32,
+}
+
+/// What a session knows of who speaks through one connection.
+pub struct Caller {
+  /// His name, which begins with `@`.
+  pub who: String,
+  /// The last fact that he has, once he reads facts.
+  pub from: Option<i64>,
+  /// How many rows before the end he wants at most, until that is done.
+  pub last: Option<i64>,
+}
+
+/// What a line of a client asks of a session.
+pub enum Asked {
+  /// Nothing more than what the [`Caller`] holds now.
+  Nothing,
+  /// The last `most` rows before the row `before`.
+  Older {
+    /// The row.
+    before: i64,
+    /// How many at most.
+    most: i64,
+  },
+  /// Something that no log holds. The answer names `key`.
+  Look {
+    /// What the client calls this question.
+    key: String,
+    /// What it wants to see.
+    look: Look,
+  },
+  /// An event for the mind `to`, such as `["say", "@ada", "", "", "hello"]`.
+  Event {
+    /// The mind.
+    to: String,
+    /// The key of the client, by which the event counts once.
+    key: String,
+    /// The event.
+    words: Vec<Value>,
+  },
+  /// An answer to the prompt `name` that the mind `to` asked people.
+  Answer {
+    /// The mind.
+    to: String,
+    /// The prompt, such as `prompt7`.
+    name: String,
+    /// The key of the client, by which the answer counts once.
+    key: String,
+    /// The answer.
+    value: Value,
+  },
+}
+
+/// What a client can ask to see and no log holds.
+pub enum Look {
+  /// The files that fit these patterns, each with its text, up to `most` bytes.
+  Files {
+    /// Such as `src/*.rs`.
+    patterns: Vec<String>,
+    /// How much at most.
+    most: usize,
+  },
+  /// The paths that hold this word, for an input that completes it.
+  Paths(String),
+  /// The models that can answer.
+  Models,
+}
+
+/// Reaching a session.
+impl Site {
+  /// The socket at which its daemon listens.
+  pub fn door(&self) -> PathBuf {
+    site::door(self)
+  }
+
+  /// The right to serve this session, for as long as the file is held, or nothing while another daemon has it.
+  pub fn lock(&self) -> Result<Option<fs::File>> {
+    site::lock(self)
+  }
+
+  /// Starts a daemon and does not wait for it. It outlives this process, unless the session is that of one run: that one ends when its stdin
+  /// does, so also when this process is killed.
+  pub fn start(&self) -> Result<Child> {
+    site::start(self)
+  }
+}
+
+impl Daemon {
+  /// Lets the daemon of a run end: its stdin ends, so it stops its jobs and goes. One that does not go is killed.
+  pub fn end(self) -> io::Result<()> {
+    site::end(self)
+  }
+}
+
+/// Says one event to a session, and gives `each` line that comes back, from the row of that event on, until `each` gives true. With no event
+/// it gives all facts. It starts a daemon when none runs.
+///
+/// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once.
+pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
+  site::talk(site, daemon, event, each)
+}
+
+/// A key that no other event has.
+pub fn key() -> String {
+  site::key()
+}
+
+/// Serving clients.
+impl Caller {
+  /// Somebody who has not said his name yet.
+  pub fn new() -> Self {
+    Self { who: "@somebody".to_owned(), from: None, last: None }
+  }
+
+  /// Reads one line of this client, or says why it cannot be. What it tells of himself stands in the fields after it.
+  pub fn asked(&mut self, line: &str) -> result::Result<Asked, String> {
+    self.read(line)
+  }
+}
+
+impl Default for Caller {
+  fn default() -> Self {
+    Self::new()
+  }
+}
+
+/// The next whole lines of a client, with the start of the one after them, or nothing once he left. Give that start back as `rest`.
+pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
+  door::lines(stream, rest).await
+}
+
+/// Writes to a client, and says whether he is still there.
+pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
+  door::send(stream, bytes).await
+}
+
+/// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
+/// and the rest of what the provider says of them. That is `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
+/// the model, and for how many seconds the cache `keeps` it.
+///
+/// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
+pub fn replied(out: &str) -> result::Result<Value, String> {
+  door::replied(out)
+}

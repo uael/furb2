@@ -45,6 +45,11 @@ def folded(below, i):
 
 for sort in "talk", "work", "ask", "note": wrap(sort)(folded)
 
+@wrap("hides")
+def keeps(below, a):
+  """The kit keeps the files for nobody in particular, so that is seen only once it lasts."""
+  return below or a.lasted < 1 and (a.kind == "bash" and "/ furb keeps the files as they are now" in f"/{a.words[0]}".replace("\n#", "/") or a.kind == "files" and "../.git/HEAD" in a.words[0])
+
 @key("click")
 def opened(name):
   what, _, which = name.partition(" ")
