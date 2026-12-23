@@ -90,9 +90,9 @@ def done(w):
     assert time.monotonic() < end, "his words never came:\n" + w.text()
     w.read(0.02)
 def input_(w):
-  """The text of the input."""
+  """The text of the input, without what the window says of the context at its right."""
   rows = re.findall(r"(?:^ *▎.*\n?)+", w.text(), re.M)  # his messages in the room have the same bar, and the input is the last of them
-  return " ".join(rows[-1].replace("▎", " ").split()) if rows else ""
+  return " ".join(re.sub(r" {2,}(no answer yet|(≈ )?[\d.,]+[kM]? read|(≈ )?[\d.]+% used) *$", "", rows[-1].replace("▎", " "), flags=re.M).split()) if rows else ""
 def all_(text, least):
   """Each word from the first on stands once, up to the last that was said."""
   got = re.findall("|".join(WORDS), text.lower())
@@ -172,7 +172,7 @@ def case_alone(w, fake):
 
 def case_crash(w, fake):
   """The program dies while he speaks: the window says so and starts it again, and the words come."""
-  ready(w); hold(w, 2.5)
+  ready(w); hold(w, 3.5)
   subprocess.run(["pkill", "-KILL", "-P", str(w.pid)]); w.until("hear.py of dictation ended"); w.type(UP)
   w.until("dictates", 10); done(w); all_(input_(w), 3)
 
