@@ -218,7 +218,7 @@ def listen(child, reply, settings, told, begun):
         if reply.sent:
           raise Fault('cut', 'Claude Code began another reply')
         used, thought['by'] = dict(event['message'].get('usage') or {}), event['message'].get('model')
-        begun()
+        begun(spent(used))
       elif event['type'] == 'content_block_start' and 'thinking' in event['content_block']['type']:
         say(waits='Claude thinks', until=None)
       elif event['type'] == 'content_block_delta' and event['delta']['type'] == 'text_delta':
@@ -239,8 +239,12 @@ def listen(child, reply, settings, told, begun):
     with open('claude.err') as file:
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
+  return spent(used, window, usd), thought
+
+
+def spent(used, window=None, usd=None):
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}, thought
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}
 
 
 def main():
@@ -272,8 +276,9 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda: tidy(begun))
-      say(done=dict(done, plan=name not in accounts.billed, who=payer.within(2) or name))
+      paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or name)
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
+      say(done=paid(done, 2))
       return tidy(lambda: accounts.held(name, thought if thought['blocks'] else None, thought.get('by')))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))

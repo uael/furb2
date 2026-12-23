@@ -1,7 +1,7 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, Refused};
-use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
-use serde::{Deserialize, Serialize};
+use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, May, Refused, Stage, What};
+use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Value, json, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap};
 
@@ -16,108 +16,157 @@ fn said(words: &impl Serialize) -> String {
 }
 
 /// A text of a line, which stands in it as it is unless a sign of it is escaped.
-#[derive(Deserialize, Serialize)]
+#[derive(Clone, Default, Deserialize, Serialize)]
+#[serde(default)]
 struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(default)]
 struct Line<'a> {
-  who: Option<String>,
+  login: Option<String>,
+  window: bool,
   entries: Option<BTreeMap<String, i64>>,
   last: Option<i64>,
   before: Option<i64>,
   past: Option<i64>,
-  #[serde(default)]
-  agents: bool,
+  agents: Option<IgnoredAny>,
+  people: Option<IgnoredAny>,
   begin: Option<Begin>,
   end: Option<String>,
   most: Option<i64>,
-  look: Option<String>,
   files: Option<Vec<String>>,
   paths: Option<String>,
-  #[serde(borrow, default, rename = "for")]
-  reader: Cow<'a, str>,
-  #[serde(borrow, default)]
-  key: Cow<'a, str>,
-  #[serde(borrow, default)]
-  to: Cow<'a, str>,
-  #[serde(borrow, default)]
-  about: Cow<'a, str>,
+  #[serde(borrow)]
+  look: Option<Word<'a>>,
+  #[serde(borrow, rename = "for")]
+  reader: Word<'a>,
+  #[serde(borrow)]
+  key: Word<'a>,
+  #[serde(borrow)]
+  to: Word<'a>,
+  #[serde(borrow)]
+  about: Word<'a>,
   #[serde(borrow)]
   say: Option<Word<'a>>,
   #[serde(borrow)]
   ask: Option<Word<'a>>,
   #[serde(borrow)]
   command: Option<Word<'a>>,
-  #[serde(borrow, default)]
-  answer_type: Cow<'a, str>,
-  #[serde(borrow, default)]
+  #[serde(borrow)]
+  answer_type: Word<'a>,
+  #[serde(borrow)]
   first_programs: Vec<Word<'a>>,
   #[serde(borrow)]
   stop: Option<Word<'a>>,
   #[serde(borrow)]
   answer: Option<Word<'a>>,
-  #[serde(borrow, default)]
+  #[serde(borrow)]
   value: Option<&'a RawValue>,
 }
 
+impl Line<'_> {
+  fn needs(&self) -> May {
+    if self.command.is_some() || self.begin.is_some() || self.end.is_some() {
+      May::Command
+    } else if self.ask.is_some() {
+      May::asking(&self.answer_type.0, !self.first_programs.is_empty())
+    } else if self.say.is_some() || self.answer.is_some() || self.stop.is_some() {
+      May::Speak
+    } else {
+      May::Read
+    }
+  }
+}
+
+pub(crate) fn may(word: &str) -> Result<May, String> {
+  let known = [May::Nothing, May::Read, May::Speak, May::Command].into_iter().find(|may| may.word() == word);
+  known.ok_or_else(|| format!("a person may read, speak or command, each with those before it, or nothing, and not {word:?}"))
+}
+
+pub(crate) const fn word(may: May) -> &'static str {
+  match may {
+    May::Nothing => "nothing",
+    May::Read => "read",
+    May::Speak => "speak",
+    May::Command => "command",
+  }
+}
+
+pub(crate) fn person(word: &str) -> Result<String, String> {
+  let plain = word.strip_prefix('@').unwrap_or(word);
+  let fits = plain.starts_with(|sign: char| sign.is_ascii_alphanumeric()) && plain.chars().all(|sign| sign.is_ascii_alphanumeric() || "._-".contains(sign));
+  if fits && plain != "people" { Ok(format!("@{plain}")) } else { Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob")) }
+}
+
 impl Caller {
-  pub(crate) fn read<'a>(&mut self, text: &'a str) -> Result<Asked<'a>, Refused<'a>> {
+  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
     let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
-    let told = line.who.is_some() || line.entries.is_some();
-    if let Some(who) = &line.who {
-      self.who = format!("@{}", who.trim_start_matches('@'));
+    let (Word(key), Word(to)) = (line.look.as_ref().unwrap_or(&line.key).clone(), line.to.clone());
+    match self.what(line, text, (may, owner)) {
+      Ok(what) => Ok(Asked { key, to: if to.is_empty() { MAIN.into() } else { to }, what }),
+      Err(why) => Err(Refused { key, why }),
+    }
+  }
+
+  /// A login comes before all else, so nothing that a guest says can hold one.
+  fn what<'a>(&mut self, line: Line<'a>, whole: &str, (may, owner): (May, &str)) -> Result<What<'a>, String> {
+    let (fresh, reads, needs) = (self.stage == Stage::Fresh, line.entries.is_some(), line.needs());
+    if fresh {
+      self.stage = Stage::Speaks;
+    }
+    if let Some(name) = line.login {
+      return if fresh { Ok(What::Login(name)) } else { Err("only a login says who somebody is".to_owned()) };
+    }
+    if may < needs {
+      let (may, needs, who) = (may.word(), needs.word(), self.who.trim_start_matches('@'));
+      return Err(format!("you may {may} here, and not {needs}: {owner} can change that with /allow {who} {needs}"));
     }
     if let Some(from) = line.entries {
-      (self.from, self.last) = (Some(from), line.last);
+      (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
-    let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
     if let Some(before) = line.before {
-      return Ok(Asked::Older { to: to.into_owned(), before, most: line.most.unwrap_or(400).clamp(0, 4000) });
+      return Ok(What::Older(before, line.most.unwrap_or(400).clamp(0, 4000)));
     }
-    if let Some(key) = line.look {
-      if line.agents {
-        return Ok(Asked::Agents { key });
-      }
-      if let Some(row) = line.past {
-        return Ok(Asked::Past { to: to.into_owned(), key, row });
-      }
+    if line.look.is_some() {
       let most = line.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
-      let look = match (line.files, line.paths) {
-        (Some(patterns), _) => Look::Files { patterns, most },
-        (None, Some(word)) => Look::Paths(word),
-        (None, None) => Look::Models,
-      };
-      return Ok(Asked::Look { key, look });
+      return Ok(match (line.past, line.files, line.paths) {
+        _ if line.agents.is_some() => What::Agents,
+        _ if line.people.is_some() => What::People,
+        (Some(row), ..) => What::Past(row),
+        // The files of the owner are open to who could read them with a command as well.
+        (_, Some(patterns), _) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
+        (_, _, Some(word)) => What::Look(Look::Paths(word)),
+        _ => What::Look(Look::Models),
+      });
     }
-    let Line { begin, end, key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
-    if key.is_empty() && ([&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) || begin.is_some() || end.is_some()) {
-      return Err(Refused { key, why: "an event needs a key".to_owned() });
+    if line.key.0.is_empty() && needs > May::Read {
+      return Err("an event needs a key".to_owned());
     }
-    if let Some(begin) = begin {
-      return Ok(Asked::Begin { label: to.into_owned(), key: key.into_owned(), begin });
-    }
-    if let Some(how) = end {
-      return Ok(Asked::End { to: to.into_owned(), key: key.into_owned(), delete: how == "delete" });
-    }
-    if let Some(name) = answer {
-      return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
-    }
-    let said = if let Some(text) = say {
-      said(&("message", &self.who, reader, about, text))
-    } else if let Some(text) = ask {
-      said(&("ask", (), if answer_type.is_empty() { "str" } else { &answer_type }, text, first_programs, &self.who))
-    } else if let Some(text) = &command {
-      said(&("command", &self.who, text))
-    } else if let Some(name) = stop {
-      said(&("stop", name))
-    } else if key.is_empty() && told {
-      return Ok(Asked::Nothing);
+    let who = &self.who;
+    Ok(if let Some(begin) = line.begin {
+      What::Begin(begin)
+    } else if let Some(how) = line.end {
+      What::End(how == "delete")
+    } else if let Some(Word(name)) = line.answer {
+      What::Answer(name, line.value.unwrap_or(RawValue::NULL))
+    } else if let Some(text) = line.say {
+      What::Event(said(&("message", who, line.reader, line.about, text)), None)
+    } else if let Some(text) = line.ask {
+      let Word(answer_type) = &line.answer_type;
+      What::Event(said(&("ask", (), if answer_type.is_empty() { "str" } else { answer_type }, text, line.first_programs, who)), None)
+    } else if let Some(Word(text)) = line.command {
+      What::Event(said(&("command", who, &text)), Some(text))
+    } else if let Some(Word(name)) = line.stop {
+      if name.is_empty() { What::Stop } else { What::Event(said(&("stop", name)), None) }
     } else {
-      let words: BTreeMap<String, Value> = serde_json::from_str(text).unwrap_or_default();
-      let words: Vec<&str> = words.keys().map(String::as_str).collect();
-      return Err(Refused { key, why: format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin or end", words.join(", ")) });
-    };
-    Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
+      // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
+      let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
+      if !reads && !words.is_empty() {
+        let words: Vec<&str> = words.keys().map(String::as_str).collect();
+        return Err(format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin or end", words.join(", ")));
+      }
+      What::Nothing
+    })
   }
 }
 
@@ -138,9 +187,18 @@ pub(crate) async fn lines(mut stream: &UnixStream, mut text: Vec<u8>) -> Option<
   }
 }
 
-pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
+pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec<u8>) {
   let BufResult(got, bytes) = stream.write_all(bytes).await;
-  (got.is_ok(), bytes)
+  let ended = !last || stream.shutdown().await.is_ok();
+  (got.is_ok() && ended, bytes)
+}
+
+pub(crate) fn spent(out: &str) -> Option<Value> {
+  let said = |line: &str| {
+    let line: Value = serde_json::from_str(line).ok()?;
+    line.get("done").or_else(|| line.get("spent")).cloned()
+  };
+  out.lines().rev().find_map(said).map(|spent| json!([null, 0, spent]))
 }
 
 pub(crate) fn replied(out: &str) -> Result<Value, String> {
@@ -159,4 +217,17 @@ pub(crate) fn replied(out: &str) -> Result<Value, String> {
     }
   }
   spent.map(|(used, done)| json!([code, used, done])).ok_or_else(|| "the provider ended before its reply did".to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+  use super::*;
+
+  #[test]
+  fn a_name_holds_nothing_that_a_shell_or_a_file_of_keys_reads() {
+    assert_eq!(person("@bob.b-2"), Ok("@bob.b-2".to_owned()));
+    for bad in ["", "@", "people", "a b", "a\"b", "a'b", "-a", "a\nb", "$a"] {
+      assert!(person(bad).is_err(), "{bad:?}");
+    }
+  }
 }

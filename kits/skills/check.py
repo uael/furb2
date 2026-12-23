@@ -3,8 +3,10 @@
 PROGRAMS = ["await skill('x')", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
+  ("a description over several lines is cut", "(?:\\n\\1[ \\t]+.*|\\n(?=\\n))*", ""),
+  ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
-  ("a compaction loses the list", '"set", "forget")\nasync def listed', '"set")\nasync def listed'),
+  ("a compaction loses the list", '"set", "forget", "back")\nasync def listed', '"set", "back")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
   ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
   ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
@@ -19,8 +21,8 @@ KITS = {"$FURB_HOME/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none
 def files(walk):
   text = lambda name: f"---\nname: {name}\ndescription: Use when {name}.\n---\n"
   return {
-    ".agents/skills/x/SKILL.md": text("x") + "what x knows\nfurb: none.py",
-    ".agents/skills/y/SKILL.md": "---\nname: y\ndescription: Use when y.\nmetadata:\n  furb: code.py\n---\nwhat y knows",
+    ".agents/skills/x/SKILL.md": "---\nname: x\ndescription: >-\n  Use when\n\n  x.\n---\n" + "what x knows\nfurb: none.py",
+    ".agents/skills/y/SKILL.md": "---\nname: y\ndescription: \"Use when\n  y.\"\nmetadata:\n  furb: code.py\n  of: y\n---\nwhat y knows",
     ".agents/skills/y/code.py": f"def more():\n  'Give a number.'\n  return {getattr(walk, 'edited', 2)}\n\n@on('tick')\ndef _hear(*_): pass",
     "~/.agents/skills/x/SKILL.md": "---\ndescription: hidden\n---\n",
     **{f"{kit}/skills/{name}/SKILL.md": text(name) for kit, name in KITS.items()},
@@ -40,7 +42,7 @@ def world(walk):
 
 def asked(walk):
   furb = walk.furb
-  heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0]]
+  heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and " to @" not in t[0]]
   if any(text not in getattr(walk, "unheard", ()) for text in heard): walk.law("more" in walk.kernel.names, "skills", "a message names y, and its code does not run when the model is asked")
   lists, names = [t[1] for t in furb.history if t[0] == "skills"], "c" * ("compact" in walk.on) + "hpxyz"
   walk.law([sorted(text.split("\n")) for text in lists[-1:]] == [[f"{n}{' (runs code)' * (n in 'cy')}: Use when {n}." for n in names]], "found", "the kits that are on bring", names, "and the last list is", lists[-1:])

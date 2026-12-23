@@ -24,32 +24,30 @@ pub(crate) fn put(path: &Path, text: &[u8], before: Option<&str>, after: &str) -
   let (path, new) = beside(path, after)?;
   let turn = turn(&path)?;
   lay(&path, &new, text)?;
-  let Some(before) = before else {
-    let done = match renameat_with(CWD, &new, CWD, &path, RenameFlags::NOREPLACE) {
-      Err(why) if lacks(why) && !path.exists() => fs::rename(&new, &path).map(|()| true),
-      Ok(()) => Ok(true),
-      Err(why) if lacks(why) || why == Errno::EXIST => fs::remove_file(&new).map(|()| false),
-      Err(why) => Err(why.into()),
-    };
-    turn.sync_all()?;
-    return done;
-  };
-  match exchange(&new, &path) {
-    Ok(()) => {}
-    Err(why) if lacks(why) && held(&path)? == before => {
-      fs::rename(&new, &path)?;
-      turn.sync_all()?;
-      return Ok(true);
+  let how = if before.is_some() { RenameFlags::EXCHANGE } else { RenameFlags::NOREPLACE };
+  let done = match renameat_with(CWD, &new, CWD, &path, how) {
+    Ok(()) => {
+      let was = if before.is_some() { held(&new)? } else { None };
+      let same = was.as_deref() == before;
+      if !same {
+        back(&path, &new, after.to_owned(), was.unwrap_or_default())?;
+      }
+      same
     }
-    Err(why) if lacks(why) || why == Errno::NOENT => return fs::remove_file(&new).map(|()| false),
+    Err(why) if lacks(why) => {
+      let same = held(&path)?.as_deref() == before;
+      if same {
+        fs::rename(&new, &path)?;
+      }
+      same
+    }
+    Err(Errno::EXIST | Errno::NOENT) => false,
     Err(why) => return Err(why.into()),
+  };
+  // Beside it stands now the text that was replaced, or the new one that found no place.
+  if new.exists() {
+    fs::remove_file(&new)?;
   }
-  let was = held(&new)?;
-  let done = was == before;
-  if !done {
-    back(&path, &new, after.to_owned(), was)?;
-  }
-  fs::remove_file(&new)?;
   turn.sync_all()?;
   Ok(done)
 }
@@ -61,12 +59,9 @@ pub(crate) fn cleared(path: &Path, before: Option<&str>, after: &str) -> io::Res
     return Ok(());
   }
   let _turn = turn(&path)?;
-  let was = match held(&new) {
-    Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(()),  // another session wrote the same text, and has ended
-    was => was?,
-  };
+  let Some(was) = held(&new)? else { return Ok(()) };  // another session wrote the same text, and has ended
   // Beside the old text stands the new one, or the part of it that was written before the kill.
-  if before.is_some_and(|before| before != was) && was != after && held(&path).is_ok_and(|now| now == after) {
+  if before.is_some_and(|before| before != was) && was != after && held(&path)?.as_deref() == Some(after) {
     back(&path, &new, after.to_owned(), was)?;
   }
   fs::remove_file(&new)
@@ -75,12 +70,11 @@ pub(crate) fn cleared(path: &Path, before: Option<&str>, after: &str) -> io::Res
 /// Gives a place back to the text `was`, which stands beside it. Who writes there meanwhile is newer, so his text is the one that stays.
 fn back(path: &Path, new: &Path, mut placed: String, mut was: String) -> io::Result<()> {
   loop {
-    match exchange(new, path) {
-      Ok(()) => {}
+    match renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE) {
       Err(Errno::NOENT) => return Ok(()),  // someone took the file away meanwhile
-      Err(why) => return Err(why.into()),
+      done => done?,
     }
-    let now = held(new)?;
+    let now = held(new)?.unwrap_or_default();
     if now == placed {
       return Ok(());
     }
@@ -100,10 +94,6 @@ pub(crate) fn aside(path: &Path) -> io::Result<PathBuf> {
       Err(why) => return Err(why.into()),
     }
   }
-}
-
-fn exchange(new: &Path, path: &Path) -> Result<(), Errno> {
-  renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE)
 }
 
 /// Whether a disk knows no such rename, or no lock.
@@ -126,15 +116,19 @@ fn turn(path: &Path) -> io::Result<fs::File> {
   }
 }
 
-fn held(path: &Path) -> io::Result<String> {
-  fs::read(path).map(|text| digest(&text))
+/// The digest of a file, or nothing where none stands.
+fn held(path: &Path) -> io::Result<Option<String>> {
+  match fs::read(path) {
+    Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
+    text => text.map(|text| Some(digest(&text))),
+  }
 }
 
 /// The file that a path names, also through a link, and the one beside it in which a text for it is written first.
 fn beside(path: &Path, mark: &str) -> io::Result<(PathBuf, PathBuf)> {
   let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-  let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return Err(io::Error::other("no name of a file")) };
-  let new = folder.join(format!(".{}.{mark:.16}.new", name.display()));
+  let name = path.file_name().ok_or_else(|| io::Error::other("no name of a file"))?;
+  let new = path.with_file_name(format!(".{}.{mark:.16}.new", name.display()));
   Ok((path, new))
 }
 
