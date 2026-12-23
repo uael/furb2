@@ -52,6 +52,7 @@ What the build added:
   is refused whole, and a schema that cannot be written stops no change of a setting.
 - `off` acts on what runs (90): a reply whose kit was turned off is cut, and a kit that an agent loaded goes also when `off` changes no value,
   since that kit was off in the files before. To check at the start of a reply alone (30) let a provider that was off write for minutes.
+  One gap: `Session::turn` asks whether any kit that is on answers the model. With two kits for one model, the reply of the one turned off goes on.
 - Open, and decided (88): what a project brings runs only after the person said yes to it. Today a folder that he clones can hold a kit named
   `claude`, or a `kits.claude.command` in its file, and both run at the first start. A setting `trust`, in the file of the person alone and by default
   in his part for that folder, lists `<kit> <digest of all its files>` and `<key> <digest of its value>`. `/config trust yes` accepts all that waits,
