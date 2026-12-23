@@ -1,6 +1,6 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
-use crate::{act, shipped::Shipped};
+use crate::{Kit, Known, Shipped, Wish};
 use furb_machine::files::{self, Answer, Places};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
@@ -33,18 +33,6 @@ pub(crate) struct Setting {
   fields: Vec<Self>,
 }
 
-#[derive(Clone, Debug)]
-pub(crate) struct Kit {
-  pub(crate) name: String,
-  pub(crate) folder: PathBuf,
-  pub(crate) needs: Vec<String>,
-  pub(crate) models: Vec<String>,
-  pub(crate) program: String,
-  about: String,
-  default: bool,
-  settings: Vec<Setting>,
-}
-
 /// A setting with its value of now.
 #[derive(Clone, Debug)]
 pub(crate) struct Key {
@@ -66,9 +54,6 @@ pub(crate) struct Wrong {
   key: String,
   why: String,
 }
-
-/// The value of each key that is no default, as the log last said it, with its file and its line.
-pub(crate) type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
 type Stamp = (PathBuf, Option<(i64, i64, u64, u64)>);
 
@@ -311,14 +296,14 @@ impl Kit {
     })
   }
 
-  pub(crate) fn answers(&self, model: &str) -> bool {
-    let name = model.split('/').next().unwrap_or(model);
-    self.models.iter().any(|one| one.strip_suffix('*').map_or(one == name || one == model, |head| model.starts_with(head)))
-  }
-
   fn on(&self) -> Setting {
     Setting { key: format!("kits.{}.on", self.name), kind: "yes or no".to_owned(), default: json!(self.default), about: self.about.clone(), fields: Vec::new() }
   }
+}
+
+pub(crate) fn answers(kit: &Kit, model: &str) -> bool {
+  let name = model.split('/').next().unwrap_or(model);
+  kit.models.iter().any(|one| one.strip_suffix('*').map_or(one == name || one == model, |head| model.starts_with(head)))
 }
 
 impl Config {
@@ -634,7 +619,7 @@ impl Config {
 
   /// Write a setting into the file where it counts: that of the project when `place` says so, else yours, and there in the part of this
   /// folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
-  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &act::Setting) -> Answer<String> {
+  pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &Wish) -> Answer<String> {
     let (key, place) = (asked.key.as_str(), asked.place.as_str());
     let want = self.wants(key, &asked.value)?;
     let (home, folder) = (&places.home, &places.folder);
