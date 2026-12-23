@@ -3,6 +3,7 @@
 A number behind a way is its weight, and the skill `design` says how one is taken back.
 
 - Each path that the kit asks for counts from the folder of the session. `me.cwd` moves, and the files of the first folder would then be looked for below the second.
+- `stays` holds only what outlives a compaction. A file of a folder where the agent only looked stands in its turns and not there, so ask `_holds(path)` whether it reads one.
 - `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended.
 
 | Question | Decision | Weight, and the strongest other |

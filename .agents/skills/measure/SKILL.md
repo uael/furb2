@@ -71,6 +71,7 @@ For memory, on macOS `footprint <pid>` and never RSS, which misses the compresse
 - The cache holds what stands before the first byte that changed. A time, a count or an order that changes near the front makes all behind it new, at each reply.
 - Judge the cache by how much of the request before it a request reads again, and not by its share of its own input: with all of the past cached, 2,000 new tokens are 95% only from 40,000 on.
 - Fewer tokens in one reply is no gain when it takes one reply more. Count to the end of the task.
+- A rate that was measured over a mix is not that of a part. Characters in a token were 2.2 over all that agents read here, and 3.1 in their prose alone: with the one for both, a start of 64,000 tokens was told as 85,610. Before a number of yours decides, hold it against one real total that it did not come from.
 - A text that is shorter and teaches less costs a wrong turn. Take away what changes no decision, and keep each fact that does.
 
 ### Where agents use furb badly

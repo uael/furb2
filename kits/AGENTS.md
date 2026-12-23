@@ -6,3 +6,4 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, so its words cost as those of `text/` do.
 - A program beside it runs on the `python3` of the person, which is 3.9 on macOS, with nothing installed. On macOS a script finds no `timeout` and no `flock`.
 - A verb of the same name in two kits hides one of them in silence: `grep -n "def NAME" kits/*/agent.py` before you name one.
+- A scene of one kit gives another one its settings by hand, so a new setting breaks it with a `KeyError` in a kit that you did not touch: `git grep -n '"folder": "/kits' kits/*/check.py` names these scenes.
