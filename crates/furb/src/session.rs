@@ -815,7 +815,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "settings": self.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "turns": life.asked, "same": same, "mind": act.0, "folder": self.places.folder, "settings": self.config.given(kit)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { act, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }

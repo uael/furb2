@@ -1,0 +1,275 @@
+#!/usr/bin/env python3
+"""Plays an agent of the Agent Client Protocol, and checks what acp.py makes of it. It asks no model.
+
+Run it with no argument. It also runs the cases on copies with a planted fault, each of which must fail.
+"""
+import json, os, signal, subprocess, sys, tempfile, time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+FAKE = r'''
+"""An agent that speaks the protocol and plays one case. It writes down each message that it gets."""
+import json, sys, time
+
+case, log = sys.argv[1:3]
+OPTIONS = [{'id': 'm', 'category': 'model', 'type': 'select', 'currentValue': 'big', 'options': [{'name': 'All', 'options': [{'value': 'big'}, {'value': 'small'}]}]}]
+
+
+def say(**message):
+  print(json.dumps(dict(message, jsonrpc='2.0')), flush=True)
+
+
+def update(kind, **more):
+  say(method='session/update', params={'sessionId': 's1', 'update': dict(more, sessionUpdate=kind)})
+
+
+def words(text, kind='agent_message_chunk'):
+  update(kind, content={'type': 'text', 'text': text})
+
+
+def hears():
+  line = sys.stdin.readline()
+  if line:
+    with open(log, 'a') as file:
+      file.write(line)
+  return json.loads(line) if line else None
+
+
+print('Welcome to the fake agent', flush=True)
+while True:
+  message = hears()
+  if message is None:
+    time.sleep(60 if case == 'deaf' else 0)
+    break
+  method, id, result = message.get('method'), message.get('id'), {}
+  if method == 'initialize':
+    can = {'loadSession': True} if case == 'load' else {'sessionCapabilities': {'resume': {}}}
+    result = {'protocolVersion': 2 if case == 'draft' else 1, 'agentCapabilities': {} if case == 'forgets' else can}
+  elif method == 'session/new':
+    if case == 'signed out':
+      say(id=id, error={'code': -32000, 'message': 'Not now'})
+      continue
+    result = {'sessionId': 's1', 'configOptions': OPTIONS}
+  elif method in ('session/resume', 'session/load'):
+    if case == 'lost':
+      say(id=id, error={'code': -32603, 'message': 'no such session'})
+      continue
+    if case == 'load':
+      words('An old answer')
+    result = {'configOptions': OPTIONS}
+  elif method == 'session/prompt':
+    result = {'stopReason': 'end_turn', 'usage': {'inputTokens': 20, 'outputTokens': 7, 'cachedReadTokens': 80, 'cachedWriteTokens': 3}}
+    if case == 'dies':
+      sys.exit('Error: usage limit reached')
+    if case in ('silent', 'open'):
+      update('tool_call', toolCallId='t', title='sleep 9')
+      if case == 'open':
+        hears()
+      time.sleep(60)
+    if case in ('refusal', 'max_tokens'):
+      result['stopReason'] = case
+    elif case.startswith('json '):
+      words(case[5:])
+    elif case not in ('load', 'mute'):
+      words('I think', 'agent_thought_chunk')
+      words('I look first.')
+      update('tool_call', toolCallId='t', title='cat a.txt\nand more')
+      if case == 'asks':
+        say(id='p', method='session/request_permission', params={'sessionId': 's1', 'options': [
+          {'optionId': 'no', 'kind': 'reject_once'}, {'optionId': 'always', 'kind': 'allow_always'}, {'optionId': 'yes', 'kind': 'allow_once'}]})
+        hears()
+        say(id='f', method='fs/read_text_file', params={'sessionId': 's1', 'path': '/a'})
+        hears()
+      update('tool_call_update', toolCallId='t', status='completed')
+      words('The ans')
+      update('available_commands_update', availableCommands=[])
+      words('wer')
+  if id is not None:
+    say(id=id, result=result)
+'''
+FIRST = [['start', 'How furb works'], ['prompt1', '@you asks: Do it\n[close with str]'], ['turn', 'prompt1 is asked']]
+MORE = FIRST + [['craft1', "close('The answer')"], ['prompt2', '@you asks: Again\n[close with str]'], ['turn', 'prompt2 is asked']]
+
+
+class Place:
+  """A folder with the fake agent, where the state of its sessions stays between asks."""
+
+  def __init__(self, program, home):
+    self.program, self.home, self.count = program, home, 0
+    with open(os.path.join(home, 'fake.py'), 'w') as file:
+      file.write(FAKE)
+
+  def start(self, case, turns=FIRST, model='acp/fake', command=None, **settings):
+    self.count += 1
+    folder, self.log = os.path.join(self.home, 'jobs', 'main.%d' % self.count), os.path.join(self.home, 'log%d' % self.count)
+    os.makedirs(folder)
+    agents = [{'name': 'fake', 'command': command or "'%s' '%s' '%s' '%s'" % (sys.executable, os.path.join(self.home, 'fake.py'), case, self.log)}]
+    with open(os.path.join(folder, 'ask.json'), 'w') as file:
+      json.dump({'model': model, 'system': 'You are furb.', 'turns': turns, 'same': 0, 'mind': 'main', 'folder': self.home,
+        'settings': dict({'agents': agents, 'permit': True, 'quiet': 20, 'stall': 40}, **settings)}, file)
+    return subprocess.Popen([sys.executable, self.program], cwd=folder, env=dict(os.environ, XDG_STATE_HOME=self.home), stdout=subprocess.PIPE,
+      stderr=subprocess.PIPE, start_new_session=True)
+
+  def ask(self, case, *given, **settings):
+    """Give the reply, what was told while it ran, how it was counted, and why it failed."""
+    child = self.start(case, *given, **settings)
+    try:
+      out, err = child.communicate(timeout=30)
+    except subprocess.TimeoutExpired:
+      os.killpg(child.pid, signal.SIGKILL)
+      raise AssertionError('%s has no end' % case)
+    lines = [json.loads(line) for line in out.decode().splitlines()]
+    return ''.join(line.get('text', '') for line in lines), [line['waits'] for line in lines if 'waits' in line], next(
+      (line['done'] for line in lines if 'done' in line), None), err.decode().strip() if child.returncode else ''
+
+  def got(self, method=None):
+    """What the agent got in the last ask: the messages of a method, or the names of all."""
+    with open(self.log) as file:
+      messages = [json.loads(line) for line in file]
+    return [one for one in messages if one.get('method') == method] if method else [one.get('method') for one in messages]
+
+  def read(self):
+    return self.got('session/prompt')[-1]['params']['prompt'][0]['text']
+
+
+def answer(place):
+  text, waits, done, why = place.ask('plain')
+  assert text == "close('The answer')" and not why, (text, why)
+  assert waits == ['fake: cat a.txt'], waits
+  assert done == {'used': 0, 'read': 80, 'written': 3, 'new': 20, 'out': 7, 'window': None}, done
+  said = place.read()
+  assert '@you asks: Do it' in said and 'answer to prompt1' in said and 'How furb works' not in said and 'close with' not in said, said
+
+
+def goes_on(place):
+  place.ask('plain')
+  text, _, _, why = place.ask('plain', MORE)
+  assert text and place.got() == ['initialize', 'session/resume', 'session/prompt'], (place.got(), why)
+  said = place.read()
+  assert 'Again' in said and 'Do it' not in said and 'answer to prompt2' in said and 'was cut' not in said, said
+
+
+def changed(place):
+  place.ask('plain')
+  place.ask('plain', [['past', 'They did it']] + MORE[3:])
+  said = place.read()
+  assert 'session/new' in place.got() and 'They did it' in said and "close('The answer')" in said, (place.got(), said)
+
+
+def forgets(place):
+  for case in 'forgets', 'lost':
+    place.ask('plain')
+    text, _, _, why = place.ask(case, MORE)
+    assert text and 'session/new' in place.got() and 'Do it' in place.read() and 'Again' in place.read(), (case, place.got(), why)
+
+
+def old_words(place):
+  place.ask('plain')
+  text, _, _, why = place.ask('load', MORE)
+  assert not text and why.startswith('cut: ') and 'session/load' in place.got(), (text, why)
+
+
+def stopped(place):
+  child = place.start('open')
+  child.stdout.readline()
+  child.send_signal(signal.SIGTERM)
+  child.wait(10)
+  deadline = time.time() + 5
+  while 'session/cancel' not in place.got() and time.time() < deadline:
+    time.sleep(0.05)
+  assert place.got()[-1] == 'session/cancel', place.got()
+  os.killpg(child.pid, signal.SIGKILL)
+  child.communicate()
+  text, _, _, why = place.ask('plain')
+  assert text and 'was cut' in place.read() and 'session/resume' in place.got() and 'Do it' in place.read(), (place.got(), why)
+
+
+def leave(place):
+  for permit, id in (True, 'yes'), (False, 'no'):
+    text, _, _, why = place.ask('asks', permit=permit)
+    with open(place.log) as file:
+      heard = {one.get('id'): one for one in map(json.loads, file) if 'method' not in one}
+    assert heard['p']['result']['outcome'] == {'outcome': 'selected', 'optionId': id} and heard['f']['error']['code'] == -32601 and text, (heard, why)
+
+
+def silent(place):
+  _, waits, _, why = place.ask('silent', quiet=0.4, stall=1)
+  assert len(waits) == 2 and 'nothing for 0.4 seconds, since sleep 9' in waits[1] and why.startswith('hangs: '), (waits, why)
+
+
+def faults(place):
+  for case, start in (('signed out', 'needs a person: '), ('draft', 'needs a person: '), ('dies', 'limit: '), ('refusal', 'refused: '), ('max_tokens', 'cut: '), ('mute', 'cut: ')):
+    text, _, done, why = place.ask(case)
+    assert why.startswith(start) and not text and not done and 'Traceback' not in why, (case, text, why)
+  assert 'usage limit reached' in place.ask('dies')[3]
+  for why in place.ask('plain', command='/no/such/program acp')[3], place.ask('plain', model='acp/other')[3]:
+    assert why.startswith('needs a person: ') and 'Traceback' not in why, why
+
+
+def shapes(place):
+  for shape, said, want in (('list[str]', '```json\n["a"]\n```', "close(['a'])"), ('bool', 'true', 'close(True)'), ('bool | None', 'None', 'close(None)'),
+      ("Literal['a', 'b']", 'a', "close('a')"), ('int', 'I cannot say', "close('I cannot say')")):
+    text, _, _, why = place.ask('json ' + said, [['prompt1', 'Say\n[close with %s]' % shape], ['turn', 'prompt1 is asked']])
+    assert text == want and ' %s' % shape in place.read(), (shape, text, why)
+  assert place.ask('plain', [['from @you', 'Hello']])[0] == "tell('The answer')"
+
+
+def models(place):
+  text, _, _, why = place.ask('plain', model='acp/fake/small')
+  assert text and place.got('session/set_config_option')[0]['params'] == {'sessionId': 's1', 'configId': 'm', 'value': 'small'}, (place.got(), why)
+  place.ask('plain', model='acp/fake/big')
+  assert not place.got('session/set_config_option')
+  why = place.ask('plain', model='acp/fake/none')[3]
+  assert why.startswith('needs a person: ') and 'big, small' in why, why
+
+
+def deaf(place):
+  begun = time.time()
+  text, _, _, why = place.ask('deaf')
+  assert text and time.time() - begun < 10, (text, why, time.time() - begun)
+
+
+CASES = answer, goes_on, changed, forgets, old_words, stopped, leave, silent, faults, shapes, models, deaf
+PLANTED = [  # the case that sees it, what stands in acp.py, and what stands there instead
+  (answer, "self.parts.append([None, ''])", 'pass'), (answer, 'if TOLD.match(name)', 'if True'), (answer, "'read': used.get('cachedReadTokens') or 0", "'read': 0"),
+  (goes_on, 'turns[since:]', 'turns'), (goes_on, 'if known and method:', 'if False:'), (goes_on, 'keep(len(turns), False)', 'keep(len(turns), True)'),
+  (changed, "!= known['digest']", '== 0'), (changed, " or new and name.startswith(('reply', 'craft'))", ''), (forgets, "    except Fault as no:\n      if str(no)", "    except OSError as no:\n      if str(no)"),
+  (forgets, '0 if new else', '0 + bool(known) and'), (old_words, 'and not self.replays', ''), (stopped, "agent.send(method='session/cancel'", "dict(method='session/cancel'"),
+  (stopped, 'keep(since, True)', 'pass'), (leave, "if self.settings['permit'] else", 'if True else'), (leave, 'allow_once', 'reject_once'), (leave, "return self.send(id=message['id'], error", "dict(error"),
+  (silent, "say(waits='%s has said", "dict(waits='%s has said"), (silent, "raise Fault('hangs", "raise Fault('stops"), (faults, "no.get('code') == SIGN_IN", 'False and 0'),
+  (faults, 'usage limit|', ''), (faults, "why != 'end_turn'", 'False'), (faults, 'if not said:', 'if False:'), (faults, 'except OSError as no:\n      raise', 'except KeyError as no:\n      raise'),
+  (faults, "hello.get('protocolVersion') != VERSION", 'False'), (shapes, "re.sub(r'\\A```\\w*\\n|\\n```\\s*\\Z', '', said.strip())", 'said'), (shapes, 'json.loads, ast', 'ast.literal_eval, ast'),
+  (shapes, 'if shape is None:', 'if False:'), (models, "found.get('currentValue') != model", 'True'), (models, 'value=model)', "value='big')"), (models, "one.get('options') or [one]", '[one]'),
+  (deaf, 'self.child.kill()', 'self.child.wait()')]
+
+
+def fails(case, program):
+  with tempfile.TemporaryDirectory() as home:
+    try:
+      case(Place(program, os.path.realpath(home)))
+    except Exception as no:
+      return '%s: %s' % (type(no).__name__, no)
+
+
+def main():
+  program, bad = os.path.join(HERE, 'acp.py'), 0
+  with open(program) as file:
+    source = file.read()
+  for case in CASES:
+    why = fails(case, program)
+    bad += bool(why)
+    print(case.__name__, why or 'holds', flush=True)
+  for case, old, new in PLANTED:
+    with tempfile.TemporaryDirectory() as folder:
+      copy = os.path.join(folder, 'acp.py')
+      with open(copy, 'w') as file:
+        file.write(source.replace(old, new))
+      seen = old in source and fails(case, copy)
+    bad += not seen
+    if not seen:
+      print('%s sees no fault when %r is %r' % (case.__name__, old, new), flush=True)
+  print('%d cases, %d planted faults, %d bad' % (len(CASES), len(PLANTED), bad))
+  return bad
+
+
+if __name__ == '__main__':
+  sys.exit(bool(main()))
