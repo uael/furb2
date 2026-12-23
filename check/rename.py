@@ -7,7 +7,7 @@ Without --write it only says what it would do. It ends with a fault while one ol
 A file is read as code, strings and prose. A rule takes a word where its pattern finds it, the first rule wins, and all changes come at once,
 so `tell` can become `say` while `say` becomes `to_inbox`. STRICT words are old wherever they stand. Others are plain English too, so
 they are old only in the forms of a name: called where the file has no function of that name, quoted alone, or read from furb. After --write, `sh interpreter/build.sh --lock` builds the interpreter, whose lock names its files."""
-import collections, io, pathlib, re, subprocess, sys, tokenize
+import collections, contextlib, io, pathlib, re, subprocess, sys, tokenize
 
 RUST = re.compile(r"""(?P<p>//[^\n]*|/\*.*?\*/)|(?P<s>\bb?r(?P<h>\#*)".*?"(?P=h)|\bb?"(?:\\.|[^"\\])*"|"(?:\\.|[^"\\])*")|(?P<k>'(?:\\[^\n]+?|[^\\'\n])'|'\w+)|(?P<c>[^\W\d]\w*)""", re.S)
 SHELL = re.compile(r"""(?P<p>(?:(?<=\s)|^)\#[^\n]*)|(?P<s>"(?:\\.|[^"\\])*"|'[^']*')|(?P<c>[^\W\d]\w*)""", re.M | re.S)
@@ -53,6 +53,8 @@ CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own tha
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
+  ("check/window", "s", r"(?<=def )widget(?=\(box\))", "=framed"),
+  ("/tests/", "s", r"(?<=\[\")close(?=\()", "answer"),
   (r"session\.rs", "c", r"(?<=let )asked(?= = self\.log)", "sent"),
   ("check/breaks", "cs", r"\bshape(?=\(\))|\bshape(?= = lambda: \(s\.rows)", "=tables_of"),
   ("kits/chains/mind", "p", r"minds beside yours", "=others beside you"),
@@ -245,6 +247,8 @@ def rename(root, write, told):
     for path, to, text, now in texts:
       if now != text: (root / path).write_text(now, "utf-8")
       if to != path: (root / to).parent.mkdir(parents=True, exist_ok=True); (root / path).rename(root / to)
+    for path, *_ in texts:
+      with contextlib.suppress(OSError): (root / path).parent.rmdir()  # what a file left behind, when nothing else stands there
   if told and old: print(*(f"no use: {rule}" for n, rule in enumerate(RULES) if not uses[n]), sep="\n")
   changes = sum(text != now or path != to for path, to, text, now in texts)
   print(*(faults if told else faults[:40]), f"{'the new words stand here already: ' * new}{changes} of {len(texts)} files change, {words} words met, {len(faults)} old words that no rule takes", sep="\n")
