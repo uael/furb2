@@ -31,8 +31,11 @@ programs, files, laws and faults. An event can also be another text of furb or o
   model    no reply is asked of another model than the one that the mind has now
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
-It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
+It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault.
+
+  orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
+  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its acts, up to the law that broke"""
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, subprocess, sys, tomllib, types
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -473,7 +476,7 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
-def walk(texts, seed, number, steps=30):
+def walk(texts, seed, number, steps=30, Walk=Walk):
   gc.collect()  # what the walk before lost would wake the loop of this one
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
   w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
@@ -486,6 +489,24 @@ def walk(texts, seed, number, steps=30):
     return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
+def tell(seed, number):
+  """One walk, event by event, for who looks for the cause of a law that broke."""
+  short = lambda what, most: text if len(text := json.dumps(what)) <= most else f"{text[:most]} ..."
+  class Told(Walk):
+    def holds(self, got):
+      print(self.rows - len(got["acts"]), f"rule {self.rule}", short(self.told[-1], 240), *(f"\n    {short(act, 160)}" for act in got["acts"] if act[0] != "commands"), sep="  ")
+      super().holds(got)
+  fault, seen = walk(TEXTS, seed, number, Walk=Told)
+  print(f"{fault}\nits last event: {short(seen[-1], 400)}" if fault else "no fault")
+  return bool(fault)
+
+def seeds(walks, names):
+  """The walks of several seeds at once. A few seeds find what the one seed of check/all.py never meets."""
+  runs = [(name, subprocess.Popen([sys.executable, "-B", __file__, walks, name, "--bare"], stdout=subprocess.PIPE, text=True)) for name in names]
+  told = [(name, run.communicate()[0].split("\n", 1)[0], run.returncode) for name, run in runs]
+  for name, line, code in told: print(f"{name}: {line[:900]}" + (f"\n  orders.py --walk {line.split()[1]} {name}" if code and line.startswith("walk ") else ""))
+  return any(code for *_, code in told)
+
 def main(walks, seed):
   rows = 0; gc.collect(); gc.freeze()
   for number in range(walks):
@@ -495,6 +516,7 @@ def main(walks, seed):
       return 1
     rows += seen
   print(f"{walks} walks, {rows} rows, no fault")
+  if "--bare" in sys.argv: return 0
   scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "the collector runs at each line": swept}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
@@ -514,6 +536,7 @@ def main(walks, seed):
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
-  code = main(int(sys.argv[1]), sys.argv[2])
+  words = [word for word in sys.argv[1:] if word[0] != "-"]
+  code = tell(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] else main(int(words[0]), words[1])
   sys.stdout.flush()
   os._exit(code)  # words that still wait must not run while Python ends
