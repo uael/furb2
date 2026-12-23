@@ -267,7 +267,7 @@ name = "leak"
 cause = "What was meant for one reader stood where others read it."
 once = "Words that a person dictated, quoted in files that become public, and notes of a session among the files of the project."
 held = [
-  { law = "No file quotes what the owner said.", never = '[Hh]is words: "', in = [".agents", "AGENTS.md", "text", "crates", "kits"], sample = 'His words: "do it"' },
+  { law = "No file quotes what the owner said.", never = '''[Hh]is words: ["“«]|\b([Tt]he owner|[Tt]he person|[Hh]e)( (said|says|asked|wrote|judged)\b[^".|]{0,30})?[:,] ["“«]|«''', in = [".agents", "AGENTS.md", "text", "crates", "kits", "window", "xtask"], sample = 'What a landing waits for. Its build alone, 95. The owner: "do it"' },
   { law = "Knowledge stands in the memory file, a skill or a text for models, and in no other Markdown.", case = "check/lessons.py strays" },
 ]
 
