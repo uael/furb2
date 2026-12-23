@@ -105,6 +105,11 @@ pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<(File, usize)>> { kept
 /// Keeps `text` at `path` for furb itself, as [`replace`] does. A file of another kind that stands there is set [`aside`] first.
 pub fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, text) }
 
+/// Copies an open file to a place where nothing stands. On a disk that can, both share their blocks, so it takes no time.
+///
+/// It closes no handle of the source, as [`std::fs::copy`] does: a process that closes a file loses each lock that it holds there.
+pub fn copy(from: &File, to: &Path) -> io::Result<()> { whole::copy(from, to) }
+
 /// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
 pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path) }
 

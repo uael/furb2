@@ -28,6 +28,13 @@
 //! [`Log::copy`] gives a whole file that stands at the end of an earlier step. It owes nothing to the file that it came from, so either of
 //! them can go.
 //!
+//! # When a log is lost
+//!
+//! A log can be written over, cut or deleted by another program, and a disk can damage it. So [`Log::spare`] copies it from time to time, and
+//! [`Log::open`] puts the last whole copy where a log is gone. The agent goes on from there. It hears what happened in the event of
+//! [`Log::lost`], whose row is [`GAP`] after the last one, so nothing takes the name of a call that was lost. What people say stands a second
+//! time in `words.jsonl` beside the log, from before the log holds it.
+//!
 //! # What is kept for speed alone
 //!
 //! The file also holds the memory of the agent, in pages. Without them a start would play every event again from the first one. With them
@@ -37,24 +44,42 @@
 
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{path::Path, result};
+use std::{fs::File, path::{Path, PathBuf}, result};
 
 mod calls;
 mod entries;
 mod events;
 mod fault;
 mod life;
+mod spares;
 mod tables;
+mod words;
 
 /// The size of a page of the memory of an agent, in bytes.
 pub const PAGE: usize = 4096;
+
+/// How far the row of the event that [`Log::lost`] gives is after the last one. An agent makes fewer rows from one spare to the next.
+pub const GAP: i64 = 1_000_000;
 
 /// The state of a call that was told to stop.
 pub const STOP: &str = "stop";
 
 /// The log of one agent, open for reading and writing.
+///
+/// When a process closes a file, it loses each lock that it holds there, those of SQLite too, and SQLite names that as a way to corrupt a
+/// database. So the log is copied from `file`, which closes after `db`, and nothing opens its path a second time while it is open.
 pub struct Log {
   db: Connection,
+  file: File,
+  path: PathBuf,
+  /// When its last spare was taken.
+  spared: f64,
+}
+
+/// A copy of a log that nobody has read yet.
+pub struct Spare {
+  log: PathBuf,
+  time: i64,
 }
 
 /// Why the log cannot be read or written, in words for a person. No agent goes on without its log.
@@ -192,7 +217,11 @@ pub fn kind(said: &str) -> &str {
 
 /// Files.
 impl Log {
-  /// Opens the log in this file. One that a newer furb changed is refused and stays as it is, and so is one of a furb that is too old.
+  /// Whether a log is at this place, or a spare from which [`Log::open`] brings it back.
+  pub fn stands(path: &Path) -> bool { path.exists() || spares::stand(path) }
+
+  /// Opens the log in this file. One that a newer furb changed is refused and stays as it is, and so is one of a furb that is too old. Where
+  /// it is gone, its newest whole spare takes its place first.
   pub fn open(path: &Path) -> Result<Self> {
     tables::open(path)
   }
@@ -205,8 +234,23 @@ impl Log {
   /// Makes a log at `path` that holds this one up to the end of the step of the event `row`, or all of it with no row. The new agent hears
   /// `birth` next. What runs here and what was asked here stays here. A kill leaves a whole file at `path` or none.
   pub fn copy(&self, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
-    tables::copy(&self.db, path, birth, row)
+    tables::copy(self, path, birth, row)
   }
+
+  /// Copies the log beside it when the last spare is ten minutes old. The copy counts only once [`Log::prove`] has read it. One that fails, as
+  /// on a full disk, is none, and the next one comes in its turn.
+  pub fn spare(&mut self, now: f64) -> Result<Option<Spare>> { spares::take(self, now) }
+
+  /// Reads a spare whole and keeps it, or says what is wrong with the log that it came from. This takes long, so it is for another thread.
+  pub fn prove(spare: &Spare) -> Result<Option<String>> { spares::prove(spare) }
+
+  /// Sets a damaged log aside as `log.lost<time>`, and says whether it did. The next [`Log::open`] then goes on from a spare. It leaves a log
+  /// alone that can be read, and one that has no whole spare. It reads the whole file, so it is for when something went wrong.
+  pub fn mend(path: &Path) -> Result<bool> { spares::mend(path) }
+
+  /// What the agent must hear first when its log came back from a spare, until the log holds it. Its key is the name that the lost log has
+  /// now, `log.lost<time>`.
+  pub fn lost(&self) -> Result<Option<Event>> { spares::lost(self) }
 }
 
 /// Events, and the calls that they cause.
@@ -218,12 +262,12 @@ impl Log {
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
   pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
-    events::record(&mut self.db, step, calls, rest)
+    events::record(self, step, calls, rest)
   }
 
   /// Keeps an event whose step was cut, and why. It changed nothing in the agent, so [`Log::past`] leaves it out.
   pub fn record_undone(&mut self, step: &Step, why: &str) -> Result<()> {
-    events::record_undone(&mut self.db, step, why)
+    events::record_undone(self, step, why)
   }
 
   /// What `look` makes of the row and the text of the event with this key, so a thing that comes twice counts once. The text is lent, so

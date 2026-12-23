@@ -1,6 +1,6 @@
 //! How an event and its calls come into the log.
 
-use crate::{Call, Open, Rest, Result, Step, calls::settle};
+use crate::{Call, Log, Open, Rest, Result, Step, calls::settle, words};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 
@@ -17,9 +17,10 @@ struct Line<'a> {
   asked_at: Option<&'a str>,
 }
 
-pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
+pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
+  words::keep(log, step)?;
   let (event, row, at) = (&step.event, step.row, step.at);
-  let to = db.transaction()?;
+  let to = log.db.transaction()?;
   put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
   spend(&to, &event.said)?;
   if kind(&event.said) == "back" {
@@ -46,8 +47,9 @@ pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<
   Ok(open)
 }
 
-pub(crate) fn record_undone(db: &mut Connection, step: &Step, why: &str) -> Result<()> {
-  let to = db.transaction()?;
+pub(crate) fn record_undone(log: &mut Log, step: &Step, why: &str) -> Result<()> {
+  words::keep(log, step)?;
+  let to = log.db.transaction()?;
   put(&to, &Line { row: step.row, cause: 0, at: step.at, key: None, said: &step.event.said, undone: Some(why), asked_at: None })?;
   to.commit()?;
   Ok(())
