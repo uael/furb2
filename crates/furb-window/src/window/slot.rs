@@ -1,6 +1,6 @@
 //! slot: where one window keeps what its widgets keep. Each open window holds one alone by a lock, so two windows of one person have two drafts.
 use crate::{Fault, Result};
-use furb_machine::files::{self, Kind};
+use furb_machine::{files::{self, Kind}, held};
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 use std::{env, fs, io::BufReader, path::{Path, PathBuf}};
@@ -19,8 +19,7 @@ pub(super) struct Slot {
 impl Slot {
   /// Take a slot that no other window holds.
   fn take(folder: &Path, name: &str) -> Option<Self> {
-    let lock = fs::OpenOptions::new().create(true).truncate(false).write(true).open(folder.join(format!("window.{name}.lock"))).ok()?;
-    lock.try_lock().ok()?;
+    let lock = held(&folder.join(format!("window.{name}.lock"))).ok()??;
     Some(Self { name: name.to_owned(), folder: folder.to_owned(), _lock: lock })
   }
 
@@ -40,7 +39,7 @@ impl Slot {
       return Ok((own, state, free));
     }
     let own = (1..=names.len() + 64).find_map(|name| Self::take(folder, &name.to_string()));
-    let own = own.ok_or_else(|| Fault::Refused(format!("no window can keep its draft in {}", folder.display())))?;
+    let own = own.ok_or_else(|| Fault(format!("no window can keep its draft in {}", folder.display())))?;
     let mut state = names.first().map_or(Value::Null, |(.., name)| read(&folder.join(format!("window.{name}.json")), STATE));
     if let Some(all) = state.as_object_mut() {
       all.retain(|name, _| name != "draft" && name != "sent");

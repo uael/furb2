@@ -1,6 +1,7 @@
 //! far: both ends of a link to a session. A window speaks through the stdin and the stdout of `furb socket`, which ssh starts on another
 //! machine. ssh brings the login, the keys and the encryption.
-use crate::{Here, fault::{Fault, Result}};
+use crate::Here;
+use furb_machine::{Fault, Result};
 use furb_protocol::{Daemon, person};
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Write as _}, net::Shutdown, os::unix::{fs::symlink, net::UnixStream}, path::Path, process::{Command, id}, thread};
@@ -42,7 +43,7 @@ impl<'a> Far<'a> {
 pub(crate) fn socket(guest: Option<&str>) -> Result<()> {
   let mut from = BufReader::new(io::stdin());
   let got = open(guest, &mut from);
-  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.told()}), |(_, folder)| json!({"opened": folder}));
+  let told = got.as_ref().map_or_else(|why| json!({"refused": "", "why": why.to_string()}), |(_, folder)| json!({"opened": folder}));
   writeln!(io::stdout(), "{told}").and_then(|()| io::stdout().flush()).map_err(Fault::at("the link"))?;
   pump(from, got?.0).map_err(Fault::at("the link"))
 }
@@ -57,8 +58,8 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
   if let Some(name) = guest {
     // A guest learns nothing of a folder that he was not invited to, not even whether it is there, and no daemon starts for him.
     let people = Here::find(&path, once).ok().and_then(|here| fs::read(here.site.session.join("people.json")).ok()).unwrap_or_default();
-    if serde_json::from_slice::<Value>(&people).unwrap_or_default().pointer(&format!("/people/{}", person(name).map_err(Fault::Refused)?)).is_none() {
-      return Err(Fault::Refused(format!("nobody invited {name} to {folder}")));
+    if serde_json::from_slice::<Value>(&people).unwrap_or_default().pointer(&format!("/people/{}", person(name).map_err(Fault)?)).is_none() {
+      return Err(Fault(format!("nobody invited {name} to {folder}")));
     }
   }
   let mut stream = Here::new(&path, once)?.site.join(&mut Daemon::new(true))?;
@@ -68,7 +69,7 @@ fn open(guest: Option<&str>, from: &mut impl io::BufRead) -> Result<(BufReader<U
     line.clear();
     lines.read_line(&mut line).map_err(Fault::at("the link"))?;
     if let Some(why) = serde_json::from_str::<Value>(&line)?.get("why") {
-      return Err(Fault::Refused(why.as_str().unwrap_or_default().to_owned()));
+      return Err(Fault(why.as_str().unwrap_or_default().to_owned()));
     }
   }
   Ok((lines, folder))

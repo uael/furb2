@@ -2,7 +2,7 @@
 use crate::{Fault, List, Result};
 use bumpalo::Bump;
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
+use std::{borrow::Cow, fmt::{self, Display}, io::{self, IsTerminal as _, Stdin, Write as _}};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
 /// their names and with their release, and what color the paper has.
@@ -41,15 +41,15 @@ fn input<'a>(what: &'static str, text: &'a str) -> Input<'a> {
   Input { what, text, at: (0, 0) }
 }
 
-fn at(why: impl Into<io::Error>) -> Fault {
-  Fault::at(Path::new("the terminal"))(why.into())
+fn at(why: impl Display) -> Fault {
+  Fault::at("the terminal")(why)
 }
 
 impl Term {
   pub(crate) fn enter() -> Result<Self> {
     let stdin = io::stdin();
     if !stdin.is_terminal() || !io::stdout().is_terminal() {
-      return Err(Fault::Refused("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
+      return Err(Fault("the window needs a terminal. In a script, use: furb ask <text>".to_owned()));
     }
     let was = termios::tcgetattr(&stdin).map_err(at)?;
     let mut raw = was.clone();

@@ -3,7 +3,7 @@
 A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
 .furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all of them, with a kit.toml beside it that holds
 about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb:window/widgets.py holds
-the widgets of furb: top, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
+the widgets of furb: top, side, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
   @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
   @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.
   @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
@@ -13,12 +13,13 @@ the widgets of furb: top, room, talk, work, call, requests, runs, questions, not
   @click("bed")        runs at a press on a thing that a widget drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
                        pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button. The window lights it.
   Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
+  @wheel("bed")        turns the wheel over such a thing: it gets the rows, below zero when it turns up. Elsewhere the wheel moves the room.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
                        with the name of the function. "/name" completes the words of a command.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, beside=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -161,19 +162,25 @@ def click(*names):
 def tip(*names):
   """What the foot tells of such a thing while the pointer rests on it."""
   return lambda f: [bring("tip", n, f) for n in names] and f
+def wheel(*names):
+  """What the wheel does over such a thing."""
+  return lambda f: [bring("wheel", n, f) for n in names] and f
 def menu(*names):
   """What the second button offers there, as [label, function] pairs."""
   return lambda f: [bring("menu", n, f) for n in names] and f
 
 def sorts(sort): return {name: found[-1][3] for (s, name), found in brought.items() if s == sort}
 
+files = {"furb"}  # the names of the code that a fault can name
 ranks = {}  # the place of each kit, as the setting order and then its name say: a later one stands over those before it
 def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
   before, loading, old = [*made], name, [one for one in programs.values() if one.kit == name]
   made.clear()
-  try: exec(compile(code, name, "exec"), {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name})
+  space, (first, *parts) = {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name}, code.split("\f")
+  try:
+    for file, part in [(name, first), *(p.partition("\n")[::2] for p in parts)]: files.add(file); exec(compile(part, file, "exec"), space)  # each file of furb names its own lines
   except BaseException as why:
     made[:] = before
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
@@ -192,7 +199,7 @@ def load(name, code, at=None):
 
 def fault(why):
   where = traceback.extract_tb(why.__traceback__)
-  line = next((f" at line {t.lineno} of {t.filename}" for t in reversed(where) if t.filename in (*kits, loading)), "")
+  line = next((f" at line {t.lineno} of {t.filename}" for t in reversed(where) if t.filename in files), "")
   return f"{type(why).__name__}: {why}{line}"
 
 def show(name, *x):
@@ -225,6 +232,7 @@ def state(name, **first):
   for k, v in first.items(): one.setdefault(k, v)
   return one
 me.dirty = me.acting = False
+view = state("view", agent="main")  # the agent whose work the window shows, and to whom a message goes that names nobody
 
 def title(text): do("title", text)
 def do(kind, *x): out.append([kind, *x])
@@ -284,10 +292,10 @@ def words(f, rest):
 def order(line):
   """Run a line that starts with /. It gives False when no command has that name, so what was typed stays."""
   name, rest = (line[1:].split(None, 1) + ["", ""])[:2]
-  known = sorts("command")
-  if name not in known and any(c["name"] == name for c in me.commands.get("main", [])): return send(command=line, to="main") or True
+  known, theirs = sorts("command"), [c["name"] for c in me.commands.get(view.agent, [])]
+  if name not in known and name in theirs: return send(command=line, to=view.agent) or True
   if name not in known:
-    near = difflib.get_close_matches(name, [*known, *(c["name"] for c in me.commands.get("main", []))], 1)
+    near = difflib.get_close_matches(name, [*known, *theirs], 1)
     notice(f"no command is named /{name}" + (f", but /{near[0]} is" if near else ": / alone lists them"), "bad")
     return False
   got, named = words(known[name], rest)
@@ -363,9 +371,11 @@ class Item:
   """One thing in the room: sort is talk, program, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-calls, agents, asked, waits, live, items, halted, ended, orders, programs = {}, {}, {}, {}, {}, [], [], {}, {}, {}
+calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {}, {}, {}, [], {}, {}, {}
+every, items = [], []  # each thing of the session, and those of them that the view of now shows
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
 me.last, me.first, me.asking = {}, {}, False  # of each agent the last row that is here, the first one with its time, and whether older ones are on their way
+me.empty = 0  # how many answers in a row brought nothing older to the view
 
 def running(agent=None): return [a for a in calls.values() if a.end is None and agent in (None, a.agent)]
 def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
@@ -373,11 +383,31 @@ def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
   return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
 
-def put(sort, at, key="", **o):
-  """Show a thing in the room at its time, since each agent brings its own rows and can bring old ones after new ones of another."""
-  one, place = Item(sort, at, key or f"own{me.count}.{len(items)}", **o), bisect.bisect(items, at, key=lambda i: i.at)
-  items.insert(place, one)
-  if place < len(items) - 1: emit("grown", 1, place)
+def shows(i):
+  """Whether the view of now has a thing: that of an agent has what it did, said and was told, and that of main also what people and the other agents say to people."""
+  return i.agent == view.agent or view.agent == "main" and (i.sort == "ask" or i.sort == "talk" and (i.to not in agents or i.who[:1] == "@"))
+
+def living(): return {name: one for name, one in agents.items() if "model" in one or name == "main"}
+def ends(name):
+  """An agent is gone. What it did stays, for who looks at it."""
+  for k in ("model", "used", "window"): agents.get(name, {}).pop(k, None)
+  waits.pop(name, None)
+
+def go(agent):
+  """Show the work of an agent. Each view comes back where it was left."""
+  if agent == view.agent or agent not in agents: return
+  emit("leaves", view.agent)
+  view.agent, me.empty = agent, 0
+  items[:] = filter(shows, every)
+  emit("shows", agent)
+
+def put(sort, at, key="", agent=None, **o):
+  """Keep a thing at its time, since each agent brings its own rows and can bring old ones after new ones of another. The room shows it when the view of now has it."""
+  one, when = Item(sort, at, key or f"own{me.count}.{len(every)}", agent=agent or view.agent, **o), lambda i: i.at
+  every.insert(bisect.bisect(every, at, key=when), one)
+  if shows(one):
+    items.insert(place := bisect.bisect(items, at, key=when), one)
+    if place < len(items) - 1: emit("grown", 1, place)
   return one
 
 def made_by(a, line, row):
@@ -386,8 +416,6 @@ def made_by(a, line, row):
   a.line, a.row = int(at or 0), row
   if not name: name = agents.setdefault(a.agent, State()).get("last", "")
   if name: programs.setdefault((a.agent, name), []).append(a)
-
-def talk(agent, at, key, **o): return put("talk", at, key, **o)
 
 def ending(wrote, most=400):
   """The last rows of what a command wrote, which is all that is ever shown: a widget reads them at each frame, and the whole can be millions of letters."""
@@ -417,15 +445,17 @@ def gathered(who, may, all_):
     if told: put("note", me.now, text=told, style="faint")
 
 def asks(agent, id):
-  """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks."""
+  """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks, and in the view of the one that is asked."""
   who = (asked.get((agent, id)) or {}).get("who") or ""
   return who if who[:1] == "@" else ""
 
 def entry(agent, row, cause, at, said, undone=None, line=None, **_):
   me.last[agent] = max(me.last.get(agent, 0), row)
   if agent not in me.first or row < me.first[agent][0]: me.first[agent] = row, at
+  own = agents.setdefault(agent, State())
+  own["at"] = max(at, own.get("at") or 0)
   key, (kind, *w) = f"{agent}.{row}", said
-  if undone: return put("note", at, key, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
+  if undone: return put("note", at, key, agent, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
   if cause:
     a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
@@ -436,16 +466,17 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         put("note", at, key, text=f"{agent} gave {line}" + (f" to {to}" if to else "") + ("" if mine else ", which no window has"), style="dim" if mine else "bad")
         if mine and to in ("", "@" + me.who) and me.now - at < 5: order(line)
       case "say", [to, about, text]:
-        talk(agent, at, key, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
+        put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
       case "answer", [id, value, *why]:
-        if asks(agent, id): talk(agent, at, key, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+        by = (asked.get((agent, id)) or {}).get("who") or ""
+        if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
       case "stop", [id]: over(agent, id, at, error="stopped")
-      case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last")): put("ask", at, key, call=a)
+      case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last")): put("ask", at, key, agent, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
       case "reply", _:
         agents.setdefault(agent, State())["last"] = a.name
-        put("program", at, key, call=a)
+        put("program", at, key, agent, call=a)
         for name, said in w[3]:  # what a program printed or raised comes with the next ask of its agent
           if name.startswith("from ") and (one := calls.get((agent, name[5:]))): one.printed += said + "\n"
       case _ if a.by: made_by(a, line, row)
@@ -454,15 +485,15 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
     case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      talk(None, at, key, who=who, text=text, to=to or (agent if agent != "main" else ""), about=about, mine=mine)
+      put("talk", at, key, agent, who=who, text=text, to=to or (agent if agent != "main" else ""), about=about, mine=mine)
       if mine: landed(text, at)
     case "command", [who, *_, text]:
       orders[agent, f"command{row}"] = text
-      talk(None, at, key, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
+      put("talk", at, key, agent, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
       if who == "@" + me.who: landed(text, at)
     case "ask", [id, answer_type, text, _, who]:
       asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)
-      if asks(agent, id): talk(None, at, key, who=who, text=text, to=agent if agent != "main" else "", about="", mine=who == "@" + me.who)
+      if who: put("talk", at, key, agent, who=who, text=text, to=agent if agent != "main" or who[:1] != "@" else "", about="", mine=who == "@" + me.who)
     case "done", [id, value, error]:
       over(agent, id, at, value, error)
     case "answered", [who, id, value, *_]:
@@ -483,18 +514,19 @@ def older(entries, agent):
   """Entries of an agent from before what is here. A call among them runs only when the session said that it is open."""
   me.asking = False
   if not entries: me.first[agent] = 1, 0; return
-  own, known = agents.setdefault(agent, State()), {*calls}
+  own, known, many = agents.setdefault(agent, State()), {*calls}, len(items)
   last, own["last"] = own.get("last"), ""
   for f in entries: entry(**f)
   own["last"] = last or own.get("last")
   for k in calls.keys() - known:
     a = calls[k]
     if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
+  me.empty = 0 if len(items) > many else me.empty + 1
   emit("grown", 0, 0)
 
 def behind():
-  """The agents of which older entries are not here, each with its first row here and the time of it. One at rest brings no row until it is asked."""
-  return {agent: (row, at) for agent in agents.keys() | me.first.keys() for row, at in [me.first.get(agent, (1 << 53, 0))] if row > 1}
+  """The agents of which older entries are not here and that the view of now can show, each with its first row here and the time of it. One at rest brings no row until it is asked."""
+  return {agent: (row, at) for agent in (agents.keys() | me.first.keys() if view.agent == "main" else [view.agent]) for row, at in [me.first.get(agent, (1 << 53, 0))] if row > 1}
 
 def more():
   """Ask for what came before, of the agent whose past here is the shortest, so that the room has no gap where it is read."""
@@ -550,7 +582,7 @@ def line(said):
     case {"halted": now}: halted[:] = now
     case {"agents": now}:
       for name, about in now.items():
-        if about is None: agents.pop(name, None); waits.pop(name, None)
+        if about is None: ends(name)
         else: agents.setdefault(name, State()).update(about)
     case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
@@ -599,20 +631,21 @@ def receive(kind, *x):
   if me.acting: me.promised = None
   match [kind, *x]:
     case ["open", about, old, *others]:
-      me.__dict__.update(about)
+      me.__dict__.update(about); me.wide = me.width
       for name, had in (old or {}).items(): state(name).update(had)
       for one in (others := sum(others, [])):  # what closed windows never sent goes from here, and their drafts stand among what was typed
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
         state("sent").update(one.get("sent", {}))
       if any(one.get("sent") for one in others): save()
-    case ["size", wide, high]: me.width, me.height = wide, high; me.laid.clear()
+    case ["size", wide, high]: me.wide, me.height = wide, high
     case ["laid", tall, skip, rows]: me.skip, me.rows = skip, rows; me.laid.update(tall)
     case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
+      for name in agents: ends(name)
       do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]:
@@ -638,14 +671,20 @@ def receive(kind, *x):
       what, _, rest = name.partition(" ")
       me.tip = call(f"tip of {what}", f, rest) if (f := sorts("tip").get(what)) else None
     case ["wheel", name, on]:
-      if on.split(" ")[0] in ("choose", "set", "take"): press(name)
+      what, rows = on.removeprefix("tell ").split(" ")[0], -3 if name == "wheelup" else 3
+      if f := sorts("wheel").get(what): call(f"wheel over {what}", f, rows)
       else: call(name, brought["key", name][-1][3])
   emit(kind, *x)
 
 def draw():
   notices[:] = [n for n in notices if n[2] > me.now]
   if notices: again(min(n[2] for n in notices) - me.now)
+  side = show("side")  # it comes first, since each other widget measures by the width that it leaves
+  wide = me.wide - (side[1]["w"] if side and side[0] != "o" else 0)
+  if wide != me.width: me.width = wide; me.laid.clear()
+  me.beside = wide < me.wide
   tree = show("screen") or text("no widget shows a screen")
+  if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], side)
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", {**theme, **{f"{name}-air": look[3:] for name, look in theme.items() if look[:3] == "on:"}})  # a paper as an ink

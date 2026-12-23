@@ -24,7 +24,7 @@ pub(super) struct Program {
 pub(super) fn wait(all: &mut [PollFd<'_>], most: Option<&Timespec>) -> Result<()> {
   match poll(all, most) {
     Ok(_) | Err(Errno::INTR) => Ok(()),
-    Err(why) => Err(Fault::File("the terminal".to_owned(), why.into())),
+    Err(why) => Err(Fault::at("the terminal")(why)),
   }
 }
 

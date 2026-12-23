@@ -99,7 +99,7 @@ class Window:
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
     began, wait = time.monotonic(), wait or LAST
-    while not re.search(sought, self.text()):
+    while self.raw.rfind(b"\x1b[?2026h") > self.raw.rfind(b"\x1b[?2026l") or not re.search(sought, self.text()):  # a frame can come in two reads
       left = began + wait - time.monotonic()
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
       if not self.read(min(left, 0.05)) and os.waitpid(self.pid, os.WNOHANG)[0]: raise AssertionError(f"the window ended before {sought!r} came:\n{self.text()}")
@@ -544,6 +544,27 @@ def people(w):
       try: one.kill()
       except OSError: pass
 
+def side(w):
+  """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
+  w.resize(130, 34)
+  w.until("● script")
+  w.type("go\r"); w.until("review asks"); w.until("tests +\\d+s"); w.until("docs +now")
+  rows = {name: w.find(rf"{name} {{8,}}(\d+s|now)") for name in ("main", "review", "tests", "docs")}
+  assert [*rows] == sorted(rows, key=lambda name: rows[name][1]) and min(x for x, _ in rows.values()) > 95, rows
+  w.until("waits for +tests, review")
+  x, y = w.find("Three of them")
+  w.drag((x, y), (125, y)); w.rest(0.4)
+  assert w.copied() == "Three of them work.", repr(w.copied())
+  w.press(110, rows["tests"][1]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
+  assert "Three of them" not in w.text(), w.text()
+  w.type("\x1b"); w.until("Three of them")  # it goes back also while work runs, and stops nothing
+  w.type("@docs\r"); w.until("← docs"); w.until("Write it")
+  w.type("shorter\r"); w.until("heard shorter")
+  w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for")
+  w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
+
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
   w.until("● script")
@@ -657,6 +678,7 @@ def wishes(w):
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
   w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
   w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.until("(?m)^ +∞ +1 rule +1 done")
   w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
@@ -814,6 +836,7 @@ def colors(w):
 PLANTS = {
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
+  "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("● script")\n',
@@ -824,6 +847,15 @@ PLANTS = {
 }
 
 WORDS = {
+  "side": """if me.name == "main":
+  names = await asyncio.gather(*[start_agent(name) for name in ("tests", "docs", "review")])
+  say("Three of them work.")
+  got = await asyncio.gather(*[ask(str, said, name) for said, name in zip(("Prove it", "Write it", "Judge it"), names)])
+elif me.name == "tests": await bash("sleep 66")
+elif me.name == "review": answer(await ask(bool, "Is it good?", "@people"))
+else: answer("written")
+---
+say("heard shorter")""",
   "wishes": '''await wish("Make a.txt")
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
@@ -848,7 +880,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
@@ -877,7 +909,7 @@ def without_kits(names):
   """The control: with a window that takes no kit of a person, each of these must fail."""
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-root-", dir="/tmp")).resolve()
   for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
-  code, place = (base / "window/window.py").read_text(), "def load(name, code):\n"
+  code, place = (base / "window/window.py").read_text(), "def load(name, code, at=None):\n"
   assert code.count(place) == 1, "the place of the control is gone"
   (base / "window/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
   each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}

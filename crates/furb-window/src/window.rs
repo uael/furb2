@@ -12,9 +12,9 @@ use crate::{Fault, Here, Result, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
-use furb_machine::files;
+use furb_machine::{files, now};
 use futures_executor::block_on;
-use draw::Painter;
+use draw::{Painter, still};
 use link::Link;
 use program::{Program, wait};
 use sent::Sent;
@@ -22,7 +22,7 @@ use slot::{SLOT, Slot};
 use rustix::event::{PollFd, PollFlags, Timespec};
 use serde::Serialize;
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
-use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::{self, Write as _}, fs, io::{self, Write as _}, iter, mem, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{self, Command, Stdio}, time::{Duration, SystemTime}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -158,11 +158,6 @@ struct Window<'a> {
   build: Option<SystemTime>,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
-fn now() -> f64 {
-  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
-}
-
 /// How far the clock of the wall stands from that of the world, in seconds.
 #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
 fn offset() -> i64 {
@@ -178,13 +173,19 @@ fn settings(here: &Here<'_>) -> Config {
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
 fn texts(here: &Here<'_>, config: &Config, taken: &BTreeSet<String>) -> Result<(Texts, Vec<Stamp>)> {
-  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py", "window/widgets.py"].map(|name| here.shipped.root.join(name));
+  let root = &here.shipped.root;
+  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py"].map(|name| root.join(name));
+  let folder = root.join("window");
+  let mut own: Vec<PathBuf> = fs::read_dir(&folder).map_err(Fault::at(&folder))?.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !base.contains(path)).collect();
+  own.sort_by_key(|path| (!path.ends_with("widgets.py"), path.clone()));
   let parts: Vec<_> = config.windows(taken).collect();
-  let stamps = base.iter().cloned().chain(parts.iter().map(|(_, path)| path.clone())).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
-  let [kernel, over, window, own] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
+  let stamps = base.iter().chain(&own).chain(parts.iter().map(|(_, path)| path)).map(|path| (path.clone(), stamp(path))).collect();
+  let [kernel, over, window] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
   let base = json!([kernel? + &over?, window?, []]).to_string();
-  let parts = parts.iter().filter(|(_, path)| path.exists()).map(|(name, path)| Ok((*name, fs::read_to_string(path).map_err(Fault::at(path))?)));
-  let kits = iter::once(own.map(|own| ("furb", own))).chain(parts).enumerate().map(|(at, one)| one.map(|(name, code)| (name.to_owned(), (at, code)))).collect::<Result<_>>()?;
+  // Each file of furb begins with its name, so a fault says where it stands.
+  let code = own.iter().map(|path| Ok(format!("\u{c}{}\n{}", path.file_name().unwrap_or_default().display(), fs::read_to_string(path).map_err(Fault::at(path))?))).collect::<Result<String>>()?;
+  let parts = parts.iter().filter(|(_, path)| path.exists()).map(|(name, path)| Ok(((*name).to_owned(), fs::read_to_string(path).map_err(Fault::at(path))?)));
+  let kits = iter::once(Ok(("furb".to_owned(), code))).chain(parts).enumerate().map(|(at, one)| one.map(|(name, code)| (name, (at, code)))).collect::<Result<_>>()?;
   Ok((Texts { base, kits, taken: taken.len() }, stamps))
 }
 
@@ -201,7 +202,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (mut link, mut next) = (Link::default(), Events::default());
   link.holds(here, &mut next, now())?;
   if let Some(name) = here.far {
-    writeln!(io::stderr(), "furb: reaching {name}").map_err(|why| Fault::File("the terminal".to_owned(), why))?;
+    writeln!(io::stderr(), "furb: reaching {name}").map_err(Fault::at("the terminal"))?;
     link.enter(&mut next)?;
   }
   let term = Term::enter()?;
@@ -211,7 +212,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let sent = Sent::open(slot.file("sent"), others.iter().map(|other| other.file("sent")));
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
-  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let program = env::current_exe().map_err(Fault::at("furb"))?;
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
@@ -240,7 +241,7 @@ fn plain(text: &str) -> impl fmt::Display {
 /// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
 fn again(slot: &str) -> Result<()> {
-  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let program = env::current_exe().map_err(Fault::at("furb"))?;
   Err(Fault::at(&program)(Command::new(&program).args(env::args_os().skip(1)).env(SLOT, slot).exec()))
 }
 
@@ -305,7 +306,7 @@ impl Window<'_> {
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
     let times = [self.clock, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
-    let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
+    let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), PollFlags::IN)];
     all.extend(self.link.waits().into_iter().chain(self.programs.values().map(|(one, _)| one.waits())));
     wait(&mut all, Some(&most))?;
@@ -395,7 +396,7 @@ impl Window<'_> {
         let (many, place, at) = self.presses;
         let many = if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 };
         self.presses = (many, (y, x), now());
-        if many > 1 && (name.is_empty() || name.starts_with("tell ")) {
+        if many > 1 && still(&name) {
           self.painter.take(y, x, many == 3);
         } else {
           self.painter.mark(caret.is_none().then_some((y, x)));
@@ -440,8 +441,8 @@ impl Window<'_> {
   fn moved(&mut self) -> Result<Option<Value>> {
     let new = self.painter.hover(self.held.is_none().then_some(self.pointer.at));
     let name = self.painter.over();
-    let (still, caret) = (name.is_empty() || name.starts_with("tell "), name.starts_with("caret "));
-    let cursor = if caret { "text" } else if still { "default" } else { "pointer" };
+    let caret = name.starts_with("caret ");
+    let cursor = if caret { "text" } else if still(name) { "default" } else { "pointer" };
     if self.held.is_none() && cursor != self.pointer.cursor {
       self.pointer.cursor = cursor;
       self.term.write(&format!("\x1b]22;{cursor}\x1b\\"))?;
@@ -569,7 +570,7 @@ impl Window<'_> {
       return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
     }
     if self.faults >= FAULTS {
-      return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
+      return Err(Fault(format!("the window failed {FAULTS} times in a row: {why}")));
     }
     self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
   }
@@ -645,7 +646,7 @@ impl Window<'_> {
   #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
     let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
-    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
+    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault)?.folder.join(asked.get("file").text());
     let place = shipped.home.join("state").join(kit);
     fs::create_dir_all(&place).map_err(Fault::at(&place))?;
     let mut command = Command::new(&program);

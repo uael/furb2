@@ -55,6 +55,8 @@ pub(crate) struct Opened {
 pub(crate) struct Made {
   pub(crate) spec: Spec,
   pub(crate) files: Vec<(&'static str, Vec<u8>)>,
+  /// The folder for what is temporary, which a command of the agent gets as TMPDIR.
+  pub(crate) scratch: Option<PathBuf>,
 }
 
 /// A mark of each page, by which a save finds those that changed.
@@ -84,8 +86,13 @@ pub(crate) async fn run(task: Task) -> Done {
     }
     Task::Lay { call, folder, made, reply } => {
       let got = apart(move || {
-        let files: Vec<(&str, &[u8])> = made.files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
-        job::make(&folder, &made.spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
+        let Made { mut spec, files, scratch } = made;
+        if let Some(scratch) = scratch {
+          fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
+          spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
+        }
+        let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
+        job::make(&folder, &spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
       }).await;
       Done::Laid { call, got, reply }
     }
@@ -121,9 +128,9 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   drop(pages);
   let prints = prints(sandbox.memory());
   for event in past {
-    let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
+    let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
-    let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let said = sandbox.said().map_err(|why| Fault(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
       let now: Vec<&str> = calls.iter().map(|call| call.get()).collect();

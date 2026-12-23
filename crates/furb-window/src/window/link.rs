@@ -44,7 +44,7 @@ impl Link {
   /// Wait until the other side opens. All that ssh asks is asked here.
   pub(super) fn enter(&mut self, events: &mut Events) -> Result<()> {
     while self.ping.is_none() {
-      let Some(program) = &self.program else { return Err(Fault::Refused(mem::take(&mut self.why))) };
+      let Some(program) = &self.program else { return Err(Fault(mem::take(&mut self.why))) };
       wait(&mut [program.waits()], None)?;
       self.receive(events, 0.0)?;
     }

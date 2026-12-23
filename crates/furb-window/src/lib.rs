@@ -17,11 +17,13 @@
 //!
 //! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
 
+pub use furb_machine::{Fault, Result};
+
 use bumpalo::collections;
 use furb_config::Shipped;
 use furb_machine::files::Places;
 use furb_protocol::Site;
-use std::{io, path::Path, process::Command, result};
+use std::{path::Path, process::Command};
 
 /// A list that lives as long as one step of the window does. Nothing in it is freed alone, so a value in it costs an addition, and the next
 /// step finds the same memory.
@@ -34,32 +36,8 @@ macro_rules! text {
 
 #[path = "../../count.rs"]
 mod count;
-mod fault;
 mod tree;
 mod window;
-
-/// Why a window cannot open or go on, in words for a person.
-#[derive(Debug, thiserror::Error)]
-pub enum Fault {
-  /// A file or the terminal, and what the system said of it.
-  #[error("{0}: {1}")]
-  File(String, io::Error),
-  /// The widgets gave a text that is no JSON.
-  #[error("a text that is no JSON: {0}")]
-  Json(#[from] serde_json::Error),
-  /// The box in which the widgets run failed.
-  #[error(transparent)]
-  Agent(#[from] furb_agent::Fault),
-  /// A text of furb or of a kit cannot be read.
-  #[error(transparent)]
-  Config(#[from] furb_config::Fault),
-  /// Anything else that cannot be, such as a window with no terminal.
-  #[error("{0}")]
-  Refused(String),
-}
-
-/// What a window gives, or why it cannot go on.
-pub type Result<T, E = Fault> = result::Result<T, E>;
 
 /// Where all stands that a window needs.
 pub struct Here<'a> {

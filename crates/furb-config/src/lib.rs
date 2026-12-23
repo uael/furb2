@@ -20,21 +20,14 @@
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
 
+pub use furb_machine::{Fault, Result};
+
 use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
-use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}, result};
+use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
 
 mod config;
-mod fault;
 mod shipped;
-
-/// Why a text of furb or of a kit cannot be read, in words for a person.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
-
-/// What a file of furb gives, or why it cannot.
-pub type Result<T> = result::Result<T, Fault>;
 
 /// Where furb stands, and what the command line says of it.
 #[derive(Clone, Debug)]

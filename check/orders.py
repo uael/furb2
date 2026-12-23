@@ -50,7 +50,7 @@ told before all.
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.walks]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1"]
 # [tool.furb.plants]
@@ -164,6 +164,10 @@ PLANTS = [
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a text that was shown is printed whole again", " if getattr(v, \"told\", 0) else str(v)", " if False else str(v)"),
+  ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
+  ("a build that fails in silence is a search", "re.search(r\"\\b(grep|rg|diff|cmp|test -\\w)\\b\", command)", "True"),
+  ("each print is a part of its own", "if inbox and inbox[-1][0] == who and", "if False and"),
   ("a reply is asked before the end of the program before it", " and (self.now or self.last not in running)", ""),
   ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
   ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
@@ -409,7 +413,7 @@ class Walk:
 
   def put(self, path, text, cwd, base):
     """Write a file of furb itself, as the host does: only over the text that it was made from. Any other write changes nothing here."""
-    if path.startswith(".furb/"):
+    if ".furb/" in path or path.startswith("$FURB_HOME/"):
       if path in self.disk and hashlib.sha256(self.disk[path].encode()).hexdigest() != base: return f"{path} holds another text"
       self.disk[path] = text
 
@@ -441,7 +445,7 @@ class Walk:
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
-        return [[path, text[:words[2] or None]] for where in words[0] for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
+        return [[path, text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
       case _: return 1
 
   def moves(self, rnd):
@@ -574,7 +578,7 @@ def scene(texts, name):
     if (count if asked else None) != most: return f"after {count} replies {'a person' if asked else 'nobody'} is asked, and not after {most}"
     if not asked: return
     (n, words), told = asked[0], [t for t in w.furb.history if t[0] == "idle"]
-    if isinstance(program, Exception) and str(program) not in words[2]: return f"the person reads {words[2]}"
+    if isinstance(program, Exception) and str(program).removeprefix("needs a person: ") not in words[2]: return f"the person reads {words[2]}"
     if (most > 4 or most == 2) and len(told) != part + 1: return f"the agent was told {len(told)} times"
     w.give(n, "go on")
 
@@ -652,6 +656,24 @@ def behind(texts, Walk):
   if not open_("reply"): return "a message waits for the end of a program"
   give("print('seen')")
   if not open_("reply"): return "what the last program printed waits for the end of the one before it"
+
+@own("what is printed of a text")
+def printed(texts, Walk):
+  """A text that was shown was printed whole again, a search that found nothing was a fault, and each print of a loop had a head of its own."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  open_ = lambda *kinds: [n for n, a in w.open.items() if a[0] in kinds]
+  def give(code, *ends):
+    was = len(w.furb.history)
+    w.give(open_("reply")[0], [code, 100])
+    for end in ends: w.give(open_("read", "write", "bash")[0], end)
+    return "\n".join(t[1] for t in (w.furb.history + w.furb.inbox)[was:])
+  if "row 7" in give("t = await read('f', show=span(1, 2))\nprint(t, str(t))", "".join(f"row {n}\n" for n in range(1, 9))): return "a text that was shown is printed whole"
+  if "row 7" not in give("print(t.replace('row 1', 'row 0'))"): return "a text that a program changed is not printed"
+  if "row 7" in give("print(await write(t.replace('row 1', 'row 0')))", True): return "a text that was written is printed whole"
+  if "row 7" not in give("t.show(span())"): return "nothing prints all of a text that was shown"
+  give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
+  if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
+  if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"
 
 @own("a copy of a program that waits")
 def left(texts, Walk):
