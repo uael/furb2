@@ -62,10 +62,11 @@ class Out(Text):
   code, whole = 0, ""
 
 class Call(asyncio.Future):
-  """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
+  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end.
+  A program that is stopped ends what it began and awaits, unless another one awaits it too."""
   heard, got, rest = False, "", ""
   show = kit = what = parts = said = None
-  _asyncio_future_blocking = None  # so gather and wait_for cannot cancel it
+  _asyncio_future_blocking = None  # so gather and wait_for go by __await__, which knows who else awaits it
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
@@ -88,7 +89,7 @@ class Ask:
     return "rests" if self.id == "room" else "asks"
 
 def hearer(p):
-  """Who hears for an ask: itself, or the room once it has its answer. A command of a person is his to its end, and wakes nobody."""
+  """Who hears for an ask: itself, or the room once answered. A command of a person is his to its end, and wakes nobody."""
   return p and (p if p.who else asks.get(p.id) or asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
@@ -97,6 +98,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
   a.what, a.kit, a.program = (kind, words), _maker(), program.get()
   calls[a.id] = a
+  if p: names[a.id] = a
   for f in hooks["call"]: start(f, kind, *words)
   return a
 
@@ -148,7 +150,7 @@ def end(p):
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
-  if one := (running | calls).get(name): one.cancel()
+  if one := (running | calls).get(name := getattr(name, "id", name)): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
     _halt(p)
@@ -211,10 +213,11 @@ def receive(kind, *words):
       asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs, who)
       to_inbox(id, f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
-      if to != "@people":
+      if to[:1] == "@": who += f" to {to}"
+      else:
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
+      to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -239,10 +242,10 @@ def finish(a, value, error=None):
   else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.before_reply) and a.by:
     a.by.ended.append(a)
-    wake(a.by)
+    _wake(a.by)
   elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
 
-def wake(p):
+def _wake(p):
   """A call that ended is told once no program of its ask runs: one may await it."""
   if p.live(running): return
   for a in p.ended:
@@ -322,7 +325,7 @@ async def run(p, name, parts):
     a.said[1] = code
     a.cancel()
   if p.loud: p.unread = True
-  wake(p)
+  _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
@@ -458,6 +461,8 @@ def _leave(stay, text):
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
+  for k, a in [*names.items()]:
+    if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
   send("forget", [t[0] for t in stay], text)
   for f in hooks["forget"]: start(f)
 
@@ -465,6 +470,8 @@ def _created(name, model, given=None):
   """An agent begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so agents that begin alike read the same at their start."""
   was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
   random.seed()
+  for k, a in calls.items():
+    if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
   if was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
@@ -472,6 +479,15 @@ def _created(name, model, given=None):
   if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
 
 _offered = []
+
+def people():
+  """Who is here, and what each may do."""
+  def told(p): return "is here" if p["here"] else "never came" if p["gone"] is None else f"left {(loop().time() - p['gone']) / 60:.0f} minutes ago"
+  return talk("main", lambda all: "\n".join(f"{p['name']} {told(p)}, and may {p['may']}" + ", as the owner of this machine" * p["owner"] for p in all), look="", people=True)
+
+def allow(who, may):
+  """Change what somebody may do: read, speak, command, or nothing, which ends his invitation."""
+  return talk("main", command=f"/allow {who} {may}")
 
 def cost():
   """What you spent on each model, in tokens."""
@@ -563,6 +579,7 @@ def load(name, code, settings=None):
   kits[name] = new
   _source(name, code)
   names.update({k: space[k] for k in new.__all__})
+  _offer()
   return {k: space[k] for k in new.__all__}
 
 def _drop(name):
@@ -598,6 +615,7 @@ def _off(name):
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  _offer()
 
 def _verbs(kit):
   """What a kit gives to call: each function that is no hook."""
@@ -606,7 +624,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files ask answer stop say forget kit config model reload cost people allow".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""
@@ -647,7 +665,8 @@ async def _called(who, line, why=""):
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
   if told: to_inbox(f"from {own}", shorten(told, 2000))
-  send("say", who, own, shorten("\n".join([*seen, told]).strip()) or "done")
+  said = shorten("\n".join([*seen, told]).strip())
+  if said or who[0] == "@": send("say", who, own, said or "done")  # an agent knows by its call that it came
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""

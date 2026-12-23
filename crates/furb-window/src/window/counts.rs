@@ -1,4 +1,5 @@
 //! counts: what one key takes from the global allocator, from its bytes to the bytes of the frame.
+#![cfg(test)]
 use super::*;
 use crate::count;
 
@@ -50,7 +51,7 @@ fn a_key() {
   let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
   let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
-  parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
+  parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/widgets.py"), 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
@@ -61,14 +62,12 @@ fn a_key() {
   for _ in 0..32 {
     parts.step("x");
   }
-  count::trace();
-  let (before, mut size) = (count::now(), 0);
+  let (before, mut size) = (count::begin(true), 0);
   for _ in 0..32 {
     size += parts.step("y");
   }
-  let took = before.since();
-  count::told("key", 32);
-  println!("key: {} calls and {} bytes a round, with {} bytes for the terminal and {} in its arena", took.calls / 32, took.bytes / 32, size / 32, parts.bump.allocated_bytes());
+  let calls = before.told("key", 32);
+  println!("  key: {} bytes a round go to the terminal, and {} stand in its arena", size / 32, parts.bump.allocated_bytes());
   assert!(size > 0, "a key drew nothing");
-  count::held("key", took.calls / 32, KEY);
+  count::held("key", calls, KEY);
 }

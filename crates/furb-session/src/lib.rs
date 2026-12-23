@@ -24,6 +24,9 @@
 //! - When the folder of the session is moved or deleted the loop ends, since nobody would find there what it keeps.
 //! - Beside that only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!
+//! Who may do what stands in one file beside the agents, `people.json`, and each line of each client is held against it. So a right counts at once,
+//! whatever an agent does then.
+//!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
 
 use compio::net::UnixListener;
@@ -35,12 +38,12 @@ use std::{io, path::PathBuf, rc::Rc, result};
 mod call;
 mod client;
 mod disk;
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;
 mod host;
 mod look;
+mod people;
 mod pool;
 mod session;
 mod work;
