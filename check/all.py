@@ -1,4 +1,4 @@
-"""all.py [NAME[:CASE,..].. | --all | --long | --list] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
+"""all.py [NAME[:CASE,..].. | --quick | --all | --long | --list] | --bench [NAME..]: what proves a change, as `cargo xtask check` and `cargo xtask bench` call it. It runs only what the change touches, all at once, and tells only faults.
 
 A check is a file that says in its own head what it needs, in the form that `uv run` reads too (PEP 723). So a new check is one new file, no list names it, and a person runs it
 alone by `uv run check/size.py`. Each table under `tool.furb` is a check:
@@ -7,7 +7,7 @@ alone by `uv run check/size.py`. Each table under `tool.furb` is a check:
   # requires-python = "==3.14.*"
   # dependencies = ["pyte"]
   # [tool.furb.window]
-  # when = "after"           # change: while you work. after: only on main, after a landing. bench: by `cargo xtask bench`. asked: only by its name
+  # when = "after"           # commit: at each commit, in a second or two. change: while you work, with those of a commit. after: only on main, after a landing. bench: by `cargo xtask bench`. asked: only by its name
   # reads = ["text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
   # builds = true            # it runs furb, which is built first, and it reads all that furb is made of
   # args = ["80"]            # its words
@@ -33,6 +33,11 @@ TEXTS = ["text", "interpreter", "kits", "window"]  # what the program reads as i
 NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault can stand far above the end of what a check said
 MOST = 30 * 4  # seconds of processor for all the checks of a change: 30 s on four cores
 LONG = 3  # how many of the long checks run at once: each starts daemons and windows of its own, and waits for them by the clock
+HOOK = """#!/bin/sh
+# check/all.py writes this file. A working copy from before check/commit.py pushes alone.
+cd "$(git rev-parse --show-toplevel)" && if [ -f check/commit.py ]; then uv run -q --no-project check/commit.py; else git push -q origin HEAD >/dev/null 2>&1 </dev/null & fi
+exit 0
+"""
 CARGO = ["nice", "-n", "19", "cargo"]
 OWN = {  # what cargo itself proves. The tests of counts run apart, one at a time
   "lint": ["clippy", "-j", "4", "--workspace", "--all-targets", "--message-format", "short"], "docs": ["doc", "-q", "-j", "4", "--no-deps", "--workspace"],
@@ -81,7 +86,7 @@ def found(files):
     try: tables = tomllib.loads(re.sub(r"(?m)^#", "", head[1]))["tool"]["furb"]
     except (tomllib.TOMLDecodeError, KeyError) as why: sys.exit(f"the head of {path}: {why!r}")
     for name, needs in tables.items():
-      if needs.keys() - {"when", "reads", "builds", "args"} or needs.get("when") not in ("change", "after", "bench", "asked"): sys.exit(f"the head of {path}: {name} takes when, reads, builds and args, and when is change, after, bench or asked: {needs}")
+      if needs.keys() - {"when", "reads", "builds", "args"} or needs.get("when") not in ("commit", "change", "after", "bench", "asked"): sys.exit(f"the head of {path}: {name} takes when, reads, builds and args, and when is commit, change, after, bench or asked: {needs}")
       if gone := [place for place in needs.get("reads", []) if not any(within(file, place) for file in files)]: sys.exit(f"{path} reads {gone[0]}, and nothing here has that name")
       if name in checks: sys.exit(f"{path} takes the name {name}, which another check has")
       builds, places = needs.get("builds", False), {*needs.get("reads", [])}
@@ -154,17 +159,17 @@ def main(words):
   files = tree("all")
   checks = found(files)
   if words == ["--list"]: return print(*(f"{name:<12}{check['when']:<8}{' '.join(check['places'])}" for name, check in checks.items()), sep="\n")
-  asked = {name: cases.split(",") if cases else None for name, _, cases in (word.partition(":") for word in words if word not in ("--all", "--long"))}
+  asked = {name: cases.split(",") if cases else None for name, _, cases in (word.partition(":") for word in words if word not in ("--quick", "--all", "--long"))}
   if unknown := [name for name in asked if name not in checks]: sys.exit(f"nothing here has the name {unknown}. The checks are {' '.join(checks)}")
-  wanted = ["bench"] if bench else ["change", "after"] if "--all" in words else ["after"] if "--long" in words else ["change"]
+  wanted = ["bench"] if bench else ["commit", "change", "after"] if "--all" in words else ["after"] if "--long" in words else ["commit"] if "--quick" in words else ["commit", "change"]
   due = [(name, check, asked.get(name), number(files, check["places"])) for name, check in checks.items() if name in asked or not asked and check["when"] in wanted]
   if not due: sys.exit("no check here says when = \"bench\", so nothing is measured")
   held = [name for name, _, _, digest in due if name not in asked and not bench and proof(name, digest).exists()]
   if held: print("held before on the same files:", *held, flush=True)
   good, cold = True, not (ROOT / "target/debug/furb").exists()
   for short, many in (True, len(due)), (False, 1 if bench else LONG):
-    with ThreadPoolExecutor(many) as pool: good &= all([*pool.map(lambda row: one(*row), [row for row in due if row[0] not in held and (row[1]["when"] == "change") == short])])
-  short = {name: USED[name] for name, check, _, _ in due if check["when"] == "change" and name in USED}
+    with ThreadPoolExecutor(many) as pool: good &= all([*pool.map(lambda row: one(*row), [row for row in due if row[0] not in held and (row[1]["when"] in ("commit", "change")) == short])])
+  short = {name: USED[name] for name, check, _, _ in due if check["when"] in ("commit", "change") and name in USED}
   if not asked and not cold and sum(short.values()) > MOST:  # the first build of all that furb rests on is none of ours
     print(f"too slow: the checks of a change took {sum(short.values()):.0f} s of processor, and {MOST} at most:", *(f"{name} {used:.0f}" for name, used in sorted(short.items(), key=lambda one: -one[1])[:4]))
     good = False
@@ -173,5 +178,9 @@ def main(words):
 if __name__ == "__main__":
   PROOFS = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()) / "xtask"
   PROOFS.mkdir(exist_ok=True)
+  hook = PROOFS.with_name("hooks") / "post-commit"
+  if not hook.exists() or hook.read_text() != HOOK:  # git takes no hook from a clone
+    hook.write_text(HOOK)
+    hook.chmod(0o755)
   sys.exit(main(sys.argv[1:]))
 

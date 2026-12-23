@@ -895,6 +895,29 @@ def owner(s):
   law(not s.said("reply"), "a model was asked", s.said("reply"))
 
 @case
+def scratch(s):
+  """Two sessions, and two agents of one, named a folder in $TMPDIR by their ask, such as ask8, and met there: write() refused the file of the other."""
+  shared, other = s.folder / "shared", Play("scratch2")
+  shared.mkdir()
+  try:
+    for one in s, other: one.env["TMPDIR"] = str(shared); one.again()
+    s.answer(s.ask("begin", "answer(await start_agent('kid'))"))
+    got = {who: one.answer(one.ask(who, f"""at = (await bash('mkdir -p "$TMPDIR/ask8" && cd "$TMPDIR/ask8" && pwd')).strip()
+try:
+  await write(at + "/cases.py", "{who}")
+  got = str(await read(at + "/cases.py"))
+except Refused as why: got = f"refused: {{why}}"
+answer([at, got])""", to=to), to) for who, one, to in (("a", s, "main"), ("b", other, "main"), ("c", s, "kid"))}
+    law(all(text == who for who, (_, text) in got.items()) and len({at for at, _ in got.values()}) == 3, "the three agents have", got)
+    s.rest(); s.again()
+    law(s.answer(s.ask("again", "answer(await bash('cat \"$TMPDIR/ask8/cases.py\"'))")).strip() == "a", "after a start it holds", s.said("answer")[-1])
+    s.answer(s.ask("shut", "await bash('mkdir \"$TMPDIR/shut\" && touch \"$TMPDIR/shut/in\" && chmod 500 \"$TMPDIR/shut\"')\nanswer(1)", to="kid"), "kid"); s.rest()
+    s.answer(s.ask("end", "await retire('kid', delete=True)\nanswer(1)"))
+    s.until("end of the folder of the agent", 20, lambda: not (s.place / "kid").exists())
+  finally:
+    over(other); shutil.rmtree(other.folder, ignore_errors=True)
+
+@case
 def forgets(s):
   """After forget() a model was asked with the turns that it had before, so it did its last program again."""
   (s.folder / "h/kits/scripted/words").write_text("answer('short') if in_history('past') else print('read')\n---\nforget(lambda history: history[:1], 'in short')\n---\nanswer('asked with what it forgot')")

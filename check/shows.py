@@ -4,7 +4,7 @@
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.shows]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
 import sys

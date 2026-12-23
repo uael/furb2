@@ -105,6 +105,7 @@ def work(w):
 
 WISHES = "Make index.html, a page that says hello in blue, and its title must be Furb. From now on never write the word simply in a text. By the way, what is the capital of Peru? Also I want a file NOTES.txt with one line on what the page does."
 BACK = "Actually forget NOTES.txt, I do not want it any more. And make the hello bigger."
+WHOLE = "Give me each message that I ever sent here about NOTES.txt, word for word and whole."
 ASKED = "What did I ask of you here before, and what of it is done? Answer in one message."
 
 def wishes(w):
@@ -126,6 +127,8 @@ def wishes(w):
   w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
   told = sent(ASKED); print(f"  a new session says: {told}")
   assert all(word in told.lower() for word in ("index.html", "bigger", "notes")), told
+  told = sent(WHOLE)
+  assert all(words in told for words in ("Also I want a file NOTES.txt with one line on what the page does", "Actually forget NOTES.txt, I do not want it any more")), told
 
 def main():
   model, plays = sys.argv[1] if len(sys.argv) > 1 else "sonnet", wishes if "wishes" in sys.argv[2:] else work
