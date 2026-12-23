@@ -1,4 +1,4 @@
-"""trial.py [REV...] [--without FILE]... [--plant FILE OLD NEW]... [--build] -- COMMAND
+"""trial.py [REV...] [--without FILE | --only FILE]... [--plant FILE OLD NEW]... [--build] -- COMMAND
 trial.py --since 'TIME' [PATH...] -- COMMAND
 
 Run a command on a copy of this repository, and leave the tree in which you and others work as it is.
@@ -7,6 +7,8 @@ Run a command on a copy of this repository, and leave the tree in which you and 
         your tree with its open changes, but this file as the last commit has it: does the new scene fail without the repair?
   trial.py --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project check/orders.py an agent has a ceiling
         does a check see this fault? OLD must stand once in the file
+  trial.py --only crates/furb-session/src/host.rs --plant crates/furb-session/src/host.rs OLD NEW --build -- python3 check/breaks.py newer
+        the last commit with these open changes alone, as a landing of them would be. While others have half an edit open, the whole tree may not build
   trial.py main -- uv run -q --no-project check/orders.py --walk 150 7
         is this red mine or that of main? Several revisions are merged in their order first, so it also shows what two branches do together
   trial.py --since '3 hours ago' -- uv run -q --no-project check/orders.py --walk 766 7
@@ -37,16 +39,16 @@ def together(revs):
     at = git("commit-tree", tree, "-p", at, "-p", rev, "-m", "to look at").strip()
   return at
 
-def copy(revs=(), without=(), plants=(), name="trial"):
-  """A clone with these revisions, or with the last commit and each open change of this tree but those left out."""
+def copy(revs=(), without=(), plants=(), name="trial", only=()):
+  """A clone with these revisions, or with the last commit and each open change of this tree but those left out, or `only` these."""
   tree, to = pathlib.Path(git("rev-parse", "--show-toplevel").strip()), place() / f"{name}-{os.getpid()}"
   to.parent.mkdir(exist_ok=True)
   git("clone", "-q", "--shared", str(tree), str(to))
   if revs: git("checkout", "-q", "--detach", together(revs), at=to)
   else:
     open_ = {*git("diff", "--name-only", "--no-renames", "-z", "HEAD", at=tree).split("\0"), *git("ls-files", "-o", "--exclude-standard", "-z", at=tree).split("\0")} - {""}
-    if same := {*without} - open_: shutil.rmtree(to); sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(sorted(open_)) or 'none'}")
-    for file in open_ - {*without}:
+    if same := {*without, *only} - open_: shutil.rmtree(to); sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(sorted(open_)) or 'none'}")
+    for file in {*only} or open_ - {*without}:
       (to / file).unlink(missing_ok=True)
       if (tree / file).exists(): (to / file).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(tree / file, to / file)
   for file, old, new in plants:
@@ -77,10 +79,10 @@ def main():
   if "--" not in sys.argv: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)
-  ask.add_argument("revs", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--build", action="store_true"); ask.add_argument("--since")
+  ask.add_argument("revs", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--only", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--build", action="store_true"); ask.add_argument("--since")
   given, command = ask.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
   if given.since: return since(given.since, given.revs, command)
-  tree, to = copy(given.revs, given.without, given.plant)
+  tree, to = copy(given.revs, given.without, given.plant, only=given.only)
   try:
     if given.build:
       if (tree / "target").exists(): subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(tree / "target"), str(to / "target")], check=True)
