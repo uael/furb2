@@ -31,9 +31,9 @@ pub(crate) fn stop(db: &mut Connection, name: &str, said: &str) -> Result<()> {
   Ok(to.commit()?)
 }
 
-/// The row that the name of an ask holds.
+/// The row that the name of an ask or of a command holds.
 pub(crate) fn row(name: &str) -> Option<i64> {
-  name.strip_prefix("ask")?.parse().ok()
+  name.strip_prefix("ask").or_else(|| name.strip_prefix("command"))?.parse().ok()
 }
 
 pub(crate) fn question(db: &Connection, name: &str) -> Result<Option<String>> {
@@ -45,6 +45,18 @@ pub(crate) fn answer(db: &Connection, name: &str) -> Result<Option<result::Resul
   let said: Option<String> = ask.query_row(rusqlite::params![row(name), name], |r| r.get(0)).optional()?;
   let words = said.map(|said| serde_json::from_str::<Vec<Value>>(&said)).transpose()?;
   Ok(words.map(|mut words| words.get(4).and_then(Value::as_str).map(str::to_owned).map_or_else(|| Ok(words.get_mut(3).map_or_default(Value::take)), Err)))
+}
+
+pub(crate) fn told(db: &Connection, name: &str) -> Result<Option<result::Result<Value, String>>> {
+  // The end of what a command left to run is a say about it too, and only its answer says whether it failed.
+  let mut ask = db.prepare_cached("select said from entry where kind = 'say' and cause > 0 and row > ?1 and json_extract(said, '$[3]') = ?2 and json_type(said, '$[5]') is not null order by row limit 1")?;
+  let said: Option<String> = ask.query_row(rusqlite::params![row(name), name], |r| r.get(0)).optional()?;
+  let words = said.map(|said| serde_json::from_str::<Vec<Value>>(&said)).transpose()?;
+  Ok(words.map(|mut words| {
+    let failed = words.get(5) == Some(&Value::Bool(true));
+    let text = words.get_mut(4).map_or_default(Value::take);
+    if failed { Err(text.as_str().unwrap_or_default().to_owned()) } else { Ok(text) }
+  }))
 }
 
 pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
