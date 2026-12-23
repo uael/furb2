@@ -70,5 +70,6 @@ fn a_key() {
   let took = before.since();
   count::told("key", 32);
   println!("key: {} calls and {} bytes a round, with {} bytes for the terminal and {} in its arena", took.calls / 32, took.bytes / 32, size / 32, parts.bump.allocated_bytes());
-  assert!(size > 0 && took.calls / 32 <= KEY, "a key takes more than {KEY} calls: FURB_TRACE=1 tells where");
+  assert!(size > 0, "a key drew nothing");
+  count::held("key", took.calls / 32, KEY);
 }

@@ -94,7 +94,7 @@ fn measured(name: &str, (rounds, facts, bound): (usize, usize, u64), begin: &str
     let rounds = (room.facts - first) as u64 / facts as u64;
     count::told(name, rounds);
     println!("{name}: {} calls and {} bytes a round, over {rounds} rounds", took.calls / rounds, took.bytes / rounds);
-    assert!(took.calls / rounds <= bound, "a {name} takes {} calls of the global allocator, and {bound} at most: FURB_TRACE=1 tells where", took.calls / rounds);
+    count::held(name, took.calls / rounds, bound);
   });
   fs::remove_dir_all(&folder).unwrap();
 }
