@@ -6,7 +6,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 
   python3 check/kills.py [kills] [seed] [sessions at once]
   python3 check/kills.py --plant    the control: one command that ended is made to run again, and the check must see it"""
-import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
@@ -24,6 +24,13 @@ await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: close(n)
 '''
 TASK = [{"who": "check"}, {"key": "task", "to": "", "prompt": "work", "shape": "int"}]
+
+def accounts(home, model):
+  """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
+  check ever takes the login that happens to stand on the machine."""
+  if not (mine := os.environ.get("FURB_ACCOUNTS")): sys.exit("this asks a real model: let FURB_ACCOUNTS name a furb.toml with the accounts that it may use")
+  rest = re.sub(r"(?m)^model\s*=.*\n", "", pathlib.Path(mine).expanduser().read_text())
+  (home / "furb.toml").write_text(f"model = {json.dumps(model)}\n{rest}")
 
 class Session:
   def __init__(self, folder, seed):

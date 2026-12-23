@@ -1,4 +1,5 @@
-"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model.
+"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model, on the
+accounts of the furb.toml that FURB_ACCOUNTS names.
 
 Each case gives one task to `furb run` on a copy of this repository at HEAD. The proof of a case runs before the work, where it must fail,
 and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
@@ -45,7 +46,7 @@ def python(code):
 
 def one(model, name):
   (task, proof), place = TASKS[name], kills.TMP / "furb-teach" / name
-  shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir()
+  shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir(); kills.accounts(place / "h", model)
   subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0" && cd "$0" && git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base', place / "w"], cwd=ROOT, check=True)
   holds = lambda answer: subprocess.run(["sh", "-c", proof], cwd=place / "w", env={**os.environ, "ANSWER": answer}, capture_output=True).returncode == 0
   if holds(""): return False, f"== {name}: its proof holds before the work, so it proves nothing"
