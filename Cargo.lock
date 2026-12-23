@@ -1195,18 +1195,18 @@ dependencies = [
 
 [[package]]
 name = "puns"
-version = "0.2.4"
+version = "0.3.0-beta.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f229bdf85565e8f5acef1c05ab04de05f977c00ebf2f5ca5610895017b46fc7"
+checksum = "7c89b238129bdad979de7aa7cca6bbccc33adf77ed5600181201167fd09ab89f"
 dependencies = [
  "puns-derive",
 ]
 
 [[package]]
 name = "puns-derive"
-version = "0.2.4"
+version = "0.3.0-beta.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f998ec39b1648b85c894ae8cad71132bc544719a413a3146863c2abd83a8b1d3"
+checksum = "27ee8fc625b7c67bbc35b40d9fd03b46d159a39d8a44efeba3f36c11c2c2fa81"
 dependencies = [
  "proc-macro2",
  "quote",
