@@ -1,4 +1,4 @@
-"""newest: each crate that furb names, the compiler, and what the interpreter is built from, against the newest stable version of each. It asks the network, so a run of each day calls it, and no change waits for it."""
+"""newest: each crate that furb names, the compiler, the actions of .github, and what the interpreter is built from, against the newest stable version of each. It asks the network, so no change waits for it: a job of the expert of the tools calls it each Monday."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.newest]
@@ -38,6 +38,8 @@ def main():
   rows.append(("rust", rust, tomllib.loads(page("https://static.rust-lang.org/dist/channel-rust-stable.toml"))["pkg"]["rust"]["version"].split()[0]))
   rows.append(("python", python[1], max(re.findall(rf'href="({re.escape(python[2])}\.\d+)/"', page("https://www.python.org/ftp/python/")), key=order)))
   rows.append(("wasi-sdk", sdk[1], re.search(r"wasi-sdk-(\d+)", json.loads(page("https://api.github.com/repos/WebAssembly/wasi-sdk/releases/latest"))["tag_name"])[1] + ".0"))
+  for name, own in sorted(set(re.findall(r"uses: ([\w-]+/[\w-]+)@v(\d+)", "\n".join(one.read_text() for one in (ROOT / ".github/workflows").glob("*.yml"))))):
+    rows.append((name, own, re.match(r"v?(\d+)", json.loads(page(f"https://api.github.com/repos/{name}/releases/latest"))["tag_name"])[1]))
   late = [f"{name} is {own}, and {new} is out" for name, own, new in rows if order(own) < order(new)]
   print(f"{len(rows)} looked at, {len(late)} behind", *late, sep="\n")
   return bool(late)
