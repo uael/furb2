@@ -744,7 +744,7 @@ def damaged(s):
   whole = one().read_bytes()
   harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
   for how, harm in harms.items():
-    s.end(); harm(); s.begin_again()
+    s.end(); harm(); [saved.unlink() for saved in s.folder.rglob("pages")]; s.begin_again()  # an agent with a saved memory reads no snapshot
     law(s.answer(s.ask(how, "answer(x + 1)"), most=40) == 42, "with a snapshot that is", how, "the agent says", s.said("answer"))
     law(one().read_bytes() == whole, "a snapshot that was", how, "is made as another one")
 
