@@ -37,7 +37,7 @@ way = [
 lines = [
   { says = "He asks for a change, reads what was done, and looks into the command that failed.", run = "flows:first", at = "window" },
   { says = "A real model repairs a fault, runs its test and a slow command in the window, and three kills on the way cost nothing.", run = "paid: ready", at = "check" },
-  { says = "What he says while a command or a program runs is answered at once, and that work goes on.", run = "flows:talks", at = "text" },
+  { says = "What he says while a command or a program runs is answered at once, and that work goes on.", run = "flows:talks + breaks:thinks", at = "text" },
   { says = "A task of hours goes on until a run shows it done, and he is asked only what nobody else can settle.", at = "text" },
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "check" },
   { says = "It is as good as the old one or better on each aspect, seen and unseen.", run = "better-everywhere", at = "check" },
@@ -154,6 +154,7 @@ lines = [
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
   { says = "He sees which build runs and whether a newer one waits.", run = "window:newer", at = "window" },
+  { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "window" },
 ]
 
 [[story]]
@@ -173,7 +174,9 @@ lines = [
   { says = "One command proves a change in 30 seconds, with the same verdict each time.", run = "one-check", at = "check" },
   { says = "All agents work in one tree, each in the folder that he knows, and main is the only branch.", at = "xtask" },
   { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs" },
-  { says = "The agents never take the whole machine: memory and heavy commands have a bound that furb holds, and what a check starts ends with it.", at = "crates/furb-machine" },
+  { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
+  { says = "What an agent or a check starts has a bound of memory that furb holds, and ends with who started it.", at = "crates/furb-machine" },
+  { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
 ]
 
@@ -218,6 +221,7 @@ lines = [
   { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "window" },
   { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "window" },
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "window" },
+  { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
 ]
 
 [[story]]
@@ -238,6 +242,7 @@ lines = [
   { says = "Two sessions can stand in one folder, and to open a window never ends, wakes or takes over another.", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", at = "crates/furb-window" },
   { says = "A session writes to another one, gets its answer, and can hand it its open work.", at = "crates/furb-session" },
+  { says = "He renames or moves the folder of a project, and its sessions still stand there.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -335,6 +340,8 @@ lines = [
   { says = "A model on his own machine works beside the others, and is found by itself.", at = "kits/openai" },
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
+  { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
+  { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude" },
 ]
 
 [[story]]
@@ -490,6 +497,7 @@ lines = [
   { says = "A program that comes with a project starts only after he said yes to it on this machine.", run = "window:trust", at = "crates/furb-window" },
   { says = "The program of a kit has no more rights than it asked for.", at = "crates/furb-machine" },
   { says = "A setting of a project never sends his key to an address of its own.", at = "crates/furb-config" },
+  { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
 ]
 
 [[story]]
