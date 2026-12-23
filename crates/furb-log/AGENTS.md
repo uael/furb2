@@ -46,7 +46,7 @@ A log that was written over, cut, deleted or damaged was the end of its agent.
 | What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
 | An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
 
-Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
+Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key. A digest in each row over the one before (38): only it names an old row in which one letter changed, which `quick_check` calls sound. But each open log needs a new version for it, a row that is undone changes later, and nobody met such damage in a log. Take it once somebody does.
 
 ## Sources
 
