@@ -10,7 +10,7 @@ def fork(label="fork", keep=None, source="", model="", first_programs=()):
   return _begin(label, source or me.name, model, keep, first_programs)
 
 async def consult(answer_type, message, who=""):
-  """Ask an agent for one answer, which ends it: a fresh one, or who. Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
+  """Ask an agent for one answer, which ends it, as a stop of this does: a fresh one, or who, such as start_agent("judge", "haiku"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
   created = who or start_agent("consult")
   if isinstance(created, str): (created := loop().create_future()).set_result(who)
   else: created.program = None  # a stop of this still ends it
