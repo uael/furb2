@@ -1,5 +1,6 @@
 """No command that a rule holds or refuses begins before a person says yes, and one that he lets run ends as if it had never waited."""
 _RULES = [{"words": "git push", "do": "ask", "why": "others see it"}, {"words": "rm -rf", "do": "refuse", "why": "it cannot be undone"}, {"words": "make *", "do": "run"}]
+BEGUN = "furb.kits['guard'].settings['rules'] = []"  # where each door of each function is tried, nobody answers
 PROGRAMS = ["await bash('git push origin work')", "left = bash('git push')", "await asyncio.gather(bash('git push'), bash('git push'), bash('one'))", "async with asyncio.timeout(1): await bash('git push slow')", "bash('sudo x').cancel()", "await bash('rm -rf x')"]
 PLANTS = [
   ("a command that is held begins", '  send("stop", a.id)\n', ""),

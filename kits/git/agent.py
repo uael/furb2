@@ -20,11 +20,10 @@ async def _shown(since, text):
   await call("write", _PATH, f"{since} {loop().time():.3f}\n{text}", ".", hashlib.sha256(was.encode()).hexdigest() if was is not None else None)
 
 async def changes(since="HEAD"):
-  """What the folder has that a commit has not, new files too, as a diff. A person reads it with /changes, and what he writes at its lines comes to you."""
-  got = Text("changes", await bash(_DIFF.format(shlex.quote(since)), show=lambda rows: ()))
-  if not asking.get() or not asking.get().who: return got
+  """Show people what the folder has that a commit has not, new files too. They open it with /changes, and what they write at its lines comes to you."""
+  got = await bash(_DIFF.format(shlex.quote(since)), show=lambda rows: ())
   await _shown(since, got)
-  return f"{len(re.findall('(?m)^diff --git ', got))} files differ from {since}"
+  return f"{len(re.findall('(?m)^diff --git ', got))} files differ from {since}, in {_PATH}"
 
 async def commit(message, paths: list = ()):
   """Commit these paths, or all that changed. Name them where others work in the same folder too."""
