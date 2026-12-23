@@ -11,7 +11,7 @@ steps = [
   "keys=/goal grep open door.txt<enter>",
   "until=I made a door",
   "until=Now the door opens",
-  "until=wish1 is reached",
+  "until=ends well now",
   "keys=/wishes<enter>",
   "until=1 done",
 ]

@@ -4,11 +4,10 @@ def goals(s):
 await bash(f"echo try {tries} > door.txt; echo {tries} >> tries")
 say(f"I am done, after {tries}")""")
   s.gives("/kit wishes")
-  told = lambda word: [one for one in s.said("say") if word in str(one)]
+  listed = lambda: s.file(".furb/wishes/list.toml") or ""
   s.send({"key": "goal", "to": "main", "command": "/goal grep 'try 5' door.txt"})
   s.until("the second try", 30, lambda: (s.file("tries") or "").count("\n") > 1)
   s.end(); s.begin_again()
-  s.until("the goal", 60, lambda: told("wish1 is reached"))
+  s.until("the goal", 60, lambda: "ends well now" in listed())
   s.rest(); law(s.file("tries").split() == ["1", "2", "3", "4", "5"], "the tries were", s.file("tries"))
-  law(len(told("wish1 is reached")) == 1, "it was reached", len(told("wish1 is reached")), "times")
-  law('proof = "grep \'try 5\' door.txt"' in (s.file(".furb/wishes/list.toml") or ""), "the list holds", s.file(".furb/wishes/list.toml"))
+  law('proof = "grep \'try 5\' door.txt"' in listed() and listed().count('state = "done"') == 1, "the list holds", listed())

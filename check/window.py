@@ -830,11 +830,11 @@ def wishes(w):
   w.until("to main +script")
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
-  w.until("2 open +paint it blue"); w.until("∞ Always write short texts")
+  w.until("2 open +paint it blue"); w.until("∞ holds always")
   def names(): return re.search(r"(?m)^ *[☐∞✓✗] +(wish|rule)\d", w.text())
   assert not names(), w.text()  # a name such as wish1 is for commands
   assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
-  w.type("go\r"); w.until("(?m)^    proved"); w.until("✓ Make a.txt"); w.rest(0.5)
+  w.type("go\r"); w.until("(?m)^    proved"); w.until("● Make a.txt"); w.until("(?m)^ +Open a.txt"); w.until("✓ done"); w.rest(0.5)
   assert not re.search(r"\d open", w.text()) and not names(), w.text()  # his words above say what is still open
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
@@ -1095,11 +1095,11 @@ await wish("paint it blue")
 await wish("")
 say("sorted")
 ---
-try: await prove("wish1", "test -f a.txt")
+try: await prove("wish1", "test -f a.txt", "Open a.txt")
 except Refused: say("no proof yet")
 ---
 await bash("touch a.txt")
-await prove("wish1", "test -f a.txt")
+await prove("wish1", "test -f a.txt", "Open a.txt")
 await wish("")
 say("proved")
 ---

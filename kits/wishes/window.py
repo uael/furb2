@@ -1,8 +1,8 @@
-"""wishes in the window: what a message led to under it once it ended, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
+"""wishes in the window: what ended, once, in the talk, a mark at the message that asked for it, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
-SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint")}
-own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", heard=((), False))
+SIGNS = {"open": ("☐", ""), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint")}
+own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", heard=((), False), at=None, since=0, drew={}, put={i.key for i in every if i.sort == "ended"})
 
 def flat(said): return " ".join(said.split())
 
@@ -68,16 +68,111 @@ def line(below):
   if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
   if not open_ or panel in dialogs or len(open_) == 1 and heard(open_[0]): return below
   alone = sum(map(nobody, open_)) if me.width >= 80 else 0
-  return column(below, "", text((f"{len(open_)} open" + f", {alone} with nobody" * bool(alone) + "  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", "accent"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
+  return column(below, "", text((f"{len(open_)} open" + f", {alone} with nobody" * bool(alone) + "  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", ""), right=("/wishes  ", "faint"), cut=True, on="wishes"))
 
 @wrap("talk")
 def became(node, i):
-  """Under what a person said stands what became of it: what is done, was dropped or holds from now on. What is open is there in his own words already."""
+  """Before the time of what a person said stands what became of it: how much of it is done, was dropped or holds from now on."""
   if i.who[:1] != "@" or getattr(i, "plain", False): return node
   rows = those()
-  if i.key not in own.under: own.under[i.key] = [r for r in rows if r["state"] != "open" and r["who"] == i.who and says(i, r)]
+  if i.key not in own.under: own.under[i.key] = [r["state"] for r in rows if r["state"] != "open" and r["who"] == i.who and says(i, r)]
   if not own.under[i.key]: return node
-  return column(node, *[text(*inline(flat(r["words"]), "faint" if r["state"] in ("done", "dropped") else "dim"), lead=["  ", (SIGNS[r["state"]][0] + " ", SIGNS[r["state"]][1])], cut=True, on="wishes") for r in own.under[i.key]])
+  words = {"done": "done", "dropped": "dropped", "rule": "holds always"}
+  return headed(node, [(f"{SIGNS[s][0]} {n if (n := own.under[i.key].count(s)) > 1 else ''}{' ' * (n > 1)}{words[s]}  ", "faint", "wishes") for s in words if s in own.under[i.key]]) or node
+
+def headed(node, said):
+  """A copy of a message with these pieces before what stands at the end of its first row, or None where nothing stands."""
+  if node[:1] == ["t"] and isinstance(node[1], dict) and node[1].get("right"): return [node[0], {**node[1], "right": [*pieces(said), *pieces(node[1]["right"])]}, *node[2:]]
+  return next(([*node[:n], got, *node[n + 1:]] for n, one in enumerate(node) if isinstance(one, list) and one and (got := headed(one, said))), None)
+
+# What ended is told once in the talk, at the moment when it happened, or together when he comes back.
+
+ends = state("ends of wishes", placed=None)  # of each end where it stands on the page of each agent, with which others, and whether he saw it. One that is older than this window has no place
+
+def doers(r): return r.get("with") or [r.get("by") or r["agent"]]
+
+def news():
+  """Each wish that ended or opened again, by its name and that time. What a person did himself is none to him, but for what he took back."""
+  return {f"{r['id']} {r['ended']}": r for r in those() if r.get("ended") and r["state"] != "rule" and (r["state"] == "dropped" or r.get("by", "")[:1] != "@")}
+
+def spot(page, at):
+  """The time that puts a line above what still lives at the end of that page, an answer that is written or a program that runs, so that this stays last."""
+  runs, place = {a.name for a in running(page)}, at
+  for i in reversed(every):
+    if i.agent != page or i.at > at: continue
+    if i.sort != "program" or not runs & {i.call.name, *(a.name for a in programs.get((page, i.call.name), ()))}: break
+    place = i.at - 1e-6
+  return place
+
+@on("focused")
+def back(value):
+  if value: own.since = me.now
+
+@on("drawn")
+def comes(*_):
+  """Give each end its place, once: at its own time while he looks, and at the end of the talk when he comes back. Nothing is placed while he looks elsewhere."""
+  if not me.whole or own.wrong or not any(own.text or ()): return
+  if me.focused and (known := [k for k, at in own.drew.items() if me.now - at >= 2]):
+    for k in known: del own.drew[k]
+    ends.placed = {k: {**v, "seen": True} if k in known else v for k, v in ends.placed.items()}
+    again(0)
+  now_ = own.text, me.focused, view.agent, items[0].key if items else "", len(agents)
+  if own.at == now_: return
+  own.at, all_ = now_, news()
+  if ends.placed is None: ends.placed = {k: {} for k in all_}
+  if me.focused and items and (new := [k for k in all_ if k not in ends.placed]):
+    late = [k for k in new if all_[k]["ended"] < (own.since or me.began) - 2]
+    placed = {k: {"at": {page: spot(page, me.now if k in late else all_[k]["ended"]) for page in {"main", *doers(all_[k])} if page in agents}, "with": f"back {int(me.now)}" if k in late and len(late) > 1 else k, "seen": False} for k in new}
+    ends.placed = {k: v for k, v in {**ends.placed, **placed}.items() if k in all_}
+  groups = {}
+  for k, v in ends.placed.items():
+    if k in all_ and view.agent in v.get("at", {}): groups.setdefault((v["with"], v["at"][view.agent]), []).append(k)
+  for (which, at), keys in groups.items():
+    key = f"ended {which} {view.agent}"
+    if key in own.put or items and at < items[0].at and behind(): continue
+    own.put.add(key)
+    put("ended", at, key, ends=[(k, all_[k]) for k in keys], text="\n".join(f"{all_[k]['words']}\n{all_[k].get('result', '')}" for k in keys))
+    again(0)
+
+@widget("ended")
+def tells(i):
+  """What ended, in his words, with what he can try now, who did it and when. What is open again comes first, then the newest."""
+  those_, rows = sorted(i.ends, key=lambda one: (one[1]["state"] != "open", -one[1]["ended"])), []
+  names = {k: short(", ".join(doers(r)), 20) for k, r in those_[:4]}
+  wide = max(map(len, names.values())) if me.width >= 80 and any(name != "main" for name in names.values()) else 0  # one agent alone needs no name
+  if len(those_) > 1: rows.append(text(("While you were away", "dim"), cut=True))
+  for k, r in those_[:4]:
+    on, said = f"ended {r['id']}", inline(flat(r["words"]), "dim")
+    right = [("  ", ""), (f"{names[k]:<{wide}}  " * bool(wide), "faint"), (clock(r["ended"]) if me.now - r["ended"] < 72000 else when(r["ended"]), "faint")]
+    if r["state"] == "dropped": rows.append(text(("Dropped: ", "dim"), *said, lead="  ", right=right, cut=True, on=on)); continue
+    now_ = of_id(r["id"]) or r
+    if r["state"] == "done" and now_["state"] == "open" and now_.get("ended", 0) > r["ended"]:  # a later line says so too, and what he could try holds no more
+      rows += [text(*said, lead="  ", right=right, cut=True, on=on), text((f"Open again since {clock(now_['ended'])}", "dim"), lead="  ", cut=True, on=on)]
+      continue
+    fresh_ = not (ends.placed or {}).get(k, {}).get("seen", True)
+    if fresh_ and me.focused: own.drew.setdefault(k, me.now); again(2)
+    rows.append(text(*said, lead=("☐ ", "") if r["state"] == "open" else ("● ", "") if fresh_ else ("✓ ", "dim"), right=right, cut=True, on=on))
+    what = f"Open again: {short(r.get('why') or 'it does not hold', 200)}" if r["state"] == "open" else flat(r.get("result", ""))
+    if what: rows.append(text(*inline(what), lead="  ", most=2, measure=READS, on=on))
+  if len(those_) > 4: rows.append(text((f"{len(those_) - 4} more", "dim"), lead="  ", right=("all that you asked for", "dim"), cut=True, on="wishes"))
+  at = next((n for n in reversed(range(len(items))) if items[n] is i), len(items))
+  below = items[at + 1].sort == "program" if at + 1 < len(items) else False  # all else begins with an empty row of its own
+  return column("", box(column(*rows), edge="none", left=2, inset=2), *[""] * below)
+
+def clock(at): return time.strftime("%H:%M", time.localtime(at + me.offset))
+
+def of_id(id): return next((r for r in those() if r["id"] == id), None)
+
+@click("ended")
+def _(id):
+  open_list()
+  own.pick = next((n for n, r in enumerate(order_()) if r["id"] == id), 0)
+@tip("ended")
+def _(id): return [(f"{when(r.get('at'))}  ", "dim"), (short(flat(" … and: ".join(quotes(r))), 400), ""), ("   press shows it in the list", "faint")] if (r := of_id(id)) else []
+@menu("ended")
+def _(id):
+  r = of_id(id)
+  return [["show it in the list", lambda: pressed(f"ended {id}")], ["copy it", lambda: copy("\n".join([*quotes(r), r.get("result", "")]).strip())]] + [["open it again", lambda: send(command=f"/reopen {id}", to="main")]] * (r["state"] != "open") if r else []
 
 def order_(): return of("open") + of("rule") + of("done")[::-1] + of("dropped")[::-1]
 
