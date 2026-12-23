@@ -145,8 +145,14 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A supervisor
-that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. The command
+writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
+that looks for it by the session that the killed one led needs `ps` and a guess (55).
+
+Each agent has a scratch folder of its own, `tmp` beside its log, and its commands get it as `TMPDIR` (90). Agents name a folder there by
+their ask, such as `ask8`, so two of them met in the one of the machine, and `write()` refused the file of the other. A folder for each
+session leaves its agents to meet, since each counts its asks from 1 (55), and a rule in the text leaves it to the model (25). It stays over
+a restart and goes with the agent. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in

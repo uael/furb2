@@ -1,7 +1,8 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site};
+use furb_machine::held;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::Duration};
+use std::{collections::BTreeMap, env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, process, thread, time::Duration};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -13,12 +14,7 @@ pub(crate) const STARTS: u32 = 3;
 /// One holds it from before it compiles its interpreter until it ends.
 pub(crate) fn lock(site: &Site) -> Result<Option<fs::File>> {
   let path = site.session.join("lock");
-  let lock = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&path).map_err(Fault::at(&path))?;
-  match lock.try_lock() {
-    Ok(()) => Ok(Some(lock)),
-    Err(fs::TryLockError::WouldBlock) => Ok(None),
-    Err(fs::TryLockError::Error(why)) => Err(Fault::at(&path)(why)),
-  }
+  held(&path).map_err(Fault::at(&path))
 }
 
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
@@ -69,7 +65,7 @@ pub(crate) fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
       daemon.starts -= 1;
     }
     if tries == 100 {
-      writeln!(io::stderr(), "furb: the daemon still starts").map_err(Fault::at(Path::new("stderr")))?;
+      writeln!(io::stderr(), "furb: the daemon still starts").map_err(Fault::at("stderr"))?;
     }
     thread::sleep(WAIT);
   }
@@ -112,9 +108,9 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       }
       for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
         let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));
-        writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(Fault::at(Path::new("the terminal")))?;
+        writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(Fault::at("the terminal"))?;
       }
-      if each(&line).map_err(Fault::at(Path::new("the terminal")))? {
+      if each(&line).map_err(Fault::at("the terminal"))? {
         return Ok(());
       }
     }

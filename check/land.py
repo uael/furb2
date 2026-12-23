@@ -10,7 +10,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import fcntl, pathlib, re, subprocess, sys
+import fcntl, os, pathlib, re, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
@@ -117,7 +117,10 @@ def main():
   words = sys.argv[1:]
   names = [word for word in words if word[:2] != "--"]
   if "--look" in words: return look(names)
-  if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
+  if must("git", "branch", "--show-current", at=ROOT) != "main":  # main lands by its own land.py, whatever working copy asks
+    home = re.search(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/main$", must("git", "worktree", "list", "--porcelain", at=ROOT))
+    if not home: sys.exit("no working copy is on main, and a landing moves the one that is: git switch main in the main folder")
+    os.execv(sys.executable, [sys.executable, "-B", f"{home[1]}/check/land.py", *words])
   if words[:1] == ["--after"] and words[1:] in ([], ["--long"]): return after(bool(words[1:]))
   if not names or names != words: sys.exit(__doc__)
   land(names)

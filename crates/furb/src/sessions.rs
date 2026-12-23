@@ -1,10 +1,10 @@
 //! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and each `furb run`
 //! makes one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
-use crate::{Here, fault::{Fault, Result}, talk::note};
+use crate::{Here, talk::note};
 use furb_log::Log;
-use furb_machine::files;
+use furb_machine::{Fault, Result, files, now};
 use furb_protocol::MAIN;
-use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}, time::{SystemTime, UNIX_EPOCH}};
+use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}};
 
 /// The file of a session that names its folder.
 const FOLDER: &str = "folder";
@@ -18,9 +18,8 @@ struct One {
   first: String,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place where the list of the sessions reads the clock")]
 fn ago(at: f64) -> String {
-  let gone = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64()) - at;
+  let gone = now() - at;
   let (of, unit) = [(172_800.0, 86400.0, "days"), (3600.0, 3600.0, "h"), (60.0, 60.0, "min")].iter().find(|(from, ..)| gone >= *from).map_or((1.0, "s"), |(_, of, unit)| (*of, unit));
   format!("{:.0} {unit}", gone / of)
 }
@@ -71,9 +70,9 @@ pub(crate) fn named(word: &str) -> Result<Here> {
   }
   match fits.as_slice() {
     [One { name, folder: Some(folder), .. }] => Here::new(folder, name.split_once('-').map(|(_, once)| once)),
-    [one] => Err(Fault::Refused(format!("{} does not say for which folder it stands, so an older furb made it", one.name))),
-    [] => Err(Fault::Refused(format!("no session has the name {word}. These stand here:\n{}", list()?))),
-    _ => Err(Fault::Refused(format!("{word} means more than one session:\n{}", told(&fits, &here.home)))),
+    [one] => Err(Fault(format!("{} does not say for which folder it stands, so an older furb made it", one.name))),
+    [] => Err(Fault(format!("no session has the name {word}. These stand here:\n{}", list()?))),
+    _ => Err(Fault(format!("{word} means more than one session:\n{}", told(&fits, &here.home)))),
   }
 }
 
@@ -87,7 +86,7 @@ pub(crate) fn meant() -> Result<Here> {
     (true, []) => {}
     (true, _) => note(&format!("this goes to {ours}, the session of {place}. Others run there too, and furb --in <name> reaches one:\n{list}"))?,
     (false, []) => note(&format!("{place} had no session, so {ours} begins"))?,
-    (false, [one, ..]) => return Err(Fault::Refused(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.name))),
+    (false, [one, ..]) => return Err(Fault(format!("{place} has no session of its own, and these run there:\n{list}\nReach one with furb --in {} say <text>, or begin one of the folder with furb", one.name))),
   }
   Here::new(Path::new("."), None)
 }
