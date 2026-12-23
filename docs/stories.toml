@@ -173,7 +173,7 @@ lines = [
   { says = "A change of a kit stands in main ten seconds after its last word, and one of Rust after a minute.", run = "lands-fast", at = "xtask" },
   { says = "One command proves a change in 30 seconds, with the same verdict each time.", run = "one-check", at = "check" },
   { says = "All agents work in one tree, each in the folder that he knows, and main is the only branch.", at = "xtask" },
-  { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs" },
+  { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs", run = "stories" },
   { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
   { says = "What an agent or a check starts has a bound of memory that furb holds, and ends with who started it.", at = "crates/furb-machine" },
   { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },

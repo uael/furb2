@@ -1,6 +1,6 @@
 """stories.py: what a person can do with furb, in the order in which it is wanted, and how much of that a run has shown. docs/stories.toml is the list.
 
-  python3 check/stories.py                     each story with its state
+  python3 check/stories.py                     each story with its state, and what each expert has open now
   python3 check/stories.py NAME                one of them whole: its way, its lines, what each run said
   python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, of all or of who works in that folder
   python3 check/stories.py --play [NAME|now|next|later]... [--paid]    play the runs of these stories, three at once, on the newest furb that landed
@@ -83,6 +83,25 @@ def short(stories, got):
       more = ", ".join(f"{count[mark]} {word}" for mark, word in (("fails", "fail"), ("older", "of them on an older build")) if count[mark])
       print(f"  {story['name']:<20}{count['holds'] + count['older']:>2} of {len(story['lines']):<4}{more:<38}{story['wants']}")
 
+def work(paths, experts):
+  """What each expert has open in the tree: the parts that he owns, each with its files. The nearest owner of a file has it."""
+  has = collections.defaultdict(lambda: collections.defaultdict(list))
+  for path in paths:
+    own, who = max(((part, one["name"]) for one in experts for part in one["owns"] if checks.within(path, part)), key=lambda got: len(got[0]), default=(path, "nobody"))
+    has[who][own].append(path)
+  return has
+
+def open_now():
+  """What stands in the tree and in no commit yet, by its expert, and since when."""
+  if not (table := ROOT / ".furb/furb.toml").exists(): return
+  experts = tomllib.loads(table.read_text()).get("kits", {}).get("team", {}).get("experts", [])
+  has = work([row[3:].split(" -> ")[-1].strip('"') for row in checks.git("status", "--porcelain").splitlines()], experts)
+  if has: print("\nIN WORK")
+  for who, parts in sorted(has.items()):
+    times = [(ROOT / path).stat().st_mtime for paths in parts.values() for path in paths if (ROOT / path).exists()]
+    since = f", since {time.strftime('%H:%M', time.localtime(min(times)))}" if times else ""
+    print(f"  {who:<20}{', '.join(f'{part} ({len(paths)})' if part != paths[0] else part for part, paths in parts.items())}{since}")
+
 def whole(story, got):
   print(f"{story['name']}, {story['when']}, as it stands since {story['ruled']}\n{story['wants']}\n")
   print(*[f"  {n}. {step}" for n, step in enumerate(story["way"], 1)], "", sep="\n")
@@ -163,6 +182,9 @@ def judge():
   bad = faults(text, known, rows, there)
   plants = {"a run that nothing has": ('run = "', 'run = "gone-'), "a folder that is gone": ('at = "', 'at = "gone/'), "an order that is none": ('when = "now"', 'when = "soon"'), "a story with no way": ("way = [", "path = [")}
   unseen = [what for what, (old, new) in plants.items() if old not in text or not faults(text.replace(old, new, 1), known, rows, there)]
+  owners = [{"name": "one", "owns": ["a", "b/c.py"]}, {"name": "two", "owns": ["a/deep", "b"]}]
+  if (got := {who: dict(parts) for who, parts in work(["a/x", "a/deep/y", "b/c.py", "b/d.py", "z"], owners).items()}) != {"one": {"a": ["a/x"], "b/c.py": ["b/c.py"]}, "two": {"a/deep": ["a/deep/y"], "b": ["b/d.py"]}, "nobody": {"z": ["z"]}}:
+    bad.append(f"what is in work goes to the wrong expert: {got}")
   print(*[f"FAULT {one}" for one in bad + [f"the judge does not see {what}" for what in unseen]] or [f"{len(read(text))} stories stand right, and each control is seen"], sep="\n")
   return bool(bad or unseen)
 
@@ -184,5 +206,6 @@ def main(words):
   got = states(stories)
   if names and "--play" not in words: return [whole(story, got) for story in those] and 0
   short(those, got)
+  if not names: open_now()
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
