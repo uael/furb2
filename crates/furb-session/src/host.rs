@@ -578,7 +578,9 @@ impl Host {
     if self.full.is_some() {
       return Duration::from_secs_f64(LOOK);
     }
-    let due = self.agents.values().filter_map(Session::clock).fold(self.people.due(), f64::min);
+    // An agent that must not step now is late for nothing. With its time counted, this loop would never let what it waits for run.
+    let holds = self.holds();
+    let due = self.agents.values().filter(|_| !holds).filter_map(Session::clock).fold(self.people.due(), f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
     let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
     Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
