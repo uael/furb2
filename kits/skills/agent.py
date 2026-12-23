@@ -54,7 +54,8 @@ def _let_go(name):
 
 async def _told_by(program):
   """What the machine says that no file may tell a log: the plugins of Claude Code that are on, whose settings can hold a key, and the repository, whose address can."""
-  try: return dict(_json.loads(await call("bash", program, "", 20, me.cwd, before_reply=True, made=lambda got: got[1])))
+  runs = next((one for one in calls.values() if one.what[0] == "bash" and one.what[1][:4] == (program, "", 20, me.cwd)), None)  # a kit that goes on at the start begins a second look
+  try: return dict(_json.loads(await (runs or call("bash", program, "", 20, me.cwd, before_reply=True, made=lambda got: got[1]))))
   except (Refused, ValueError, TypeError): return {}
 
 @on("created", "kit", "forget", "back")

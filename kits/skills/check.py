@@ -3,6 +3,7 @@
 PROGRAMS = ["await skill('x')", "await skill('x', on=False)", "print(await skills())", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
+  ("each look at the start asks the machine again", "  runs = next((one for one in calls.values()", "  runs = next((one for one in ()"),
   ("a description over several lines is cut", "(?:\\n\\1[ \\t]+.*|\\n(?=\\n))*", ""),
   ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
   ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
@@ -201,4 +202,13 @@ def listed(texts, Walk):
   w.config = "kits.none.on = false"; w.settle()
   if "k (runs" in "\n".join(row for text in w.reads("skills")[1:] for row in text.split("\n") if row[:1] == "+"): return "a look that began first tells its old list last"
 
-SCENES = {"what the list says": listed, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def once(texts, Walk):
+  """A project turns kits on right after an agent began. Each of these begins a new look, and the machine is asked one time for all of them."""
+  w = stood(texts, Walk, two()); del w.furb.me.about; asked = lambda: [n for n, a in w.open.items() if a[0] == "bash"]
+  for kit in "one", "two": w.step("set", f"kits.{kit}.on", True, False, "furb.toml", 1)
+  w.settle(lambda a: a[0] == "bash")
+  if len(asked()) != 1: return f"the machine is asked {len(asked())} times at once which plugins are on"
+  w.about = '{"plugins": {"plug": "/plug"}, "here": ""}'; w.has["/plug/skills/p/SKILL.md"] = place("p", "Use when plug."); w.settle()
+  if "plug:p" not in w.furb.me.skills: return f"the list misses what the machine told: {[*w.furb.me.skills]}"
+
+SCENES = {"what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
