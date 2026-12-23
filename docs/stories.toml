@@ -104,7 +104,9 @@ way = [
 ]
 lines = [
   { says = "A question comes with choices and room for his own words, and never takes a key of the draft that he is writing.", run = "flows:asks", at = "kits/choose" },
-  { says = "An agent can ask with a form, a change or an image, and he answers in it.", at = "kits/choose" },
+  { says = "An agent can ask with an image, and he sees it where he answers.", run = "flows:pictures + window:pictures", at = "kits/choose" },
+  { says = "An agent can ask for an answer of several parts, and he gives them one after another in the same card.", run = "window:fields", at = "kits/choose" },
+  { says = "An agent can ask with a change of a file, and he reads it in its colors where he answers.", at = "kits/choose" },
   { says = "When a question waits and he looks elsewhere, his terminal and Rex tell him.", run = "flows:calls + window:tells", at = "kits/rex" },
   { says = "When he comes back he sees what was said and done since he last looked, and what asks him first.", at = "window" },
 ]
