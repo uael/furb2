@@ -70,7 +70,7 @@ choices = ["It is stopped after 5 s, and done never comes", "It runs to its end,
 right = "A"
 at = "text/engine.py"
 line = "if a.program is None: a.cancel()"
-text = "A program that is stopped ends what it began and awaits, unless another one awaits it too"
+text = "ends what it began and awaits, unless another one awaits it too"
 
 [[question]]
 name = "a past that shrinks"

@@ -18,7 +18,7 @@ async def consult(answer_type, message, who=""):
   finally: created.add_done_callback(_ended)
 
 async def handover(label="work", keep=None):
-  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours."""
+  """Hand each ask that you owe to a fork, so that you are free to talk, as when the room gives you long work. Its answers are yours."""
   name = await fork(label, keep)
   for p in [*asks.values()]:
     if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
