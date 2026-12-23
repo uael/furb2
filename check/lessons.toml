@@ -47,6 +47,7 @@ name = "silence"
 cause = "A part can stand still, and no value says what it waits for, since when and who can act."
 once = "Threads at rest with work open, 65 messages of the owner in four days that ask whether it runs, a reply that waits at a limit, a word that waits for itself, a window with no sign of a daemon that opens a large session."
 held = [
+  { law = "`furb ask` and `furb say` end when their question or command was stopped, failed or was left, and exit 1.", case = "check/breaks.py unsaid" },
   { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "check/orders.py an ask with no call rests" },
   { law = "A program that waits for itself, or a ring of them, is told.", case = "check/breaks.py itself" },
   { law = "An agent that cannot go on tells who asked it.", case = "check/breaks.py halts" },
@@ -60,7 +61,6 @@ gap = [
   { law = "A message of a person in the room gets an answer or a sign.", see = "a first reply that only reads a file", lane = "chains" },
   { law = "A task in the background that raises is told.", see = "asyncio.create_task(watch()) that raises after its program ended", lane = "chains" },
   { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", lane = "window" },
-  { law = "`furb ask` ends when its question was stopped.", see = "furb ask hi, then stop that ask from another client", lane = "people" },
 ]
 
 [[mistake]]

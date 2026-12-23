@@ -325,7 +325,12 @@ impl Log {
     calls::answer(&self.db, name)
   }
 
-  /// Whether the agent went back to before a question that it was asked, by its name.
+  /// What a command came to, by its name: the text of its answer, or why it failed.
+  pub fn told(&self, name: &str) -> Result<Option<result::Result<Value, String>>> {
+    calls::told(&self.db, name)
+  }
+
+  /// Whether the agent went back to before a question or a command that it was given, by its name.
   pub fn left(&self, name: &str) -> Result<bool> {
     calls::left(&self.db, name)
   }

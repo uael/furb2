@@ -70,7 +70,9 @@
 //! # Commands
 //!
 //! `{"key": k, "to": agent, "command": "/model opus"}` is an event as well: it calls the function `model` of that agent with no model between.
-//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
+//! After `kept` with the row r, its answer is the entry `["say", "command<r>", who, "command<r>", text, failed]`. Who gave it also hears
+//! `{"answered": k, "value": text}`, or `{"ended": k, "why": text}` when it failed or was stopped, or when its agent ended, cannot go on or
+//! went back to before it. So each command of a person that was kept ends with one of these two lines, as an ask does. What it starts
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. The end of what it left to run is one more such entry each, with a
 //! text such as `bash7: ok`. A name that no command has is refused, with the nearest ones.
 //!
