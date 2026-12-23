@@ -1,13 +1,13 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, work::{Done, Made, Opened, Snapshot, Task, prints}};
+use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, work::{Done, Made, Opened, Snapshot, Task, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
 
 mod past;
 
@@ -22,16 +22,16 @@ pub(crate) const BORN: &str = "created";
 pub(crate) struct Home {
   pub(crate) interpreter: Rc<Interpreter>,
   pub(crate) shipped: Shipped,
-  pub(crate) places: Places,
-  pub(crate) config: Config,
+  pub(crate) places: Arc<Places>,
+  pub(crate) config: Arc<Config>,
 }
 
 /// What must follow from a step of the session.
 pub(crate) enum Want {
   /// Something to wait for.
   Do(Task),
-  /// A line for a client.
-  Tell(u64, Value),
+  /// A line for a client, as JSON.
+  Tell(u64, String),
   /// A line that a call says as a client named `who`.
   Say { call: String, who: String, line: Value },
   /// A question of a call that must be taken back from whom it went to.
@@ -51,6 +51,8 @@ struct Life {
 
 pub(crate) struct Session {
   pub(crate) name: String,
+  /// The field that names it at the start of each row that a client reads.
+  pub(crate) also: String,
   pub(crate) log: Log,
   pub(crate) home: Rc<Home>,
   /// The key of its first event, by which who asked for it finds it again, and the row of that event once it is kept.
@@ -59,11 +61,13 @@ pub(crate) struct Session {
   pub(crate) row: i64,
   pub(crate) open: BTreeMap<String, String>,
   /// What each open ask waits for, as the sandbox last said it.
-  pub(crate) waits: String,
+  pub(crate) waits: News<String>,
   /// The model and what its last reply read, as the log says it.
-  pub(crate) works: Value,
+  pub(crate) works: News<String>,
   /// What can be told as a command, as the agent last said it.
-  pub(crate) commands: Value,
+  pub(crate) commands: News<Value>,
+  /// How often one of these three changed.
+  pub(crate) news: u64,
   /// What the log last said of each setting.
   pub(crate) known: Known,
   /// Why no more event enters it, until a person acts.
@@ -102,8 +106,8 @@ enum Written {
 }
 
 /// The event as its row names it: a question of a client comes in with no name, and only the place that it takes can give one.
-fn named(said: &str, row: i64) -> String {
-  said.strip_prefix(r#"["ask",null"#).map_or_else(|| said.to_owned(), |rest| format!(r#"["ask","ask{row}"{rest}"#))
+fn named(said: &str, row: i64) -> Cow<'_, str> {
+  said.strip_prefix(r#"["ask",null"#).map_or(Cow::Borrowed(said), |rest| Cow::Owned(format!(r#"["ask","ask{row}"{rest}"#)))
 }
 
 /// The event that gives a kit to an agent.
@@ -111,9 +115,21 @@ fn took((name, code, given): &Run) -> Value {
   json!(["kit", name, code, given])
 }
 
-fn said(words: &Value) -> Event {
-  Event { said: words.to_string(), ..Event::default() }
+fn said(words: &impl Serialize) -> Event {
+  Event { said: text(words), ..Event::default() }
 }
+
+/// What says that the log of an agent holds an event.
+#[derive(Serialize)]
+struct Kept<'a> {
+  kept: &'a str,
+  agent: &'a str,
+  row: i64,
+}
+
+/// A name in what an agent says, lent from its text unless JSON had to escape it.
+#[derive(Deserialize, PartialEq, Eq, PartialOrd, Ord)]
+struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
 /// Whether a call writes while it runs, so that who looks on can read along.
 pub(crate) fn flows(said: &str) -> bool {
@@ -137,8 +153,9 @@ impl Session {
     let log = Log::open(&folder.join("log"))?;
     let (life, (row, at)) = (log.life()?, log.last()?);
     let mut session = Self {
-      name: name.to_owned(), known: known(&log)?, works: log.works()?, commands: log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?, born: log.place(&life.made)?.map(|(row, _)| row), log, home, folder, row, at,
-      made: life.made, waits: life.waits, clock: life.clock, ended: life.ended, gone: false, halted: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, asked: Vec::new(),
+      name: name.to_owned(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?), news: 1,
+      born: log.place(&life.made, |row, _| row)?, log, home, folder, row, at,
+      made: life.made, waits: News::new(life.waits), clock: life.clock, ended: life.ended, gone: false, halted: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, asked: Vec::new(),
     };
     for call in session.log.open_calls()? {
       session.start(call)?;
@@ -246,7 +263,7 @@ impl Session {
     }
     self.log.end()?;
     (self.ended, self.life, self.clock) = (true, None, None);
-    "{}".clone_into(&mut self.waits);
+    self.waits.note("{}".to_owned(), &mut self.news);
     for (event, _) in mem::take(&mut self.queue) {
       self.tell(&event, Err(format!("{} has ended", self.name)));
     }
@@ -255,14 +272,14 @@ impl Session {
 
   /// What a client reads of the agent as a whole.
   pub(crate) fn about(&self) -> Result<Value> {
-    let waits: Map<String, Value> = serde_json::from_str(&self.waits)?;
+    let waits: Map<String, Value> = serde_json::from_str(&self.waits.now)?;
     let mut asks = Map::new();
     for (ask, on) in waits {
       let (text, who) = self.log.heard(&ask)?.unwrap_or_default();
       asks.insert(ask, json!({"text": text.chars().take(SHORT).collect::<String>(), "who": who, "waits": on}));
     }
     let mut all = json!({"name": self.name, "asks": asks, "halted": self.halted, "spent": self.log.cost()?});
-    for more in [self.log.about()?, self.works.clone()] {
+    for more in [self.log.about()?, serde_json::from_str(&self.works.now)?] {
       if let (Some(all), Value::Object(more)) = (all.as_object_mut(), more) {
         all.extend(more);
       }
@@ -282,16 +299,14 @@ impl Session {
   }
 
   /// An event that a client says. What cannot be is told at once, and all else once the log holds it.
-  pub(crate) fn hear(&mut self, event: Event) -> Result<()> {
+  pub(crate) fn hear(&mut self, event: Event, command: Option<&str>) -> Result<()> {
     if self.known(&event)? {
       return self.answered();
     }
-    let words: Vec<Value> = serde_json::from_str(&event.said)?;
-    let refused = match (&self.halted, words.as_slice()) {
+    let refused = match &self.halted {
       _ if self.ended => Some(format!("{} has ended", self.name)),
-      (Some(why), _) => Some(format!("{} cannot go on: {why}", self.name)),
-      (None, [Value::String(kind), _, Value::String(line), ..]) if kind == "command" => self.refuses(line),
-      _ => None,
+      Some(why) => Some(format!("{} cannot go on: {why}", self.name)),
+      None => command.and_then(|line| self.refuses(line)),
     };
     match refused {
       Some(why) => {
@@ -304,7 +319,7 @@ impl Session {
 
   /// Why a command cannot be. It is looked at before the log holds it, so a secret that stands in it is never kept.
   fn refuses(&self, line: &str) -> Option<String> {
-    let names: Vec<&str> = self.commands.as_array().into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
+    let names: Vec<&str> = self.commands.now.as_array().into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
     let line = line.strip_prefix('/').unwrap_or(line);
     let (name, rest) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
     // An agent that has not told its commands yet, as one that is only being created, answers for itself.
@@ -323,7 +338,7 @@ impl Session {
     } else if !self.ended && self.halted.is_none() {
       return self.receive(Event { key: Some(format!("stop {key}")), said: json!(["stop", null, key]).to_string(), client: Some((client, key.to_owned())), ..Event::default() });
     }
-    self.wants.push(Want::Tell(client, json!({"ended": key, "why": "it was taken back"})));
+    self.wants.push(Want::Tell(client, json!({"ended": key, "why": "it was taken back"}).to_string()));
     Ok(())
   }
 
@@ -337,23 +352,23 @@ impl Session {
     if self.ended {
       return self.settle(call);
     }
-    let (words, saw) = match got {
-      Ok(Got { value, seen }) => (json!(["done", call, value, null]), seen),
-      Err(why) => (json!(["done", call, null, why]), Vec::new()),
+    let (value, why, saw) = match got {
+      Ok(Got { value, seen }) => (value, None, seen),
+      Err(why) => (Value::Null, Some(why), Vec::new()),
     };
     let key = Some(format!("done {call}"));
     if self.queue.iter().any(|(event, _)| event.key == key) {
       return Ok(());
     }
-    self.receive(Event { key, saw, settles: [Some(call.to_owned()), also].into_iter().flatten().collect(), ..said(&words) })
+    self.receive(Event { key, saw, settles: [Some(call.to_owned()), also].into_iter().flatten().collect(), ..said(&("done", call, value, why)) })
   }
 
   /// Tell who said an event that it is kept, with its place, or why it changes nothing.
   fn tell(&mut self, event: &Event, got: Outcome<i64>) {
     if let Some((client, key)) = &event.client {
       self.wants.push(Want::Tell(*client, match got {
-        Ok(row) => json!({"kept": key, "agent": self.name, "row": row}),
-        Err(why) => json!({"refused": key, "why": why}),
+        Ok(row) => text(&Kept { kept: key, agent: &self.name, row }),
+        Err(why) => refused(key, &why),
       }));
     }
   }
@@ -361,12 +376,12 @@ impl Session {
   /// Whether the log holds the event of this key already. Who says it again hears so, and that his key is taken when he says another thing.
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
-    let Some((row, said)) = self.log.place(key)? else { return Ok(false) };
-    let same = said == named(&event.said, row);
-    self.tell(event, if same { Ok(row) } else { Err(format!("this key stands for another event already: {said:.200}")) });
-    if let Some((client, key)) = event.client.as_ref().filter(|_| same && kind(&said) == "ask") {
+    let got = self.log.place(key, |row, said| if said == named(&event.said, row) { Ok((row, kind(said) == "ask")) } else { Err(format!("this key stands for another event already: {said:.200}")) })?;
+    let Some(got) = got else { return Ok(false) };
+    if let (Some((client, key)), Ok((row, true))) = (&event.client, &got) {
       self.asked.push((*client, key.clone(), format!("ask{row}")));
     }
+    self.tell(event, got.map(|(row, _)| row));
     Ok(true)
   }
 
@@ -376,7 +391,7 @@ impl Session {
     if self.asked.is_empty() {
       return Ok(());
     }
-    let waits: Value = serde_json::from_str(&self.waits)?;
+    let waits: Value = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
       let line = match self.log.answer(&name)? {
         Some(value) => json!({"answered": key, "value": value}),
@@ -389,7 +404,7 @@ impl Session {
           json!({"ended": key, "why": format!("{} {why}", self.name)})
         }
       };
-      self.wants.push(Want::Tell(client, line));
+      self.wants.push(Want::Tell(client, line.to_string()));
     }
     Ok(())
   }
@@ -400,7 +415,7 @@ impl Session {
       if let Some(rest) = event.said.strip_prefix(r#"["stop",null,"#) {
         // Only now the question has its place, so it has its name.
         let key: String = serde_json::from_str(rest.trim_end_matches(']'))?;
-        let Some((row, _)) = self.log.place(&key)? else { continue };
+        let Some(row) = self.log.place(&key, |row, _| row)? else { continue };
         event.said = json!(["stop", format!("ask{row}")]).to_string();
         if let Some((client, key)) = event.client.take().filter(|(client, _)| !self.asked.iter().any(|(known, ..)| known == client)) {
           self.asked.push((client, key, format!("ask{row}")));
@@ -430,11 +445,13 @@ impl Session {
     self.answered()?;
     let (mut event, cuts) = match next {
       Some(next) => next,
-      None if late => (said(&json!(["tick"])), 0),
+      None if late => (said(&["tick"]), 0),
       None => return Ok(()),
     };
     let (row, at) = (self.row + 1, now.max(self.at));
-    event.said = named(&event.said, row);
+    if let Cow::Owned(said) = named(&event.said, row) {
+      event.said = said;
+    }
     if let Some(sandbox) = self.life.as_mut().and_then(|life| life.sandbox.take()) {
       (self.cuts, self.clock) = (cuts, None);
       self.wants.push(Want::Do(Task::Step { sandbox, step: Step { event, row, at } }));
@@ -442,7 +459,7 @@ impl Session {
     Ok(())
   }
 
-  fn rests(&self) -> bool {
+  pub(crate) fn rests(&self) -> bool {
     self.life.as_ref().is_none_or(|life| life.sandbox.is_some())
   }
 
@@ -461,13 +478,7 @@ impl Session {
         self.tell(&step.event, Err(format!("{} has ended", self.name)));
         Ok(())
       }
-      Done::Stepped { sandbox, step, said } => match said.and_then(|said| self.lives(&step, &said).map(|()| said)) {
-        Ok(said) => self.stepped(sandbox, &step, &said),
-        Err(why) => {
-          drop(sandbox);
-          self.undo(step, why)
-        }
-      },
+      Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
       Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call)? => {
         self.wants.push(Want::Do(Task::Job { folder: self.job(&call), call, reply }));
         Ok(())
@@ -522,33 +533,47 @@ impl Session {
 
   /// Whether each open ask waits for something that can come: a call that is open after this step, or a moment. A step that leaves one with
   /// nothing would leave it silent for ever, so it is undone.
-  fn lives(&self, step: &Step, said: &Said) -> Result<(), Stopped> {
-    let waits: BTreeMap<String, Vec<String>> = serde_json::from_str(&said.waits.to_string()).map_err(|why| Stopped::Raised(why.to_string()))?;
-    let new: Vec<String> = said.calls.iter().zip(step.row + 1..).map(|(call, row)| format!("{}{row}", kind(call.get()))).collect();
-    let comes = |name: &String| name == "clock" && said.clock.is_some() || new.contains(name) || self.open.contains_key(name) && !step.event.settles.contains(name);
-    match waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
-      Some((ask, names)) => Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}"))),
-      None => Ok(()),
+  fn lives<'a>(&self, step: &Step, said: Said<'a>) -> Result<(Said<'a>, Vec<&'a RawValue>), Stopped> {
+    let raised = |why: serde_json::Error| Stopped::Raised(why.to_string());
+    let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(raised)?;
+    let waits: BTreeMap<Word, Vec<Word>> = serde_json::from_str(said.waits.get()).map_err(raised)?;
+    let new = |name: &str| calls.iter().zip(step.row + 1..).any(|(call, row)| name.strip_prefix(kind(call.get())).is_some_and(|n| n.parse() == Ok(row)));
+    let open = |name: &str| self.open.contains_key(name) && !step.event.settles.iter().any(|call| call == name);
+    let comes = |Word(name): &Word| name == "clock" && said.clock.is_some() || new(name) || open(name);
+    if let Some((Word(ask), names)) = waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
+      let names: Vec<&str> = names.iter().map(|Word(name)| &**name).collect();
+      return Err(Stopped::Raised(format!("{ask} would wait for ever, since nothing that is open brings {names:?}")));
     }
+    Ok((said, calls))
   }
 
-  fn stepped(&mut self, sandbox: Box<Sandbox>, step: &Step, said: &Said) -> Result<()> {
-    let event = &step.event;
-    self.waits = said.waits.to_string();
-    let calls = self.log.record(step, &said.calls, Rest { waits: &self.waits, clock: said.clock })?;
-    if let Some(can) = said.calls.iter().rev().find(|call| kind(call.get()) == "commands") {
-      (_, _, self.commands) = serde_json::from_str::<(String, Value, Value)>(can.get())?;
+  fn stepped(&mut self, sandbox: Box<Sandbox>, step: Step, done: Result<(), Stopped>) -> Result<()> {
+    let (said, says) = match done.and_then(|()| sandbox.said()).and_then(|said| self.lives(&step, said)) {
+      Ok(said) => said,
+      Err(why) => {
+        drop(sandbox);
+        return self.undo(step, why);
+      }
+    };
+    let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
+    let calls = self.log.record(&step, &says, Rest { waits, clock })?;
+    if self.waits.now != waits {
+      self.waits.note(waits.to_owned(), &mut self.news);
     }
-    if matches!(kind(&event.said), "created" | "done") || said.calls.iter().any(|call| kind(call.get()) == "reply") {
-      self.works = self.log.works()?;
+    if let Some(can) = says.iter().rev().find(|call| kind(call.get()) == "commands") {
+      let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
+      self.commands.note(can, &mut self.news);
     }
+    if matches!(kind(&event.said), "created" | "done") || says.iter().any(|call| kind(call.get()) == "reply") {
+      self.works.note(self.log.works()?, &mut self.news);
+    }
+    (self.row, self.at, self.clock) = (step.row + i64::try_from(says.len()).unwrap_or(0), step.at, clock);
     if event.key.as_ref() == Some(&self.made) {
       self.born = Some(step.row);
     }
     for call in &event.settles {
       self.open.remove(call);
     }
-    (self.row, self.at, self.clock) = (step.row + i64::try_from(said.calls.len()).unwrap_or(0), step.at, said.clock);
     if let Some(life) = &mut self.life {
       life.sandbox = Some(sandbox);
       life.since += 1;
@@ -556,7 +581,9 @@ impl Session {
         self.save()?;
       }
     }
-    self.known(event)?;
+    if event.client.is_some() {
+      self.known(event)?;
+    }
     for call in calls {
       self.start(call)?;
     }
@@ -567,10 +594,14 @@ impl Session {
   /// A question of the agent to itself that it took away with no answer, since a person stopped it or its step was cut, ends for who asked
   /// it. The log says so at any moment: the agent heard it, and no longer names what it waits for.
   fn dropped(&mut self) -> Result<()> {
-    let waits: Value = serde_json::from_str(&self.waits)?;
+    let mut asked = self.open.iter().filter(|(_, said)| kind(said) == "ask").peekable();
+    if asked.peek().is_none() {
+      return Ok(());
+    }
+    let waits: BTreeMap<String, &RawValue> = serde_json::from_str(&self.waits.now)?;
     let mut gone = Vec::new();
-    for (call, _) in self.open.iter().filter(|(call, said)| waits.get(call).is_none() && matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == self.name)) {
-      if self.log.place(&format!("ask {call}"))?.is_some() {
+    for (call, _) in asked.filter(|(call, said)| !waits.contains_key(*call) && matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == self.name)) {
+      if self.log.place(&format!("ask {call}"), |_, _| ())?.is_some() {
         gone.push(call.clone());
       }
     }
@@ -681,7 +712,7 @@ impl Session {
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
     let home = Rc::clone(&self.home);
-    let places = home.places.clone();
+    let places = Arc::clone(&home.places);
     let task = match asked {
       Err(why) => return self.end(&call, Err(why)),
       // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.
@@ -710,7 +741,7 @@ impl Session {
       },
       Ok(Call::Files(wanted)) => Task::Files { call, places, wanted: wanted.into() },
       Ok(Call::Write(one)) => self.plan(call, one, state)?,
-      Ok(Call::Setting(one)) if !one.value.is_null() && one.value != "" => Task::Set { call, config: Box::new(home.config.clone()), shipped: home.shipped.clone(), places, wish: one.into() },
+      Ok(Call::Setting(one)) if !one.value.is_null() && one.value != "" => Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places, wish: one.into() },
       Ok(Call::Setting(one)) => return self.end(&call, home.config.told(&one.key).map(|told| json!(told))),
       Ok(Call::FirstPrograms(one)) => return self.end(&call, Ok(json!([one.code, 0]))),
       Ok(Call::Ask(one)) => return self.ask(call, one, stopped),

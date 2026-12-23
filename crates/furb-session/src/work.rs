@@ -1,12 +1,12 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
 use crate::{Fault, Result, call};
 use compio::runtime::spawn_blocking;
-use furb_agent::{Interpreter, Said, Sandbox, Stopped};
+use furb_agent::{Interpreter, Sandbox, Stopped};
 use furb_config::{Config, Shipped, Wish};
-use furb_log::{PAGE, Past, Step};
+use furb_log::{PAGE, Pages, Past, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Spec, Supervisor}};
-use serde_json::{Value, json};
-use std::{env, fs, hash::{DefaultHasher, Hasher as _}, path::PathBuf, rc::Rc};
+use serde_json::{Value, json, value::RawValue};
+use std::{env, fs, hash::{DefaultHasher, Hasher as _}, path::PathBuf, rc::Rc, sync::Arc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
@@ -14,17 +14,17 @@ pub(crate) enum Task {
   Step { sandbox: Box<Sandbox>, step: Step },
   Lay { call: String, folder: PathBuf, made: Made, reply: bool },
   Job { call: String, folder: PathBuf, reply: bool },
-  Read { call: String, places: Places, path: String, cwd: String },
-  Files { call: String, places: Places, wanted: Wanted },
+  Read { call: String, places: Arc<Places>, path: String, cwd: String },
+  Files { call: String, places: Arc<Places>, wanted: Wanted },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
   Make { call: String, change: Change },
-  Set { call: String, config: Box<Config>, shipped: Shipped, places: Places, wish: Wish },
+  Set { call: String, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, wish: Wish },
 }
 
 /// What ended.
 pub(crate) enum Done {
   Opened(Result<Opened>),
-  Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<Said, Stopped> },
+  Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
   Laid { call: String, got: Outcome<()>, reply: bool },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
@@ -35,7 +35,7 @@ pub(crate) struct Snapshot {
   pub(crate) base: PathBuf,
   pub(crate) texts: String,
   pub(crate) interpreter: Rc<Interpreter>,
-  pub(crate) pages: Vec<(usize, Vec<u8>)>,
+  pub(crate) pages: Pages,
   pub(crate) size: usize,
   /// When the next timer in these pages is due.
   pub(crate) clock: Option<f64>,
@@ -78,7 +78,7 @@ pub(crate) async fn run(task: Task) -> Done {
   match task {
     Task::Open(from) => Done::Opened(opened(*from).await),
     Task::Step { mut sandbox, step } => {
-      let said = sandbox.step(step.at, step.row, &step.event.said).await;
+      let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
     Task::Lay { call, folder, made, reply } => {
@@ -112,26 +112,21 @@ pub(crate) async fn run(task: Task) -> Done {
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  let mut snapshot = match fs::read(&base) {
-    Ok(snapshot) => snapshot,
-    Err(_) => {
-      let snapshot = interpreter.boot(&texts).await?;
-      files::replace(&base, &snapshot).map_err(Fault::at(&base))?;
-      snapshot
-    }
-  };
-  snapshot.resize(size.max(snapshot.len()), 0);
-  for (at, page) in pages {
-    let place = snapshot.get_mut(at * PAGE..at * PAGE + page.len()).ok_or_else(|| Fault::Refused(format!("page {at} stands past its sandbox")))?;
-    place.copy_from_slice(&page);
+  if !base.is_file() {
+    files::replace(&base, &interpreter.boot(&texts).await?).map_err(Fault::at(&base))?;
   }
-  let mut sandbox = Box::new(interpreter.wake(&snapshot, chance).await?);
-  let prints = prints(&snapshot);
-  drop(snapshot);
+  let mut sandbox = Box::new(interpreter.load(&base, size, chance).await?);
+  for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
+    sandbox.put(at * PAGE, page)?;
+  }
+  drop(pages);
+  let prints = prints(sandbox.memory());
   for event in past {
-    let said = sandbox.step(event.at, event.row, &event.said).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
-    if !said.calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
-      return Err(Fault::Refused(format!("row {} of the past gives other calls now: {:?} and not {:?}", event.row, said.calls, event.calls)));
+    sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
+    let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
+    if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
+      return Err(Fault::Refused(format!("row {} of the past gives other calls now: {calls:?} and not {:?}", event.row, event.calls)));
     }
     clock = said.clock;
   }

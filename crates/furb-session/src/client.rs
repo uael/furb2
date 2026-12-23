@@ -1,7 +1,7 @@
 //! client: what a session keeps of one who speaks to it. What is told once is told again only when it changed.
 use compio::net::UnixStream;
-use furb_protocol::Caller;
-use serde_json::{Value, json};
+use furb_protocol::{Caller, KEPT};
+use serde::{Serialize, Serializer};
 use std::{collections::BTreeMap, rc::Rc};
 
 /// Where the lines for a client go.
@@ -18,28 +18,72 @@ pub(crate) struct Client {
   pub(crate) said: Vec<u8>,
   pub(crate) caller: Caller,
   pub(crate) halted: Vec<(String, String)>,
-  /// What it was last told of each agent.
-  pub(crate) agents: BTreeMap<String, Value>,
-  /// What it was last told that each agent waits for.
-  pub(crate) waiting: BTreeMap<String, String>,
-  /// What it was last told that each agent can be told as a command, and at which change of the settings.
-  pub(crate) commands: BTreeMap<String, Value>,
+  /// How much it was told of each agent that no row holds: each `News` of that agent with a higher number is new to it.
+  pub(crate) heard: BTreeMap<String, u64>,
+  /// At which change of the settings it was last told of them.
   pub(crate) config: u64,
   /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
 }
 
-impl Client {
-  pub(crate) fn new(to: To, caller: Caller) -> Self {
-    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), agents: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
+/// What was last said of something, with a number that grows at each change of anything of that agent.
+pub(crate) struct News<T> {
+  pub(crate) n: u64,
+  pub(crate) now: T,
+}
+
+impl<T: PartialEq> News<T> {
+  pub(crate) const fn new(now: T) -> Self {
+    Self { n: 1, now }
   }
 
-  pub(crate) fn put(&mut self, value: &Value) {
-    self.said.extend_from_slice(value.to_string().as_bytes());
-    self.said.push(b'\n');
+  /// Keep what is said now, with a new number when it is new.
+  pub(crate) fn note(&mut self, now: T, news: &mut u64) {
+    if self.now != now {
+      *news += 1;
+      *self = Self { n: *news, now };
+    }
   }
 }
 
-pub(crate) fn refused(key: &str, why: &str) -> Value {
-  json!({"refused": key, "why": why})
+/// A table of one name.
+pub(crate) struct One<'a, T>(pub(crate) &'a str, pub(crate) T);
+
+impl<T: Serialize> Serialize for One<'_, T> {
+  fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_map([(self.0, &self.1)])
+  }
+}
+
+/// The JSON of something, in one text of its own. Nothing that is given here can fail, since each has texts as keys.
+pub(crate) fn text(value: &impl Serialize) -> String {
+  serde_json::to_string(value).unwrap_or_default()
+}
+
+/// The line that says why something changed nothing.
+pub(crate) fn refused(key: &str, why: &str) -> String {
+  text(&BTreeMap::from([("refused", key), ("why", why)]))
+}
+
+impl Client {
+  pub(crate) fn new(to: To, caller: Caller) -> Self {
+    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
+  }
+
+  /// Write a value as a line.
+  pub(crate) fn put(&mut self, value: &impl Serialize) {
+    // Memory takes each write, and each value has texts as keys.
+    let _whole = serde_json::to_writer(&mut self.said, value);
+    self.said.push(b'\n');
+  }
+
+  /// What was sent leaves its room to what is said next.
+  pub(crate) fn sent(&mut self, mut bytes: Vec<u8>) {
+    self.sending = false;
+    if self.said.is_empty() {
+      bytes.clear();
+      bytes.shrink_to(KEPT);
+      self.said = bytes;
+    }
+  }
 }

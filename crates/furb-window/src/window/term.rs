@@ -1,7 +1,7 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use crate::{Fault, Result};
+use crate::{Fault, Result, arena::{Arena, List}};
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
-use std::{io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
+use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 
 /// The other screen, paste as one text, the mouse with its drags, the focus, wide signs as one, the size as it changes, keys with
 /// their names, and what color the paper has.
@@ -17,13 +17,13 @@ pub(crate) struct Term {
 }
 
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) enum Input {
-  Key(String),
-  Text(String),
-  Paste(String),
+pub(crate) enum Input<'a> {
+  Key(&'a str),
+  Text(&'a str),
+  Paste(&'a str),
   Mouse { what: &'static str, x: usize, y: usize },
   Focus(bool),
-  Paper(String),
+  Paper(&'a str),
   /// The terminal turned light or dark.
   Turned,
   /// Bytes that say nothing to a window.
@@ -70,7 +70,7 @@ impl Term {
   }
 
   /// What was typed. Nothing says that the terminal is gone.
-  pub(crate) fn read(&mut self) -> Option<Vec<Input>> {
+  pub(crate) fn read<'a>(&mut self, arena: Arena<'a>) -> Option<List<'a, Input<'a>>> {
     let mut bytes = [0; 1 << 14];
     match calls::read(&self.stdin, &mut bytes) {
       Ok(0) => return None,
@@ -78,13 +78,14 @@ impl Term {
       Err(Errno::INTR | Errno::AGAIN) => {}
       Err(_) => return None,
     }
-    let mut got = Vec::new();
-    while let Some((input, size)) = next(&self.rest) {
-      self.rest.drain(..size);
+    let (mut got, mut rest) = (arena.list(), &*arena.all(self.rest.iter().copied()).leak());
+    while let Some((input, size)) = next(rest, arena) {
+      rest = rest.get(size..).unwrap_or_default();
       if input != Input::Nothing {
         got.push(input);
       }
     }
+    self.rest.drain(..self.rest.len() - rest.len());
     Some(got)
   }
 
@@ -94,9 +95,9 @@ impl Term {
   }
 
   /// Nothing came after the escape, so it is the key.
-  pub(crate) fn escape(&mut self) -> Input {
+  pub(crate) fn escape(&mut self) -> Input<'static> {
     self.rest.clear();
-    Input::Key("esc".to_owned())
+    Input::Key("esc")
   }
 }
 
@@ -109,64 +110,59 @@ impl Drop for Term {
 }
 
 /// The first input of these bytes with its size, or nothing while it is not whole.
-fn next(bytes: &[u8]) -> Option<(Input, usize)> {
+fn next<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)> {
   let (first, rest) = bytes.split_first()?;
   match first {
     0x1b => match rest.first()? {
-      b'[' => sequence(bytes),
-      b'O' => rest.get(1).map(|end| (letter(*end, 0), 3)),
-      b']' | b'P' | b'_' => told(bytes),
-      0x1b => Some((Input::Key("esc".to_owned()), 1)),
+      b'[' => sequence(bytes, arena),
+      b'O' => rest.get(1).map(|end| (letter(*end, 0, arena), 3)),
+      b']' | b'P' | b'_' => told(bytes, arena),
+      0x1b => Some((Input::Key("esc"), 1)),
       _ => {
-        let (input, size) = next(rest)?;
+        let (input, size) = next(rest, arena)?;
         let input = match input {
           Input::Text(text) => {
             let sign = text.chars().next()?;
-            return Some((Input::Key(format!("alt+{}", if sign == ' ' { "space".to_owned() } else { sign.to_string() })), 1 + sign.len_utf8()));
+            return Some((Input::Key(if sign == ' ' { "alt+space" } else { arena.text(format_args!("alt+{sign}")) }), 1 + sign.len_utf8()));
           }
-          Input::Key(name) => Input::Key(format!("alt+{name}")),
+          Input::Key(name) => Input::Key(arena.text(format_args!("alt+{name}"))),
           other @ (Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
         };
         Some((input, size + 1))
       }
     },
-    0x00..0x20 | 0x7f => Some((Input::Key(control(*first)), 1)),
+    0x00..0x20 | 0x7f => Some((Input::Key(control(*first, arena)), 1)),
     _ => {
       let end = bytes.iter().position(|byte| *byte < 0x20 || *byte == 0x7f).unwrap_or(bytes.len());
       let whole = bytes.get(..end)?;
       match str::from_utf8(whole) {
-        Ok(text) => Some((Input::Text(text.to_owned()), end)),
-        Err(why) if why.valid_up_to() > 0 => Some((Input::Text(String::from_utf8_lossy(whole.get(..why.valid_up_to())?).into_owned()), why.valid_up_to())),
+        Ok(text) => Some((Input::Text(text), end)),
+        Err(why) if why.valid_up_to() > 0 => Some((Input::Text(str::from_utf8(whole.get(..why.valid_up_to())?).ok()?), why.valid_up_to())),
         Err(why) => why.error_len().map(|size| (Input::Nothing, size)),
       }
     }
   }
 }
 
-fn control(byte: u8) -> String {
+fn control(byte: u8, arena: Arena<'_>) -> &str {
   match byte {
-    b'\r' => "enter".to_owned(),
-    b'\t' => "tab".to_owned(),
-    0x7f => "backspace".to_owned(),
-    0x00 => "ctrl+space".to_owned(),
-    0x1c..=0x1f => format!("ctrl+{}", char::from(byte + 0x40)),
-    _ => format!("ctrl+{}", char::from(byte + 0x60)),
+    b'\r' => "enter",
+    b'\t' => "tab",
+    0x7f => "backspace",
+    0x00 => "ctrl+space",
+    0x1c..=0x1f => arena.text(format_args!("ctrl+{}", char::from(byte + 0x40))),
+    _ => arena.text(format_args!("ctrl+{}", char::from(byte + 0x60))),
   }
 }
 
 /// The name of a key with what is held beside it, as a terminal counts it: one more than the sum of its bits.
-fn held(name: &str, held: u32) -> Input {
-  let bits = held.saturating_sub(1);
-  let mut said = String::new();
-  for (bit, word) in [(4, "ctrl+"), (2, "alt+"), (8, "super+"), (1, "shift+")] {
-    if bits & bit != 0 {
-      said += word;
-    }
-  }
-  Input::Key(said + name)
+fn held<'a>(name: &'a str, held: u32, arena: Arena<'a>) -> Input<'a> {
+  let bits = held.saturating_sub(1) % 16;
+  let [ctrl, alt, command, shift] = [(4, "ctrl+"), (2, "alt+"), (8, "super+"), (1, "shift+")].map(|(bit, word)| if bits & bit == 0 { "" } else { word });
+  Input::Key(if bits == 0 { name } else { arena.text(format_args!("{ctrl}{alt}{command}{shift}{name}")) })
 }
 
-fn letter(end: u8, mods: u32) -> Input {
+fn letter(end: u8, mods: u32, arena: Arena<'_>) -> Input<'_> {
   let name = match end {
     b'A' => "up",
     b'B' => "down",
@@ -182,24 +178,28 @@ fn letter(end: u8, mods: u32) -> Input {
     b'Z' => "shift+tab",
     _ => return Input::Nothing,
   };
-  held(name, mods)
+  held(name, mods, arena)
 }
 
 /// A sequence that starts with `ESC [`.
-fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
+fn sequence<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)> {
   let body = bytes.get(2..)?;
   let end = body.iter().position(|byte| (0x40..=0x7e).contains(byte))?;
   let (words, last, size) = (str::from_utf8(body.get(..end)?).unwrap_or_default(), *body.get(end)?, end + 3);
   if let Some(mouse) = words.strip_prefix('<') {
     return Some((moused(mouse, last), size));
   }
-  let numbers: Vec<u32> = words.split(';').map(|word| word.split(':').next().and_then(|word| word.parse().ok()).unwrap_or(0)).collect();
-  let (one, mods) = (numbers.first().copied().unwrap_or(0), numbers.get(1).copied().unwrap_or(0));
+  let mut numbers = words.split(';').map(|word| word.split(':').next().and_then(|word| word.parse().ok()).unwrap_or(0));
+  let (one, mods) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
   let input = match (last, one) {
     (b'~', 200) => {
       let text = bytes.get(size..)?;
       let end = text.windows(PASTE_ENDS.len()).position(|part| part == PASTE_ENDS)?;
-      return Some((Input::Paste(String::from_utf8_lossy(text.get(..end)?).into_owned()), size + end + PASTE_ENDS.len()));
+      let text = match String::from_utf8_lossy(text.get(..end)?) {
+        Cow::Borrowed(text) => text,
+        Cow::Owned(text) => arena.copy(&text),
+      };
+      return Some((Input::Paste(text), size + end + PASTE_ENDS.len()));
     }
     (b'~', _) => {
       let name = match one {
@@ -214,36 +214,37 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
         24 => "f12",
         _ => return Some((Input::Nothing, size)),
       };
-      held(name, mods)
+      held(name, mods, arena)
     }
-    (b'u', _) => named(one, mods),
+    (b'u', _) => named(one, mods, arena),
     (b'I', _) => Input::Focus(true),
     (b'O', _) => Input::Focus(false),
     (b'n', _) if words.starts_with("?997") => Input::Turned,
     _ if words.starts_with('?') => Input::Nothing,
-    _ => letter(last, mods),
+    _ => letter(last, mods, arena),
   };
   Some((input, size))
 }
 
 /// A key that the terminal gives by the number of its character.
-fn named(code: u32, mods: u32) -> Input {
+fn named(code: u32, mods: u32, arena: Arena<'_>) -> Input<'_> {
   match code {
-    9 => held("tab", mods),
-    13 | 57414 => held("enter", mods),
-    27 => held("esc", mods),
-    32 => held("space", mods),
-    127 => held("backspace", mods),
+    9 => held("tab", mods, arena),
+    13 | 57414 => held("enter", mods, arena),
+    27 => held("esc", mods, arena),
+    32 => held("space", mods, arena),
+    127 => held("backspace", mods, arena),
     57344..=63743 => Input::Nothing,
     _ => match char::from_u32(code) {
-      Some(sign) if mods <= 2 => Input::Text(if mods == 2 { sign.to_uppercase().to_string() } else { sign.to_string() }),
-      Some(sign) => held(&sign.to_string(), mods),
+      Some(sign) if mods == 2 => Input::Text(arena.text(format_args!("{}", sign.to_uppercase()))),
+      Some(sign) if mods < 2 => Input::Text(arena.text(format_args!("{sign}"))),
+      Some(sign) => held(arena.text(format_args!("{sign}")), mods, arena),
       None => Input::Nothing,
     },
   }
 }
 
-fn moused(words: &str, last: u8) -> Input {
+fn moused(words: &str, last: u8) -> Input<'static> {
   let mut numbers = words.split(';').map(|word| word.parse::<usize>().unwrap_or(0));
   let (what, x, y) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(1), numbers.next().unwrap_or(1));
   let what = match what & !0b1_1100 {
@@ -258,22 +259,23 @@ fn moused(words: &str, last: u8) -> Input {
 }
 
 /// What the terminal answers of itself, up to its end mark. Only the color of the paper is of use.
-fn told(bytes: &[u8]) -> Option<(Input, usize)> {
+fn told<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)> {
   let bell = bytes.iter().position(|byte| *byte == 7).map(|at| (at, at + 1));
   let mark = bytes.windows(2).skip(1).position(|two| two == b"\x1b\\").map(|at| (at + 1, at + 3));
   let (end, size) = [bell, mark].into_iter().flatten().min()?;
-  let said = String::from_utf8_lossy(bytes.get(..end)?).into_owned();
-  let color = said.strip_prefix("\x1b]11;rgb:").map(|color| color.split('/').filter_map(|part| part.get(..2)).collect::<String>());
-  Some((color.filter(|color| color.len() == 6).map_or(Input::Nothing, |color| Input::Paper(format!("#{color}"))), size))
+  let color = str::from_utf8(bytes.get(..end)?).ok().and_then(|said| said.strip_prefix("\x1b]11;rgb:"));
+  let color = color.map(|color| arena.text(format_args!("#{}", fmt::from_fn(|to| color.split('/').filter_map(|part| part.get(..2)).try_for_each(|part| to.write_str(part))))));
+  Some((color.filter(|color| color.len() == 7).map_or(Input::Nothing, Input::Paper), size))
 }
 
 #[cfg(test)]
 mod tests {
   use super::*;
+  use bumpalo::Bump;
 
-  fn all(mut bytes: &[u8]) -> (Vec<Input>, usize) {
-    let mut got = Vec::new();
-    while let Some((input, size)) = next(bytes) {
+  fn all(mut bytes: &'static [u8]) -> (Vec<Input<'static>>, usize) {
+    let (mut got, arena) = (Vec::new(), Arena::of(Box::leak(Box::new(Bump::new()))));
+    while let Some((input, size)) = next(bytes, arena) {
       got.push(input);
       bytes = &bytes[size..];
     }
@@ -282,23 +284,22 @@ mod tests {
 
   #[test]
   fn each_key_has_its_name_and_a_half_one_waits() {
-    let key = |name: &str| Input::Key(name.to_owned());
     let bytes = "hé\r\x1b[13;2u\x1b[1;3D\x1bb\x03\x1b[99;5u\x1b[Z\x7f\x1bOP\x1b[3~\x1b[27u\x1b[1;".as_bytes();
     let names = ["enter", "shift+enter", "alt+left", "alt+b", "ctrl+c", "ctrl+c", "shift+tab", "backspace", "f1", "delete", "esc"];
-    let want: Vec<Input> = [Input::Text("hé".to_owned())].into_iter().chain(names.map(key)).collect();
+    let want: Vec<Input> = [Input::Text("hé")].into_iter().chain(names.map(Input::Key)).collect();
     assert_eq!(all(bytes), (want, 4));
   }
 
   #[test]
   fn a_paste_is_one_text_whatever_it_holds() {
     let got = all(b"\x1b[200~one\r\x1b[A\x03two\x1b[201~x");
-    assert_eq!(got, (vec![Input::Paste("one\r\x1b[A\x03two".to_owned()), Input::Text("x".to_owned())], 0));
+    assert_eq!(got, (vec![Input::Paste("one\r\x1b[A\x03two"), Input::Text("x")], 0));
     assert_eq!(all(b"\x1b[200~one\rtwo").0, []);
   }
 
   #[test]
   fn the_mouse_and_the_paper_are_read() {
     let got = all(b"\x1b[<64;3;4M\x1b[<0;1;2M\x1b]11;rgb:1e1e/2020/ffff\x1b\\");
-    assert_eq!(got.0, [Input::Mouse { what: "wheelup", x: 2, y: 3 }, Input::Mouse { what: "down", x: 0, y: 1 }, Input::Paper("#1e20ff".to_owned())]);
+    assert_eq!(got.0, [Input::Mouse { what: "wheelup", x: 2, y: 3 }, Input::Mouse { what: "down", x: 0, y: 1 }, Input::Paper("#1e20ff")]);
   }
 }

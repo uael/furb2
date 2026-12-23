@@ -76,11 +76,12 @@ PROGRAMS = [
   "[answer(6, id) for id in [*asks] if id != 'room']", "await ask(int, 'crafted', first_programs=['b = bash(\"made\")', 'await b; answer(7)'])",
   "forget([], 'in short')", "forget([t[0] for t in history[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')", "read('quiet')",
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
-  "forget(lambda history: history[:3], 'in short')", "forget(lambda history: [['made', 'up']], 'in short')", "await agents()", "await agent('kid')", "await retire('kid')", "agent('twin', me.name, given={'first_programs': ['print(1)', 'await bash(\"timed\")', 'raise ValueError(2)']})",
+  "forget(lambda history: history[:3], 'in short')", "forget(lambda history: [['made', 'up']], 'in short')", "await talk('', look='', agents=True)", "await talk('kid', begin={'model': '', 'given': {}, 'source': '', 'row': 0})", "await talk('kid', end='keep')",
+  "talk('twin', begin={'model': '', 'given': {'first_programs': ['print(1)', 'await bash(\"timed\")', 'raise ValueError(2)']}, 'source': me.name, 'row': 0})",
   "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
 ]
 COMMANDS = {  # each with its answer, or with nothing when that depends on the moment
-  "/model opus/high": "opus/high", "/cost": "told", "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/say hello to=@ada": "done", "/read a": "a text",
+  "/model opus/high": "opus/high", "/cost": None, "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/say hello to=@ada": "done", "/read a": "a text",
   "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": None, "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
@@ -101,7 +102,7 @@ PLANTS = [
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
   ("a person is asked what now and reads no cause", "{p.why.strip() or 'six replies brought nothing new'}", "it is stuck"),
-  ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
+  ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.unread, p.why, p.called = True, "",'),
@@ -200,6 +201,7 @@ class Walk:
     return left and (one, left)
 
   def step(self, *event):
+    if event[0] == "ask" and len(event) == 5: event = *event, "@ada"  # who asked, when no other is named
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows += 1; self.told.append(event)
@@ -211,7 +213,7 @@ class Walk:
     if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.history + furb.inbox), "undone", "the agent reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "ask": self.answer_types[event[1]] = event[2]
     if event[0] == "created" and event[3:] and event[3].get("first_programs"): self.answer_types["setup"] = "None"
-    self.twin = next((words[3] or {} for kind, _, *words in got["calls"] if kind == "agent" and words[1] == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
+    self.twin = next((words[1]["begin"]["given"] for kind, _, *words in got["calls"] if kind == "talk" and words[1].get("begin", {}).get("source") == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
     if event[0] == "stop":
       self.law(event[1] not in furb.running, "stop", event[1], "still runs")
       if self.answer_types.pop(event[1], None): self.move(event[1])
@@ -282,7 +284,7 @@ class Walk:
     if any(kind == "forget" and words[1] == [] for kind, *words in got["calls"]):
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.history)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.history]
-    for id in self.answer_types: self.law(any(t[0] == id and "[answer with" in t[1] for t in furb.history + furb.inbox), "kept", id, "is open and its text is gone")
+    for id in self.answer_types: self.law(any(t[0] == id and "asks: answer with" in t[1] for t in furb.history + furb.inbox), "kept", id, "is open and its text is gone")
 
   def gone(self, name):
     furb = self.furb
@@ -352,8 +354,7 @@ class Walk:
       case "first_programs": return [words[0], 0]
       case "model": return words[0]
       case "config" | "reload" | "cost": return "told"
-      case "agents": return [{"name": self.furb.me.name, "asks": {}}]
-      case "agent": return words[0]
+      case "talk": return words[0] if "begin" in words[1] else [{"name": self.furb.me.name, "asks": {}, "spent": {}}] if "agents" in words[1] else True
       case "bash": return [0, "ok"]
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
@@ -367,7 +368,7 @@ class Walk:
     for name, (kind, by, words) in self.open.items():
       if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(self.programs), rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
       elif kind == "ask" and words[0][0] != "@":
-        if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("ask", n, *w[1:])))
+        if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("ask", n, *w[1:], self.furb.me.name)))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
         if kind == "ask": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1], {"typing": typing})))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
@@ -435,7 +436,7 @@ class Walk:
       if name := first(lambda n, kind, *_: kind == "reply"):
         by = self.open[name][1]
         self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer(0)", 100])
-      elif name := first(lambda n, *a: agent(n, *a) and n not in self.given): self.given.add(name); self.step("ask", name, *self.open[name][2][1:])
+      elif name := first(lambda n, *a: agent(n, *a) and n not in self.given): self.given.add(name); self.step("ask", name, *self.open[name][2][1:], self.furb.me.name)
       elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not agent(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))
       elif self.clock is not None: self.tick()

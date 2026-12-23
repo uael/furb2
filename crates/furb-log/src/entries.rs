@@ -1,25 +1,40 @@
-//! The log as people look at it.
+//! The log as people look at it. The view `shown` gives a row as the JSON that a client reads, so no other code builds one.
 
-use crate::{Entry, Result, calls};
-use rusqlite::{Connection, OptionalExtension as _, Params, Row};
-use serde_json::{Value, value::RawValue};
+use crate::{Result, calls};
+use rusqlite::{Connection, OptionalExtension as _, Params, params};
+use serde_json::Value;
 
-pub(crate) fn entries(db: &Connection, after: i64, most: i64) -> Result<Vec<Entry>> {
-  list(db, "where row > ? order by row limit ?", [after, most])
+pub(crate) fn entries(db: &Connection, after: i64, most: i64, also: &str, to: &mut Vec<u8>) -> Result<i64> {
+  let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 order by row limit ?2"#)?;
+  let (mut rows, mut last) = (ask.query(params![after, most, also])?, after);
+  while let Some(row) = rows.next()? {
+    last = row.get(0)?;
+    to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);
+  }
+  Ok(last)
 }
 
-pub(crate) fn older(db: &Connection, before: i64, most: i64) -> Result<Vec<Entry>> {
-  list(db, "where row in (select row from log where row < ? order by row desc limit ?) order by row", [before, most])
+pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, also: &str, to: &mut Vec<u8>) -> Result<()> {
+  put(db, "select string_agg('{' || ?4 || entry, ',' order by row) from (select * from shown where row >= ?1 and row < ?2 order by row desc limit ?3)", params![from, before, most, also], to)
 }
 
-pub(crate) fn open_entries(db: &Connection) -> Result<Vec<Entry>> {
-  list(db, "where row in (select row from call) order by row", [])
+pub(crate) fn open_entries(db: &Connection, also: &str, to: &mut Vec<u8>) -> Result<()> {
+  put(db, "select string_agg('{' || ?1 || entry, ',' order by row) from shown where row in (select row from call)", [also], to)
+}
+
+/// Write the one text that a question gives, when it gives one.
+fn put(db: &Connection, ask: &str, words: impl Params, to: &mut Vec<u8>) -> Result<()> {
+  db.prepare_cached(ask)?.query_row(words, |row| {
+    to.extend_from_slice(row.get_ref(0)?.as_bytes_or_null()?.unwrap_or_default());
+    Ok(())
+  })?;
+  Ok(())
 }
 
 /// An ask that the agent asks itself has the name of its call, which stands right before it or a few steps earlier.
 pub(crate) fn heard(db: &Connection, name: &str) -> Result<Option<(String, String)>> {
   let mut ask = db.prepare_cached("select json_extract(said, '$[3]'), coalesce(json_extract(said, '$[5]'), '') from entry where kind = 'ask' and cause = 0 and row >= ?1 and json_extract(said, '$[1]') = ?2 limit 1")?;
-  Ok(ask.query_row(rusqlite::params![calls::row(name).unwrap_or(0), name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  Ok(ask.query_row(params![calls::row(name).unwrap_or(0), name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
 pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
@@ -36,11 +51,16 @@ pub(crate) fn settings(db: &Connection) -> Result<Vec<String>> {
   Ok(ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn works(db: &Connection) -> Result<Value> {
-  let word = |kind: &str| format!("(select json_extract(said, '$[2]') from entry where kind = '{kind}' order by row desc limit 1)");
-  let last = "(select json_extract(said, '$[2]') from entry where kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-  let mut ask = db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window')) from (select {last} as last)", word("reply"), word("created")))?;
-  Ok(serde_json::from_str(&ask.query_row([], |r| r.get::<_, String>(0))?)?)
+pub(crate) fn works(db: &Connection) -> Result<String> {
+  let mut ask = db.prepare_cached("
+    select json_object(
+      'model', coalesce(
+        (select json_extract(said, '$[2]') from entry where kind = 'reply' order by row desc limit 1),
+        (select json_extract(said, '$[2]') from entry where kind = 'created' order by row desc limit 1)),
+      'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'))
+    from (select (select json_extract(said, '$[2]') from entry where kind = 'done' and json_extract(said, '$[1]') like 'reply%'
+      and json_type(said, '$[2]') = 'array' order by row desc limit 1) as last)")?;
+  Ok(ask.query_row([], |r| r.get(0))?)
 }
 
 pub(crate) fn about(db: &Connection) -> Result<Value> {
@@ -56,18 +76,4 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
       || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' from spent order by model")?;
   let lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
   Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
-}
-
-fn list(db: &Connection, which: &str, words: impl Params) -> Result<Vec<Entry>> {
-  let mut ask = db.prepare_cached(&format!("select row, cause, at, undone, said from entry {which}"))?;
-  let got = ask.query_map(words, entry)?;
-  got.map(|one| {
-    let (mut entry, said) = one?;
-    entry.said = RawValue::from_string(said)?;
-    Ok(entry)
-  }).collect()
-}
-
-fn entry(row: &Row) -> rusqlite::Result<(Entry, String)> {
-  Ok((Entry { row: row.get(0)?, cause: row.get(1)?, at: row.get(2)?, undone: row.get(3)?, said: RawValue::NULL.to_owned() }, row.get(4)?))
 }

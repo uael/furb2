@@ -32,9 +32,13 @@ use std::{io, path::PathBuf, rc::Rc, result};
 
 mod call;
 mod client;
+#[cfg(test)]
+#[path = "../../count.rs"]
+mod count;
 mod fault;
 mod host;
 mod look;
+mod pool;
 mod session;
 mod work;
 

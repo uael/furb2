@@ -17,7 +17,7 @@ struct Line<'a> {
   undone: Option<&'a str>,
 }
 
-pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[Box<RawValue>], rest: Rest) -> Result<Vec<Open>> {
+pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], rest: Rest) -> Result<Vec<Open>> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
   put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None })?;
@@ -50,8 +50,8 @@ pub(crate) fn record_undone(db: &mut Connection, step: &Step, why: &str) -> Resu
   Ok(())
 }
 
-pub(crate) fn place(db: &Connection, key: &str) -> Result<Option<(i64, String)>> {
-  Ok(db.prepare_cached("select row, said from entry where key = ?")?.query_row([key], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+pub(crate) fn place<T>(db: &Connection, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
+  Ok(db.prepare_cached("select row, said from entry where key = ?")?.query_row([key], |r| Ok(look(r.get(0)?, r.get_ref(1)?.as_str()?))).optional()?)
 }
 
 pub(crate) fn said(db: &Connection, row: i64) -> Result<Option<String>> {

@@ -1,6 +1,6 @@
 //! What brings an agent back.
 
-use crate::{Fault, Life, Past, Result};
+use crate::{Fault, Life, PAGE, Pages, Past, Result};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::value::RawValue;
 
@@ -53,10 +53,17 @@ pub(crate) fn sent(db: &Connection) -> Result<Vec<Box<RawValue>>> {
   Ok(history)
 }
 
-pub(crate) fn pages(db: &Connection) -> Result<Vec<(usize, Vec<u8>)>> {
+pub(crate) fn pages(db: &Connection) -> Result<Pages> {
+  let many: i64 = db.query_row("select count(*) from page", [], |r| r.get(0))?;
+  let many = usize::try_from(many).unwrap_or(0);
+  let mut pages = Pages { at: Vec::with_capacity(many), data: Vec::with_capacity(many * PAGE) };
   let mut ask = db.prepare_cached("select k, data from page")?;
-  let got = ask.query_map([], |r| Ok((usize::try_from(r.get::<_, i64>(0)?).unwrap_or(usize::MAX), r.get(1)?)))?;
-  Ok(got.collect::<rusqlite::Result<_>>()?)
+  let mut rows = ask.query([])?;
+  while let Some(r) = rows.next()? {
+    pages.at.push(usize::try_from(r.get::<_, i64>(0)?).unwrap_or(usize::MAX / PAGE));
+    pages.data.extend_from_slice(r.get_ref(1)?.as_blob().map_err(rusqlite::Error::from)?);
+  }
+  Ok(pages)
 }
 
 pub(crate) fn save<'a>(db: &mut Connection, row: i64, size: usize, pages: impl Iterator<Item = (usize, &'a [u8])>) -> Result<()> {

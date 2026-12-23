@@ -104,21 +104,6 @@ pub struct Open {
   pub state: Option<String>,
 }
 
-/// One row, as each client reads it.
-#[derive(Debug, serde::Serialize)]
-pub struct Entry {
-  /// Its number.
-  pub row: i64,
-  /// The row of the event that caused this call, or 0 when this is an event.
-  pub cause: i64,
-  /// The time in seconds since 1970.
-  pub at: f64,
-  /// The event or the call itself.
-  pub said: Box<RawValue>,
-  /// Why the step of this event was undone, when it was.
-  pub undone: Option<String>,
-}
-
 /// An event of the past with the calls that it caused.
 #[derive(Debug)]
 pub struct Past {
@@ -167,6 +152,14 @@ pub struct Life {
   pub ended: bool,
 }
 
+/// The saved pages of an agent.
+pub struct Pages {
+  /// The place of each in the memory, counted in [`PAGE`].
+  pub at: Vec<usize>,
+  /// Their bytes, one page after the other in the same order.
+  pub data: Vec<u8>,
+}
+
 /// The kind of an event or of a call, which is its first word: `bash` for `["bash", "ls"]`.
 pub fn kind(said: &str) -> &str {
   events::kind(said)
@@ -199,7 +192,7 @@ impl Log {
   /// with its kind. The calls that the event settles end with it, and the agent knows the files that it brings.
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
-  pub fn record(&mut self, step: &Step, calls: &[Box<RawValue>], rest: Rest) -> Result<Vec<Open>> {
+  pub fn record(&mut self, step: &Step, calls: &[&RawValue], rest: Rest) -> Result<Vec<Open>> {
     events::record(&mut self.db, step, calls, rest)
   }
 
@@ -208,9 +201,10 @@ impl Log {
     events::record_undone(&mut self.db, step, why)
   }
 
-  /// The row and the text of the event with this key. So a thing that comes twice counts once.
-  pub fn place(&self, key: &str) -> Result<Option<(i64, String)>> {
-    events::place(&self.db, key)
+  /// What `look` makes of the row and the text of the event with this key, so a thing that comes twice counts once. The text is lent, so
+  /// nothing copies it.
+  pub fn place<T>(&self, key: &str, look: impl FnOnce(i64, &str) -> T) -> Result<Option<T>> {
+    events::place(&self.db, key, look)
   }
 
   /// What a row says.
@@ -290,8 +284,8 @@ impl Log {
     life::sent(&self.db)
   }
 
-  /// The saved pages, each with its place in the memory, counted in [`PAGE`].
-  pub fn pages(&self) -> Result<Vec<(usize, Vec<u8>)>> {
+  /// The saved pages.
+  pub fn pages(&self) -> Result<Pages> {
     life::pages(&self.db)
   }
 
@@ -307,20 +301,26 @@ impl Log {
 }
 
 /// What people look at.
+///
+/// A row goes to a client as an *entry*, a JSON object. It begins with the fields `also`, which end with a comma or are empty. `row` and `at`
+/// are its number and its time. `cause` is the row of the event that caused a call, and 0 for an event. `undone` says why the step of an
+/// event was undone, or null. `said` is the event or the call itself. Entries are written to the end of `to`, straight from the file, so a
+/// long text is copied once.
 impl Log {
-  /// The rows after `after`, at most `most` of them, in order.
-  pub fn entries(&self, after: i64, most: i64) -> Result<Vec<Entry>> {
-    entries::entries(&self.db, after, most)
+  /// Writes the rows after `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or `after`
+  /// when there is none.
+  pub fn entries(&self, after: i64, most: i64, also: &str, to: &mut Vec<u8>) -> Result<i64> {
+    entries::entries(&self.db, after, most, also, to)
   }
 
-  /// The last `most` rows before `before`, in order.
-  pub fn older(&self, before: i64, most: i64) -> Result<Vec<Entry>> {
-    entries::older(&self.db, before, most)
+  /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between.
+  pub fn older(&self, span: (i64, i64), most: i64, also: &str, to: &mut Vec<u8>) -> Result<()> {
+    entries::older(&self.db, span, most, also, to)
   }
 
-  /// The row of each call that is still open, in order.
-  pub fn open_entries(&self) -> Result<Vec<Entry>> {
-    entries::open_entries(&self.db)
+  /// Writes the row of each call that is still open, in order, with commas between.
+  pub fn open_entries(&self, also: &str, to: &mut Vec<u8>) -> Result<()> {
+    entries::open_entries(&self.db, also, to)
   }
 
   /// The text of a question that the agent was asked, by its name, and who asked it.
@@ -344,7 +344,7 @@ impl Log {
   }
 
   /// Its model as JSON: the name as `model`, the tokens that its last reply read as `used`, and the most that it can read as `window`.
-  pub fn works(&self) -> Result<Value> {
+  pub fn works(&self) -> Result<String> {
     entries::works(&self.db)
   }
 

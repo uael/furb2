@@ -3,8 +3,10 @@
 //! line of a client.
 use crate::{
   Fault, Result,
-  client::{Client, To, refused},
+  client::{Client, One, To, refused, text},
+  call::Call,
   look,
+  pool::Pool,
   session::{BORN, Home, Session, Want, flows, known},
   work::{self, Done, Task, apart},
 };
@@ -14,9 +16,12 @@ use furb_config::{Config, Known, Shipped};
 use furb_log::{Birth, Event, Log, kind};
 use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN};
-use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
-use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use futures_util::{FutureExt as _, select_biased};
+use serde_json::{Value, json, value::RawValue};
+use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::PathBuf, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
+
+#[cfg(test)]
+mod counts;
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
@@ -27,15 +32,15 @@ enum Job {
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
-  Look { client: u64, key: String, places: Places, config: Box<Config>, look: Look },
+  Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
 }
 
 /// What came.
 enum Came {
   Of(String, Done),
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
-  Heard { client: u64, lines: Option<(Vec<String>, Vec<u8>)> },
-  Sent { client: u64, well: bool },
+  Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
+  Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
 }
 
@@ -64,7 +69,10 @@ async fn run(job: Job) -> Came {
       Came::Client { socket, stream }
     }
     Job::Receive { client, stream, rest } => Came::Heard { client, lines: furb_protocol::lines(&stream, rest).await },
-    Job::Send { client, stream, bytes } => Came::Sent { client, well: furb_protocol::send(&stream, bytes).await },
+    Job::Send { client, stream, bytes } => {
+      let (well, bytes) = furb_protocol::send(&stream, bytes).await;
+      Came::Sent { client, well, bytes }
+    }
     Job::Look { client, key, places, config, look } => Came::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
   }
 }
@@ -77,8 +85,8 @@ impl Host {
     }
     let main = folder.join(MAIN).join("log");
     let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
-    let config = Config::read(&shipped, &places, &was).kept(&shipped, &places);
-    let home = Rc::new(Home { interpreter, shipped, places, config });
+    let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
+    let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
     let mut host = Self { folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
     if !main.exists() {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
@@ -114,8 +122,8 @@ impl Host {
     if config.stale() {
       let none = Known::new();
       let known = self.agents.get(MAIN).map_or(&none, |main| &main.known);
-      let config = config.again(shipped, places, known).kept(shipped, places);
-      self.home = Rc::new(Home { interpreter: Rc::clone(interpreter), shipped: shipped.clone(), places: places.clone(), config });
+      let config = Arc::new(config.again(shipped, places, known).kept(shipped, places));
+      self.home = Rc::new(Home { interpreter: Rc::clone(interpreter), shipped: shipped.clone(), places: Arc::clone(places), config });
       self.read += 1;
       for session in self.agents.values_mut() {
         session.home = Rc::clone(&self.home);
@@ -172,7 +180,7 @@ impl Host {
         let client = self.speaker(agent, call, agent.to_owned());
         match self.agents.get_mut(&to) {
           Some(session) => session.take_back(client, &key)?,
-          None => self.put(client, &json!({"ended": key, "why": format!("no agent is named {to}")}))?,
+          None => self.put(client, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
         }
       }
       Want::Reload(call) => {
@@ -201,14 +209,15 @@ impl Host {
   }
 
   /// Give a client a line.
-  fn put(&mut self, client: u64, line: &Value) -> Result<()> {
+  fn put(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
     let over = match &one.to {
       To::Stream(_) => {
-        one.put(line);
+        one.said.extend_from_slice(line.as_bytes());
+        one.said.push(b'\n');
         false
       }
-      To::Call(agent, call) => self.agents.get_mut(agent).map_or(Ok(true), |session| session.receipt(call, line))?,
+      To::Call(agent, call) => self.agents.get_mut(agent).map_or(Ok(true), |session| session.receipt(call, &serde_json::from_str(line)?))?,
     };
     if over {
       self.clients.remove(&client);
@@ -222,46 +231,46 @@ impl Host {
     let asked = one.caller.asked(line);
     let who = one.caller.who.clone();
     let none = |to: &str| format!("no agent is named {to}");
-    let (to, key, words, settles) = match asked {
+    let (to, key, said, command, settles) = match asked {
       Ok(Asked::Nothing) => return Ok(()),
       Ok(Asked::Look { key, look }) => {
-        self.jobs.push(Job::Look { client, key, places: self.home.places.clone(), config: Box::new(self.home.config.clone()), look });
+        self.jobs.push(Job::Look { client, key, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
       Ok(Asked::Agents { key }) => {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
-        return self.put(client, &json!({"seen": key, "agents": all}));
+        return self.put(client, &json!({"seen": key, "agents": all}).to_string());
       }
       Ok(Asked::Past { to, key, row }) => {
         let past = self.agents.get(&to).map(|session| session.past(row)).transpose()?.flatten();
-        return self.put(client, &past.map_or_else(|| refused(&key, &format!("nothing of an agent stands at {to}")), |past| json!({"seen": key, "past": past})));
+        return self.put(client, &past.map_or_else(|| refused(&key, &format!("nothing of an agent stands at {to}")), |past| json!({"seen": key, "past": past}).to_string()));
       }
       Ok(Asked::Older { to, before, most }) => {
-        let entries = match self.agents.get(&to) {
-          Some(session) => session.log.older(before, most)?.iter().filter(|entry| session.born.is_some_and(|born| entry.row >= born)).map(|entry| told(&to, entry)).collect::<Result<Vec<_>>>()?,
-          None => Vec::new(),
-        };
-        return self.put(client, &json!({"older": entries, "agent": to}));
+        let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
+        // What stands before its creation is of its source.
+        one.said.extend_from_slice(br#"{"older":["#);
+        if let Some((session, born)) = self.agents.get(&to).and_then(|session| Some((session, session.born?))) {
+          session.log.older((born, before), most, &session.also, &mut one.said)?;
+        }
+        one.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
+        return Ok(());
       }
       Ok(Asked::Begin { label, key, begin }) => return self.begin(client, &who, &label, key, &begin),
       Ok(Asked::End { to, key, delete }) => return self.end(client, &to, &key, delete),
-      Ok(Asked::Event { to, key, words }) => (to, key, words, Vec::new()),
-      Ok(Asked::Answer { to, name, key, value }) => {
-        let asked: Option<Vec<Value>> = self.agents.get(&to).map(|session| session.log.question(&name)).transpose()?.flatten().map(|said| serde_json::from_str(&said)).transpose()?;
-        let word = |at: usize| asked.as_ref().and_then(|words| words.get(at)).cloned().unwrap_or_default();
-        match word(2).as_str() {
-          Some(reader) if reader == "@people" || reader == who => (to, key, vec![json!("answered"), json!(who), json!(name), value, word(3)], vec![name]),
-          Some(reader) => return self.put(client, &refused(&key, &format!("{reader} must answer this, and not {who}"))),
-          None => return self.put(client, &refused(&key, &format!("{to} asked nobody by the name {name}"))),
-        }
-      }
+      Ok(Asked::Event { to, key, said, command }) => (to, key, said, command, Vec::new()),
+      Ok(Asked::Answer { to, name, key, value }) => match self.agents.get(&*to).map(|session| session.log.question(&name)).transpose()?.flatten().map(|said| Call::of(&said)) {
+        Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => (to, key, text(&("answered", &who, &name, value, asked.answer_type)), None, vec![name.into_owned()]),
+        Some(Ok(Call::Ask(asked))) => return self.put(client, &refused(&key, &format!("{} must answer this, and not {who}", asked.to))),
+        _ => return self.put(client, &refused(&key, &format!("{to} asked nobody by the name {name}"))),
+      },
       Err(why) => return self.put(client, &refused("", &why)),
     };
     // The key names who speaks too, so nobody takes the key of another or one of furb.
-    let event = Event { key: Some(format!("{who} {key}")), said: Value::Array(words).to_string(), settles, client: Some((client, key.clone())), ..Event::default() };
-    match self.agents.get_mut(&to) {
-      Some(session) => session.hear(event),
-      None => self.put(client, &refused(&key, &none(&to))),
+    let event = Event { key: Some(format!("{who} {key}")), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
+    match (self.agents.get_mut(&*to), &event.client) {
+      (Some(session), _) => session.hear(event, command.as_deref()),
+      (None, Some((_, key))) => self.put(client, &refused(key, &none(&to))),
+      (None, None) => Ok(()),
     }
   }
 
@@ -292,7 +301,7 @@ impl Host {
     };
     let Some(session) = self.agents.get_mut(&name) else { return Ok(()) };
     let first = session.log.life()?.first;
-    session.hear(Event { key: Some(made), said: first, client: Some((client, key)), ..Event::default() })
+    session.hear(Event { key: Some(made), said: first, client: Some((client, key)), ..Event::default() }, None)
   }
 
   /// End an agent. One that is gone has ended.
@@ -308,7 +317,7 @@ impl Host {
       }
       None => 0,
     };
-    self.put(client, &json!({"kept": key, "agent": to, "row": row}))
+    self.put(client, &json!({"kept": key, "agent": to, "row": row}).to_string())
   }
 
   fn came(&mut self, came: Came) -> Result<()> {
@@ -330,22 +339,23 @@ impl Host {
           self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new() });
         }
       }
-      Came::Heard { client, lines: Some((lines, rest)) } => {
-        for line in lines {
-          self.hear(client, &line)?;
+      Came::Heard { client, lines: Some((end, mut text)) } => {
+        for line in String::from_utf8_lossy(text.get(..end).unwrap_or_default()).lines() {
+          self.hear(client, line)?;
         }
+        text.drain(..end);
         if let Some(Client { to: To::Stream(stream), .. }) = self.clients.get(&client) {
-          self.jobs.push(Job::Receive { client, stream: Rc::clone(stream), rest });
+          self.jobs.push(Job::Receive { client, stream: Rc::clone(stream), rest: text });
         }
       }
-      Came::Heard { client, lines: None } | Came::Sent { client, well: false } => drop(self.clients.remove(&client)),
-      Came::Sent { client, well: true } => {
+      Came::Heard { client, lines: None } | Came::Sent { client, well: false, .. } => drop(self.clients.remove(&client)),
+      Came::Sent { client, well: true, bytes } => {
         if let Some(one) = self.clients.get_mut(&client) {
-          one.sending = false;
+          one.sent(bytes);
         }
       }
       Came::Looked { client, key, got } => self.put(client, &match got {
-        Ok((name, value)) => json!({"seen": key, name: value}),
+        Ok((name, value)) => json!({"seen": key, name: value}).to_string(),
         Err(why) => refused(&key, &why),
       })?,
     }
@@ -368,90 +378,90 @@ impl Host {
       if client.sending {
         continue;
       }
+      let mut bytes = mem::take(&mut client.said);
       if let Some(mut from) = client.caller.from.take() {
         if let Some(last) = client.caller.last.take() {
-          let mut open = Vec::new();
+          bytes.extend_from_slice(br#"{"open":["#);
           for session in self.agents.values().filter(|session| session.born.is_some()) {
-            let works = session.name == MAIN || !session.open.is_empty() || session.waits != "{}";
+            let works = session.name == MAIN || !session.open.is_empty() || session.waits.now != "{}";
             from.entry(session.name.clone()).or_insert(if works { session.row.saturating_sub(last) } else { session.row });
-            for entry in session.log.open_entries()? {
-              open.push(told(&session.name, &entry)?);
+            let before = bytes.len();
+            session.log.open_entries(&session.also, &mut bytes)?;
+            if bytes.len() > before {
+              bytes.push(b',');
             }
           }
-          client.put(&json!({"open": open}));
+          if bytes.ends_with(b",") {
+            bytes.pop();
+          }
+          bytes.extend_from_slice(b"]}\n");
         }
         for session in self.agents.values() {
           // A copy holds the rows of its source, which are read there.
           let Some(born) = session.born else { continue };
-          let place = from.entry(session.name.clone()).or_default();
+          let place = if let Some(place) = from.get_mut(&session.name) { place } else { from.entry(session.name.clone()).or_default() };
           *place = (*place).max(born - 1);
           if *place < session.row {
-            for entry in session.log.entries(*place, 500)? {
-              *place = entry.row;
-              client.put(&json!({"entry": told(&session.name, &entry)?}));
-            }
+            *place = session.log.entries(*place, 500, &session.also, &mut bytes)?;
           }
         }
         client.caller.from = Some(from);
-        changes(client, &self.agents, &self.home.config, self.read);
+        client.said = bytes;
+        changes(client, &self.agents, &self.home.config, self.read)?;
         if client.halted != halted {
           client.put(&json!({"halted": halted}));
           client.halted.clone_from(&halted);
         }
+        bytes = mem::take(&mut client.said);
       }
-      if !client.said.is_empty() {
-        client.sending = true;
-        self.jobs.push(Job::Send { client: *id, stream, bytes: mem::take(&mut client.said) });
+      if bytes.is_empty() {
+        client.said = bytes;
+        continue;
       }
+      client.sending = true;
+      self.jobs.push(Job::Send { client: *id, stream, bytes });
     }
     Ok(())
   }
 }
 
-/// A row as a client reads it.
-fn told(agent: &str, entry: &furb_log::Entry) -> Result<Value> {
-  let mut said = serde_json::to_value(entry)?;
-  said["agent"] = json!(agent);
-  Ok(said)
-}
-
 /// What changed for a client that reads along, of what no row holds.
-fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Config, read: u64) {
-  let live = || agents.values().filter(|session| !session.ended && session.born.is_some());
-  for session in live() {
+fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Config, read: u64) -> Result<()> {
+  let live = |session: &Session| !session.ended && session.born.is_some();
+  for session in agents.values().filter(|session| live(session)) {
     let agent = &session.name;
-    if client.waiting.get(agent) != Some(&session.waits) {
-      client.said.extend_from_slice(format!("{{\"waits\":{{{}:{}}}}}\n", json!(agent), session.waits).as_bytes());
-      client.waiting.insert(agent.clone(), session.waits.clone());
-    }
-    if !session.commands.is_null() && client.commands.get(agent) != Some(&session.commands) {
-      client.put(&json!({"commands": {agent: session.commands}}));
-      client.commands.insert(agent.clone(), session.commands.clone());
-    }
-    if client.agents.get(agent) != Some(&session.works) {
-      client.put(&json!({"agents": {agent: session.works}}));
-      client.agents.insert(agent.clone(), session.works.clone());
+    let heard = client.heard.get(agent).copied().unwrap_or(0);
+    if session.news > heard {
+      if session.waits.n > heard {
+        client.put(&One("waits", One(agent, serde_json::from_str::<&RawValue>(&session.waits.now)?)));
+      }
+      if session.commands.n > heard && !session.commands.now.is_null() {
+        client.put(&One("commands", One(agent, &session.commands.now)));
+      }
+      if session.works.n > heard {
+        client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
+      }
+      client.heard.insert(agent.clone(), session.news);
     }
     for (call, _) in session.open.iter().filter(|(_, said)| flows(said)) {
       let from = client.flows.entry((agent.clone(), call.clone())).or_default();
       if let Some((text, upto)) = job::more(&session.job(call).join("out"), *from) {
         *from = upto;
-        client.put(&json!({"flow": [agent, call, text]}));
+        client.put(&One("flow", (agent, call, text)));
       }
     }
   }
   client.flows.retain(|(agent, call), _| agents.get(agent).is_some_and(|session| session.open.contains_key(call)));
-  let gone: Vec<String> = client.agents.keys().filter(|agent| live().all(|session| session.name != **agent)).cloned().collect();
+  let gone: Vec<String> = client.heard.keys().filter(|agent| !agents.get(*agent).is_some_and(live)).cloned().collect();
   for agent in gone {
     client.put(&json!({"agents": {agent.as_str(): null}}));
-    client.agents.remove(&agent);
-    client.waiting.remove(&agent);
-    client.commands.remove(&agent);
+    client.heard.remove(&agent);
   }
   if client.config != read {
     client.put(&json!({"config": config.said()}));
     client.config = read;
   }
+  Ok(())
 }
 
 /// Ready once the process that started this daemon is gone, which the end of stdin says. A daemon that serves more than one run never is.
@@ -465,7 +475,7 @@ async fn left(once: bool) -> Result<()> {
 /// Live until a log fails, or, for the daemon of one run, until the process that started it is gone. A kill at any moment ends it as well as
 /// anything else does.
 pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Result<()> {
-  let mut work = FuturesUnordered::new();
+  let mut work = Pool::new();
   work.push(run(Job::Accept(Rc::new(socket))));
   let mut gone = pin!(left(once).fuse());
   loop {
@@ -474,7 +484,7 @@ pub(crate) async fn live(mut host: Host, socket: UnixListener, once: bool) -> Re
     }
     let came = select_biased! {
       end = gone => return end,
-      came = work.select_next_some() => Some(came),
+      came = work.next().fuse() => Some(came),
       () = sleep(host.rest()).fuse() => None,
     };
     if let Some(came) = came {

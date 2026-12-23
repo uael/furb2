@@ -224,14 +224,14 @@ def receive(kind, *words):
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs, who]:
       asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs, who)
-      to_inbox(id, f"{text}\n[{f'{who} asks: ' * (who != me.name)}answer with {answer_type}]", row=loop().row)
+      to_inbox(id, f"{text}\n[{who} asks: answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to != "@people":
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
       to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
-    case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # who was made for a task keeps the model that it got
+    case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
@@ -339,6 +339,10 @@ async def run(p, name, code):
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
+def talk(to, made=None, **line):
+  """Say a line to an agent by its name, as each client of the session does, for what comes of it. The head of furb-protocol lists the lines: talk("judge", look="", past=0)."""
+  return call("talk", to, line, made=made)
+
 def cancel_deadlocked():
   """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""
   if outside() or loop().timers: return []
@@ -399,10 +403,6 @@ def _created(name, model, given=None):
   asks["room"] = Ask("room", None)
   if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
 
-def talk(to, made=None, **line):
-  """Say a line to an agent by its name, as each client of the session does, for what comes of it. The head of furb-protocol lists the lines: talk("judge", look="", past=0)."""
-  return call("talk", to, line, made=made)
-
 _offered = []
 
 def cost():
@@ -420,7 +420,7 @@ def _new(p, *what):
 def _stuck(p, idle):
   """Three replies that brought nothing new are told to the agent. Six, or three that failed, or one that needs a person, are asked of who gave the task: another agent, or the people."""
   if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
-    asker = "@people" if p.asker in ("", me.name) or p.asker[0] == "@" or p.why.startswith("needs a person") else p.asker
+    asker = "@people" if p.asker[:1] in "@" or p.asker == me.name or p.why.startswith("needs a person") else p.asker
     ask(str, f"{p.id} cannot go on: {p.why.strip() or 'six replies brought nothing new'}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
