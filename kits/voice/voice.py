@@ -664,21 +664,22 @@ class Site:
       phone.join(socket, given["page"], given["epoch"], int(given["got"]))
       talk.ready.set()
       talk.room.changed.set()
-    async for message in socket:
-      if phone.socket is socket:
-        phone.seen = time.monotonic()
-      if message.type == aiohttp.WSMsgType.TEXT:
-        phone.has(json.loads(message.data)["ack"])
-      elif message.type == aiohttp.WSMsgType.BINARY:
-        number, kind = struct.unpack_from("<IB", message.data)
-        if number > got:
-          got = number
-          if kind == EVENT:
-            talk.store["got " + client], talk.store["voice"] = number, json.loads(message.data[5:])["voice"]
-          else:
-            talk.store.add(client, number, kind, message.data[5:])
-            talk.wake.set()
-        await socket.send_json({"ack": got})
+    with contextlib.suppress(ConnectionError):  # he can be gone before he gets an ack, and his page sends again what got none
+      async for message in socket:
+        if phone.socket is socket:
+          phone.seen = time.monotonic()
+        if message.type == aiohttp.WSMsgType.TEXT:
+          phone.has(json.loads(message.data)["ack"])
+        elif message.type == aiohttp.WSMsgType.BINARY:
+          number, kind = struct.unpack_from("<IB", message.data)
+          if number > got:
+            got = number
+            if kind == EVENT:
+              talk.store["got " + client], talk.store["voice"] = number, json.loads(message.data[5:])["voice"]
+            else:
+              talk.store.add(client, number, kind, message.data[5:])
+              talk.wake.set()
+          await socket.send_json({"ack": got})
     phone.leave(socket)
     return socket
 

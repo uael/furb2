@@ -3,15 +3,18 @@
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
 //! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no sandbox reaches, so no widget
 //! can claim that an event began with a key.
-use crate::{Fault, Result, arena::Arena, tree::Tree};
-use furb_machine::files;
+use super::slot::read;
+use crate::{Fault, Result, tree::Tree};
+use bumpalo::Bump;
+use furb_machine::files::{self, Kind};
 use serde_json::Value;
-use std::{fs, path::{Path, PathBuf}};
+use std::path::PathBuf;
 
 /// How long the last words of a person may take to come after the key that sends them.
 const LATER: f64 = 10.0;
 /// More lines than this never wait for a session at once.
 const MOST: usize = 500;
+const LINES: Kind = Kind { name: "sent", version: 1 };
 
 pub(super) struct Sent {
   path: PathBuf,
@@ -21,19 +24,14 @@ pub(super) struct Sent {
 }
 
 impl Sent {
-  /// What this file holds of the windows before. A file that cannot be read lets nothing through, and each such line comes back to its person.
-  pub(super) fn open(path: PathBuf) -> Self {
-    Self { lines: read(&path), path, promise: None }
-  }
-
-  /// Take over what a closed window began, since this one sends it again.
-  pub(super) fn adopts(&mut self, path: &Path) -> Result<()> {
-    self.lines.extend(read(path));
-    self.write()
+  /// What this file holds of the window before, and what those of other closed windows hold, since this one sends it again. A file that cannot
+  /// be read lets nothing through, and each such line comes back to its person.
+  pub(super) fn open(path: PathBuf, others: impl Iterator<Item = PathBuf>) -> Self {
+    Self { lines: others.chain([path.clone()]).flat_map(|path| read::<Vec<Value>>(&path, LINES)).collect(), path, promise: None }
   }
 
   fn write(&self) -> Result<()> {
-    files::replace(&self.path, Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
+    files::keep(&self.path, LINES, "", Value::from(self.lines.as_slice()).to_string().as_bytes()).map_err(Fault::at(&self.path))
   }
 
   /// Whether a line may go to the session as this person. A line with no key is no event, and a session refuses one that would be. A login
@@ -67,7 +65,7 @@ impl Sent {
   }
 
   /// Forget what no longer waits, as the state of the widgets says. It gives nobody a right, so a sandbox may ask for it.
-  pub(super) fn keeps(&mut self, state: &str, arena: Arena<'_>) -> Result<()> {
+  pub(super) fn keeps(&mut self, state: &str, arena: &Bump) -> Result<()> {
     if !self.lines.is_empty() {
       let waiting = Tree::of(state, arena)?.get("sent");
       self.lines.retain(|line| !matches!(waiting.get(key(line)), Tree::Nothing));
@@ -83,10 +81,6 @@ fn fits(event: &Value, line: &Value) -> bool {
   words.is_some_and(|words| words.is_string()) && bare == *event
 }
 
-fn read(path: &Path) -> Vec<Value> {
-  fs::read(path).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default()
-}
-
 fn key(line: &Value) -> &str {
   line.get("key").and_then(Value::as_str).unwrap_or_default()
 }
@@ -94,23 +88,22 @@ fn key(line: &Value) -> &str {
 #[cfg(test)]
 mod tests {
   use super::*;
-  use bumpalo::Bump;
   use serde_json::json;
-  use std::{env, process};
+  use std::{env, fs, iter, process};
 
   #[test]
   fn only_a_step_of_a_person_begins_an_event_and_it_goes_again_after_a_restart() {
     let path = env::temp_dir().join(format!("furb-sent-{}.json", process::id()));
     let (one, other) = (json!({"key": "a.1", "say": "hi"}), json!({"key": "a.1", "say": "ho"}));
-    let mut sent = Sent::open(path.clone());
+    let mut sent = Sent::open(path.clone(), iter::empty());
     assert!(!sent.takes(false, &one, 0.0).unwrap());
     assert!(sent.takes(true, &one, 0.0).unwrap());
-    let mut sent = Sent::open(path.clone());
+    let mut sent = Sent::open(path.clone(), iter::empty());
     assert!(sent.takes(false, &one, 0.0).unwrap());
     assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
     assert!(sent.takes(false, &json!({"entries": 0}), 0.0).unwrap());
     assert!(!sent.takes(true, &json!({"login": "bob"}), 0.0).unwrap());
-    sent.keeps(r#"{"sent":{}}"#, Arena::of(&Bump::new())).unwrap();
+    sent.keeps(r#"{"sent":{}}"#, &Bump::new()).unwrap();
     assert!(!sent.takes(false, &one, 0.0).unwrap());
     fs::remove_file(path).unwrap();
   }
@@ -119,7 +112,7 @@ mod tests {
   fn a_promise_lets_one_event_go_to_the_reader_of_that_key_and_only_soon() {
     let path = env::temp_dir().join(format!("furb-promise-{}.json", process::id()));
     let (event, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
-    let mut sent = Sent::open(path.clone());
+    let mut sent = Sent::open(path.clone(), iter::empty());
     sent.promises(false, &event, 0.0);
     assert!(!sent.takes(false, &line, 1.0).unwrap(), "no key promised it");
     sent.promises(true, &event, 0.0);

@@ -40,7 +40,7 @@ own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.wal
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)
 valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
-offered = re.compile(r"\b(%s)s?\b|\b(%s)\b|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), "|".join(others), "|".join(kits)), re.I)
+offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
 
@@ -61,7 +61,7 @@ def hits(paths, form, parts=lines):
 found = [*hits(words, named), *hits(rust, valued), *hits(window, offered, code)]
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
-missed += [plant for plant in foreign + others + [f"kits.{k}.on" for k in kits] if not offered.search(f"  x = {plant}")]
+missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 holds = 0
 for where, (form, plants) in SECOND.items():
   files = sorted(root.glob(where))

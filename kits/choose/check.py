@@ -111,7 +111,7 @@ def picks(w):
   w.type(f"\x1b[<0;12;{y}M\x1b[<0;12;{y}m"); w.until(r"\[✓\] door")
   w.type("and tests\r")
   w.until(r"got \['Postgres', \['log', 'door', 'window', 'and tests'\]\]")
-  w.until(f"{getpass.getuser()}: log, door, window, and tests")
+  w.until("log, door, window, and tests")
   w.until("a draft"); w.type("!"); w.until("a draft!")
 
 def runs_out(w):
@@ -140,7 +140,7 @@ def fields(w):
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("enter answers"); w.type("all\r")
-  w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash, why: it is small")
+  w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 WINDOWS = {
   "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")

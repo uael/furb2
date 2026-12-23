@@ -115,6 +115,7 @@ PLANTS = [
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person") else', " else"),
+  ("a question goes back to who cannot answer it", "is not p), None)", "is not p), p)"),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "",', '        p.unread, p.now, p.why, p.called = True, True, "",'),
@@ -207,6 +208,8 @@ KERNEL_PLANTS = [
   ("a model writes on for a program that is let go in a going back", "    if x.id in furb.calls and x.id not in over: x.cancel()", "    pass"),
   ("what a kit was at is lost in a going back", "x.id in over)]\n  detach(lambda context: context.get(program, \"\"))\n", "x.id in over)]\n  detach()\n"),
   ("a call that ended since still stands after a going back", "a = furb.calls.pop(id, None)", "a = furb.calls.get(id)"),
+  ("a question that has its answer opens again in a going back", ' | {id for id, p in furb.asks.items() if p.asker[:1] not in "@" and p.asker != furb.me.name and id not in stands}', ""),
+  ("what a person asked is over after a going back", 'if p.asker[:1] not in "@" and p.asker', "if p.asker"),
   ("what was let go in a going back is nobody's", "furb.hearer(x.by).unread = True  # nobody", "pass  # nobody"),
   ("an agent is not told that it went back", 'furb.to_inbox("back", f"You are', 'str(f"You are'),
   ("an answer does not say who gave it", "    if a := furb.calls.get(id): furb.to_inbox(", "    if a := None: furb.to_inbox("),
@@ -916,6 +919,36 @@ def rewritten(texts, Walk):
   w.writes(name, types.SimpleNamespace(choice=lambda _: "await bash('one')\n", randrange=lambda *_: 1)); w.step("message", "@ada", "@people", "", "hi")
   w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
   if name in w.open or [a[0] for a in w.open.values()].count("reply") != 1: return f"after it there runs {w.open}"
+
+@own("an ask of another agent at that moment")
+def settled(texts, Walk):
+  """An agent goes back to while another agent and a person waited for it. The question of the agent that has its answer by now is over, one that still waits stands, and that of the person is open again."""
+  for stands in [], ["ask90"]:
+    w = Walk(texts, []); w.step("ask", "ask90", "int", "work", [], "kid"); w.step("ask", "ask91", "int", "from a person", [])
+    w.open.clear(); w.answer_types = {"ask91": "int", **dict.fromkeys(stands, "int")}
+    w.step("back", 90, "script", stands, None)
+    if {*w.furb.asks} != {"room", *w.answer_types}: return f"with {stands} still awaited, open is {[*w.furb.asks]}"
+
+@own("a login that is missing while another agent waits")
+def signed_out(texts, Walk):
+  """The model of an agent needs a login. Another agent gave the task and cannot sign in, so the people are asked."""
+  w = Walk(texts, []); w.step("ask", "ask90", "int", "work", [], "kid")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, "needs a person: nobody is signed in")
+  if (asked := [a[2][0] for a in w.open.values() if a[0] == "ask"]) != ["@people"]: return f"the login is asked of {asked}"
+
+@own("a question of who cannot go on")
+def circles(texts, Walk):
+  """An agent cannot go on with a part and asks so here. When this one has no answer either, it asks who gave it the whole, or the people once the part is over. If it asked back, the two would ask each other for ever, and each reply is paid. Each agent counts by itself, so the number in the question is that of the other."""
+  for whole, over, *wanted in ("@ada", False, ("@people", "ask90")), ("boss", False, ("boss", "ask90")), ("boss", True, ("@people", "ask91"), ("boss", "ask90")):
+    w = Walk(texts, []); w.step("ask", "ask90", "int", "the whole", [], whole)
+    give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    give("await ask(int, 'part', 'kid')")
+    [part] = [n for n, a in w.open.items() if a[0] == "ask"]
+    if over: w.give(part, None, "it ended")
+    w.step("ask", "ask91", "str", "ask7 cannot go on: two replies did nothing. What now?", [], "kid")
+    for _ in range(9): any(a[0] == "reply" for a in w.open.values()) and give("pass")
+    asked = [(a[2][0], a[2][2].partition(" cannot")[0]) for n, a in w.open.items() if a[0] == "ask" and n != part]
+    if sorted(asked) != wanted: return f"the whole is of {whole}, and it asks {asked}"
 
 @own("a kit goes while it acts")
 def quits(texts, Walk):

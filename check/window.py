@@ -14,6 +14,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # ///
 import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
+import motion
 
 from kills import ROOT, fresh
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
@@ -22,10 +23,14 @@ LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take be
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
-print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]}))
+text = words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]
+if text.startswith("# slowly\\n"):  # as a model writes, a few letters at a time
+  text = text[9:]
+  for at in range(0, len(text), 8): print(json.dumps({"text": text[at:at + 8]}), flush=True); time.sleep(0.02)
+else: print(json.dumps({"text": text}))
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
@@ -42,7 +47,7 @@ OPEN = {}  # each window that runs, by the terminal that shows it
 
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw = None, b""
+  paper, raw, film = None, b"", None
   def __init__(self, base, wide=100, high=30, env={}, place=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
@@ -64,6 +69,7 @@ class Window:
     self.size = wide, high
     fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 0, 0))
     self.screen.resize(high, wide)
+    if b"\x1b[?2048h" in self.modes: os.write(self.fd, f"\x1b[48;{high};{wide};0;0t".encode())  # as a terminal tells it at once
   def read(self, wait):
     """Take what comes within so many seconds, of each open window: one whose output nobody takes stands still, and then says nothing to the others."""
     ready = select.select([*OPEN], [], [], wait)[0]
@@ -74,11 +80,13 @@ class Window:
       one = OPEN[fd]; one.modes = one.modes or got
       one.raw += got
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
+      if one.film: one.film.take(got); continue
       one.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
     return self.fd in ready
   def type(self, text):
     """Give keys, and read while they wait: a window whose output nobody takes takes no key either, so a write that blocked here would wait for ever."""
     keys = text.encode()
+    if self.film: self.film.key(text)
     while keys:
       try: keys, wait = keys[os.write(self.fd, keys[:512]):], 0
       except BlockingIOError: wait = 0.01
@@ -122,6 +130,7 @@ class Window:
     """What the window gave to the clipboard last."""
     got = re.findall(rb"\x1b\]52;c;([^\x07]*)\x07", self.raw)
     return base64.b64decode(got[-1]).decode() if got else None
+  def fill(self, many): fill(self, many)
   def frames(self): return self.raw.count(b"\x1b[?2026h")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
   def daemon(self):
@@ -615,7 +624,7 @@ def beside(w):
   uses(w.base / "home")
   w.until("SEEN"); w.until("● script")
   assert b"\x1b[>3u" in w.modes, "no terminal was asked for the release of a key"
-  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("│ a")
+  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("▎ a")
   w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
@@ -664,15 +673,19 @@ def wishes(w):
   w.until("● script")
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
-  w.until("2 open +1 rule"); w.until("wish1 Make a.txt")
+  w.until("2 open +paint it blue"); w.until("∞ Always write short texts")
+  def names(): return re.search(r"(?m)^ *[☐∞✓✗] +(wish|rule)\d", w.text())
+  assert not names(), w.text()  # a name such as wish1 is for commands
   assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
-  w.type("go\r"); w.until("(?m)^    proved"); w.until("1 open +1 rule +1 done")
+  w.type("go\r"); w.until("(?m)^    proved"); w.until("✓ Make a.txt"); w.rest(0.5)
+  assert not re.search(r"\d open", w.text()) and not names(), w.text()  # his words above say what is still open
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
-  w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.until("● script"); w.until("1 open +paint it blue")  # nothing in this room says it
   w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
-  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.until("(?m)^ +∞ +1 rule +1 done")
-  w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
+  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
+  assert not re.search(r"\d open", w.text()), w.text()
+  w.type("/wish A second page\r"); w.until("1 open +A second page")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
   w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
   w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
@@ -762,6 +775,17 @@ def order(w):
   w.until("● script"); w.kill(); w.open()
   w.until("THE TOP OF A"); w.until("● script")
 
+def taken(w):
+  """A kit that is off brings its parts of the window once an agent takes it."""
+  kit = w.base / "home/kits/late"
+  kit.mkdir()
+  (kit / "agent.py").write_text('"""late: a kit that is off."""\ndef hum():\n  """Hum."""\n  return 1\n')
+  (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("THE TOP OF LATE"))\n')
+  (kit / "kit.toml").write_text('about = "late"\ndefault = false\n')
+  w.until("● script"); w.rest(1)
+  assert "THE TOP OF LATE" not in "\n".join(w.screen.display), "a kit that nobody took shows its part"
+  w.type("go\r"); w.until("THE TOP OF LATE"); w.until("It is here.")
+
 def codes(w):
   """An exit code that the program took is no fault. One that stopped it is."""
   w.until("● script")
@@ -822,6 +846,7 @@ PLANTS = {
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("● script")\n',
+  "taken": '@wrap("top")\ndef deaf(top):\n  out[:] = [c for c in out if c[0] != "kit"]\n  return top\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
   "asks": 'took = []\n@wrap("questions")\ndef takes(node):\n  if questions() and state("draft").text and not took: took.append(1); press("tab")\n  return node\n',
@@ -856,11 +881,13 @@ say("heard")''',
   "mouse": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
+  "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
+for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -924,8 +951,9 @@ def main():
       bad += planted
       print(f"{name}: " + ("NOT SEEN, what was planted" if planted else f"holds ({time.monotonic() - began:.1f} s)"), flush=True)
     except AssertionError as why:
-      bad += not planted
-      print(f"{name}: sees what was planted: {str(why).splitlines()[0][:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
+      sees = motion.PLANTS[name][0] if planted and name in motion.PLANTS else ""
+      bad += not planted or not any(line.startswith(sees) for line in str(why).split("\n"))
+      print(f"{name}: sees what was planted: {next((line for line in str(why).splitlines() if line.startswith(sees)), "ANOTHER FAULT ALONE, " + str(why))[:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
     except Still as why:
       bad += 1
       print(f"{name}: FAULT {why}", flush=True)
