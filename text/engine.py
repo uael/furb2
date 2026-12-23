@@ -90,7 +90,7 @@ class Ask:
   why = who = ""
   def __init__(self, id, answer_type, first_programs=()):
     self.id, self.answer_type, self.first_programs, self.ended = id, answer_type, [*first_programs], []
-    self.unread, self.called, self.loud, self.idle = id != "room", False, False, 0
+    self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
   def live(self, those): return [x.id for x in [*those.values()] if x.by is self]
   @property
   def state(self):
@@ -172,8 +172,10 @@ def halt(p):
   if p.id != "room": end(p)
 
 def say(text, to="", about=""):
-  """Speak to the room, or to one in it, about a call or a place such as "src/log.rs:12". Nobody reads what you print."""
-  _new(asking.get(), text)
+  """Speak to the room, or to one in it, about a call or a place like "src/log.rs:12". Nobody reads what you print.
+  In the room it is your answer: only a later print asks you again."""
+  _new(p := asking.get(), text)
+  if p and to[:1] in "@": p.loud.discard(program.get())
   send("say", to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
@@ -196,7 +198,7 @@ def in_history(name):
 
 def print(*x, sep=" ", end=""):
   text = sep.join(map(str, x)) + end
-  if p := asking.get(): p.loud = True
+  if p := asking.get(): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   to_inbox(f"from {program.get() or me.name}", text)
 
@@ -260,7 +262,7 @@ def wake(p):
   if p.live(running): return
   for a in p.ended:
     if not a.heard:
-      hearer(p).unread, p.loud = True, False
+      hearer(p).unread = True
       got = a.exception() or a.result()
       told = (shorten(a.what[1][2], 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
       if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
@@ -298,7 +300,7 @@ def ask_model():
   p = next((p for p in sorted(asks.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.before_reply for a in calls.values()): return
   asks[p.id] = asks.pop(p.id)
-  back, idle, p.unread, p.called = asking.set(p), p.idle + 1, False, False
+  back, idle, p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()
   if not _stuck(p, idle):
     now = loop().time()
     runs = [f"{x.id} ({now - x.since:.0f} s)" for x in (running | calls).values() if hearer(x.by) is p]
@@ -334,7 +336,7 @@ async def run(p, name, code):
     hearer(p).unread = True
     to_inbox(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
-  if p.loud: p.unread, p.loud = True, False
+  if p.loud: p.unread = True
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.

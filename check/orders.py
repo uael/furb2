@@ -108,6 +108,9 @@ PLANTS = [
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
+  ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
+  ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
+  ("a print that was read wakes the agent again", "p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
   ("news is told and wakes nobody", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
@@ -606,9 +609,24 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
     return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
+def spoken(texts, Walk):
+  """A person never waits or pays for a reply after the answer, unless the agent has something to read that it has not seen."""
+  def after(*codes):
+    w = Walk(texts, []); names = []
+    for code in codes:
+      w.say(""); names.append(next(n for n, a in w.open.items() if a[0] == "reply")); w.give(names[-1], [code, 100])
+    return w, names, lambda: any(a[0] == "reply" for a in w.open.values())
+  for code, more in ("print('x'); say('done')", False), ("say('done'); print('x')", True), ("print('x')", True), ("print('x'); say('done'); print('y')", True):
+    if after(code)[2]() != more: return f"{code}: another reply is {'missing' if more else 'asked'}"
+  if not after("hold = bash('x'); gate = asyncio.Event(); await gate.wait(); print('late'); await hold", "gate.set(); await asyncio.sleep(0); await asyncio.sleep(0); say('done')")[2](): return "an answer hides what another program printed"
+  w, [first, _], asked = after("print('x'); await bash('x')", "say('done')")
+  if asked(): return "a print that was read is read again"
+  w.step("stop", first)
+  if asked(): return "the stop of a program whose print was read asks for a reply"
+
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "an answer ends the turns of a message": spoken}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""
