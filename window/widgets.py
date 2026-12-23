@@ -294,7 +294,7 @@ def called(b):
 def wrote(b):
   """What a command wrote: how many lines hold something, the last of them, how many there are, and the last ROWS as they stand."""
   flow = live.get((b.agent, b.name))
-  rows = plain(b.value[1] if b.value else str(b.error or "") if b.error != "stopped" else "stopped" if b.end else flow.text if flow else "").rstrip().split("\n")
+  rows = plain(b.value[1] if b.value else "stopped" if b.error == "stopped" and b.end else str(b.error) if b.error and b.error != "stopped" else flow.text if flow else "").rstrip().split("\n")
   full = [r for r in rows if r.strip()]
   return len(full), full[-1].strip() if full else "", len(rows), rows[-ROWS:]
 ROWS = 400  # of one output, the most that the page shows
