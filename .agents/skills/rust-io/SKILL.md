@@ -58,6 +58,7 @@ signalled(claim, Signal::KILL)?;
 - What must outlive the daemon is a job: a folder made whole, and a supervisor, `furb keep <folder>`, in a session of its own by `setsid`. The daemon waits for its lock and reads `end`, so a new daemon hears the end as well.
 - Where a future waits for a child, use `compio::process::Command`. `wait` takes the `Child` by value, so take its `id` first. A `Child` that drops runs on, and one that nobody waits for stays as a zombie.
 - What a command writes goes to a file. A full pipe that nobody reads stops the child, one that a grandchild holds stays open after the child, and none outlives the daemon.
+- When pipes it must be, both are read at once, and who stops at a bound on one ends the group before it waits for the other: a child that is stuck at a full stdout keeps its stderr open, so a program that floods took all of its 10 seconds.
 - A command gets each part as a word of its own. A text that goes through a shell is a program that somebody else writes.
 - A command can write until the disk is full. Bound it, and look at the room of the disk too, since others fill it as well.
 

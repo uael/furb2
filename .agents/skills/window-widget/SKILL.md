@@ -100,7 +100,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 - What many widgets ask in one frame, such as what runs, is worked out once in it: put `@once` on a function that takes no words. Multiply before you write a filter with `show()` in it: agents, times calls, times the kits that have a say. The list of the agents asked each kit whether to hide each open call, twice for each agent: 14,750 questions and 290 ms for one frame, and 11 ms with `@once`.
 - **No frame reads the whole of a text that a call wrote, printed or gave.** What has ended changes no more, so put `@lasting` on a function of a call: it is worked out anew only when something came to that call. `short()` cuts before it reads. A widget that compared all that a program printed with all that its calls gave held a core at 96 % and made each key wait: 27.8 ms a frame, and 1.9 once it was kept.
 - Draw only the rows that fit. Slice the list first, then make the nodes.
-- `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` asks for the next turn itself. A widget that calls `again()` with nothing to show keeps a core busy all night.
+- `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` asks for the next turn itself. A widget that calls `again()` with nothing to show keeps a core busy all night. It holds for this step alone, since each step begins with none: in `@on` keep the hour in your state, and let the widget call `again()` until then.
 - Work on a long text, such as a diff, once for each text, by `functools.lru_cache` or a dict under the name of its call.
 
 ## A wrap meets other kits
