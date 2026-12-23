@@ -33,13 +33,13 @@ names = [k for k in kits if k != OURS]
 # A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
 SECOND = {
   "text/engine.py": (r"\b(create_agent|retire|parent|minds)\b|\bagents\(", ["def create_agent(name):", "retire(name)", "parent", "minds", "await agents()"]),
-  "crates/furb-log/src/*.rs": (r"\bagent: &?[a-zA-Z]+\b[^.]*[,;)]|\bagent text\b|\bagent\b *(=|!=|in) *[?('{]|[(, ]agent, (row|name|key|kind|k|path|model|said)\b|\b(parent|minds)\b|\bfn (agents|retire|kin)\b",
+  "crates/furb-log/src/*.rs": (r"\bagent: &?[a-zA-Z]+\b[^.]*[,;)]|\bagent text\b|\bagent\b *(=|!=|in) *[?('{]|[(, ]agent, (row|name|key|kind|k|path|model|said)\b|(?<!\.)\b(parent|minds)\b|\bfn (agents|retire|kin)\b",
     ["pub fn last(&self, agent: &str) -> i64", "  pub agent: String,", "agent text not null", "where agent = ?1", "select agent, name from call", "unique(agent, row)", "parent text", "pub fn agents(&self)", "fn retire("]),
 }
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)
-valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
+valued = re.compile(r"""(?<!\[)(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
