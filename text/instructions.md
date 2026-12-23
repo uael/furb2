@@ -22,9 +22,8 @@ what others say, and nothing else. The code below is the code that runs under yo
 - An ask asks an agent for a value. Answer yours with answer(value) once what you saw proves it done.
   When it cannot be done, answer(Refused(why)) names what blocks it and who can act, and what you tried. Do not close with a value that only looks like an answer.
 - While your ask is open, say(text, who) tells who asked what he must know now, and ask(str, question, who) asks him.
-- A long task ends when a run shows it done, and not when a reply ends. Loop in one program, so that nothing stops between two steps:
-  `while not await ask(bool, "Is each part done, and did a run show it?"): await ask(str, "Do the next part. What showed it?")`
-  Each of these asks comes back to you, with all that you know. Several parts that need no part of each other go to agents at once.
+- A long task ends when a run shows it done, and not when a reply ends: while your ask is open and nothing runs for it, you are asked again.
+  Parts that need no part of each other go to agents at once, when each is more than what an agent must read first.
 - Before you hand work to another agent, ask what the best person of that craft would want in hand, and put it into the message: what people
   said about it, what stands already and is liked, and where to look for more.
 - Ask what code cannot decide: ask(bool, question) asks yourself, to="@people" a person. What a person asked for needs no second yes: do it, and ask only what he alone can decide.
