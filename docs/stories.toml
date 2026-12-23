@@ -42,6 +42,8 @@ lines = [
   { says = "A task of hours goes on until a run shows it done, and he is asked only what nobody else can settle.", at = "text" },
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "check" },
   { says = "It is as good as the old one or better on each aspect, seen and unseen.", run = "better-everywhere", at = "check" },
+  { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", at = "text" },
+  { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
 ]
 
 [[story]]
@@ -162,6 +164,8 @@ lines = [
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
   { says = "A stop holds also when the link was cut between it and what it stops: that never starts.", at = "crates/furb-session" },
   { says = "A script that asks furb again after a cut gets the answer of its first try, and the work is done once.", at = "crates/furb" },
+  { says = "After a fault he reads what happened and when, from what his session came back, and what is missing.", at = "crates/furb-session" },
+  { says = "When furb or a session does not start, he reads why, and one command repairs it or opens the furb of before.", at = "crates/furb" },
 ]
 
 [[story]]
@@ -181,6 +185,7 @@ lines = [
   { says = "After it starts again his draft, the caret, his place in the text, the open view and each fold stand as before, and no message is lost or sent twice.", at = "crates/furb-window", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon + reload_sees + reload_sees_more" },
   { says = "He sees which build runs and whether a newer one waits.", run = "window:newer", at = "window" },
   { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "window" },
+  { says = "A session that an agent brings back for him opens in a pane with its name, where he can see it.", at = "kits/rex" },
 ]
 
 [[story]]
@@ -267,7 +272,7 @@ lines = [
   { says = "He reads a long answer from its first line.", run = "flows:begins", at = "window" },
   { says = "What the mouse takes is what was said, with no mark and no gutter.", run = "window:copies", at = "window" },
   { says = "He finds each past session by its words or its name, and opens, pauses or ends it from that list.", at = "window" },
-  { says = "The list has the sessions of each project under its name, also those that work with no window, and on its row he renames, archives or removes one.", at = "window" },
+  { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age, and on a row he renames, archives or, after one question, removes one.", at = "window" },
   { says = "A session gets a short name by itself, he can give it another, and it needs no folder.", at = "crates/furb-session" },
   { says = "Two sessions can stand in one folder, and to open a window never ends, wakes or takes over another.", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", at = "crates/furb-window" },
@@ -467,6 +472,7 @@ way = [
   "Limits, a lost network and kills come in the night.",
   "In the morning he reads what is done and what was decided, and takes one thing back.",
   { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", at = "kits" },
+  { says = "He asks why something was decided, and reads the ways that there were, their weights and whether it is done.", at = "kits/choose" },
 ]
 lines = [
   { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
@@ -493,6 +499,10 @@ lines = [
   { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice", at = "kits/voice" },
   { says = "It works on a real phone in a car, after a call, and while it is locked.", at = "kits/voice" },
   { says = "He dictates into the window, with the words of his trade written right, and can leave it on.", run = "dictation", at = "kits/dictation" },
+  { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", at = "kits/voice" },
+  { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", at = "kits/voice" },
+  { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", at = "kits/voice" },
+  { says = "When he thinks aloud at his desk, by voice or by hand, the answers are as short as in a talk, and none comes when he asked nothing.", at = "text" },
 ]
 
 [[story]]
@@ -595,4 +605,5 @@ lines = [
   { says = "No mistake of the first furb comes back, and what was good there is kept.", run = "no-old-fault", at = "check" },
   { says = "A small benchmark runs by itself and tells when furb gets slower or dearer.", at = "bench" },
   { says = "What another harness can do and furb cannot stands in one list, each thing built, refused with its reason, or with a line here.", at = "docs" },
+  { says = "He sees in one look what became better in furb since he last looked, and by how much.", at = "check" },
 ]

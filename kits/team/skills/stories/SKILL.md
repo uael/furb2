@@ -19,6 +19,8 @@ A word of his is no entry of an inbox. In the reply in which you read it, it bec
 
 Write what holds now, in plain words of your own, with the day. Keep his measure, his case, his reason, his example and how strongly he said it: a precise wish that became "good to use" binds nobody. Of 2,412 points on one subject every fourth had a place that had lost such a part, and nobody had seen it, since each writer believed that all was in. So a second reader compares the line with the words. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
 
+**Look for what he did not say.** In a long or spoken message he begins a thing and leaves it open: go over it once more for these, and close each. Then ask of each wish what it leaves out and what would hurt him later, and put that into the line too, before anything is built.
+
 He names one fault of a thing today, and the next ones in the days after. So open the thing in the running product before you write, and look for a line that says the opposite.
 
 Then answer him in a few sentences: what you now hold, what you added to his words, and what you left out. He corrects a proposal in a second, where a question costs him a minute. Ask only what neither the product nor his earlier choices can settle, one question at a time, with what you would take.
