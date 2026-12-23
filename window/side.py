@@ -36,18 +36,18 @@ def side():
   """The list at the right of the room. It scrolls, and says what stands below. In a narrow window it stands over the room when a person asks for it."""
   narrow = me.wide < 110
   if not (over.open if narrow else len(living()) > 1 if aside.show is None else aside.show): return None
-  wide, blank = min(38 if me.wide >= 140 else 32, me.wide - 4), text(rest=(" ", ""))
-  cards = ordered()
-  tall, high = [2 + bool(how[3]) for _, how in cards], me.height - 3
+  wide, blank = breadth(), text(rest=(" ", ""))
+  cards, under_ = ordered(), None if narrow else show("context", wide - 1)
+  tall_, high = [2 + bool(how[3]) for _, how in cards], me.height - 3 - (tall(under_) + 1 if under_ else 0)
   most = len(cards)
-  while most and sum(tall[most - 1:]) <= high: most -= 1
+  while most and sum(tall_[most - 1:]) <= high: most -= 1
   over.first = max(0, min(over.first, most))
   end = over.first
-  while end < len(cards) and sum(tall[over.first:end + 1]) <= high: end += 1
+  while end < len(cards) and sum(tall_[over.first:end + 1]) <= high: end += 1
   shown, under = [x for c in cards[over.first:end] for x in (show("card", *c), blank)], len(cards) - end
   busy = sum(how[0] < 2 for _, how in cards)
   list_ = column(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if len(cards) > 1 and busy else "", "faint"), lead=" ", right=("ctrl+b ", "faint"), cut=True, on="key ctrl+b"), blank, *shown,
-    *[blank] * (high - sum(tall[over.first:end])), text((f"↓ {under} more", "faint") if under else "", lead="   "), on="tell side", w=wide, left=0 if narrow else 1, inset=0 if narrow else 1, **({"fill": "float"} if narrow else {}))
+    *[blank] * (high - sum(tall_[over.first:end])), text((f"↓ {under} more", "faint") if under else "", lead="   "), *[under_, blank] * bool(under_), on="tell side", w=wide, left=0 if narrow else 1, inset=0 if narrow else 1, **({"fill": "float"} if narrow else {}))
   return above(me.wide - wide, 0, list_, wide) if narrow else list_
 
 @wheel("side", "agent")

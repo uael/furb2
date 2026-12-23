@@ -343,6 +343,12 @@ moves, a wheel, a focus or a key that goes up is no act of his.
 Frames, plates and tables are Python in `window.py`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 
+The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its counts and its bar (88). What fills
+it opens above these rows (84, below them as in his picture 62), so the second press at one place folds it again. Under 110 columns it stands
+in the top row. The session says how many bytes each part has, `{"look": k, "to": agent, "context": true}`, and the window scales them to the
+tokens that the provider counted (86). A tokenizer for each model (40) is a table of its own that no provider keeps for us, and the size of the
+turns alone, counted in the window (45), needs the whole past there. After a cut and before the first answer the number is an estimate, `≈`.
+
 The price is about 32 MB for each window.
 
 The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and

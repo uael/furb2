@@ -6,7 +6,7 @@ use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use furb_protocol::May;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::PathBuf, rc::Rc, sync::Arc};
 
@@ -1082,6 +1082,40 @@ impl Session {
   }
 
   /// The folder of what a call runs.
+  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
+  /// whether it let go of a part of them since its last reply.
+  pub(crate) fn context(&self) -> Result<Value> {
+    let home = &self.home;
+    let rests;
+    let (texts, sent) = if let Some(life) = &self.life {
+      (&life.texts, &life.sent)
+    } else {
+      rests = (home.shipped.texts(&home.config, &self.model())?, self.log.sent(None)?);
+      (&rests.0, &rests.1)
+    };
+    let part = |turn: &'_ Box<RawValue>| -> Result<(String, usize)> {
+      let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
+      Ok((name.into_owned(), turn.get().len()))
+    };
+    let (mut parts, mut cut) = (sent.iter().map(part).collect::<Result<Vec<_>>>()?, false);
+    for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
+      let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      parts.retain(|(name, _)| stay.contains(name));
+      parts.push(("past".to_owned(), text.len()));
+      cut = true;
+    }
+    let mut turns: Vec<(&str, usize)> = Vec::new();
+    for (name, size) in &parts {
+      let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
+      match turns.iter_mut().find(|(known, _)| *known == name) {
+        Some((_, sum)) => *sum += size,
+        None => turns.push((name, *size)),
+      }
+    }
+    let system: Vec<_> = home.shipped.parts(&home.config, texts)?.into_iter().map(|(name, text)| (name, text.len())).collect();
+    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
+  }
+
   pub(crate) fn job(&self, call: &str) -> PathBuf {
     self.folder.join("jobs").join(call)
   }

@@ -348,6 +348,10 @@ impl Host {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
         return self.put(client, &json!({"seen": key, "agents": all}).to_string());
       }
+      What::Context => {
+        let context = self.agents.get(&*to).map(Session::context).transpose()?;
+        return self.put(client, &context.map_or_else(|| refused(&key, &none(&to)), |context| json!({"seen": key, "context": context}).to_string()));
+      }
       What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
       What::Past(row) => {
         let past = self.agents.get(&*to).map(|session| session.past(row)).transpose()?.flatten();
