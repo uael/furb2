@@ -7,7 +7,6 @@ PROGRAMS = [CHOICE, CHOICE.replace("else []", "else [t[0] for t in history[:4]] 
 PLANTS = [
   ("a copy never compacts", "def _begun(*_): me.compact, me.floor = None, 0", "def _begun(*_): pass"),
   ("a choice that a person stopped comes again at each reply", 'max(size, getattr(me, "floor", None) or 0)', "size"),
-  ("a past is asked twice what stays", ' and (not (one := getattr(me, "compact", None)) or one.done())', ""),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
   ("the cache ends while an agent rests", "if getattr(me, \"asked\", asked) == asked and", "if False and"),
   ("an agent that works is told to rest", "if getattr(me, \"asked\", asked) == asked and", "if"),
@@ -21,7 +20,7 @@ PLANTS = [
   ("a reply from before a compaction says how long the past is after it", 'if id in getattr(me, "stale", ()) and', "if False and"),
   ("what people said fills the past", "(left := left - _tokens([t])) > 0", "True"),
   ("words of people go and nobody says where they are", '  if old := sum(', '  if False and sum('),
-  ("older words of people are looked for where they are gone", "@{loop().row}', grep", "', grep"),
+  ("older words of people are looked for where they are gone", "@{row}', grep(r'^#@', 3)) finds them", "', grep(r'^#@', 3)) finds them"),
   ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
   ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
   ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
@@ -35,6 +34,8 @@ PLANTS = [
   ("an owner with many skills keeps nothing of its work", "max(20000, settings", "max(5000, settings"),
   ("what did not fit is told to nobody", "* bool(gone)", "* False"),
   ("a fault of another kit keeps the past from shrinking", "except Exception as e: to_inbox", "except ZeroDivisionError as e: to_inbox"),
+  ("two compactions at once ask twice", 'if not (one := getattr(me, "compact", None)) or one.done(): one', "if True: one"),
+  ("a long message of a person goes whole", "  if _clip(): text", "  if False: text"),
   ("a list of names has no end", "+ 2 * len(kept) > most", "< 0"),
 ]
 
@@ -133,6 +134,28 @@ def speaks(texts, Walk):
   said = [text for name, text in w.furb.history if name == "@ada"]
   past = next(text for name, text in w.furb.history if name == "past")
   if not 3 <= len(said) <= 5 or not said[-2].startswith("11 ") or not re.search(r"older messages of people are gone from here. await read\('agent:\w+@\d+'", past): return f"of 13 messages {len(said)} stand, and the model reads {past}"
+
+def long(texts, Walk):
+  """The newest message of a person is longer than all that stays of them: its two ends stay, over a second compaction too, and the agent reads where it is whole."""
+  w = Walk(texts, ["compact"]); w.step("message", "@ada", "", "", "Build the bridge. " + "x" * 40_000 + " Paint it red.")
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  for n in range(2):
+    w.give(reply(), ["await compact()", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [], "know": "in short"})
+    said = [text for name, text in w.furb.history if name == "@ada"]
+    if len(said) != 1 or not said[0].startswith("Build the bridge.") or "Paint it red." not in said[0] or not 20_000 < len(said[0]) < 8000 * 3.1: return f"after compaction {n + 1} there stand of 40,000 letters {[len(text) for text in said]}"
+    if not n and not re.search(r"read\('agent:\w+@\d+'", str([t for t in w.furb.history if t[0] == "past"])): return "nothing says where the whole message stands"
+
+def twice(texts, Walk):
+  """Two that ask for a compaction at once get one: one question, one cut, and both go on. A later one is another."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  choices = lambda: [n for n, a in w.open.items() if a[0] == "ask"]
+  w.give(reply(), ["await asyncio.gather(compact(), compact()); print('both')\nawait compact(); print('later')", 100])
+  for told in "both", "later":
+    if len(choices()) != 1: return f"before {told} the choices are {choices()}"
+    w.give(choices()[0], {"keep": [], "know": "in short"})
+    if told not in str(w.furb.history + w.furb.inbox): return f"{told} is not reached"
+  if choices(): return f"a third choice is asked: {choices()}"
 
 def large(texts, Walk):
   """What an agent reads at each reply whatever it does passes its bound: who made it hears so once for each set of texts, a person for the first agent, with the heaviest."""
@@ -280,7 +303,7 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a person says one long thing": long, "two compactions at once": twice, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "what stays passes the bound of a start": begins, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""

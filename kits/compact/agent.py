@@ -2,7 +2,7 @@
 
 def compact():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
-  return _shrink()
+  return _once()
 
 def remember(name, about="", on=True):
   """Name a def or a value of yours that you will use again: after each compaction you read its signature and its use. All that you bound stays bound, but no other name is told again. on=False ends it. make_kit() shares a def."""
@@ -19,9 +19,14 @@ def _remember(name, about="", on=True):
   if name not in names: raise Refused(f"you bound no name {name}")
   stays[name] = about or (inspect.getdoc(names[name]) or "").partition("\n")[0] * isinstance(names[name], (types.FunctionType, type))
 
+def _once():
+  """One compaction at a time: who asks for one that runs already awaits that."""
+  if not (one := getattr(me, "compact", None)) or one.done(): one = me.compact = loop().create_task(_shrink())
+  return one
+
 async def _shrink():
   """First what others ask of a past that is still whole, such as what it taught, then one question for all that stays and goes."""
-  me.compact, me.floor = asyncio.current_task(), me.used * 1.15
+  me.floor = me.used * 1.15
   more = await _before()
   got = await ask({"keep": list[str], "know": str} | {name: kind for name, kind, *_ in more}, _question(more))
   for name, _, _, then in more: then(got[name])
@@ -56,13 +61,23 @@ def _said():
     if t[0][0] == "@" and (left := left - _tokens([t])) > 0: stay.append(t)
   return stay
 
+def _clip():
+  """Of the newest message that passes what stays of people both ends stay, since it may be all that a person asked for."""
+  left = SAID
+  for n in range(len(history) - 1, -1, -1):
+    name, text = history[n]
+    if name[0] != "@" or (left := left - _tokens([history[n]])) > 0: continue
+    room = int((left + _tokens([history[n]])) * PROSE) - 100
+    if room > 1000: history[n] = [name, shorten(text, room)]  # another part, since a provider still has the whole one in its cache
+    return room > 1000
+
 def _standing():
   """What each request of this agent reads whatever it does: the texts that stay, the heaviest first."""
   return sorted(((_tokens([[name, _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
 
 def _fixed():
   """What the next request reads whatever is chosen: what stands before the first turn, what stays by itself, and what waits for that turn."""
-  return getattr(me, "base", 20000) + _tokens(t for t in history if t[0] in asks) + _tokens(_said()) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
+  return getattr(me, "base", 20000) + _tokens(t for t in history if t[0] in asks) + min(SAID, _tokens(t for t in history if t[0][0] == "@")) + sum(size for size, _ in _standing()) + _tokens(t for t in inbox if _part(t[0]) not in stays)
 
 def _room():
   """How many tokens may stay word for word, beside what stays by itself and never past the bound of a start."""
@@ -98,13 +113,15 @@ def _fitting(chosen, text):
 
 def _cut(stay, text):
   """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
+  row = loop().row
+  if _clip(): text += f"\nOf a long message of a person the middle is hidden. await read('agent:{me.name}@{row}', grep(r'^#@', 3)) finds it whole."
   said = {id(t) for t in _said()}
-  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}@{loop().row}', grep(r'^#@', 3)) finds them."
+  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}@{row}', grep(r'^#@', 3)) finds them."
   _leave([t for t in history if _part(t[0]) in stay or (id(t) in said if t[0][0] == "@" else _lasts(t))], text)
 
 def _due(size):
-  """Whether the past is longer than this and than what a choice left or a person stopped, and no choice is under way."""
-  return me.used > max(size, getattr(me, "floor", None) or 0) and (not (one := getattr(me, "compact", None)) or one.done())
+  """Whether the past is longer than this and than what a choice left or a person stopped."""
+  return me.used > max(size, getattr(me, "floor", None) or 0)
 
 def _own():
   """What programs of this agent bound."""
