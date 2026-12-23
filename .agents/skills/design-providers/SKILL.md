@@ -55,6 +55,19 @@ One kit, `openai`, serves each service that speaks the form of OpenAI, with Open
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
 a compaction of each agent at rest from 150,000 tokens on 383 M.
 
+A person or an agent switches the account with `/account NAME`, and `/account` says what each one has left and when it opens:
+
+| Option | Weight | Why |
+|---|---|---|
+| **It writes the list anew with that account first, sets `order` to `list` and forgets the limit that was known** | 85 | The order stands in one place, so a later edit of the list counts, each session follows, and a kill changes nothing. The next ask tries that account, so a reset by hand is seen at once. |
+| A setting `first` that wins over the list | 70 | One key in place of a list, but it hides each later change of the list in silence. |
+| A state beside the limits | 55 | `furb config` could not say why an account answers. |
+| A paid ask that tries the account at once | 30 | The next ask finds out the same for nothing. |
+
+It adds an account with the file of its token, since the first screen offers that when the login is full. The verb stands below what a model reads at its start, and
+one line above names it: 16 tokens in place of 110. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
+of the agent (50) would stand in the past of the model and cost each later request, and the foot alone (20) says no reason.
+
 A task that cannot be done ends with `answer(Refused(why))`:
 
 | Option | Weight | Why |

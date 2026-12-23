@@ -71,7 +71,7 @@ def play(case):
   if case == 'lifted' and first or case == 'another model' or case == 'one signed out' and account == 'b':
     limits('rejected', int(time.time()) + 90000)
     return tell(type='result', is_error=True, result='You have hit your limit')
-  if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'no secret') and account == 'a':
+  if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'what it passed', 'no secret') and account == 'a':
     limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'credits' and account == 'a':
@@ -139,6 +139,7 @@ CASES = {
   'a tool': ({}, [{'text': 'I look.\n'}, {'text': "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')\n"}, SHORT], None, ("if reply.over:", "if False:")),
   'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("while time.time() < until", "while False")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
+  'what it passed': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("if self.until(one) > time.time())", "if False)")),
   'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit until .*, b is at its limit until '] + REPLY, None,
     ("return max(ends.get('all', 0)", "return max(60 * bool(ends) + ends.get('all', 0)")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
@@ -270,6 +271,44 @@ def payers(folder, program):
       return '%s answer as %s' % ([one['name'] for one in accounts], got)
 
 
+def left(folder, program):
+  """What is wrong with what is said of each account, and with one that a person has tried again, or nothing."""
+  state, now = os.path.join(folder, 'left'), time.time()
+  hour = lambda at: time.strftime('%a %H:%M', time.localtime(at))
+  known = {'a': {'resets': now + 9000, 'until': {'all': now + 900}, 'why': 'at its limit until X', 'windows': {'five_hour': [1, now + 9000], 'seven_day': [0.25, now + 90000]}},
+    'b': {'resets': now + 60, 'until': {'opus': now + 60}, 'why': 'at its limit', 'windows': {'five_hour': [0.9, now - 9]}}}
+  for name, one in known.items():
+    os.makedirs(os.path.join(state, 'furb/claude/accounts', name))
+    with open(os.path.join(state, 'furb/claude/accounts', name, 'limits.json'), 'w') as file:
+      json.dump(one, file)
+
+  def says(order, *name):
+    said = json.dumps(dict(SETTINGS, order=order, accounts=[A, B, {'name': 'c', 'token': {'env': 'NOT_SET'}}], command=['false']))
+    env = dict(os.environ, XDG_STATE_HOME=state, TOKEN_A='secret-a', TOKEN_B='secret-b')
+    return subprocess.run([sys.executable, program, 'accounts', *name], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()
+  windows = '5 h 0%% left until %s; week 75%% left until %s' % (hour(now + 9000), hour(now + 90000))
+  a, b, c = 'at its limit until X. It is tried again %s; ' % hour(now + 900), 'at its limit for opus. It is tried again %s; 5 h 100%% left' % hour(now + 60), 'c: no token in env NOT_SET'
+  wants = [(('list',), [a + windows, b, c]), (('reset',), [c, b, a + windows]), (('list', 'a'), [windows, b, c]), (('list',), [windows, b, c])]
+  for how, want in wants:
+    got = [re.sub(r'^(a|b) \(.*?\): ', '', line) for line in says(*how)]
+    if got != want:
+      return '%s says %s and not %s' % (how, got, want)
+
+
+def feed(source):
+  """What is wrong with the line that says why another account answers, or nothing."""
+  calls = {}
+  for row, (agent, told) in enumerate([('m', {'who': 'a (x)', 'passed': ''}), ('n', {'who': 'c', 'passed': ''}), ('m', {'who': 'a (x)', 'passed': ''}), ('m', {'who': 'b (y)', 'passed': 'a is at its limit'}),
+      ('m', {'who': 'other'}), ('m', {'who': 'b', 'passed': 'a is at its limit'}), ('m', {'who': 'a (x)', 'passed': ''}), ('k', {'who': 'b', 'passed': 'a is shut'})]):
+    calls[agent, row] = types.SimpleNamespace(agent=agent, name='reply%d' % (9 + row), kind='reply', value=['', 1, told])
+  space = {'wrap': lambda name: lambda part: part, 'calls': calls, 're': re, 'text': lambda said, **_: said[0], 'column': lambda *rows: rows[1]}
+  exec(source, space)
+  got = [space['moved']('', types.SimpleNamespace(call=a, key=a.name)) for a in calls.values()]
+  free = 'a answers from here on: it comes first of the accounts that are free'
+  want = ['', '', '', 'b answers from here on: a is at its limit', '', '', free, 'b answers from here on: a is shut']
+  return got != want and 'the feed says %s and not %s' % (got, want)
+
+
 def told_with(told, accounts, env):
   """The same with another token in the environment."""
   names, was = [dict(one, token={'env': 'OTHER_' + one['name']}) if 'TOKEN_' + one['name'].upper() in env else one for one in accounts], dict(os.environ)
@@ -352,6 +391,9 @@ def wrong(folder, program, case):
     return 'a reply that is stopped would count %s' % spent
   if any(one['done'].pop('who', None) not in PAYERS for one in got if 'done' in one):
     return 'nobody reads who paid for the reply'
+  passed = [one['done'].pop('passed', None) for one in got if 'done' in one]
+  if passed and passed != ([re.search('a, which (is .*)', got[0]['waits'])[1].join(('a ', ''))] if 'b goes on' in got[0].get('waits', '') else ['']):
+    return 'the reply says of the accounts before its own: %s' % passed
   if case == 'hang':  # on a busy machine the second start is silent too
     got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
@@ -480,13 +522,25 @@ def main():
     except ValueError:
       seen = True
     seen or failed.append('foot: the planted fault %r was not seen' % new)
+  for old, new in ('', ''), ('until={}, why', 'why'), ("self.settings['order'] == 'reset' else 0)", "False else 0)"), ('* (ends > time.time())', ''), ("' for ' + ' and '.join(shut)", "''"):
+    with tempfile.TemporaryDirectory() as folder:
+      for name, text in sources.items():
+        with open(os.path.join(folder, name), 'w') as file:
+          file.write(text.replace(old, new) if old else text)
+      bad = left(folder, os.path.join(folder, 'claude.py'))
+      if bool(bad) != bool(old):
+        failed.append('accounts: %s' % (bad or 'the planted fault %r was not seen' % new))
+  for old, new in ('', ''), ('name == payers.get(i.key) or ', ''), ('c.agent == a.agent and ', ''), (' and row(c) < row(a)', ''), ('told["passed"]) if "passed" in told', 'told.get("passed", "")) if told'), (' or not why and i.key not in payers', ''):
+    bad = (not old or old in shown) and feed(shown.replace(old, new) if old else shown)
+    if bool(bad) != bool(old):
+      failed.append('feed: %s' % (bad or 'the planted fault %r was not seen' % new))
   here = shutil.which('claude')
   if here:
     sys.path.insert(0, HERE)
     sys.dont_write_bytecode = True
     import wire
     failed += wire.check()
-  print('%d cases, the foot%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
+  print('%d cases, the foot, the feed, the state of the accounts%s, each with a planted fault, %d wrong' % (len(CASES), ' and the Claude Code of this machine' if here else ', no Claude Code here', len(failed)), *failed, sep='\n')
   sys.exit(bool(failed))
 
 

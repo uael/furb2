@@ -9,6 +9,7 @@ each time, and so is a reply that was `cut` in the middle, whose text a line wit
 The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
 import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
+from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
 from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, tidy
@@ -41,7 +42,7 @@ def wait(why, until, sooner=lambda: None):
   """Say why nothing comes, then wait for a time of the wall clock, which also passes while the machine sleeps."""
   say(waits=why, until=until)
   while time.time() < until and not sooner():
-    time.sleep(min(5, max(0.05, until - time.time())))
+    time.sleep(min(1, max(0.05, until - time.time())))
 
 
 def messages(history):
@@ -278,7 +279,7 @@ def main():
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or name)
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
-      say(done=paid(done, 2))
+      say(done=dict(paid(done, 2), passed=accounts.passed(name)))
       return tidy(lambda: accounts.held(name, thought if thought['blocks'] else None, thought.get('by')))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
@@ -317,5 +318,20 @@ def who():
   print(json.dumps(dict.fromkeys(ask['models'], {'who': ', then '.join(told) or None, 'why': None if told else '; '.join(lost)})))
 
 
+def show(name=None):
+  """Say what each account has left, the one that is taken first at the top. The one that is named is tried again by the next ask."""
+  accounts = Accounts('', json.load(sys.stdin), '', [])
+  if name:
+    accounts.lift(name)
+
+  def told(one):
+    try:
+      return '%s: %s' % (accounts.who(one), accounts.stands(one['name']))
+    except Fault as no:
+      return '%s: %s' % (called(one['name']), no)
+  with ThreadPoolExecutor() as pool:  # each asks who pays
+    print(*pool.map(told, accounts.line()), sep='\n')
+
+
 if __name__ == '__main__':
-  who() if sys.argv[1:] == ['who'] else main()
+  {'who': who, 'accounts': show}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()

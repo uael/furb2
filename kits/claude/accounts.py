@@ -3,6 +3,7 @@ import fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time, url
 
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
 SIGNED_OUT, LOCKED = 'signed out', 'locked'
+WINDOWS = {'five_hour': '5 h', 'seven_day': 'week'}  # the limits of Claude by the names that it gives them
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
@@ -155,6 +156,28 @@ class Accounts:
     taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
     self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
     return taken
+
+  def line(self):
+    """All accounts, the one that is taken first at the top."""
+    return sorted(self.all, key=lambda one: self.limits(one['name'])['resets'] if self.settings['order'] == 'reset' else 0)
+
+  def passed(self, name):
+    """Why each account that comes before this one does not answer, for the feed."""
+    names = [one['name'] for one in self.line()]
+    return ', '.join('%s is %s' % (called(one), self.why(one)) for one in names[:names.index(name)] if self.until(one) > time.time())
+
+  def lift(self, name):
+    """Forget what is known of the limits of an account, so that the next ask tries it. A reset by hand is seen so at once."""
+    self.keep(name, dict(self.limits(name), until={}, why=''))
+
+  def stands(self, name):
+    """What an account has left, and when it opens."""
+    known, hour = self.limits(name), lambda at: time.strftime('%a %H:%M', time.localtime(at))
+    shut = {model: at for model, at in known['until'].items() if at > time.time()}
+    windows = ['%s %d%% left%s' % (WINDOWS.get(kind, kind.replace('_', ' ')), 100 - 100 * used * (ends > time.time()), ' until ' + hour(ends) if ends > time.time() else '')
+      for kind, (used, ends) in (known.get('windows') or {}).items()]
+    full = ['%s%s. It is tried again %s' % (known['why'], '' if 'all' in shut else ' for ' + ' and '.join(shut), hour(max(shut.values())))] if shut else []
+    return '; '.join(full + windows) or 'nothing is known of its limits yet'
 
   def first(self, name, say):
     """Wait while another ask writes the same start into the cache of this account, since each that begins beside it would pay to write it too.
