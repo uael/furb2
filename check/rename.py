@@ -112,14 +112,17 @@ RULES = [
   ("text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
   (MIND + r"|check/orders|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))done(?=\((?!self\b))(?!\(event)|(?<=furb\.)done(?=\()", "finish"),
   (PY + r"|\.md$", "csp", CALLED % "hear" + r"|(?<=furb\.)hear(?=\()|(?<=[\"'])hear(?=[\"'])", "receive"),
-  ("", "csp", r"(?<=furb\.)free(?=\(\))|(?<=def )free(?=\(\))", "cancel_deadlocked"),
+  ("", "csp", r"(?<=furb\.)free(?=\(\))|(?<=def )free(?=\(\))|(?<=`)free(?=\(\)`)", "cancel_deadlocked"),
+  ("check/breaks", "s", r"(?<=if )holds(?=\()", "in_history"),
+  ("acp/try", "c", r"\bholds\b", None),
+  ("check/orders", "s", r"(?<=int, ')part(?=')", None),
   (MIND + r"|kits/\w+/check", "csp", CALLED % "holds" + r"|(?<=furb\.)holds(?=\()", "in_history"),
   (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word)|(?<=furb\.)mine\b", "asking"),
   (PY, "csp", r"(?<!\w)word(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")word|(?<=^mine, )word|(?<=furb\.)word\b", "program"),
   ("", "p", r"(?<=`)turn(?=\(\)`)", "ask_model"),
   (PY, "csp", r"(?<=def )turn(?=\(\))|(?<=furb\.)turn(?=\(\))", "ask_model"),
   (MIND + "|check/|kits/", "csp", r"(?:(?<![.\w])|(?<=\\n))cut(?=\((?!program|w\b|s\b))|(?<=furb\.)cut(?=\()", "shorten"),
-  ("kits/compact|check/|SKILL|AGENTS", "csp", r"(?<!\w)shrink(?=\()|(?<=me\.)shrink|(?<=[\"'])shrink(?=[\"'])", "compact"),
+  ("kits/|check/|SKILL|AGENTS", "csp", r"(?<!\w)shrink(?=\()|(?<=me\.)shrink|(?<=[\"'])shrink(?=[\"'])", "compact"),
   ("", "csp", r"(?:(?<![.\w])|(?<=\\n))trial(?=\()|(?<=[\"'])trial(?=[\"'])", "test_on_past"),
   ("kits/|text/", "csp", r"(?:(?<![.\w])|(?<=\\n))mind(?=\((?:name|label|source))", "create_agent"),
   ("text/engine|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
@@ -134,7 +137,7 @@ RULES = [
   ("text/engine", "p", r"(?:from|of) (?P<w>turns)\b", "history"),
   (r"\.(py|rs)$", "c", r"(?i:turns)", "history"),
   ("", "sp", r"`turns`|lambda turns|\bturns(?=[\[)\]'\"])|(?<=in )turns\b(?=[)\]])", "history*turns"),
-  (PY, "s", r"(?<=for t in )turns\b", "history"),
+  (PY, "s", r"(?<=for t in )turns\b|(?<=furb\.)turns\b", "history"),
   # events and calls, quoted
   ("", "s", r"furb\(\"(?P<w>say)\"", None),
   ("", "cs", r"\"say\"(?= in to\b)|(?<=\.get\()\"say\"", None),
@@ -167,10 +170,7 @@ RULES = [
   (r"\.rs$", "c", r"\b(?i:hear)\b", "receive"),
   (r"\.rs$", "c", r"\bbirth\b", "create"),
   # the door
-  ("", "csp", r"\bdoor(?=\.rs)", "protocol"),
-  (r"main\.rs", "c", r"(?<=mod )door", "protocol"),
-  (r"session\.rs", "c", r"\bdoor(?=::)", "protocol"),
-  ("door.rs", "p", r"(?<=! )door(?=:)", "protocol"),
+  ("", "csp", r"\bdoor(?=\.rs)", "socket"),
   ("furb-agent/", "cs", r"(?i:doors?)", "export*"),
   (r"\.rs$|kills|breaks|settings|check/window|AGENTS|SKILL", "s", r"(?i:\bdoor\b)", "socket"),
   (r"\.rs$", "cp", r"(?i:\bdoor\b)", "socket"),
@@ -182,7 +182,7 @@ RULES = [
   ("AGENTS", "p", r"(?<=its )door(?= and its files)", "socket"),
   ("SKILL", "p", r"(?<=11\. The )door|(?<=The )door(?= carries| runs no word)|(?<=at the )door|(?<=people, the )door", "socket"),
 ]
-FILES = {"parts": "widgets", "door": "protocol", "doors": "exports", "acts": "calls", "facts": "entries", "minds": "agents"}
+FILES = {"parts": "widgets", "door": "socket", "doors": "exports", "acts": "calls", "facts": "entries", "minds": "agents"}
 VOWEL = re.compile(r"[aeiou]", re.I)
 
 def dressed(old, new, code):
@@ -206,7 +206,7 @@ def changed(path, text, new_tree=False):
       if those and kind[lo] not in those or any(taken[lo:hi]): continue
       taken[lo:hi] = b"x" * (hi - lo); uses[n] += 1
       if new: spans.append((lo, hi, dressed(text[lo:hi], new, kind[lo] == "c" or path.endswith(".rs") and new == "Outcome")))
-  left, own, forms = [], {m[1] for m in re.finditer(r"^\s*(?:async )?def (\w+)|^\s*(\w+) = lambda", text, re.M)}, [*map(whole, STRICT)]
+  left, own, forms = [], {m[1] or m[2] for m in re.finditer(r"^\s*(?:async )?def (\w+)|^\s*(\w+) = lambda", text, re.M)}, [*map(whole, STRICT)]
   if not new_tree:
     called = [CALLED % word for word in CALLS if word not in own and path.endswith((".py", ".md", ".toml"))]
     forms += [*called, *(rf"(?<=furb\.){word}\b" for word in CALLS + QUOTED), *(QUOTED_AS % (word, word) for word in QUOTED)]
