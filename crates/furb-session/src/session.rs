@@ -468,29 +468,46 @@ impl Session {
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
     // By the command `/back` a person can take it back himself, and then its row says that it came back.
-    let got = self.log.place(key, |row, said| if said == named(&event.said, row) || kind(said) == "back" { Ok((row, kind(said) == "ask")) } else { Err(format!("this key stands for another event already: {said:.200}")) })?;
-    let Some(got) = got else { return Ok(false) };
-    if let (Some((client, key)), Ok((row, true))) = (&event.client, &got) {
-      self.asked.push((*client, key.clone(), format!("ask{row}")));
+    let got = self.log.place(key, |row, said| match kind(said) {
+      "back" => Ok((row, "back")),
+      _ if said != named(&event.said, row) => Err(format!("this key stands for another event already: {said:.200}")),
+      "ask" => Ok((row, "ask")),
+      // A command of an agent is answered by its call alone.
+      "command" if key.starts_with('@') => Ok((row, "command")),
+      _ => Ok((row, "")),
+    })?;
+    let (ends, got) = match got {
+      Some(Ok((row, word))) => (Some((row, word)), Ok(row)),
+      Some(Err(why)) => (None, Err(why)),
+      None => return Ok(false),
+    };
+    self.tell(event, got);
+    if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
+      match word {
+        "" => {}
+        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} came back", self.name)}).to_string())),
+        word => self.asked.push((*client, key.clone(), format!("{word}{row}"))),
+      }
     }
-    self.tell(event, got.map(|(row, _)| row));
     Ok(true)
   }
 
-  /// Tell each client the answer to its question, or that none comes. The log says so at any moment: a question that is open waits for
-  /// something, and an answer has its row.
+  /// Tell each client what came of its question or its command, or that nothing comes. The log says so at any moment: a question that is open
+  /// waits for something, a command goes on until it said how it ended, and what came has its row.
   fn answered(&mut self) -> Result<()> {
     if self.asked.is_empty() {
       return Ok(());
     }
     let waits: Value = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
-      // A question that it came back to waits again, also when it had an answer before.
-      if waits.get(&name).is_some() && self.halted.is_none() {
+      let command = name.starts_with("command");
+      let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
+      // A question that it came back to waits again, also when it had an answer before. A command has its answer although a part of it still runs.
+      if waits.get(&name).is_some() && self.halted.is_none() && !(command && got.is_some()) {
         self.asked.push((client, key, name));
         continue;
       }
-      let line = match self.log.answer(&name)? {
+      let line = match got {
         Some(Ok(value)) => json!({"answered": key, "value": value}),
         Some(Err(why)) => json!({"ended": key, "why": why}),
         None => {
@@ -498,6 +515,10 @@ impl Session {
             Some(why) => format!("cannot go on: {why}"),
             None if self.ended() => "has ended before it answered this".to_owned(),
             None if self.log.left(&name)? => "went back to before this task, so nobody works on it".to_owned(),
+            None if command => {
+              self.asked.push((client, key, name));
+              continue;
+            }
             None => "was told to stop this ask before it had an answer".to_owned(),
           };
           json!({"ended": key, "why": format!("{} {why}", self.name)})
@@ -1182,7 +1203,7 @@ impl Session {
     life.sent.truncate(one.same);
     let same = life.sent.len();
     life.sent.extend(one.new);
-    let system = home.config.system(&life.texts)?;
+    let system: String = home.config.parts(&life.texts)?.into_iter().map(|(_, text)| text).collect();
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, reply: true }));

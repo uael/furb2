@@ -63,10 +63,6 @@ pub(crate) fn texts(config: &Config, model: &str) -> Result<Texts> {
   Ok(Texts { kernel: text(&root.join("interpreter/kernel.py"))?, engine: text(&root.join("text/engine.py"))?, kits })
 }
 
-pub(crate) fn system(config: &Config, texts: &Texts) -> Result<String> {
-  Ok(parts(config, texts)?.into_iter().map(|(_, text)| text).collect())
-}
-
 pub(crate) fn parts(config: &Config, texts: &Texts) -> Result<Vec<(String, String)>> {
   let instructions = ("instructions".to_owned(), text(&config.0.shipped.root.join("text/instructions.md"))?);
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
