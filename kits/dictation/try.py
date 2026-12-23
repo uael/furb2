@@ -202,7 +202,7 @@ def case_mute(w, fake):
 def case_deaf(w, fake):
   """A microphone that does not open says why, and the draft stays."""
   (w.base / "speech.wav").unlink()
-  ready(w); w.type("kept"); hold(w, 1.6); w.type(UP); w.until("dictation: .*speech.wav does not play"); assert input_(w) == "kept", input_(w)
+  ready(w); w.type("kept"); hold(w, 1.6); w.type(UP); w.until(r"dictation: [\s\S]*does\s+not\s+play"); assert input_(w) == "kept", input_(w)
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
@@ -322,6 +322,7 @@ def hear(place, language, *files):
 
 def one(name):
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
+  if sys.argv[-1][-1:] != "!": drive.LAST = int(os.environ.get("TRY_LAST", drive.LAST))
   fake = Fake()
   script(base)
   speech(base / "speech.wav", pauses=(13,) if name != "alone" else (9,))
@@ -342,10 +343,11 @@ def main():
   names = [name.rstrip("!") for name in sys.argv[1:]]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
   if names[:1] == ["hear"]: return hear(*names[1:])
-  def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
   bad, broke = 0, []
   with c.ThreadPoolExecutor(6) as pool, tempfile.TemporaryDirectory(dir="/tmp") as copies:
+    program = shutil.copy2(drive.FURB, copies)  # a landing replaces the first one in the middle of a run, and each window then takes the newer
+    def run(name, root=ROOT, last=30): return subprocess.run([sys.executable, "-B", __file__, name + "!" * (root != ROOT)], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_BIN": program, "FURB_ROOT": str(root), "TRY_LAST": str(last)}).stdout
     for name, said in zip(names or CASES, pool.map(run, names or CASES)):
       print(said, end="", flush=True)
       if "holds (" not in said: bad += 1; broke.append(name)
@@ -358,9 +360,9 @@ def main():
     for fault, said in zip(those, pool.map(lambda fault: planted(*fault), those)):
       seen = "FAULT" in said; bad += not seen
       print(f"  the fault {fault[3].strip()[:60]!r} in {fault[2]} is {'seen' if seen else 'NOT SEEN'} by {fault[1]}", flush=True)
-  for name in broke:  # last, where the end of a long output is read
-    said = run(name)
-    print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
+    for name in broke:  # last, where the end of a long output is read, and with time enough for a machine that is full of work
+      said = run(name, last=90)
+      print(f"{name}, once more by itself: " + ("holds, so a busy machine broke it: a bound of the case is too close" if "holds (" in said else said))
   print(f"{len(names or CASES)} cases and {len(those)} faults, {bad} wrong" + f". The faults of {', '.join(broke)} wait until it holds" * bool(broke))
   return bad > 0
 

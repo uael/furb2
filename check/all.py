@@ -26,6 +26,7 @@ if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project
 import functools, hashlib, pathlib, re, shutil, subprocess, threading, time, tomllib
 from concurrent.futures import ThreadPoolExecutor
 
+for name in [name for name in os.environ if name.startswith("GIT_")]: del os.environ[name]  # git names its folder to a hook, and a `git init` of a check would then write into this repository
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 LOGS = ROOT / "target/xtask"  # what each check said, for who follows it
 RUST = ["crates", "xtask", "Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml", ".cargo"]  # all that a build of the workspace reads

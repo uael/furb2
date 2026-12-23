@@ -1,8 +1,9 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
 use crate::{Fault, Start, exports::{Exports, Host, linker}, fault::interpreter, sandbox::Sandbox};
-use furb_machine::files::{Kind, digest, keep, kept, replace};
-use std::{collections::HashMap, fs, io::Read as _, path::Path, result, sync::Arc};
+use furb_machine::files::{Kept, Kind, digest, keep, kept, replace};
+use rustix::mm::{MapFlags, ProtFlags, mmap};
+use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
@@ -14,10 +15,8 @@ const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
 const WASM_PAGE: usize = 1 << 16;
-/// The length of a digest.
-const END: usize = 64;
 /// The memory of an agent that has heard nothing yet.
-const SNAPSHOT: Kind = Kind { name: "snapshot", version: 1 };
+const SNAPSHOT: Kind = Kind { name: "snapshot", version: 2 };
 
 pub(crate) struct Interpreter {
   engine: Engine,
@@ -108,40 +107,55 @@ impl Interpreter {
 
   /// A sandbox that goes on from a snapshot.
   pub(crate) async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox> {
-    let mut sandbox = self.fresh().await?;
-    sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = snapshot.len().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    let mut sandbox = self.grown(snapshot.len(), chance).await?;
     sandbox.exports.memory.write(&mut sandbox.store, 0, snapshot).map_err(interpreter)?;
     Ok(sandbox)
   }
 
-  /// A sandbox that goes on from the snapshot of a file, which is made when it does not stand there whole.
+  /// A sandbox with room for a memory of this size.
+  async fn grown(&self, size: usize, chance: i64) -> Result<Sandbox> {
+    let mut sandbox = self.fresh().await?;
+    sandbox.store.data_mut().own = chance.cast_unsigned();
+    let more = size.saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    Ok(sandbox)
+  }
+
+  /// A sandbox whose memory is the text of a file. It is mapped, so nothing is read before the agent looks there, and a page becomes its own
+  /// only when it first writes there. The others are one for all agents.
+  async fn mapped(&self, from: &Kept, chance: i64) -> Result<Sandbox> {
+    let mut sandbox = self.grown(from.size, chance).await?;
+    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..from.size).ok_or_else(|| interpreter("a saved memory has no room"))?;
+    let (at, size) = (memory.as_mut_ptr().cast(), memory.len());
+    // SAFETY: These bytes are the memory of this sandbox alone, which nothing else holds now, and they begin at a page. Wasmtime gives its whole
+    // memory back at once, with what is mapped in it. No byte of a file that furb keeps changes, so none changes here but by the sandbox.
+    #[expect(unsafe_code, reason = "a memory of 19 MB for each agent is too much, and no safe call maps a file into one")]
+    let mapped = unsafe { mmap(at, size, ProtFlags::READ | ProtFlags::WRITE, MapFlags::PRIVATE | MapFlags::FIXED, &from.file, from.from) };
+    mapped.map_err(interpreter)?;
+    Ok(sandbox)
+  }
+
+  /// A sandbox that goes on from the saved memory of the agent, or from the snapshot of a file, which is made when it does not stand there
+  /// whole.
   pub(crate) async fn open(&self, from: &Start<'_>) -> Result<Sandbox> {
+    if let Some(memory) = from.memory {
+      return self.mapped(memory, from.chance).await;
+    }
     let path = from.snapshot;
     if let Some(sandbox) = self.load(from).await? {
       return Ok(sandbox);
     }
-    let mut snapshot = self.boot(from.texts).await?;
-    let end = digest(&snapshot);
-    snapshot.extend_from_slice(end.as_bytes());
-    keep(path, SNAPSHOT, &snapshot).map_err(Fault::at(path))?;
+    let snapshot = self.boot(from.texts).await?;
+    keep(path, SNAPSHOT, &digest(&snapshot), &snapshot).map_err(Fault::at(path))?;
     self.load(from).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
   }
 
-  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. The file ends with the digest of the rest.
+  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. Its note is the digest of the memory.
   async fn load(&self, from: &Start<'_>) -> Result<Option<Sandbox>> {
     let path = from.snapshot;
-    let Some((mut file, long)) = kept(path, SNAPSHOT).map_err(Fault::at(path))? else { return Ok(None) };
-    let Some(long) = long.checked_sub(END).filter(|long| *long <= MOST) else { return Ok(None) };
-    let mut sandbox = self.fresh().await?;
-    sandbox.store.data_mut().own = from.chance.cast_unsigned();
-    let more = from.size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..long).ok_or_else(|| interpreter("the snapshot has no room"))?;
-    let mut end = [0; END];
-    file.read_exact(memory).and_then(|()| file.read_exact(&mut end)).map_err(Fault::at(path))?;
-    let whole = digest(memory).as_bytes() == end;
+    let Some(file) = kept(path, SNAPSHOT).map_err(Fault::at(path))?.filter(|file| file.size <= MOST) else { return Ok(None) };
+    let sandbox = self.mapped(&file, from.chance).await?;
+    let whole = sandbox.memory().get(..file.size).is_some_and(|memory| digest(memory) == file.note);
     Ok(whole.then_some(sandbox))
   }
 }

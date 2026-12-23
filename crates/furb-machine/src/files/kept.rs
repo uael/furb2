@@ -1,33 +1,38 @@
 //! The files that furb makes for itself alone: how one says what it is, and what happens to another file in its place.
 
-use crate::files::{Kind, whole::{aside, replace}};
-use std::{fs, io::{self, Read as _, Seek as _, SeekFrom}, path::Path};
+use crate::files::{FRONT, Kept, Kind, whole::{aside, replace}};
+use std::{fs, io::{self, Read as _}, path::Path};
 
-/// The first line of a file is never longer than this.
-const LINE: u64 = 80;
-
+/// The first line. Its own length depends on the kind alone, so a file can say how much follows it.
 fn head(kind: Kind, size: usize) -> String {
-  format!("furb {} {} {size}\n", kind.name, kind.version)
+  format!("furb {} {} {size:012}\n", kind.name, kind.version)
 }
 
-pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<(fs::File, usize)>> {
+pub(crate) fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> {
+  let line = head(kind, FRONT + size - head(kind, 0).len());
+  let mut front = format!("{line}{note}\n").into_bytes();
+  front.resize(FRONT, 0);
+  front
+}
+
+pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
   let mut file = match fs::File::open(path) {
     Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
     file => file?,
   };
-  let mut line = Vec::new();
-  file.by_ref().take(LINE).read_to_end(&mut line)?;
-  if let Some(end) = line.iter().position(|byte| *byte == b'\n') {
-    let long = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?.saturating_sub(end + 1);
-    if line.starts_with(head(kind, long).as_bytes()) {
-      file.seek(SeekFrom::Start(end as u64 + 1))?;
-      return Ok(Some((file, long)));
-    }
+  let mut front = Vec::with_capacity(FRONT);
+  file.by_ref().take(FRONT as u64).read_to_end(&mut front)?;
+  let all = usize::try_from(file.metadata()?.len()).map_err(io::Error::other)?;
+  let size = all.saturating_sub(FRONT);
+  if size > 0 && let Some(rest) = front.strip_prefix(head(kind, all - head(kind, 0).len()).as_bytes()) {
+    let note = rest.split(|byte| *byte == b'\n').next().unwrap_or_default();
+    return Ok(Some(Kept { note: String::from_utf8_lossy(note).into_owned(), file, from: FRONT as u64, size }));
   }
-  aside(path).map(|_| None)
+  aside(path)?;
+  Ok(None)
 }
 
-pub(crate) fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> {
+pub(crate) fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> {
   kept(path, kind)?;
-  replace(path, &[head(kind, text.len()).as_bytes(), text].concat())
+  replace(path, &[&front(kind, note, text.len()), text].concat())
 }
