@@ -7,7 +7,7 @@ Each case names what must hold. With a planted fault in a copy of team.py the sa
 # when = "after"
 # reads = ["kits/team"]
 # ///
-import json, os, pathlib, subprocess, sys, tempfile, threading, time
+import concurrent.futures, json, os, pathlib, select, subprocess, sys, tempfile, threading, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
@@ -42,7 +42,7 @@ def got(run):
 def places(room):
   """Two places for five commands: two at once at most, a short one before the long ones that wait, and the wait is told."""
   log = room.at / "../log"
-  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; sleep .6; echo -{name} >> {log}")
+  one = lambda name, most: room.begin("heavy", most, 2, who=name, command=f"echo +{name} >> {log}; sleep 1.5; echo -{name} >> {log}")
   runs = [one("a", 600), one("b", 600)]; time.sleep(.3)
   runs += [one("c", 600), one("d", 600)]; time.sleep(.3); runs += [one("short", 60)]
   [run.communicate(timeout=60) for run in runs]
@@ -51,6 +51,19 @@ def places(room):
     now += 1 if row[0] == "+" else -1; most = max(most, now); order += [row[1:]] * (row[0] == "+")
   if most > 2: return f"{most} ran at once"
   if order.index("short") > 2: return f"they ran as {order}"
+
+def spared(room):
+  """Of three places one is for short commands alone, so one of them begins at once while more long ones are there than places."""
+  log = room.at / "log"
+  long = [room.begin("heavy", 600, 3, command=f"echo long >> {log}; until [ -e {room.at}/over ]; do sleep .1; done") for _ in range(3)]
+  end = time.monotonic() + 20
+  while time.monotonic() < end:  # until the third runs too, or says that it waits
+    told, begun = select.select([run.stdout for run in long], [], [], .05)[0], log.read_text().count("long") if log.exists() else 0
+    if begun > 2 or begun == 2 and told: break
+  try: short, _ = room.begin("heavy", 60, 3, command=f"cat {log}").communicate(timeout=10)
+  except subprocess.TimeoutExpired: return "a short one waits for a long one"
+  finally: (room.at / "over").touch(); [run.communicate(timeout=20) for run in long]
+  if short.count("long") != 2: return f"it ran beside {short.count('long')} long ones"
 
 def wide(room):
   """While the processor has room, two places become four and never five. The first four each wait until all four run."""
@@ -109,7 +122,8 @@ def quality(room):
   if "and 1 repaired" not in said: return f"it says {said!r}"
 
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
-  (places, "a place more than there are", "(held(OWN / f\"place{n}\") for n in range(places))", "(held(OWN / f\"place{n}\") for n in range(places + 1))"),
+  (places, "a place more than there are", "places > 2, places))", "places > 2, places + 1))"),
+  (spared, "long ones take each place", "rank > 1 and places > 2", "0"),
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
   (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
   (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
@@ -134,15 +148,16 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, wide, single, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
-  holds = []
-  for case in cases:
-    why = play(case, text); bad += bool(why); holds += [case] * (not why)
+  cases = [one for one in (places, spared, wide, single, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  holds, pool = [], concurrent.futures.ThreadPoolExecutor(6)  # each has a room of its own, and waits most of the time
+  for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
+    bad += bool(why); holds += [case] * (not why)
     print(f"{case.__name__}: {f'FAULT {why}' if why else 'holds'}", flush=True)
-  for case, fault, old, new in PLANTS:
+  said = pool.map(lambda plant: play(plant[0], text.replace(*plant[2:])) if plant[0] in holds and text.count(plant[2]) == 1 else "", PLANTS)
+  for (case, fault, old, _), why in zip(PLANTS, said):
     if case not in holds: continue  # a case that breaks on the right text proves no planted fault
     if text.count(old) != 1: bad += 1; print(f"FAULT the place of {fault!r} stands {text.count(old)} times"); continue
-    why = play(case, text.replace(old, new)); bad += not why
+    bad += not why
     print(f"  {'seen' if why else 'NOT SEEN'}: {fault}" + (f" ({why[:110]})" if why else ""), flush=True)
   return bool(bad)
 
