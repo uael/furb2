@@ -325,7 +325,9 @@ it on for that folder (86), since a folder that he only opened would else hear h
 Dictation is a kit on that door. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
 to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
 `local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
-at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing.
+at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing. macOS can
+forget how the model fits the Mac, as after its disk ran full: a start that takes seconds then took 11 minutes. So each start that lasts past
+3 s is told to who speaks (90, only the first one 0, a model that never leaves the memory 30).
 
 Whisper goes on in the way of the text before. So it reads the names of the work, then one sentence in French and English with the words of this
 craft (90, the sentence first 84, a list of both 60). Over 24 clips of synthetic voices that took the wrong words from 20.8 % to 12.8 % and the
