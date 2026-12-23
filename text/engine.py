@@ -152,11 +152,11 @@ def close(value=None, id=""):
   end(p)
 
 def end(p):
-  """Take a prompt away. What still runs for it, and a message that it never read, go to the room."""
+  """Take a prompt away. What still runs for it, and what it never read, go to the room."""
   del prompts[p.id]
   for a in acts.values(): a.by = heir(a.by)
   room = prompts["room"]
-  if p.called: room.called, room.news, room.idle = True, True, 0
+  if p.called: room.called, room.news, room.idle, room.why = True, True, 0, ""
 
 def stop(name):
   """End one program, one act, or a prompt with all that runs for it, by its name. All else goes on."""
@@ -192,7 +192,7 @@ def say(who, text):
   news.append([who, cut(text)])
 
 def holds(name):
-  """Whether a part of that name still stands in what you read."""
+  """Whether you still read a part of that name."""
   return any(t[0] == name for t in turns + news)
 
 def print(*x, sep=" ", end=""):
@@ -402,6 +402,7 @@ def load(name, code, settings=None):
   _drop(name)
   kits[name] = new
   names.update({k: space[k] for k in new.__all__})
+  _offer()
   return {k: space[k] for k in new.__all__}
 
 def _drop(name):
@@ -436,6 +437,7 @@ def _off(name):
     send("stop", a.id)
     done(acts.pop(a.id), None, f"the kit {name} was turned off")
   say(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  _offer()
 
 def _verbs(kit):
   """What a kit gives to call: each function that is no hook."""

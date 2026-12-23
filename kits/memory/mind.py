@@ -1,23 +1,24 @@
-"""memory: the AGENTS.md, else CLAUDE.md, of each folder that you work in and of those above. You read each whole once, then what changed of it."""
+"""memory: the AGENTS.md, else CLAUDE.md, of each folder you work in and above. You read each whole once, then what changed."""
 import hashlib, pathlib
-held, seen, tops = vars(me).setdefault("memory", ({}, {}, {}))
+held, seen, tops = vars(me).setdefault("rules", ({}, {}, {}))
 
 @on("born", "kit", "prompt", "say", "forget")
 async def look(*words):
-  """Tell what is new, changed or forgotten."""
+  """Tell what you lack."""
   if words[1:2] == ("@people",): return
   follow("", "_")
   places = [f"{top}/{name}.md" for top in ("~/.agents", "~/.claude", *tops) for name in ("CLAUDE", "AGENTS", "CLAUDE.local", "AGENTS.local")]
   there = dict(await files([path + "*" for path in places], most=1, first=True))  # a star minds the case
   paths = [*{path.replace("CLAUDE.", "AGENTS."): path for path in places if path in there}.values()]
   seen.update(await files(paths, {path: hashlib.sha256(text.encode()).hexdigest() for path, text in seen.items()}, first=True))
-  for path in [*held]:
-    if not holds(path): del held[path]
-  for path in [*held, *paths]:
-    old, new = held.get(path), seen.get(path)
-    if new != old and (old or new not in held.values()):
-      held[path] = new
+  for told in held.values():
+    while any(all(t is not part for t in turns + news) for part, _ in told): told.pop()
+  for path in paths:
+    told, new = held.setdefault(path, []), seen.get(path)
+    *_, (_, old) = (0, None), *told
+    if new != old and (old or new not in [seen[p] for p in held if held[p]]):
       say("from " * bool(old) + path, "\n".join(difflib.unified_diff(old.splitlines(), new.splitlines(), lineterm="", n=1)) if old else new)
+      told.append((news[-1], new))
 
 @on("act")
 def follow(kind, path="", *_):

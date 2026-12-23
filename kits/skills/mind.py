@@ -14,7 +14,6 @@ async def listed(*_):
     about = "\n".join(a for a, *_ in found.values())
     about == dict(turns + news).get("skills", "") or say("skills", about)
     for k in [*kits]: "/" not in k or k in str(found) or _off(k)
-  _offer()
   return found
 
 async def skill(name):
@@ -23,7 +22,6 @@ async def skill(name):
   if name not in found: raise Refused(f"no skill {name}")
   (_, text), *code = await files(found[name][1:], first=True)
   for one in code: teach(*one)
-  _offer()
   holds(f"skill {name}") or say(f"skill {name}", text)
 
 @on("say", "prompt")
@@ -35,5 +33,5 @@ async def named(*words):
 @on("act")
 async def anew(kind, *_):
   if kind == "reload":
-    if code := [k for k in kits if "/" in k]: [_change(*one) for one in await files(code, first=True)]
+    for one in await files([k for k in kits if "/" in k], first=True): _change(*one)
     await listed()

@@ -1,5 +1,4 @@
 """The list of skills stands in what a model reads as it is now, and who reads a skill that brings code has that code and its commands at once."""
-import json
 
 PROGRAMS = ["await skill('x')", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
@@ -11,7 +10,6 @@ PLANTS = [
   ("a kit in the home of furb brings no skill", 'await home + "/kits/*", ', ""),
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" not in await on:', "if True:"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
-  ("the verbs of a skill are no commands yet", "  _offer()\n  holds", "  holds"),
   ("a look that began first tells its old list last", "if found is me.skills:", "if True:"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
 ]
@@ -31,20 +29,15 @@ def files(walk):
   }
 
 def world(walk):
-  """Answer as furb does where its home stands and which kits are on, and keep the commands that a mind offers."""
-  give, step, walk.can = walk.give, walk.kernel.step, []
+  """Answer as furb does where its home stands and which kits are on."""
+  give, walk.home = walk.give, True
   def answer(name, value=None, error=None):
     kind, _, words = walk.open[name]
     on = {**{kit: kit in walk.on for kit in ("compact", *walk.kits)}, "none": False, "plain": True}
     if kind == "bash" and "FURB_HOME" in words[0]: value, error = [0, "/home of furb"], None
     if kind == "config" and words[0] == "kits": value, error = "".join(f"kits.{kit}.on = {str(is_on).lower()}  (default)\n" for kit, is_on in on.items()), None
     give(name, value, error)
-  def stepped(data):
-    got = step(data)
-    for kind, _, *words in json.loads(got)["acts"]:
-      if kind == "commands": walk.can = [one["name"] for one in words[0]]
-    return got
-  walk.give, walk.kernel.step = answer, stepped
+  walk.give = answer
 
 def asked(walk):
   furb = walk.furb
@@ -55,7 +48,7 @@ def asked(walk):
   walk.law(all(a != b for a, b in zip(lists, lists[1:])), "found", "the same list stands twice")
 
 def laws(walk):
-  if not hasattr(walk, "can"): world(walk)
+  if not hasattr(walk, "home"): world(walk)
   if walk.told[-1][:2] == ("kit", "skills"): walk.unheard = [t[1] for t in walk.furb.turns + walk.furb.news]  # what came before the kit did, or while it was off, brings no skill
   runs = "more" in walk.kernel.names
   if any(t[0] == "skill y" for t in walk.furb.turns + walk.furb.news): walk.law(runs, "skills", "y is read and its code does not run")

@@ -44,3 +44,8 @@ async def _grown(id, value=None, error=None):
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return
   await asyncio.sleep(asked + keeps - 30 - now)
   if me.asked == asked and _due(settings["rest"]) and (len(prompts) > 1 or any(t[0][0] == "@" for t in turns)): await shrink()
+
+@on("kit")
+async def _back(*_):
+  """This kit was off while the past grew."""
+  await _grown("")
