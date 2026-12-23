@@ -40,6 +40,10 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
 - **Which program others use.** `target/ready/furb` of the main folder, the newest that was built, 90. Each landing puts it there whole, by one rename, so a kit and
   the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
+- **Which texts that program reads.** Those of its own commit, which stand beside it in `target/builds/<commit>`, and `target/ready` is a link that a landing moves by one rename, 88. A furb that
+  began on the build of before keeps that whole until its daemon goes over to the new one, which it finds at the same link. The folder of a build goes once nobody runs it and no session begins again with it. The texts of the main folder 0: one half-written `text/engine.py` there stopped each new
+  agent and session, and a landing changed the kits under a daemon that could not read them. One folder that each landing fills again 40: a reader meets the program of one commit with the texts of another.
+  To try an open edit on it, name its folder: `FURB_ROOT=$PWD target/ready/furb`. The checks do so by themselves.
 - **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
   each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
   any more would stand. That each one still has its place costs nothing, so the short check says it.

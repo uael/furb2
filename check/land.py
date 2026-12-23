@@ -70,15 +70,34 @@ def land(branches):
   must(built, "--help")  # macOS reads a new program whole before its first run
   before = must("git", "rev-parse", "main", at=ROOT)
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
-  ready.parent.mkdir(parents=True, exist_ok=True)
-  must("cp", "-c", built, ready.with_name("new"))
-  ready.with_name("new").replace(ready)
+  stand(built, ready.parent)
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
   must("git", "push", "-q", "origin", "main", at=ROOT)
   print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), flush=True)
   lock.close()
   struck(before)
+
+def stand(built, ready):
+  """Put the program and the texts of its commit into one folder of target/builds, and let target/ready name it, by one rename. So no edit in a tree reaches a furb that runs, and one that began on the build of before keeps that whole."""
+  builds = ready.with_name("builds")
+  new, at = builds / "new", builds / must("git", "rev-parse", "--short=9", "HEAD")
+  if not at.exists():
+    must("rm", "-rf", new)
+    new.mkdir(parents=True)
+    must("cp", "-c", built, new / "furb")
+    for name in ("text", "kits", "window", "interpreter"): must("cp", "-Rc", TREE / name, new / name)
+    (new / "furb").touch()  # an open window knows a new build by this time, also when the program is the same
+    new.rename(at)
+  if ready.is_dir() and not ready.is_symlink(): ready.rename(builds / "before")  # a folder until furb put the texts there too
+  link = ready.with_name("ready.new")
+  link.unlink(missing_ok=True)
+  link.symlink_to(f"builds/{at.name}")
+  link.replace(ready)
+  # A session that nobody serves now begins again with the build that opened it last, on the texts of that one, and only then goes over to the newest.
+  needed = "".join(note.read_text() for home in {pathlib.Path.home() / ".furb", pathlib.Path(os.environ.get("FURB_HOME") or "/none")} for note in home.glob("sessions/*/build.json"))
+  for old in sorted((one for one in builds.iterdir() if one != at), key=lambda one: one.stat().st_mtime)[:-2]:  # two more, for who read the name a moment ago
+    if str(old) not in needed and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip(): must("rm", "-rf", old)
 
 def struck(before):
   """Name each open branch that conflicts with main where it did not with main of before, once for all branches that hold it: they wait behind it. Who landed tells its owner."""

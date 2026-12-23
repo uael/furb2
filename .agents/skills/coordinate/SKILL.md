@@ -50,7 +50,7 @@ The rule of one tree stood in writing from the morning of 23 December 2026. That
 | A landing takes the whole branch, with what others left half done | a run: a commit "half" of one owner came into `main` with the landing of another | Commit only what holds. A landing of named paths is still to be written |
 | An open edit in the main folder stops a landing: "Your local changes would be overwritten by merge" | a run, also with the same text on both sides | Nobody leaves an edit open where a landing moves files |
 | A check reads the open edits of others | a run: a half-written `kits/web/agent.py` failed the quick check of who changed `kits/rex` | `trial.py HEAD -- <command>` of the skill `testing` plays what is committed |
-| A half-written `text/engine.py` stops each agent that begins | a run: `SyntaxError` for each new agent and session, while the open ones went on | The session runs from a copy of the program with its texts beside it |
+| A half-written `text/engine.py` stops each agent that begins | a run: `SyntaxError` for each new agent and session, while the open ones went on | `target/ready/furb` reads the texts that landed with it, which stand beside it. So the session runs from there |
 | A change cannot stand half done beside the others | not counted: a new type that each crate uses | A tree of its own is right here. Its owner names what ends it, and it goes with its landing |
 | Nobody counts the trees | an owner of the skills had five before anybody looked | `git worktree list` at each landing: a tree with no owner and no end goes |
 
@@ -69,7 +69,7 @@ What is not proved: builds of several owners at once in one `target`, and a whol
 ## Keep the machine
 
 - Bound what is heavy, and never the number of agents: one place for each build or long check, for all agents together, and one job of several GB at a time. Look at the free disk and the memory before a build.
-- The window, the kits and the texts need no build. They run on the newest program that landed, `target/ready/furb`, so no owner of them ever waits for a place.
+- The window, the kits and the texts need no build. They run on the newest program that landed, so no owner of them ever waits for a place. `target/ready/furb` alone reads the texts that landed with it, and `FURB_ROOT=$PWD target/ready/furb` those that you edit.
 - End what you started, and remove the build of a tree that rests.
 
 ## Say where it stands

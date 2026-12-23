@@ -397,6 +397,7 @@ cause = "The check was right and ran after the landing, or on each branch and ne
 once = "A desktop build that broke on main for days, two branches that were each green and red together."
 held = [
   { law = "main moves only to a merge that was built as a whole.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
+  { law = "A program that landed reads the texts of its own commit, whatever stands open in a tree.", case = "check/placed.py the texts come from the folder in which others write" },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
   { law = "Two landings at once never put on main what failed.", at = "check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
   { law = "What runs only on Linux is built and checked there each day, and no work waits for it.", at = ".github/workflows", line = "- run: cargo xtask check" },
