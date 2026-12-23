@@ -5,6 +5,7 @@ the link after a random number of bytes, also in the middle of a line. The daemo
 once it shows the message. At the end the log holds each message once, those of one window in the order in which they were typed, and each
 one showed as received within a second. A probe starts a program and syncs a file all the while: a message that is late while the probe too
 takes ten times as long as it mostly does says nothing about furb, so it is told apart, and more than one in fifty of them is a fault.
+Then two people each give a command at one time, to two minds that number it alike, and each must read the answer to his own.
 
   uv run --no-project --with pyte python -B check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B check/sent.py --plant    the control: a proxy that loses a line and answers for the door must be seen"""
@@ -12,6 +13,7 @@ import collections, json, os, pathlib, random, re, shutil, socket, sqlite3, subp
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ.setdefault("FURB_BIN", str(ROOT / "target/release/furb"))
+from breaks import Play
 from window import FURB, SCRIPT, Window
 
 WITHIN, WINDOWS = 1.0, 4
@@ -150,6 +152,28 @@ def scene(number, many, seed, plant):
     if not wrong: shutil.rmtree(base, ignore_errors=True)
   return {"wrong": [f"{one} (in {base})" for one in wrong], "took": took, "met": met, "count": len(typed) + len(said)}
 
+def answers():
+  """What is wrong when two commands of one number run at once, one in each of two minds."""
+  s = Play("answers")
+  last = lambda mind: s.rows(f"select coalesce(max(row), 0) from log where mind = '{mind}'")[0][0]
+  try:
+    s.send({"key": "kid", "to": "", "command": "/chain kid"})
+    s.until("birth of the kid", 60, lambda: s.said("born", "kid", acts=False) and s.quiet())
+    for n in range(2000):
+      if last("main") == last("kid"): break
+      s.send({"key": f"even{n}", "to": min(("main", "kid"), key=last), "stop": "nothing"})
+    row = last("main") + 1
+    slow = subprocess.Popen([FURB, "say", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    try:
+      s.until("the command of main", 30, lambda: s.rows(f"select 1 from fact where kind = 'command' and mind = 'main' and row = {row}"))
+      [got] = s.send({"key": "quick", "to": "kid", "command": '/run "-".join(["of", "kid"])'})
+      if got.get("row") != row: return [f"the two commands have the rows {row} and {got}, so this proves nothing"]
+      out = slow.communicate(timeout=60)[0]
+    finally: slow.kill(); slow.wait()
+    return [] if "of-main" in out and "of-kid" not in out else [f"the command that went to main is answered {out[-200:]!r}"]
+  except Exception as why: return [f"two commands at one time: {type(why).__name__}: {why}"[:900]]
+  finally: s.daemon.kill(); s.daemon.wait(); shutil.rmtree(s.folder, ignore_errors=True)
+
 def main():
   words = [word for word in sys.argv[1:] if word != "--plant"]
   if words[:1] == ["scene"]:
@@ -173,6 +197,7 @@ def main():
     seen = any("lost" in one for one in wrong)
     print("the control is seen" if seen else f"FAULT the control is not seen: {wrong[:3]}")
     return not seen
+  wrong += answers()
   if min(met.values(), default=0) < 1 or len(met) < 5: wrong.append(f"not each kind of cut was met: {dict(met)}")
   print(f"seed {seed}: {count} messages. {dict(met)}. Received after {took[len(took) // 2]:.2f} s at the median, {took[len(took) * 99 // 100]:.2f} s at 99 of 100 and {took[-1]:.2f} s at most" if took else "nothing was typed")
   print(*[f"FAULT {one}" for one in wrong] or [f"{count} messages stand once and in their order, each received within {WITHIN} s, but for {len(late)} at which the machine itself stood still"], sep="\n")

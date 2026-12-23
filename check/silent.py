@@ -7,13 +7,15 @@ at the store as fast as it can, each time in one transaction, and a client reads
   since    each thing that is open carries the moment at which it began
   who      each thing that is open has somebody who moves it: a keeper that lives, a mind that holds the request, or the person who is asked
   told     what the client was told is what the store holds, once both are at rest
+  answered a request of a form that nobody knows is refused by its key, and a `furb ask` whose prompt a person stops ends and says so
 At the end a person answers what he was asked, and everything ends.
 
   python3 check/silent.py [seconds] [seed]
   python3 check/silent.py --plant    the control: a request that names nothing, one that names a thing that is over, and a command whose keeper
                                      and whose processes are gone are put into a store, and each must be seen"""
-import collections, fcntl, json, os, pathlib, random, shutil, signal, socket, sqlite3, struct, sys, threading, time
-from breaks import Play
+import ast, collections, fcntl, json, os, pathlib, random, shutil, signal, socket, sqlite3, struct, subprocess, sys, threading, time
+from breaks import Broken, Play
+from kills import FURB
 
 QUICK = 5.0  # an act that no command, model, mind or person ends is over within so many seconds
 SCRIPT = '''import json, pathlib, sys, time
@@ -32,9 +34,9 @@ WORK = {  # each kind of request, by the programs that it begins with
   "command": "await bash('sleep 0.6'); close(1)", "gather": "await asyncio.gather(bash('sleep 0.3'), bash('sleep 0.7'), asyncio.sleep(0.5)); close(1)",
   "timer": "await asyncio.sleep(0.8); close(1)", "person": "close(await prompt(str, 'which one', '@people'))", "one person": "close(await prompt(int, 'how many', '@ada'))",
   "mind": "close(await prompt(str, 'deep', await chain('kid'), craft=[\"await bash('sleep 0.4'); close('kid')\"]))", "self": "close(await prompt(int, 'again', craft=['await asyncio.sleep(0.4); close(2)']))",
-  "nothing": "await asyncio.Event().wait()", "queue": "box = asyncio.Queue()\\nasync def give(): await asyncio.sleep(0.6); box.put_nowait(1)\\nt = asyncio.create_task(give())\\nawait box.get(); close(1)",
+  "nothing": "await asyncio.Event().wait()", "cleanup": "try: await asyncio.Event().wait()\nfinally: await asyncio.Event().wait()", "queue": "box = asyncio.Queue()\nasync def give(): await asyncio.sleep(0.6); box.put_nowait(1)\nt = asyncio.create_task(give())\nawait box.get(); close(1)",
   "left": "a = bash('sleep 0.9'); close(1)", "HANG reply": "print('hang')", "LIMIT reply": "print('limit')", "REFUSE reply": "print('refuse')", "raises": "raise ValueError('mine')",
-  "stopped": "a = bash('sleep 60')\\nawait asyncio.sleep(0.2)\\nstop(a.id); close(1)", "keeper": "await bash('sleep 1.5', ok=(0, 1)); close(1)",
+  "stopped": "a = bash('sleep 60')\nawait asyncio.sleep(0.2)\nstop(a.id); close(1)", "keeper": "await bash('sleep 1.5', ok=(0, 1)); close(1)",
 }
 
 def state(db):
@@ -110,6 +112,20 @@ class Reader:
       except OSError: time.sleep(0.01)
       finally: door.close()
 
+def clients(s, judge):
+  """What a person starts at the door or in a terminal is answered, whatever becomes of it."""
+  try: got = s.send({"key": "unknown", "typo": "value"}, {"key": "known", "to": "", "stop": "nothing"}, most=30)
+  except Broken as why: got = [{"why": str(why)}]
+  judge.law(any(one.get("refused") == "unknown" for one in got), "answered", "a request that nobody knows gets", got)
+  asks = subprocess.Popen([FURB, "ask", "HANG in a terminal"], cwd=s.work, env=s.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  try:
+    [(row,)] = s.until("the prompt of furb ask", 30, lambda: s.rows("select row from fact where kind = 'prompt' and said like '%HANG in a terminal%'"))
+    s.send({"key": "stops the ask", "to": "", "stop": f"prompt{row}"})
+    out = asks.communicate(timeout=60)[0]
+    judge.law(asks.returncode != 0 and out.strip(), "answered", "furb ask exits", asks.returncode, "with", repr(out[-200:]), "after its prompt was stopped")
+  except subprocess.TimeoutExpired: judge.law(False, "answered", "furb ask still waits 60 s after its prompt was stopped")
+  finally: asks.kill(); asks.wait()
+
 def play(seconds, seed):
   chance, met = random.Random(seed), collections.Counter()
   s = Play("silent")
@@ -144,6 +160,7 @@ def play(seconds, seed):
       time.sleep(chance.uniform(0, 0.25))
       if n % 6 == 0:
         up[0] = 0; s.end(); s.begin_again(); up[0] = time.time(); met["a kill"] += 1
+    clients(s, judge)
     limit = time.monotonic() + 90
     while time.monotonic() < limit:  # a person answers what he is asked and stops what hangs, and then all must end
       waits, acts = state(sqlite3.connect(f"file:{s.place / 'log'}?mode=ro", uri=True, timeout=10, isolation_level=None))[1:]
@@ -186,6 +203,7 @@ def control(folder):
 def main():
   words = [word for word in sys.argv[1:] if word != "--plant"]
   from kills import TMP
+  for kind, code in WORK.items(): compile(code, kind, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT)  # one that is no Python would only raise
   unseen, cases = control(TMP / f"furb-silent/{os.getpid()}")
   if "--plant" in sys.argv:
     print(f"FAULT the control is not seen: {unseen}" if unseen else f"the control is seen: {cases} faults"); return bool(unseen)

@@ -1,6 +1,6 @@
 """size.py: the tokens (o200k) of what a model reads before its first turn, and the lines of Rust that ship, against the walls that only the
-owner moves. It exits 1 past one,
-and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter words, never for a lost power.
+owner moves. It exits 1 past one, and then it names the heaviest definitions, each with the tokens of its docstring: a wall asks for shorter
+words, never for a lost power.
 Past a wall it also says which definitions grew since main, or since the revision that --since names, with the lines that came.
 Tests are counted apart. A line of Rust of more than 140 characters counts as two, so nobody passes the wall by longer lines. Each run
 first counts planted texts on both sides of that wall, and fails when it does not see the one past it.
