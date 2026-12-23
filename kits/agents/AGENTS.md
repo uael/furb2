@@ -24,6 +24,15 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | An ask on another agent with another model | `start_agent(label, "haiku")`. A fork keeps the model of its source unless told |
 | The past of an agent, also of one that ended | `read("agent:reader", show)` |
 
+**A pause is a state and no question.**
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| What holds the agent | An open ask to people that holds the next reply. It outlives a restart, and each client can end it | 88. A new kind of call (55): Rust must then know it. A flag in the engine (45): a second way to stand still, of which nobody is told |
+| How a window knows that it is no question | Beside the type stands `[{"state": "paused", "who", "why", "until", "wake"}]`, where `choose` puts its looks. Any kit can tell a state so | 88. The window reads the words of the text (20) |
+| Who paused it, when a person did so through another agent | That agent, with `for ada:` before the reason | 80. A word that names the person (40): one agent could then say it of a person who did nothing |
+| One step | `step()` lets one reply go, and the pause stands again as soon as that one is asked | 85. After its end (60): for that time no window says that it is paused |
+
 A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no
 Rust spells a verb of a kit.
 
