@@ -15,6 +15,8 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 
 ## From a wish to its use
 
+**Take a goal and its hour as reachable, and the whole of it.** Who weighs the risk of missing it cuts parts and takes detours, and those cost the time that was missing. Before you leave a part out, ask what would make it possible: more work side by side, a simpler way, a tool that removes the slowest step. The whole an hour late is worth more than a part on time. Only what a run showed to be impossible is left out, and you say so at once.
+
 1. **It is yours when its cause stands in your part**, up to the run that a person would do, also where it touches the parts of others. For those lines ask their expert first, or let him write them when he knows better how.
 2. **The form that two parts share goes first.** One file states what passes between them: each name, what it takes and gives, what must come first, and what a failure or a stop leaves behind. Both experts read it, then it lands alone, with the old behavior behind it. Then both sides are written at once, and nobody waits or asks.
 3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing. What holds and is better than what stands lands at once: what is still to compare, judge or polish is the next landing and no condition of this one. Large work lands in parts, each whole by itself, so nobody meets half of two designs and nothing finished waits in a tree of its own.
@@ -26,7 +28,6 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 Ask what an item costs before its first edit and after its last: files to read, a build, a check of minutes, images to make and to judge. When that is much, take the open items that share it together: read once, write them in a row, prove them by one run. When the files stand in your past already and the proof takes seconds, take one after the other: it is as fast, and each is in use sooner. In both cases each item lands by itself.
 
 - The proof says for each item whether it holds. When it only says that something broke, prove half of them, then half of that.
-- Take what is ready. Never wait to fill a group.
 - Give each item the thought that it needs. When the later ones of a group get a weaker proof or a shorter look than the first, the group was too large: land what holds and begin again.
 - An item alone, and first: one that a person asked to have now, one for which somebody waits, and one that may well fail.
 
