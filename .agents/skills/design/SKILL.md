@@ -812,7 +812,11 @@ The files, by git, in a store of its own beside that of the project (83). A comm
   At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
-- Limits: nothing collects the store yet, a file that is new and over 20 MB is left out, and a file that only git holds can go with its gc.
+- Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
+  with no count of what still uses it. One store with refs and `git gc` (68) packs better, and stops for good once the gc of the project took a
+  file that a kept tree names. No collection (0) fills the disk. A return to what went is refused, and says so.
+- A new file over 20 MB is not kept, since each change of a database would store it again (88). Its time and size are, so who goes back reads which
+  of them changed and stay. A file that only git holds can go with the gc of the project.
 
 A copy at a moment is the file of the agent up to that row. The agent itself goes back by an event and not by such a copy (88), since its name, its open asks and the way to undo it stay.
 
@@ -849,6 +853,29 @@ it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has
 | What the control of a found fault is | The build on which it was found, 90 | A planted fault for each (60): it shows less than the real one |
 
 A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
+
+### 35. A say in what commands do
+
+His words ask for a harness that a person can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where a command is stopped | At the event `call`, in the step that made it, so it never began | 90. A wrapper of `bash()` (48): `call("bash")` and the verbs of other kits pass it. A rule of the core (40): the core then knows of guards |
+| What a yes does | Another command begins in its place, and the first ends by what that gives, so the program that waited sees no difference | 84. The core holds the call until the yes (60): one more state of a call, in the log and at each restart |
+| What a rule means | Its words anywhere in the command, with `*` for any text. A rule that lets run means the whole command, so nothing rides along | 86. A pattern language (55): a person reads it wrong. A parser of the shell (50): never whole, and it looks safe |
+| A program that hides what it does | `writes` names folders, and macOS holds each command to them | 82. A container (45): another machine, with none of his tools. Rules alone (30): they stop a mistake and no more |
+| Who waits | Only what an agent commands. What a person commands himself, and what kits do for themselves, runs | 88. All (35): he is asked for his own word |
+| From the start | Off | 85. On (35): work then waits for a person who asked for no guard |
+
+### 36. Changes as people read them
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. The agent gets one line | 86. In a message (40): the model pays for each line that only a person reads |
+| New files | An index of its own, so they show and nothing of his index changes | 90. `git add -N` in his (20): it changes what he staged |
+| What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
+| What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
+| A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
 
 ## The ladder of proof
 

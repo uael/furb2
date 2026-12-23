@@ -189,7 +189,7 @@ def back(to, model, stands, given):
     a = furb.calls.pop(id, None)
     if id in furb.asks: furb.end(furb.asks[id])
     if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
-      if a.what[0] in ("files", "read"): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
+      if a.what[0] in ("files", "read") or a.what[0] == "config" and not any(a.what[1][1:]): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
       else: a.cancel()
   for a in furb.calls.values():
     if a.by:  # who awaited it is gone, so its end is told
