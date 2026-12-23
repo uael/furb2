@@ -185,30 +185,38 @@ def leave():
 # What he sees.
 
 @wrap("input")
-def words(box):
-  """The words so far, in their place in the input, with the clock and the level of the sound above them."""
+def words(below):
+  """The words so far, in their place in the input. Nothing else moves there: the line below tells how the take goes."""
   follow()
-  if not kept.takes or its.take and not its.shown or not box or box[0] != "b" or box[2][0] != "e" or box[2][2] != draft.text: return box
+  if not kept.takes or its.take and not its.shown: return below
   again(0.1)
-  name = its.take or [*kept.takes][-1]
-  at, value, caret = kept.takes[name]["at"], box[2][2], box[2][3]
+  at = kept.takes[its.take or [*kept.takes][-1]]["at"]
   guess = fitted(its.guess, at)
-  field = ["e", {**box[2][1], "hint": "Speak" if its.take else "Your words are on their way"}, value[:at] + guess + value[at:], caret + len(guess) * (caret >= at)]
-  if its.take:
-    bars = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0])
-    title = [[" ● ", "bad"], [f"{int(me.now - its.since) // 60}:{int(me.now - its.since) % 60:02} ", ""], [bars + " ", "bad"]]
-  else: title = [[f" {SPINS[int(me.now * 10) % 10]} writes what you said ", "accent"]]
-  how = "let go to end" if its.held else "enter or ctrl+space ends"
-  foot = [[f" {its.waits[name]} ", "warn"]] if its.waits.get(name) else [[f" {how}, esc drops it " if its.take else " esc drops it ", "faint"]]
-  return ["b", {**box[1], "title": title, "foot": foot, "style": "bad" if its.take else "accent"}, field]
+  def put(x):
+    if not isinstance(x, list): return x
+    if len(x) != 4 or x[0] != "e" or x[2] != draft.text: return [put(y) for y in x]
+    return ["e", {**x[1], "hint": "Speak" if its.take else "Your words are on their way"}, x[2][:at] + guess + x[2][at:], x[3] + len(guess) * (x[3] >= at)]
+  return put(below)
 
 @wrap("foot")
 def hint(foot):
-  """How to begin, where it can work. A click on its sign begins and ends, and one on its words opens the settings."""
-  if me.width < 90 or not its.ready and not its.soon: return foot
-  if its.take and its.shown: return row(column(foot, grow=True), text(("  ■ ", "bad"), ("ends  ", "faint"), on="dictate"))
-  if not its.ready: return row(column(foot, grow=True), text((f"  dictation: {its.why}  ", "faint"), on="voice"))
-  return row(column(foot, grow=True), text(("  ● ", "bad"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice"))
+  """How the take goes, and how it ends. Else how to begin, where that can work and the keys leave room: a click on the sign begins, and one on the words opens the settings."""
+  drops = text(("  esc", "dim"), (" drops it", "faint"), on="key esc")
+  if its.take and its.shown:
+    bars, long = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0]), int(me.now - its.since)
+    ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text(("enter or ctrl+space", "dim"), (" ends ", "faint"), on="dictate")
+    if waits := its.waits.get(its.take): ends = text((waits, "warn"), grow=True, cut=True)
+    return row(text(("  ● ", "bad"), (f"{long // 60}:{long % 60:02} ", ""), (bars + "   ", "bad")), ends, drops)
+  if kept.takes and not its.take:
+    waits = its.waits.get([*kept.takes][-1])
+    return row(text((f"  {SPINS[int(me.now * 10) % 10]} writes what you said   ", "accent")), *[text((waits, "warn"), grow=True, cut=True)] * bool(waits), drops)
+  if me.width < 90 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
+  if its.ready: mine = [text(("● ", "bad"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice")]
+  else: mine = [text((f"dictation: {its.why}  ", "faint"), on="voice")]
+  wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
+  keys = [*foot[2]]
+  while wide(keys) + wide(mine) > me.width - 2 * edge() and (last := next((k for k in reversed(keys) if k[1].get("on")), None)): keys.remove(last)
+  return row(column(row(*keys), grow=True), *mine)
 
 # The words that he teaches.
 

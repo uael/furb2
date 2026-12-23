@@ -91,8 +91,8 @@ def done(w):
     w.read(0.02)
 def input_(w):
   """The text of the input."""
-  rows = [m[1] for line in w.text().split("\n") if (m := re.match(r"│(.*)│$", line))]
-  return " ".join(" ".join(rows).replace("›", " ").split())
+  rows = re.findall(r"(?:^ *▎.*\n?)+", w.text(), re.M)  # his messages in the room have the same bar, and the input is the last of them
+  return " ".join(rows[-1].replace("▎", " ").split()) if rows else ""
 def all_(text, least):
   """Each word from the first on stands once, up to the last that was said."""
   got = re.findall("|".join(WORDS), text.lower())
@@ -126,7 +126,7 @@ def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
   w.until("● script"); w.until("ctrl\\+space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
-  assert "●  0" not in w.text() and not fake.asked, w.text()
+  assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ctrl\\+space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
   w.type("\r"); done(w)
   text = input_(w)
@@ -140,8 +140,8 @@ def case_click(w, fake):
   def click(sought):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
-  click("● hold"); w.until("ctrl\\+space ends"); w.until("ALPHA"); click("■ ends"); done(w)
-  click("dictates"); w.until("Settings kits.dictation"); w.type("\x1b"); w.until("ALPHA")
+  click("● hold"); w.until("ctrl\\+space ends"); w.until("ALPHA"); click("ctrl+space ends"); done(w)
+  click("dictates"); w.until("Settings +kits.dictation"); w.type("\x1b"); w.until("ALPHA")
   hold(w, 2.4); w.type(FOCUS); done(w)
   twice = re.split(" (?=ALPHA)", input_(w))
   assert len(twice) == 2, w.text()
@@ -202,14 +202,13 @@ def case_mute(w, fake):
 def case_deaf(w, fake):
   """A microphone that does not open says why, and the draft stays."""
   (w.base / "speech.wav").unlink()
-  ready(w); w.type("kept"); hold(w, 0.6); w.type(UP); w.until("dictation: .*speech.wav does not play"); assert input_(w) == "kept", input_(w)
+  ready(w); w.type("kept"); hold(w, 1.6); w.type(UP); w.until("dictation: .*speech.wav does not play"); assert input_(w) == "kept", input_(w)
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
   w.until("● script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
-  w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.rest(0.2)
-  assert re.search(r"a {5,}b", w.text()), w.text()
+  w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.until(r"a {5,}b")
   w.type("\x15\x00"); w.until("no key of OpenRouter in")
 
 def case_drops(w, fake):
@@ -227,7 +226,7 @@ def case_teaches(w, fake):
   w.type("\x15"); fake.hears = lambda text: "ask cloud"
   hold(w, 1.4); w.type(UP); done(w); w.until("ASK CLOUD"); w.type("\x7f" * 5 + "Claude\r")
   w.until("always write Claude where CLOUD is heard")
-  w.type("/voice Claude: cloud\r"); w.until("words was .*and is .*Claude: cloud")
+  w.type("/voice Claude: cloud\r"); w.until(r"words was [\s\S]*and is [\s\S]*Claude: cloud")
 
 def case_spells(w, fake):
   """What each model writes for a word of this craft is mended, a name of his glossary gets its capitals, and it goes to the models before plain English."""
