@@ -557,6 +557,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
   10,000 lines of Rust is for what a person runs.
 - **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+- **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
+  into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  held it for 187 s while five commands waited, at a load of 18 on 14 cores.
 
 ### 28. Memory
 
