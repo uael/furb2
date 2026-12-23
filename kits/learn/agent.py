@@ -15,8 +15,11 @@ async def learn():
 
 async def step_back():
   """Ask yourself which step cost the most since the last time, and change what makes it cheaper. It starts by itself after each 15 minutes of work, or as settings say."""
-  try: return await ask(list[str], _question())
+  question, took = _question(), {what: (len(each), sum(each)) for what, each in _steps()["took"].items() if what != "reply"}
+  try: changed = await ask(list[str], question)
   finally: me.steps = {}  # what this took is no part of the next one
+  me.stepped = {"of": me.name, "changed": changed, "took": took}
+  return changed
 
 def _places():
   """The agent files and the skills of this project, by the kits that read them."""
@@ -41,10 +44,17 @@ def _steps():
   if getattr(me, "steps", {}).get("of") != me.name: me.steps = {"of": me.name, "at": loop().time(), "replies": 0, "spoke": 0, "took": {}}
   return me.steps
 
+def _helped():
+  """What the change of the last question did to the command that had cost the most."""
+  last, took = getattr(me, "stepped", {}), _steps()["took"]
+  if me.name != last.get("of") or not last["changed"] or not last["took"]: return ""
+  what, (times, seconds) = max(last["took"].items(), key=lambda one: one[1][1])
+  return f"Last time you changed {', '.join(last['changed'])[:300]}. Before it {what} took {seconds:.0f} s in {times} times, and since then {sum(took.get(what, ())):.0f} s in {len(took.get(what, ()))}. Mend it or take it back when it did not help. "
+
 def _question():
   now, most = _steps(), sorted(_steps()["took"].items(), key=lambda one: -sum(one[1]))[:6]
   told = "; ".join(f"{len(took)} times {what}, {sum(took):.0f} s in all" for what, took in most)
-  return (f"Step back. In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told or 'nothing was counted'}. "
+  return (f"Step back. {_helped()}In the last {(loop().time() - now['at']) / 60:.0f} minutes these took the longest: {told or 'nothing was counted'}. "
     "Which step cost you the most, in seconds, tokens or tries, by what your past shows? Change now what makes it cheaper from here on: a def, a tool, a kit, a skill or a text that you may change. "
     "Look first whether it is there already or another agent just made it. Make one change, small enough for a few replies, and let one run show that it helps. Write no report and no plan. "
     "Answer with the paths or names that you changed, or at once with [] when no change would pay for itself.")

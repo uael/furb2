@@ -19,6 +19,7 @@ PLANTS = [
   ("a model that fails is asked one thing more", "  if error or id", "  if id"),
   ("the end of a question brings the next one", ' or id.startswith("ask")', ""),
   ("a past that is kept in the cache counts as work", ' or id.startswith("reply") and not a', ""),
+  ("nobody hears whether the last change helped", "  me.stepped = {", "  me.other = {"),
   ("the question names no cost", ".append(loop().time() - a.since)", ""),
 ]
 
@@ -95,8 +96,9 @@ def steps(texts, Walk):
   if "9 times `build`, 900 s in all" not in w.open[w.first("ask")][2][2]: return f"the question is {w.open[w.first('ask')][2]}"
   for _ in range(12): w.give(w.first("reply"), ["await bash('build')", 100]); w.now += 100; w.give(w.first("bash"), [0, f"after {w.now} s"])
   if (n := sum(a[0] == "ask" for a in w.open.values())) != 1: return f"{n} questions are open at once"
-  w.give(w.first("ask"), []); ended = w.now / 60
+  w.give(w.first("ask"), ["a def"]); ended = w.now / 60
   if not 15 <= w.work(20) - ended < 17: return f"the next question comes after {w.now / 60 - ended:.1f} minutes"
+  if "Last time you changed a def. Before it `build` took 900 s in 9 times, and since then 900 s in 9." not in (told := w.open[w.first("ask")][2][2]): return f"the next question says {told}"
   w.give(w.first("ask"), None, "ada stopped it")
   if any("Traceback" in t[1] for t in w.furb.history + w.furb.inbox): return "a question that a person stops is told as a fault"
 
