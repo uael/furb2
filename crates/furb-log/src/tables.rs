@@ -8,6 +8,9 @@ use std::{fs, io::ErrorKind, path::{Path, PathBuf}};
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
 const VERSION: i64 = 3;
 
+/// What tells a log from the file of another program, as `application_id`: the letters `furb`.
+const FURB: i64 = 0x6675_7262;
+
 /// Each commit waits until the disk itself has it, since a call starts right after it.
 const COMMITS: &str = "
 pragma journal_mode = wal;
@@ -36,16 +39,23 @@ create temp view if not exists shown as
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   let mut db = Connection::open(path)?;
-  db.execute_batch(COMMITS)?;
-  let to = db.transaction()?;
-  let version: i64 = to.query_row("pragma user_version", [], |r| r.get(0))?;
+  let number = |name: &str| db.query_row(&format!("pragma {name}"), [], |r| r.get::<_, i64>(0));
+  let (owner, version) = (number("application_id")?, number("user_version")?);
+  let (any, log): (bool, bool) = db.query_row("select count(*) > 0, coalesce(max(name = 'log'), false) from sqlite_master where type = 'table'", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+  // The first logs had no number of their own, so a table tells them.
+  if owner != FURB && (owner != 0 || any && !log && version == 0) {
+    return Err(Fault(format!("{}: another program made this file, so it stays as it is. Move it away and furb begins a new session", path.display())));
+  }
   if version > VERSION {
     return Err(Fault(format!("{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one", path.display())));
   }
-  if version < VERSION && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+  if version < VERSION && log {
     return Err(Fault(format!("{}: this log is from before each agent had a file of its own, so this furb cannot go on with it. Begin a new session, or start the furb that made it", path.display())));
   }
+  db.execute_batch(COMMITS)?;
+  let to = db.transaction()?;
   to.execute_batch(TABLES)?;
+  to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
   Ok(Log { db })

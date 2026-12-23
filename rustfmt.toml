@@ -1,3 +1,5 @@
+# The code is wider than any width that rustfmt keeps, and nobody formats it: a run would change each file.
+disable_all_formatting = true
 edition = "2024"
 style_edition = "2024"
 max_width = 100

@@ -19,11 +19,11 @@ def _choose(question, options, best, many, within, to):
   if len(best) > 1 and not many: raise Refused("best is one option, or several with many=True")
   if within and not best: raise Refused("within needs best: it holds when nobody answers in time")
   answer_type = f"typing.Literal[{', '.join(map(repr, looks))}] | str"
-  late = loop().call_later(within, lambda: _late(a, best if many else best[0])) if within else None
-  def made(got):
-    if late: late.cancel()
-    return got
-  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "until": within and loop().time() + within}], made=made)
+  a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "until": within and loop().time() + within}])
+  if within:  # its clock ends with it, however it ends, since a program that nothing can wake is found only once no clock runs
+    late = loop().call_later(within, lambda: _late(a, best if many else best[0]))
+    a.made = lambda got: late.cancel() or got
+    a.cancel = lambda msg=None: late.cancel() or Call.cancel(a, msg)
   return a
 
 def _late(a, value):

@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, KEPT, Look, MAIN};
+use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, Refused};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
@@ -61,8 +61,9 @@ struct Line<'a> {
 }
 
 impl Caller {
-  pub(crate) fn read<'a>(&mut self, line: &'a str) -> Result<Asked<'a>, String> {
-    let line: Line = serde_json::from_str(line).map_err(|why| why.to_string())?;
+  pub(crate) fn read<'a>(&mut self, text: &'a str) -> Result<Asked<'a>, Refused<'a>> {
+    let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
+    let told = line.who.is_some() || line.entries.is_some();
     if let Some(who) = &line.who {
       self.who = format!("@{}", who.trim_start_matches('@'));
     }
@@ -90,7 +91,7 @@ impl Caller {
     }
     let Line { begin, end, key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
     if key.is_empty() && ([&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) || begin.is_some() || end.is_some()) {
-      return Err("an event needs a key".to_owned());
+      return Err(Refused { key, why: "an event needs a key".to_owned() });
     }
     if let Some(begin) = begin {
       return Ok(Asked::Begin { label: to.into_owned(), key: key.into_owned(), begin });
@@ -109,8 +110,12 @@ impl Caller {
       said(&("command", &self.who, text))
     } else if let Some(name) = stop {
       said(&("stop", name))
-    } else {
+    } else if key.is_empty() && told {
       return Ok(Asked::Nothing);
+    } else {
+      let words: BTreeMap<String, Value> = serde_json::from_str(text).unwrap_or_default();
+      let words: Vec<&str> = words.keys().map(String::as_str).collect();
+      return Err(Refused { key, why: format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop, answer, begin or end", words.join(", ")) });
     };
     Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
   }

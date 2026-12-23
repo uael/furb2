@@ -5,6 +5,7 @@ use crate::{
   Fault, Result,
   client::{Client, One, To, refused, text},
   call::Call,
+  disk::{self, Held},
   look,
   pool::Pool,
   session::{BORN, Home, Session, Stand, Want, flows, known},
@@ -15,7 +16,7 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
 use furb_log::{Birth, Event, Log, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job};
-use furb_protocol::{Asked, Begin, Caller, Look, MAIN};
+use furb_protocol::{Asked, Begin, Caller, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::PathBuf, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -54,6 +55,9 @@ pub(crate) struct Host {
   read: u64,
   looked: f64,
   jobs: Vec<Job>,
+  lock: Held,
+  /// Why no event is taken now.
+  full: Option<String>,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
@@ -87,7 +91,7 @@ impl Host {
     let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
-    let mut host = Self { folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
+    let mut host = Self { lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
     if !main.exists() {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -118,6 +122,8 @@ impl Host {
   /// Read the settings again when a file of them changed, and bring each agent what is new.
   fn look(&mut self) -> Result<()> {
     self.looked = now();
+    self.lock.stands()?;
+    self.full = disk::full(&self.folder)?;
     let Home { interpreter, shipped, places, config } = &*self.home;
     if config.stale() {
       let none = Known::new();
@@ -139,6 +145,11 @@ impl Host {
     if now >= self.looked + LOOK {
       self.look()?;
     }
+    if self.full.is_none() {
+      for session in self.agents.values_mut() {
+        session.stream()?;
+      }
+    }
     self.follow(now)?;
     self.sends()?;
     Ok(mem::take(&mut self.jobs))
@@ -148,7 +159,7 @@ impl Host {
   /// waits, and never lies in a queue that nothing wakes.
   fn follow(&mut self, now: f64) -> Result<()> {
     loop {
-      for session in self.agents.values_mut() {
+      for session in self.agents.values_mut().filter(|_| self.full.is_none()) {
         session.due(now)?;
       }
       let wants: Vec<(String, Vec<Want>)> = self.agents.values_mut().filter(|session| !session.wants.is_empty()).map(|session| (session.name.clone(), mem::take(&mut session.wants))).collect();
@@ -226,6 +237,33 @@ impl Host {
     Ok(())
   }
 
+  /// Take the lines that waited until a client had read.
+  fn resume(&mut self, client: u64) -> Result<()> {
+    let held = self.clients.get_mut(&client).and_then(|one| one.held.take());
+    held.map_or(Ok(()), |(end, text)| self.heard(client, end, text))
+  }
+
+  /// The whole lines of a client, which end at `end`. Those that come before it has read what it was told wait.
+  fn heard(&mut self, client: u64, end: usize, mut text: Vec<u8>) -> Result<()> {
+    let mut read = 0;
+    for line in text.get(..end).unwrap_or_default().split_inclusive(|byte| *byte == b'\n') {
+      if self.clients.get(&client).is_none_or(Client::full) {
+        break;
+      }
+      read += line.len();
+      self.hear(client, &String::from_utf8_lossy(line))?;
+    }
+    text.drain(..read);
+    if let Some(one) = self.clients.get_mut(&client) {
+      if read < end {
+        one.held = Some((end - read, text));
+      } else if let To::Stream(stream) = &one.to {
+        self.jobs.push(Job::Receive { client, stream: Rc::clone(stream), rest: text });
+      }
+    }
+    Ok(())
+  }
+
   /// What a client asked with one line.
   fn hear(&mut self, client: u64, line: &str) -> Result<()> {
     let Some(one) = self.clients.get_mut(&client) else { return Ok(()) };
@@ -235,6 +273,7 @@ impl Host {
     let (to, key, said, command, settles) = match asked {
       Ok(Asked::Nothing) => return Ok(()),
       Ok(Asked::Look { key, look }) => {
+        one.looks += 1;
         self.jobs.push(Job::Look { client, key, places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
         return Ok(());
       }
@@ -264,8 +303,12 @@ impl Host {
         Some(Ok(Call::Ask(asked))) => return self.put(client, &refused(&key, &format!("{} must answer this, and not {who}", asked.to))),
         _ => return self.put(client, &refused(&key, &format!("{to} asked nobody by the name {name}"))),
       },
-      Err(why) => return self.put(client, &refused("", &why)),
+      Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
+    // A word of an agent waits in the queue of the other one instead.
+    if let Some(why) = self.full.clone().filter(|_| self.clients.get(&client).is_some_and(|one| matches!(one.to, To::Stream(_)))) {
+      return self.put(client, &refused(&key, &why));
+    }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
     let event = Event { key: Some(format!("{who} {key}")), said, settles, client: Some((client, key.into_owned())), ..Event::default() };
     match (self.agents.get_mut(&*to), &event.client) {
@@ -341,39 +384,42 @@ impl Host {
           self.jobs.push(Job::Receive { client: self.came, stream, rest: Vec::new() });
         }
       }
-      Came::Heard { client, lines: Some((end, mut text)) } => {
-        for line in String::from_utf8_lossy(text.get(..end).unwrap_or_default()).lines() {
-          self.hear(client, line)?;
-        }
-        text.drain(..end);
-        if let Some(Client { to: To::Stream(stream), .. }) = self.clients.get(&client) {
-          self.jobs.push(Job::Receive { client, stream: Rc::clone(stream), rest: text });
-        }
-      }
+      Came::Heard { client, lines: Some((end, text)) } => self.heard(client, end, text)?,
       Came::Heard { client, lines: None } | Came::Sent { client, well: false, .. } => drop(self.clients.remove(&client)),
       Came::Sent { client, well: true, bytes } => {
         if let Some(one) = self.clients.get_mut(&client) {
           one.sent(bytes);
         }
+        self.resume(client)?;
       }
-      Came::Looked { client, key, got } => self.put(client, &match got {
-        Ok((name, value)) => json!({"seen": key, name: value}).to_string(),
-        Err(why) => refused(&key, &why),
-      })?,
+      Came::Looked { client, key, got } => {
+        if let Some(one) = self.clients.get_mut(&client) {
+          one.looks -= 1;
+        }
+        self.put(client, &match got {
+          Ok((name, value)) => json!({"seen": key, name: value}).to_string(),
+          Err(why) => refused(&key, &why),
+        })?;
+        self.resume(client)?;
+      }
     }
     Ok(())
   }
 
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
+    if self.full.is_some() {
+      return Duration::from_secs_f64(LOOK);
+    }
     let due = self.agents.values().filter_map(Session::clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.agents.values().any(|session| session.open.values().any(|said| flows(said))));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    let writes = self.agents.values().any(|session| session.open.values().any(|said| kind(said) == "reply"));
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
-    let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| Some((session.name.clone(), session.halted.clone()?))).collect();
+    let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| Some((session.name.clone(), self.full.as_ref().or(session.halted.as_ref())?.clone()))).collect();
     for (id, client) in &mut self.clients {
       let To::Stream(stream) = &client.to else { continue };
       let stream = Rc::clone(stream);

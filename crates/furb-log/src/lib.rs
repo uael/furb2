@@ -316,12 +316,13 @@ impl Log {
 /// copied once.
 impl Log {
   /// Writes the rows after `after`, at most `most` of them, in order, each as a line `{"entry": ...}`. It gives the last one, or `after`
-  /// when there is none.
+  /// when there is none. With 4 MiB in `to` it takes no more rows.
   pub fn entries(&self, after: i64, most: i64, out: Out) -> Result<i64> {
     entries::entries(&self.db, after, most, out)
   }
 
-  /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between.
+  /// Writes the last `most` rows from the first of `span` to before the second, in order, with commas between. Of long rows it
+  /// takes fewer, about 4 MiB in sum and one at least.
   pub fn older(&self, span: (i64, i64), most: i64, out: Out) -> Result<()> {
     entries::older(&self.db, span, most, out)
   }

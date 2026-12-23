@@ -1,6 +1,6 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, work::{Done, Made, Opened, Snapshot, Task, prints}};
+use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, work::{Done, Made, Opened, Snapshot, Task, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Rest, STOP, Step, kind};
@@ -10,6 +10,7 @@ use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
 
 mod past;
+mod stream;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
@@ -85,6 +86,10 @@ pub(crate) struct Session {
   pub(crate) stand: Stand,
   pub(crate) wants: Vec<Want>,
   folder: PathBuf,
+  /// The file of the log.
+  held: Held,
+  /// What each open reply wrote so far.
+  streams: BTreeMap<String, stream::Stream>,
   life: Option<Life>,
   queue: VecDeque<(Event, u8)>,
   /// How often the event of this step was cut before.
@@ -171,7 +176,7 @@ impl Session {
     let (life, (row, at)) = (log.life()?, log.last()?);
     let mut session = Self {
       name: name.to_owned(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?), news: 1,
-      born: log.place(&life.made, |row, _| row)?, log, home, folder, row, at,
+      born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
       made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, asked: Vec::new(),
     };
     for call in session.log.open_calls()? {
@@ -580,6 +585,7 @@ impl Session {
       }
     };
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
+    self.held.stands()?;
     let calls = self.log.record(&step, &says, Rest { waits, clock })?;
     if self.waits.now != waits {
       self.waits.note(waits.to_owned(), &mut self.news);
@@ -749,7 +755,7 @@ impl Session {
         Task::Job { call, folder, reply: false }
       }
       Ok(Call::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&call);
         if folder.exists() { Task::Job { call, folder, reply: false } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())] }, reply: false } }
       }

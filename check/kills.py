@@ -79,15 +79,17 @@ class Session:
     except OSError: link.close()
 
   def until(self, what, most, check):
-    end = time.monotonic() + most
+    end, fault = time.monotonic() + most, ""
     while time.monotonic() < end:
       try:
         if got := check(): return got
+        fault = ""
       except sqlite3.OperationalError as why:
         if "no such table" not in str(why) and "unable to open" not in str(why): raise
+        fault = f". Its last look failed: {why}"  # right while a log begins, and else a fault of the check itself
       if self.daemon.poll() is not None: break
       time.sleep(0.01)
-    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}. It wrote: {self.told()}. Open: {self.rows('select name from call')}")
+    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {self.rows('select name from call')}")
 
   def end(self):
     if self.daemon.poll() is not None: self.wrong.append(f"the daemon ended by itself: {self.told()}")

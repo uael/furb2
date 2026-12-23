@@ -4,10 +4,13 @@ use crate::{Out, Result, calls};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use serde_json::Value;
 
+/// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
+const PART: i64 = 4 << 20;
+
 pub(crate) fn entries(db: &Connection, after: i64, most: i64, Out { also, to }: Out) -> Result<i64> {
   let mut ask = db.prepare_cached(r#"select row, '{"entry":{' || ?3 || entry || '}' || char(10) from shown where row > ?1 order by row limit ?2"#)?;
   let (mut rows, mut last) = (ask.query(params![after, most, also])?, after);
-  while let Some(row) = rows.next()? {
+  while i64::try_from(to.len()).is_ok_and(|long| long < PART) && let Some(row) = rows.next()? {
     last = row.get(0)?;
     to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);
   }
@@ -15,7 +18,8 @@ pub(crate) fn entries(db: &Connection, after: i64, most: i64, Out { also, to }: 
 }
 
 pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out { also, to }: Out) -> Result<()> {
-  put(db, "select string_agg('{' || ?4 || entry, ',' order by row) from (select * from shown where row >= ?1 and row < ?2 order by row desc limit ?3)", params![from, before, most, also], to)
+  let ask = "select string_agg('{' || ?4 || entry, ',' order by row) from (select row, entry, sum(octet_length(entry)) over (order by row desc) - octet_length(entry) as past from (select * from shown where row >= ?1 and row < ?2 order by row desc limit ?3)) where past < ?5";
+  put(db, ask, params![from, before, most, also, PART], to)
 }
 
 pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {

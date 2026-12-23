@@ -1,7 +1,7 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
 use crate::{Fault, Result, call};
 use compio::runtime::spawn_blocking;
-use furb_agent::{Interpreter, Sandbox, Stopped};
+use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Wish};
 use furb_log::{PAGE, Pages, Past, Step};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Spec, Supervisor}};
@@ -112,10 +112,7 @@ pub(crate) async fn run(task: Task) -> Done {
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  if !base.is_file() {
-    files::replace(&base, &interpreter.boot(&texts).await?).map_err(Fault::at(&base))?;
-  }
-  let mut sandbox = Box::new(interpreter.load(&base, size, chance).await?);
+  let mut sandbox = Box::new(interpreter.open(&Start { snapshot: &base, texts: &texts, size, chance }).await?);
   for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
     sandbox.put(at * PAGE, page)?;
   }
@@ -149,6 +146,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
     match end.how {
       How::Ended | How::Failed if cut => Ok(ended(json!([code, out + more, place]))),
       How::Ended | How::Failed => Ok(ended(json!([code, out + more]))),
+      How::Full => Err(format!("it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less, or to a file. It began with:\n{out}")),
       How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code. It may have been cut, or never have begun. It runs no more. It wrote:\n{out}{more}")),
       How::Late => Err(format!("it ran longer than its limit and was ended. It wrote:\n{out}")),
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),

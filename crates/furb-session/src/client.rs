@@ -4,6 +4,10 @@ use furb_protocol::{Caller, KEPT};
 use serde::{Serialize, Serializer};
 use std::{collections::BTreeMap, rc::Rc};
 
+/// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
+const UNREAD: usize = 1 << 20;
+const LOOKS: usize = 8;
+
 /// Where the lines for a client go.
 pub(crate) enum To {
   /// Through a connection.
@@ -24,6 +28,10 @@ pub(crate) struct Client {
   pub(crate) config: u64,
   /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
+  /// How many looks of it run.
+  pub(crate) looks: usize,
+  /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
+  pub(crate) held: Option<(usize, Vec<u8>)>,
 }
 
 /// What was last said of something, with a number that grows at each change of anything of that agent.
@@ -67,7 +75,12 @@ pub(crate) fn refused(key: &str, why: &str) -> String {
 
 impl Client {
   pub(crate) fn new(to: To, caller: Caller) -> Self {
-    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
+    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), heard: BTreeMap::new(), config: 0, flows: BTreeMap::new(), looks: 0, held: None }
+  }
+
+  /// Whether it was told so much that it must read before it is heard again.
+  pub(crate) fn full(&self) -> bool {
+    self.said.len() > UNREAD || self.looks >= LOOKS
   }
 
   /// Write a value as a line.

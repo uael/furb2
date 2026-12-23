@@ -14,7 +14,7 @@
 //! An agent that it does not name is read from its creation on, and so is each new one. With `"last": m` those that work begin at most m rows
 //! before their end and those that rest at their end, but main always gives its last rows. Then `{"open": [entries]}` with the row of each
 //! open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older": [entries], "agent": agent}`, the last m rows
-//! before that one.
+//! before that one, or fewer when they are long.
 //!
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
@@ -36,7 +36,10 @@
 //!
 //! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused.
 //! `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, and `{"refused": k, "why": text}` that it changed
-//! nothing, such as an answer that is no value of the type. A field that nobody knows is passed over.
+//! nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a
+//! line that holds no event at all is refused with the names of its fields.
+//!
+//! A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound.
 //!
 //! Each question ends with one line more, also for who says it again: `{"answered": k, "value": v}`, or `{"ended": k, "why": text}` when no answer
 //! comes. The log of the agent names it `ask<r>` and says who asked.
@@ -217,6 +220,14 @@ pub struct Begin {
   pub row: i64,
 }
 
+/// A line that cannot be, or that asks for nothing.
+pub struct Refused<'a> {
+  /// The key that it gives, or nothing.
+  pub key: Cow<'a, str>,
+  /// Why, in words for who wrote the client.
+  pub why: String,
+}
+
 /// What a client can ask to see and no log holds.
 pub enum Look {
   /// The files that fit these patterns, each with its text, up to `most` bytes.
@@ -279,7 +290,7 @@ impl Caller {
   }
 
   /// Reads one line of this client, or says why it cannot be. What it tells of himself stands in the fields after it.
-  pub fn asked<'a>(&mut self, line: &'a str) -> result::Result<Asked<'a>, String> {
+  pub fn asked<'a>(&mut self, line: &'a str) -> result::Result<Asked<'a>, Refused<'a>> {
     self.read(line)
   }
 }
