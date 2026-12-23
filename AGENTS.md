@@ -14,7 +14,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
   `land.py --look` says which branches wait and where they conflict, `accept.py` runs the check of each criterion below and keeps what it saw as a proof of
   that tree, `accept.py --ready` says which are proved, `review.py` plays the faults that a review found, and `night.py` lets
   work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
-- `python3 check/lessons.py <file or word>`, before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
+- `uv run --no-project -p 3.14 python -B check/lessons.py <file or word>` (`python3` of macOS is 3.9 and lacks `tomllib`), before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Load the skill `window` before you design, change or judge what a person sees or does there.
