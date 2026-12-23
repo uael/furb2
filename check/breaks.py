@@ -831,6 +831,56 @@ def waiting(s):
   law(all("a pipe" in x for x in got), "a read of a pipe and a write of one give", got)
 
 @case
+def moved(s):
+  """The folder of a session was moved away under its daemon, which went on to say that it kept what stood nowhere, and its commands ran on."""
+  s.ask("a", "await bash('echo $$ > pid; sleep 60')")
+  pid = int(s.until("command", 20, lambda: s.file("pid")))
+  link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20)
+  link.sendall(b'{"who": "check"}\n')
+  away = s.place.with_name("away"); s.place.rename(away)
+  link.sendall(b'{"key": "k", "to": "main", "say": "precious"}\n')
+  got = b""
+  with contextlib.suppress(OSError):
+    while more := link.recv(65536): got += more
+  law(b"kept" not in got, "of a folder that is gone the session says", got)
+  s.daemon.wait(10)
+  law("moved, deleted or replaced" in (s.folder / "daemon.log").read_text(), "the daemon says", s.told())
+  end = time.monotonic() + 10
+  while time.monotonic() < end and not subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode: time.sleep(0.1)
+  law(subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode, "its command runs on")
+  law(not s.place.exists(), "the folder came back with", [*s.place.rglob("*")] if s.place.exists() else None)
+  away.rename(s.place); s.begin_again()
+  law("kept" in s.send({"key": "k", "to": "main", "say": "precious"})[0], "the message is not taken by the next daemon")
+
+@case
+def full(s):
+  """A command filled the disk, and that ended the daemon and lost how the command ended."""
+  if not shutil.which("hdiutil"): return  # only macOS makes a small disk with no right of an administrator
+  s.end(); disk, file, own = s.folder / "d", s.folder / "disk.dmg", (s.env, s.place)
+  subprocess.run(["hdiutil", "create", "-quiet", "-size", "400m", "-fs", "APFS", "-volname", "furb-full", str(file)], check=True)
+  subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(disk), str(file)], check=True)
+  try:
+    shutil.copytree(s.folder / "h/kits", disk / "h/kits"); shutil.copy(s.folder / "h/furb.toml", disk / "h")
+    s.env = {**s.env, "FURB_HOME": str(disk / "h")}; s.place = disk / "h/sessions" / s.place.name
+    s.begin()
+    got = s.answer(s.ask("a", "try: await bash('yes'); got = 'ended'\nexcept Refused as why: got = str(why)\nanswer([got[:200], len(got)])"), most=60)
+    law("no room" in got[0], "a command that fills the disk gives", got)
+    s.rest(); free = lambda: shutil.disk_usage(disk).free >> 20
+    law(free() > 150, "after it the disk has", free(), "MB")
+    with open(disk / "filler", "wb") as filler:
+      while free() > 40: filler.write(bytes(4 << 20)); filler.flush()
+    s.until("word of the full disk", 10, lambda: "less than 64 MB" in json.dumps(s.send({"key": f"x{time.monotonic()}", "to": "main", "say": "hi"})))
+    asked = subprocess.run([FURB, "say", "hi"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+    law(asked.returncode and "MB left" in asked.stderr, "furb says", asked)
+    law(s.daemon.poll() is None, "the daemon ended", s.told())
+    (disk / "filler").unlink()
+    s.until("room", 20, lambda: "kept" in s.send({"key": "later", "to": "main", "say": "hi"})[0])
+    law(s.answer(s.ask("b", "answer(1)")) == 1, "the session goes on", s.said("answer"))
+  finally:
+    over(s); subprocess.run(["hdiutil", "detach", "-quiet", "-force", str(disk)])
+  s.env, s.place = own; s.begin_again()
+
+@case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
   own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
