@@ -154,6 +154,16 @@ answer("done")""", to="twin")
   law(sorted(s.file("effect").splitlines()) == ["main task", "main word", "twin own"], "the effects are", s.file("effect").splitlines())
 
 @case
+def inherited(s):
+  """A copy held the keys of its source, so a question to it with a key that its source knew got the answer of the source."""
+  law(s.answer(s.ask("same", "answer(me.name)")) == "main", "main answered", s.said("answer"))
+  law(s.answer(s.ask("copy", "answer([await fork('twin'), await fork('done')])")) == ["twin", "done2"], "the copies are", s.said("answer"))
+  for more in range(2):
+    id = s.ask("same", "answer(me.name)", to="twin")
+    law(s.answer(id, "twin") == "twin" and id == s.ask("same", "answer(me.name)", to="twin"), "the copy answered", s.said("answer", "twin"))
+    s.rest(); s.again(); s.rest()
+
+@case
 def stops(s):
   """A stop stood in the log and not yet in the folder of its job when the daemon was killed, and the next daemon ran the job."""
   met, known, jobs = 0, set(), s.jobs

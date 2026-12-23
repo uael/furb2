@@ -126,7 +126,8 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
       // What the source knows of each file is of a later moment.
       to.execute("delete from seen", [])?;
     }
-    to.execute_batch("delete from call; delete from spent;")?;
+    // Who said something to the source says it anew to the copy with the same key. The end of a call keeps its key, which names a row.
+    to.execute_batch("delete from call; delete from spent; update log set key = null where key not glob 'done *';")?;
     to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
     to.commit()?;
     Ok(own)
