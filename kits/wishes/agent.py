@@ -129,10 +129,13 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
   return id
 
-def _proof(command, cwd):
+async def _proof(command, cwd):
+  """Its exit code is the verdict, also of a test or a grep, whose exit 1 is an answer to everyone else."""
   was, me.cwd = me.cwd, cwd
-  try: return bash(command)
+  try: run = bash(command)
   finally: me.cwd = was
+  if (got := await run).code not in (0, 141): raise Refused(f"exit {got.code}: {command[:200]}")
+  return got
 
 async def prove(id="", command=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
