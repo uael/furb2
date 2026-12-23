@@ -142,6 +142,34 @@ A provider is a kit with a program, and an ask is a job: the turns come in as a 
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
 
+How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A new process for each ask, which brings the whole past** | 88 | No state to lose: a kill, another account and a copy of a mind are the same case. Its first word comes 0.7 to 0.8 s later than that of an open process. |
+| A process that stays open for each mind | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
+| A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
+
+Measured on Sonnet at high effort, two runs of 6 prompts with each, on a busy Mac: after the first prompt the first word came after 2.3 s
+here and 3.1 s in Pi (medians of 10), and each prompt wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
+back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
+reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
+
+What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
+the daemon cuts no wait, and another model ends it. `too long`, `cut` and `refused` end the ask, and `needs a person` asks one at once.
+A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
+
+The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
+a compaction of each chain at rest from 150,000 tokens on 383 M.
+
+A task that cannot be done ends with `close(Refused(why))`:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A last word of `close` that holds the reason** | 85 | Who asked raises it, as each act that fails. An older engine sends none, and nothing changes. |
+| An act of its own | 60 | Each reader of `close` would need a second one. |
+| The reason inside the value | 0 | A value can look like it. |
+
 ### 11. The door
 
 One socket. A client asks for the facts from a number on, and says events. Fields are only added, an unknown one is ignored, and an
@@ -455,3 +483,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.
+- **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
+- **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
+- **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.
+- **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.

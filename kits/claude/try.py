@@ -124,6 +124,53 @@ CASES = {
 }
 
 
+# Each fault that the providers before this one had, by its commit in furb-land or in pi-claude-session, with what shows that it is gone:
+# cases of this file, what wire.py looks at, or the reason why it has no place here.
+HISTORY = {
+  'Claude Code was away while it updated itself (14722a78d, 6c820d9f2)': ['updated'],
+  'the conversation that Claude Code keeps was lost, or cut at another place (f8c3bfe68, b202a69, 465b52d, b5b3142, bd93047)': ['same bytes', 'nothing is kept there: each ask brings the whole past'],
+  'a login ended, or one process alone could not read it (741bfb4f1)': ['signed out', 'nobody signed in', 'signed in since', 'signed out elsewhere'],
+  'the thoughts of the model were lost, or refused under another name of it (ef39f3781, 2a78dd58d, 648a9d9e3, 1c7248246)': ['thought', 'wire: thought'],
+  'a request had more marks for the cache than Claude takes (e2ded4f32)': ['wire: cache'],
+  'what stood before the newest message changed, so nothing came from the cache (db6bb9682, 0ed49a8d9, 3df4e60cc, 440cc2bee)': ['same bytes', 'wire: words'],
+  'the email of the login moved with the newest message (f9981698d)': ['login'],
+  'Claude Code answered for the model where a reply was cut (a40c65a65)': ['wire: words'],
+  'a reply that was cut was not in the cost (7b452637b, 536a0959c, 16b4b3a76)': ['open: /cost counts whole replies alone'],
+  'the list of the models was old, or two processes wrote it (52042774b, 9a52bb9e1)': ['no list is kept: kit.toml holds patterns, and Claude refuses what it does not have'],
+  'the account with the later reset went first, or one with no cache (5886a1ecb, eee4a1f)': ['order'],
+  'a large result was cut (181feb4)': ['wire: words'],
+  'a tool ran that Claude had refused, or twice (5f8f08f)': ['wire: tools', 'Claude has no tool here'],
+  'a request that was tried again counted twice in the context (4c1ee9d)': ['network', 'busy'],
+  'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits'],
+  'a reply was charged to credits (eee4a1f)': ['credits'],
+  'the cache was asked for an hour, which costs more (4a27b23)': ['wire: cache'],
+  'a change of the system text joined two lines (2640cbf)': ['wire: system', 'it goes whole with each ask'],
+  'the model was not known yet at the start (0d7c594)': ['kit.toml names it before any process runs'],
+}
+
+
+def order(source):
+  """What is wrong with the account that a conversation takes, or nothing."""
+  with tempfile.TemporaryDirectory() as folder:
+    space = {'__name__': 'accounts'}
+    exec(source, space)
+    space['STATE'] = folder
+    now, said = time.time(), [['user', 'one'], ['assistant', 'x'], ['user', 'two']]
+    pick = lambda how, said=said: space['Accounts']('m', {'order': how, 'accounts': [A, B]}, 's', said)
+    for name, resets in ('a', now + 9000), ('b', now + 60):
+      space['save'](pick('list').path(name, 'limits.json'), json.dumps({'resets': resets, 'until': {}, 'why': ''}))
+    if (pick('list').pick()['name'], pick('reset').pick()['name']) != ('a', 'b'):
+      return 'a new conversation takes another account than its setting says'
+    pick('list', said[:1]).held('b')
+    pick('reset', [['user', 'other']]).held('a')
+    if pick('list').pick()['name'] != 'b' or pick('reset', [['user', 'other']]).pick()['name'] != 'a':
+      return 'a conversation leaves the account that has it in its cache'
+    for one in glob.glob(os.path.join(folder, 'held', '*')):
+      os.utime(one, (now - 301, now - 301))
+    if pick('list').pick()['name'] != 'a':
+      return 'a cache that has ended still holds the conversation'
+
+
 def ask(folder, program, case, turns):
   """Start the program on a case, as the daemon does: in a folder and a process group of its own."""
   os.makedirs(folder, exist_ok=True)
@@ -252,6 +299,13 @@ def main():
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
   shown = read(HERE, 'window.py')
+  known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system')}
+  failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
+  failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
+  bad = order(sources['accounts.py'])
+  bad and failed.append('order: ' + bad)
+  for old, new in ("if self.settings['order'] == 'reset':", 'if False:'), ('else len(warm), default', 'else 0, default'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'):
+    old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
   bad = foot(shown)
   bad and failed.append('foot: ' + bad)
   for old, new in ('0 if resets < me.now else used', 'used'), ('most < 0.8 and ', ''), ('    except ValueError: continue', '    except KeyError: continue'), ('if used[kind] >= 0.95 else ""', 'if False else ""'):
