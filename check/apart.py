@@ -1,15 +1,32 @@
-"""apart.py: the core names no kit. No file of the core holds the name of a kit, nor calls a verb that a kit binds. It exits 1 on a hit.
+"""apart.py: the core names no kit. It exits 1 on a hit.
 
-The control plants a call of each verb and the name of each kit in the engine: each one must be seen."""
+What a mind runs, the doctrine, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds. In Rust and in the
+window a word such as `chain` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
+setting of a kit. An act such as `mind` is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
+The control plants each name and each verb in both forms: each one must be seen."""
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
+kits = sorted(p.parent.name for p in (root / "kits").glob("*/kit.toml"))
 minds = sorted((root / "kits").glob("*/mind.py"))
-core = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/kernel.py", "check/orders.py")]
+words = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/kernel.py", "check/orders.py")]
+values = sorted([*root.glob("crates/**/*.rs"), *root.glob("window/*.py")])
 verbs = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))]
+open_ = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
+OTHER = {("crates/furb/src/guest.rs", '"memory"'): "the memory of a WebAssembly module"}
+if len(minds) < 2 or len(values) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
+
 named = re.compile(r"\b(%s)s?\b|\b(%s)\(" % ("|".join(p.parent.name.removesuffix("s") for p in minds), "|".join(verbs)), re.I)
-if len(minds) < 2 or not verbs: sys.exit("no kits found")
-hits = [f"{p.relative_to(root)}:{n}: {line.strip()[:110]}" for p in core for n, line in enumerate(p.read_text().splitlines(), 1) if named.search(line)]
+valued = re.compile(r"""(["'`])\s*(%s)\s*\1|\bkits\.(%s)\b""" % ("|".join([*kits, *(k.removesuffix("s") for k in kits), *open_]), "|".join(kits)))
+
+def hits(paths, form):
+  for p in paths:
+    name = str(p.relative_to(root))
+    for n, line in enumerate(p.read_text().splitlines(), 1):
+      if (found := form.search(line)) and (name, found[0]) not in OTHER: yield f"{name}:{n}: {found[0].strip()} in {line.strip()[:110]}"
+
+found = [*hits(words, named), *hits(values, valued)]
 missed = [plant for plant in [p.parent.name for p in minds] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
-print(*hits, *(f"NOT SEEN: {m}" for m in missed), f"{len(core)} files of the core, {len(minds)} kits, {len(verbs)} verbs, {len(hits)} hits", sep="\n")
-sys.exit(bool(hits or missed))
+missed += [plant for plant in [f'"{k}"' for k in kits + open_] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
+print(*(f"FAULT the core names a kit: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words) + len(values)} files of the core, {len(kits)} kits, {len(verbs)} verbs, {len(found)} hits", sep="\n")
+sys.exit(bool(found or missed))

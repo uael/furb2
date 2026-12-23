@@ -413,7 +413,7 @@ def typed():
 @part("foot")
 def foot():
   if now.quit > me.now: again(now.quit - me.now); return text(("ctrl+c again closes the window. What runs goes on.", "warn"), lead="  ")
-  left = [("enter", "dim"), (" send  ", "faint"), ("shift+enter", "dim"), (" new line  ", "faint"), ("/", "dim"), (" commands  ", "faint"), ("$", "dim"), (" skills  ", "faint"), ("@", "dim"), (" people and files", "faint")]
+  left = [("enter", "dim"), (" send  ", "faint"), ("shift+enter", "dim"), (" new line  ", "faint"), ("/", "dim"), (" commands  ", "faint"), *(part for sign, f in sorts("complete").items() if len(sign) == 1 and sign not in "/@" for part in ((sign, "dim"), (f" {f.__name__}  ", "faint"))), ("@", "dim"), (" people and files", "faint")]
   if now.halt > me.now: again(now.halt - me.now); return text(("esc again stops all that runs", "warn"), lead="  ")
   if now.seek is not None: left = [("enter ↑", "dim"), (" older  ", "faint"), ("↓", "dim"), (" newer  ", "faint"), ("esc", "dim"), (" ends", "faint"), ("   looks further back " + spin() if now.looks else "", "warn")]
   elif now.form: left = [("enter", "dim"), (" changes  ", "faint"), ("delete", "dim"), (" takes it back  ", "faint"), ("esc", "dim"), (" ends", "faint")] if now.form.edit is None else [("enter", "dim"), (" keeps it  ", "faint"), ("esc", "dim"), (" leaves it", "faint")]

@@ -21,12 +21,12 @@
 //! `{"key": k, "to": mind, "command": "/model opus"}` is an event as well: it calls the function `model` of that mind with no model between.
 //! After `kept` with the row r, its answer is the fact `["tell", "command<r>", who, "command<r>", text]`, and so is why it failed. What it starts
 //! outside is signed by `command<r>`, and `{"stop": "command<r>"}` ends it. A name that no command has is refused, with the nearest ones.
-//! `{"commands": {mind: [{"name": "chain", "about": text, "words": [{"name": "label", "type": "text", "must": true}, {"name": "source",
+//! `{"commands": {mind: [{"name": "deploy", "about": text, "words": [{"name": "place", "type": "text", "must": true}, {"name": "branch",
 //! "type": "text", "must": false, "default": ""}]}]}}` says what a mind can be told so, at each change. Words that must be there come in
-//! their order and the last of them takes the rest of the line. The others are given as `source=main`, before or after those. A command
+//! their order and the last of them takes the rest of the line. The others are given as `branch=main`, before or after those. A command
 //! where none must be there takes all in their order.
 //!
-//! `{"config": {"keys": [{"key": "kits.claude.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
+//! `{"config": {"keys": [{"key": "kits.<name>.quiet", "value": 60, "default": 30, "type": "seconds", "about": text, "file": path, "line": 7}],
 //! "wrong": [{"file": path, "line": 9, "key": key, "why": text}]}}` holds every setting, at each change of one, whoever made it. `file` and `line`
 //! are null when the default holds. A type is text, seconds, number, yes or no, secret, words with ` or ` between them, or `list of ` one of
 //! these. `list of tables` comes with `"fields": [{"key": "name", "type": "text", "about": text}]`. A secret is only ever the place where it

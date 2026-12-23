@@ -20,7 +20,7 @@ def sessions(homes):
   usual = pathlib.Path.home() / ".furb"
   for home in [usual, *homes]:
     for log in sorted(home.glob("sessions/*/log")):
-      if (home != usual or log.parent.name[:12] in own) and any((home / "images").glob("*.json")): yield home, log
+      if (home != usual or log.parent.name[:12] in own) and log.stat().st_size: yield home, log
 
 def copied(home, log, base):
   """A copy of a session with no saved page and no open act, at the place that a folder of its own has."""
