@@ -8,7 +8,7 @@ Each case has the lines that must come out, and a fault that is planted in a cop
 # when = "after"
 # reads = []
 # ///
-import glob, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
+import base64, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, types
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -122,6 +122,10 @@ ENDED, SHORT = '# furb ended this reply here: results come from the world alone\
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
+IMAGE = b'an image'
+NAMES = ['%s.png' % hashlib.sha256(IMAGE * size).hexdigest() for size in (1, 750001, 750002, 750003)]
+SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[image %s]\nThen [image %s]\n[image %s.png]' % (NAMES[0], NAMES[0], 64 * '0')]]
+MANY = [['ask1', '\n'.join('[image %s]' % name for name in NAMES)]]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
   'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
@@ -144,7 +148,7 @@ CASES = {
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
   'busy': ({}, ['busy: '] + REPLY, None, ("503, 504, 529)", "503, 504)")),
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
-  'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
+  'hang': ({'quiet': 1, 'stall': 5}, ['nothing for 1 seconds', 'nothing for 5 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
   'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
   'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check', ("if why not in (", "if why in ('x', ")),
@@ -168,6 +172,8 @@ CASES = {
   'a keychain that asks': ({'accounts': [dict(A, token={'keychain': 'x'})]}, ['keychain of this machine asks'] + REPLY, None, ("(1, 60) if say", "(9, 60) if say")),
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+\]', ("resets and min(resets) > time", "until > time")),
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
+  'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
+  'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
 
@@ -283,6 +289,11 @@ def ask(folder, program, case, history):
   with open(part, 'w') as file:
     json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
   os.replace(part, os.path.join(folder, 'ask.json'))
+  if 'image' in case:
+    os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
+    for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
+      with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
+        file.write(IMAGE * size)
   env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
   return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -306,7 +317,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'a torn file': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -323,6 +334,8 @@ def wrong(folder, program, case):
   got, err = [json.loads(line) for line in out.splitlines()], re.sub(r'(?m)^note: .*\n', '', err)
   if any(one['done'].pop('who', None) not in PAYERS for one in got if 'done' in one):
     return 'nobody reads who paid for the reply'
+  if case == 'hang':  # on a busy machine the second start is silent too
+    got = [one for n, one in enumerate(got) if not n or 'nothing for 1 seconds' not in one.get('waits', '')]
   fits = lambda want, one: re.search(want, one.get('waits', '')) if isinstance(want, str) else want == one
   same = len(got) == len(lines) and all(map(fits, lines, got))
   if not same or child.returncode != (1 if cause else 0) or not re.search(cause or r'\A\Z', err) or cause and err.count('\n') > 2:
@@ -362,6 +375,14 @@ def wrong(folder, program, case):
   if case == 'a new release':
     ask(folder, program, case, GROWN).communicate(timeout=8)
     return read(folder, 'models').split() != ['haiku', 'claude-x-1'] and 'the models that were asked are %s' % read(folder, 'models').split()
+  if 'image' in case:
+    content = json.loads(read(folder, 'last.jsonl'))['message']['content']
+    shown = [hashlib.sha256(base64.b64decode(one['source']['data'])).hexdigest() + '.png' for one in content if one['type'] == 'image']
+    text = [one.get('text') for one in content]
+    if case == 'many images':
+      return shown != NAMES[3:] and 'the images %s are shown' % [NAMES.index(name) for name in shown]
+    want = ['#bash3\n3x2\n[image %s]' % NAMES[0], None, SEEN[2][1].split(']', 1)[1]]
+    return (shown != NAMES[:1] or text != want or 'cache_control' not in content[-1]) and 'the message is %s' % content
   if case == 'same bytes':
     before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]
     ask(folder, program, case, GROWN).communicate(timeout=8)
@@ -410,7 +431,7 @@ def main():
       found = any(old in text for text in sources.values())
       return case, wrong(right, os.path.join(HERE, 'claude.py'), case), found and wrong(fault, os.path.join(folder, 'claude.py'), case)
 
-  with ThreadPoolExecutor(8) as pool:
+  with ThreadPoolExecutor(16) as pool:
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)

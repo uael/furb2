@@ -7,7 +7,7 @@ mod check;
 mod kit;
 mod tree;
 
-use std::{env, fs::{self, File}, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{Command, ExitCode}, result};
+use std::{env, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{Command, ExitCode}, result};
 
 /// What went wrong, in words for who called.
 type Result<T, E = String> = result::Result<T, E>;
@@ -26,14 +26,6 @@ impl Repo {
     let root = Path::new(&own).parent().ok_or("xtask stands in no folder")?.to_owned();
     let shared = said(Command::new("git").args(["rev-parse", "--path-format=absolute", "--git-common-dir"]).current_dir(&root))?;
     Ok(Self { root, shared: shared.trim().into() })
-  }
-
-  /// Waits until no other working copy builds. The place is free again once the file drops.
-  fn alone(&self) -> Result<File> {
-    let folder = self.shared.ancestors().nth(2).ok_or("the repository stands in no folder")?.join("tmp");
-    let path = folder.join("furb-v2-build.lock");
-    let taken = fs::create_dir_all(&folder).and_then(|()| File::options().append(true).create(true).open(&path)).and_then(|file| file.lock().map(|()| file));
-    taken.map_err(|why| format!("{}: {why}", path.display()))
   }
 
   /// A command of cargo that leaves the machine to a person.
@@ -58,9 +50,7 @@ fn said(command: &mut Command) -> Result<String> {
 
 /// Builds furb of this tree and becomes it, in the folder of the caller.
 fn run(repo: &Repo, words: &[String]) -> Result<bool> {
-  let place = repo.alone()?;
   let built = repo.cargo(&["build", "-q", "-j", "4", "-p", "furb"]).status().map_err(|why| format!("cargo: {why}"))?;
-  drop(place);
   if !built.success() {
     return Ok(false);
   }
@@ -68,7 +58,6 @@ fn run(repo: &Repo, words: &[String]) -> Result<bool> {
 }
 
 fn release(repo: &Repo, words: &[String]) -> Result<bool> {
-  let _place = repo.alone()?;
   repo.script("dist.py", words)
 }
 

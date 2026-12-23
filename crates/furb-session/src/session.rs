@@ -312,9 +312,15 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
 
 impl Session {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
+    let (path, jobs) = (folder.join("log"), folder.join("jobs"));
+    // A session makes its log first, so jobs with no log are those of a log that was lost. A new one would give their names again.
+    if !path.exists() && fs::read_dir(&jobs).is_ok_and(|mut all| all.next().is_some()) {
+      return Err(Fault::Refused(format!("{} is gone, and the jobs of its session still stand beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", path.display(), folder.display())));
+    }
+    fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
+    let log = Log::open(&path)?;
+    fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
-    let log = Log::open(&folder.join("log"))?;
     let disk = Disk::new(&folder);
     let mut known = Known::new();
     for (_, said) in log.settings()? {
@@ -941,13 +947,7 @@ impl Session {
       Ok(Call::Agent(one)) => return self.agent(&call, &one, state),
       Ok(Call::Take(one)) => self.take(&call, &one.name)?,
       Ok(Call::Model(one)) => self.end(&call, self.config.takes(&one.name).map(|()| json!(one.name)), None),
-      Ok(Call::Setting(one)) => {
-        if one.value.is_null() || one.value == "" {
-          self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
-        } else {
-          return Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places, wish: one.into() }));
-        }
-      }
+      Ok(Call::Setting(one)) => return self.set(call, one),
       Ok(Call::Cost(_)) => {
         let (told, model) = (self.log.cost()?, self.model(&call.0).into_owned());
         return Ok(Some(Task::Cost { call, told, config: Arc::clone(&self.config), places, model }));
@@ -955,6 +955,17 @@ impl Session {
       Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
+  }
+
+  /// Tell a setting, or lay the task that changes it.
+  fn set(&mut self, call: Name, one: call::Setting) -> Result<Option<Task>> {
+    // A kit or a file that a command made just now counts already.
+    self.look()?;
+    if one.value.is_null() || one.value == "" {
+      self.end(&call, self.config.told(&one.key).map(|told| json!(told)), None);
+      return Ok(None);
+    }
+    Ok(Some(Task::Set { call, config: Arc::clone(&self.config), shipped: self.shipped.clone(), places: Arc::clone(&self.places), wish: one.into() }))
   }
 
   /// Bring each agent what changed in its texts and its settings, and say what that was.
@@ -1023,7 +1034,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "settings": self.config.given(kit, &one.model)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "folder": self.places.folder, "settings": self.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }

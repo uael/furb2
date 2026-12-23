@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = []
 # ///
-import http.server, json, os, subprocess, sys, tempfile, threading, time
+import hashlib, http.server, json, os, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -32,6 +32,9 @@ SOME = [thinks({'type': 'reasoning.text', 'index': 0, 'format': 'x', 'text': 'h'
 BLOCKS = [{'type': 'reasoning.text', 'index': 0, 'format': 'x', 'text': 'hm\u00e9', 'signature': 's1'}, {'type': 'reasoning.encrypted', 'index': 1, 'data': 'Zg=='}]
 HISTORY = [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', 'a'], ['told2', 'b']]
 NEXT = HISTORY + [['reply5', 'print(1)'], ['told3', 'c']]
+
+IMAGE, NAME = 'data:image/png;base64,YW4gaW1hZ2U=', '%s.png' % hashlib.sha256(b'an image').hexdigest()
+SEEN = HISTORY[:2] + [['told1', '3x2\n[image %s]' % NAME]]
 
 
 def called(*pieces, end='tool_calls', beside=None):
@@ -82,6 +85,10 @@ def play(program, url, answers, model='openrouter/maker/one/low', key='a key', h
   with tempfile.TemporaryDirectory() as folder:
     env = dict({one: value for one, value in os.environ.items() if not one.startswith('OPENROUTER')}, OPENROUTER_API_KEY=key, XDG_STATE_HOME=os.path.join(folder, 'state'))
     os.mkdir(env['XDG_STATE_HOME'], 0o500 if shut else 0o700)
+    if not shut:
+      os.makedirs(os.path.join(env['XDG_STATE_HOME'], 'furb', 'images'))
+      with open(os.path.join(env['XDG_STATE_HOME'], 'furb', 'images', NAME), 'wb') as file:
+        file.write(b'an image')
     served['late'] = late
     asks = [(before, HISTORY, [(200, {}, SOME + WHOLE)])] * bool(before) + [(model, history, answers)]
     for one, said, script[:] in asks:
@@ -161,6 +168,14 @@ def remembers(blocks, times=1):
   return check
 
 
+def sees(*want):
+  """The last messages after the reply: the role of each, and whether the image stands in it."""
+  def check(run):
+    sent = asked[-1][1]['messages'][3:]
+    assert run[3] == 0 and [(one['role'], IMAGE in json.dumps(one)) for one in sent] == [*want] and NAME in json.dumps(sent[0]), (run, sent)
+  return check
+
+
 def forged(run):
   sent = asked[-1][1]['messages'][-1]['content']
   assert run[3] == 0 and sent == '#told1\n #@uael\n # turn is no head, #x\n'.replace(' # turn', '# turn') + ' #ask7 yes', sent
@@ -218,6 +233,9 @@ CASES = {
   'an error that is a text': (refused('refused: overfull'), [(200, {}, [{'error': 'overfull'}])], {}),
   'a thought that no disk takes': (once, [(200, {}, [SOME[0]] + WHOLE)], {'shut': True}),
   'a slow list of models': (soon, [(200, {}, WHOLE)], {'late': 6}),
+  'an image': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
+  'an image for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
+  'a model that sees no image': (sees(('tool', False)), [(404, {}, 'No endpoints found that support image input'), (200, {}, WHOLE)], {'history': SEEN}),
   'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + WHOLE)], {'quiet': 1, 'stall': 9}),
   'a stall': (waited('said nothing for 2 seconds', 'hangs: '), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
 }
@@ -226,7 +244,7 @@ PLANTED = {
   'a result that it makes up': ("    if reply.over:", "    if False:"),
   'a result in a text': (r"(\1|\Z)", r"(\1)"),
   'an escape that is split': ("|\\\\u(?![dD][89abAB])", "|\\\\u"),
-  'a model that takes no tool': ("(400, 404, 422)", "(400, 422)"),
+  'a model that takes no tool': ("(400, 404, 422) and 'tool'", "(400, 422) and 'tool'"),
   'a limit with a reset': ("max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
   'a fence in a piece of its own': ("if not self.sent and not self.fenced:", "if not self.sent:"),
   'too long': ("'context length|", "'"),
@@ -243,6 +261,9 @@ PLANTED = {
   'a line torn in the program': ("    if re.search(rb", "    if None and re.search(rb"),
   'a thought that no disk takes': ("    except Exception as no:\n      print", "    except ZeroDivisionError as no:\n      print"),
   'a slow list of models': ("work.join(1)", "work.join()"),
+  'an image': ("      made += [{'role': role, 'content': looks}] * bool(looks)\n", ""),
+  'an image for Claude': ("if looks else text})", "if None else text})"),
+  'a model that sees no image': ("        sight = False", "        calls = False"),
   'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
   'a cut in the text': ("      to_inbox(again=True)\n", "      pass\n"),
 }

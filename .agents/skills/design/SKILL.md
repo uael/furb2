@@ -51,6 +51,18 @@ The file carries the version of its tables (93). A start brings an older log up 
 one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
+furb writes over no file that it did not make, and deletes none that it cannot read.
+
+| What stands in the place of a file of furb | What furb does | Weight, and the strongest other |
+|---|---|---|
+| No log, an empty one, or a file of another program | It refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
+| A log is gone, and its jobs or its last writes still stand | It refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
+| Something else than a file that furb can make again, such as a snapshot, or a part of one | It gets another name, `<name>.aside1`, and furb makes its own anew | 90. Refuse (55): nothing of the session is lost with it |
+| No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
+
+The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
+and length (90). A snapshot also ends with a digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
+
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
@@ -625,6 +637,9 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
   10,000 lines of Rust is for what a person runs.
 - **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+- **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
+  into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  held it for 187 s while five commands waited, at a load of 18 on 14 cores.
 
 ### 28. Memory
 
@@ -672,6 +687,21 @@ It is sorted by cause since one cause made many faults: the loss of 22 December 
 - **Learnings before a compaction**: the kit `learn` asks an agent what its past taught, while it is whole, through an event `shrink` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each agent for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each agent has something to teach.
 - **A ceiling and a hold**: the kit `ceiling` asks a person with a call that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
 - **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/interpreter.py` runs the hard proof on the one that was chosen.
+
+### 30. What comes from elsewhere
+
+Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb:kits/<name>` shows all of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| A kit of a stranger | `/install owner/repo` clones its repository into the home of furb, links its folder into `kits/` and turns it on in the open session | 90. A copy of the folder (55): nobody can say which commit runs, or what you changed in it. A registry (30): one more service, for what git does |
+| Its version | The commit of the clone runs until `/upgrade`, and a version that you named stays | 92. The newest at each start (15): code that nobody asked for runs with your rights |
+| Your change in a clone | `/upgrade` leaves it alone and says so, and `/uninstall` keeps the clone | 95. Throw it away (0) |
+| The name of a kit that comes with furb | The installed one takes its place, and `/install` says so | 82. Refuse it (50): a stranger could then not replace what is built in |
+| Trust | `/install` says that the program of the kit runs with your rights. A sandbox waits, as decision 14 says | 75 |
+| Tools of MCP | `await mcp("name")` gives a server whose tools are functions, and an agent reads what they take when it asks | 90. Each tool in the text of each agent (20): thousands of tokens before the first word |
+| The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
+| Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
 ## The ladder of proof
 
@@ -752,6 +782,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
+- **What stands where furb keeps a file is a file of furb.** A window of furb-land wrote its state over a record of 966 MB, and the host took the rest for a torn new life and deleted it. v2 took an empty log for a new session and deleted whatever stood at its socket. Each file now says what it is, and any other one is refused or set aside.
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.

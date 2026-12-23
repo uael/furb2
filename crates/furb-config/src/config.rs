@@ -621,7 +621,8 @@ impl Config {
   /// Each setting of a kit, by its own name, as it holds for a model.
   pub(crate) fn given(&self, kit: &Kit, model: &str) -> Value {
     let head = format!("kits.{}.", kit.name);
-    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.holds(&one.key, model)?.value.clone()))).collect::<Map<_, _>>().into()
+    let folder = ("folder".to_owned(), json!(kit.folder.display().to_string()));
+    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.holds(&one.key, model)?.value.clone()))).chain([folder]).collect::<Map<_, _>>().into()
   }
 
   /// What gives the value of a setting for a model: the last file that names it, and in that file the longest pattern that names the model.

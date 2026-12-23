@@ -222,8 +222,7 @@ def asks(w):
   w.until("got False and blue")
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
   w.until("stopped .*sleep 77", 5)
-  w.rest(0.5)
-  assert "running" not in w.text().splitlines()[-1], w.text()
+  w.until("enter send")  # the agent is asked again at once, so its next reply may run for a while: only a command that still runs keeps this away
 
 def signs(w):
   """Each sign completes what it names, and a wrong command keeps what was typed."""
