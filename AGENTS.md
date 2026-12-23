@@ -7,7 +7,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `window/window.py` is each part of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
-- `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
+- `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts the Rust that ships and what a model
   reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
   `land.py --look` says which branches wait and where they conflict, and `accept.py` runs the check of each criterion below.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
@@ -45,7 +45,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | - |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |
 | one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | - |
-| small-code | One person can read it all | 10,000 lines of Rust at most | - |
+| small-code | One person can read it all | 10,000 lines of Rust that ship at most, tests not counted. A line of more than 140 characters counts as two | uv run --no-project --with tiktoken python check/size.py |
 | no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
 | good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | - |
 | config-easy | A person sets furb without reading a guide | Each key can be changed by saying it, in the window, by a command and in the file, and acts within 1 s* with no restart. Each wrong value names its file, its line and what fits. With no file, furb works | - |

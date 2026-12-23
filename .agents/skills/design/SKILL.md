@@ -475,7 +475,7 @@ A law is held at the first of these steps that can hold it:
 
 ## Walls
 
-- At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
+- At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall at each landing.
 - At most 6,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
 - One command checks everything. It fails past its own bound of work.
 
