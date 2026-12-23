@@ -223,9 +223,18 @@ class Yard:
     with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/kept.db'}?mode=ro", uri=True)) as db:
       return json.loads((db.execute("select value from one where name = 'told'").fetchone() or ["0"])[0])
 
-  def log(self, kind, cause=False, agent="voice"):
+  async def beside(self, name):
+    """Another session of this person, in a folder of that name. No voice speaks there."""
+    room, known = self.base / name, {*self.home.glob("sessions/*/socket")}
+    (room / ".furb").mkdir(parents=True)
+    (room / ".furb/furb.toml").write_text("kits.voice.on = false\n")
+    subprocess.run(["git", "init", "-q", room], check=True)
+    subprocess.Popen([FURB, "serve", room], env=self.env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+    return (await until("another session", lambda: {*self.home.glob("sessions/*/socket")} - known)).pop().parent
+
+  def log(self, kind, cause=False, agent="voice", session=None):
     """The words of each entry of a kind of an agent: what it heard, or with cause what it did."""
-    with contextlib.closing(sqlite3.connect(f"file:{self.session / agent / 'log'}?mode=ro", uri=True)) as db:
+    with contextlib.closing(sqlite3.connect(f"file:{(session or self.session) / agent / 'log'}?mode=ro", uri=True)) as db:
       rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
 
@@ -389,6 +398,20 @@ async def works(yard, phone):
   assert len(phone.pulses()) == many, "it sounds of work and nothing works"
 
 
+async def elsewhere(yard, phone):
+  """He has something said to another session: it gets his words with where and when he said them, and he hears its answer with no word more of his.
+  Of two folders that hold the name, the one that has just this name is meant."""
+  there, near = await yard.beside("Big-Shop"), await yard.beside("big-shop-old")
+  await phone.speak(speech("Ask the big shop how far it is."))
+  await until("what the other session says", lambda: len(phone.told("rests")) == 2)
+  assert phone.texts("furb") == ["I ask it.", "All four parts are done."], phone.texts("furb")
+  asks = yard.log("ask", agent="main", session=there)
+  assert len(asks) == 1 and not yard.log("ask", agent="main", session=near), (asks, yard.log("ask", agent="main", session=near))
+  text, today = json.dumps(asks[0]), time.strftime("%Y")
+  assert all(one in text for one in ("How far are you, and what's \\\"left\\\"?", str(yard.room), today)), text
+  assert len(yard.log("message")) == 1, yard.log("message")
+
+
 async def over(yard, phone):
   """He speaks over the voice: it stops, and the agent reads what he did not hear with his next words."""
   await phone.speak(speech("Tell me the whole story of the project."))
@@ -515,6 +538,8 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   chosen: (["Pick a store.", "The table."], ['say("I look.")\nask(str, "pick a store", "main")', 'say("Files or a table?")', GIVE.replace('"true"', "'\"table\"'") + 'say(got, "main")', 'say("It is the table.")'],
     ['answer(await choose("Which store?", {"files": "a person can read them", "table": "fast with many rows"}, best="files", within=3600))']),
+  elsewhere: (["Ask the big shop how far it is."], ['say("I ask it.")\ntell_session("big shop", "How far are you, and what\'s \\"left\\"?")', 'say(re.search("All .+ done[.]", "\\n".join(text for name, text in history if name.startswith("bash")))[0])'],
+    ['answer("All four parts are done.")']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
   away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
@@ -528,6 +553,9 @@ PLANTS = [
   (asked, "room.py", 'if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):', "if False:"),
   (asked, "voice.py", "        room.passes()\n", "        pass\n"),
   (chosen, "room.py", "in said.get(\"looks\", {}).items()", "in ()"),
+  (elsewhere, "agent.py", '--in "$id" ask "He said', '--in "$id" say "He said'),
+  (elsewhere, "agent.py", "in the session of $PWD, on", "on"),
+  (elsewhere, "agent.py", "bare(part[last]) == to", "0"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),

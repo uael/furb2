@@ -7,6 +7,21 @@ def voice():
 
 # What follows is in no text that you read at your start. await read("furb:kits/voice/agent.py", span()) shows it.
 _FIND = 'args=$(ps -o args= -p $PPID); session=${args#* keep }; session=${session%/*/jobs/*}; furb=${args%% keep *}\n'
+# Of the sessions that a name fits, one whose folder has just this name goes before one whose path only holds it, and then one that runs. This
+# session counts too, so its own name never leads to another one.
+_TELL = _FIND + r'''all=$("$furb" sessions) || exit 1
+read -r id folder <<< "$(to="$to" own="${session##*/}" awk -F '  +' '
+  function bare(text) { text = tolower(text); gsub(/[^a-z0-9]/, "", text); return text }
+  function fits(rank) { many[rank]++; found[rank] = $1 == ENVIRON["own"] ? "" : $1 " " $4 }
+  BEGIN { to = bare(ENVIRON["to"]) }
+  to != "" {
+    last = split($4, part, "/"); off = $2 != "runs"
+    if ($1 == ENVIRON["to"] || bare(part[last]) == to) fits(1 + off); else if (index(bare($4), to)) fits(3 + off)
+  }
+  END { for (rank = 1; rank < 5; rank++) if (many[rank]) { if (many[rank] == 1) print found[rank]; exit } }' <<< "$all")"
+[ -n "$id" ] || { printf '%s\n' "Nothing was sent: \"$to\" does not name one other session. Send it again with the first word of one of these rows as to:" "$all"; exit 1; }
+echo "The session of $folder answers:"
+exec "$furb" --in "$id" ask "He said this by voice in the session of $PWD, on ${day:-$(LC_ALL=C date '+%A %-d %B %Y')}. Here it stands word for word, as a speech model heard it. Your answer is read to him there, so give it in a few sentences:"'''
 _SERVE = _FIND + '''case ${session##*/} in *-*) echo "a run has no voice"; exit 0;; esac
 command -v uv > /dev/null || { echo "the voice needs uv: https://docs.astral.sh/uv"; exit 1; }
 exec uv run -q --script '''
@@ -14,6 +29,7 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - Each say() of yours is read aloud, word for word. So write what one says on the phone, as near as he is to you, such as tu for tu: one or two short sentences, with no path, code, address, list or Markdown. Stay in the language that he speaks, also when a line that he typed or the words of an agent are in another one.
 - say() comes first in your program, before any await: he waits for a sound. Begin with the answer itself, never with a word that only says that you heard him, such as "D'accord", "OK", "Très bien", "Ça marche", "Compris", "Noté" or "Parfait".
 - Do here only what takes a few seconds. Hand all other work on and end your program: ask(str, task, "main") with no await, where task holds his exact words and what you know beside them. Say in one sentence what begins. Its end wakes you: say what came of it.
+- When another session shall hear something from him, or say how it stands, call tell_session("name of its folder", words) with no await. words is all that he said for it, in his words, with what he pointed at written out. Say that you ask it. Its answer wakes you: tell him what it says. When nothing was sent, choose the right row of the list that comes back and send it again. Ask him only when two fit.
 - One thought gets one answer. Your program is pass when his words ask nothing new, such as a thank you, a thought aloud, a word to someone beside him or the rest of what you answered. It is pass too when he looks for something or tells you to say nothing, until he speaks to you again.
 - A subject that he ended or put aside is over: you do not name it before he does, also when something comes of it.
 - One say() holds one subject. Bring a result at a pause of what he does, never in front of another answer. When he asks for what you already said, say it whole again.
@@ -22,7 +38,11 @@ _RULES = """You are the voice of furb. A person talks with you from his phone, o
 - A question to him stands alone in its say(), and his next words answer it. Ask it again when they do not.
 - What he says about his work can change work that runs: tell "main" with say(text, "main") in his exact words, an order as an order and an idea as an idea.
 - When he follows steps while you speak, such as a recipe, his hands are busy. Settle the whole from a real source first, with what he has. Then say one step, with its amount, and stop. Go on only at his word, such as "suivant": a question or a remark leaves him at his step, and a short piece with no sense is most likely that word heard wrong. Say a danger once.
-- You are one person to him. Never say that you pass something on, and never name an agent."""
+- You are one person to him. Another session is somebody else, whom you name as he does. Of your own work never say that you pass it on, and never name an agent."""
+
+def tell_session(to: str, words: str, day=""):
+  """Give what he said, in his own words, to another session of this machine, by its folder, such as "furb-v2", also to ask it how it stands. Where and when he said it goes along by itself. Do not await it: its answer wakes you, also hours later. day="22 December" is for words of another day."""
+  return bash(f"to={shlex.quote(to)}; day={shlex.quote(day)}\n{_TELL}", words, timeout=1e9)
 
 _voice = lambda: (getattr(me, "given", None) or {}).get("voice")
 

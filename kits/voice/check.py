@@ -1,6 +1,7 @@
 """One agent speaks, one server runs for it as long as the kit is on, and who speaks knows once how."""
 PROGRAMS = ["await voice()", "print(await voice())"]
-COMMANDS = ["/voice"]
+COMMANDS = ["/voice", "/tell_session furb-v2 are you done?"]
+LINES = {"/tell_session furb-v2 are you done?": {"to": "furb-v2", "words": "are you done?"}}
 PLANTS = [
   ("each new text of the kit makes one more agent that speaks", 'or getattr(me, "voice", None): return', "or False: return"),
   ("each agent of a session starts a server", "  if not _voice(): return\n  me.line, wait, told", "  me.line, wait, told"),
