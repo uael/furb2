@@ -25,7 +25,7 @@ def accounts():
     mine, why = [at for of, at in shut.items() if of in ("all", model)], known.get("why") or ""
     a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=who.get("org") or "", state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
     if who.get("out"): a.state, a.why = "signed out", who["out"]
-    elif full: a.state = f"full until {hour(a.opens)}"  # it is tried each half hour, but this is when it opens
+    elif full: a.state = f"full until {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", tried again {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
     return a
   those = [one(each.get("name") or f"account {n}") for n, each in enumerate(given("accounts", [{"name": "login"}]), 1)]
@@ -156,15 +156,16 @@ def paid(a):
   told = a.value[2] if a.kind == "reply" and a.value and len(a.value) > 2 else {}
   return (called(re.sub(r" \(.*\)$", "", told.get("who") or "")), told["passed"]) if "passed" in told else ("", "")
 
-payers = {}  # who gave the reply before each one
+payers, unmet = {}, {}  # who gave the reply before each one, and how many calls there were when none was found
 @wrap("program")
 def moved(below, i):
   """A quiet line where another account answers than before, so nobody has to ask why."""
   if i.call.words[2:] == [[["keep", ""]]]: return column()  # an agent at rest read its past again, and nobody said anything
   a, (name, why) = i.call, paid(i.call)
-  if name and i.key not in payers:
+  if name and i.key not in payers and unmet.get(i.key) != len(calls):
     row = lambda c: int(c.name.removeprefix("reply"))
     before = max((c for c in calls.values() if c.agent == a.agent and paid(c)[0] and row(c) < row(a)), key=row, default=None)
-    if before: payers[i.key] = paid(before)[0]  # with none it can still come, once more of the past is read
+    if before: payers[i.key] = paid(before)[0]
+    else: unmet[i.key] = len(calls)  # it can still come, once more of the past is read
   if not name or name == payers.get(i.key) or not why and i.key not in payers: return below
   return column("", text((f"{name} answers from here on: {why or 'it comes first of the accounts that are free'}", "dim"), lead=("⇄ ", "faint"), most=3), below)

@@ -95,8 +95,9 @@ def seconds(s):
 
 def many(n, one): return f"{n} {one}" + "s" * (n != 1)
 def short(value, most=200):
-  line = " ".join(str(value).split())
-  return line if len(line) <= most else line[:most - 1] + "…"
+  whole = str(value)
+  line = " ".join(whole[:most * 20].split())  # a long text is cut first, since each frame asks
+  return line if len(line) <= most and len(whole) <= most * 20 else line[:most - 1] + "…"
 def plain(value): return (re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value) if "\x1b" in value else value).replace("\r\n", "\n")
 
 INLINE = re.compile(r"`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*)\*(?!\w)|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?://[^\s)>\]]+)")
@@ -111,6 +112,7 @@ def inline(line, base=""):
   return [p for p in [*made, [line[at:], base]] if p[0]]
 
 PYTHON = re.compile(r"(#[^\n]*)|([rbf]{0,2}(?:'''[\s\S]*?(?:'''|$)|\"\"\"[\s\S]*?(?:\"\"\"|$)|'(?:\\.|[^'\\\n])*'?|\"(?:\\.|[^\"\\\n])*\"?))|\b(and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|if|import|in|is|lambda|match|not|or|pass|raise|return|try|while|with|yield|None|True|False)\b|\b(\d[\w.]*)|(\w+)(?=\()")
+@functools.lru_cache(4000)
 def python(code):
   """The pieces of a program, each in its color."""
   made, at = [], 0
@@ -372,7 +374,7 @@ class Call:
   end = value = error = answered = None
   line = row = 0  # the line of the program that made it, and its row in the log of its agent
   printed = ""  # what a program printed, or the fault that ended it, once its agent was told
-  def __init__(self, agent, name, kind, by, words, at): self.agent, self.name, self.kind, self.by, self.words, self.at = agent, name, kind, by, words, at
+  def __init__(self, agent, name, kind, by, words, at): self.agent, self.name, self.kind, self.by, self.words, self.at, self.known = agent, name, kind, by, words, at, {}
   @property
   def lasted(self): return (self.end or me.now) - self.at
 
@@ -396,6 +398,14 @@ def once(f):
     return me.frame[f]
   return got
 me.frame = None
+def lasting(f):
+  """What f says of a call, worked out anew only when something came to that call: what it wrote, what it printed, its end or that of a call that it made. No frame changes what has ended."""
+  def got(a, *x):
+    flow, made_ = live.get((a.agent, a.name)), programs.get((a.agent, a.name), ())
+    key = a.end, len(a.printed), len(flow.text) if flow else 0, len(made_), sum(b.end is not None for b in made_)
+    if a.known.get(f, ("",))[0] != key: a.known[f] = key, f(a, *x)
+    return a.known[f][1]
+  return got
 
 def running(agent=None):
   unended[:] = [a for a in unended if a.end is None]

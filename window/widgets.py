@@ -290,6 +290,15 @@ def called(b):
     case "ask", [to, _, said, *_]: return python(f"ask({quoted(short(said, 300))}, to={quoted(str(to))})")
   return label(b)
 
+@lasting
+def wrote(b):
+  """What a command wrote: how many lines hold something, the last of them, how many there are, and the last ROWS as they stand."""
+  flow = live.get((b.agent, b.name))
+  rows = plain(b.value[1] if b.value else str(b.error or "") if b.error != "stopped" else "stopped" if b.end else flow.text if flow else "").rstrip().split("\n")
+  full = [r for r in rows if r.strip()]
+  return len(full), full[-1].strip() if full else "", len(rows), rows[-ROWS:]
+ROWS = 400  # of one output, the most that the page shows
+
 def came_of(b):
   """What came of an act, in a few words for the end of its row."""
   few = lambda s, look="faint": [("  " + short(s, max(12, me.width // (2 if b.kind == "ask" else 3))), look)] if s else []
@@ -299,10 +308,9 @@ def came_of(b):
     if to not in agents: return few("waits for an answer", "warn")
     return few("".join(s for s, _ in pieces(doing(to)[0]))) if any(a.agent == to for a in going()) else []
   if b.kind == "bash":
-    flow = live.get((b.agent, b.name))
-    rows = [r.strip() for r in plain(b.value[1] if b.value else flow.text if flow else "").split("\n") if r.strip()]
+    count, last, *_ = wrote(b)
     if b.value and b.value[0]: return few(f"exit {b.value[0]}", "warn")
-    return few(rows[-1] if len(rows[-1]) <= 48 else many(len(rows), "line")) if rows else []
+    return few(last if len(last) <= 48 else many(count, "line"))
   if b.end is None: return []
   if b.kind == "write":
     signs = [r[0] for r in changes(b)]
@@ -334,6 +342,7 @@ def saying(code):
   said = re.sub(r"\\(.)", lambda e: {"n": "\n", "t": "  "}.get(e[1], e[1]), rest[:end.start()] if end else rest.removesuffix("\\"))
   return said if end else re.sub(r"\S+$", "", said)  # a word shows once it is whole, since a part of it can stand on a row that the whole does not fit
 
+@lasting
 def fell(a):
   """The fault that ended a program as (line, what it said), or None."""
   if not (m := re.search(r'^(Traceback \(most recent call last\):\n)?  File "[\w.-]+", line \d+', a.printed, re.M)): return None  # that of a test names a path
@@ -405,10 +414,9 @@ def told_value(v, most=200):
   if isinstance(v, list): return short(f"{many(len(v), 'item')}" + (f"   {told_value(v[0], most)}" if v else ""), most)
   return short(json.dumps(v, ensure_ascii=False), most)
 
+@lasting
 def unsaid(a, those):
-  """The lines that a program printed and that no call of it shows. A print or the end of a call can change them and no frame can, so they are worked out once for each."""
-  key = len(a.printed), len(those), sum(b.end is not None for b in those)
-  if getattr(a, "unsaid", ("",))[0] == key: return a.unsaid[1]
+  """The lines that a program printed and that no call of it shows."""
   said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
   said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
@@ -417,7 +425,6 @@ def unsaid(a, those):
   if rows:
     words_ = re.findall(r"\w+", " ".join(rows)); known = {*re.findall(r"\w+", shown)}
     if len(words_) > 5 and sum(w in known for w in words_) > 0.7 * len(words_): rows = []  # it is what a call above gave, in another form
-  a.unsaid = key, rows
   return rows
 MUCH = 40000  # letters: what a model reads of one text at most
 
@@ -506,17 +513,15 @@ def asked_(a, named=False, whole=False):
 @widget("call bash")
 def ran(a, named=False, whole=False):
   """What a command wrote: its end, and its exit code when that is not zero. The agent said which codes it takes, so only a program that stops is a fault."""
-  flow = live.get((a.agent, a.name))
-  wrote = plain(a.value[1] if a.value else str(a.error or "") if a.error != "stopped" else "stopped" if a.end else flow.text if flow else "").rstrip()
+  count, last, all_, rows = wrote(a)
   code = [(f"exit {a.value[0]}  ", "warn")] if a.value and a.value[0] else []
   if named:
-    if not wrote and not code: return None
-    rows, open_ = wrote.split("\n"), folds.get(f"{a.agent} {a.name}")
-    most = 400 if whole or open_ else 3
-    head = f"… {len(rows) - most} lines above" if len(rows) > most else "show less" if open_ and len(rows) > 3 else ""
+    if not count and not code: return None
+    open_ = folds.get(f"{a.agent} {a.name}")
+    most = ROWS if whole or open_ else 3
+    head = f"… {all_ - most} lines above" if all_ > most else "show less" if open_ and all_ > 3 else ""
     return column(text(*code, (head or rows[0], "faint" if head else "dim"), lead=sign(a) if a.end is not None else HOOK, cut=True, char=True, on=f"open {a.agent} {a.name}" if head else ""),
       text(("\n".join(rows[-most:] if head else rows[1:]), "dim"), lead=("  ", "aside"), char=True, cut=False, most=most + 1, tail=True) if len(rows) > 1 else None)
-  last = next((r.strip() for r in reversed(wrote.split("\n")) if r.strip()), "")
   return text(*label(a), ("   " if last or code else "", ""), *code, (short(last, 100), "dim"), lead=sign(a), right=after(a, named), cut=not whole, on=f"open {a.agent} {a.name}")
 
 seen_diffs = {}
