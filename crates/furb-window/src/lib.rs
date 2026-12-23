@@ -1,20 +1,20 @@
 //! What a person sees when he types `furb`.
 //!
-//! A *window* shows one session in a terminal. All that it draws and each key that it knows is Python, its *parts*, which run in a heap of
-//! their own. A person or a kit changes them while the window is open. This crate holds what the parts cannot reach: the terminal, the
+//! A *window* shows one session in a terminal. All that it draws and each key that it knows is Python, its *widgets*, which run in a sandbox of
+//! their own. A person or a kit changes them while the window is open. This crate holds what the widgets cannot reach: the terminal, the
 //! socket of the session, the clock and the disk.
 //!
 //! # How a window goes on
 //!
-//! It waits for a key, for a line of the session or for the next moment at which something is due. The parts then make one step and give the
+//! It waits for a key, for a line of the session or for the next moment at which something is due. The widgets then make one step and give the
 //! whole picture, and only what changed goes to the terminal.
 //!
 //! - The window starts the daemon of its session when none runs, and connects again when that one ends.
 //! - What a person began to write goes to the disk, so it outlives the window.
-//! - Parts that fail or compute too long are left out and begin again, and the window says so.
+//! - Widgets that fail or compute too long are left out and begin again, and the window says so.
 //! - Once a newer build of furb stands in the place of this one, the window goes on as that build.
 //!
-//! Only a key or a click of the person lets the parts speak for him: what a session says never makes the window send something in his name.
+//! Only a key or a click of the person lets the widgets speak for him: what a session says never makes the window send something in his name.
 
 use furb_config::Shipped;
 use furb_machine::files::Places;
@@ -35,10 +35,10 @@ pub enum Fault {
   /// A file or the terminal, and what the system said of it.
   #[error("{0}: {1}")]
   File(String, io::Error),
-  /// The parts gave a text that is no JSON.
+  /// The widgets gave a text that is no JSON.
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
-  /// The box in which the parts run failed.
+  /// The box in which the widgets run failed.
   #[error(transparent)]
   Agent(#[from] furb_agent::Fault),
   /// A text of furb or of a kit cannot be read.
@@ -60,9 +60,9 @@ pub struct Here<'a> {
   pub shipped: &'a Shipped,
   /// The folders from which the settings are read.
   pub places: &'a Places,
-  /// The folder of the guest, the Python in which the parts run.
-  pub guest: &'a Path,
-  /// The folder that keeps the compiled guest.
+  /// The folder of the interpreter, the Python in which the widgets run.
+  pub interpreter: &'a Path,
+  /// The folder that keeps the compiled interpreter.
   pub cache: &'a Path,
 }
 

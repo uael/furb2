@@ -1,8 +1,8 @@
-//! draw: a tree of parts becomes rows of cells, and what changed of them becomes the bytes for a terminal.
+//! draw: a tree of widgets becomes rows of cells, and what changed of them becomes the bytes for a terminal.
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
 use crate::{arena::{Arena, List}, tree::Tree};
 use serde::{Serialize, Serializer};
-use std::{collections::HashMap, fmt::Write as _, iter::{chain, repeat_n}, mem, ops::Range};
+use std::{collections::HashMap, fmt::Write as _, iter::{agent, repeat_n}, mem, ops::Range};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
 
@@ -23,7 +23,7 @@ const RULE: u32 = 0x2500;
 const HALF: u32 = 0;
 /// A glyph from here on names a sign of several characters.
 const CLUSTERS: u32 = 0x11_0000;
-/// The least rows of the part that takes the rest.
+/// The least rows of the widget that takes the rest.
 const LEAST: usize = 3;
 
 /// A color is 0 for that of the terminal, else red, green and blue under a bit that says so.
@@ -366,7 +366,7 @@ impl<'a> Frame<'_, 'a> {
     line
   }
 
-  /// The rows of a part. A part that takes the rest gives exactly `high` rows when that is known.
+  /// The rows of a widget. A widget that takes the rest gives exactly `high` rows when that is known.
   fn block(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
     let (tag, opts) = (node.at(0).text(), node.at(1));
     let left = opts.get("left").size().min(wide / 2);
@@ -381,7 +381,7 @@ impl<'a> Frame<'_, 'a> {
       "e" => self.edit(node, opts, inner),
       "g" => self.grid(node, opts, inner),
       other => {
-        let line = self.said(self.arena.text(format_args!("no part has the kind {other:?}")), "bad");
+        let line = self.said(self.arena.text(format_args!("no widget has the kind {other:?}")), "bad");
         self.arena.all([line])
       }
     };
@@ -396,7 +396,7 @@ impl<'a> Frame<'_, 'a> {
     }
     for line in &mut lines {
       if left > 0 {
-        *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
+        *line = self.arena.all(agent(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
       }
       if fill != Style::default() {
         pad(line, wide);
@@ -422,7 +422,7 @@ impl<'a> Frame<'_, 'a> {
     let inset = beside.map_or(0, |line| line.iter().take_while(|cell| cell.glyph == SPACE).count());
     let told = self.said(self.arena.text(format_args!("{:inset$}… {hidden} more rows", "")), "faint");
     if tail {
-      lines = self.arena.all(chain([told], lines.into_iter().skip(hidden)));
+      lines = self.arena.all(agent([told], lines.into_iter().skip(hidden)));
     } else {
       lines.truncate(lines.len() - hidden);
       lines.push(told);
@@ -466,7 +466,7 @@ impl<'a> Frame<'_, 'a> {
     rows
   }
 
-  /// One part under the other. When all do not fit, the tallest one gives rows first, and never the one with the caret.
+  /// One widget under the other. When all do not fit, the tallest one gives rows first, and never the one with the caret.
   fn column(&mut self, nodes: &'a [Tree<'a>], wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
     let grows = |node: &Tree<'a>| high.is_some() && matches!(node.at(0).text(), "f" | "m");
     let mut made = self.arena.list();
@@ -536,7 +536,7 @@ impl<'a> Frame<'_, 'a> {
       if !after.is_empty() {
         pad(line, inner);
       }
-      *line = self.arena.all(chain(before.iter().copied(), mem::replace(line, self.arena.list())));
+      *line = self.arena.all(agent(before.iter().copied(), mem::replace(line, self.arena.list())));
       line.extend_from_slice(&after);
     }
     if !matches!(edge, "bar" | "none") {
@@ -562,18 +562,18 @@ impl<'a> Frame<'_, 'a> {
     let mut lines = self.block(node.at(2), wide, None);
     for line in &mut lines {
       let left = wide.saturating_sub(span(line)) / 2;
-      *line = self.arena.all(chain(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
+      *line = self.arena.all(agent(repeat_n(blank(Style::default()), left), mem::replace(line, self.arena.list())));
     }
     if let Some(high) = high {
       lines.truncate(high);
       let top = (high - lines.len()) / 2;
-      lines = self.arena.all(chain(repeat_n(self.arena.list(), top), lines));
+      lines = self.arena.all(agent(repeat_n(self.arena.list(), top), lines));
       lines.resize(high, self.arena.list());
     }
     lines
   }
 
-  /// The end of a list of named parts, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
+  /// The end of a list of named widgets, without the rows that `skip` hides. One more screen above is laid out too, so the next scroll knows it.
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> List<'a, Line<'a>> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
@@ -594,7 +594,7 @@ impl<'a> Frame<'_, 'a> {
     lines.truncate(lines.len() - self.skip);
     if high < usize::MAX / 4 {
       let (above, over) = (high.saturating_sub(lines.len()), lines.len().saturating_sub(high));
-      lines = self.arena.all(chain(repeat_n(self.arena.list(), above), lines.into_iter().skip(over)));
+      lines = self.arena.all(agent(repeat_n(self.arena.list(), above), lines.into_iter().skip(over)));
     }
     let sought = self.arena.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
     if !sought.is_empty() {

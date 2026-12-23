@@ -2,12 +2,12 @@
 use super::*;
 use crate::count;
 
-/// Three calls of wasmtime, one for each door of the guest, and what `serde_json` takes to follow brackets and escapes. None is our own.
+/// Three calls of wasmtime, one for each socket of the interpreter, and what `serde_json` takes to follow brackets and escapes. None is our own.
 const KEY: u64 = 19;
 
-/// The parts of a window and its painter, with no terminal and no session.
+/// The widgets of a window and its painter, with no terminal and no session.
 struct Parts {
-  heap: Heap,
+  sandbox: Sandbox,
   painter: Painter,
   row: i64,
   bump: Bump,
@@ -25,10 +25,10 @@ impl Parts {
       self.events.add(&("type", typed)).unwrap();
     }
     self.row += 1;
-    block_on(self.heap.step(1e9, self.row, self.events.whole())).unwrap();
+    block_on(self.sandbox.step(1e9, self.row, self.events.whole())).unwrap();
     self.events.0.clear();
-    let said = self.heap.said().unwrap();
-    for (kind, one, _) in serde_json::from_str::<Vec<Ask>>(arena.copy(said.acts.get())).unwrap() {
+    let said = self.sandbox.said().unwrap();
+    for (kind, one, _) in serde_json::from_str::<Vec<Ask>>(arena.copy(said.calls.get())).unwrap() {
       if kind.get() == "\"theme\"" {
         self.painter.dress(Tree::of(one.get(), arena).unwrap());
       }
@@ -46,16 +46,16 @@ fn a_key() {
   let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
   let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
-  let guest = Guest::new(&home.join("guest"), &home).unwrap();
-  let base = json!([text("guest/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let heap = block_on(guest.wake(&block_on(guest.boot(&base)).unwrap(), 0)).unwrap();
-  let mut parts = Parts { heap, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
+  let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
+  let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
+  let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
+  let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("window/parts.py"))).unwrap();
+  parts.next.add(&("kit", "furb", text("window/widgets.py"))).unwrap();
   parts.step("");
   for n in 1..=200 {
-    let fact = json!({"n": n, "mind": "main", "row": n, "cause": 0, "at": 1e9, "said": ["say", "@bob", "@people", "", format!("thing **{n}** of many")], "cut": null});
-    parts.next.add(&("line", json!({"fact": fact}))).unwrap();
+    let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "cut": null});
+    parts.next.add(&("line", json!({"entry": entry}))).unwrap();
   }
   parts.step("");
   for _ in 0..32 {

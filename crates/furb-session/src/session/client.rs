@@ -14,7 +14,7 @@ pub(crate) struct Client {
   /// How much it was told of what no row holds: each `News` with a higher number is new to it.
   pub(crate) heard: u64,
   pub(crate) config: u64,
-  /// How far it read along with each act that runs.
+  /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
 }
 
@@ -33,7 +33,7 @@ impl<T: Serialize> Serialize for One<'_, T> {
   }
 }
 
-/// The JSON of an event, in one text of its own, since the log and the mind take it later.
+/// The JSON of an event, in one text of its own, since the log and the agent take it later.
 pub(crate) fn said(words: &impl Serialize) -> String {
   serde_json::to_string(words).unwrap_or_default()
 }

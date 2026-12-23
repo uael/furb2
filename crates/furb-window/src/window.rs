@@ -1,4 +1,4 @@
-//! window: what a person sees when he types `furb`. Its parts are Python in a heap of their own, and this holds what they cannot reach:
+//! window: what a person sees when he types `furb`. Its widgets are Python in a sandbox of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
 #[cfg(test)]
 mod counts;
@@ -8,7 +8,7 @@ mod term;
 use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, Shipped, stamp};
-use furb_agent::{Guest, Heap, Stopped};
+use furb_agent::{Interpreter, Sandbox, Stopped};
 use furb_machine::files;
 use futures_executor::block_on;
 use draw::Painter;
@@ -18,7 +18,7 @@ use serde_json::{json, value::RawValue};
 use std::{collections::BTreeMap, env, fmt::{self, Write as _}, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
-/// How often it looks for a new text of a part, and for the size of a terminal that does not tell it.
+/// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
 const WATCH: f64 = 0.25;
 /// How long a changed draft may stand in memory alone.
 const PAUSE: f64 = 0.5;
@@ -26,9 +26,9 @@ const PAUSE: f64 = 0.5;
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
 const MOST: u64 = 1 << 20;
-/// A step of the parts that computes longer than this is cut: about half a second.
+/// A step of the widgets that computes longer than this is cut: about half a second.
 const FUEL: u64 = 2_000_000_000;
-/// After so many faults of its heap in a row, a window ends and says why.
+/// After so many faults of its sandbox in a row, a window ends and says why.
 const FAULTS: u32 = 3;
 
 enum Link {
@@ -36,7 +36,7 @@ enum Link {
   Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
 }
 
-/// What the heap of a window is made of: its kernel and its engine, and then each kit by its name.
+/// What the sandbox of a window is made of: its kernel and its engine, and then each kit by its name.
 #[derive(PartialEq, Eq)]
 struct Texts {
   base: String,
@@ -46,10 +46,10 @@ struct Texts {
 /// A file with its mark.
 type Stamp = (PathBuf, Mark);
 
-/// What the parts ask of the window: a kind and two words, of which some are null.
+/// What the widgets ask of the window: a kind and two words, of which some are null.
 type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
 
-/// What the parts must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
+/// What the widgets must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
 #[derive(Default)]
 struct Events(Vec<u8>);
 
@@ -86,8 +86,8 @@ enum Goes {
 
 struct Window<'a> {
   here: &'a Here<'a>,
-  guest: Guest,
-  heap: Heap,
+  interpreter: Interpreter,
+  sandbox: Sandbox,
   texts: Texts,
   config: Config,
   /// Each file of the texts, as it stood when they were read.
@@ -100,14 +100,14 @@ struct Window<'a> {
   row: i64,
   clock: Option<f64>,
   watch: f64,
-  /// What the parts keep, as JSON, and when it goes to the disk.
+  /// What the widgets keep, as JSON, and when it goes to the disk.
   state: String,
   due: f64,
   next: Events,
   faults: u32,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
-  /// The file that holds what the parts of this person keep.
+  /// The file that holds what the widgets of this person keep.
   kept: String,
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
@@ -141,7 +141,7 @@ fn settings(here: &Here<'_>) -> Config {
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
 fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
-  let base = ["guest/kernel.py", "window/kernel.py", "window/window.py", "window/parts.py"].map(|name| here.shipped.root.join(name));
+  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py", "window/widgets.py"].map(|name| here.shipped.root.join(name));
   let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
   let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
   let base = json!([kernel? + &over?, window?, []]).to_string();
@@ -149,21 +149,21 @@ fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
   Ok((Texts { base, kits }, stamps))
 }
 
-/// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
-fn fresh(here: &Here<'_>, guest: &Guest, texts: &Texts) -> Result<Heap> {
-  let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
-  let image = match fs::read(&path) {
-    Ok(image) => image,
+/// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
+fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
+  let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
+  let snapshot = match fs::read(&path) {
+    Ok(snapshot) => snapshot,
     Err(_) => {
-      let image = block_on(guest.boot(&texts.base))?;
-      files::replace(&path, &image).map_err(Fault::at(&path))?;
-      image
+      let snapshot = block_on(interpreter.boot(&texts.base))?;
+      files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
+      snapshot
     }
   };
-  Ok(block_on(guest.wake(&image, 0))?.with_fuel(FUEL))
+  Ok(block_on(interpreter.wake(&snapshot, 0))?.with_fuel(FUEL))
 }
 
-/// What the parts kept when they last ran, or nothing.
+/// What the widgets kept when they last ran, or nothing.
 fn old(here: &Here<'_>, kept: &str) -> Box<RawValue> {
   fs::read(here.site.session.join(kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_else(|| RawValue::NULL.to_owned())
 }
@@ -175,15 +175,15 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let term = Term::enter()?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
-  let guest = Guest::new(here.guest, here.cache)?;
-  let heap = fresh(here, &guest, &texts)?;
+  let interpreter = Interpreter::new(here.interpreter, here.cache)?;
+  let sandbox = fresh(here, &interpreter, &texts)?;
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let (size, old) = (term.size(), old(here, &kept));
   let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
   let build = built(&program);
   let mut window = Window {
-    here, guest, heap, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
+    here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
     next: Events::default(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
   };
   if let Some(said) = early {
@@ -207,21 +207,21 @@ fn only(text: &str, fits: impl Fn(char) -> bool) -> impl fmt::Display {
   fmt::from_fn(move |to| text.chars().filter(|sign| fits(*sign)).try_for_each(|sign| to.write_char(sign)))
 }
 
-/// Go on as the build that stands there now. The state of the parts stands on the disk, so the draft goes over.
+/// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
 fn again() -> Result<()> {
   let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
   Err(Fault::at(&program)(Command::new(&program).exec()))
 }
 
-/// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
+/// Try to reach the daemon, and start one when none answers. It gives what the widgets must hear.
 fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
   let Link::Down { child, next } = link else { return None };
   if *next > now {
     return None;
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.site.door()) && stream.set_nonblocking(true).is_ok() {
+  if let Ok(stream) = UnixStream::connect(here.site.socket()) && stream.set_nonblocking(true).is_ok() {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
     return Some(json!(["linked"]).to_string());
   }
@@ -252,10 +252,10 @@ fn last(here: &Here<'_>) -> String {
 }
 
 impl Window<'_> {
-  /// Give a new heap what it needs before its first frame.
+  /// Give a new sandbox what it needs before its first frame.
   fn begin(&mut self, old: &RawValue) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
-    // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
+    // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
@@ -337,7 +337,7 @@ impl Window<'_> {
     for input in inputs {
       self.said(&input, typed)?;
     }
-    if line { self.hear() } else { Ok(()) }
+    if line { self.receive() } else { Ok(()) }
   }
 
   fn said(&mut self, input: &Input<'_>, typed: &mut Events) -> Result<()> {
@@ -373,7 +373,7 @@ impl Window<'_> {
   }
 
   /// Send what waits, and read what the session said.
-  fn hear(&mut self) -> Result<()> {
+  fn receive(&mut self) -> Result<()> {
     let Link::Up { stream, rest, out } = &mut self.link else { return Ok(()) };
     let mut lost = false;
     while !out.is_empty() && !lost {
@@ -402,7 +402,7 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// Take each text of a part that changed, and the size of the terminal.
+  /// Take each text of a widget that changed, and the size of the terminal.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
     let new = built(&self.program);
@@ -444,11 +444,11 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// Begin again in a new heap, which reads the session anew. What the parts kept goes over.
+  /// Begin again in a new sandbox, which reads the session anew. What the widgets kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
     let old = old(self.here, &self.kept);
-    self.heap = fresh(self.here, &self.guest, &self.texts)?;
+    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
     self.next.0.clear();
     if matches!(self.link, Link::Up { .. }) {
       self.link = Link::Down { child: None, next: 0.0 };
@@ -459,20 +459,20 @@ impl Window<'_> {
     self.begin(&old)
   }
 
-  /// Give the events of one moment to the parts, do what they ask, and show what they give.
+  /// Give the events of one moment to the widgets, do what they ask, and show what they give.
   fn step(&mut self, acting: bool, events: &mut Events, arena: Arena<'_>) -> Result<()> {
     self.row += 1;
-    let done = block_on(self.heap.step(now(), self.row, events.whole()));
+    let done = block_on(self.sandbox.step(now(), self.row, events.whole()));
     events.0.clear();
-    let said = done.and_then(|()| self.heap.said()).map(|said| (said.clock, arena.copy(said.acts.get()), arena.copy(said.waits.get())));
-    let (clock, acts, tree) = match said {
+    let said = done.and_then(|()| self.sandbox.said()).map(|said| (said.clock, arena.copy(said.calls.get()), arena.copy(said.waits.get())));
+    let (clock, calls, tree) = match said {
       Ok(said) => said,
       Err(why) => return self.failed(why),
     };
     self.faults = 0;
     self.clock = clock;
-    for act in serde_json::from_str::<Vec<Ask>>(acts)? {
-      self.act(acting, act, arena)?;
+    for call in serde_json::from_str::<Vec<Ask>>(calls)? {
+      self.call(acting, call, arena)?;
     }
     let text = self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?;
     self.term.write(text.as_bytes())?;
@@ -482,7 +482,7 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// A step that has no answer: shut the kit whose part ran, or begin again in a new heap.
+  /// A step that has no answer: shut the kit whose widget ran, or begin again in a new sandbox.
   fn failed(&mut self, why: Stopped) -> Result<()> {
     self.faults += 1;
     let (guilty, why) = match why {
@@ -500,14 +500,14 @@ impl Window<'_> {
     self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
   }
 
-  fn act(&mut self, acting: bool, (kind, one, more): Ask<'_>, arena: Arena<'_>) -> Result<()> {
+  fn call(&mut self, acting: bool, (kind, one, more): Ask<'_>, arena: Arena<'_>) -> Result<()> {
     let (one, tree) = (one.get(), |json| Tree::of(json, arena));
     match tree(kind.get())?.text() {
       "send" => {
         // An event has a key. One that the state holds already began with a key press of an earlier step.
         let key = tree(one)?.get("key").text();
         if !key.is_empty() && !acting && matches!(tree(&self.state)?.get("sent").get(key), Tree::Nothing) {
-          self.next.add(&("note", "a part tried to speak for you with no key or click of yours"))?;
+          self.next.add(&("note", "a widget tried to speak for you with no key or click of yours"))?;
         } else if let Link::Up { out, .. } = &mut self.link {
           out.extend_from_slice(one.as_bytes());
           out.push(b'\n');
@@ -545,7 +545,7 @@ impl Window<'_> {
     Ok(())
   }
 
-  /// Write what the parts keep once its time came. It stays in memory too, since it says what a person sent.
+  /// Write what the widgets keep once its time came. It stays in memory too, since it says what a person sent.
   fn keep(&mut self, now: f64) -> Result<()> {
     if self.due <= now && self.due.is_finite() {
       self.due = f64::INFINITY;

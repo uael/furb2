@@ -1,13 +1,13 @@
-//! The files that a mind reads and writes, and how a kill leaves each of them whole.
+//! The files that an agent reads and writes, and how a kill leaves each of them whole.
 //!
-//! A *mind* is one model with its living Python. It names files by paths of its own, such as `~/notes.md` or `furb:kits/look.py`, and
+//! An *agent* is one model with its living Python. It names files by paths of its own, such as `~/notes.md` or `furb:kits/look.py`, and
 //! [`Places`] says where they are on the disk.
 //!
-//! # How a mind changes a file
+//! # How an agent changes a file
 //!
-//! 1. [`read`] or [`find`] gives the mind a text. [`Got::seen`] holds the digest of that text, which the caller keeps for the mind.
-//! 2. [`plan`] takes the new text and the digest that was kept. When another text stands there by now, or the mind never read the file,
-//!    it refuses, so a mind never writes over what it does not know. Nothing is written yet.
+//! 1. [`read`] or [`find`] gives the agent a text. [`Got::seen`] holds the digest of that text, which the caller keeps for the agent.
+//! 2. [`plan`] takes the new text and the digest that was kept. When another text stands there by now, or the agent never read the file,
+//!    it refuses, so an agent never writes over what it does not know. Nothing is written yet.
 //! 3. The caller keeps [`Change::before`] and [`Change::after`] where a kill does not reach them. Then it calls [`Change::make`].
 //! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made.
 //!
@@ -23,10 +23,10 @@ mod place;
 mod texts;
 mod whole;
 
-/// What a mind gets, or why not, in words for the model that asked.
-pub type Answer<T> = Result<T, String>;
+/// What an agent gets, or why not, in words for the model that asked.
+pub type Outcome<T> = Result<T, String>;
 
-/// Where a path of a mind can begin.
+/// Where a path of an agent can begin.
 #[derive(Clone, Debug)]
 pub struct Places {
   /// The folder of the session. A path with no other beginning is under it.
@@ -37,20 +37,20 @@ pub struct Places {
   pub furb: PathBuf,
 }
 
-/// Which files a mind looks for.
+/// Which files an agent looks for.
 #[derive(Clone, Debug)]
 pub struct Wanted {
   /// The paths. A star in one fits any part of one name, such as in `src/*.rs`. A name that begins with a dot must be asked for with that dot.
   pub patterns: Vec<String>,
-  /// The digest of each text that the mind has already, by its path. A file that still holds this text is left out.
+  /// The digest of each text that the agent has already, by its path. A file that still holds this text is left out.
   pub known: HashMap<String, String>,
   /// The most characters to give of each file, or 0 for all.
   pub most: usize,
-  /// The folder from which the paths go, itself a path of the mind.
+  /// The folder from which the paths go, itself a path of the agent.
   pub cwd: String,
 }
 
-/// What a mind gets, and what it knows from now on.
+/// What an agent gets, and what it knows from now on.
 #[derive(Debug)]
 pub struct Got {
   /// The value for its program.
@@ -74,30 +74,30 @@ pub struct Change {
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
 /// It refuses a file over 4 MiB and a file that is not UTF-8.
-pub fn read(places: &Places, path: &str, cwd: &str) -> Answer<Got> {
+pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   texts::read(places, path, cwd)
 }
 
 /// Gives each file that is wanted, as pairs of path and text in the order of the patterns.
 ///
-/// A file that cannot be read is left out. Of a longer file than [`Wanted::most`] the mind gets the beginning, and it does not count as
-/// seen, so the mind cannot replace a text of which it knows a part.
+/// A file that cannot be read is left out. Of a longer file than [`Wanted::most`] the agent gets the beginning, and it does not count as
+/// seen, so the agent cannot replace a text of which it knows a part.
 pub fn find(places: &Places, wanted: &Wanted) -> Got {
   texts::find(places, wanted)
 }
 
-/// Checks that a mind may put `new` in the place of the file at `real`, and writes nothing.
+/// Checks that an agent may put `new` in the place of the file at `real`, and writes nothing.
 ///
-/// `seen` is the digest that the mind last had of this file. A file that is not there yet needs none. `path` is the name that the mind
+/// `seen` is the digest that the agent last had of this file. A file that is not there yet needs none. `path` is the name that the agent
 /// gave, for the words of a refusal.
-pub fn plan(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Answer<Change> {
+pub fn plan(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Outcome<Change> {
   texts::plan(real, path, new, seen)
 }
 
 /// Whether a change stands on the disk, for one that a kill may have cut off.
 ///
 /// It fails when the file holds neither the old text nor the new one, since someone else wrote it then.
-pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<bool> {
+pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
   texts::stands(path, before, after)
 }
 
@@ -125,17 +125,17 @@ pub fn digest(text: &[u8]) -> String {
 }
 
 impl Places {
-  /// Where a path of a mind is on the disk. `cwd` is the folder from which the mind counts, or `.` for the folder of the session.
+  /// Where a path of an agent is on the disk. `cwd` is the folder from which the agent counts, or `.` for the folder of the session.
   pub fn real(&self, cwd: &str, path: &str) -> PathBuf {
     place::real(self, cwd, path)
   }
 }
 
 impl Change {
-  /// Writes the new text, and gives its length for the mind.
+  /// Writes the new text, and gives its length for the agent.
   ///
   /// The file is read once more right before, since a command can have changed it after [`plan`]. Then this refuses.
-  pub fn make(&self) -> Answer<Got> {
+  pub fn make(&self) -> Outcome<Got> {
     texts::make(self)
   }
 

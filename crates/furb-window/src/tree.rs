@@ -81,12 +81,12 @@ impl<'a> Visitor<'a> for Within<'a> {
     Ok(Tree::Number(number))
   }
 
-  #[expect(clippy::cast_precision_loss, reason = "a number of a part is far below 2^53")]
+  #[expect(clippy::cast_precision_loss, reason = "a number of a widget is far below 2^53")]
   fn visit_u64<E: Error>(self, number: u64) -> result::Result<Tree<'a>, E> {
     Ok(Tree::Number(number as f64))
   }
 
-  #[expect(clippy::cast_precision_loss, reason = "a number of a part is far below 2^53")]
+  #[expect(clippy::cast_precision_loss, reason = "a number of a widget is far below 2^53")]
   fn visit_i64<E: Error>(self, number: i64) -> result::Result<Tree<'a>, E> {
     Ok(Tree::Number(number as f64))
   }

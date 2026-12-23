@@ -1,4 +1,4 @@
-//! door: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
+//! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
 use crate::{Asked, Caller, KEPT, Look, MAIN};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize};
@@ -10,7 +10,7 @@ const MOST: usize = 32 << 20;
 /// So much of it is read at once.
 const PART: usize = 16 << 10;
 
-/// The JSON of an event, in one text of its own, since the log and the mind take it later.
+/// The JSON of an event, in one text of its own, since the log and the agent take it later.
 fn said(words: &impl Serialize) -> String {
   serde_json::to_string(words).unwrap_or_default()
 }
@@ -22,7 +22,7 @@ struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 #[derive(Deserialize)]
 struct Line<'a> {
   who: Option<String>,
-  facts: Option<i64>,
+  entries: Option<i64>,
   last: Option<i64>,
   before: Option<i64>,
   most: Option<i64>,
@@ -40,13 +40,13 @@ struct Line<'a> {
   #[serde(borrow)]
   say: Option<Word<'a>>,
   #[serde(borrow)]
-  prompt: Option<Word<'a>>,
+  ask: Option<Word<'a>>,
   #[serde(borrow)]
   command: Option<Word<'a>>,
   #[serde(borrow, default)]
-  shape: Cow<'a, str>,
+  answer_type: Cow<'a, str>,
   #[serde(borrow, default)]
-  craft: Vec<Word<'a>>,
+  first_programs: Vec<Word<'a>>,
   #[serde(borrow)]
   stop: Option<Word<'a>>,
   #[serde(borrow)]
@@ -61,7 +61,7 @@ impl Caller {
     if let Some(who) = &line.who {
       self.who = format!("@{}", who.trim_start_matches('@'));
     }
-    if let Some(from) = line.facts {
+    if let Some(from) = line.entries {
       (self.from, self.last) = (Some(from), line.last);
     }
     if let Some(before) = line.before {
@@ -77,17 +77,17 @@ impl Caller {
       return Ok(Asked::Look { key, look });
     }
     let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
-    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, .. } = line;
-    if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
+    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
+    if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
     }
     let said = if let Some(text) = say {
-      said(&("say", &self.who, reader, about, text))
-    } else if let Some(text) = prompt {
-      said(&("prompt", (), if shape.is_empty() { "str" } else { &shape }, text, craft))
+      said(&("message", &self.who, reader, about, text))
+    } else if let Some(text) = ask {
+      said(&("ask", (), if answer_type.is_empty() { "str" } else { &answer_type }, text, first_programs))
     } else if let Some(text) = &command {
       said(&("command", &self.who, text))
     } else if let Some(name) = stop {

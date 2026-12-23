@@ -1,2 +1,2 @@
 about = "The AGENTS.md of the folders that you work in, or else their CLAUDE.md."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start

@@ -1,13 +1,13 @@
 """counts.py: what each path of furb takes from the global allocator, and the lines of furb that take it.
 
   python3 check/counts.py            the calls and the bytes of each path
-  python3 check/counts.py key act    these paths alone, each with the lines that take the most
+  python3 check/counts.py key call    these paths alone, each with the lines that take the most
 
 The bounds stand in the tests that it runs, which `check/all.py tests` runs too. It exits 1 when one does not hold."""
 import os, re, sys
 from all import CARGO, alone, ran
 
-PATHS = {"message": "a_message", "act": "a_step_with_an_act", "key": "a_key", "open": "an_open"}
+PATHS = {"message": "a_message", "call": "a_step_with_an_call", "key": "a_key", "open": "an_open"}
 
 def main(names):
   if wrong := [name for name in names if name not in PATHS]: sys.exit(f"no path is named {', '.join(wrong)}: take {', '.join(PATHS)}")

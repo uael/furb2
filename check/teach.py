@@ -3,7 +3,7 @@
 Each case gives one task to `furb run` on a copy of this repository at HEAD. The proof of a case runs before the work, where it must fail,
 and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
 which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
-the doctrine. The folder of each case stays until its next run, with the log of its session under h/sessions."""
+the instructions. The folder of each case stays until its next run, with the log of its session under h/sessions."""
 import ast, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
 sys.dont_write_bytecode = True
 import kills
@@ -12,16 +12,16 @@ ROOT, LIMIT, UV = pathlib.Path(__file__).resolve().parents[1], 420, "uv run -q -
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
 SWAP = "from orders import TEXTS, Walk; T = Walk(TEXTS, []).furb.Text; assert T('a', 'x\\ny\\nz\\n').swap(1, 3) == 'z\\ny\\nx\\n'"
 TASKS = {
-  "rename": (f"""Rename the function say of text/engine.py to note, everywhere in this repository where that function is meant. The event "say" keeps its
-name, and so does each other function that is called say. It is right when `{UV} check/shows.py` and `{UV} check/replies.py` pass and
-`{UV} check/orders.py 1 5` prints no "its place is gone". Close with the files that you changed and what the checks printed.""",
-    f"""grep -q '^def note(' text/engine.py && ! grep -nE '(^|[^.a-z_])say\\(' text/engine.py kits/*/mind.py && grep -q 'furb.note(' guest/kernel.py && ! grep -q 'furb.say(' guest/kernel.py &&
-grep -q '^def say(' kits/claude/claude.py && {UV} check/shows.py && {UV} check/replies.py && ! {UV} check/orders.py 1 5 | grep 'its place is gone'"""),
-  "find": ("""Which functions of text/engine.py can take a prompt out of `prompts`, themselves or by a function that they call, and from where can each be
-reached, in text/, guest/ and kits/? Close with one line for each, as file:line, name, and what reaches it.""",
-    "for name in end close hear; do echo \"$ANSWER\" | grep -qw $name || exit 1; done"),
+  "rename": (f"""Rename the function to_inbox of text/engine.py to note, everywhere in this repository where that function is meant. Each other function
+keeps its name. It is right when `{UV} check/shows.py` and `{UV} check/replies.py` pass and
+`{UV} check/orders.py 1 5` prints no "its place is gone". Answer with the files that you changed and what the checks printed.""",
+    f"""grep -q '^def note(' text/engine.py && ! grep -nE '(^|[^.a-z_])to_inbox\\(' text/engine.py kits/*/agent.py && grep -q 'furb.note(' interpreter/kernel.py && ! grep -q 'furb.to_inbox(' interpreter/kernel.py &&
+grep -q '^def say(' text/engine.py && {UV} check/shows.py && {UV} check/replies.py && ! {UV} check/orders.py 1 5 | grep 'its place is gone'"""),
+  "find": ("""Which functions of text/engine.py can take an ask out of `asks`, themselves or by a function that they call, and from where can each be
+reached, in text/, interpreter/ and kits/? Answer with one line for each, as file:line, name, and what reaches it.""",
+    "for name in end answer receive; do echo \"$ANSWER\" | grep -qw $name || exit 1; done"),
   "add": (f"""Give the class Text of text/engine.py a method swap(a, b) that gives a new Text with the lines a and b in each other's place. It refuses a
-number that is no line, as edit does. Add its cases to check/shows.py, with a planted fault that they see. Close with what `{UV} check/shows.py` printed.""",
+number that is no line, as edit does. Add its cases to check/shows.py, with a planted fault that they see. Answer with what `{UV} check/shows.py` printed.""",
     f"""{UV} check/shows.py && echo "$ANSWER" | grep -q 'cases hold' && (cd check && {UV} -c "{SWAP}") && sed -i.bak 's/def swap(/def unswapped(/' text/engine.py &&
 {{ ! {UV} check/shows.py; seen=$?; mv text/engine.py.bak text/engine.py; exit $seen; }}"""),
 }
@@ -32,11 +32,11 @@ def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
   codes, raised, asks = [], 0, []
   for log in place.glob("h/sessions/*/log"):  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
-    for kind, said in sqlite3.connect(log).execute("select kind, said from fact order by n"):
+    for kind, said in sqlite3.connect(log).execute("select kind, said from entry order by n"):
       words = json.loads(said)
       if kind == "done" and str(words[1]).startswith("reply") and words[2]: codes.append(words[2][0])
       if kind == "reply": raised += sum("Traceback (most" in text for _, text in words[4])
-      if kind == "prompt" and words[2] == "@people": asks.append(words[4])
+      if kind == "ask" and words[2] == "@people": asks.append(words[4])
   return codes, raised, asks
 
 def python(code):

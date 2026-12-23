@@ -1,14 +1,14 @@
-//! Each setting and each kit of furb, and the texts that they give a mind to run on.
+//! Each setting and each kit of furb, and the texts that they give an agent to run on.
 //!
 //! A *setting* has a key, such as `model`. Its value comes from a line of a `furb.toml`, or it is the default. A *kit* is a folder that adds
-//! something to furb: code for each mind, a part of the window, or a program that asks models. A *mind* is one model with its living
+//! something to furb: code for each agent, a part of the window, or a program that asks models. An *agent* is one model with its living
 //! Python, and that Python runs on *texts*: the kernel, the engine, and the code of each kit that is on.
 //!
-//! # From the files to a mind
+//! # From the files to an agent
 //!
 //! 1. [`Shipped`] says where furb, its home and the settings of the person stand.
 //! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong, and all others hold.
-//! 3. [`Shipped::texts`] gives what a new mind runs on under these settings, and [`Shipped::system`] what its model reads first.
+//! 3. [`Shipped::texts`] gives what a new agent runs on under these settings, and [`Shipped::system`] what its model reads first.
 //! 4. [`Config::stale`] says when a file changed. [`Config::again`] then reads them anew, and [`Config::changes`] gives what is now another.
 //!
 //! # Which value holds
@@ -19,7 +19,7 @@
 //!
 //! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
 
-use furb_machine::files::{Answer, Places};
+use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
 use std::{collections::BTreeMap, path::{Path, PathBuf}, result};
 
@@ -38,9 +38,9 @@ pub type Result<T> = result::Result<T, Fault>;
 /// Where furb stands, and what the command line says of it.
 #[derive(Clone, Debug)]
 pub struct Shipped {
-  /// The folder with `text`, `guest` and `kits`.
+  /// The folder with `text`, `interpreter` and `kits`.
   pub root: PathBuf,
-  /// The folder of the person, where sessions, images and his own kits stand.
+  /// The folder of the person, where sessions, snapshots and his own kits stand.
   pub home: PathBuf,
   /// The file with the settings of the person.
   pub mine: PathBuf,
@@ -88,10 +88,10 @@ pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 /// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
 pub type Mark = Option<(i64, i64, u64, u64)>;
 
-/// The code of a kit for a mind: the name of the kit, the code, and the settings of the kit.
+/// The code of a kit for an agent: the name of the kit, the code, and the settings of the kit.
 pub type Run = (String, String, Value);
 
-/// What a mind runs on.
+/// What an agent runs on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Texts {
   /// The code that steps the engine.
@@ -112,12 +112,12 @@ pub fn stamp(path: &Path) -> Mark {
   config::stamp(path)
 }
 
-/// The text that gives a mind that lives already another kernel. The mind hears it as it hears another engine.
+/// The text that gives an agent that lives already another kernel. The agent hears it as it hears another engine.
 pub fn renewal(kernel: &str) -> String {
   shipped::renewal(kernel)
 }
 
-/// What a kit brings to a mind, or nothing when it brings no code.
+/// What a kit brings to an agent, or nothing when it brings no code.
 pub fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
   shipped::run(config, kit)
 }
@@ -161,7 +161,7 @@ impl Config {
   }
 
   /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
-  pub fn told(&self, which: &str) -> Answer<String> {
+  pub fn told(&self, which: &str) -> Outcome<String> {
     self.0.told(which)
   }
 
@@ -176,13 +176,13 @@ impl Config {
   }
 
   /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
-  pub fn wants(&self, key: &str, said: &Value) -> Answer<Option<Value>> {
+  pub fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
     self.0.wants(key, said)
   }
 
   /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
   /// stays as it stands. These settings do not change: read them [`again`](Self::again).
-  pub fn set(&self, shipped: &Shipped, places: &Places, wish: &Wish) -> Answer<String> {
+  pub fn set(&self, shipped: &Shipped, places: &Places, wish: &Wish) -> Outcome<String> {
     self.0.set(shipped, places, wish)
   }
 }
@@ -204,8 +204,8 @@ impl Config {
     self.0.running()
   }
 
-  /// A kit that a mind takes by itself, or why it cannot, such as that a person turned it off.
-  pub fn wanted(&self, name: &str) -> Answer<&Kit> {
+  /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
+  pub fn wanted(&self, name: &str) -> Outcome<&Kit> {
     self.0.wanted(name)
   }
 
@@ -228,7 +228,7 @@ impl Kit {
 }
 
 impl Shipped {
-  /// What a mind runs on under these settings.
+  /// What an agent runs on under these settings.
   pub fn texts(&self, config: &Config) -> Result<Texts> {
     shipped::texts(self, config)
   }
@@ -238,7 +238,7 @@ impl Shipped {
     shipped::windows(config)
   }
 
-  /// What the model of a mind reads before its turns: how to work here, and the code that runs under it. A kit that the mind took by itself
+  /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
   /// stands in its turns, so taking one leaves the start of each request as it was.
   pub fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
     shipped::system(self, config, texts)
@@ -246,12 +246,12 @@ impl Shipped {
 }
 
 impl Texts {
-  /// The texts as JSON, which is how the guest takes them.
+  /// The texts as JSON, which is how the interpreter takes them.
   pub fn said(&self) -> String {
     shipped::said(self)
   }
 
-  /// The digest of these texts, which names the image that they give.
+  /// The digest of these texts, which names the snapshot that they give.
   pub fn digest(&self) -> String {
     shipped::digest(self)
   }
@@ -261,7 +261,7 @@ impl Texts {
     shipped::of(said)
   }
 
-  /// Makes of these texts those that hold after an event of a mind. Most events change none.
+  /// Makes of these texts those that hold after an event of an agent. Most events change none.
   pub fn after(&mut self, said: &str) -> Result<()> {
     shipped::after(self, said)
   }
