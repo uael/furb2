@@ -1,4 +1,4 @@
-"""ready.py [MODEL] [wishes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model, on
+"""ready.py [MODEL] [wishes | makes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model, on
 the accounts of the furb.toml that FURB_ACCOUNTS names.
 
 The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
@@ -7,7 +7,10 @@ The word that is asked for is made as the command runs, so no model can guess it
 The folder of the session stays until the next run on that model.
 
 With the word wishes, the person asks for several things in one message, takes one back in the next, and asks a new session what he wanted.
-Each thing must stand on his list in his words, end by a proof or by his word, and be known to an agent that never read the messages."""
+Each thing must stand on his list in his words, end by a proof or by his word, and be known to an agent that never read the messages.
+
+With the word makes, the person asks in his own words for a part of the window that furb does not have. It must stand in the open window, answer a
+press and leave his draft alone. Then he keeps it for all his sessions, and a new one must have it, with nothing left in the project."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte"]
@@ -69,9 +72,23 @@ def answer(w, sent):
     return word and came and [said[4] for kind in ("message", "say") for n, said in entries(w, kind) if n > came and not said[1].startswith("@") and word in str(said[4])]
   return until(w, "an answer with the word of pack.py", held)[0]
 
+def over(w):
+  """Each call that ended or was stopped."""
+  return {said[1] for _, said in entries(w, "done")} | {said[2] for _, said in entries(w, "stop")}
+
 def flying(w, *kinds):
-  ended = {said[1] for _, said in entries(w, "done")}
+  ended = over(w)
   return [n for kind in kinds or ("reply",) for n, _ in entries(w, kind) if f"{kind}{n}" not in ended]
+
+def rests(w, wait=240):
+  """Wait until nothing runs any more, or until only an answer of the person is missing."""
+  quiet, end = 0, time.monotonic() + wait
+  while quiet < 12:
+    assert time.monotonic() < end, f"no rest came:\n{w.text()}"
+    w.rest(0.5)
+    ended = over(w)
+    asks = any(f"ask{n}" not in ended and any(str(one).startswith("@") for one in said[1:3]) for n, said in entries(w, "ask"))
+    quiet = 0 if flying(w, *(("reply",) if asks else ("reply", "bash", "files", "write", "read"))) else quiet + 1
 
 def work(w):
   def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
@@ -111,10 +128,7 @@ ASKED = "What did I ask of you here before, and what of it is done? Answer in on
 def wishes(w):
   def sent(text):
     """Send a message, and wait until nothing runs any more."""
-    n, quiet, end = send(w, text), 0, time.monotonic() + 240
-    while quiet < 12:
-      assert time.monotonic() < end, f"no rest came:\n{w.text()}"
-      w.rest(0.5); quiet = 0 if flying(w, "reply", "bash", "files", "write", "read") else quiet + 1
+    n = send(w, text); rests(w)
     return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
   def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
   w.until("to main ", 30)
@@ -130,14 +144,43 @@ def wishes(w):
   told = sent(WHOLE)
   assert all(words in told for words in ("Also I want a file NOTES.txt with one line on what the page does", "Actually forget NOTES.txt, I do not want it any more")), told
 
+MAKE = "Make me a list of my tasks beside the input, where a press on one says that it is done. My tasks are buy milk, call Bob and water the plants."
+KEEP = "I like it. Keep it for each session of mine."
+
+def makes(w):
+  began = time.monotonic()
+  def note(what): print(f"  {time.monotonic() - began:5.1f} s  {what}, {len(entries(w, 'reply'))} replies", flush=True)
+  def places(word): return [(line.rindex(word), y) for y, line in enumerate(w.screen.display) if word in line]
+  def drawn(word): return [[w.screen.buffer[y][n] for n in range(max(0, x - 6), x + len(word))] for x, y in places(word)]
+  def ticks():
+    """One of the places where a task stands takes a press: that task looks another way then, no other one does, and the draft is still there."""
+    for x, y in reversed(places("call Bob")):  # from the input upwards, since a press on a question of the agent answers it
+      was, other = drawn("call Bob"), drawn("buy milk")
+      w.press(x + 2, y + 1); w.point(1, 1); w.rest(1)
+      if drawn("call Bob") != was: break
+    else: raise AssertionError(f"a press on a task changes nothing:\n{w.text()}")
+    assert drawn("buy milk") == other, f"a press on one task changes another:\n{w.text()}"
+    assert "a draft" in w.text(), f"the draft is gone:\n{w.text()}"
+  w.until("to main ", 30)
+  assert not places("call Bob"), "the task stands there before the wish, so it proves nothing"
+  send(w, MAKE); w.type("a draft"); rests(w, 900); note("the wish is done"); print(w.text(), flush=True)
+  ticks(); note("a press ticks a task")
+  w.type("\x15"); send(w, KEEP); rests(w, 600); note("he keeps it")
+  left = [str(path.relative_to(w.room)) for path in w.room.rglob("*") if path.is_file() and path.name not in FILES and (path.parts[len(w.room.parts)] != ".furb" or "kits" in path.parts)]
+  assert not left, f"what he made for himself stands in the project: {left}"
+  w.daemon(); w.kill(); w.session().rename(w.base / "first"); w.open(); w.until("to main ", 30); w.type("a draft")
+  for task in "buy milk", "call Bob", "water the plants": until(w, f"{task} in a new session", lambda: places(task), 20)
+  ticks(); note("a new session has the list, and a press ticks a task"); print(w.text())
+
 def main():
-  model, plays = sys.argv[1] if len(sys.argv) > 1 else "sonnet", wishes if "wishes" in sys.argv[2:] else work
+  words = {one.__name__: one for one in (wishes, makes)}
+  model, plays = next((word for word in sys.argv[1:] if word not in words), "sonnet"), next((words[word] for word in sys.argv[1:] if word in words), work)
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True)
   env = alone(base, model, furb="home", home="person")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
-  began, w, bad = time.monotonic(), Window(base, env=env | {"TERM": "xterm-256color"}), None  # Claude Code finds its login by the name of the user
+  began, w, bad = time.monotonic(), Window(base, *((120, 40) if plays is makes else ()), env=env | {"TERM": "xterm-256color"}), None  # Claude Code finds its login by the name of the user
   try: plays(w)
   except AssertionError as why: bad = why
   finally:
