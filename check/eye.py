@@ -86,6 +86,9 @@ def windows():
     if not (left / "home/furb.toml").exists() and time.time() - left.stat().st_mtime > 600: shutil.rmtree(left, ignore_errors=True)
   for left in BEDS.iterdir():  # a bed that ended stays for who opens it again today, at some 6 GB each
     if (left / "home").exists() and not left.with_name(f"{left.name}.sock").exists() and time.time() - left.stat().st_mtime > KEPT: ends(left); shutil.rmtree(left, ignore_errors=True)
+  if old := [one for one in (*snapshots.iterdir(), *(BEDS / "bin").glob("furb-*")) if time.time() - one.lstat().st_ctime > KEPT]:  # each landing brings a program and its first snapshots: 6 GB came in seven hours
+    used = subprocess.run(["ps", "-axo", "command="], stdout=subprocess.PIPE, universal_newlines=True).stdout + os.environ["FURB_BIN"] + "".join(one.read_text() for one in BEDS.glob("*/furb"))
+    for one in old: one.name in used or one.unlink(missing_ok=True)
   words, sys.argv = sys.argv, ["eye"]
   import paint, window
   sys.argv, window.Window.paper, window.Window.terminal = words, paint.PAPER[False], "kitty(0.41.1)"
