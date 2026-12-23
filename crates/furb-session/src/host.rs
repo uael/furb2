@@ -128,7 +128,6 @@ impl Host {
         host.agents.insert(name, session);
       }
     }
-    host.people.last(host.agents.values().map(|session| session.at).fold(0.0, f64::max));
     Ok(host)
   }
 
