@@ -23,7 +23,7 @@ PLANTS = [
   ("a broken statement is taken for words", "and not keyword.iskeyword(row.split()[0]) ", ""), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return text\n", ""),
   ("words after a program refuse it", "tail = len(body) if at is None else at - 1", "tail = len(body)"), ("a line loses its number", 'else "" for row in part]', 'else "" for row in part if row]'),
-  ("the past keeps the words", 'event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")', "pass"),
+  ("the past keeps the words", "mended(text, room, ran) if last else text", "text"),
 ]
 
 def faults(texts):

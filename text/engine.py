@@ -165,12 +165,8 @@ def stop(name):
   if one := (running | calls).get(name): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
-    halt(p)
+    _halt(p)
   else: raise Refused(f"nothing named {name} runs")
-
-def halt(p):
-  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
-  if p.id != "room": end(p)
 
 def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place such as "src/log.rs:12". Nobody reads what you print."""
@@ -234,7 +230,7 @@ def receive(kind, *words):
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
-    case ["stop", id] if id in asks: halt(asks[id])
+    case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
     case ["wrote", id, at, text] if id in calls and at == len(calls[id].got): _write(calls[id], text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
@@ -318,7 +314,7 @@ def ask_model():
   return True
 
 async def run(p, name, parts):
-  """One program of yours. Each statement runs once it is whole, while you write the next. A raise ends it alone, and what you still write, and your turn holds what ran."""
+  """One program of yours. Each statement runs once you wrote it. A raise ends it alone, with what you still write, and your turn holds what ran."""
   asking.set(p)
   program.set(name)
   code = ""
@@ -386,6 +382,11 @@ def _awaits(a):
     raise
   a.heard = True
   return a.result()
+
+def _halt(p):
+  """Stop all that runs for an ask, but no call that another one awaits."""
+  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  if p.id != "room": end(p)
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
