@@ -94,14 +94,14 @@ impl Session {
     let right = self.gives(&asker, word, may)?.and_then(|(right, _, may)| if may == May::Nothing { Err("an invitation gives a right: read, speak or command".to_owned()) } else { Ok(right) });
     match right {
       Err(why) => self.answer(&asker, Err(why)),
-      Ok(right) if self.again(&asker, &right)? => {}
+      Ok(right) if self.repeated(&asker, &right)? => {}
       Ok(right) => return Ok(Some(Task::Admit { asker, right, keys: self.keys.clone(), name: word.trim_start_matches('@').to_owned(), key: key.to_owned() })),
     }
     Ok(None)
   }
 
   /// Whether the log holds this change already, since who asks says it again after a lost link.
-  fn again(&mut self, asker: &Asker, right: &Value) -> Result<bool> {
+  fn repeated(&mut self, asker: &Asker, right: &Value) -> Result<bool> {
     let Asker::Client { client, key, who } = asker else { return Ok(false) };
     self.known(&Event { mind: String::new(), key: Some(format!("{who} {key}")), said: right.to_string(), settles: Vec::new(), client: Some((*client, key.clone())) })
   }
@@ -125,7 +125,7 @@ impl Session {
       Ok(right) => right,
       Err(why) => { self.answer(asker, Err(why)); return Ok(None); }
     };
-    if self.again(asker, &right)? {
+    if self.repeated(asker, &right)? {
       return Ok(None);
     }
     if let Err(why) = self.people.known(&name) {

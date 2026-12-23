@@ -7,55 +7,65 @@ description: Use before you write or review Rust that awaits, starts a process, 
 
 ## One thread
 
-One thread runs each task, under `#[tokio::main(flavor = "local")]`. So no future needs `Send`, no value needs `Arc` or a lock, and nothing changes a value between two awaits but the code that you read. Take the first form that fits.
-1. **Futures in one function** borrow its state. A fixed number takes `join!` or `select!`, a changing number takes `FuturesUnordered` with a bound.
-2. **A task** is what fails alone: a panic ends its task with each future in it. The owner spawns it with `JoinSet::spawn_local` and awaits it with `join_next_with_id`, which gives a panic as an error with the id of its task. A `JoinSet` that drops ends its tasks.
-3. **A message** asks another task for what it owns: `tokio::sync::mpsc`, with the reply in an `unsync::oneshot`. A stream with one sender and no reply takes `unsync::spsc`. Never put a reply in it: when its receiver drops, the queue keeps the request and the asker waits for ever.
-4. **Another thread** takes only what blocks or computes for long, by value, in `spawn_blocking`. No drop can stop it and the exit waits for it, so its work has a limit of its own.
+One thread owns a session: `session::live` is the future of one `Runtime::block_on`, which asks neither `Send` nor `'static`. So a future borrows, its state needs no `Arc` and no mutex, and nothing changes a value between two awaits but the code of that thread. Only what the guest holds and calls is `Send`, as the `Arc` of its library, since wasmtime asks for it. Take the first form that fits.
+1. **Futures in one function** borrow its state. A fixed number takes `join!` or `select_biased!`, a changing number takes `FuturesUnordered`.
+2. **A `Task` of the loop** owns what it needs and ends as a `Done`. `Session::took` is the one place that hears it, changes the state and gives the tasks that follow. So no channel stands between two parts.
+3. **Another thread** takes only what blocks or computes for long, by value, in `spawn_blocking`, as `apart` does. Its closure and its value are `Send` and `'static`.
 
 ```rust
-pub async fn serve(from: &impl Source, mut asks: mpsc::Receiver<Ask>) -> Sizes {
+async fn serve(from: &impl Source, asks: Vec<Ask>, most: Duration) -> Sizes {
   let mut sizes = Sizes::default();
-  let mut work = FuturesUnordered::new();
+  let mut work: FuturesUnordered<_> = asks.into_iter().map(|ask| fetch(from, ask)).collect();
+  let mut late = pin!(sleep(most).fuse());
   loop {
-    tokio::select! {
-      Some(ask) = asks.recv(), if work.len() < AT_ONCE => work.push(fetch(from, ask)),
-      Some((ask, page)) = work.next() => sizes.took(ask, &page),
-      else => return sizes,
+    select_biased! {
+      () = late => return sizes,
+      done = work.next() => match done {
+        Some((ask, page)) => sizes.took(ask, &page),
+        None => return sizes,
+      },
     }
   }
 }
 ```
 
-`sizes` has one owner, each `fetch` borrows `from`, and the loop ends when the askers left and each fetch ended. `took` is a plain `fn`, so no `await` can split a change and no drop can leave half of one.
+`sizes` has one owner, each `fetch` borrows `from`, and the loop ends when each fetch ended or the time is over. `took` is a plain `fn`, so no `await` can split a change and no drop can leave half of one.
 
 - The arms of such a loop await nothing. While an arm waits, no future of `work` goes on, and an arm that waits for one of them never ends.
-- The append of a log and its sync stay on the one thread, so no `await` splits the check, the store and the change.
-- A protocol with a peer is one `async fn`: its awaits are its steps, and their order is the protocol. What must survive is stored before the next step.
-- Write `async fn`, in a trait too.
-- A result that several await is an `unsync::OnceCell`. When the first caller fails or leaves, the next one runs the work again.
+- The check, the commit and the change of the state stand between two awaits, so the log is written on the thread of the loop.
+- A future of `FuturesUnordered` that panics ends the whole loop. A panic in `spawn_blocking` comes back as `JoinError::Panicked`.
+- `compio::runtime::spawn` takes only a `'static` future, and a dropped `JoinHandle` cancels it. Nothing here needs it.
+- The pool has 256 threads. Each job that the daemon awaits holds one, and so does each `Child::wait`. With all of them busy, the next `spawn_blocking` stops the loop itself until one is free.
+- A read or a write takes its buffer by value and gives it back in a `BufResult`. `&UnixStream` reads and writes, so one future can read a stream while another writes it.
 
 ## Cancel and stop
 
-- A future can end at each `await`: `select!`, a timeout, `try_join!` and a lost client drop it. Ask at each one what is lost. What must reach its end is a task whose owner outlives the asker.
-- In a `select!` loop, `recv` and `accept` lose nothing when dropped. A `sleep` starts again at each turn: `sleep_until` a time that you keep. `send` loses its message: `reserve` first on `tokio`, and `try_send` on `unsync` gives it back, whether the channel is full or closed. `write_all` and `read_exact` lose their place: pin the future outside the loop and poll `&mut` it.
-- `select!` takes a ready branch at random. Write `biased;` when one must win, such as the stop.
-- A full channel has a chosen answer: wait, refuse or drop. Requests go one way between two owners and replies go by `oneshot`, which never waits: two owners that wait on the full inbox of each other never wake.
-- Each wait on a process, a peer or the network has a limit, and its error names what it waited for.
-- To stop: take no new work, tell the tasks, await them up to a limit, then abort.
+- A future can end at each `await`: `select_biased!`, `timeout` and `try_join!` drop it. Ask at each one what is lost. What must reach its end is a `Task`, since the loop drops one only when it ends itself.
+- Drop no `accept`, `read` or `write` that has begun: the driver does it as soon as the socket is ready, so a connection or bytes go with the future. `write_all` also loses its place. Push it to the loop, or pin it outside and poll `&mut` it.
+- `spawn_blocking` that is dropped before its first poll never runs. One that has begun runs on, and nobody hears its end. The end of the process waits for no thread of the pool and cuts what runs there.
+- `sleep` counts from its first poll. An arm that makes one starts again at each turn, which is right only when the time is computed anew, as `rest` does. Else pin it outside the loop.
+- `timeout` drops the future that it takes. Give it `wait.as_mut()` when that one must go on.
+- `select_biased!` takes the first ready arm, so put first what must win, such as the stop. `select!` takes one at random.
+- `unix::signal` hears from its first poll until it ends or drops. Before and after that, the signal does what it does by default, and TERM ends the process. So poll it once before anything else, as `job::keep` does.
+- The log is the queue of each client, and `sends` reads on from the last row that this client got. So a slow client holds up nobody.
+- A wait on a process, a peer or the network has a limit, or it is an open act that a person sees by its name and can stop. Its error names what it waited for.
+- The daemon needs no orderly end: a kill at any moment is one. Only `furb run` ends its jobs, with `job::quit`.
 
 ## Processes
 
-- A `Child` that drops runs on, and `kill_on_drop(true)` ends it without the processes that it started. So it leads a process group, and its owner is a type whose `Drop` signals the group with `rustix`. It takes the id from `Child::id`, which is gone once the leader is reaped, so the signal never meets a stranger. On macOS a process that forks at that moment escapes one signal: signal again until the system refuses, which there means that no live process is left, and give the loop a bound. A leader that ends by itself leaves its group alive.
-- Read both pipes while you wait, since a full pipe stops the child. A grandchild can hold a pipe open after the child ends: bound that read.
-- Work that must outlive this process takes a process group of its own, and under systemd a unit of its own, since the end of a unit ends all that it holds. Its end is a file, moved into place whole.
+- What must outlive the daemon is a job: a folder made whole, and a keeper, `furb keep <folder>`, in a session of its own. It gets the lock of the folder as its stdin, writes its claim before it starts the command, and puts `end` into its place whole. The daemon waits for the lock and reads that file, so a new daemon hears the end as well.
+- Where a future waits for a child, use `compio::process::Command`. `wait` takes the `Child` by value, so take its `id` first. A `Child` that drops runs on, and one that nobody waits for stays as a zombie. A `wait` that has begun still reaps its child after it was dropped.
+- `Child::kill` ends the leader alone. So a command leads a process group, and `rustix` signals the group. A leader that ends by itself leaves the rest of its group alive.
+- The number of a group is its own while one of its processes lives or its leader is not reaped. After that it can go to a stranger.
+- On macOS a process that forks at that moment can escape one signal: signal again, up to a bound, until the system refuses. A group where only ended processes are left answers `EPERM` there, and one that is gone answers `ESRCH`.
+- What a command writes goes to a file. A full pipe that nobody reads stops the child, one that a grandchild holds stays open after the child, and none outlives the daemon.
 
 ## Files
 
-- Replace a file whole: write a new file in the same folder, `sync_all`, `rename` it over the old one, then `sync_all` the folder.
-- A log only grows. Write a line with one `write_all`, and `sync_data` before anything acts on it. A new log needs a `sync_all` of its folder too.
-- Cut a torn last line at the open and after a write that failed. Read the log as bytes: a torn line can end inside a character.
+- Replace a file whole with `files::replace`: a new file in the same folder, `sync_all`, `rename` over the old one, then `sync_all` of the folder.
+- The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on a fact before its commit.
+- Read as bytes a file that still grows: its last character can be torn, as `job::more` allows for.
 - A stored or sent shape only grows. A new field has a default, a reader passes over what it does not know, and no name changes its meaning. A test reads a file of each older shape.
-- One writer holds `File::try_lock` as long as it writes, on a file that nobody replaces or deletes, since the lock is on the open file and not on its path. The system frees the lock of a dead process. A look at a pid file or a socket lets two processes that start at once both win.
+- One writer holds `File::try_lock` as long as it writes, on a file that nobody replaces or deletes, since the lock is on the open file and not on its path. A child that inherits the file holds the lock too, and the system frees it once each holder is gone. A look at a pid file or a socket lets two processes that start at once both win.
 - When an answer is lost, the effect can stand. Store the intent first, under a key that the next process computes again, and look for the effect before you repeat it.
 - A stored time comes from the system clock. A timer stands still while the machine sleeps, so a wait for a stored time reads that clock again at least each minute.

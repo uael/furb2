@@ -92,7 +92,7 @@ def work(w):
   print(w.text(), f"{len(asked)} replies, {sum(any('Traceback (most' in text for _, text in said[4]) for said in asked)} raised", sep="\n")
 
 def main():
-  model = sys.argv[1] if len(sys.argv) > 1 else "haiku"
+  model = sys.argv[1] if len(sys.argv) > 1 else "sonnet"
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True); (base / "home").mkdir()

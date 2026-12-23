@@ -127,7 +127,8 @@ fn serve(here: &Here) -> Result<()> {
   })
 }
 
-/// Tell each setting or one, or change one. It works on the files alone, so it needs no daemon, and one that runs sees the change by itself.
+/// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
+/// runs sees the change by itself.
 fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (place, words) = match words {
     ["--project", rest @ ..] => ("project", rest),
@@ -137,6 +138,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (places, all) = (here.places(), here.config());
   let told = match words {
     [] => all.told(""),
+    ["--schema"] => Ok(format!("{:#}", all.schema())),
     [key] => all.told(key),
     [key, value @ ..] => {
       let asked = serde_json::from_value(json!(["config", null, key, value.join(" "), place]))?;
@@ -156,6 +158,7 @@ furb sessions                         list the sessions of this machine
 furb --in <session> [...]             the same with a session of that name, from any folder
 furb run [--model <model>] <text>     do one task in a session of its own, and print its answer
 furb config [--here | --project] [<key> [<value>]]
+furb config --schema                  print the schema of furb.toml, for an editor
 furb serve <folder>";
 
 fn act() -> Result<()> {

@@ -340,7 +340,7 @@ def fact(n, mind, row, cause, at, said, cut=None, who=None, **_):
   if not mind:
     told = noted_people(kind, *w)
     return told and put("note", at, key, text=told, style="faint")
-  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut)}", style="bad")
+  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut.strip().split(chr(10))[-1])}", style="bad")
   if cause:
     a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at

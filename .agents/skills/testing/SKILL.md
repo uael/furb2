@@ -8,6 +8,8 @@ description: Use before you write, change or delete a test, or choose what prove
 A test protects a rule that a caller can see, through the public API. It stands when all the code behind it is written again.
 Before you add one, name the rule, the fault that breaks it, and why no type, lint or other test holds it.
 A type that refuses the wrong use needs no test. When its refusal must stay, write it as a `compile_fail` doc test beside a twin that compiles and differs in that one place, since stable Rust does not check the code of the error. `cargo test --doc` runs it, and nextest does not.
+A test of a race asserts that the race came, as "a stop stood in the log and no mark in the folder at the kill", and fails with "this proves nothing" when it did not.
+`python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there.
 See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
 
 ## The pure core: try them all
@@ -24,5 +26,18 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
 - A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.
+- A kill leaves what the kernel still holds, so it proves nothing on a loss of power. Name that gap, or drop the writes that were not synced.
+- A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
+- A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.
+- Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
+- A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
+
+## Sources
+
+Facts taken in our own words, with no text copied. A copy of their text must keep their notice.
+
+- [shenli/distributed-system-testing](https://github.com/shenli/distributed-system-testing/blob/bd60bf10c82fe1c2ff70dc04d0a91039920f961c/skills/executing-distributed-system-tests/SKILL.md), MIT: loss of power, faults that met nothing, small cases.
+- [theimpostor/distributed-system-testing](https://github.com/theimpostor/distributed-system-testing/blob/0e85a76d184953ed8ba5afdf07e42bb3be034a97/skills/designing-distributed-system-tests/SKILL.md), MIT: the window between a store and its effect.
+- [antithesishq/antithesis-skills](https://github.com/antithesishq/antithesis-skills/blob/e69e5722f9e860d7bdd7314c7e5de130e462b76d/antithesis-mutation-testing/SKILL.md), Apache-2.0: the law that a planted fault names.

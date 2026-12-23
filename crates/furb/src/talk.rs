@@ -156,11 +156,13 @@ pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
       id = format!("prompt{row}");
     }
     let said = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice);
-    if said.is_some_and(|said| stopped(said, &id)) {
+    let main = line.pointer("/fact/mind").is_some_and(|mind| mind == MAIN);
+    if main && said.is_some_and(|said| stopped(said, &id)) {
       return Err(io::Error::other(STOPPED));
     }
     let Some([Value::String(kind), _, Value::String(name), value]) = said else { return Ok(false) };
-    if kind != "close" || *name != id {
+    // Each mind counts its own rows, so another one can have a prompt of the same name.
+    if kind != "close" || *name != id || !main {
       return Ok(false);
     }
     writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;

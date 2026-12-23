@@ -49,11 +49,12 @@ class Machine:
     told = run.communicate(say, timeout=60)[0]
     return run.returncode, told
   def said(self): return [json.loads(line) for line in self.ada("sqlite3 -readonly ~/.furb/sessions/*/log \"select said from fact where kind = 'say' order by n\"").splitlines()]
-  def until(self, sought, wait):
-    """The seconds until the people of the session are told so, while the windows of here stay unread."""
+  def until(self, sought, wait, *windows):
+    """The seconds until the people of the session are told so. The windows are read meanwhile, since one whose screen takes nothing stands still."""
     began = time.monotonic()
     while sought not in (told := self.furb("say", "/people")):
       if time.monotonic() - began > wait: raise AssertionError(f"{sought!r} did not come in {wait} s: {told}")
+      for window in windows: window.rest(0.1)
       time.sleep(0.5)
     return time.monotonic() - began
 
@@ -101,7 +102,7 @@ def judge(m):
     asleep = links(m.base, "bob")
     assert asleep, "no ssh of bob runs"
     for pid in asleep: os.kill(pid, signal.SIGSTOP)
-    print(f"    after {m.until('@bob may speak, gone', 90):.1f} s", flush=True)
+    print(f"    after {m.until('@bob is gone', 90, ada):.1f} s", flush=True)
     for pid in asleep: os.kill(pid, signal.SIGCONT)
     ada.rest(0.5)
     bob.until("● script", 40); ada.until("@bob is here", 40)

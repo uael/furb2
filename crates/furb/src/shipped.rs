@@ -3,8 +3,17 @@ use crate::{config::{Config, Kit}, fault::{Fault, Result}, log::digest};
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
 
-/// From here on the engine holds what teaches a model nothing. It runs, and nobody pays to read it.
+/// From here on the engine, or a kit, holds what teaches a model nothing. It runs, and nobody pays to read it.
 const REST: &str = "\n# What follows is in no text";
+
+/// The first line of a text that brings another kernel. A log keeps such texts, so it never changes.
+const KERNEL: &str = "# furb: another kernel\n";
+const RENEW: &str = include_str!("../../../guest/renew.py");
+
+/// The text that gives an open heap another kernel. It comes as one of the engine does, which a kernel of any age takes.
+pub(crate) fn renewal(kernel: &str) -> String {
+  format!("{RENEW}_renew({})\n", json!(kernel))
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct Shipped {
@@ -53,7 +62,10 @@ impl Texts {
   pub(crate) fn after(&mut self, said: &str) -> Result<()> {
     let words: Vec<Value> = serde_json::from_str(said)?;
     match words.as_slice() {
-      [Value::String(kind), Value::String(engine)] if kind == "furb" => engine.clone_into(&mut self.engine),
+      [Value::String(kind), Value::String(text)] if kind == "furb" => match text.strip_prefix(KERNEL).and_then(|text| text.rsplit_once("\n_renew(")) {
+        Some((_, kernel)) => self.kernel = serde_json::from_str(kernel.trim_end().trim_end_matches(')'))?,
+        None => text.clone_into(&mut self.engine),
+      },
       [Value::String(kind), Value::String(name), code, given @ ..] if kind == "kit" => {
         let at = self.kits.iter().position(|(known, ..)| known == name);
         match (at, code) {
@@ -97,8 +109,8 @@ impl Shipped {
   pub(crate) fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
     let doctrine = text(&self.root.join("text/doctrine.md"))?;
     let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
-    let engine = texts.engine.split_once(REST).map_or(texts.engine.as_str(), |(read, _)| read);
-    let codes = [("furb", engine)].into_iter().chain(kits);
-    Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{code}\n"))).collect())
+    let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
+    let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
+    Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
   }
 }

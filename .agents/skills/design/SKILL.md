@@ -57,11 +57,28 @@ What a word does between two awaits is thus one step. When a step runs past its 
 goes back, the log keeps the event as cut, and the chain hears why. The heap then opens again from its pages and the few events after
 them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
 
+After a cut the same mind goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
+event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only a
+mind that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
+bad event would then cost all that runs. To halt after two tries (10), since one bad wait then ends a session.
+
+Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
+two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
+who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
+
+A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
+Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
+hides one of its parts lies to `stop()` and to a count. A stop of a program that waits for others ends that program alone (90). As asyncio
+has it (35), one stop ended all that it waited for, and the program itself went on.
+
 ### 4. The name of an act
 
 The place of its row in the log (90). No counter exists, so two acts can never share a name, also across chains and copies.
 Refused: a counter in the heap (70), since a copy repeats it. The word, the task and the place (60), since it is long and only needed
 where words run again.
+
+An act that makes a mind stays open until the birth of that mind stands in the log, and the birth is the first event that the mind hears.
+A kill between the two brings the birth with the next start, so no copy ever takes itself for its source.
 
 ### 5. Where the rules of a session live
 
@@ -84,10 +101,12 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A keeper
+that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
 
 A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
-starts, since only the loop of the session starts one, after it read that no stop stands.
+starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
+the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job.
 
 ### 8. The room
 
@@ -164,7 +183,8 @@ The price is about 32 MB for each window.
 ### 13. How v2 improves itself
 
 `trial()` plays the log of a real session again on another text, in a heap that is thrown away, with no model and no command. `change()`
-then gives that text to the open session and cuts no word. A fault becomes a cut of the log that fails before its repair. A new build
+then gives that text to the open session and cuts no word. The kernel changes in an open heap too: `guest/renew.py` comes as an event that a
+kernel of any age takes, and an act under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
 ### 14. What stays out until the core holds
@@ -235,14 +255,20 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
 One Rust type holds the keys. The defaults, `furb config`, the form, the messages and the schema for an editor come from it, so none can
-differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own. The schema for an editor is
-not built yet.
+differ. One function reads the files and gives a value. Nothing else looks for a setting, so a test gets its own.
 
 What the build added:
 
 - `furb config <key> <value>` writes where the value comes from now: your file, or the part of it for this project. `--here` names that part,
   and `--project` names the file that the project shares. The word `default` takes a value out of the file.
 - `FURB_HOME` moves `furb.toml` with all else that furb keeps, so a check never touches the file of a person.
+- `furb config --schema` prints the JSON Schema of the folder where it runs, with each kit that stands there, on or off. In the part of
+  another project any name of a kit passes, since that folder can hold kits of its own.
+- The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
+  the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
+- The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
+  would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
 - The daemon looks at the files each 0.5 s while someone looks on or work runs, and it reads them again when one has changed.
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
@@ -342,7 +368,10 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 | `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
-- `write(text)` shows what changed since the read, and refuses a file that changed on the disk since then.
+- `write(text)` shows what changed since the read. It carries the digest of the text that it was made from, and it is refused when the file
+  holds another one, whoever wrote it. A look at a part of a file gives no right to write it.
+- The writes of one file run one after the other, by whatever spelling of its path, and the check and the write are one turn. Writes of
+  different files run at once.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
@@ -408,7 +437,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
-- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. `check/replies.py` holds it.
+- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `tell()`. `check/replies.py` holds it.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
 - **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
 - **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
@@ -416,9 +445,13 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
 - **A job with no end and a free lock was cut.** Only its keeper was killed: the command went on past its limit while the log said that it had ended. Another keeper now takes over.
 - **An act that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+- **A step that raises can be answered with a fault in the place of its event.** The fault of a real session lay in what already waited, so each later event failed too, and the session stood still with nothing said. A step now takes away one thing more at each try.
+- **The name of a mind and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
 - **The mind that takes a prompt away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each prompt that its reader heard and no longer names in what it waits for.
 - **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
 - **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.
 - **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
+- **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.
