@@ -1,7 +1,7 @@
 """apart.py: the core names no kit. It exits 1 on a hit.
 It names no second agent either: one log is one agent, and a kit alone knows several.
 
-What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds. In Rust and in the
+What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds and the file does not bind itself. In Rust and in the
 window a word such as `start_agent` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
 setting of a kit. In the code of the window each name that it does not bind itself counts: a kit offers its verbs itself. A call such as `agent`
 is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
@@ -26,6 +26,8 @@ verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinst
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("text/engine.py", "guard"): "a word of Swift, which begins no definition",
+  ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
+  ("window/widgets.py", "wake"): "the field of a state that says which command ends it", ("window/widgets.py", "/wake"): "the command for a state that names none",
   ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
@@ -39,7 +41,11 @@ SECOND = {
 }
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
-named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)
+def binds(p):
+  """The functions and methods that a file makes itself: its own `step(` calls no verb of a kit."""
+  return {d.name for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))} if p.suffix == ".py" else set()
+
+def named(bound=()): return re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(v for v in verbs if v not in bound)), re.I)
 valued = re.compile(r"""(?<!\[)(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|(?:^|/)(%s)$|/(%s)\b|\b(%s)\(|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), *["|".join(others)] * 3, "|".join(kits)), re.I)  # a verb is also English, as in `older messages`, so it counts as a whole name, a command or a call
 
@@ -59,8 +65,8 @@ def hits(paths, form, parts=lines):
     for n, line in parts(p):
       if (found := form.search(line)) and (name, found[0]) not in OTHER: yield f"{name}:{n}: {found[0].strip()} in {line.strip()[:110]}"
 
-found = [*hits(words, named), *hits(rust, valued), *hits(window, offered, code)]
-missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
+found = [*(hit for p in words for hit in hits([p], named(binds(p)))), *hits(rust, valued), *hits(window, offered, code)]
+missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named().search(f"  x = {plant}")]
 missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + [form.format(v) for v in others for form in ("{}", "/{} now", "x = {}()")] + [f"kits.{k}.on" for k in kits] if not offered.search(plant)]
 holds = 0
