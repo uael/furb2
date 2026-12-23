@@ -63,6 +63,8 @@ RULES = [
   ("text/engine", "p", r"craft holds its first replies, by you,", "=first_programs run first, by you,"),
   ("text/engine", "s", r"a function from turns to those", "=a function from history to what"),
   ("text/engine", "s", r"parts of the turns that it is given", "=parts of the history that it is given"),
+  ("skills/design/", "p", r"(?<=\| was )`[^`\n]+`", None),  # the table of the words keeps the old ones
+  ("skills/design/", "p", r"alone, `heir`[^,]+, `craft` as\n[^,]+, `trial` as [^`]+`mine`", None),
   # plain English that only looks like an old word
   ("", "ps", r"\b(?:can|must) (?P<w>act)\b(?!\()", None),
   ("", "ps", r"\b(?:[Ii]t|right|file, and|nothing|who|which|person|config) (?P<w>acts)\b", None),
@@ -266,7 +268,7 @@ def branch(root, main):
     if git(root, "merge", "--no-edit", made + "^", ok=True) is None:
       sys.exit(f"{git(root, 'status', '--short')}\nthe main of before the new words does not merge by itself: solve it in the old words, commit, and run this again")
     faults = rename(root, True, True)
-    git(root, "add", "-A", "-u"); git(root, "add", *{to for path in git(root, "ls-tree", "-r", "--name-only", "HEAD").splitlines() if (to := moved(path)) != path and (pathlib.Path(root) / to).is_file()})
+    git(root, "add", "-u"); git(root, "add", *{to for path in git(root, "ls-tree", "-r", "--name-only", "HEAD").splitlines() if (to := moved(path)) != path and (pathlib.Path(root) / to).is_file()})
     tree = git(root, "write-tree")
     git(root, "reset", "-q", "--soft", git(root, "commit-tree", tree, "-p", "HEAD", "-p", made, "-m", "feat: Take the new words"))
     print("the branch has the new words. Repair each line above, run its checks, then: git merge", main)
