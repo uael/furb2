@@ -447,7 +447,7 @@ lines = [
   { says = "An editor uses it by the same protocol: it sends images, sets the effort beside the model, sees how full the context is and deletes a session.", run = "editor", at = "kits/acp" },
   { says = "Rex shows furb with its state.", run = "rex", at = "kits/rex" },
   { says = "The skills, commands, prompts, plugins and rules that he has in Claude Code and Codex are offered.", run = "walks:what a person has in Claude Code and Codex", at = "kits/skills" },
-  { says = "The servers of tools that he set up in Codex are offered.", at = "kits/mcp" },
+  { says = "The servers of tools that he set up in Codex are offered.", run = "mcp", at = "kits/mcp" },
   { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", at = "crates/furb-config" },
   { says = "Work that comes again at a time of day is begun by furb itself.", at = "kits" },
 ]
