@@ -48,8 +48,11 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. A check that
   is slow is a fault each time, so nobody gets used to it. By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
-- **Which program others use.** `target/ready/furb` of the main folder, the newest that was built, 90. Each landing puts it there whole, by one rename, so a kit and
+- **Which program others use.** `target/ready/furb` of the main folder, the newest that lives, 90. Each landing puts it there whole, by one rename, so a kit and
   the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
+- **When a build that landed reaches the others.** Once that very program, with its texts, started a daemon in a home of its own, opened its window and showed the answer to a message: `check/lives.py`, 90. It plays
+  while main moves and is pushed, so it adds about 1 to 3 s to a landing. When it fails, main has moved and `target/ready` stays, and the landing says the fault and its owner and exits 1. Before main moves 55: a
+  slow Mac would hold the work of all. Each window and each daemon tries the new build for itself, and no more, 60: each person then reads of the same fault.
 - **Which texts that program reads.** Those of its own commit, which stand beside it in `target/builds/<commit>`, and `target/ready` is a link that a landing moves by one rename, 88. A furb that
   began on the build of before keeps that whole until its daemon goes over to the new one, which it finds at the same link. The folder of a build goes once nobody runs it and no session begins again with it. The texts of the main folder 0: one half-written `text/engine.py` there stopped each new
   agent and session, and a landing changed the kits under a daemon that could not read them. One folder that each landing fills again 40: a reader meets the program of one commit with the texts of another.

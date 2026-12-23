@@ -1,6 +1,7 @@
 """land.py 'TITLE' PATH... | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
-The program that it built is then target/ready/furb of the main folder: the newest there is, and whole at each moment. A conflict or a build that fails moves nothing, and says where.
+The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
+an answer does not come (check/lives.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
 
 --after plays the checks of a change on main of now, in a tree of its own, and with --long the others, so a short one never waits for a long one. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
@@ -92,21 +93,24 @@ def land(branches, own=""):
   code, out = ran("cargo", "build", "-q", "-j", "8", "--workspace")
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   if mine: must("git", "reset", "-q", must("git", "rev-parse", "HEAD"), "--", *mine, at=ROOT)  # the files stand there already, and what came into them since stays open
-  built, ready = TREE / "target/debug/furb", ROOT / "target/ready/furb"
-  must(built, "--help")  # macOS reads a new program whole before its first run
+  built, ready = TREE / "target/debug/furb", ROOT / "target/ready"
+  at = placed(built, ready.with_name("builds"))
+  life = subprocess.Popen([sys.executable, "-B", TREE / "check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # while main moves, so it costs little
   before = must("git", "rev-parse", "main", at=ROOT)
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
-  stand(built, ready.parent)
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
-  must("git", "push", "-q", "origin", "main", at=ROOT)
+  code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
   print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), flush=True)
+  if fault := life.communicate()[0].strip() if life.wait() else "": stays(at, ready, before, fault)
+  else: stand(at, ready)
   lock.close()
   struck(before)
+  if code: print("the push did not go, and the next landing brings it:", out.strip())
+  if code or fault: sys.exit(1)
 
-def stand(built, ready):
-  """Put the program and the texts of its commit into one folder of target/builds, and let target/ready name it, by one rename. So no edit in a tree reaches a furb that runs, and one that began on the build of before keeps that whole."""
-  builds = ready.with_name("builds")
+def placed(built, builds):
+  """The folder of target/builds with this program and the texts of its commit."""
   new, at = builds / "new", builds / must("git", "rev-parse", "--short=9", "HEAD")
   if not at.exists():
     must("rm", "-rf", new)
@@ -115,6 +119,18 @@ def stand(built, ready):
     for name in ("text", "kits", "window", "interpreter"): must("cp", "-Rc", TREE / name, new / name)
     (new / "furb").touch()  # an open window knows a new build by this time, also when the program is the same
     new.rename(at)
+  return at
+
+def stays(at, ready, before, fault):
+  """Leave target/ready on the last build that lived, and say whose this one is."""
+  last = ready.resolve().name if ready.is_symlink() else before
+  if last != at.name: must("rm", "-rf", at)
+  print(f"main moved, and target/ready stays on {last[:9]}: check/lives.py says of the new program that {fault[-3000:]}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:")
+  print(must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD"), flush=True)
+
+def stand(at, ready):
+  """Let target/ready name that folder, by one rename. So no edit in a tree reaches a furb that runs, and one that began on the build of before keeps that whole."""
+  builds = at.parent
   if ready.is_dir() and not ready.is_symlink(): ready.rename(builds / "before")  # a folder until furb put the texts there too
   link = ready.with_name("ready.new")
   link.unlink(missing_ok=True)

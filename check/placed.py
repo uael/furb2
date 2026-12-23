@@ -2,7 +2,7 @@
 
   python3 check/placed.py
 
-It lands six times in a copy of this repository, whose build is a program that names its commit. Another one has two texts half written in the main folder meanwhile, a furb
+It lands eight times in a copy of this repository, whose build is a program that names its commit. The seventh does not live, by a stand-in for check/lives.py. Another one has two texts half written in the main folder meanwhile, a furb
 goes on from the first landing on, and a reader looks at target/ready all the time. Each planted fault is one in land.py, which the same run must see."""
 # /// script
 # requires-python = "==3.14.*"
@@ -17,11 +17,16 @@ from kills import ROOT, TMP
 
 PLANTS = [
   ("the texts come from the folder in which others write", 'must("cp", "-Rc", TREE / name', 'must("cp", "-Rc", ROOT / name', "is not that of its program"),
-  ("the program is there before its texts", '    must("cp", "-c", built, new / "furb")\n', '    must("cp", "-c", built, new / "furb")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n', "a reader met"),
+  ("the program is there before its texts", '    must("cp", "-c", built, new / "furb")\n', '    must("cp", "-c", built, new / "furb")\n    ready = builds.with_name("ready")\n    if ready.is_symlink(): ready.unlink(); ready.symlink_to("builds/new")\n', "a reader met"),
   ("the build of a furb that runs is taken away", 'and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip()', "", "that runs is gone"),
   ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone"),
   ("each build stays for ever", "[:-2]:", "[:0]:", "these builds stand"),
+  ("a build that does not live is given to all", 'if life.wait() else ""', 'if life.wait() < 0 else ""', "one that does not live"),
+  ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner"),
 ]
+LIVES = """import pathlib, sys
+sys.exit("planted" if "broken" in (pathlib.Path(sys.argv[1]).parent / "text/engine.py").read_text() else 0)
+"""
 CARGO = """#!/bin/sh
 mkdir -p target/debug
 printf '#!/bin/sh\\n# %s\\n[ "$1" = serve ] && sleep 300\\nexit 0\\n' $(git rev-parse HEAD) > target/debug/new
@@ -39,6 +44,8 @@ def played(box, plant=None):
   git("clone", "-q", "--shared", ROOT, main, at=TMP)
   git("checkout", "-q", "-B", "main", at=main)
   for name in ("check/land.py", "check/kills.py"): shutil.copy2(ROOT / name, main / name)  # as they stand here, committed or not
+  (main / "check/lives.py").write_text(LIVES)
+  git("add", "check", at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", "--allow-empty", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP)
   git("remote", "set-url", "origin", box / "origin", at=main)
@@ -58,28 +65,41 @@ def played(box, plant=None):
 
   def look():
     while not over.is_set():
-      at = pathlib.Path(os.path.realpath(main / "target/ready"))  # as furb finds its folder, once
+      try: at = pathlib.Path(os.path.realpath(main / "target/ready"))  # as furb finds its folder, once
+      except OSError: continue  # Python reads a link in two steps, and the rename came between them
       try: wrong = at != main / "target/ready" and whole(at)
       except (OSError, IndexError) as why: wrong = f"{why}"
       if wrong: return bad.append(f"a reader met {wrong}".replace(str(box), ""))
       time.sleep(0.001)
+
+  def landing(name, text):
+    (work / "text/engine.py").write_text(text)
+    git("-c", "core.hooksPath=/dev/null", "-c", f"user.name=owner {name}", "commit", "-qam", f"test: Landing {name}", at=work)
+    got = subprocess.run([sys.executable, "-B", land, "work"], cwd=main, capture_output=True, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")})
+    return got.returncode, got.stdout + got.stderr
   reader = threading.Thread(target=look)
   reader.start()
   try:
     for n in range(6):
-      with open(work / "text/engine.py", "a") as file: file.write(f"# landing {n}\n")
-      git("-c", "core.hooksPath=/dev/null", "commit", "-qam", f"test: Landing {n}", at=work)
-      got = subprocess.run([sys.executable, "-B", land, "work"], cwd=main, capture_output=True, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}", "FURB_HOME": str(box / "home")})
-      if got.returncode: return f"landing {n}: {got.stdout}{got.stderr}"
-      if not n: first = (main / "target/ready").resolve(); runs = subprocess.Popen([main / "target/ready/furb", "serve"], start_new_session=True)
+      code, said = landing(n, f"# landing {n}\n")
+      if code: return f"landing {n}: {said}"
+      if not n: first = (main / "target/ready").resolve(); runs = subprocess.Popen([first / "furb", "serve"], start_new_session=True)
       if n == 1: rests = (main / "target/ready").resolve(); note = box / "home/sessions/a/build.json"; note.parent.mkdir(parents=True); note.write_text(json.dumps({"root": str(rests)}))
+    if bad: return bad[0]
+    good = (main / "target/ready").resolve()
+    code, said = landing("bad", "# broken\n")
+    if (main / "target/ready").resolve() != good: return "one that does not live has the name"
+    if code != 1 or "planted" not in said or "owner bad: test: Landing bad" not in said: return f"one that does not live does not name its owner, or ended with {code}: {said}"
+    if git("rev-parse", "main", at=main) != git("rev-parse", "work", at=main) or (good.parent / git("rev-parse", "--short=9", "main", at=main)).exists(): return "one that does not live left its build, or did not land"
+    code, said = landing("repair", "# whole\n")
+    if code or (main / "target/ready").resolve() == good: return f"the repair ended with {code} and did not get the name: {said}"
     over.set()
     reader.join()
     names = {one.name for one in (main / "target/builds").iterdir()}
     if bad: return bad[0]
-    if not first.exists() or whole(first): return "the build of a furb that runs is gone"
+    if not first.exists() or (wrong := whole(first)): return f"the build of a furb that runs is gone{first.exists() and f': {wrong}' or ''}"
     if not rests.exists(): return "the build with which a session begins again is gone"
-    if "before" in names or len(names) != 5: return f"after six landings these builds stand: {names}"
+    if "before" in names or len(names) != 5: return f"after eight landings these builds stand: {names}"
     if (main / "kits/web/agent.py").read_text() != "half wri": return "the open edit of another is gone"
   finally:
     over.set()
@@ -92,7 +112,7 @@ def main():
   finally: shutil.rmtree(base, ignore_errors=True)
   text = (ROOT / "check/land.py").read_text()
   faults = [f"FAULT {right}"] * bool(right) + [f"FAULT not seen: {name}" for (name, old, _, law), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"6 landings with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"8 landings with a reader beside them, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())
