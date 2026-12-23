@@ -31,6 +31,10 @@ class Open(Session):
     more.mkdir()
     (more / "kit.toml").write_text('about = "Needs the other."\ndefault = true\nneeds = ["greets"]\n')
     (more / "agent.py").write_text('def twice(who: str):\n  """Say it twice."""\n  return kits["greets"].greet(who, 2) if "greets" in kits else "nobody greets"\n')
+    for name, about in ("both", 'about = "Needs one that is off by default, then the other."\ndefault = true\nneeds = ["lent", "greets"]\n'), ("lent", 'about = "Comes for who needs it."\n'):
+      (self.folder / "h/kits" / name).mkdir()
+      (self.folder / "h/kits" / name / "kit.toml").write_text(about)
+      (self.folder / "h/kits" / name / "agent.py").write_text("")
     (self.folder / "h/kits/scripted/words").write_text("say('seen')")
     self.mine, self.seen, self.config, self.can, self.keys = self.folder / "h/furb.toml", [], {}, [], 0
 
@@ -252,7 +256,8 @@ def check(s):
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
   s.open()
   law(s.value("model") == "scripted" and s.config["model"]["line"] == 1, "the file gives the model", s.config["model"])
-  law(s.config["kits.greets.on"].get("with") == ["more"], "the kits that go together are named", s.config["kits.greets.on"])
+  law(s.value("kits.lent.on") is True and "both needs it" in s.config["kits.lent.on"]["why"], "a kit brings one that is off by default", s.config["kits.lent.on"])
+  law(s.config["kits.greets.on"].get("with") == ["both", "more"], "the kits that go together are named", s.config["kits.greets.on"])
   law("greet" in s.can and "twice" in s.can, "a verb of a kit is a command", s.can)
   schema(s, law)
   foreign(s, law)
@@ -293,6 +298,7 @@ def check(s):
   before = replies()
   law("is false" in (got := s.command("/config kits.greets.on no")), "a kit goes off", got)
   law(s.value("kits.more.on") is False and "needs greets" in s.config["kits.more.on"].get("why", ""), "who needs it goes too", s.config["kits.more.on"])
+  law(s.value("kits.both.on") is False and s.value("kits.lent.on") is False, "nothing comes for a kit that cannot run", s.config["kits.both.on"], s.config["kits.lent.on"])
   s.wait("commands without the kit", WITHIN, lambda: "greet" not in s.can and "twice" not in s.can)
   law((got := s.command("/greet ada")).startswith("refused: no command has the name /greet"), "its verb is gone", got)
   law("turned off in" in (got := s.command("/kit greets")), "an agent cannot take what a person turned off", got)

@@ -467,17 +467,25 @@ impl Config {
     }
   }
 
-  /// A kit and those that it needs go together: what a person turned off stays off, and all else that is needed comes.
+  /// A kit and those that it needs go together. What a person turned off stays off, and so does each kit that cannot run without it. Only then does
+  /// what is left bring all that it needs, so nothing comes for a kit that does not run.
   fn join(&mut self) {
     let kits: Vec<(String, Vec<String>)> = self.kits.iter().map(|kit| (kit.name.clone(), kit.needs.clone())).collect();
     let needs = || kits.iter().flat_map(|(name, needs)| needs.iter().map(move |need| (name, need)));
-    while let Some((name, need)) = needs().find(|(name, need)| self.runs(name) && !self.runs(need)) {
-      let stays = self.key(&on(need)).is_none_or(|key| key.from.is_some() || key.why.is_some());
+    let mut off: BTreeSet<&String> = kits.iter().map(|(name, _)| name).filter(|name| !self.runs(name) && self.turned(name).is_some_and(|key| key.from.is_some())).collect();
+    while let Some((name, need)) = needs().find(|(name, need)| !off.contains(name) && (off.contains(need) || self.kit(need).is_none())) {
       let state = if self.kit(need).is_some() { "off" } else { "not there" };
-      let (which, why) = if stays { (name, format!("off, since it needs {need}, which is {state}")) } else { (need, format!("on, since {name} needs it")) };
-      if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == on(which)) {
-        (key.value, key.why) = (json!(!stays), Some(why));
-      }
+      self.turn(name, false, format!("off, since it needs {need}, which is {state}"));
+      off.insert(name);
+    }
+    while let Some((name, need)) = needs().find(|(name, need)| self.runs(name) && !self.runs(need)) {
+      self.turn(need, true, format!("on, since {name} needs it"));
+    }
+  }
+
+  fn turn(&mut self, kit: &str, to: bool, why: String) {
+    if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == on(kit)) {
+      (key.value, key.why) = (json!(to), Some(why));
     }
   }
 }
