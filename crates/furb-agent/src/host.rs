@@ -1,8 +1,8 @@
 //! The compiled interpreter: how it is made, and how a sandbox is made from it.
 
 use crate::{Fault, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
-use furb_machine::files::{digest, replace};
-use std::{collections::HashMap, fs::{self, File}, io::Read as _, path::Path, result, sync::Arc};
+use furb_machine::files::{Kept, Kind, digest, keep, kept, replace};
+use std::{collections::HashMap, fs, io::Read as _, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
@@ -13,6 +13,10 @@ const FUEL: u64 = 40_000_000_000;
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
+/// The length of a digest.
+const END: usize = 64;
+/// The memory of an agent that has heard nothing yet.
+const SNAPSHOT: Kind = Kind { name: "snapshot", version: 1 };
 
 pub(crate) struct Interpreter {
   engine: Engine,
@@ -93,19 +97,28 @@ impl Interpreter {
     Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
-  /// A sandbox that goes on from the snapshot of a file. Texts that have no snapshot get one there first.
-  pub(crate) async fn load(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox> {
-    if !path.is_file() {
-      let mut sandbox = self.fresh().await?;
-      let export = sandbox.boot.clone();
-      sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
-      replace(path, sandbox.memory()).map_err(at(path))?;
+  /// A sandbox that goes on from the snapshot of a file, which is made when it does not stand there whole.
+  pub(crate) async fn open(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox> {
+    if let Some(sandbox) = self.load(path, chance).await? {
+      return Ok(sandbox);
     }
-    let mut file = File::open(path).map_err(at(path))?;
-    let size = usize::try_from(file.metadata().map_err(at(path))?.len()).unwrap_or(usize::MAX);
+    let mut sandbox = self.fresh().await?;
+    let export = sandbox.boot.clone();
+    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
+    let snapshot = [sandbox.memory(), digest(sandbox.memory()).as_bytes()].concat();
+    keep(path, SNAPSHOT, &snapshot).map_err(at(path))?;
+    self.load(path, chance).await?.ok_or_else(|| interpreter("a snapshot changed as soon as it was made"))
+  }
+
+  /// A sandbox from the snapshot of a file, or nothing when no snapshot stands there whole. The file ends with the digest of the rest.
+  async fn load(&self, path: &Path, chance: i64) -> Result<Option<Sandbox>> {
+    let Kept::Whole(mut file, long) = kept(path, SNAPSHOT).map_err(at(path))? else { return Ok(None) };
+    let Some(long) = long.checked_sub(END).filter(|long| *long <= MOST) else { return Ok(None) };
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = chance.cast_unsigned();
-    file.read_exact(sandbox.part(0, size)?).map_err(at(path))?;
-    Ok(sandbox)
+    let (memory, mut end) = (sandbox.part(0, long)?, [0; END]);
+    file.read_exact(memory).and_then(|()| file.read_exact(&mut end)).map_err(at(path))?;
+    let whole = digest(memory).as_bytes() == end;
+    Ok(whole.then_some(sandbox))
   }
 }

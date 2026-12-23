@@ -28,16 +28,17 @@ class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   def __init__(self, base, wide=100, high=30, who="ada"):
     self.base, self.size = base, (wide, high)
-    self.room, self.who = base / "room", who
+    self.room, self.who, self.furb = base / "room", who, base / "furb" if (base / "furb").exists() else FURB
     self.open()
   def open(self):
     wide, high = self.size
     self.screen = pyte.Screen(wide, high)
     self.stream = pyte.ByteStream(self.screen)
+    self.modes = b""
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
+      os.execve(self.furb, ["furb"], {**os.environ, "FURB_ROOT": str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -47,6 +48,7 @@ class Window:
     if not select.select([self.fd], [], [], wait)[0]: return False
     try: got = os.read(self.fd, 1 << 16)
     except OSError: return False
+    self.modes = self.modes or got
     self.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
     return True
   def type(self, text):
@@ -218,8 +220,7 @@ def asks(w):
   w.until("got False and blue")
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
   w.until("stopped .*sleep 77", 5)
-  w.rest(0.5)
-  assert "running" not in w.text().splitlines()[-1], w.text()
+  w.until("enter send")  # the agent is asked again at once, so its next reply may run for a while: only a command that still runs keeps this away
 
 def signs(w):
   """Each sign completes what it names, and a wrong command keeps what was typed."""
@@ -334,6 +335,95 @@ def settings(w):
   assert "quiet = 45" not in (w.base / "home/furb.toml").read_text()
   w.type("\x1b"); w.until("enter send")
 
+EAR = '''#!/usr/bin/env python3
+import json, os, sys
+def emit(**line): print(json.dumps(line), flush=True)
+emit(args=sys.argv[1:], place=os.path.basename(os.getcwd()))
+for line in sys.stdin:
+  word = json.loads(line)["word"]
+  if word == "die": sys.exit("the wire is cut")
+  if word in ("busy", "free"): emit(busy=word == "busy")
+  emit(echo=word)
+open("ended", "w").close()
+'''
+USES = '''
+import json
+one = None
+seen = state("seen", lines=[])
+def hear(line): seen.lines.append(json.dumps(line).replace('"', "") if line else "END " + one.why)
+@wrap("top")
+def row(top): return column(top, text("SEEN " + " ".join(seen.lines[-4:])))
+@on("release")
+def up(name): seen.lines.append("UP-" + name)
+@key("f5")
+def start():
+  global one
+  one = Program("ear.py", hear, "one", 2)
+@key("f6")
+def busy(): one.say(word="busy")
+@key("f7")
+def free(): one.say(word="free")
+@key("f8")
+def die(): one.say(word="die")
+'''
+
+def uses(place):
+  """A kit there that starts a program beside the window, and hears a key that goes up."""
+  kit = place / "kits/uses"
+  kit.mkdir(parents=True)
+  (kit / "window.py").write_text(USES)
+  (kit / "ear.py").write_text(EAR); (kit / "ear.py").chmod(0o755)
+  (kit / "kit.toml").write_text('about = "uses"\ndefault = true\n')
+
+def beside(w):
+  """A kit runs a program beside the window: both speak, its crash is told with its reason, and it ends with the window that started it."""
+  uses(w.base / "home")
+  w.until("SEEN"); w.until("● script")
+  assert b"\x1b[>3u" in w.modes, "no terminal was asked for the release of a key"
+  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("│ a")
+  w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}", 5)
+  w.type("\x1b[17~"); w.until("{echo: busy}", 5)
+  (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
+  w.until("echo: busy} .*args: \\[one, 2\\]", 5)  # a new version ends the program of the old one, and not the one it starts itself
+  w.rest(0.5); w.type("\x1b[17~"); w.until("args: .*{echo: busy}", 5)
+  w.type("\x1b[19~"); w.until("ear.py of uses ended: the wire is cut", 5); w.until("END the wire is cut")
+  w.type("\x1b[15~"); w.rest(0.5)
+  ended = w.base / "home/state/uses/ended"
+  ended.unlink()  # of the version before
+  w.kill()
+  late = time.monotonic() + 5
+  while not ended.exists(): assert time.monotonic() < late, "the program outlived its window"; time.sleep(0.02)
+  w.open()
+
+def trust(w):
+  """A kit that came with the folder of a project starts no program, also not when his settings turn on a kit of that name, until he turns it on for this folder."""
+  uses(w.room / ".furb")
+  w.until("SEEN"); w.until("● script")
+  w.type("\x1b[15~"); w.until("came with this folder", 5)
+  mine = w.base / "home/furb.toml"
+  mine.write_text(mine.read_text() + "kits.uses.on = true\n")
+  w.rest(1)
+  w.type("\x1b[15~"); w.rest(0.7)
+  assert "args" not in w.text(), w.text()
+  w.type("/config kits.uses.on true place=here\r"); w.rest(1)
+  w.type("\x1b[15~"); w.until("{args: ", 5)
+
+def newer(w):
+  """A new build waits while a program is busy and says so. One that only listens holds nothing."""
+  uses(w.base / "home")
+  w.until("SEEN"); w.until("● script")
+  w.type("\x1b[15~"); w.until("args", 5)
+  w.type("\x1b[17~"); w.until("{echo: busy}", 5)
+  build, ended = w.base / "furb", w.base / "home/state/uses/ended"
+  os.utime(build, (time.time() - 5,) * 2)
+  w.until("a newer furb takes over as soon as uses is done", 5)
+  w.rest(1.5)
+  assert not ended.exists(), "the build cut a program that was busy"
+  w.type("\x1b[18~"); late = time.monotonic() + 5
+  while not ended.exists(): assert time.monotonic() < late, "a program that rests held the old build:\n" + w.text(); w.read(0.05)
+  w.until("● script")
+  os.utime(build)
+
 def wishes(w):
   """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
   w.until("● script")
@@ -373,7 +463,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, beside, trust, newer)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -391,6 +481,7 @@ def main():
   for name in names:
     base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
     (base / "room").mkdir()
+    if name == "newer": shutil.copy2(FURB, base / "furb")  # its time tells a newer build
     kit = base / "home/kits/script"
     kit.mkdir(parents=True)
     off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name in BARE else ""

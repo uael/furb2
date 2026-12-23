@@ -10,7 +10,7 @@ use furb_machine::{files::{Places, digest}, job::{self, Supervisor}};
 use furb_protocol::Site;
 use furb_session::Session;
 use serde_json::Value;
-use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -48,6 +48,9 @@ impl Here {
     let socket = site.socket();
     SocketAddr::from_pathname(&socket).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
     fs::create_dir_all(&site.session).map_err(Fault::at(&site.session))?;
+    // What people and models say to each other is for this person alone.
+    let all = place.join("sessions");
+    fs::set_permissions(&all, Permissions::from_mode(0o700)).map_err(Fault::at(&all))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
     Ok(Self { shipped: Shipped { root, home: place, mine, model: model.map(str::to_owned) }, home, site })
@@ -84,8 +87,11 @@ fn serve(here: &Here) -> Result<()> {
     let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
     let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
     let socket = site.socket();
-    if socket.exists() {
-      fs::remove_file(&socket).map_err(Fault::at(&socket))?;
+    match fs::symlink_metadata(&socket) {
+      Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,
+      Ok(_) => return Err(Fault::Refused(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display()))),
+      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
+      Err(why) => return Err(Fault::at(&socket)(why)),
     }
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, site.once.is_some()).await?;

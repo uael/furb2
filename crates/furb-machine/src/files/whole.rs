@@ -3,7 +3,7 @@
 //! A file is written beside its place, synced, and then renamed into it, which the system does at once. The rename stands in the folder,
 //! so the folder is synced after it, or a loss of power could take it back.
 
-use rustix::{fs::{CWD, RenameFlags, renameat_with}, io::Errno};
+use rustix::{fs::{CWD, RenameFlags, renameat_with, statvfs}, io::Errno};
 use sha2::{Digest as _, Sha256};
 use std::{fmt, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
 
@@ -88,6 +88,20 @@ fn back(path: &Path, new: &Path, mut placed: String, mut was: String) -> io::Res
   }
 }
 
+/// Gives a file another name beside its place, one that nothing has, and says which.
+pub(crate) fn aside(path: &Path) -> io::Result<PathBuf> {
+  let mut n = 1;
+  loop {
+    let to = path.with_added_extension(format!("aside{n}"));
+    match renameat_with(CWD, path, CWD, &to, RenameFlags::NOREPLACE) {
+      Ok(()) => return Ok(to),
+      Err(why) if lacks(why) && !to.exists() => return fs::rename(path, &to).map(|()| to),
+      Err(why) if lacks(why) || why == Errno::EXIST => n += 1,
+      Err(why) => return Err(why.into()),
+    }
+  }
+}
+
 fn exchange(new: &Path, path: &Path) -> Result<(), Errno> {
   renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE)
 }
@@ -133,6 +147,10 @@ fn lay(path: &Path, new: &Path, text: &[u8]) -> io::Result<()> {
   file.sync_all()
 }
 
+pub(crate) fn room(path: &Path) -> io::Result<u64> {
+  let disk = statvfs(path)?;
+  Ok(disk.f_bavail.saturating_mul(disk.f_frsize))
+}
 
 pub(crate) fn digest(text: &[u8]) -> String {
   let hash = Sha256::digest(text);

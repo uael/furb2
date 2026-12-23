@@ -4,8 +4,8 @@ PLANTS = [
   ("a copy never compacts", "def _begun(*_): me.compact = None", "def _begun(*_): pass"),
   ("a past is asked twice what stays", ' and (not (one := getattr(me, "compact", None)) or one.done())', ""),
   ("a small window has the limit of a large one", '(getattr(me, "window", None) or 1e9)', "1e9"),
-  ("the cache ends while an agent rests", "if me.asked == asked and", "if False and"),
-  ("an agent that works is told to rest", "if me.asked == asked and", "if"),
+  ("the cache ends while an agent rests", "if getattr(me, \"asked\", asked) == asked and", "if False and"),
+  ("an agent that works is told to rest", "if getattr(me, \"asked\", asked) == asked and", "if"),
   ("a past that is still too long keeps as much", "6 // me.over ** 2", "6"),
   ("a second compaction leaves two lists of names", 'if t[0] != "names"]', "if True]"),
   ("a fault of another kit keeps the past from shrinking", "except Exception as e: to_inbox", "except ZeroDivisionError as e: to_inbox"),
@@ -20,7 +20,7 @@ def laws(walk):
   walk.law(len(asked) == 1 or me.used <= limit or chosen, "compact", "at", me.used, "tokens of", limit, "the compactions are", asked)
   replies = any(kind in ("reply", "first_programs") for kind, *_ in walk.open.values())
   if last[0] == "done" and last[1].startswith("reply") and last[2] and last[2][2:]:
-    ends = me.asked + (last[2][2]["keeps"] or 0) - 30
+    ends = getattr(me, "asked", walk.now) + (last[2][2]["keeps"] or 0) - 30
     walk.ends = ends if ends >= walk.now else None
   if replies or last[0] in ("created", "kit"): walk.ends = None
   if last[0] == "tick" and not replies and not chosen and me.used > 150_000 and (len(walk.furb.asks) > 1 or any(t[0][0] == "@" for t in walk.furb.history)):

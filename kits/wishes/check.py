@@ -23,6 +23,7 @@ PLANTS = [
   ("two wishes at once take one name", "      if await _load() == old: raise\n      continue\n", "      if await _load() == old: raise\n      return got\n"),
   ("a compaction loses the list", '@on("forget", "ask")\n', '@on("ask")\n'),
   ("a message is on no list and nobody says so", "  if left := [", "  if left := [] and ["),
+  ("an answer is followed by a reply that only sorts", '    to_inbox("wishes", "This was said', '    room.unread = True; to_inbox("wishes", "This was said'),
   ("an agent rests with what is open", 'if settings.get("push", True) and', "if False and"),
   ("a command of a person keeps an agent from its rest, and its end wakes it", "any(x.by and not x.by.who for", "any(x.by for"),
   ("an agent that rests is asked for ever", '  _own["asked"] = open_\n', ""),
@@ -96,13 +97,13 @@ def proves(texts, Walk):
   if state() != ["open", "done"] or "fails now" not in rows(w)[0].get("why", ""): return f"after a proof that fails later the list holds {rows(w)}"
 
 def rests(texts, Walk):
-  """An agent that passes over a message is told so once. One that rests with a wish open is asked once, and then again only when the list changed."""
+  """An agent that passes over a message is told so once, with the next message and never by a reply of its own. One that rests with a wish open is asked once, and then again only when the list changed."""
   w = _begun(texts, Walk); told = lambda sought: sum(sought in text for name, text in w.furb.history if name == "wishes")
   w.say(""); w.settle(); w.does("say('hello')")
+  if w.replies_open(): return "an agent that answered is asked again, only to sort the message"
+  w.say(""); w.settle()
   if told("stands on no list") != 1: return f"a message that was passed over is told {told('stands on no list')} times"
-  w.does("say('hello')")
-  if w.replies_open(): return "an agent that sorted nothing twice is asked for ever"
-  w.say(""); w.settle(); w.does("await wish('message 1'); await wish('of ada'); await wish('')")
+  w.does("await wish('message 1'); await wish('of ada'); await wish('')")
   if told("You rest") != 1 or not w.replies_open(): return f"an agent that rests with two wishes open is asked {told('You rest')} times"
   w.does("say('it is blocked')")
   if w.replies_open(): return "an agent that says what blocks it is asked again"
@@ -113,8 +114,8 @@ def apart(texts, Walk):
   """What a command of a person left to run keeps no agent from its rest, and its end wakes nobody."""
   w = _begun(texts, Walk); w.say(""); w.settle(); w.command("/run late = bash('late')")
   w.give(w.reply(), ["say('hello')", 100])
-  if not w.replies_open(): return "an agent that rests beside a command of a person is told nothing of what it passed over"
-  w.give(w.reply(), ["say('hello')", 100]); w.settle()
+  if "stands on no list" not in str(w.furb.inbox): return "an agent that rests beside a command of a person is told nothing of what it passed over"
+  w.settle()
   if w.replies_open(): return "the end of a command of a person wakes the agent"
 
 def lasts(texts, Walk):

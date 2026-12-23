@@ -10,8 +10,8 @@ The bounds stand in the tests that it runs. It exits 1 when one does not hold.""
 # when = "change"
 # reads = ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo", "text", "interpreter", "kits", "window"]
 # ///
-import fcntl, os, re, subprocess, sys
-from kills import ROOT, TMP
+import os, re, subprocess, sys
+from kills import ROOT
 
 PATHS = {"message": "a_message", "call": "a_step_with_an_call", "key": "a_key", "open": "an_open"}
 
@@ -36,9 +36,7 @@ def places(out, most=40):
 def main(names):
   if wrong := [name for name in names if name not in PATHS]: sys.exit(f"no path is named {', '.join(wrong)}: take {', '.join(PATHS)}")
   if names: os.environ["FURB_TRACE"] = "1"
-  with open(TMP / "furb-v2-build.lock", "a") as lock:  # each working copy of this repository builds in turn
-    fcntl.flock(lock, fcntl.LOCK_EX)
-    got = subprocess.run(["cargo", "test", "-j", "4", "-p", "furb-session", "-p", "furb-window", "--", "--nocapture", "--test-threads", "1", *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  got = subprocess.run(["cargo", "test", "-j", "4", "-p", "furb-session", "-p", "furb-window", "--", "--nocapture", "--test-threads", "1", *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
   told = re.findall(rf"(?m)(?:^|\.\.\. )( *(?:{'|'.join(PATHS)})\b.* calls.*)$", got.stdout)
   print(*told, *places(got.stdout), sep="\n")
   missing = {name for name in names or PATHS if not any(line.split(":")[0].strip() == name for line in told)}

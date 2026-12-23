@@ -7,10 +7,9 @@
 //! # From a snapshot to a step
 //!
 //! 1. [`Interpreter::new`] compiles the interpreter once for the whole process.
-//! 2. [`Interpreter::load`] makes a [`Sandbox`] from a *snapshot*, a copy of the memory of an agent that stands in a file. The first one of
-//!    some texts is made there too: the memory of an agent that has heard nothing yet.
+//! 2. [`Interpreter::open`] makes a [`Sandbox`] from a *snapshot*: a file with the memory of an agent that has heard nothing yet.
 //! 3. [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
-//! 4. [`Sandbox::memory`] is the whole state of the agent, so a copy of it is the next snapshot.
+//! 4. [`Sandbox::memory`] is the whole state of the agent. [`Sandbox::part`] brings back a part of it that was saved.
 //!
 //! # The same events give the same memory
 //!
@@ -84,13 +83,13 @@ impl Interpreter {
     self.0.name()
   }
 
-  /// A sandbox that goes on from the snapshot in the file `path`, which is read straight into its memory. When no such file stands, the snapshot
-  /// of an agent that has heard nothing yet is made there first, from `texts`: the JSON `[kernel, engine, [[name, text], ...]]`, with one pair
-  /// for each kit.
+  /// A sandbox that goes on from the snapshot in the file `path`, which is read straight into its memory. The name of the file must change
+  /// with `texts` and with [`Interpreter::name`].
   ///
-  /// `chance` is the number of the agent from which its random numbers come.
-  pub async fn load(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox, Fault> {
-    self.0.load(path, texts, chance).await.map(Sandbox)
+  /// The file is only a cache. When it is missing or damaged, the snapshot is made again from `texts` and kept there. They are the JSON
+  /// `[kernel, engine, [[name, text], ...]]`, with one pair for each kit. `chance` is the number of the agent from which its random numbers come.
+  pub async fn open(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox, Fault> {
+    self.0.open(path, texts, chance).await.map(Sandbox)
   }
 }
 

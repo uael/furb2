@@ -14,9 +14,16 @@ pub(crate) fn agent(db: &Connection, name: &str) -> Result<Agent> {
   Ok(db.query_row("select name, base, saved, size, clock, chance from agent where name = ?", [name], |r| Ok(Agent { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?)
 }
 
-pub(crate) fn create(db: &Connection, name: &str, base: &str) -> Result<()> {
-  db.execute("insert or ignore into agent(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
+pub(crate) fn create(db: &mut Connection, name: &str, base: &str, texts: &str) -> Result<()> {
+  let to = db.transaction()?;
+  to.execute("insert or ignore into long values(?, ?)", params![base, texts])?;
+  to.execute("insert or ignore into agent(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
+  to.commit()?;
   Ok(())
+}
+
+pub(crate) fn texts(db: &Connection, base: &str) -> Result<Option<String>> {
+  Ok(db.query_row("select said from long where digest = ?", [base], |r| r.get(0)).optional()?)
 }
 
 pub(crate) fn copy(db: &mut Connection, name: &str, source: &str) -> Result<()> {
@@ -28,11 +35,17 @@ pub(crate) fn copy(db: &mut Connection, name: &str, source: &str) -> Result<()> 
   Ok(())
 }
 
+/// Take away what an agent keeps beside its log.
+fn clear(to: &Connection, name: &str) -> Result<()> {
+  for ask in ["delete from page where agent = ?", "delete from seen where agent = ?", "delete from waits where agent = ?"] {
+    to.execute(ask, [name])?;
+  }
+  Ok(())
+}
+
 pub(crate) fn take_back(db: &mut Connection, name: &str) -> Result<()> {
   let to = db.transaction()?;
-  for table in ["page", "seen", "waits"] {
-    to.execute(&format!("delete from {table} where agent = ?"), [name])?;
-  }
+  clear(&to, name)?;
   to.execute("delete from agent where name = ?", [name])?;
   to.commit()?;
   Ok(())
@@ -45,9 +58,7 @@ pub(crate) fn named(db: &Connection, name: &str) -> Result<bool> {
 /// An agent with no base runs no more.
 pub(crate) fn retire(db: &mut Connection, name: &str) -> Result<()> {
   let to = db.transaction()?;
-  for table in ["page", "seen", "waits"] {
-    to.execute(&format!("delete from {table} where agent = ?"), [name])?;
-  }
+  clear(&to, name)?;
   to.execute("update agent set base = '', saved = 0, size = 0 where name = ?", [name])?;
   to.commit()?;
   Ok(())

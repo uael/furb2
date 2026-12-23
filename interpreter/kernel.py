@@ -102,6 +102,7 @@ def leave(text, own=lambda context: context.get(program, "")):
   furb.to_inbox("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your calls go on")
   for t in left:
     furb.hearer(t.by).unread = True
+    if t.id in furb.calls: furb.calls[t.id].cancel()  # nothing runs what its model still writes
     if who := t.by.who:
       back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
     furb.wake(t.by)
@@ -175,19 +176,53 @@ def speech(rows):
   plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
   return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
 
-def mended(text, room=False):
-  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing."""
+TOOL = re.compile(r'\s*<(?:\w+:)?invoke name="(?!python)')
+
+def acting(rows, ran=False):
+  """These lines of a program, or a fault in their place when they are a value alone, such as the call of a tool in JSON: Python takes it, and it does nothing."""
+  value = lambda n: isinstance(n, (ast.Dict, ast.List, ast.Tuple, ast.Constant, ast.UnaryOp, ast.unaryop, ast.Load)) or isinstance(n, ast.Name) and n.id in ("true", "false", "null")
+  body = ast.parse("\n".join(rows)).body
+  alone = not ran and body and all(isinstance(one, ast.Expr) and all(map(value, ast.walk(one.value))) for one in body)
+  if not alone: return rows
+  return ["# " + row if row.strip() else "" for row in rows] + ["raise Refused('This reply is a value alone, which does nothing: write Python that acts, such as await bash(command) or answer(value)')"]
+
+def mended(text, room=False, ran=False):
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing. A call of a tool becomes a fault that says what to write."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
-  if fault(rows) is None: return text
+  if fault(rows) is None: return "\n".join(acting(rows, ran))
+  called = next((n for n, row in enumerate(rows) if TOOL.match(row)), None)
+  if called is not None:
+    before = aside(rows[:called]) if prose(rows[:called]) else mended("\n".join(rows[:called]), ran=ran).split("\n")
+    if fault(before) is None: return "\n".join([*before, "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')"])
   for head in range(min(60, len(rows))):
     if not prose(rows[:head]): break
     body = textwrap.dedent("\n".join(rows[head:])).split("\n")
     at = fault(body)
     tail = len(body) if at is None else at - 1
     held = body[:tail]
-    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
+    if (ran or any(row.strip() and row.lstrip()[0] != "#" for row in held)) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + acting(held, ran) + aside(body[tail:]))
   return f"say({text.strip()!r})" if room and speech(rows) else text
+
+def pieces(text, last=False, room=False, ran=False):
+  """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
+  rows = re.findall(r".*\n|.+$", mended(text, room, ran) if last else text)
+  bare, end = [row.removesuffix("\n") for row in rows], len(rows)
+  while end and (at := fault(bare[:end])): end = next((n for n in range(min(end, at) - 1, 0, -1) if re.match(r"(?!(else|elif|except|finally)\b)[^\s#)\]}]", bare[n])), 0)
+  cuts, tree = [0], ast.parse("".join(rows[:end])).body
+  if tree and end == len(rows) and not last and {"body", "cases"} & {*tree[-1]._fields}: tree.pop()
+  for one in tree:
+    if min(d.lineno for d in [one, *getattr(one, "decorator_list", ())]) <= cuts[-1]: cuts.pop()
+    cuts.append(one.end_lineno)
+  found, rest = ["".join(rows[a:b]) for a, b in itertools.pairwise(cuts)], "".join(rows[cuts[-1]:])
+  words = lambda row: prose([row]) or speech([row])
+  if last or end < len(rows) and not words(bare[end]) and broken(rest): return found + [rest] * bool(rest or not found), ""
+  return (found, rest) if ran or acting(bare[:cuts[-1]]) == bare[:cuts[-1]] else ([], text)  # a value alone waits, since it is a fault when nothing follows it
+
+def broken(text):
+  """Whether no line that still comes can make a program of this text."""
+  try: compile(text, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT | 0x4000)  # it tells a text that only lacks its end by a fault of its own, as codeop asks for it
+  except (SyntaxError, ValueError) as x: return type(x).__name__ != "_IncompleteInputError"
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a sandbox."""
@@ -198,9 +233,6 @@ def step(data):
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
     event = "done", id, value, None
-  if event[0] == "done" and event[1].startswith("reply") and event[2]:
-    a = furb.calls.get(event[1])
-    event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
   else: furb.receive(*event)
@@ -255,7 +287,25 @@ def renewed(old):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, fits=fits, detach=detach)
+  vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, pieces=pieces)
+
+def typed(s):
+  """The text of a type whose values JSON holds, as an ask sends it. A text is read as the type that it names. Any other type is refused here, in the program that asks."""
+  if isinstance(s, str):
+    try: s = eval(s, {**vars(typing), "typing": typing})
+    except Exception as why: raise furb.Refused(f"{s!r:.200} names no type: {why}")
+    return typed(s)
+  o, a = typing.get_origin(s), typing.get_args(s)
+  texts = lambda those: all(type(x) is str for x in those)
+  if isinstance(s, dict) and texts(s): return "{" + ", ".join(f"{k!r}: {typed(x)}" for k, x in s.items()) + "}"
+  if o is typing.Literal and all(type(x) in (str, int, bool, types.NoneType) for x in a): return repr(s)
+  if o in (typing.Union, types.UnionType): return " | ".join(map(typed, a))
+  if o is tuple and a[1:] == (...,): return f"list[{typed(a[0])}]"
+  if o in (list, tuple) or o is dict and (a[:1] in ((), (str,)) or typing.get_origin(a[0]) is typing.Literal and texts(typing.get_args(a[0]))): return f"{o.__name__}[{', '.join(map(typed, a))}]" if a else o.__name__
+  if s in (None, types.NoneType): return "None"
+  if s is typing.Any: return "typing.Any"
+  if s in (str, int, float, bool, list, tuple, dict): return s.__name__
+  raise furb.Refused(f"no answer can be {s!r:.200}, since it travels as JSON. Ask for str, int, float, bool, None, list[...], tuple[...], dict[str, ...], typing.Literal[...], a union of them, or the fields of a class as {{'path': str, 'line': int}}, and make your own value from what comes")
 
 def fits(v, s):
   """Whether a value has the type that an ask asks for."""
@@ -265,8 +315,9 @@ def fits(v, s):
   if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
   if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
   if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
-  if o: return isinstance(v, o) and all(fits(x, a[0]) for x in v)
-  return s is typing.Any or isinstance(v, s or types.NoneType)
+  if o: return isinstance(v, (list, tuple)) and all(fits(x, a[0]) for x in v)
+  if s is float and isinstance(v, bool): return False
+  return s is typing.Any or isinstance(v, {None: types.NoneType, float: (float, int), list: (list, tuple), tuple: (list, tuple)}.get(s, s))  # JSON writes 1.0 as 1 too, and a tuple as a list
 
 INSTEAD = {"open": "await read(path), or write(path, text)", "input": "await ask(str, question, '@people')", "sleep": "await asyncio.sleep(seconds)"}
 def refuse(name):

@@ -50,7 +50,7 @@ fn a_key() {
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
   let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
   let path = env::temp_dir().join(format!("furb-count-key-{}", process::id()));
-  let sandbox = block_on(interpreter.load(&path, &base, 0)).unwrap();
+  let sandbox = block_on(interpreter.open(&path, &base, 0)).unwrap();
   fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();

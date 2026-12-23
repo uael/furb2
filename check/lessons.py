@@ -55,7 +55,7 @@ def planted(name, law, copy):
   try:
     path.write_text(whole.replace(law["line"], law["instead"]))
     if path.suffix == ".rs":
-      got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=copy, capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-Awarnings"})
+      got = subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=copy, capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-Awarnings"})
       if got.returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
     got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True, env={**os.environ, "GIT_DIR": str(gitdir())})
     return "" if got.returncode and (case in got.stdout) else f"{name}: NOT SEEN by {law['case']}: {law['line']!r} became {law['instead']!r}. {(got.stdout + got.stderr)[-200:]}"
