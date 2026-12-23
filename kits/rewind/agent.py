@@ -1,11 +1,12 @@
-"""rewind: any moment of yours again, with the files as they stood. What you leave stays in the log, so going back is undone by going back."""
-
-async def rewind(to="", note="", *, files=True, talk=True, copy=""):
-  """Go back to before a row or a name of yours: rewind("reply45", "that way fails, since ..."). You are again who you were there, and note is all that you know of what came after. Each file that you changed since is as it was too. copy="other" leaves you here and begins an agent of that name there. With no words: the moments at which someone spoke to you."""
-  if not to: return "\n".join(f"{row} {who}: {text}" for row, who, text in me.rewind["said"]) or "nobody spoke to you yet"
-  return await _go(f"{to}", note, files, talk, copy)
+"""rewind: go back to before any moment of yours, the files too. await rewind() says how, and lists them."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/rewind/agent.py", span()) shows it.
+async def rewind(to="", note="", *, files=True, talk=True, copy=""):
+  """Go back to before a row or a name of yours, the files too: rewind("reply45", "that way fails, since ...").
+  You are again who you were there, and note is all that you know of what came after. files=False leaves the files as they are, and talk=False takes back the files alone. copy="other" leaves you here and begins an agent of that name there. What you leave stays in the log, so going back is undone by going back."""
+  if not to: return "\n".join([rewind.__doc__, *(f"{row} {who}: {text}" for row, who, text in me.rewind["said"])]) + "\nNobody spoke to you yet." * (not me.rewind["said"])
+  return await _go(f"{to}", note, files, talk, copy)
+
 import shlex
 # marks holds a row, "ask" or "rest", and what was kept there: the tree and the commit, the top of the repository, and the folder
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "git": {}, "off": {}, "since": 0, "works": 0})
@@ -66,7 +67,7 @@ async def _keep(kind, place="", row=0, before_reply=False, most=20):
   except Refused as why: b["dirty"], b["off"][place] = True, [f"{why}", loop().time() + max(60, 20 * (loop().time() - began))]
   else:
     b["off"].pop(place, None)
-    if first or works == b["works"]: kept[:3] = got[-4:-1]
+    if before_reply or works == b["works"]: kept[:3] = got[-4:-1]
     else: b["dirty"] = True  # work began before they were kept, so they are of no moment
 
 def _names(text):
@@ -111,7 +112,7 @@ async def _go(to, note, files, talk, copy):
   row, undo, own = re.search(r"\d+$", to), loop().row, program.get()
   if not row or not 0 < int(row[0]) <= undo: raise Refused(f"{to} names no moment of yours. rewind() lists those at which someone spoke to you")
   row = int(row[0])
-  if copy: return await agent(copy, f"{me.name}@{row}", me.model)
+  if copy: return await create_agent(copy, f"{me.name}@{row}", me.model)
   if not (files or talk): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
   if not talk: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."

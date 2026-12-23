@@ -125,6 +125,10 @@ agent stays open until the step in which that agent hears so, and a start says t
 A command runs at most once. When its supervisor was killed between its claim and the start of the command, nothing can tell whether it began,
 so its end says that it may never have, and nobody starts it again.
 
+A command that wrote over 1 MB gives its two ends. The program reads in `whole` where all of it stands, and the agent reads so in its next
+turn (88). The attribute alone leaves the agent believing the ends (60), a larger bound only moves the fault (55), and a refusal fails each
+long build of which only the end counts (40).
+
 ### 8. The room
 
 Each message says who said it, to whom it goes, and what it is about: a call, a place in a file, or nothing. The daemon writes the
@@ -333,6 +337,7 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
 | A stop | `stop(name)` ends one program or one call. A person can do the same, or stop a whole ask with all that runs for it | 88. Only a whole ask (50): a change of course then ends good work too |
+| Several programs that await one call | Each has a wait of its own. The call belongs to the program that began it, then to one that still awaits it, and ends with the last of these | 93. One cancel that all share (20): a stop of one program ends the others and the call. Only a stop of the call ends it (45): the command of a stopped program runs on. The last that waits ends it (40): a timeout of one program ends what another left to run |
 | A stop of the room | It ends all that runs for the room, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
 | A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
@@ -394,6 +399,7 @@ clicks for the window, and each list lacked something of the others.
 - What belongs to furb as a whole, such as `reload`, a model, an account, a setting, a session or an update, is a function as well.
 - An agent can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what an agent
   does is signed by the agent.
+- What a command left to run belongs to its person to the end: he is told each end under the name of the command, and it wakes no model, which reads it in its next turn. 93, against the room as its owner (10): each background command of a person then paid for a reply.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that an agent can call, runs it once as a function and once as a command, and compares the events. A function
@@ -429,7 +435,7 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
-  `check/all.py` leaves it out.
+  it runs only when it is named.
 
 ### 23. The crates
 
@@ -539,7 +545,50 @@ and the one that both read right stayed. A close call went to the more common wo
 `check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
-### 27. Going back
+### 27. The one door for who works on furb
+
+"and a xtask crate for optimal DX (agents and humans) ?". `cargo xtask` checks, lands, runs, measures, begins a kit and releases.
+
+- **Where a check is declared.** In the head of its own file, which `uv run` reads too, 92. A table in Rust 58, one list in Python 40: nine of
+  fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` with no head is a fault that names it.
+- **What runs.** Each check with no proof for the digest of all that it reads, 90. The paths of the diff 60: they forget what a merge brought, and
+  run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
+  it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
+- **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
+  10,000 lines of Rust is for what a person runs.
+- **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+
+### 28. Memory
+
+His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Borrow first, then memory that fits the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left is of two kinds: all of it ends with a step, or it comes again and again. |
+| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 9 of its 28 calls, for a copy of each such type in our code. |
+| Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
+
+- What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
+- A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
+  a snapshot is read straight into it.
+- A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
+  calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
+
+| Path | Calls at most | Counted | Of these in the crates of others |
+|---|---|---|---|
+| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
+| A step with a call and its end | 63 | 62 | 39 |
+| A key in the window | 19 | 18 | 18 |
+
+- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
+  setting, so a bound (52) would fail for changes that waste nothing.
+- `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
+  a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
+- A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
+  arrive at once, so the count was 21 or 24 by chance.
+
+### 29. Going back
 
 A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
 
@@ -647,3 +696,4 @@ One entry for each belief that a run or a question overturned: what was believed
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
+- **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.

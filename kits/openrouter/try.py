@@ -3,6 +3,11 @@
 
 Run it with no argument. It also runs each case that a planted fault concerns on a copy with that fault, which must fail.
 """
+# /// script
+# [tool.furb.openrouter]
+# when = "after"
+# reads = []
+# ///
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -125,7 +130,7 @@ def remembers(blocks, times=1):
   def check(run):
     sent = asked[-1][1]['messages']
     [mine] = [one for one in sent if one['role'] == 'assistant' and 'print(1)' in json.dumps(one)]
-    assert run[3] == 0 and len(asked) == times and json.dumps(asking.get('reasoning_details')) == json.dumps(blocks), (run, sent)
+    assert run[3] == 0 and len(asked) == times and json.dumps(mine.get('reasoning_details')) == json.dumps(blocks), (run, sent)
     assert not any('reasoning_details' in one for one in sent if one is not mine), sent
     if blocks and 'tools' in asked[-1][1]:
       assert mine['tool_calls'][0]['id'] == sent[-1]['tool_call_id'] == 'toolu_7', sent

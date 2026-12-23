@@ -35,7 +35,7 @@ impl Session {
     // What stands open for an agent is what it asked for and what it was asked, each by the name that it knows.
     let open: Vec<String> = self.open.iter().filter_map(|(which, said)| {
       let asked = which.0 == agent || matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == agent);
-      asked.then(|| id(which, agent))
+      asked.then(|| id(which, agent).into_owned())
     }).collect();
     let said = json!(["back", to, model, open, given]).to_string();
     if let Some(life) = self.agents.get_mut(agent) {

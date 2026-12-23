@@ -22,7 +22,7 @@
 //!
 //! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
 //! if end.how == How::Ended && end.code == 0 {
-//!   println!("{}", furb_machine::job::output(&folder.join("out")));
+//!   println!("{}", furb_machine::job::output(&folder.join("out")).text);
 //! }
 //! # Ok(())
 //! # }
@@ -102,6 +102,15 @@ pub struct End {
   pub code: i32,
 }
 
+/// What a command wrote, as far as an agent can hold it.
+#[derive(Debug)]
+pub struct Output {
+  /// All of it, or its two ends.
+  pub text: String,
+  /// Whether the middle is left out. The file still holds all.
+  pub cut: bool,
+}
+
 /// Makes the folder of a job, with each of `files` in it by its name. A folder that stands already is left as it is, so a second call
 /// after a kill does no harm.
 ///
@@ -139,10 +148,10 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
 }
 
 /// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
-/// between them that says how much is left out and where all of it stands.
+/// between them that says how much is left out and where all of it stands. A program reads [`Output::cut`] and never looks for that line.
 ///
 /// It never fails: a file that cannot be read gives the reason in its place, in brackets.
-pub fn output(path: &Path) -> String {
+pub fn output(path: &Path) -> Output {
   output::output(path)
 }
 

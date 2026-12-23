@@ -33,12 +33,13 @@ pub(crate) fn linker(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
     put(&mut caller, at, &now.to_le_bytes())
   })?;
   exports.func_wrap(wasi, "random_get", |mut caller: Caller<'_, Host>, at: i32, size: i32| -> wasmtime::Result<i32> {
-    let mut bytes = Vec::new();
-    while bytes.len() < usize::try_from(size)? {
-      bytes.extend(draw(&mut caller.data_mut().chance).to_le_bytes());
+    let exports = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
+    let (memory, host) = exports.memory.data_and_store_mut(&mut caller);
+    let (at, size) = (usize::try_from(at)?, usize::try_from(size)?);
+    for part in memory.get_mut(at..at + size).ok_or_else(|| wasmtime::Error::msg("no such place"))?.chunks_mut(8) {
+      part.iter_mut().zip(draw(&mut host.chance).to_le_bytes()).for_each(|(to, byte)| *to = byte);
     }
-    bytes.truncate(usize::try_from(size)?);
-    put(&mut caller, at, &bytes)
+    Ok(0)
   })?;
   Ok(exports)
 }
@@ -65,15 +66,15 @@ fn draw(chance: &mut u64) -> u64 {
 /// The text of a module, or nothing. A name after @ asks for none: it says which program runs from here on.
 async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime::Result<i32> {
   let exports = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
-  let mut words = vec![0; usize::try_from(size)?];
-  exports.memory.read(&caller, usize::try_from(name)?, &mut words)?;
-  let name = String::from_utf8(words)?;
+  let (memory, host) = exports.memory.data_and_store_mut(&mut caller);
+  let at = usize::try_from(name)?;
+  let name = str::from_utf8(memory.get(at..at + usize::try_from(size)?).ok_or_else(|| wasmtime::Error::msg("no such place"))?)?;
   if let Some(program) = name.strip_prefix('@') {
-    program.clone_into(&mut caller.data_mut().runs);
+    program.clone_into(&mut host.runs);
     return Ok(0);
   }
-  let library = Arc::clone(&caller.data().library);
-  let Some(text) = library.get(&name) else { return Ok(0) };
+  let library = Arc::clone(&host.library);
+  let Some(text) = library.get(name) else { return Ok(0) };
   let size = i32::try_from(text.len())?;
   let at = exports.room.call_async(&mut caller, size).await?;
   exports.memory.write(&mut caller, usize::try_from(at)?, text.as_bytes())?;

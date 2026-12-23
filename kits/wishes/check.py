@@ -15,6 +15,7 @@ OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
+  ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
   ("a wish is done though the person says no", 'elif _person() or await ask(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await ask(bool, f"Is this done? {r[\'words\']}", who)]:'),
@@ -23,6 +24,7 @@ PLANTS = [
   ("a compaction loses the list", '@on("forget", "ask")\n', '@on("ask")\n'),
   ("a message is on no list and nobody says so", "  if left := [", "  if left := [] and ["),
   ("an agent rests with what is open", 'if settings.get("push", True) and', "if False and"),
+  ("a command of a person keeps an agent from its rest, and its end wakes it", "any(x.by and not x.by.who for", "any(x.by for"),
   ("an agent that rests is asked for ever", '  _own["asked"] = open_\n', ""),
   ("a copy sorts what was said to its source", '  _own["said"] = []\n  await _look()\n', "  await _look()\n"),
 ]
@@ -107,6 +109,14 @@ def rests(texts, Walk):
   w.command("/prove wish1"); w.settle()
   if told("You rest") != 2: return "a person ended one wish, and the agent does not go on with the other"
 
+def apart(texts, Walk):
+  """What a command of a person left to run keeps no agent from its rest, and its end wakes nobody."""
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.command("/run late = bash('late')")
+  w.give(w.reply(), ["say('hello')", 100])
+  if not w.replies_open(): return "an agent that rests beside a command of a person is told nothing of what it passed over"
+  w.give(w.reply(), ["say('hello')", 100]); w.settle()
+  if w.replies_open(): return "the end of a command of a person wakes the agent"
+
 def lasts(texts, Walk):
   """What is open is read again after a compaction, by another session in the same folder, and a rule by each agent."""
   w = _begun(texts, Walk)
@@ -135,6 +145,8 @@ def owns(texts, Walk):
     if [r["state"] for r in rows(w)] != ["open"]: return f"after {code} the list holds {rows(w)}"
   w.does("await drop('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
+  w.command("/reopen wish1"); w.settle(); w.command("/drop wish1 not blue"); w.settle()
+  if rows(w)[0]["state"] != "dropped": return f"a command of a person is no word of his: {rows(w)}"
   for words, held in ("a door … in blue", 2), ("a red door", 2):
     if not w.replies_open(): w.say(""); w.settle()
     w.give(w.reply(), [f"await wish({words!r}, source='voice.txt')", 100])
@@ -163,4 +175,4 @@ def broken(texts, Walk):
   w.does("await wish('message 0')")
   if [(r["id"], r["words"]) for r in rows(w)] != [("wish1", "by hand"), ("wish2", "message 0")]: return f"a wish that was written by hand: {rows(w)}"
 
-SCENES = {"a wish ends by a proof": proves, "an agent rests with a list": rests, "a list lasts": lasts, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

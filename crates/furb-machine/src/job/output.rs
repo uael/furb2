@@ -2,25 +2,27 @@
 
 use std::{fs, io::{self, Read as _, Seek as _, SeekFrom, Write as _}, os::unix::fs::FileExt as _, path::Path};
 
+use crate::job::Output;
+
 /// More of an output than this enters no agent.
 const MOST: u64 = 1 << 20;
 
-pub(crate) fn output(path: &Path) -> String {
-  let read = || -> io::Result<String> {
+pub(crate) fn output(path: &Path) -> Output {
+  let read = || -> io::Result<Output> {
     let mut file = fs::File::open(path)?;
     let size = file.metadata()?.len();
     let mut bytes = Vec::new();
     if size <= MOST {
       file.read_to_end(&mut bytes)?;
-      return Ok(String::from_utf8_lossy(&bytes).into_owned());
+      return Ok(Output { text: String::from_utf8_lossy(&bytes).into_owned(), cut: false });
     }
     (&file).take(MOST / 2).read_to_end(&mut bytes)?;
     write!(bytes, "\n[{} bytes left out: all of it stands in {}]\n", size - MOST, path.display())?;
     file.seek(SeekFrom::Start(size - MOST / 2))?;
     file.take(MOST / 2).read_to_end(&mut bytes)?;
-    Ok(String::from_utf8_lossy(&bytes).into_owned())
+    Ok(Output { text: String::from_utf8_lossy(&bytes).into_owned(), cut: true })
   };
-  read().unwrap_or_else(|why| format!("[{}: {why}]", path.display()))
+  read().unwrap_or_else(|why| Output { text: format!("[{}: {why}]", path.display()), cut: false })
 }
 
 pub(crate) fn more(path: &Path, from: u64) -> Option<(String, u64)> {
