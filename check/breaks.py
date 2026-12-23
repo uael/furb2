@@ -18,8 +18,12 @@ import concurrent.futures, contextlib, fcntl, getpass, hashlib, inspect, json, o
 from kills import FURB, ROOT, TMP, Session
 
 CASES, ME = {}, getpass.getuser()
-def case(f):
-  CASES[f.__name__] = f
+def case(f, among=CASES):
+  """A second case of one name would take the place of the first in silence, so that name is red until one of them has another."""
+  at = lambda one: f"{one.__code__.co_filename}:{one.__code__.co_firstlineno}"
+  def twice(s): """Two cases have one name, so one of them never played."""; law(False, f"{f.__name__} stands at {at(first)} and at {at(f)}: give one of them another name")
+  first = among.get(f.__name__)
+  among[f.__name__] = twice if first else f
   return f
 
 # The oldest revision whose sessions this furb goes on with. HEAD stands for it until the form of the log, of 23 December, has a revision.
@@ -1614,7 +1618,10 @@ def broke(revision, names):
 def main():
   names = sys.argv[1:]
   if names[:1] == ["--broke"]: return broke(names[1], names[2:] or [*CASES])
-  names = names or [*CASES]
+  names, planted = names or [*CASES], {}
+  for _ in range(2): case(main, planted)
+  try: planted["main"](None); sys.exit("two cases of one name are not seen, so this proves nothing")
+  except Broken: pass
   if set(names) - CASES.keys(): sys.exit(f"no case {sorted(set(names) - CASES.keys())}: the names are {[*CASES]}")
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names)]
   with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
