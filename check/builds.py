@@ -3,7 +3,7 @@
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
 that waits and a reply are under way at each take-over. The builds that must be refused are the control.
 
-  python3 check/builds.py [CASE...]    each case, or some: history, worse, cut, crash"""
+  python3 check/builds.py [CASE...]    each case, or some: history, worse, cut, crash, hand"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -154,6 +154,26 @@ def crash(s, wrong):
   if " back " not in s.args() or s.note()["good"] != good: wrong.append(f"the build before did not come back: {s.args()} {s.note()}")
   s.runs(s.put())
 
+def hand(s, wrong):
+  """The lock is free for a moment while a daemon becomes a newer build, and a window that finds it so starts no other daemon. When none comes, it does."""
+  s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
+  def lets(comes):
+    s.end(); (s.place / "build.json").write_text(json.dumps(s.note() | {"comes": True}))
+    link = subprocess.Popen([s.program, "socket"], env=s.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    link.stdin.write(json.dumps({"open": str(s.work)}).encode() + b"\n"); link.stdin.flush()
+    time.sleep(1)
+    if comes: s.start()
+    began, said = time.monotonic(), link.stdout.readline()
+    serves = [int(pid) for pid in subprocess.run(["lsof", "-t", s.place / "lock"], capture_output=True, text=True).stdout.split()]
+    link.kill(); link.communicate()
+    if b"opened" not in said: wrong.append(f"the window got {said}")
+    return serves, time.monotonic() - began
+  if (serves := lets(True)[0]) != [s.daemon.pid]: wrong.append(f"a window started {serves} while the daemon {s.daemon.pid} became a newer build")
+  serves, took = lets(False)
+  print(f"a window started a daemon by itself {1 + took:.1f} s after the one before was gone for good")
+  for other in serves: os.kill(other, 9)
+  s.start(); s.answers("last")
+
 def run(case):
   wrong, s, over = [], Builds(case.__name__), threading.Event()
   window = threading.Thread(target=watched, args=(s, over)); window.start()
@@ -166,7 +186,7 @@ def run(case):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, worse, cut, crash)}
+  cases = {f.__name__: f for f in (history, worse, cut, crash, hand)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   with concurrent.futures.ThreadPoolExecutor(len(picked)) as pool: wrong = [w for some in pool.map(run, picked) for w in some]
