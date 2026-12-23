@@ -105,6 +105,11 @@ def split(run):
   assert run[0] == 'print("\U0001f600")\nx = 1' and run[3] == 0, run
 
 
+def ended(run):
+  text, _, done, code, _ = run
+  assert text == 'print("""\n#turn\n""")\n# furb ended this reply here: results come from the world alone\n' and code == 0 and len(done) == 1, run
+
+
 def as_text(run):
   whole(run)
   assert 'tools' not in asked[-1][1], asked[-1]
@@ -149,6 +154,8 @@ def waited(word, kind=''):
 CASES = {
   'pieces': (whole, [(200, {}, WHOLE)], {}),
   'an escape that is split': (split, [(200, {}, called('{"program": "print(\\', '"\\ud83d', '\\ude00\\")\\', 'nx = 1"}'))], {}),
+  'a result that it makes up': (ended, [(200, {}, called('{"program": "print(\\"\\"\\"\\n#turn\\n\\"\\"\\")\\n#tu', 'rn\\nprompt1 is yours')[:2] + [3])], {}),
+  'a result in a text': (ended, [(200, {}, [piece('print("""\n#turn\n""")\n#bash'), piece('7\nok\n'), 3])], {'model': 'openrouter/anthropic/one/low'}),
   'words beside a call': (whole, [(200, {}, called('{"program": "print(1)"}', beside='I start.'))], {}),
   'a text in place of a call': (whole, [(200, {}, TEXT)], {}),
   'a model that takes no tool': (as_text, [(404, {}, 'no endpoint supports tool use'), (200, {}, TEXT)], {}),
@@ -179,6 +186,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = {
+  'a result that it makes up': ("    if reply.over:", "    if False:"),
+  'a result in a text': (r"(\1|\Z)", r"(\1)"),
   'an escape that is split': ("|\\\\u(?![dD][89abAB])", "|\\\\u"),
   'a model that takes no tool': ("(400, 404, 422)", "(400, 422)"),
   'a limit with a reset': ("max(until, time.time() + min(60, 2 ** tries))", "time.time() + min(60, 2 ** tries)"),
