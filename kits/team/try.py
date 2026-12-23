@@ -108,6 +108,21 @@ def quality(room):
   said = room.begin("pace").communicate(timeout=20)[0]
   if "and 1 repaired" not in said: return f"it says {said!r}"
 
+def edits(room):
+  """Who begins to change a file hears who else has an edit there, only while git shows one, and a landing says whose it took along."""
+  edit = lambda who, path="p0/a": got(room.begin("edit", who=who, path=path)).get("others")
+  land = lambda who, ok: got(room.begin("landed", who=who, title="t", paths=["p0"], first=1, seconds=1, ok=ok)).get("took")
+  if (said := edit("ada")) != {}: return f"the first one hears {said}"
+  (room.at / "p0/a").write_text("ada was here\n")
+  if [*(said := edit("bob"))] != ["ada"] or not said["ada"][2:3] == ":": return f"the second one hears {said}"
+  if (said := edit("bob", "p1/a")) != {}: return f"at another file he hears {said}"
+  if (said := land("bob", False)) != {}: return f"a landing that was refused took {said}"
+  if (said := land("bob", True)) != {"ada": ["p0/a"]}: return f"the landing took {said}"
+  if (said := edit("cem")) != {}: return f"after the landing he hears {said}"
+  room.git("checkout", "p0/a")
+  if (said := edit("dan")) != {}: return f"of an edit that was taken back he hears {said}"
+  if (said := edit("dan", "/etc/hosts")) not in ({}, None): return f"outside of the repository he hears {said}"
+
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "range(places))), None)", "range(places + 1))), None)"),
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
@@ -122,6 +137,9 @@ PLANTS = [  # the case that must see it, what is wrong, the text and what stands
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
   (quality, "each repair counts", "< 3 * 86400", "< 9e9"),
+  (edits, "an edit that was taken back is told", "if open_.stdout.strip() else {}", "if full else {}"),
+  (edits, "what landed is told as open", "for one in all_.pop(full)", "for one in all_[full]"),
+  (edits, "a landing that was refused takes edits", "if not ok: return {}", "if ok is None: return {}"),
   (loudest, "it is told each time", "max(LOUD, 2 * told_.get(what, 0))", "LOUD"),
 ]
 
@@ -134,7 +152,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, wide, single, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, wide, single, short, crowd, bound, loudest, quality, edits) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds, pool = [], concurrent.futures.ThreadPoolExecutor(6)  # each has a room of its own, and waits most of the time
   for case, why in zip(cases, pool.map(lambda case: play(case, text), cases)):
     bad += bool(why); holds += [case] * (not why)

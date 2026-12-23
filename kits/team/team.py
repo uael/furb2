@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""team.py heavy MOST PLACES | slow | landed | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
+"""team.py heavy MOST PLACES | slow | edit | landed | pace [CAUSE]: what several agents in one worktree share, for the verbs of the kit team. Each but pace reads its words on stdin, as JSON.
 
 heavy    {command, stdin}, run in one of the few places that all share. A short one goes before the longer ones. While it waits it says so in a line, which who asked for the command never gets.
 slow     {who, what, seconds}: keep one line on lost time.
+edit     {who, path}: keep that he changes it, and say who else has an edit there that has not landed. git says whether one is open, and only what write() wrote is known.
 landed   {who, title, paths, first, seconds, ok}: keep one line on a change that landed, or did not.
 pace     how long a change takes until it landed, how many repair another, and what the time was lost on. With a CAUSE, that one is repaired and counts anew.
 
@@ -128,6 +129,30 @@ def heavy(most, places, command, stdin=""):
   if waited > 1: print(f"[it waited {waited:.0f} s for a place{': one with a timeout of 120 or less goes before it' * (waited > 60 and most > 120)}]")
   return code
 
+# Who changes what
+
+def edit(who, path):
+  full = os.path.abspath(os.path.expanduser(path))
+  open_ = subprocess.run(["git", "status", "--porcelain", "--", full], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
+  if open_.returncode: return {}  # it stands outside of this repository
+  with alone("edits"):
+    all_ = {key: those for key, those in kept("edits").items() if time.time() - max(those.values()) < 7 * 86400}
+    those = all_.get(full, {}) if open_.stdout.strip() else {}
+    all_[full] = {who: time.time(), **those}
+    kept("edits", all_)
+  return {"others": {one: time.strftime("%H:%M", time.localtime(at)) for one, at in those.items() if one != who}}
+
+def took(who, paths, ok):
+  """Whose open edits a landing brought along. All that stood at these paths is in main now, so nothing there is open."""
+  if not ok: return {}
+  tops, found = [os.path.abspath(path) for path in paths], {}
+  with alone("edits"):
+    all_ = kept("edits")
+    for full in [full for full in all_ if any(full == top or full.startswith(top + os.sep) for top in tops)]:
+      for one in all_.pop(full): one == who or found.setdefault(one, []).append(os.path.relpath(full))
+    kept("edits", all_)
+  return found
+
 # The numbers
 
 def causes():
@@ -166,7 +191,11 @@ def main():
   word, *rest = sys.argv[1:] or ["-h"]
   if word == "heavy": return heavy(float(rest[0]), int(rest[1]), **json.load(sys.stdin))
   elif word == "slow": line("lost", **json.load(sys.stdin)); print(json.dumps({"loud": loud()}))
-  elif word == "landed": line("landed", **json.load(sys.stdin)); (OWN / "pace.txt").write_text(told(brief=True)); print(json.dumps({"loud": loud()}))
+  elif word == "edit": print(json.dumps(edit(**json.load(sys.stdin))))
+  elif word == "landed":
+    said = json.load(sys.stdin)
+    line("landed", **said); (OWN / "pace.txt").write_text(told(brief=True))
+    print(json.dumps({"loud": loud(), "took": took(said["who"], said["paths"], said["ok"])}))
   elif word == "pace":
     if rest: line("repaired", what=" ".join(rest))
     print(told())

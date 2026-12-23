@@ -76,7 +76,9 @@ async def _land(title, paths):
     return said
   finally:
     now = loop().time()
-    await _louder(await _program("landed", who=me.name, title=title, paths=[*paths], first=None if first is None else round(now - first), seconds=round(now - began), ok=ok))
+    got = await _program("landed", who=me.name, title=title, paths=[*paths], first=None if first is None else round(now - first), seconds=round(now - began), ok=ok)
+    for who, those in got.get("took", {}).items(): say(f"My landing '{title}' took your open edit of {', '.join(those)} along. See whether it was whole.", who)
+    await _louder(got)
 
 async def _living(name):
   """The agents that are this expert, the first one first."""
@@ -111,10 +113,14 @@ def _gave(b):
   if isinstance(got, list) and got[0] == 124 and re.search(r"\nended after \d+ s of its own time\n?(\[it waited [^\n]*\n)?\Z", got[1]): return None, f"it ran longer than its limit and was ended. It wrote:\n{got[1]}"
   return got, None
 
+async def _meets(path):
+  """Who begins to change a file reads that somebody else has an open edit in it. The other one is told only when a landing took his."""
+  for who, since in (await _program("edit", who=me.name, path=path)).get("others", {}).items(): to_inbox("team", f"{path} holds an edit of {who} since {since} that has not landed, and your landing takes it along: agree with {who} before you land.")
+
 @on("call")
 def _watches(kind, *words):
   """An edit is timed, and a heavy command waits for a place, so no agent has to remember either."""
-  if kind == "write": _edits.setdefault(words[0].removeprefix("./"), loop().time())
+  if kind == "write" and (path := words[0].removeprefix("./")) not in _edits: _edits[path] = loop().time(); start(_meets, path)
   if kind != "bash" or not settings["heavy"] or not re.search(settings["heavy"], words[0]): return
   a = next((a for a in calls.values() if a.what == (kind, words) and not hasattr(a, "teamed")), None)
   if not a: return

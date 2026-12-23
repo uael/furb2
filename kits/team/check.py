@@ -18,6 +18,8 @@ PLANTS = [
   ("an edit that landed counts again", ": del _edits[p]", ": pass"),
   ("a landing that was refused is told as one that landed", "ok=ok)", "ok=True)"),
   ("a heavy command waits for no place", 'or not re.search(settings["heavy"], words[0]): return', "or True: return"),
+  ("nobody reads who else changes the file", "; start(_meets, path)", ""),
+  ("whose edit a landing took hears nothing", 'got.get("took", {})', "{}"),
   ("one that its limit ended reads as one that failed", "got[0] == 124 and", "got[0] == 1240 and"),
   ("each command that ends with 124 is told as one that took too long", "got[0] == 124 and re.search(", "got[0] == 124 or re.search("),
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
@@ -92,6 +94,7 @@ def close(texts, Walk):
 def lands(texts, Walk):
   """A landing names its paths alone and is timed from the first edit there. One that was refused says why, and its edits stay open."""
   w = _w(texts, Walk, "store"); _does(w, "await asyncio.gather(write('src/store/a', 'x'), write('lib/b', 'y')); print('it', await land('a title', ['src/store']))")
+  for n in _open(w, "bash"): w.give(n, [0, '{"others": {}}'])
   for n in _open(w, "write"): w.give(n, True)
   def ends(*said):
     [n] = _open(w, "bash"); command = w.open[n][2][0]; w.now += 60; w.give(n, [*said])
@@ -106,6 +109,18 @@ def lands(texts, Walk):
   if ends(0, "main is abd")[1]["first"] is not None: return "an edit that landed counts again"
   w = _w(texts, Walk, "store", land=""); _does(w, "await land('a title', ['src/store'])"); [n] = _open(w, "bash")
   if "git commit" not in w.open[n][2][0] or w.open[n][2][1] != "a title": return f"with no command of the project it runs {w.open[n][2]}"
+
+def meets(texts, Walk):
+  """Who begins to change a file reads who else has an open edit there, once and with no reply for it, and who had one hears of the landing that took it."""
+  w = _w(texts, Walk, "store"); _does(w, "say('I begin'); a = write('src/store/a', 'x'); b = write('src/store/a', 'xy')"); asks = _open(w, "bash")
+  if len(asks) != 1 or json.loads(w.open[asks[0]][2][1]) != {"who": "store", "path": "src/store/a"}: return f"it asks {[w.open[n][2] for n in asks]}"
+  replies = len(_open(w, "reply")); w.give(asks[0], [0, '{"others": {"door": "23:50"}}'])
+  if "holds an edit of door since 23:50" not in _all(w): return "he does not read who else changes it"
+  if len(_open(w, "reply")) != replies: return "that he is told asks the model"
+  for n in _open(w, "write"): w.give(n, True)
+  w.say(""); _does(w, "await land('a title', ['src/store'])")
+  for said in "main is abc", '{"loud": null, "took": {"door": ["src/store/a"]}}': [n] = _open(w, "bash"); w.give(n, [0, said])
+  if not any(to == "door" and "src/store/a" in text for to, text in w.says): return f"who had the edit hears nothing: {w.says}"
 
 def waits(texts, Walk):
   """A heavy command waits for a place by itself, and gives what it gives. A stop of it reaches the one that waits."""
@@ -134,7 +149,7 @@ def tells(texts, Walk):
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
   if "Experts:" in _all(_w(texts, Walk, "judge", {"bare": True})) or "Experts:" not in _all(_w(texts, Walk, "judge")): return "one that begins bare reads who the others are, or nobody does"
 
-SCENES = {"an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}
+SCENES = {"an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "two change one file": meets, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
