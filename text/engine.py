@@ -196,8 +196,7 @@ def holds(name):
   return any(t[0] == name for t in turns + news)
 
 def print(*x, sep=" ", end=""):
-  p = mine.get()
-  if p: p.idle, p.loud = 0, True
+  if p := mine.get(): p.idle, p.loud = 0, True
   say(f"from {word.get() or me.name}", sep.join(map(str, x)) + end)
 
 def on(*kinds):
@@ -223,7 +222,7 @@ def hear(kind, *words):
   match [kind, *words]:
     case ["born", name, model]:
       me.name, me.model = name, model
-      random.seed(name)
+      random.seed()
       for old in acts, prompts, news: old.clear()
       for id in running: say(f"from {id}", "goes on in your source alone")
       detach()
@@ -273,8 +272,8 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
-  works, timers = p.live(running), loop().timers
-  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
+  works = p.live(running)
+  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -311,7 +310,7 @@ def turn():
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
-      same = next((i for i, (x, y) in enumerate(zip(asked, turns)) if x is not y), min(len(asked), len(turns)))
+      same = len(asked) if asked and asked[0] is turns[0] else 0
       asked[:] = turns
       a = act("reply", me.model, same, turns[same:], first=True)
       p.idle = idle
@@ -435,7 +434,7 @@ def _order(who, line, why=""):
   p = Prompt(name, None)
   say(name, f"{who} gave {line}")
   running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  task.id, task.by, task.since, task.who = name, p, loop().time(), who
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
@@ -445,7 +444,7 @@ async def _called(who, line, why=""):
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
     told = "" if got is None else got if isinstance(got, str) else repr(got)
-  except asyncio.CancelledError: told = "it was stopped"
+  except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in turns + news if t[0] == f"from {own}"]

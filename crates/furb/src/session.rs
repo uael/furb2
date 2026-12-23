@@ -53,6 +53,7 @@ pub(crate) struct Image {
   size: usize,
   /// When the next timer in these pages is due.
   clock: Option<f64>,
+  chance: i64,
   past: Vec<Past>,
 }
 
@@ -122,6 +123,14 @@ pub(crate) struct Session {
   came: u64,
   /// Each file that is written now, so two writes of one file never meet.
   writes: BTreeMap<String, Turns>,
+}
+
+/// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
+struct Undone {
+  row: i64,
+  cuts: u8,
+  program: String,
+  told: String,
 }
 
 /// The writes of one file, one after the other.
@@ -236,7 +245,7 @@ async fn run(task: Task) -> Done {
 
 /// A heap from its saved pages, brought to its last event. Each act of the past must come out as the log holds it.
 async fn opened(from: Image) -> Result<Opened> {
-  let Image { base, texts, guest, pages, size, mut clock, past } = from;
+  let Image { base, texts, guest, pages, size, mut clock, chance, past } = from;
   let mut image = match fs::read(&base) {
     Ok(image) => image,
     Err(_) => {
@@ -250,7 +259,7 @@ async fn opened(from: Image) -> Result<Opened> {
     let place = image.get_mut(at * PAGE..at * PAGE + page.len()).ok_or_else(|| Fault::Refused(format!("page {at} stands past its heap")))?;
     place.copy_from_slice(&page);
   }
-  let mut heap = Box::new(guest.wake(&image).await?);
+  let mut heap = Box::new(guest.wake(&image, chance).await?);
   let prints = prints(&image);
   drop(image);
   for event in past {
@@ -373,6 +382,7 @@ impl Session {
       pages: self.log.pages(name)?,
       size: usize::try_from(mind.saved.size).unwrap_or(0),
       clock: mind.saved.clock,
+      chance: mind.chance,
       past: self.log.past(name, mind.saved.row)?,
     };
     Ok(Task::Open { mind: name.to_owned(), from })
@@ -593,7 +603,7 @@ impl Session {
   fn woke(&mut self, mind: &str, got: Result<Opened>) -> Result<()> {
     match (got, self.minds.get_mut(mind)) {
       (Ok(Opened { heap, prints, clock }), Some(life)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
-      (Err(why), Some(life)) if self.log.knows(mind, "born")? => life.halted = Some(why.to_string()),
+      (Err(why), Some(_)) if self.log.knows(mind, "born")? => self.halt(mind, &why.to_string()),
       (Err(why), Some(_)) => self.born(mind, Err(why.to_string()))?,
       (_, None) => {}
     }
@@ -659,14 +669,12 @@ impl Session {
 
   /// Why a command cannot go to a mind. It is looked at before the log holds it, so a secret that stands in it is never kept.
   fn refuses(&self, mind: &str, line: &str) -> Option<String> {
-    if let Some(why) = self.minds.get(mind).and_then(|life| life.halted.as_ref()) {
-      return Some(format!("{mind} cannot go on: {why}"));
-    }
     let known = self.commands.get(mind).and_then(Value::as_array);
     let names: Vec<&str> = known.into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
     let (name, rest) = line.strip_prefix('/').unwrap_or(line).split_once(char::is_whitespace).unwrap_or((line.strip_prefix('/').unwrap_or(line), ""));
-    if !names.contains(&name) {
-      return Some(if names.is_empty() { format!("{mind} began on an older furb, which knows no command") } else { format!("no command has the name /{name}{}", near(name, names.into_iter())) });
+    // A mind that has not told its commands yet, as one that is only being born, answers for itself.
+    if !names.is_empty() && !names.contains(&name) {
+      return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
     let (key, value) = rest.trim().split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
@@ -700,17 +708,24 @@ impl Session {
     Ok(())
   }
 
-  /// A step that was cut changed nothing. The program that ran is stopped, then the same event comes again. When it is cut once more,
-  /// its act ends with that as its fault. A third time says that the mind itself cannot go on.
-  /// An answer of a person that is no value of its shape raises, so it ends here: he hears why, and the question stays open.
+  /// A step that was cut changed nothing. First the program that ran is stopped and the same event comes again. Then the event comes as a
+  /// fault. Then each program is let go, with none of its code run, and then what the kits run too. Only a mind that cannot step after all
+  /// that stands still.
+  /// The window shows each cut, and the mind reads of it. An answer of a person that is no value of its shape raises, so it ends here: he
+  /// hears why, and the question stays open.
   fn cut(&mut self, step: Step, why: Stopped) -> Result<Vec<Task>> {
-    let misfit = kind(&step.event.said) == "answer" && matches!(why, Stopped::Raised(_));
-    let (program, why) = match why {
-      Stopped::Cut { program, why } => (program, why),
-      Stopped::Raised(why) => (String::new(), why),
+    let (program, why, told) = match why {
+      Stopped::Cut { program, why } => {
+        let told = format!("{} computed too long or grew too large, so its step was undone: {why}", if program.is_empty() { "furb" } else { &program });
+        (program, why, told)
+      }
+      Stopped::Raised(why) => {
+        let told = format!("furb failed at a step, so it was undone: {}", why.lines().last().unwrap_or_default());
+        (String::new(), why, told)
+      }
     };
     self.log.cut(&step, &why)?;
-    let mut event = step.event;
+    let event = step.event;
     let mind = event.mind.clone();
     let last = why.lines().last().unwrap_or_default();
     if kind(&event.said) == "born" && self.log.maker(&mind)?.is_some() {
@@ -718,42 +733,73 @@ impl Session {
       return Ok(Vec::new());
     }
     let task = self.wake(&mind)?;
-    if misfit {
+    if kind(&event.said) == "answer" && last.starts_with("furb.Refused: ") {
       self.tell(&event, Err(last.split_once(": ").map_or(last, |(_, why)| why).to_owned()));
       return Ok(vec![task]);
     }
-    let Some(life) = self.minds.get_mut(&mind) else { return Ok(Vec::new()) };
-    let cuts = life.stepping + 1;
-    match cuts {
-      1 | 2 if kind(&event.said) == "command" => {
-        let mut words: Vec<Value> = serde_json::from_str(&event.said)?;
-        words.push(json!(format!("it computed too long or grew too large, so it was undone: {why}")));
-        life.queue.push_front((Event { said: Value::Array(words).to_string(), ..event }, 3));
+    let cuts = self.minds.get(&mind).map_or(0, |life| life.stepping);
+    if cuts > 3 {
+      self.tell(&event, Err(told));
+      self.halt(&mind, &why);
+      return Ok(vec![task]);
+    }
+    let next = self.again(event, &Undone { row: step.row, cuts, program, told })?;
+    if let Some(life) = self.minds.get_mut(&mind) {
+      for one in next.into_iter().rev() {
+        life.queue.push_front(one);
       }
-      1 if !program.is_empty() => {
-        life.queue.push_front((event, cuts));
-        life.queue.push_front((Event { mind, said: json!(["stop", program]).to_string(), ..Event::default() }, cuts));
-      }
-      1 | 2 => {
-        let words: Vec<Value> = serde_json::from_str(&event.said)?;
-        let told = format!("{} computed too long or grew too large, so its step was undone: {why}", if program.is_empty() { "furb" } else { &program });
-        let said = match kind(&event.said) {
-          "done" => json!(["done", words.get(1), null, told]),
-          "answer" => json!(["done", words.get(2), null, told]),
-          _ => json!(["say", "furb", "", "", told]),
-        };
-        if event.client.is_some() {
-          self.tell(&event, Err(told));
-          (event.key, event.client) = (None, None);
-        }
-        event.said = said.to_string();
-        if let Some(life) = self.minds.get_mut(&mind) {
-          life.queue.push_front((event, 3));
-        }
-      }
-      _ => life.halted = Some(why),
     }
     Ok(vec![task])
+  }
+
+  /// What a mind hears after a step that was cut.
+  fn again(&mut self, mut event: Event, Undone { row, cuts, program, told }: &Undone) -> Result<Vec<(Event, u8)>> {
+    let undone = |which: Value| json!(["undone", told, which]).to_string();
+    let mind = event.mind.clone();
+    let first = |said| Event { mind: mind.clone(), said, ..Event::default() };
+    let words: Vec<Value> = serde_json::from_str(&event.said)?;
+    Ok(match (cuts, kind(&event.said)) {
+      (_, "undone") => {
+        event.said = undone(if *cuts == 3 { json!(true) } else { Value::Null });
+        vec![(event, (*cuts).max(2) + 1)]
+      }
+      (0, "command") => {
+        event.said = Value::Array(words.into_iter().chain([json!(told)]).collect()).to_string();
+        vec![(event, 2)]
+      }
+      (0, _) if !program.is_empty() => vec![(first(undone(json!(program))), 1), (event, 1)],
+      (0 | 1, said) => {
+        event.said = match said {
+          "done" => json!(["done", words.get(1), null, told]).to_string(),
+          "answer" => json!(["done", words.get(2), null, told]).to_string(),
+          _ => undone(json!("")),
+        };
+        if event.client.is_some() {
+          self.tell(&event, Err(told.to_owned()));
+          (event.key, event.client) = (None, None);
+        }
+        vec![(event, 2)]
+      }
+      (3, _) => vec![(first(undone(json!(true))), 4), (event, 4)],
+      _ => {
+        // The fault did not help, so it was not the event: it comes as it was, unless a person was told already that it is undone.
+        if event.key.is_some() {
+          event.said = self.log.said(&mind, row - 1)?;
+        }
+        vec![(first(undone(Value::Null)), 3), (event, 3)]
+      }
+    })
+  }
+
+  /// A mind that cannot go on stands still and says why, also to each person whose words still wait for it.
+  fn halt(&mut self, mind: &str, why: &str) {
+    let Some(life) = self.minds.get_mut(mind) else { return };
+    life.halted = Some(why.to_owned());
+    let (waits, rest): (VecDeque<_>, VecDeque<_>) = mem::take(&mut life.queue).into_iter().partition(|(event, _)| event.client.is_some());
+    life.queue = rest;
+    for (event, _) in waits {
+      self.tell(&event, Err(format!("{mind} cannot go on: {why}")));
+    }
   }
 
   /// Do what an act asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
@@ -1011,8 +1057,8 @@ impl Session {
   /// the birth again. A birth that fails leaves no mind, and who asked hears why. The main mind is asked for by nobody.
   fn born(&mut self, name: &str, got: Answer<()>) -> Result<()> {
     let Some(act) = self.log.maker(name)? else {
-      if let (Err(why), Some(life)) = (got, self.minds.get_mut(name)) {
-        life.halted = Some(why);
+      if let Err(why) = got {
+        self.halt(name, &why);
       }
       return Ok(());
     };
@@ -1063,9 +1109,16 @@ impl Session {
           continue;
         }
       };
-      if !self.minds.contains_key(&to) {
-        one.refuse(&key, &format!("no mind is named {to}"));
-        continue;
+      match self.minds.get(&to) {
+        None => {
+          one.refuse(&key, &format!("no mind is named {to}"));
+          continue;
+        }
+        Some(Life { halted: Some(why), .. }) => {
+          one.refuse(&key, &format!("{to} cannot go on: {why}"));
+          continue;
+        }
+        Some(_) => {}
       }
       // The key names the person too, so nobody takes the key of another or one of furb.
       let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)) };

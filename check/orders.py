@@ -26,6 +26,8 @@ programs, files, laws and faults. An event can also be another text of furb or o
   runs     a turn names all that still runs for its prompt
   gone     a kit that is turned off leaves no hook, no verb, no program and no act, and the next turn says so
   command  a command wakes no model, and who gave it gets one answer
+  ring     no program waits for itself, also through another one
+  undone   after a step was undone the mind reads why, and what was let go runs no more
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault."""
 import asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
@@ -61,7 +63,8 @@ COMMANDS = {  # each with its answer, or with nothing when that depends on the m
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
-PROGRAMS += [*[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
+RING = ["await asyncio.gather(*running.values(), return_exceptions=True)", "await asyncio.gather(*[t for n, t in running.items() if n != word.get()])", "for t in [*running.values()]: await t"]
+PROGRAMS += [*RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
   ("a prompt can starve", "  prompts[p.id] = prompts.pop(p.id)\n", ""),
   ("the count of idle replies never falls", "        p.news, p.idle, p.called = True, 0,", "        p.news, p.called = True,"),
@@ -95,9 +98,12 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
+  ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
+  ("what is let go takes its results along", "        a.heard = False\n", ""),
   ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
-  ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, loop.ready, loop.timers))\n", ""),
+  ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),
   ("a person answers with a value of another shape", "    if not fits(value, eval(shape", "    if False and not fits(value, eval(shape"),
 ]
@@ -108,7 +114,7 @@ class Walk:
   """One heap with a World made of plain values. rows counts the log, so each act takes the name that the log would give."""
   def __init__(self, texts, kits, sweep=False):
     self.sweep, self.kits, self.known = sweep, {n: [n, texts[n], {}] for n in kits}, {n: CHECKS[n] for n in kits if n in CHECKS}
-    self.on, self.asks = {*kits}, {}
+    self.on, self.asks, self.loose = {*kits}, {}, set()
     self.programs = PROGRAMS + [p for c in self.known.values() for p in getattr(c, "PROGRAMS", [])]
     self.engines = texts["engine"], texts["engine"].replace("is yours{", "is yours now{").replace("def tell(", "def newer(): return 1\n\ndef tell(")
     self.kernel = types.ModuleType("kernel"); self.kernel.__dict__["compile"] = compiled
@@ -135,7 +141,7 @@ class Walk:
 
   def step(self, *event):
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
-    self.rows += 1; self.told.append(event)
+    self.rows_of = self.rows; self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
     got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
     self.clock, ends = got["clock"], []
@@ -151,7 +157,7 @@ class Walk:
       if kind == "bash" and words[0].startswith("held"): self.law(words[0] == f"held {furb.me.name}", "copy", "a program of the source goes on in its copy with", words[0])
       match kind:
         case "tell" if by in self.asks and words[:2] == ["@ada", by]:
-          line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or words[2].endswith("it was stopped"), "command", line, "is answered by", words[2])
+          line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "tell" | "forget" | "commands": pass
         case "stop":
           self.law(event[0] == "stop" or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
@@ -186,7 +192,8 @@ class Walk:
       self.law(names and alive == names and id not in names, "waits", id, "names", names, "and open is", [*self.open])
     self.passed = {id: self.passed.get(id, []) for id in asks}
     for id, others in self.passed.items(): self.law(len(others) == len(set(others)), "fair", id, "waits while these are asked", others)
-    noise = [t for t in furb.turns + furb.news if t[0] == "furb"]; self.law(not noise, "noise", noise)
+    self.law(not self.kernel.untied(), "ring", "programs wait for each other", [*furb.running])
+    noise = [t for t in furb.turns + furb.news if t[0] == "furb" and "no step" not in t[1]]; self.law(not noise, "noise", noise)
     self.law(set(furb.acts) == set(self.open), "acts", [*furb.acts], "against", [*self.open])
     runs = [n for n, (kind, *_) in self.open.items() if kind in ("reply", "craft")]
     self.law(len(runs) < 2, "one", runs)
@@ -290,6 +297,7 @@ class Walk:
     if self.kits and rnd.random() < 0.3: can.append(lambda: self.turned(rnd.choice([*self.kits])))
     if rnd.random() < 0.3: can.append(lambda: self.command(rnd.choice([*COMMANDS])))
     if self.furb.running and rnd.random() < 0.2: can.append(lambda: self.step("stop", rnd.choice(sorted(self.furb.running))))
+    if rnd.random() < 0.1: can.append(lambda: self.undone(rnd.choice(["", None, None, *sorted(self.furb.running)])))
     if self.shapes and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.shapes))))
     return can
 
@@ -298,6 +306,14 @@ class Walk:
     sys.modules["kernel"] = self.kernel
     self.step("furb", f"{RENEW}_renew({json.dumps(self.source)})\n")
     self.step("furb", self.engines[self.rows % 2])
+
+  def undone(self, which):
+    """The host undid a step. What a program that is let go had read already can be told once more."""
+    runs, furb = [*self.furb.running], self.furb
+    if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
+    self.step("undone", f"no step {self.rows}", which)
+    self.law(any(f"no step {self.rows_of}" in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")
+    if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 
@@ -341,7 +357,7 @@ class Walk:
     self.law(not self.furb.running, "end", "programs still run", [*self.furb.running.values()])
     self.say(""); self.rest()
     for name, command in self.ran.items():
-      if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left"), "once", name, command, "is told", self.ever.count(name), "times")
+      if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left" or name in self.loose), "once", name, command, "is told", self.ever.count(name), "times")
     for name, (line, answers) in self.asks.items(): self.law(len(answers) == 1, "command", name, line, "has the answers", answers)
     self.law(self.looks["asked"] == self.looks["told"], "shown", self.looks)
     self.law(self.owed == self.got, "owed", self.owed, "and told are", self.got)
