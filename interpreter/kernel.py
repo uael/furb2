@@ -180,7 +180,9 @@ def undone(text, which=None):
   if t := furb.running.get(which):
     t.cancel(text)
     furb.hearer(t.by).unread = True
-  elif isinstance(which, str): furb.to_inbox("furb", text); furb.asks["room"].unread = True
+  elif isinstance(which, str):  # it may have been the word of a person, so a program that works or waits holds back none of it
+    furb.to_inbox("furb", text)
+    furb.asks["room"].unread = furb.asks["room"].now = True
   else:
     leave(text, *[lambda context: True] * (which is True))
     for a in furb.calls.values():  # who awaited it is gone, so its end is told
