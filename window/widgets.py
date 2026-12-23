@@ -65,6 +65,7 @@ def top():
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   model, level = leveled(agent.get("model") or "")
   right = [("● ", "good"), (model or "no model" * me.known, "dim", "model"), (f" {level}" if level else "", "dim", "effort"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  if me.linked and (still := told_state(view.agent, 40)): right = [("‖ ", "warn"), *(still if me.width >= 100 else still[:3]), *([("   ", ""), *right[1:]] if me.width >= 80 else [])]
   if here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
   if me.linked and me.wide < 110: right += brief(view.agent)
   if not me.beside and len(some) > 1: right.append((f"   {len(some)} agents", "dim", "key ctrl+b"))
@@ -195,6 +196,7 @@ def talked(i):
   mine = i.who == "@" + me.who or not i.who
   got = getattr(i, "got", True)
   mark = [("sending ", "warn"), (spin(), "warn")] if not got else [("✓ received", "good")] if hasattr(i, "got") else [(clock(i.at), "faint")]
+  if (mine or i.who[:1] == "@") and not getattr(i, "plain", False) and any(at <= i.at for _, at in states(i.agent)): mark = [("waits  ", "dim"), *mark]  # nobody reads it before its agent goes on
   if getattr(i, "answers", False): return column("", box(markdown(i.text), edge="none", left=2, inset=2))
   to = [(f" to {i.to}", "dim")] if i.to and i.to not in ("@" + me.who, view.agent) else []
   about = [(f" about {i.about}", "dim")] if i.about else []
@@ -213,8 +215,22 @@ folds = state("folds")
 
 @widget("hides")
 def hides(a):
-  """Whether a call is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it."""
-  return False
+  """Whether a call is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it. How an agent stands shows beside its name."""
+  return a.kind == "ask" and bool(posture(a.words))
+
+def told_state(agent, words=60):
+  """How an agent stands by its own word, as pieces with one to press that ends it, or none."""
+  for how, at in states(agent)[:1]:
+    who, why = how.get("who", "").lstrip("@"), short(how.get("why") or "", words)
+    return [(how["state"], "bold"), ("  ", ""), (how.get("does") or "go on", "accent", f"goes {agent}"), (f"  by {who}" if who and who != agent else "", "dim"), (f": {why}" if why else "", "dim")]
+  return []
+@click("goes")
+def _(agent):
+  for how, _ in states(agent)[:1]: send(command=how.get("wake") or "/wake", to=how.get("to") or agent)
+@tip("goes")
+def _(agent):
+  for how, at in states(agent)[:1]:
+    return [(f"{agent} is {how['state']} since {clock(at)}" + (f" until {clock(how['until'])}" if how.get("until") else ""), ""), (f": {how['why']}" if how.get("why") else "", "dim"), (f"   press or {how.get('wake')} ends it", "faint")]
 
 # The program block: what an agent did, as the program that it wrote, with what came of each line under that line.
 

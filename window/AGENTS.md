@@ -15,6 +15,8 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 - Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one.
 - `window.py` knows no widget, `kernel.py` neither. Widgets see a copy of the names of `window.py`, without those that begin with `_`. So `window.py` changes its lists and tables in place, as `notices[:] = ...`: a new value under the old name reaches no widget.
 - `show("side")` runs before all others and sets `me.width`. A widget that measures before it gets the width of the last frame.
+- What `do()` gets is written as JSON at the end of the step and not at the call, so a change after it goes out too: give it a copy, as `do("keep", {**kept, ...})`.
+- An ask to people that carries `{"state": ...}` beside its type says how its agent stands, such as paused, and is no question: `questions()` leaves it out and `states(agent)` gives it.
 - No kit has a name here, and nothing here asks whether one is on: give a door, and let the kit use it. `check/apart.py` holds that.
 - What one feature alone needs goes into its kit, with its `window.py`.
 - What the session has not told yet is unknown and never none: say "ended" or "no model" of an agent only once `me.known` is set, as `gone()` does. After each link the agents come one by one, and `{"look": k, "agents": true}` gives all of them at once.
@@ -34,7 +36,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 ## Prove it
 
-In a copy of the tree: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`.
+In a copy of the tree, which for a change of Python alone is `git clone --local` (3 s, no build) with the furb of `target/ready`: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`.
 
 **When a window computes all the time or opens slowly**, `check/frame.py` names the widget: `keep` writes down what a real session tells a window, and it plays these lines into the widgets of a tree with a profile. `sample` shows only the sandbox. A session at rest shows no such fault: it took a real one with 500 open calls and 16 agents.
 

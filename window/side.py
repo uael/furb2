@@ -12,7 +12,10 @@ def stands(agent):
   if asks: return 0, ("? ", "warn"), asks[0].at, [(short(asks[0].words[2]), "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
   works = [a for a in going() if a.agent == agent]
-  on = [a for a in running(agent) if a.kind == "ask"]
+  on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
+  if still := told_state(agent):  # what it began before runs on, and one step of it may think now
+    if works: return 1, (spin() + " ", "accent"), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
+    return 2, ("‖ ", "warn"), states(agent)[0][1], still
   if not (open_ or works or on): return 2, ("  ", ""), agents.get(agent, {}).get("at"), []
   says = doing(agent)[0] if works else [("waits for ", "dim"), ", ".join(dict.fromkeys(a.words[0].lstrip("@") for a in on))] if on else [("works", "dim")]
   return 1, (spin() + " ", "accent"), min(open_ or [a.at for a in works + on]), says

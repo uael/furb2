@@ -21,7 +21,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -405,7 +405,15 @@ def begins(agent, name, *x):
   if (agent, name) not in calls: calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
   return calls[agent, name]
 @once
-def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
+def asked_here(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
+def questions(): return [a for a in asked_here() if not posture(a.words)]
+def posture(words):
+  """What an ask to people says of how its agent stands, as {"state": "paused", "who", "why", "until", "wake"}, when it is no question. Any kit can tell one so."""
+  how = words[3] if len(words) > 3 and isinstance(words[3], list) else []
+  return how[0] if how and isinstance(how[0], dict) and how[0].get("state") else None
+def states(agent):
+  """How an agent stands by its own word, each with since when, such as paused."""
+  return [(posture(a.words), a.at) for a in asked_here() if a.agent == agent and posture(a.words)]
 def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
   return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
@@ -520,7 +528,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         by = (asked.get((agent, id)) or {}).get("who") or ""
         if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
       case "stop", [id]: over(agent, id, at, error="stopped")
-      case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last")): put("ask", at, key, agent, call=a)
+      case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last") or posture(w[1:])): put("ask", at, key, agent, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
       case "reply", _:
         agents.setdefault(agent, State())["last"] = a.name
@@ -537,7 +545,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       if mine: landed(text, at)
     case "command", [who, *_, text]:
       orders[agent, f"command{row}"] = text
-      put("talk", at, key, agent, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
+      put("talk", at, key, agent, who=who, text=text, to="" if who[:1] == "@" else agent, about="", mine=who == "@" + me.who, plain=True)
       if who == "@" + me.who: landed(text, at)
     case "ask", [id, answer_type, text, _, who]:
       asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)
@@ -667,6 +675,11 @@ def promise(**to):
     return True
   return later
 
+def tipped():
+  """What the thing under the pointer tells now. It is asked again in each frame, so no tip outlives what it told of."""
+  what, _, rest = me.rests.partition(" ")
+  me.tip = call(f"tip of {what}", f, rest) if (f := sorts("tip").get(what)) else None
+
 def pressed(name):
   """A press on a thing. The function of its first word takes it, else the newest dialog or key that asked for a click."""
   what, _, rest = name.partition(" ")
@@ -720,8 +733,8 @@ def receive(kind, *x):
     case ["paste", said]: press("paste", plain(said).replace("\r", "\n"))
     case ["click", name, *_]: pressed(name)
     case ["rest", name]:
-      what, _, rest = name.partition(" ")
-      me.tip = call(f"tip of {what}", f, rest) if (f := sorts("tip").get(what)) else None
+      me.rests = name
+      tipped()
     case ["wheel", name, on]:
       what, rows = on.removeprefix("tell ").split(" ")[0], -3 if name == "wheelup" else 3
       if f := sorts("wheel").get(what): call(f"wheel over {what}", f, rows)
@@ -740,6 +753,7 @@ def draw():
   finally: me.frame = None
 def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
+  if me.tip: tipped()
   if notices: again(min(n[2] for n in notices) - me.now)
   known = {n[0] for n in notices}
   side = show("side")  # it comes first, since each other widget measures by the width that it leaves

@@ -417,6 +417,16 @@ def effort(w):
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
   w.type("\x15/effort default\r"); w.until(r"● script(?! high)")
 
+def paused(w):
+  """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says meanwhile waits and says so."""
+  w.until("● script"); w.type("/pause name= the tests are red\r")
+  w.until("‖ paused  go on  by .*: the tests are red"); w.rest(0.3)
+  assert "/wake goes on" not in w.text(), "the pause stands as a question:\n" + w.text()
+  w.type("are you there ?\r"); w.until("are you there .*waits"); w.rest(0.5)
+  assert "I am here" not in w.text(), w.text()
+  w.press(*w.find("go on")); w.until("I am here"); w.until("● script"); w.rest(0.5)
+  assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
+
 def asks(w):
   """A question that comes while nothing is typed gets what is typed next. A draft that stood before never answers it, and tab turns the input to it."""
   w.until("● script")
@@ -993,6 +1003,7 @@ def model(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "paused": '@widget("top")\ndef silent(): return text("furb", right=("● script", "dim"))\n',
   "lands": "",  # it gives the program another time
   "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
@@ -1047,11 +1058,12 @@ say("heard")''',
   "homed": 'say("the file says: " + await bash("cat ~/told"))',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
+  "paused": 'say("I am here")',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
