@@ -1,4 +1,4 @@
-"""patience: when what runs keeps an ask waiting for long, you are asked whether that is right."""
+"""patience: asks you about a long wait."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/patience/agent.py", span()) shows it.
 

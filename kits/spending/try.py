@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""try.py: does look.py count each reply of every session once, and does no log hide another? Real files of SQLite, with the tables that furb makes. Each case has a planted fault."""
+# /// script
+# [tool.furb.spending]
+# when = "after"
+# reads = ["kits/spending", "crates/furb-log/src/tables.rs"]
+# ///
+import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
+
+HERE = pathlib.Path(__file__).resolve().parent
+RUST = (HERE.parents[1] / "crates/furb-log/src/tables.rs").read_text()
+TABLES = re.search(r'TABLES: &str = r#"(.*?)create temp view', RUST, re.S)[1] + re.search(r'ENTRY: &str = "(.*?)";', RUST, re.S)[1]
+
+def usage(usd, who="", plan=True, **more): return dict({"used": 9, "read": 8, "written": 1, "new": 0, "out": 1, "usd": usd, "plan": plan, "who": who}, **more)
+
+def log(home, session, agent, replies, folder="/work/one", born=0, keep=False):
+  """The log of an agent as furb makes one, with replies as (when, model, usage). It is a copy when born says how many of them it has from its source."""
+  place = home / "sessions" / session / agent
+  place.mkdir(parents=True, exist_ok=True)
+  (place.parent / "folder").write_text(folder)
+  db = sqlite3.connect(str(place / "log"))
+  db.executescript("pragma journal_mode = wal;" + TABLES)
+  put = lambda row, at, kind, key, said: db.execute("insert into log(row, cause, at, kind, key, said) values(?, 1, ?, ?, ?, ?)", (row, at, kind, key, json.dumps(said)))
+  rows = list(replies)
+  for n, (at, model, used) in enumerate(rows):
+    row = 10 * n + 10
+    put(row, at, "reply", None, ["reply", "reply%d" % row, model, 0, []])
+    put(row + 1, at + 1, "done", "done reply%d" % row, ["done", "reply%d" % row, ["print(1)", 9, used], None])
+  put(10 * born + 5, 1, "created", "born", ["created", agent, model if rows else "opus"])
+  db.execute("insert into life(one, base, chance, source, made, first) values(1, '', 1, ?, 'born', '[]')", ("main" if born else "",))
+  db.commit()
+  if keep: return db
+  db.close()
+
+def home_(home, now):
+  """Two sessions with a main each, a copy, what a subscription covers beside what is to pay, and a model that tells no price."""
+  a, b = "work (Acme)", "work"
+  mine = [(now - 50, "opus/high", usage(2.5, a, limits={"five_hour": [.2, now + 3600]})), (now - 40, "opus/high", usage(1.5, b, limits={"five_hour": [.3, now + 3600]}))]
+  log(home, "s1", "main", mine)
+  log(home, "s1", "copy", [*mine, (now - 30, "haiku", usage(.25, b, limits={"five_hour": [.31, now + 3600]}))], born=2)
+  log(home, "s2", "main", [(now - 20, "openrouter/x", usage(.75, plan=False)), (now - 10, "codex/y", usage(None, plan=False))], folder="/work/two")
+
+def look(home, program, **asked):
+  got = subprocess.run([sys.executable, "-B", str(program)], input=json.dumps(asked), stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, FURB_HOME=str(home)), cwd="/")
+  if got.returncode: raise AssertionError("it ends with %s: %s" % (got.returncode, got.stderr[-300:]))
+  return got.stdout if "by" in asked else json.loads(got.stdout)
+
+def by(got, *places):
+  """What look.py counts, by the names at these places of a row."""
+  sums = {}
+  for row in got["rows"]:
+    one = sums.setdefault(tuple(got["names"][row[at]] for at in places), [0, 0, 0, 0])
+    for n in range(4): one[n] = round(one[n] + row[5 + n], 4)
+  return sums
+
+def once(home, program, now):
+  """A copy begins with the past of its source, and each reply counts once. What is covered, what is to pay and what has no price stand apart."""
+  home_(home, now)
+  want = {("/work/one", "main"): [2, 4, 0, 0], ("/work/one", "copy"): [1, .25, 0, 0], ("/work/two", "main"): [2, 0, .75, 1]}
+  got = look(home, program, since=now - 3600)
+  if by(got, 1, 2) != want: return "the agents cost %s" % by(got, 1, 2)
+  if set(by(got, 3)) != {("work",), ("",)}: return "the accounts are %s" % by(got, 3)
+
+def days(home, program, now):
+  """An hour is one of the clock that asks, seven days are the bound, and today begins when he says."""
+  log(home, "s1", "main", [(now - 9 * 86400, "opus", usage(9)), (now - 6.5 * 86400, "opus", usage(8)), (now - 86400, "opus", usage(4)), (now - 3700, "opus", usage(2)), (now - 5, "opus", usage(1))])
+  got = look(home, program, since=now - 7200)
+  if sorted(row[6] for row in got["rows"]) != [1, 2, 4]: return "the hours are %s" % got["rows"]
+  if any((row[0] - int(now - 7200)) % 3600 for row in got["rows"]): return "an hour begins at %s" % [row[0] - int(now - 7200) for row in got["rows"]]
+  said = look(home, program, since=now - 7200, by="agent", days=1)
+  if not said.startswith("Today, at list price: $3.00 on a subscription in 2 replies."): return "an agent reads %r" % said
+
+def others(home, program, now):
+  """A log that is damaged, one of an older furb, one of a newer one and one that is being written hide no other."""
+  log(home, "s1", "main", [(now - 5, "opus", usage(1))])
+  for name, text in ("torn", b"SQLite format 3\0" + b"x" * 5000), ("text", b"no log"), ("empty", b""): (home / "sessions/s1" / name).mkdir(); (home / "sessions/s1" / name / "log").write_bytes(text)
+  (home / "sessions/s1/old").mkdir(); old = sqlite3.connect(str(home / "sessions/s1/old/log")); old.execute("create table log(row integer)"); old.commit(); old.close()
+  (home / "sessions/s1/shut/log").mkdir(parents=True)
+  log(home, "s1", "newer", [(now - 5, "opus", usage(2))]); newer = sqlite3.connect(str(home / "sessions/s1/newer/log")); newer.execute("pragma user_version = 99"); newer.commit(); newer.close()
+  busy = log(home, "s1", "busy", [(now - 5, "opus", usage(4))], keep=True); busy.execute("begin immediate"); busy.execute("update life set clock = 1")
+  hidden = home / "sessions/s1/.take"; shutil.copytree(str(home / "sessions/s1/main"), str(hidden))
+  try: got = look(home, program, since=now - 3600)
+  finally: busy.close()
+  if by(got, 2) != {("main",): [1, 1, 0, 0], ("newer",): [1, 2, 0, 0], ("busy",): [1, 4, 0, 0]}: return "they cost %s" % by(got, 2)
+  if {one[1] for one in got["left"]} != {"torn", "text", "empty", "old", "shut"}: return "it could not read %s" % got["left"]
+
+def lifted(home, program, now):
+  """Who uses up a limit is told by what was spent since it began, and since a person lifted it. One that is over is told no more."""
+  one = lambda ago, share, usd, ends=3600: (now - ago, "opus", usage(usd, "work", limits={"five_hour": [share, int(now) + ends], "seven_day": [.5, int(now) - 9]}))
+  log(home, "s1", "main", [(now - 4.5 * 3600, "opus", usage(50, "work", limits={"five_hour": [.99, int(now) + 600]})), one(900, .7, 7), one(600, .9, 8), one(300, .02, 3)])
+  log(home, "s1", "b", [one(200, .05, 1), (now - 100, "opus", usage(5, "other"))])
+  got = look(home, program, since=now - 3600)
+  told = [(got["names"][l[0]], l[1], l[2], l[3] - int(now), [(got["names"][a], usd) for _, a, usd in l[5]]) for l in got["limits"]]
+  if told != [("work", "five_hour", .05, 3600, [("main", 3), ("b", 1)])]: return "the limits are %s" % told
+
+CASES = {
+  once: [("ask.row > coalesce((select row from log where key = (select made from life)), 0) and ", ""), ('.split(" (")[0]', ""), ('1 if said.get("plan") else 2', "1"), ("3 if usd is None else", "2 if usd is None else"), ("+= 1 if usd is None else usd", "+= usd or 0")],
+  days: [("if ended < first: continue", ""), ("first = today - 6", "first = today - 20"), ("// 3600 * 3600), known", "// 60 * 60), known"), ("today - (days - 1) * 86400", "0")],
+  others: [(' or how == "immutable=1"', ""), ('except sqlite3.Error as no: left.append([session, log.parent.name, str(no)]); continue', "except ZeroDivisionError: pass"), ("left.append([session, log.parent.name, str(no)]); ", ""), ('if log.parent.name[0] == ".": continue', "pass")],
+  lifted: [("elif known[0] < one[0] - .05: one[2] = at", ""), ("not known[1] > now", "False"), ("if known[1] != one[1]: one[:]", "if False: one[:]"), ("name == account and ", "")],
+}
+
+def main():
+  code, failed, plants = (HERE / "look.py").read_text(), [], 0
+  for case, faults in CASES.items():
+    for old, new in [("", ""), *faults]:
+      plants += bool(old)
+      with tempfile.TemporaryDirectory() as folder:
+        program = pathlib.Path(folder, "look.py"); program.write_text(code.replace(old, new) if old else code)
+        if old and code.count(old) != 1: failed.append("%s: the place of %r is there %d times" % (case.__name__, old, code.count(old))); continue
+        try: bad = case(pathlib.Path(folder, "home"), program, time.time())
+        except AssertionError as no: bad = str(no)
+      if bool(bad) != bool(old): failed.append("%s: %s" % (case.__name__, bad or "the planted fault %r was not seen" % old))
+  print("%d cases, %d planted faults, %d do not hold" % (len(CASES), plants, len(failed)), *failed, sep="\n")
+  return bool(failed)
+
+if __name__ == "__main__": sys.exit(main())

@@ -1,0 +1,117 @@
+#!/usr/bin/env python3
+"""look: what the replies of every session of this furb cost in the last seven days, as JSON for the window and for spending(). {"since": time} on stdin says when today began.
+
+names    each session, agent, account and model once. A row names them by their place here
+rows     [hour, session, agent, account, model, replies, covered by a subscription, to pay, replies that told no price], in dollars at list price
+limits   [account, limit, share used, when it ends, when it began, [[session, agent, dollars]]] of each limit that is open now
+here     the session that asks, by its folder. left are the logs that nobody could read, and late says how many the time did not reach
+
+With {"by": one of BY, "days": 1 to 7} beside it, it says in words what spending() tells an agent.
+A reply that was stopped stands in no log, so it is not in here: 1 % of the price in a day of work.
+The log of an agent is the one truth, so this keeps nothing. The log of a copy begins with the past of its source, which counts there alone. A log is only read."""
+import collections, json, os, pathlib, sqlite3, sys, time
+
+MOST, LONG = 7, {"five_hour": 5 * 3600, "seven_day": 7 * 86400}  # the seconds that are left before the session ends this, and how long a limit runs, by how its name begins
+ASK = """select ask.at, done.at, json_extract(ask.said, '$[2]'), json_extract(done.said, '$[2][2]') from entry as done join entry as ask on ask.row = cast(substr(done.key, 11) as integer)
+  where done.row in (select row from log where kind = 'done' and at >= ? and key glob 'done reply*') and ask.kind = 'reply'
+  and ask.row > coalesce((select row from log where key = (select made from life)), 0) and json_type(done.said, '$[2][2]') = 'object' order by ask.row"""
+
+def logs(home):
+  """The log of each agent and when it last changed, the newest first. What stands in a folder with a dot is a copy that furb makes of them."""
+  found = []
+  for log in home.glob("sessions/*/*/log"):
+    if log.parent.name[0] == ".": continue
+    try: found.append((max(one.stat().st_mtime for one in (log, log.with_name("log-wal")) if one.exists()), log))
+    except (OSError, ValueError): continue  # it went meanwhile
+  return sorted(found, reverse=True)
+
+def replies(log, since):
+  """Each reply of an agent itself: when it was asked and ended, its model, and what it told."""
+  for how in "mode=ro", "immutable=1":  # with nobody at work there SQLite finds no file beside the log, and some refuse the first then
+    try:
+      db = sqlite3.connect("file:%s?%s" % (str(log).replace("%", "%25").replace("?", "%3f").replace("#", "%23"), how), uri=True, timeout=1)
+      try: return db.execute(ASK, [since]).fetchall()
+      finally: db.close()
+    except sqlite3.OperationalError as no:
+      if "unable to open" not in str(no) or how == "immutable=1": raise
+
+def folder(place):
+  try: return (place / "folder").read_text().strip()
+  except (OSError, ValueError): return place.name
+
+def limits(told, now):
+  """Each limit that is open, and who used it. A share that fell was lifted by a person, so what was spent before that counts no more."""
+  open_ = {}
+  for at, account, _, _, _, windows in told:
+    for kind, known in windows.items():
+      long = next((long for name, long in LONG.items() if kind.startswith(name)), 0)
+      if not long or not isinstance(known, list) or len(known) != 2 or not known[1] > now: continue
+      one = open_.setdefault((account, kind), [0, known[1], 0])
+      if known[1] != one[1]: one[:] = [0, known[1], known[1] - long]
+      elif known[0] < one[0] - .05: one[2] = at
+      one[0], one[2] = known[0], one[2] or known[1] - long
+  made = []
+  for (account, kind), (share, ends, began) in open_.items():
+    who = collections.Counter()
+    for at, name, session, agent, usd, _ in told:
+      if name == account and at >= began: who[session, agent] += usd
+    made.append([account, kind, share, ends, began, [[*one, round(usd, 4)] for one, usd in who.most_common() if usd]])
+  return made
+
+BY = "hour", "session", "agent", "account", "model", "limit"  # the first five in the order of a row
+
+def money(usd): return "${:,.2f}".format(usd)
+
+def words(got, today, by, days):
+  """The same in lines, the largest first."""
+  names, rows, lines, sums = got["names"], [row for row in got["rows"] if row[0] >= today - (days - 1) * 86400], [], {}
+  hour = lambda at: time.strftime("%a %d %b %H:%M", time.localtime(at))
+  whose = lambda session, agent: names[agent] if names[session] == got["here"] else "%s in %s" % (names[agent], names[session])
+  if by == "limit":
+    for account, kind, share, ends, began, who in got["limits"]:
+      whole = sum(one[2] for one in who) or 1
+      lines.append("%s, %s: %.0f%% used, until %s. Of what furb spent there since %s: %s" % (names[account], kind.replace("_", " "), share * 100, hour(ends), hour(began), ", ".join("%s %.0f%%" % (whose(*one[:2]), 100 * one[2] / whole) for one in who[:12]) or "nothing"))
+    return "\n".join(lines) or "No account told a limit that is open now."
+  for row in rows:
+    one = sums.setdefault((row[1], row[2]) if by == "agent" else row[BY.index(by)], [0, 0, 0, 0])
+    for n in range(4): one[n] += row[5 + n]
+  def says(one):
+    count, covered, pays, unknown = one
+    parts = ["%s on a subscription" % money(covered)] * bool(covered) + ["%s to pay" % money(pays)] * bool(pays) + ["%d with no known price" % unknown] * bool(unknown)
+    return "%s in %d repl%s" % (", ".join(parts) or "nothing", count, "y" if count == 1 else "ies")
+  name = {"agent": lambda key: whose(*key), "hour": hour}.get(by, lambda key: names[key] or "no name told")
+  lines.append("%s, at list price: %s." % ("Today" if days == 1 else "The last %d days" % days, says([sum(one[n] for one in sums.values()) for n in range(4)])))
+  every = sorted(sums.items(), key=(lambda one: one[0]) if by == "hour" else lambda one: (-one[1][1] - one[1][2], -one[1][0]))
+  lines += ["%s: %s" % (name(key), says(one)) for key, one in every[:30]]
+  if len(every) > 30: lines.append("%d more" % (len(every) - 30))
+  if got["left"] or got["late"]: lines.append("Not in it, since their logs could not be read: %s" % (", ".join("%s in %s" % (agent, session) for session, agent, _ in got["left"]) or "%d agents" % got["late"]))
+  return "\n".join(lines)
+
+def main():
+  began, asked = time.time(), json.load(sys.stdin)
+  now, home = time.time(), pathlib.Path(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"))
+  today = int(asked.get("since") or time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1)))
+  first = today - 6 * 86400
+  names, rows, told, left, late, folders = {}, {}, [], [], 0, {}
+  known = lambda name: names.setdefault(name, len(names))
+  for changed, log in logs(home):
+    if changed < min(first, now - 7 * 86400): break
+    if time.time() - began > MOST: late += 1; continue
+    place = log.parent.parent
+    session = folders.get(place) or folders.setdefault(place, folder(place))
+    try: got = replies(log, min(first, now - 7 * 86400))
+    except sqlite3.Error as no: left.append([session, log.parent.name, str(no)]); continue
+    for at, ended, model, said in got:
+      said = json.loads(said)
+      usd, account = said.get("usd"), (said.get("who") or "").split(" (")[0]  # the name of an organization is told only when the login names it
+      if usd is None and not said.get("read") and not said.get("out") and not said.get("new"): continue  # nobody was asked
+      told.append((at, known(account), known(session), known(log.parent.name), usd or 0, said.get("limits") or {}))
+      if ended < first: continue
+      row = rows.setdefault((int(today + (ended - today) // 3600 * 3600), known(session), known(log.parent.name), known(account), known(model or "")), [0, 0, 0, 0])
+      row[0] += 1
+      row[3 if usd is None else 1 if said.get("plan") else 2] += 1 if usd is None else usd
+  told.sort(key=lambda one: one[0])
+  got = {"rows": [[*key, row[0], round(row[1], 4), round(row[2], 4), row[3]] for key, row in rows.items()], "limits": limits(told, now), "names": list(names), "here": os.getcwd(), "left": left, "late": late}
+  print(words(got, today, asked["by"], asked.get("days", 1)) if "by" in asked else json.dumps(got))
+
+if __name__ == "__main__": main()

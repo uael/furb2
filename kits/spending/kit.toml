@@ -1,0 +1,2 @@
+about = "What the replies of all sessions cost today and in the last seven days: by agent, session, account, model and hour, and who uses up each limit."
+default = true  # whether each agent runs it from its start
