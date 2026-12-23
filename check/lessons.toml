@@ -396,10 +396,10 @@ held = [
   { law = "main moves only to a merge that was built as a whole.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
   { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
   { law = "Two landings at once never put on main what failed.", at = "check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
+  { law = "What runs only on Linux is built and checked there each day, and no work waits for it.", at = ".github/workflows", line = "- run: cargo xtask check" },
 ]
 gap = [
   { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", where = "xtask" },
-  { law = "What runs only on Linux is compiled before it lands.", see = "nothing calls check/run.py --linux", where = "xtask" },
 ]
 
 [[mistake]]

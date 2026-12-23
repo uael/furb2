@@ -28,6 +28,8 @@
 //! `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
+//! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
+//! size]], "cut": c}`: what stands before its turns, its turns by their names, and whether it let go of a part of them since its last reply.
 //!
 //! # Who a client is
 //!
@@ -192,6 +194,8 @@ pub enum What<'a> {
   Agents,
   /// Who takes part.
   People,
+  /// How much of what the model of the agent reads is what.
+  Context,
   /// With 0 all that the model of the agent read and wrote, and with the number of a row the longest text in that row.
   Past(i64),
   /// A new agent.

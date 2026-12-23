@@ -201,7 +201,8 @@ KERNEL_PLANTS = [
   ("a fault of form lets the model write on", "and broken(rest)", "and False"),
   ("the collector runs in the middle of a step", "  gc.disable()  # it runs", "  # it runs"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
-  ("nobody reads why a step was undone", 'furb.to_inbox("furb", text); furb', "furb"),
+  ("nobody reads why a step was undone", '    furb.to_inbox("furb", text)\n', ""),
+  ("what failed while a program waits is read once that ends", 'furb.asks["room"].now = True', 'True'),
   ("a program is undone and its agent stands still", "    t.cancel(text)\n    furb.hearer(t.by).unread = True\n", "    t.cancel(text)\n"),
   ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
   ("the code of furb is read as it was before its change", '  furb.source = code\n  source("furb", code)\n', "  furb.source = code\n"),
@@ -662,6 +663,13 @@ def cutoff(texts, Walk):
   name = next(n for n, a in w.open.items() if a[0] == "reply"); w.give(name, ["await bash('x')", 100])
   w.undone(name)
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
+
+@own("a step fails while a program waits")
+def meanwhile(texts, Walk):
+  """A program of the room waits for a command that can take hours, and the step of what a person says fails. The agent reads so at once."""
+  w = Walk(texts, []); w.say("")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('hours')", 100]); w.undone("")
+  if not any(a[0] == "reply" for a in w.open.values()): return "the agent reads it once the command ends"
 
 @own("news while a program runs")
 def behind(texts, Walk):
