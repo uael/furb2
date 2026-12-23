@@ -29,7 +29,7 @@ PLANTS = [
   ("a program that is run brings the files of its folder", '_RUNS.sub(r"\\1", ', '(lambda text: text)('),
   ("a program that is run by its path brings the files of its folder", 'if not to and (begins or "/" not in word and word not in tops)', 'if "/" not in word and not to and (begins or word not in tops)'),
   ("the past of an agent is a folder", ' or kind == "read" and re.match(r"\\w+:", words[0])', ""),
-  ("a copy of the project has files of its own", "  if root := await _copy_in(tops, heads):", "  if False:"),
+  ("a copy of the project has files of its own", "  if root := await _copy_in(_folders(at), known | heads):", "  if False:"),
   ("another project is a copy of this one", "first(text) and first(text) ==", 'first(text) and "" !='),
   ("the files of a build are files of the project", ' and not any(copy and path.startswith(top + "/") for top, copy in _roots.items())', ""),
   ("an agent that works in a copy reads its files twice", 'root = me.cwd[:1] in "/~." and await', "root = False and await"),
@@ -43,6 +43,7 @@ PLANTS = [
   ("the files of a folder of another agent outlive a compaction", 'why == "wrote" and _mine(top)', 'why == "wrote"'),
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
   ("one that begins bare works with no rules", "  if _bare(): me.worked = True; return look_above()\n", ""),
+  ("a copy that was read as another project stays one", "_copy_in(_folders(at), known | heads)", "_copy_in(tops, heads)"),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
   ("a file that is for this agent no more reads as deleted", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", "  gone += [path for path in _seen if _left_out(path) and _holds(path)]\n"),
@@ -246,6 +247,9 @@ def tried(texts, Walk):
   if any("target" in path for path in w.furb.kits["memory"]._ours_here()): return f"the files of a build are ours: {w.furb.kits['memory']._ours_here()} {w.furb.me.rules_named}"
   w = tree(texts, Walk, files); w.do("me.cwd = '/w/copy/kits/y'"); w.do("await bash('x')"); held = [name for name, _ in w.furb.history + w.furb.inbox if name in files]
   if held != ["./AGENTS.md", "kits/y/AGENTS.md"]: return f"an agent that works in a copy holds {held}"
+  w = tree(texts, Walk, {**files, "/w/copy/AGENTS.md": "# a draft\nhow"}); w.do("await write('/w/copy/a', 'x')")
+  w.disk["/w/copy/AGENTS.md"] = files["/w/copy/AGENTS.md"]; w.say(""); w.settle(); got = w.do("await write('/w/copy/kits/y/a', 'x')")
+  if [k for k in got if k in files] != ["kits/y/AGENTS.md"]: return f"a folder that was read as another project is a copy now, and after a change there the model reads {got}"
 
 def shared(texts, Walk):
   """Several agents own the folders: a ledger is read by its owner alone, and after a compaction one holds the files of its own folder and not those of another where it wrote."""

@@ -152,7 +152,8 @@ async def _far(at, changes):
   """A step outside of this folder. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
   tops = [top for top in _folders(at) if top not in _tops and (changes or top not in _told_of)]
   heads = dict(await _find(_named(tops), most=200)) if tops else {}
-  if root := await _copy_in(tops, heads):
+  known = {path: text for path, text in _seen.items() if _top(path) in _folders(at)}  # what was read there as of another project can be a copy by now
+  if root := await _copy_in(_folders(at), known | heads):
     tops = _folders(at[len(root) + 1:] or ".")
     heads = {path: "" for path in _named(tops) if path in _homes}
   if not changes: return _names([top for top in tops if top not in _tops], [path for path in heads if _top(path) not in _tops])
