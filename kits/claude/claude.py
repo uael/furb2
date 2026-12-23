@@ -35,11 +35,11 @@ def say(**line):
   print(json.dumps(line), flush=True)
 
 
-def wait(why, until):
+def wait(why, until, sooner=lambda: None):
   """Say why nothing comes, then wait for a time of the wall clock, which also passes while the machine sleeps."""
   say(waits=why, until=until)
-  while time.time() < until:
-    time.sleep(min(20, max(0.05, until - time.time())))
+  while time.time() < until and not sooner():
+    time.sleep(min(5, max(0.05, until - time.time())))
 
 
 def messages(turns):
@@ -85,13 +85,14 @@ def blocks(text, seen):
   return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
 
 
-def hand_over(model, system, said, session, context=None):
+def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
   rows = [{'type': 'attachment', 'attachment': context}] * bool(context)
   seen = images(text for role, text in said if role == 'user')
-  for role, text in said[:-1]:
-    message = {'role': role, 'content': blocks(text, seen if role == 'user' else ())}
-    rows.append({'type': role, 'message': dict(message, model=model) if role == 'assistant' else message})
+  for at, (role, text) in enumerate(said[:-1]):
+    kept = thought(at // 2) if role == 'assistant' else {}
+    message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}
+    rows.append({'type': role, 'message': dict(message, model=kept.get('model', model)) if role == 'assistant' else message})
   for at, row in enumerate(rows):
     row.update(uuid=str(uuid.UUID(int=at + 1)), parentUuid=str(uuid.UUID(int=at)) if at else None, sessionId=session, isSidechain=False,
       userType='external', cwd='/', timestamp='2026-01-01T00:00:00.000Z')
@@ -149,7 +150,8 @@ def events(child, quiet, stall):
 
 
 def listen(child, reply, settings, told):
-  """Say the reply of one process as it comes, and give what it used."""
+  """Say the reply of one process as it comes, and give what it used and what the model thought."""
+  thought = {'blocks': []}
   used, window, whole = {}, None, False
   for event in events(child, settings['quiet'], settings['stall']):
     if event['type'] == 'rate_limit_event':
@@ -160,6 +162,9 @@ def listen(child, reply, settings, told):
       if reply.sent:
         raise Fault('cut', why)
       say(waits=why + '. Claude Code asks again', until=time.time() + (event.get('retry_delay_ms') or 0) / 1000)
+    elif event['type'] == 'assistant':
+      blocks = [one for one in event['message'].get('content') or [] if one['type'] in ('thinking', 'redacted_thinking')]
+      thought.update(model=event['message'].get('model'), blocks=thought['blocks'] + blocks)
     elif event['type'] == 'result':
       window = max([one.get('contextWindow') or 0 for one in (event.get('modelUsage') or {}).values()] or [0]) or None
       if event.get('is_error') and not whole:
@@ -188,7 +193,7 @@ def listen(child, reply, settings, told):
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}, thought
 
 
 def main():
@@ -202,7 +207,10 @@ def main():
       why = 'no account of Claude can answer: %s' % ', '.join('%s is %s' % one for one in states.items())
       if accounts.lost():
         sys.exit('needs a person: ' + why)
-      wait('%s: %s. It is asked again then' % (SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', why), min(map(accounts.until, states)))
+      kind, until = SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', min(map(accounts.until, states))
+      if settings.get('fallback') and kind == 'limit' and until > time.time() + 60:
+        sys.exit('limit: %s [%d]' % (why, until))  # mind.py takes the other model until then
+      wait('%s: %s. It is asked again then' % (kind, why), until, accounts.pick)
       continue
     name, session, child = account['name'], str(uuid.uuid4()), None
     if before not in (None, name):
@@ -210,13 +218,13 @@ def main():
     before = name
     words = settings['command'] + FLAGS + ['--model', model] + ['--effort', effort] * bool(effort)
     words += ['--no-session-persistence'] * ('token' in account)  # a login leaves its conversation for learn(), which removes it
-    words += hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')))
+    words += hand_over(model, ask['system'], said, session, load(accounts.path(name, 'context.json')), accounts.thought)
     try:
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=accounts.environment(account))
-      done = listen(child, reply, settings, lambda info: accounts.told(name, info))
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info))
       say(done=done)
-      return accounts.held(name)
+      return accounts.held(name, thought if thought['blocks'] else None)
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
     except Fault as no:

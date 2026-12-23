@@ -3,6 +3,7 @@ import glob, hashlib, json, os, re, subprocess, time
 
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
 SIGNED_OUT = 'signed out'
+AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
 CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FILE_MENTIONS CLAUDE_CODE_DISABLE_ATTACHMENTS
@@ -95,12 +96,19 @@ class Accounts:
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
     return min(free, key=lambda one: warm.index(one['name']) if one['name'] in warm else len(warm), default=None)
 
-  def held(self, name):
-    """Remember which account cached this conversation, and forget what no cache holds any more."""
+  def thought(self, at):
+    """What this model thought before the reply to the message of the user at this place, and the name that it had. A past that a compaction
+    changed has another mark, so no thought ever stands behind words that it was not made from."""
+    return load(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[at])), {})
+
+  def held(self, name, thought=None):
+    """Remember which account cached this conversation and what the model thought, and forget what is too old to serve."""
     save(self.marks[-1], json.dumps(name))
-    for one in glob.glob(os.path.join(STATE, 'held', '*')):
+    if thought:
+      save(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[-1])), json.dumps(thought))
+    for one in glob.glob(os.path.join(STATE, 'held', '*')) + glob.glob(os.path.join(STATE, 'thoughts', '*')):
       try:
-        if time.time() - os.path.getmtime(one) > KEEPS:
+        if time.time() - os.path.getmtime(one) > (KEEPS if 'held' in one[len(STATE):] else 30 * 86400):
           os.remove(one)
       except OSError:
         pass  # another ask removed it first
@@ -114,12 +122,14 @@ class Accounts:
     """Keep what Claude tells of the limits, and park the account when they stop it. Say whether they do."""
     windows, known = list((info.get('unifiedWindows') or {}).values()), self.limits(name)
     known['resets'] = max([one.get('resetsAt') or 0 for one in windows] or [known['resets']])
+    known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
     save(self.path(name, 'limits.json'), json.dumps(known))
     if info.get('status') != 'rejected' and (self.settings['credits'] or not info.get('isUsingOverage')):
       return False
     end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
     one_model = re.search('opus|sonnet|haiku|fable', info.get('rateLimitType') or '')
-    self.park(name, 'at its limit', end if end > time.time() else time.time() + 300, self.model if one_model else 'all')
+    end = end if end > time.time() else time.time() + 300
+    self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all')
     return True
 
   def environment(self, account):
