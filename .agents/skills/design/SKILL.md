@@ -559,7 +559,37 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
   10,000 lines of Rust is for what a person runs.
 - **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
 
-### 28. What proves that furb is ready
+### 28. Memory
+
+His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Borrow first, then memory that fits the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left is of two kinds: all of it ends with a step, or it comes again and again. |
+| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 9 of its 28 calls, for a copy of each such type in our code. |
+| Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
+
+- What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
+- A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
+  a snapshot is read straight into it.
+- A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
+  calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
+
+| Path | Calls at most | Counted | Of these in the crates of others |
+|---|---|---|---|
+| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
+| A step with a call and its end | 63 | 62 | 39 |
+| A key in the window | 19 | 18 | 18 |
+
+- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
+  setting, so a bound (52) would fail for changes that waste nothing.
+- `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
+  a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
+- A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
+  arrive at once, so the count was 21 or 24 by chance.
+
+### 29. What proves that furb is ready
 
 `cargo xtask check` is quick and judges each change. `check/accept.py` runs the check of each criterion, for hours or against a model, and keeps what
 it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof, and the tag `ready` waits for it.
@@ -571,6 +601,7 @@ it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has
 | A check that ends well and shows no control | Proves nothing, 95 | Trust it (0): a check that never failed shows nothing |
 | A fault, then a run that holds, on one tree | The fault stays, 85 | The last run counts (25): a fault that chance shows would go once it is run again |
 | A criterion that a person judges | His words are its proof, for that tree, 90 | Leave it out of the verdict (20) |
+| A check that takes the whole machine | Runs by its name alone, while nobody else works, with one minute of load, 90 | With the rest (0): one run held each other lane for nine minutes |
 | What the control of a found fault is | The build on which it was found, 90 | A planted fault for each (60): it shows less than the real one |
 
 A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.

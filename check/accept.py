@@ -3,7 +3,8 @@ accept.py --ready: is each criterion proved on this very tree? It runs nothing. 
 it moves the tag `ready`. cargo xtask check is the quick one of each change, and says nothing of the criteria.
 
 The column Check holds a command. It exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
-failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `owner: <what>` waits for
+failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `asked: <command>`
+takes the machine from all others and runs only when its ID is given. `owner: <what>` waits for
 his word. `open: <why>` and `-` name what nobody can say yet. What does not run is told as open and never as holding.
 
 A proof is a file in tmp/furb-accept/<tree>/, made only when all is committed and furb is built from it. <tree> is the name that git gives to
@@ -29,6 +30,7 @@ from kills import ROOT, TMP
 PROOFS = TMP / "furb-accept"
 MOST = 7200  # seconds, after which a check stands still, and that is a fault
 SEEN = re.compile(r"(?i)\bcontrol\b.*\b(?:is|are) seen\b")
+COSTS = {"paid": "its check costs a model: --paid runs it", "asked": "its check takes the whole machine: it runs only when it is named"}
 OTHER = "FURB", "FURB_BIN", "FURB_ROOT"  # each names another furb than the one of this tree
 
 def table(text):
@@ -64,13 +66,14 @@ def lacks(at, name, check):
     return f"{last['state']} on another tree alone, that of {last['commit'][:9]} at {last['at']}"
   return "no check yet" if check == "-" else check if check.startswith(("open:", "owner:")) else "its check never ran to its end here"
 
-def judged(check, paid, most=MOST, env=None):
-  """The state of a criterion, and why."""
+def judged(check, may=(), most=MOST, env=None):
+  """The state of a criterion, and why. may holds the costs that who called takes."""
   if check == "-": return "open", "no check yet"
   if check.startswith(("open:", "owner:")): return "open", check
-  if check.startswith("paid:"):
-    if not paid: return "open", "its check costs a model: --paid runs it"
-    check = check[5:].strip()
+  cost, _, command = check.partition(":")
+  if cost in COSTS:
+    if cost not in may: return "open", COSTS[cost]
+    check = command.strip()
   try: got = subprocess.run(check, shell=True, cwd=ROOT, capture_output=True, text=True, timeout=most, env=env)
   except subprocess.TimeoutExpired: return "FAULT", f"no end after {most} s: {check}"
   lines = [line.strip() for line in (got.stdout + got.stderr).splitlines() if line.strip()] or ["it said nothing"]
@@ -80,9 +83,10 @@ def judged(check, paid, most=MOST, env=None):
 def control():
   global PROOFS
   fine = "echo the control is seen"
-  want = {fine: "holds", "true": "open", f"{fine}; echo FAULT one; echo two; exit 1": "FAULT", "sleep 9": "FAULT", "no-such-check": "FAULT", "-": "open", "open: why": "open", "owner: why": "open", f"paid: {fine}": "open"}
-  got = {check: judged(check, False, 1) for check in want}
+  want = {fine: "holds", "true": "open", f"{fine}; echo FAULT one; echo two; exit 1": "FAULT", "sleep 9": "FAULT", "no-such-check": "FAULT", "-": "open", "open: why": "open", "owner: why": "open", f"paid: {fine}": "open", f"asked: {fine}": "holds"}
+  got = {check: judged(check, ["asked"], 1) for check in want}
   wrong = [f"{check} is {said}" for check, said in got.items() if said[0] != want[check]]
+  if judged(f"asked: {fine}")[0] != "open": wrong.append("a check that takes the machine runs unasked")
   if [said[1] for said in got.values() if said[1] == "one"] != ["one"]: wrong.append("the first fault is not told")
   with tempfile.TemporaryDirectory() as folder:
     PROOFS = pathlib.Path(folder)
@@ -124,7 +128,7 @@ def main():
   for name, _, _, check in rows:
     if wanted and name not in wanted: continue
     began, kept = time.monotonic(), None if wanted else proof(at, name)
-    state, why = (kept["state"], f"{kept['why']} (seen at {kept['at']})") if kept else judged(check, paid, env=env)
+    state, why = (kept["state"], f"{kept['why']} (seen at {kept['at']})") if kept else judged(check, ["paid"] * paid + ["asked"] * (name in wanted), env=env)
     took = time.monotonic() - began
     if not kept and at and at == tree(): keep(at, name, state, why, check=check, took=round(took, 1), load=round(os.getloadavg()[0], 1))
     count[state] += 1

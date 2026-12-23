@@ -1,10 +1,12 @@
 """steady: is the one command that checks all fast, and does it say the same each time?
 
 It runs each check of `cargo xtask check` on one tree again and again, by name, since one that held is else not run twice, half of the runs at rest and half while other processes keep each core busy, and wants one
-verdict and at most 30 seconds for each run. The machine is part of the measure, so it tells the load that it found.
+verdict and at most 30 seconds for each run. The machine is part of the measure, so it tells the load that it found. It takes the machine from
+all others: so it begins only while nobody else checks, builds or waits for a place, and it loads the cores for a minute at most in all.
 
   python3 -B check/steady.py [runs] [seconds]    40 runs and 30 seconds, which the owner set
-  python3 -B check/steady.py --control           two verdicts, a slow run and good runs: only the good ones may hold"""
+  python3 -B check/steady.py --control           two verdicts, a slow run and good runs: only the good ones may hold. A load must end by its time and
+                                                 with who began it, and a check of somebody else must be seen. It loads nothing"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.steady]
@@ -13,6 +15,37 @@ verdict and at most 30 seconds for each run. The machine is part of the measure,
 import collections, os, pathlib, re, statistics, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+BUSY = 60  # seconds of load at most in one call
+# It ends by its time, and at once when who began it is gone, however that ended.
+LOAD = """import os, sys, time
+os.nice(19)
+end, parent = time.monotonic() + float(sys.argv[1]), int(sys.argv[2])
+while time.monotonic() < end and os.getppid() == parent: pass"""
+WORK = re.compile(r"\bslot\.py (?!--queue)|\bxtask check\b|\bcargo (build|test|clippy|doc|check)\b")
+
+def others(rows, me):
+  """The commands of others that check, build or wait for a place, among rows of (pid, parent, command)."""
+  parents, mine = {pid: parent for pid, parent, _ in rows}, {me}
+  while (me := parents.get(me, 0)) > 1: mine.add(me)
+  return [command for pid, parent, command in rows if WORK.search(command) and not {pid, parent} & mine]
+
+def rows():
+  told = subprocess.run(["ps", "-axwwo", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout
+  return [(int(row[0]), int(row[1]), row[2]) for line in told.splitlines() if len(row := line.split(None, 2)) == 3]
+
+def guarded():
+  """Whether a load ends by its time and with who began it. It sleeps here in place of its work, so it takes nothing from anybody."""
+  still = LOAD.replace(": pass", ": time.sleep(0.01)")
+  began = time.monotonic()
+  subprocess.run([sys.executable, "-c", still, "0.3", str(os.getpid())], timeout=20)
+  wrong = [] if time.monotonic() - began >= 0.3 else ["a load does not last"]
+  parent = subprocess.Popen([sys.executable, "-c", f"import os, subprocess, sys, time\nprint(subprocess.Popen([sys.executable, '-c', {still!r}, '60', str(os.getpid())], stdout=subprocess.DEVNULL).pid, flush=True)\ntime.sleep(60)"], stdout=subprocess.PIPE, text=True)
+  child = int(parent.stdout.readline())
+  if not any(pid == child for pid, *_ in rows()): wrong.append("the load ended before who began it")
+  parent.kill(); parent.wait()
+  end = time.monotonic() + 10
+  while any(pid == child and "defunct" not in command for pid, _, command in rows()) and time.monotonic() < end: time.sleep(0.05)
+  return wrong + ["a load outlives who began it"] * (time.monotonic() >= end)
 
 def names():
   """The checks that each change must pass."""
@@ -38,14 +71,17 @@ def judged(runs, most):
 def main():
   if "--control" in sys.argv:
     cases = {"good": ([(9, ()), (8, ())], 0), "two verdicts": ([(9, ()), (8, ("kills",))], 1), "slow": ([(9, ()), (31, ())], 1), "always bad": ([(9, ("lint",))] * 2, 1)}
-    bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want]
-    print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold")
+    bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want] + guarded()
+    table = [(1, 0, "launchd"), (5, 1, "python slot.py steady"), (6, 5, "python steady.py"), (7, 5, "python slot.py steady"), (8, 1, "python slot.py cargo xtask check"), (9, 1, "vim")]
+    if others(table, 6) != ["python slot.py cargo xtask check"]: bad.append("the work of others")
+    print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold, a load ends in time and with who began it, and the work of others is seen")
     return bool(bad)
   words = [float(word) for word in sys.argv[1:]]
   many, most = int((words + [40])[0]), (words + [40, 30][len(words):])[1]
+  if busy := others(rows(), os.getpid()): sys.exit("FAULT it would take the machine from others, so it did not begin:\n  " + "\n  ".join(one[:160] for one in busy[:5]))
   runs, loads, checks = [], [], names()
   for n in range(many):
-    busy = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range((os.cpu_count() or 4) if n >= many // 2 else 0)]
+    busy = [subprocess.Popen([sys.executable, "-c", LOAD, str(BUSY / (many - many // 2)), str(os.getpid())]) for _ in range((os.cpu_count() or 4) if n >= many // 2 else 0)]
     loads.append(os.getloadavg()[0])
     try: runs.append(once(checks))
     finally:

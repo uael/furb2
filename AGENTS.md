@@ -47,7 +47,7 @@ judge any other design. A check has a control that must fail, and says that it s
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | open: no commit is made in a session of v2 yet |
 | improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | open: trial and change stand on the branch change |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | open: no landing is timed yet |
-| one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | python3 -B check/steady.py --control && python3 -B check/steady.py |
+| one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | asked: python3 -B check/steady.py --control && python3 -B check/steady.py |
 | small-code | One person can read it all | 10,000 lines of Rust that ship at most, tests not counted. A line of more than 140 characters counts as two | uv run --no-project --with tiktoken python check/size.py |
 | no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
 | good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | open: the account has no checks. The first is check/review.py stream: a statement runs while the reply comes |
