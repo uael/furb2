@@ -45,7 +45,7 @@ const MOST: usize = 32 << 20;
 /// So much of it is read at once.
 const PART: usize = 16 << 10;
 /// Room larger than this is given back once what filled it is gone.
-pub(crate) const KEPT: usize = 256 << 10;
+const KEPT: usize = 256 << 10;
 
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -161,7 +161,10 @@ impl Client {
 
   /// Say that the log holds what it sent.
   pub(crate) fn keep(&mut self, key: &str, n: i64, row: i64) {
-    let _whole = writeln!(self.said, r#"{{"kept":{},"n":{n},"row":{row}}}"#, json!(key));
+    // Memory takes each write, and a text is always JSON.
+    self.said.extend_from_slice(br#"{"kept":"#);
+    let _key = serde_json::to_writer(&mut self.said, key);
+    let _rest = writeln!(self.said, r#","n":{n},"row":{row}}}"#);
   }
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {
@@ -213,6 +216,7 @@ impl Client {
 
 /// What a client wrote, up to where its last whole line ends, or nothing once it left. The room is the same at each read.
 pub(crate) async fn lines(mut stream: &UnixStream, mut text: Vec<u8>) -> Option<(usize, Vec<u8>)> {
+  text.shrink_to(KEPT);
   loop {
     let before = text.len();
     text.reserve(PART);

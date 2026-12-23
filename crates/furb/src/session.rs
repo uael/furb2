@@ -1187,7 +1187,6 @@ impl Session {
       }
     }
     text.drain(..end);
-    text.shrink_to(door::KEPT);
     tasks.extend(self.clients.get(&client).map(|one| Task::Hear { client, stream: Rc::clone(&one.stream), rest: text }));
     Ok(tasks)
   }

@@ -3,7 +3,7 @@ use super::*;
 use crate::count;
 
 /// Three calls of wasmtime, one for each door of the guest, and what `serde_json` takes to follow brackets and escapes. None is our own.
-const KEY: u64 = 20;
+const KEY: u64 = 19;
 
 /// The parts of a window and its painter, with no terminal and no session.
 struct Parts {

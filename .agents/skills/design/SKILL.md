@@ -479,8 +479,8 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 | Path | Calls at most | Counted | Of these in the crates of others |
 |---|---|---|---|
 | A message, from the socket to the log, the mind and back | 22 | 21 | 14 |
-| A step with an act and its end | 57 | 55 | 35 |
-| A key in the window | 20 | 19 | 19 |
+| A step with an act and its end | 57 | 56 | 35 |
+| A key in the window | 19 | 18 | 18 |
 
 - An open is told and has no bound (74): some 5,400 calls and 2.4 MB, nearly all to read the settings and the kits. That number moves with each
   setting, so a bound (52) would fail for changes that waste nothing.
