@@ -33,8 +33,11 @@ programs, files, laws and faults. An event can also be another text of furb or o
   model    no reply is asked of another model than the one that the mind has now
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
-It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types, typing
+It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault.
+
+  orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
+  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its acts, up to the law that broke"""
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -58,7 +61,7 @@ PROGRAMS = [
   "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', '@ada', 'src/log.rs:1'); close(5)", "this is no program",
   "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)",
   "[close(6, id) for id in [*prompts] if id != 'room']", "await prompt(int, 'crafted', craft=['b = bash(\"made\")', 'await b; close(7)'])",
-  "forget([], 'in short')", "forget([t[0] for t in turns[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')",
+  "forget([], 'in short')", "forget([t[0] for t in turns[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')", "read('quiet')",
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
   "forget(lambda turns: turns[:3], 'in short')", "forget(lambda turns: [['made', 'up']], 'in short')", "await minds()", "await mind('kid')", "await retire('kid')", "mind('twin', me.name, given={'craft': ['print(1)', 'await bash(\"timed\")', 'raise ValueError(2)']})",
   "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
@@ -72,6 +75,9 @@ OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does
 RING = ["await asyncio.gather(*running.values(), return_exceptions=True)", "await asyncio.gather(*[t for n, t in running.items() if n != word.get()])", "for t in [*running.values()]: await t"]
 PROGRAMS += [*RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
+  ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
+  ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, 0, \"\"", "room.idle = True, True, 0"),
+  ("the cleanup of something lost breaks a close", "in [*acts.values()]: a.by", "in acts.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
   ("a person is asked what now and reads no cause", "{p.why or 'six replies brought nothing new'}", "it is stuck"),
@@ -81,7 +87,7 @@ PLANTS = [
   ("the count of idle replies never falls", '        p.news, p.idle, p.why, p.called = True, 0, "",', '        p.news, p.why, p.called = True, "",'),
   ("a prompt with no act rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.first for a in acts.values()): return", "if not p: return"),
-  ("a close ends what was left to run", "  for a in acts.values(): a.by = heir(a.by)", "  for a in [a for a in acts.values() if a.by is p]: a.cancel()"),
+  ("a close ends what was left to run", "  for a in [*acts.values()]: a.by = heir(a.by)", "  for a in [a for a in acts.values() if a.by is p]: a.cancel()"),
   ("news is told and wakes nobody", '        p.news, p.idle, p.why, p.called = True, 0, "",', '        p.idle, p.why, p.called = 0, "",'),
   ("an awaited result is told again", "  a.heard |= bool(a._callbacks)\n", ""),
   ("a result that nobody awaited is lost", "    if not a.heard:\n", "    if a.heard:\n"),
@@ -92,7 +98,7 @@ PLANTS = [
   ("a message to a prompt that closes wakes nobody", '  if p.called: room.called, room.news, room.idle, room.why = True, True, 0, ""\n', ""),
   ("a stop by name ends nothing", "if id in acts | running: stop(id)", "if id in acts | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
-  ("a read that is shown is told whole too", "if a.exception() or not a.show: say(", "if True: say("),
+  ("a read that is shown is told whole too", 'if a.exception() or not a.show: say(a.id, (cut(a.what[1][2], 400) + "\\n" if a.what[0] == "prompt" else "") + (f"{got.path} is done" if type(got) is Text else str(got)))', "say(a.id, str(got))"),
   ("what was printed stays for ever", 'say(f"from {word.get() or me.name}", text)', 'say(p.id if p else me.name, text)'),
   ("what still runs is not named", "if heir(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
@@ -113,6 +119,7 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("the collector runs in the middle of a step", "  gc.disable()  # it runs", "  # it runs"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
   ("what is let go takes its results along", "        a.heard = False\n", ""),
@@ -158,10 +165,11 @@ class Walk:
   def step(self, *event):
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
-    self.rows_of = self.rows; self.rows += 1; self.told.append(event)
+    self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
     got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
     self.clock, ends = got["clock"], []
+    if event[0] == "undone": self.law(any(event[1] in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")  # at once: what ends below can forget it
     if event[0] == "prompt": self.shapes[event[1]] = event[2]
     if event[0] == "born" and event[3:] and event[3].get("craft"): self.shapes["setup"] = "None"
     self.twin = next((words[3] or {} for kind, _, *words in got["acts"] if kind == "mind" and words[1] == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
@@ -311,7 +319,7 @@ class Walk:
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
       else:
-        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1])))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
+        if kind == "prompt": can += [lambda n=name, w=words: self.answer(n, w[1], 1 if w[1] == "int" else next(v for v in (1, "words", ["words"]) if self.kernel.fits(v, eval(w[1], {"typing": typing})))), lambda n=name, w=words: self.answer(n, w[1], b"no value".hex() if w[1] == "int" else 1.5)]
         can.append(lambda n=name, k=kind, w=words: self.give(n, self.good(k, w)))
         if kind == "bash": can.append(lambda n=name: self.give(n, [1, "it failed"]))
         elif kind not in ("craft", "files", "prompt"): can.append(lambda n=name: self.give(n, None, "there is none"))
@@ -340,7 +348,6 @@ class Walk:
     runs, furb = [*self.furb.running], self.furb
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     self.step("undone", f"no step {self.rows}", which)
-    self.law(any(f"no step {self.rows_of}" in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
@@ -427,6 +434,20 @@ def scene(texts, name):
     if most > 4 and len(told) != part + 1: return f"the mind was told {len(told)} times"
     w.give(n, "go on")
 
+def moved(texts, Walk):
+  """The room waits for a person when a prompt ends with a message that it never read. The room reads that message, and asks nobody what to do."""
+  w = Walk(texts, []); w.say(""); w.step("prompt", "prompt90", "int", "from a person", []); w.say("prompt90")
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), None, "needs a person: nobody is signed in")  # prompt90 was called, so it is asked before the room
+  w.say("prompt90"); w.halt("prompt90")
+  if not any(a[0] == "reply" and a[1] == "room" for a in w.open.values()): return f"the room does not read it: {w.open}"
+
+def loosened(texts, Walk):
+  """A program that awaits a command is let go. Nobody awaits the command any more, so its end is told."""
+  w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100]); w.undone(None)
+  name = next(n for n, a in w.open.items() if a[0] == "bash"); w.give(name, [0, "its end"])
+  if not any(t == [name, "its end"] for t in w.furb.turns + w.furb.news): return "the end of the command is told to nobody"
+
 def called(texts, Walk):
   """A mind did nothing three times, and then a person speaks: the count begins again."""
   w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
@@ -441,13 +462,32 @@ def left(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
 
-def loose(texts, Walk):
-  """A step cannot be done, so a program that awaits a command is let go. The end of that command is told, since nobody awaits it any more."""
-  w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
-  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
-  give("got = await bash('long')"); w.step("undone", "no step", None); give("await bash('other')")
-  for command, end in ("long", "the end of it"), ("other", "done"): w.give(next(n for n, a in w.open.items() if a[0] == "bash" and a[2][0] == command), [0, end])
-  if not any("the end of it" in t[1] for t in w.furb.turns + w.furb.news): return "the end of its command is told to nobody"
+LOST = """class Lost:
+  def __del__(self):
+    if me.left is not None: lose()
+    loop().call_soon(int) if me.left else None
+    if me.left: me.left -= 1; bash('left')
+def lose():
+  one = Lost(); one.me = one
+me.left = 0
+lose()
+close(1)"""
+def swept(texts, Walk):
+  """The collector runs at each line that it can, and each time the cleanup of something lost starts an act and wakes the loop."""
+  was = gc.get_threshold(); gc.set_threshold(1)
+  try:
+    w = Walk(texts, []); me = w.kernel.names["me"]
+    ran = []
+    def play(event, *words): me.left = 30; event(*words); ran.append(30 - me.left)
+    give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+    ask = lambda: w.step("prompt", f"prompt{w.rows + 1}", "int", "from a person", [])
+    ask(); give(LOST)
+    for n in range(6):
+      for event in (w.say, ""), (give, "pass"), (w.copy,), (ask,), (give, "bash('left'); prompts['room'].state; close(1)"), (w.undone, None): play(*event)
+      if broken := [t[1] for t in w.furb.turns + w.furb.news if "Error" in t[1]]: return broken[0][-300:]
+    if sum(ran) < 60: return f"the collector ran {sum(ran)} times, so this proves nothing"
+    me.left = None
+  finally: gc.set_threshold(*was)
 
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
@@ -455,7 +495,8 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
-def walk(texts, seed, number, steps=30):
+def walk(texts, seed, number, steps=30, Walk=Walk):
+  gc.collect()  # what the walk before lost would wake the loop of this one
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
   w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
   try:
@@ -467,8 +508,26 @@ def walk(texts, seed, number, steps=30):
     return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
+def tell(seed, number):
+  """One walk, event by event, for who looks for the cause of a law that broke."""
+  short = lambda what, most: text if len(text := json.dumps(what)) <= most else f"{text[:most]} ..."
+  class Told(Walk):
+    def holds(self, got):
+      print(self.rows - len(got["acts"]), f"rule {self.rule}", short(self.told[-1], 240), *(f"\n    {short(act, 160)}" for act in got["acts"] if act[0] != "commands"), sep="  ")
+      super().holds(got)
+  fault, seen = walk(TEXTS, seed, number, Walk=Told)
+  print(f"{fault}\nits last event: {short(seen[-1], 400)}" if fault else "no fault")
+  return bool(fault)
+
+def seeds(walks, names):
+  """The walks of several seeds at once. A few seeds find what the one seed of check/all.py never meets."""
+  runs = [(name, subprocess.Popen([sys.executable, "-B", __file__, walks, name, "--bare"], stdout=subprocess.PIPE, text=True)) for name in names]
+  told = [(name, run.communicate()[0].split("\n", 1)[0], run.returncode) for name, run in runs]
+  for name, line, code in told: print(f"{name}: {line[:900]}" + (f"\n  orders.py --walk {line.split()[1]} {name}" if code and line.startswith("walk ") else ""))
+  return any(code for *_, code in told)
+
 def main(walks, seed):
-  rows = 0
+  rows = 0; gc.collect(); gc.freeze()
   for number in range(walks):
     fault, seen = walk(TEXTS, seed, number)
     if fault:
@@ -476,7 +535,8 @@ def main(walks, seed):
       return 1
     rows += seen
   print(f"{walks} walks, {rows} rows, no fault")
-  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left, "a program that is let go": loose}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  if "--bare" in sys.argv: return 0
+  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a program that is let go": loosened, "the collector runs at each line": swept}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
   print(f"{len(scenes)} scenes, no fault")
@@ -495,6 +555,7 @@ def main(walks, seed):
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
-  code = main(int(sys.argv[1]), sys.argv[2])
+  words = [word for word in sys.argv[1:] if word[0] != "-"]
+  code = tell(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] else main(int(words[0]), words[1])
   sys.stdout.flush()
   os._exit(code)  # words that still wait must not run while Python ends
