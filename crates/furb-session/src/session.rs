@@ -28,6 +28,7 @@ mod client;
 mod counts;
 mod agents;
 mod disk;
+mod stream;
 
 use client::{Client, News, One, line, said};
 use disk::Disk;
@@ -131,6 +132,8 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// What each open reply wrote so far.
+  streams: BTreeMap<Name, stream::Stream>,
 }
 
 /// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
@@ -319,7 +322,7 @@ impl Session {
     let config = Arc::new(Config::read(&shipped, &places, &known).kept(&shipped, &places));
     Ok(Self {
       log, interpreter, shipped, places: Arc::new(places), folder, disk, config, known, read: 1, looked: now(), agents: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0,
+      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0, streams: BTreeMap::new(),
     })
   }
 
@@ -546,6 +549,9 @@ impl Session {
       self.look()?;
     }
     let (mut tasks, full) = (Vec::new(), self.disk.full.is_some());
+    if !full {
+      self.stream()?;
+    }
     let rest: Vec<String> = self.agents.iter().filter(|(_, life)| !full && life.sandbox.is_some() && life.halted.is_none() && (!life.queue.is_empty() || life.clock.is_some_and(|due| due <= now))).map(|(name, _)| name.clone()).collect();
     for name in rest {
       let next = self.next(&name)?;
@@ -575,7 +581,8 @@ impl Session {
     }
     let due = self.agents.values().filter(|life| life.sandbox.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    let writes = self.open.values().any(|said| kind(said) == "reply");
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {

@@ -298,8 +298,15 @@ holds. The kit decides when, asks the model what to keep, and has its own parts 
 | **Each statement runs as soon as it is complete, while the model still writes** | 86 | Commands start early, and a fault stops the reply before the model writes the rest. |
 | The reply runs once it is whole | 64 | Simpler, and a reply with a fault of form runs nothing. But each long reply delays its own work. |
 
-The parser of the interpreter alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
-reply is cut, its program is exactly the statements that ran, and the model is told where it stopped.
+The parser of the interpreter alone says that a statement is complete (95): furb brings only the whole lines that came since (85), up to the
+last one at the left edge that stands in no triple quote. One with a body, such as `if`, waits for the line that begins the next statement,
+since an `else` can follow. The event carries its text and its place in the reply (88). All the text each time (30) grows with its square, and
+a count of parts (70) cannot tell that one was lost. An event is committed with the effects of its step, so a restart goes on from the last
+place, and no statement runs twice.
+
+The statements of a reply are one program, so an `await` that waits holds back those after it. A fault stops the model at once (88): letting it
+write on (30) pays for a text that never runs. The turn then holds exactly what ran. Once a reply is whole, its turn never changes (always
+cutting it to what ran: 20), since the model may have read it already, and its provider holds it in the cache.
 
 ### 18. Configuration
 
