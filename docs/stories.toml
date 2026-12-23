@@ -175,6 +175,7 @@ lines = [
   { says = "The head of the list of agents says how many work, and how many things wait and for what.", at = "window" },
   { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", at = "window" },
   { says = "Each change of furb that he asked for says whether the furb that he uses has it by now.", at = "window" },
+  { says = "A reply in which an agent only waits shows no program.", at = "window" },
 ]
 
 [[story]]
@@ -511,6 +512,7 @@ lines = [
   { says = "A file named by @ and a value after it work inside the words of a command as they do in a message, and reach it whole.", at = "window" },
   { says = "Files that he drops, or whose paths he pastes, become one chip each, also with blanks and letters of any script in the name, and several at once.", at = "window" },
   { says = "He takes single points of an answer into his input as quotes, writes below each, and the agent gets each reply with its point.", at = "window" },
+  { says = "The list behind a slash holds what a person uses, grouped by kit, and a few letters find the rest.", at = "window" },
 ]
 
 [[story]]
