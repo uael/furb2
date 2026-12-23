@@ -3,7 +3,7 @@ PROGRAMS = ["print(await rewind())", "await rewind('none')"]
 PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),
-  ("the model is asked before the files of a message are kept", 'await _keep("ask", first=me.cwd not in me.rewind["off"], most=5)', 'await _keep("ask")'),
+  ("the model is asked before the files of a message are kept", 'await _keep("ask", before_reply=me.cwd not in me.rewind["off"], most=5)', 'await _keep("ask")'),
   ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),

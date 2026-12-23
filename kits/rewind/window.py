@@ -25,7 +25,7 @@ def left(agent):
   return gone
 
 def aside(i):
-  """The rows of which an item is a widget, when its agent went back from them."""
+  """The rows of which an item is one, when its agent went back from them."""
   agent, row = places.get(i.key, ("", 0))
   return next(((agent, *one) for one in left(agent) if one[0] <= row <= one[1]), None)
 

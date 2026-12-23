@@ -137,7 +137,7 @@ async def _said(who, to, about, *text):
   b = me.rewind
   b["said"].append([loop().row, who, " ".join((text[0] if text and isinstance(text[0], str) else about).split())[:200]])
   b["dirty"] = True
-  await _keep("ask", first=me.cwd not in me.rewind["off"], most=5)  # nobody is asked before that, so no work is in it
+  await _keep("ask", before_reply=me.cwd not in me.rewind["off"], most=5)  # nobody is asked before that, so no work is in it
 
 @on("call")
 async def _did(kind, *words):
