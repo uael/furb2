@@ -71,6 +71,7 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 - `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
+- These names have an act already: `link ADDRESS` opens it in the browser, `file PATH` with its program, and `open AGENT CALL` folds a call. A pull request named `open https://…` was a press that did nothing.
 - `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `on="tell ran"` takes the wheel and a tip, and no press.
 
 ## State
@@ -129,6 +130,6 @@ WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done
 
 A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
 A scenario that needs files of a person gives them as a third part, `{"path below home": text}`, and gets a `HOME` of its own, `w.base / "person"`.
-`until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.
+After `w.type("\x1b")` wait until the view is gone before you type on: an `esc` with a letter right behind it is `alt` and that letter, so the view stays and takes all that follows. `until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.
 Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. See the check fail once, with the act that it holds taken out.
 A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.
