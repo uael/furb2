@@ -12,8 +12,10 @@ import shlex
 vars(me).setdefault("rewind", {"said": [], "marks": [], "dirty": True, "git": {}, "off": {}, "since": 0, "works": 0})
 if "rewind" not in kits: me.rewind["since"] = getattr(asyncio._get_running_loop(), "row", 0)  # no loop runs while an agent is made
 
-_HEAD = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
+_MARK = '''# furb keeps the files as they are now, in a store of its own beside that of git, and changes nothing of git
 set -e
+'''
+_HEAD = _MARK + '''
 cd "$(git rev-parse --show-toplevel)"
 own=$(git rev-parse --absolute-git-dir); all=$(cd "$(git rev-parse --git-common-dir)"; pwd)
 export GIT_OBJECT_DIRECTORY="$all/furb/$(date +%G-%V)" GIT_ALTERNATE_OBJECT_DIRECTORIES="$all/objects" GIT_INDEX_FILE="$own/furb.index.$$"
@@ -41,7 +43,9 @@ _DIFF = _ALL + '''while [ $# -gt 1 ]; do
 git cat-file -e "$1" 2>/dev/null && git cat-file -e "$2" 2>/dev/null || { echo "furb keeps files for four weeks of work, and that is longer ago"; exit 1; }
 git diff-tree -r -z --no-renames --name-status "$1" "$2"; shift 2; done
 '''
-_DROP = _HEAD + '''xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
+_DROP = _MARK + '''here=$(pwd); cd "$1"
+xargs -0 sh -c 'for path; do rm -f -- "$path"; rmdir -p -- "$(dirname -- "$path")" 2>/dev/null; done; true' sh
+mkdir -p -- "$here"
 '''
 _PUT = _ALL + '''git read-tree "$1"
 git checkout-index -f -z --stdin
@@ -54,7 +58,7 @@ def _shell(text, place, *words, stdin="", before_reply=False, most=120):
     return got[1]
   return call("bash", f"set -- {shlex.join(words)}\n{text}", stdin, most, place, made=made, before_reply=before_reply)
 
-def _own(kind, command="", *_): return kind == "bash" and _HEAD in command
+def _own(kind, command="", *_): return kind == "bash" and _MARK in command
 
 async def _keep(kind, place="", row=0, before_reply=False, most=20):
   """Keep the files as they are now, when they can have changed since they were kept. What takes long is not tried again at once, so it takes a small part of the time."""
@@ -102,9 +106,9 @@ async def _restore(to, undo):
     change = _names(await _shell(_DIFF, top, now[0], was[0], before_reply=True))
     mine = {path: how for path, how in change.items() if path not in others}
     listed = lambda how: "".join(path + "\0" for path, one in mine.items() if (one == "D") == how)
-    if gone := listed(True): await _shell(_DROP, top, stdin=gone, before_reply=True)
+    if gone := listed(True): await _shell(_DROP, me.cwd, top, stdin=gone, before_reply=True)
     if there := listed(False): await _shell(_PUT, top, was[0], stdin=there, before_reply=True)
-    if mine: told.append(f"{len(mine)} files in {top} are as they were: {_few(mine)}.")
+    if mine: told.append(f"In {top} these are as they were: {_few(mine)}.")
     if left := [path for path in change if path in others]: told.append(f"These stay as they are, since they also changed while you were at rest: {_few(left)}.")
     if was[1] != now[1]: told.append(f"Commits stay in git: HEAD was {was[1][:10] or 'none'} then and is {now[1][:10] or 'none'}.")
   b["dirty"] = True

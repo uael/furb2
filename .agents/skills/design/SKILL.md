@@ -810,7 +810,11 @@ The files, by git, in a store of its own beside that of the project (83). A comm
   At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
-- Limits: nothing collects the store yet, a file that is new and over 20 MB is left out, and a file that only git holds can go with its gc.
+- Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
+  with no count of what still uses it. One store with refs and `git gc` (68) packs better, and stops for good once the gc of the project took a
+  file that a kept tree names. No collection (0) fills the disk. A return to what went is refused, and says so.
+- A new file over 20 MB is not kept, since each change of a database would store it again (88). Its time and size are, so who goes back reads which
+  of them changed and stay. A file that only git holds can go with the gc of the project.
 
 A copy at a moment is the file of the agent up to that row. The agent itself goes back by an event and not by such a copy (88), since its name, its open asks and the way to undo it stay.
 

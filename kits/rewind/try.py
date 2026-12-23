@@ -26,7 +26,7 @@ class Place:
     self.base, self.work = base, base / "w"
     names = {}
     for one in ast.parse(text).body:
-      if isinstance(one, ast.Assign) and one.targets[0].id in ("_HEAD", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
+      if isinstance(one, ast.Assign) and one.targets[0].id in ("_MARK", "_HEAD", "_ALL", "_KEEP", "_DIFF", "_DROP", "_PUT"): exec(ast.unparse(one), names)
     self.scripts = names
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True)
     (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
@@ -54,7 +54,7 @@ class Place:
     rows = out.split("\0")[:-1]
     those = dict(zip(rows[1::2], rows[::2]))
     gone, there = ("".join(p + "\0" for p, how in those.items() if (how == "D") == one) for one in (True, False))
-    for ran in self.run("_DROP", week=week, stdin=gone), self.run("_PUT", was, week=week, stdin=there): assert not ran[0], ran
+    for ran in self.run("_DROP", str(self.work), week=week, stdin=gone), self.run("_PUT", was, week=week, stdin=there): assert not ran[0], ran
 
   def files(self): return {str(p.relative_to(self.work)): p.read_text() for p in sorted(self.work.rglob("*")) if p.is_file() and ".git" not in p.relative_to(self.work).parts}
 
@@ -70,7 +70,7 @@ def one_change(at):
 
 def weeks(at):
   """The store of each week stands alone, the oldest goes, and who asks for what went reads so."""
-  (at.work / "new").write_text("never in git\n")
+  (at.work / "new").write_text("never in git\n"); os.utime(at.work / "new", (10**9, 10**9))  # so git trusts what its index says of it
   trees = [at.keep(f"2026-0{n}")[0] for n in range(1, 7)]
   stores = sorted(p.name for p in (at.work / ".git/furb").iterdir())
   assert stores == ["2026-03", "2026-04", "2026-05", "2026-06"], stores
@@ -80,8 +80,7 @@ def weeks(at):
   subprocess.run(["rm", "-r", *(str(at.work / ".git/furb" / name) for name in stores[1:])], check=True)
   (at.work / "new").unlink()
   assert at.back(at.keep("2026-07")[0], now, "2026-07") is None and at.files()["new"] == "never in git\n", at.files()
-  gone = subprocess.run(["git", "mktree"], cwd=at.work, input="", capture_output=True, text=True, env={**os.environ, "GIT_OBJECT_DIRECTORY": str(at.base)}).stdout.strip()
-  assert "longer ago" in (at.back(now, "1" * 40, "2026-07") or "") and gone, "what is gone reads as no change"
+  assert "longer ago" in (at.back(now, trees[0], "2026-07") or ""), "what is gone reads as no change"
 
 def large(at):
   """A new file over 20 MB is not kept, and is named with its time and size, so its change shows."""

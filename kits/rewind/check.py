@@ -20,7 +20,7 @@ def follows(texts, Walk):
   def git(tree, differs=()):
     """Do what git does until none of it is asked any more."""
     differs = [*differs]
-    while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb.index" in a[2][0]), None):
+    while one := next(((n, a[2]) for n, a in w.open.items() if a[0] == "files" or a[0] == "bash" and "furb keeps the files" in a[2][0]), None):
       name, (what, given, *_) = one
       if "write-tree" in what: got = f"\n{w.rows} 30000000 huge\t\n{tree}\nhead\n/top\n"
       elif "diff-tree" in what: got = differs.pop(0)
@@ -42,7 +42,7 @@ def follows(texts, Walk):
   done.clear(); w.open.clear()
   w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"})
   if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
-  want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
+  want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge")): return f"the agent reads {told}"
@@ -59,9 +59,9 @@ def rewinds(w):
   w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
   w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Take back, from Write two"); w.type("\r")
-  w.until("message set aside"); w.until("│ Write two")
+  w.until("message set aside"); w.until("▎ Write two")
   w.until("are as they were"); w.rest(0.5)
-  assert file.read_text() == "one\n" and "wrote it" not in w.text(), w.text()
+  assert file.read_text() == "one\n" and "wrote it" not in w.text() and "echo two" not in w.text(), w.text()
   w.shown("back")
   at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
   w.type(f"\x1b[<0;10;{at + 1}M\x1b[<0;10;{at + 1}m"); w.until("wrote it")
