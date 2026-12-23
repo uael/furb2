@@ -210,7 +210,7 @@ CASES = {
   'a full account is tried by one': ({'accounts': [A]}, REPLY, None, ("if account and not accounts.takes(account['name']):", "if False:")),
   'a full account is tried each minute': ({'accounts': [A]}, REPLY, None, ("if full and not free:", "if False:")),
   'a full account that opens': ({'accounts': [A]}, REPLY, None, ("tidy(begun, lambda: accounts.answers(name, since))", "tidy(begun)")),
-  'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
+  'updated': ({}, ['odd: Claude Code is away.*No such file', 'odd: Claude Code is away.*Exec format'] + REPLY, None, ("no.filename == words[0] and answered()", "False")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'a new release': ({}, REPLY, None, ("['--model', accounts.asked]", "['--model', model]")),
   'lines that are none': ({}, REPLY, None, ("except (ValueError, KeyError, TypeError, AttributeError):", "except ZeroDivisionError:")),
@@ -320,11 +320,16 @@ def payers(folder, program):
   refused = os.path.join(folder, 'who/furb/claude/accounts/a/payer.json')
   os.makedirs(os.path.dirname(refused))
   Api.asked.clear()
+  with open(os.path.join(folder, 'who/furb/claude/models.json'), 'w') as file:
+    file.write('{"opus": {"claude-o-9": 1000000}, "haiku": {"claude-h-5": null}}')
 
   def told(accounts, **more):
     env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'who'), TOKEN_A='secret-a', TOKEN_B='secret-b', **more)
-    said = json.dumps({'models': ['opus', 'haiku'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
+    said = json.dumps({'models': ['opus', 'haiku', 'claude-*'], 'settings': dict(SETTINGS, accounts=accounts, command=[sys.executable, os.path.abspath(__file__), 'play', 'pieces'])})
     got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True).stdout)
+    has = [one.pop('has', None) for one in got.values()]
+    if has != [{'claude-o-9': 1000000}, {'claude-h-5': None}, {'claude-o-9': 1000000, 'claude-h-5': None}]:
+      raise ValueError('opus, haiku and all of Claude stand for %s' % has)
     return got['haiku'] == got['opus'] and got['opus']
   for accounts, more, who, why in ([], {}, PAYERS[0], None), ([A, B], {}, '%s, then %s' % PAYERS[1:], None), ([A, B], {'TOKEN_A': ''}, PAYERS[2], None), ([A], {'TOKEN_A': 'old'}, None, 'refuses the token of a'), ([A], {'TOKEN_A': 'new'}, PAYERS[1], None), ([A], {'TOKEN_A': ''}, None, 'no token in env TOKEN_A'):
     env = dict(more)
@@ -534,7 +539,17 @@ def ask(folder, program, case, history):
   if case == 'updated':  # Claude Code takes its program away for a moment while it updates itself
     link = os.path.join(folder, 'claude')
     settings['command'] = [link, os.path.abspath(__file__), 'play', case]
-    threading.Timer(1, lambda: os.path.isdir(folder) and os.symlink(sys.executable, link)).start()
+    os.makedirs(os.path.join(folder, 'state/furb/claude'))
+    with open(os.path.join(folder, 'state/furb/claude/models.json'), 'w') as file:
+      file.write('{"haiku": {"claude-x-0": 200000}}')
+
+    def back():
+      if os.path.isdir(folder):
+        with open(os.open(link, os.O_WRONLY | os.O_CREAT, 0o755), 'w') as file:  # npm puts this in its place first, with no line that names a shell
+          file.write('echo "Error: claude native binary not installed." >&2\nexit 126\n')
+        time.sleep(4)
+        os.path.isdir(folder) and [os.remove(link), os.symlink(sys.executable, link)]
+    threading.Timer(8, back).start()
   if case == 'a keychain that asks':
     with open(os.open(os.path.join(folder, 'security'), os.O_WRONLY | os.O_CREAT, 0o700), 'w') as file:
       file.write('#!/bin/sh\nsleep 2\necho secret-a\n')
@@ -597,6 +612,9 @@ def wrong(folder, program, case):
   passed = [one['done'].pop('passed', None) for one in got if 'done' in one]
   if passed and passed != ([re.search('a, which (is .*)', got[0]['waits'])[1].join(('a ', ''))] if 'b goes on' in got[0].get('waits', '') else ['']):
     return 'the reply says of the accounts before its own: %s' % passed
+  versions = [one['done'].pop('version', None) for one in got if 'done' in one]
+  if case == 'pieces' and (versions, json.loads(read(folder, 'state/furb/claude/models.json'))) != (['claude-x-1'], {'haiku': {'claude-x-1': 200000}}):
+    return 'the reply says that %s gave it, and the list has %s' % (versions, read(folder, 'state/furb/claude/models.json'))
   left = [one['done'].pop('limits', None) for one in got if 'done' in one]
   if None in left or case == 'what is left' and left != [{'five_hour': [0.25, 2000000000]}]:
     return 'the reply says of the limits: %s' % left
@@ -803,9 +821,9 @@ def main():
   os.environ['ANTHROPIC_BASE_URL'] = 'http://127.0.0.1:%d' % server.server_port
   sources, failed = {name: read(HERE, name) for name in ('claude.py', 'accounts.py')}, []
 
-  def both(case):
+  def both(case, fault=None):
     with tempfile.TemporaryDirectory() as folder:
-      old, new = CASES[case][3]
+      old, new = fault or CASES[case][3]
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:
           file.write(text.replace(old, new))
@@ -817,6 +835,8 @@ def main():
     for case, bad, seen in pool.map(both, CASES):
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
+  for fault in ("save(path, json.dumps(dict(kept, **{model: one})))", "save(path, '{}')"), ('version=version, ', ''):  # which version answered
+    both('pieces', fault)[2] or failed.append('pieces: the planted fault %r was not seen' % fault[1])
   Api.asked and failed.append('furb itself asks Claude for %s' % set(Api.asked))
   shown = read(HERE, 'window.py')
   known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
@@ -826,7 +846,7 @@ def main():
   bad and failed.append('order: ' + bad)
   for old, new in ("if self.settings['order'] == 'reset':\n", 'if False:\n'), ('else len(names), default', 'else 0, default'), (" if self.settings['order'] == 'reset']", ']'), ('os.path.getmtime(mark) < KEEPS', 'os.path.getmtime(mark) < 9000'), ("if known.get('asked', 0) < began:", 'if True:'), ('min(resets, free) if free > time.time() else resets', 'resets'), ('min(resets, free) if free > time.time() else resets', 'min(resets, free or resets)'):
     old in sources['accounts.py'] and order(sources['accounts.py'].replace(old, new)) or failed.append('order: the planted fault %r was not seen' % new)
-  for old, new in ('', ''), ("    new = self.of(self.token(account))\n", "    new = self.of(self.token(account))\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
+  for old, new in ('', ''), ("if one == name or", "if one != name or"), ("fnmatch.fnmatch(version, name)", "False"), ("    new = self.of(self.token(account))\n", "    new = self.of(self.token(account))\n    __import__('urllib.request').request.urlopen(os.environ['ANTHROPIC_BASE_URL'])\n"), ('one is not first)', 'one is first)'), ("if 'out' in known:", 'if False:'), ("if known.get('mark') != new['mark']:", "if 'mark' not in known:"):
     with tempfile.TemporaryDirectory() as folder:
       for name, text in sources.items():
         with open(os.path.join(folder, name), 'w') as file:

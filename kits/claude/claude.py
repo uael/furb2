@@ -8,11 +8,11 @@ What fails has a class, and its words begin with it. A `limit` waits for its res
 each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times,
 and an account that Claude itself shut is left alone for a day. The others end the ask, and stderr says why: `too long`, `too much`, `refused`, and `needs a person`.
 """
-import base64, contextlib, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
+import base64, contextlib, fnmatch, hashlib, json, os, queue, re, subprocess, sys, threading, time, uuid
 from concurrent.futures import ThreadPoolExecutor
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SHUT, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, signs, tidy
+from accounts import KEEPS, LOCKED, SHUT, SIGNED_OUT, STATE, Accounts, Beside, Fault, called, load, save, signs, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -26,6 +26,7 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   ('no network', 'connect|network|socket|fetch failed|ENOTFOUND|ECONN'),
   ('busy', 'timed? ?out|overloaded|internal server error|unavailable'))]
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
+AWAY = 600  # seconds that Claude Code may be gone while it updates itself: npm removes it first and then loads 340 MB
 FINAL = 'too long', 'too much', 'refused', 'needs a person'  # what the same ask would only meet again
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
@@ -311,7 +312,7 @@ def main():
   if ask['history'][-1:] == [['keep', '']]:
     return keep(ask)
   settings, said, model = ask['settings'], messages(ask['history']), ask['model']
-  accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
+  accounts, reply, tries, before, back = Accounts(model, settings, ask['system'], said), Reply(), 0, None, 0
   while True:
     account = accounts.pick(full=True)
     if account and not accounts.takes(account['name']):
@@ -339,17 +340,23 @@ def main():
       child = began(words, env)
       paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or called(name))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun, lambda: accounts.answers(name, since)))
-      say(done=dict(paid(done, 2), passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
-      return tidy(lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
+      version = thought.get('by')
+      say(done=dict(paid(done, 2), version=version, passed=accounts.passed(name), limits=accounts.limits(name).get('windows') or {}))
+      return tidy(lambda: current(model, version, done['window']), lambda: accounts.held(name, dict(thought, beside=beside) if thought['blocks'] else None, thought.get('by'), done['window']))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))
+      if no.filename == words[0] and answered():
+        back = back or time.time() + AWAY
+        if time.time() < back:
+          wait('odd: Claude Code is away, as while it updates itself (%s). It goes on once it is back' % problem, time.time() + 3, shown=back)
+          continue
     except Fault as no:
       problem = no
     finally:
       child and child.kill()
       tidy(lambda: begun(False), lambda: accounts.learn(name, session))
     tries += 1
-    why = str(problem) or 'Claude Code stopped with no word'
+    back, why = 0, str(problem) or 'Claude Code stopped with no word'
     if reply.sent and problem.kind not in FINAL:
       say(again=True)
       reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
@@ -367,21 +374,42 @@ def main():
       wait('%s: %s. It is asked again then' % (problem.kind, why), time.time() + min(60, 2 ** tries))
 
 
+def answered():
+  """Whether Claude Code gave a reply on this machine before, so that one that is gone comes back."""
+  return load(os.path.join(STATE, 'models.json'))
+
+
+def current(model, version, window):
+  """Keep which version answered last to a name such as opus, and how much it reads. Claude says it with a reply alone, since no other request may take the token of a subscription."""
+  path = os.path.join(STATE, 'models.json')
+  kept = load(path) or {}
+  one = {version: window or kept.get(model, {}).get(version)}
+  if version and kept.get(model) != one:
+    save(path, json.dumps(dict(kept, **{model: one})))
+
+
+def has(name):
+  """Which versions a name stands for, with how much each reads, as the last replies told it."""
+  kept = load(os.path.join(STATE, 'models.json')) or {}
+  return {version: reads for one, versions in kept.items() for version, reads in versions.items() if one == name or '*' in name and fnmatch.fnmatch(version, name)}
+
+
 def who():
-  """Say who answers for each model that stdin names, before anybody asks one: the account that a new conversation takes, and those after it."""
+  """Say who answers for each model that stdin names, before anybody asks one: the account that a new conversation takes, and those after it. With it go the versions that a name stands for."""
   ask = json.load(sys.stdin)
+  says = lambda who, why: print(json.dumps({name: {'who': who, 'why': why, 'has': has(name)} for name in ask['models']}))
   accounts, told, lost = Accounts('', ask['settings'], '', []), [], []
   first = accounts.pick()
   if first is None:
     full = ', '.join('%s is %s' % (called(one['name']), accounts.why(one['name'])) for one in accounts.all)
     way = '/account NAME tries one now' if ask['settings']['accounts'] else 'Another account goes on at once: /sign_in NAME adds one'
-    return print(json.dumps(dict.fromkeys(ask['models'], {'who': None, 'why': '%s. %s' % (full, way)})))
+    return says(None, '%s. %s' % (full, way))
   for account in sorted(accounts.all, key=lambda one: one is not first):
     try:
       told.append(accounts.who(account))
     except Fault as no:
       lost.append(str(no))
-  print(json.dumps(dict.fromkeys(ask['models'], {'who': ', then '.join(told) or None, 'why': None if told else '; '.join(lost)})))
+  says(', then '.join(told) or None, None if told else '; '.join(lost))
 
 
 def sign_in(name, given):
@@ -394,7 +422,7 @@ def sign_in(name, given):
   try:
     child = subprocess.Popen(settings['command'] + ['auth', 'login'], env=signs(account), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
   except OSError as no:
-    sys.exit('%s: %s. Install Claude Code, or name it in kits.claude.command' % (no.filename, no.strerror))
+    sys.exit('%s: %s. %s' % (no.filename, no.strerror, 'Claude Code is away, as while it updates itself: try again in a minute' if answered() else 'Install Claude Code, or name it in kits.claude.command'))
 
   def listens():
     for some in iter(lambda: os.read(child.stdout.fileno(), 65536), b''):  # its question for a code ends no line

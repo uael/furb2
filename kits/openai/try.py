@@ -68,7 +68,7 @@ class Server(http.server.BaseHTTPRequestHandler):
       if isinstance(line, (int, float)):
         time.sleep(line)
       else:
-        self.wfile.write(b'data: %s\n\n' % (line if isinstance(line, str) else json.dumps(line)).encode())
+        self.wfile.write(b'data: %s\n\n' % (line if isinstance(line, str) else json.dumps(dict(line, model='one-9') if 'choices' in line else line)).encode())
         self.wfile.flush()
 
   def answer(self, status, text, heads=()):
@@ -109,7 +109,7 @@ def whole(run):
   sent = asked[-1][1]
   assert text == 'print(1)', text
   claude = 'anthropic' in sent['model']
-  use = {'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': None if claude else 64000, 'keeps': 300 if claude else None, 'usd': 0.002, 'plan': False, 'who': 'your key of OpenRouter'}
+  use = {'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': None if claude else 64000, 'keeps': 300 if claude else None, 'usd': 0.002, 'plan': False, 'who': 'your key of OpenRouter', 'version': 'one-9'}
   assert done == [use] and code == 0, (done, code)
   assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'tool' if 'tools' in sent else 'user'], sent['messages']
   assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'].endswith('/one') and sent['reasoning'] == {'effort': 'low'}, sent
@@ -283,6 +283,38 @@ def holds(program, name):
     return '%s: %s' % (name, str(no) or 'it does not hold')
 
 
+def lists(program):
+  """What is wrong with the models that a service is said to have, with how much each reads, also while it is off."""
+  with tempfile.TemporaryDirectory() as folder:
+    env = dict(os.environ, OPENROUTER_API_KEY='a key', XDG_STATE_HOME=folder)
+
+    def told(url):
+      said = json.dumps({'models': ['openrouter/*', 'desk/*'], 'settings': {'services': [{'name': name, 'url': url} for name in ('desk', 'openrouter')]}})
+      got = json.loads(subprocess.run([sys.executable, program, 'who'], input=said, env=env, stdout=subprocess.PIPE, universal_newlines=True, timeout=60).stdout)
+      return [got[name].get('has') for name in ('openrouter/*', 'desk/*')]
+    served['late'] = 0
+    first = told(served['url'])
+    for at, _, names in os.walk(folder):
+      for name in names:
+        os.utime(os.path.join(at, name), (1, 1))
+    later = told('http://127.0.0.1:9/v1')
+    if not all(first) or first[0].get('openrouter/maker/one') != 64000 or first[1].get('desk/maker/one') != 64000 or later != first:
+      return 'the services have %s, and %s while they are off' % (first, later)
+
+
+def lists_with(old, new):
+  with open(os.path.join(HERE, 'openai.py')) as file:
+    text = file.read()
+  with tempfile.TemporaryDirectory() as folder:
+    with open(os.path.join(folder, 'openai.py'), 'w') as file:
+      file.write(text.replace(old, new))
+    bad = lists(os.path.join(folder, 'openai.py'))
+  return (bad or '') if not old else '' if bad and old in text else 'the list of models: the planted fault %r was not seen' % new
+
+
+LISTS = ('', ''), ("        all_ = load(kept_in(service)) or {}\n", "        pass\n"), ("if model.endswith('*') else {}", "if False else {}"), ("{start + one: reads", "{one: reads")
+
+
 def plant(name):
   with open(os.path.join(HERE, 'openai.py')) as file:
     text = file.read()
@@ -298,7 +330,7 @@ def plant(name):
 def main():
   with ProcessPoolExecutor(8, initializer=begin) as pool:  # each process has a server of its own
     right = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES]
-    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] if one.result()]
+    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] if one.result()]
   print('%d cases, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED), len(bad)))
   print('\n'.join(bad))
   return bool(bad)

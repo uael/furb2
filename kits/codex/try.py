@@ -39,7 +39,7 @@ def text(*pieces):
 
 
 def whole_reply(*before, pieces=('```python\nprint(', '1)\n', '```')):
-  return [*before, *text(*pieces), {'type': 'response.completed', 'response': {'usage': USAGE}}]
+  return [*before, *text(*pieces), {'type': 'response.completed', 'response': {'usage': USAGE, 'model': 'one-9'}}]
 
 
 class Server(http.server.BaseHTTPRequestHandler):
@@ -100,8 +100,8 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
     for one, said, script[:] in asks:
       asked.clear()
       with open(os.path.join(folder, 'ask.json'), 'w') as file:
-        json.dump({'model': one, 'effort': 'low', 'system': 'You are furb.', 'history': said, 'same': 2, 'agent': 'main', 'settings': dict({'quiet': 9, 'stall': 19}, login={'file': login}, **settings)}, file)
-      child = subprocess.Popen([sys.executable, program, *(login if word == 'FILE' else word for word in words)], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        json.dump({'models': ['codex/one', 'codex/*'], 'model': one, 'effort': 'low', 'system': 'You are furb.', 'history': said, 'same': 2, 'agent': 'main', 'settings': dict({'quiet': 9, 'stall': 19}, login={'file': login}, **settings)}, file)
+      child = subprocess.Popen([sys.executable, program, *(login if word == 'FILE' else word for word in words)], cwd=folder, env=env, stdin=open(os.path.join(folder, 'ask.json')), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
       during and during(child, login)
       try:
         out, err = child.communicate(timeout=60)  # a busy machine never meets it
@@ -119,10 +119,18 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
 TURN, TOKEN = '/backend-api/codex/responses', '/oauth/token'
 
 
+def answers(who, why, has):
+  """Before anybody asks a model, it is said who answers and which models the account has."""
+  def check(run):
+    got = json.loads(run[0])
+    assert list(got) == ['codex/one', 'codex/*'] and all(one['who'] == who and (why or '') in (one['why'] or '') and bool(why) == bool(one['why']) and one.get('has', {}) == has for one in got.values()), run
+  return check
+
+
 def whole(run, asks=(TURN,)):
   said, waits, done, code, err, _ = run
   assert said == 'print(1)' and code == 0, (said, code, err)
-  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': 950, 'keeps': None}], done
+  assert done == [{'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': 950, 'keeps': None, 'who': 'your subscription of ChatGPT', 'version': 'one-9'}], done
   assert [one[1] for one in asked] == [*asks], [one[1] for one in asked]
   _, _, heads, sent = asked[-1]
   assert sent['instructions'] == 'You are furb.' and sent['model'] == 'one' and sent['reasoning']['effort'] == 'low' and sent['store'] is False, sent
@@ -251,6 +259,8 @@ OK, ENDED = (200, {}, whole_reply()), (401, {}, {'error': {'code': 'token_expire
 DEVICE = '/api/accounts/deviceauth/'
 LATE = {'access': access(0, hours=-1), 'refresh': 'r', 'expires': 1000, 'account': 'a'}
 CASES = {
+  'who answers': (answers('your subscription of ChatGPT', None, {'codex/one': 950}), [], {'words': ('who',)}),
+  'nobody to answer': (answers(None, 'nobody is signed in', {}), [], {'words': ('who',), 'held': {}}),
   'a reply': (whole, [OK], {}),
   'a token that has ended': (renewed((TOKEN, TURN)), [GIVEN, OK], {'held': LATE}),
   'a token that is refused early': (renewed((TURN, TOKEN, TURN)), [ENDED, GIVEN, OK], {}),
@@ -286,6 +296,8 @@ CASES = {
 }
 # A fault to plant: the case that must see it, what stands in the program, and what takes its place.
 PLANTED = [
+  ('who answers', "if fnmatch.fnmatch(name, model)", "if name == model"),
+  ('nobody to answer', "{'who': None, 'why': no.args[1]}", "{'who': PAYER, 'why': None}"),
   ('a token that has ended', "time.time() + 60 and", "0 and"),
   ('a token that is refused early', "and one['access'] != refused", ""),
   ('a token that another process renewed', "    held = signed(path)\n    if serves(held):\n      return held\n    if not", "    if not"),

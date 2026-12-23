@@ -13,7 +13,7 @@ that came before, so a past that a compaction changed finds none.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
-import base64, contextlib, datetime, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, datetime, fcntl, fnmatch, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 STAND_IN = os.environ.get('FURB_OPENAI_URL')
 API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
@@ -184,6 +184,9 @@ def login(path, device):
 
 
 # The models and the limits.
+
+PAYER = 'your subscription of ChatGPT'
+
 
 def heads(held):
   return {'Authorization': 'Bearer ' + held['access'], 'chatgpt-account-id': held['account'], 'originator': 'furb', 'User-Agent': 'furb/2'}
@@ -366,7 +369,7 @@ def listen(request, quiet, stall):
   reply.add('', last=True)
   used = answer.get('usage') or {}
   tokens, out, read = used.get('input_tokens') or 0, used.get('output_tokens') or 0, (used.get('input_tokens_details') or {}).get('cached_tokens') or 0
-  return {'used': tokens + out, 'read': read, 'written': 0, 'new': tokens - read, 'out': out}, thought
+  return {'used': tokens + out, 'read': read, 'written': 0, 'new': tokens - read, 'out': out, 'version': answer.get('model')}, thought
 
 
 def attempt(ask, settings):
@@ -384,7 +387,7 @@ def attempt(ask, settings):
       used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
       if thought:
         save(mine, thought)
-      return dict(used, window=window(name, held), keeps=None), held
+      return dict(used, window=window(name, held), keeps=None, who=PAYER), held
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       limits(no.headers)
@@ -398,7 +401,26 @@ def attempt(ask, settings):
         raise refusal(no.code, said)
 
 
+def who():
+  """Say who answers for each model that stdin names, before anybody asks one, and which models the account has, with how much each reads."""
+  ask = json.load(sys.stdin)
+  try:
+    held = credential(os.path.expanduser(ask['settings']['login']['file']))
+  except Fault as no:
+    return print(json.dumps(dict.fromkeys(ask['models'], {'who': None, 'why': no.args[1]})))
+  except (OSError, http.client.HTTPException, ValueError):  # the login is renewed by the next reply
+    held = None
+  try:
+    all_ = held and known(held)
+  except (OSError, http.client.HTTPException, ValueError, KeyError):  # with no network what it said last stands
+    all_ = None
+  all_ = {'codex/' + name: reads or None for name, reads in (all_ or load(os.path.join(STATE, 'models.json')).get('models') or {}).items()}
+  print(json.dumps({model: {'who': PAYER, 'why': None, 'has': {name: reads for name, reads in all_.items() if fnmatch.fnmatch(name, model)}} for model in ask['models']}))
+
+
 def main():
+  if sys.argv[1:2] == ['who']:
+    return who()
   if sys.argv[1:2] == ['login']:
     return login(os.path.expanduser(sys.argv[2]), '--device' in sys.argv)
   ask = load('ask.json')

@@ -276,7 +276,7 @@ def listen(called, request, calls, quiet, stall):
       error = event['error'] if isinstance(event['error'], dict) else {'message': event['error']}
       no = refusal(called, error.get('code'), str(error.get('message')), {})
       raise Fault('cut', no.args[1]) if reply.sent else no
-    used = event.get('usage') or used
+    used, thought['by'] = event.get('usage') or used, event.get('model') or thought.get('by')
     for choice in event.get('choices') or []:
       delta, why = choice.get('delta') or {}, choice.get('finish_reason') or why
       for one in delta.get('reasoning_details') or []:
@@ -306,12 +306,12 @@ def kept_in(service):
   return os.path.join(STATE, re.sub(r'\W', '_', service['name']) + '.json')
 
 
-def known(service, heads):
+def known(service, heads, most=60):
   """The models of a service with the window of each, as they were at most a day ago."""
   path, url = kept_in(service), service['url']
   if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400 and load(path):
     return load(path)
-  with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=60) as answer:
+  with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=most) as answer:
     models = {one['id']: one.get('context_length') or one.get('max_model_len') or (one.get('meta') or {}).get('n_ctx') for one in json.load(answer)['data']}
   tidy(lambda: save(path, models))
   for one in os.scandir(THOUGHTS) if os.path.isdir(THOUGHTS) else ():  # once a day, what a month did not renew goes
@@ -358,7 +358,7 @@ def attempt(ask, settings):
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
       used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
-      return dict(used, window=reads(), keeps=KEEPS if claude else None, who=payer(service)), lambda: thought['details'] and save(mine, thought)
+      return dict(used, window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       if effort and not router and no.code in (400, 422) and 'reasoning_effort' in said:
@@ -379,13 +379,18 @@ def payer(service):
 
 
 def who():
-  """Say who answers for each model that stdin names, before anybody asks one."""
+  """Say who answers for each model that stdin names, before anybody asks one, and which models a service has, with how much each reads."""
   ask, told = json.load(sys.stdin), {}
   for model in ask['models']:
     try:
       service = serves(model, ask['settings'])
-      secret(service)
-      told[model] = {'who': payer(service), 'why': None}
+      key, all_ = secret(service), {}
+      try:
+        all_ = known(service, {'Authorization': 'Bearer ' + key} if key else {}, 5)
+      except (OSError, http.client.HTTPException, ValueError, KeyError):  # a machine that is off, or no network: what it said last stands
+        all_ = load(kept_in(service)) or {}
+      start = model.partition('/')[0] + '/'
+      told[model] = {'who': payer(service), 'why': None, 'has': {start + one: reads for one, reads in all_.items()} if model.endswith('*') else {}}
     except Fault as no:
       told[model] = {'who': None, 'why': no.args[1]}
   print(json.dumps(told))

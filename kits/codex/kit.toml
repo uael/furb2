@@ -4,6 +4,7 @@ default = true  # whether each agent runs it from its start
 [provider]
 models = ["codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra", "codex/gpt-6-luna", "codex/*"]
 program = "codex.py"
+who = true  # `codex.py who` says who answers, and which models the account has
 
 [provider.efforts]  # the first pattern that names a model holds
 "codex/gpt-6.3-astra" = ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"]

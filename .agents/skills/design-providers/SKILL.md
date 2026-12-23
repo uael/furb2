@@ -20,8 +20,8 @@ Where the effort of a model stands, such as `high` in `opus/high`:
 | A state of its own beside the model | 64 | Each place that names a model, such as a copy, a task and a record, needs a second word. |
 | Each program parses the name, as before | 40 | Three programs held three rules, no window could offer an effort, and a wrong one failed only at the provider. |
 
-What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
-the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once. That question goes away by itself once what it waited for is there, such as a kit that is on, another model or a sign-in, and the work goes on (85). Refused: a reply that stays open in the daemon and waits (70).
+What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply, a login or a Claude Code
+that updates itself (one that never answered here asks a person), so a kill of the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once. That question goes away by itself once what it waited for is there, such as a kit that is on, another model or a sign-in, and the work goes on (85). Refused: a reply that stays open in the daemon and waits (70).
 A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
 engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
 When the accounts, their order, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
