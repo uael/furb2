@@ -1,7 +1,6 @@
-# The whole check of a change on Linux, once a day and when somebody asks: gh workflow run whole. No work waits for it.
+# The checks of a change on Linux, when somebody asks: gh workflow run whole. No work waits for it.
 name: whole
 on:
-  schedule: [{ cron: "0 3 * * *" }]
   workflow_dispatch:
   push: { branches: [ci-try] }  # to try this file itself
 permissions: { contents: read }
@@ -29,7 +28,7 @@ jobs:
           cd "$at" && echo "$sums" | sha256sum -c
       - run: curl -LsSf https://astral.sh/uv/install.sh | sh
       - name: Build first, so that the bound on the processor counts the checks alone
-        run: cargo build -p furb && cargo test --workspace --no-run -q
+        run: cargo build -p furb && cargo test --workspace --no-run -q && cargo clippy --workspace --all-targets -q
       - run: cargo xtask check
       - name: Whether a newer version of something is out
         if: always()
