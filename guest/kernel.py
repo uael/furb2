@@ -136,14 +136,13 @@ def undone(text, which=None):
     furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
     for t in left:
       furb.heir(t.by).news = True
-      if who := getattr(t, "who", ""):
+      if who := t.by.who:
         back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
     for a in furb.acts.values():  # who awaited it is gone, so its end is told
       if a.by:
-        a.heard = False
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
     furb.prompts["room"].news = True
-    for p in [*furb.prompts.values()]: furb.wake(p)
+    for p in [*furb.prompts.values(), *(t.by for t in left)]: furb.wake(p)
 
 def fault(rows):
   """The line at which these lines stop being a program, or None."""

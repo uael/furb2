@@ -30,6 +30,9 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
 - A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.
 - Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
+- What leaves furb is a result as much as what stays in it: a law compares each word of an act with the state that it stands for. The walks held the past of a mind right and never looked at the turns with which a reply was asked, so a model was asked with a past that it had forgotten.
+- A law follows a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
+- Let two hold one thing in the random orders, then stop one: where each act has one that awaits it, no order shows what a stop takes from others.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
 - The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.

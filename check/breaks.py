@@ -632,6 +632,47 @@ def halts(s):
   s.until("word of it", 30, lambda: [1 for said in s.said("say", acts=False) if said[1] == "kid" and "cannot go on" in said[4]])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "close(await minds())")) if m["name"] == "kid"] == [True], "minds() shows", s.said("close"))
 
+@case
+def shared(s):
+  """Two programs awaited one command, and a stop of one ended the other and the command."""
+  for n, wait in enumerate(("await one", "await asyncio.gather(one)", "async with asyncio.timeout(0.3): await one")):
+    first = s.ask(f"a{n}", f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = word.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry: {wait if n < 2 else 'await one'}\nexcept BaseException as why: close(type(why).__name__)" if n < 2 else
+      f"one = bash('while ! test -f go{n}; do sleep 0.01; done; echo packed')\nfirst{n} = word.get()\nwhile 'second{n}' not in globals(): await asyncio.sleep(0.02)\ntry:\n  {wait}\nexcept BaseException as why: close(type(why).__name__)")
+    second = s.ask(f"b{n}", f"while 'first{n}' not in globals(): await asyncio.sleep(0.02)\nsecond{n} = word.get()\nclose((await one).strip())")
+    name = s.answer(s.ask(f"c{n}", f"while 'second{n}' not in globals(): await asyncio.sleep(0.02)\nawait asyncio.sleep(0.1)\nclose(first{n})"))
+    if n < 2: s.send({"key": f"stop{n}", "to": "main", "stop": name})
+    law(s.answer(first) == ("CancelledError" if n < 2 else "TimeoutError"), "the program that is stopped gives", s.said("close"))
+    (s.work / f"go{n}").touch()
+    law(s.answer(second, most=10) == "packed", "the program beside it gave", s.said("close"))
+  law(not s.said("stop"), "the command was stopped", s.said("stop"))
+
+@case
+def owner(s):
+  """The end of a command that a person had left to run woke the model, and he was not told of it."""
+  for n, (kill, ends) in enumerate(((False, "echo ok"), (True, "sleep 1; echo ok"))):
+    [got] = s.send({"key": f"x{n}", "to": "main", "command": f"/run bg = bash('{ends}')"})
+    name = f"command{got['row']}"
+    if kill:
+      s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.acts())); s.again()
+    told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("tell") if said[3] == name]) == 2 and all_)
+    [bash] = [f"bash{row}" for row, said in s.rows("select row, said from fact where kind = 'bash'") if json.loads(said)[1] == name]
+    law([said[1:] for said in told] == [[name, "@check", name, "done"], [name, "@check", name, f"{bash}: ok"]], "he is told", told)
+  s.rest()
+  law(not s.said("reply"), "a model was asked", s.said("reply"))
+
+@case
+def forgets(s):
+  """After forget() a model was asked with the turns that it had before, so it did its last program again."""
+  (s.folder / "h/kits/scripted/words").write_text("close('short') if holds('past') else print('read')\n---\nforget(lambda turns: turns[:1], 'in short')\n---\nclose('asked with what it forgot')")
+  [got] = s.send({"key": "a", "to": "main", "prompt": "work", "shape": "str"})
+  law(s.answer(f"prompt{got['row']}") == "short", "the model was", s.said("close"))
+  s.again()
+  (s.folder / "h/kits/scripted/words").write_text("close(len(turns))")
+  asks = lambda: s.said("reply")[-1]
+  [got] = s.send({"key": "b", "to": "main", "prompt": "more", "shape": "int"})
+  s.answer(f"prompt{got['row']}")
+  law(asks()[3] > 0, "after a start the model was asked with nothing of what its provider has", asks()[:4])
+
 def play(name):
   began, s = time.monotonic(), None
   try:

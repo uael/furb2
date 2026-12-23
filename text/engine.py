@@ -77,18 +77,17 @@ class Out(Text):
   code = 0
 
 class Act(asyncio.Future):
-  """What runs outside. It ends awaited or not, and no restart cuts it."""
+  """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
   heard, show, kit, what = False, None, None, None
-  def __await__(self):
-    self.heard = True
-    return (yield from super().__await__())
+  _asyncio_future_blocking = None  # so gather and wait_for await it as programs do, and cannot cancel it
+  def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if acts.pop(self.id, None): send("stop", self.id)
     return super().cancel(msg)
 
 class Prompt:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
-  why = ""
+  why = who = ""
   def __init__(self, id, shape, craft=()):
     self.id, self.shape, self.craft, self.ended = id, shape, [*craft], []
     self.news, self.called, self.loud, self.idle = id != "room", False, False, 0
@@ -102,14 +101,14 @@ class Prompt:
     return "rests" if self.id == "room" else "asks"
 
 def heir(p):
-  """Who hears for a prompt: itself, or the room once it has its answer."""
-  return p and (prompts.get(p.id) or prompts["room"])
+  """Who hears for a prompt: itself, or the room once it has its answer. A command of a person is his to its end, and wakes nobody."""
+  return p and (p if p.who else prompts.get(p.id) or prompts["room"])
 
 def act(kind, *words, made=None, show=None, first=False):
   """Start something outside: each verb is one, and a kit makes its own. made turns the raw value into the result, and no model is asked while a first act runs."""
   a, p = Act(), heir(mine.get())
   a.id, a.by, a.made, a.show, a.space, a.first, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), first, loop().time()
-  a.what, a.kit = (kind, words), _maker()
+  a.what, a.kit, a.word = (kind, words), _maker(), word.get()
   acts[a.id] = a
   for f in hooks["act"]: start(f, kind, *words)
   return a
@@ -168,7 +167,7 @@ def stop(name):
   else: raise Refused(f"nothing named {name} runs")
 
 def halt(p):
-  for one in [x for x in (running | acts).values() if x.by is p]: one.cancel()
+  for one in [x for x in (running | acts).values() if x.by is p and not (x.id in acts and _foreign(x, p))]: one.cancel()
   end(p)
 
 def tell(text, to="", about=""):
@@ -260,7 +259,9 @@ def wake(p):
   for a in p.ended:
     if not a.heard:
       heir(p).news, p.loud = True, False
-      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()))
+      told = str(a.exception() or a.result())
+      if a.exception() or not a.show: say(a.id, told)
+      if p.who: a.space.run(send, "tell", p.who, p.id, cut(f"{a.id}: {told}"))
   p.ended.clear()
 
 def outside():
@@ -307,7 +308,7 @@ def turn():
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
-      same = len(asked) if asked and asked[0] is turns[0] else 0
+      same = _same()
       asked[:] = turns
       a = act("reply", me.model, same, turns[same:], first=True)
       p.idle = idle
@@ -339,6 +340,29 @@ async def run(p, name, code):
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def _awaits(a):
+  """Each await has a future of its own, so a stop of one leaves the others. The act belongs to the program that began it, then to one that still awaits it, and the last of these takes it along when it is stopped."""
+  own = loop().create_future()
+  go = lambda _: own.done() or own.set_result(None)
+  a.add_done_callback(go)
+  try: yield from own
+  except asyncio.CancelledError:
+    a.remove_done_callback(go)
+    if a.word == word.get():
+      a.word = next((c.get(word) for _, c in a._callbacks or ()), None)
+      if a.word is None: a.cancel()
+    raise
+  a.heard = True
+  return a.result()
+
+def _foreign(a, p):
+  """Whether a program that is not of this prompt awaits an act."""
+  return any(heir(c.get(mine)) is not p for _, c in a._callbacks or ())
+
+def _same():
+  """How many of its turns the model was asked with before, which its provider has in its cache. A past that was cut keeps fewer."""
+  return next((n for n, (old, now) in enumerate(zip(asked, turns)) if old is not now), min(len(asked), len(turns)))
 
 def _picked(keep):
   """The parts of turns that keep picks: those that it names, or those that a function gives back."""
@@ -503,9 +527,10 @@ def _order(who, line, why=""):
   """A person calls a function. No model is asked, and you read of it in your next turn."""
   name = f"command{loop().row}"
   p = Prompt(name, None)
+  p.who = who
   say(name, f"{who} gave {line}")
   running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since, task.who = name, p, loop().time(), who
+  task.id, task.by, task.since = name, p, loop().time()
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""

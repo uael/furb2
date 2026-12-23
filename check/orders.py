@@ -1,4 +1,4 @@
-"""orders.py WALKS SEED [-v]: play events in random orders on the text that a mind runs, and check its laws after each one.
+"""orders.py WALKS SEED [-v] [WORD ...]: play events in random orders on the text that a mind runs, and check its laws after each one.
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
@@ -31,9 +31,13 @@ programs, files, laws and faults. An event can also be another text of furb or o
   ring     no program waits for itself, also through another one
   undone   after a step was undone the mind reads why, and what was let go runs no more
   model    no reply is asked of another model than the one that the mind has now
+  shared   a program that is stopped, or whose time is over, ends no act that another one awaits
+  asked    a model is asked with the turns that its mind has, also after some were forgotten
+  owner    the end of what a command left to run is told to who gave it, and wakes no model
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
 Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
-It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
+It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault. With words it plays the scenes and the
+planted faults whose name holds one of them, and no walk of the right text. A planted fault whose place is gone is told before all."""
 import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
 from collections import Counter
 
@@ -64,13 +68,20 @@ PROGRAMS = [
   "t = await read('a'); await write(t.replace('a', 'c').append('d'))", "write('new', 'x')", "print('seen'); forget([], 'in short')",
 ]
 COMMANDS = {  # each with its answer, or with nothing when that depends on the moment
-  "/model opus/high": "opus/high", "/cost": "told", "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/config kits.x.y some words": "told", "/tell hello to=@ada": "done", "/read a": "a text",
+  "/model opus/high": "opus/high", "/cost": "told", "/bash echo x  y": "ok", "/run print('p'); 1 + 1": "p\n2", "/run await bash('timed')": None, "/run late = bash('late')": "done", "/config kits.x.y some words": "told", "/tell hello to=@ada": "done", "/read a": "a text",
   "/stop none": "nothing named none runs", "/close": None, "/forget keep=[] in short": "done", "/bash": None, "/none x": "no command has the name /none", "/reload x": "/reload takes no more words, and not 'x'", "/bash x timeout=soon": "timeout takes number, and not 'soon'",
 }
 HELD = "box = globals().setdefault('box', asyncio.Queue())\nasync def held(own):\n  try: await box.get()\n  finally: bash(f'held {own}')\nawait held(me.name)"
 OWED = {"asyncio.sleep(3)": "never awaited", "import time; time.sleep(1)": "does not work here", "input('x')": "does not work here", "open('x')": "does not work here"}
 RING = ["await asyncio.gather(*running.values(), return_exceptions=True)", "await asyncio.gather(*[t for n, t in running.items() if n != word.get()])", "for t in [*running.values()]: await t"]
-PROGRAMS += [*RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
+SHARED = """one = globals().get('one')
+if one is None or one.done(): one = bash('shared')
+awaits = globals().setdefault('awaits', {})
+awaits[word.get()] = 0
+try: await one
+finally: awaits.pop(word.get())"""  # each of the programs that await one act stands there, with 1 when its time can end
+SHARES = [SHARED, SHARED.replace("await one\n", "await asyncio.gather(one, asyncio.sleep(0))\n"), SHARED.replace("] = 0", "] = 1").replace("try: await one", "try:\n  async with asyncio.timeout(1): await one")]
+PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).put_nowait(1)"] * 3, *OWED, "a = bash('stopped'); stop(a.id)", "[stop(n) for n in [*running] if n != asyncio.current_task().id]", "stop('none')", *(f"await kit('{name}')" for name in LATER)]
 PLANTS = [
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
@@ -106,6 +117,13 @@ PLANTS = [
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
   ("a reply waits at the limit of a model that the mind left", "    for a in [a for a in acts.values() if a.id.startswith(\"reply\")]:\n", "    for a in []:\n"),
   ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.news = True\n", ""),
+  ("a program that is stopped ends what others await", "      if a.word is None: a.cancel()\n", "      a.cancel()\n"),
+  ("what a program began and awaits outlives its stop", "      if a.word is None: a.cancel()\n", ""),
+  ("a gather that is stopped ends what others await", "  _asyncio_future_blocking = None", "  _other = None"),
+  ("a prompt that is stopped ends what a program of another awaits", " and not (x.id in acts and _foreign(x, p))]", "]"),
+  ("the end of what a command left wakes the model", "(p if p.who else prompts.get(p.id) or", "(prompts.get(p.id) or"),
+  ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
+  ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is turns[0] else 0\n"),
   ("a command has no answer", "  send(\"tell\", who, own, cut(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
   ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
 ]
@@ -115,7 +133,7 @@ EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_)
 KERNEL_PLANTS = [
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
-  ("what is let go takes its results along", "        a.heard = False\n", ""),
+  ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
   ("another kernel loses what runs", '("out", "program", "loop", "lost")', '("out", "program", "lost")'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
@@ -138,11 +156,11 @@ class Walk:
     self.kernel.begin(texts["engine"], [*self.kits.values()], {"__name__": "words"})
     self.twin = None
     self.furb, self.rows, self.replies, self.rule, self.now, self.clock = self.kernel.furb, 0, 0, 0, 0.0, None
-    self.said, self.read, self.told, self.ever = [], [], [], []
+    self.said, self.read, self.told, self.ever, self.sent, self.late = [], [], [], [], [], []
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
-  def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
+  def clear(self): self.open, self.shapes, self.ran, self.passed, self.owned, self.given, self.fresh, self.called = {}, {}, {}, {}, {}, set(), set(), set()
 
   @property
   def checks(self): return [c for n, c in self.known.items() if n in self.on]
@@ -155,13 +173,22 @@ class Walk:
     for c in self.checks:
       if found := getattr(c, name, None): found(self)
 
+  def shares(self, event):
+    """The act that several programs await, with those that must still await it after this event."""
+    furb, one, awaits = self.furb, self.kernel.names.get("one"), self.kernel.names.get("awaits", {})
+    if event[0] not in ("stop", "tick") or not one or one.done() or event[1:] == (one.id,): return
+    left = [n for n, timed in awaits.items() if n in furb.running and not (timed if event[0] == "tick" else event[1] in (n, furb.running[n].by.id))]
+    return left and (one, left)
+
   def step(self, *event):
     model = self.furb.me.model
     furb, hears, was = self.furb, sum(map(len, self.furb.hooks.values())), event[0] == "kit" and event[1] in self.furb.kits
     self.rows_of = self.rows; self.rows += 1; self.told.append(event)
     if self.sweep: gc.collect()
+    shares, runs = self.shares(event), len(furb.running)
     got = json.loads(self.kernel.step(json.dumps([self.now, self.rows, event])))
     self.clock, ends = got["clock"], []
+    if shares: self.law(shares[0].id in furb.acts and all(n in furb.running for n in shares[1]), "shared", event, "ends", shares[0].id, "or one of", shares[1])
     if event[0] == "prompt": self.shapes[event[1]] = event[2]
     if event[0] == "born" and event[3:] and event[3].get("craft"): self.shapes["setup"] = "None"
     self.twin = next((words[3] or {} for kind, _, *words in got["acts"] if kind == "mind" and words[1] == furb.me.name), None)  # a copy is taken at the end of the step that asks for it
@@ -176,7 +203,9 @@ class Walk:
       if kind == "bash" and words[0].startswith("held"): self.law(words[0] == f"held {furb.me.name}", "copy", "a program of the source goes on in its copy with", words[0])
       match kind:
         case "tell" if by in self.asks and words[:2] == ["@ada", by]:
-          line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
+          line, answers = self.asks[by]
+          if late := re.match(r"(bash\d+): ", words[2]): self.late.append(late[1]); continue
+          answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "tell" | "forget" | "commands": pass
         case "stop":
           self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
@@ -188,6 +217,8 @@ class Walk:
           if words[0] in self.open: ends.append(["done", words[0], words[1], None])
         case _:
           self.open[name] = kind, by, words
+          if kind == "bash" and words[0] == "late": self.owned[name] = by
+          if kind == "reply": self.sent[words[1]:] = words[2]; self.law(self.sent == [[*t] for t in furb.turns], "asked", name, "is asked with", [t[0] for t in self.sent], "and the mind has", [t[0] for t in furb.turns])
           if kind in ("reply", "craft"):
             self.law("setup" not in self.shapes or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the mind has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
@@ -199,6 +230,7 @@ class Walk:
               told = re.findall(r"(\w+) \(\d+ s\)", furb.turns[-1][1]); live = [x.id for x in [*furb.running.values(), *furb.acts.values()] if furb.heir(x.by) is furb.prompts[by] and x.id != name]
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
           elif kind == "prompt" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
+    if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["acts"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
     if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["acts"]) or event[2][:5] in ("/stop", "/clos"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["acts"]): self.ask("asked")
     self.holds(got); self.ask("laws")
@@ -387,7 +419,8 @@ class Walk:
     self.law(not self.furb.running, "end", "programs still run", [*self.furb.running.values()])
     self.say(""); self.rest()
     for name, command in self.ran.items():
-      if command in ("left", "waited", "one", "two", "slow", "after"): self.law(self.ever.count(name) == (command == "left" or name in self.loose), "once", name, command, "is told", self.ever.count(name), "times")
+      if command in ("left", "waited", "one", "two", "slow", "after", "late"): self.law(self.ever.count(name) == (command in ("left", "late") or name in self.loose), "once", name, command, "is told", self.ever.count(name), "times")
+      if command == "late": self.law(self.late.count(name) == 1, "owner", name, "is told to who gave the command", self.late.count(name), "times")
     for name, (line, answers) in self.asks.items(): self.law(len(answers) == 1, "command", name, line, "has the answers", answers)
     self.law(self.looks["asked"] == self.looks["told"], "shown", self.looks)
     self.law(self.owed == self.got, "owed", self.owed, "and told are", self.got)
@@ -447,6 +480,26 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
+def shared(texts, Walk):
+  """Who ends an act that programs await: the last one that is stopped when it owns the act, and nobody else."""
+  def begun(*codes):
+    w = Walk(texts, []); names = []
+    for n, code in enumerate(codes):
+      w.step("prompt", f"prompt{900 + n}", "int", "from a person", [])
+      names.append(next(n for n, a in w.open.items() if a[0] == "reply")); w.give(names[-1], [code, 100])
+    return w, names, lambda: any(a[0] == "bash" for a in w.open.values())
+  for wait in "await one", "await asyncio.gather(one)", "await asyncio.wait_for(one, 9)":
+    w, [first], there = begun(f"one = bash('x'); {wait}"); w.step("stop", first)
+    if there(): return f"{wait}: what a program began and awaits outlives its stop"
+    w, [first, second], there = begun(f"one = bash('x'); {wait}", wait); w.step("stop", first)
+    if not there() or second not in w.furb.running: return f"{wait}: the stop of one of two ends the act"
+    w.step("stop", second)
+    if there(): return f"{wait}: the act outlives all that awaited it"
+    w, [first, second], there = begun("one = bash('x')", wait); w.step("stop", second)
+    if not there(): return f"{wait}: a program ends what another one left to run"
+    w, [first, second], there = begun(f"one = bash('x'); {wait}", wait); w.halt("prompt900")
+    if not there() or second not in w.furb.running: return f"{wait}: the stop of a prompt ends what a program of another awaits"
+
 def walk(texts, seed, number, steps=30):
   rnd = random.Random(f"{seed} {number}"); names = [n for n in texts if n not in ("engine", "kernel")]
   w = Walk(texts, [[], names][number % 4] if number % 4 < 2 else [n for n in names if rnd.random() < 0.5], number % 16 == 1)
@@ -460,22 +513,26 @@ def walk(texts, seed, number, steps=30):
   return None, w.rows
 
 def main(walks, seed):
+  plants = [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]
+  if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in plants if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
+  if words := [w for w in sys.argv[3:] if w[0] != "-"]: plants, walks_of = [p for p in plants if any(w in p[1] for w in words)], 0
+  else: walks_of = walks
+  if not plants: print(f"no planted fault has {words} in its name"); return 1
   rows = 0
-  for number in range(walks):
+  for number in range(walks_of):
     fault, seen = walk(TEXTS, seed, number)
     if fault:
       print(fault); [print("  ", json.dumps(e)[:160]) for e in seen[-14:]]
       return 1
     rows += seen
   print(f"{walks} walks, {rows} rows, no fault")
-  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left, "an act that two programs await": shared}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
   print(f"{len(scenes)} scenes, no fault")
   missed = seen = 0
-  for owner, name, old, new in [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]:
+  for owner, name, old, new in plants:
     whole = TEXTS.get(owner, KERNEL)
-    if whole.count(old) != 1: print(f"planted in {owner}: {name}: its place is gone"); missed += 1; continue
     wrong = {**TEXTS, owner: whole.replace(old, new)}
     try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
     except Exception as x: caught = f"a scene: {x!r}"
