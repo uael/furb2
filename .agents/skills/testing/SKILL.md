@@ -48,7 +48,7 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
-- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.
+- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb. To prove that something does not wait for a limit, such as a quiet of 1.8 s, set that limit to a minute in the check, and never count tenths of a second.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
 
