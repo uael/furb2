@@ -26,6 +26,24 @@ pub(crate) fn older(db: &Connection, (from, before): (i64, i64), most: i64, Out 
   put(db, ask, params![from, before, most, also, PART], to)
 }
 
+/// The rows that show something: not what a kit looked up for itself, with its end, nor what gives an agent its kits and tells its commands.
+const SHOWS: &str = "select row, at from log where row >= ?1 and row < ?2 and kind not in ('kit', 'commands')
+  and not (kind in ('files', 'config') and (select said ->> '$[1]' from entry where entry.row = log.row) is null)
+  and not (kind = 'done' and (key glob 'done files*' or key glob 'done config*')
+    and (select said ->> '$[1]' from entry where entry.row = cast(ltrim(substr(log.key, 6), 'cfgilenos') as integer)) is null) order by row desc";
+
+/// The rows by which an agent and people speak, each kind by the index of its own.
+const TALK: &str = "select row, at from log where row >= ?1 and row < ?2 and kind in ('say', 'ask', 'answer', 'message', 'command', 'answered') order by row desc";
+
+pub(crate) fn shows(db: &Connection, (from, before): (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> {
+  let mut ask = db.prepare_cached(if talk { TALK } else { SHOWS })?;
+  Ok(ask.query_map([from, before], |r| Ok((r.get(0)?, r.get(1)?)))?.take(most).collect::<rusqlite::Result<_>>()?)
+}
+
+pub(crate) fn entry(db: &Connection, row: i64, Out { also, to }: Out) -> Result<()> {
+  put(db, "select '{' || ?1 || entry from shown where row = ?2", params![also, row], to)
+}
+
 pub(crate) fn open_entries(db: &Connection, Out { also, to }: Out) -> Result<()> {
   put(db, "select string_agg('{' || ?1 || entry, ',' order by row) from shown where row in (select row from call)", [also], to)
 }

@@ -142,9 +142,19 @@ fn named(said: &str, row: i64) -> Cow<'_, str> {
   said.strip_prefix(r#"["ask",null"#).map_or(Cow::Borrowed(said), |rest| Cow::Owned(format!(r#"["ask","ask{row}"{rest}"#)))
 }
 
+/// The session and the home of furb, when the event of a birth names them: the texts of that agent then name the folders of its kits from there.
+pub(crate) fn born_at(first: &str) -> Result<Option<[PathBuf; 2]>> {
+  let mut words: Vec<Value> = serde_json::from_str(first)?;
+  Ok(words.get_mut(4).map(Value::take).map(serde_json::from_value).transpose()?)
+}
+
 /// What an agent runs on, or ran on before the event in a row.
 fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
-  let mut texts = Texts::of(&log.life()?.texts)?;
+  let life = log.life()?;
+  let mut texts = Texts::of(&life.texts)?;
+  if let Some(at) = born_at(&life.first)? {
+    texts = texts.placed(&at);
+  }
   for change in log.changes(before)? {
     texts.after(&change)?;
   }

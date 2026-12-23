@@ -49,6 +49,24 @@ pub(crate) fn digest(texts: &Texts) -> String {
   files::digest(said(texts).as_bytes())
 }
 
+/// Below the home the kits of the person stand in `kits`, and below a session each folder with kits begins with a dot.
+pub(crate) fn apart(texts: Texts, [session, home]: &[PathBuf; 2]) -> Texts {
+  moved(texts, |folder| folder.strip_prefix(session).or_else(|_| folder.strip_prefix(home)).ok().filter(|rest| rest.starts_with("kits") || folder.starts_with(session)).map(Path::to_owned))
+}
+
+pub(crate) fn placed(texts: Texts, [session, home]: &[PathBuf; 2]) -> Texts {
+  moved(texts, |folder| Some(if folder.starts_with("kits") { home } else { session }.join(folder)))
+}
+
+fn moved(mut texts: Texts, to: impl Fn(&Path) -> Option<PathBuf>) -> Texts {
+  for (.., given) in &mut texts.kits {
+    if let Some(folder) = given.get_mut("folder") && let Some(new) = folder.as_str().and_then(|old| to(Path::new(old))) {
+      *folder = json!(new);
+    }
+  }
+  texts
+}
+
 pub(crate) fn of(said: &str) -> Result<Texts> {
   let (kernel, engine, kits) = serde_json::from_str(said)?;
   Ok(Texts { kernel, engine, kits })

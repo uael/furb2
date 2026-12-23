@@ -44,6 +44,7 @@ How each ring opens. Those of the trial and of the build come with these parts:
   brings SQLite into each crate and tells no reader what can fail. A text brings nothing in, and seven files and `thiserror` went.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
+- Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
 
 ## Memory

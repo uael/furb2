@@ -52,7 +52,8 @@ pub struct Places {
 pub struct Wanted {
   /// The paths. A star in one fits any part of one name, such as in `src/*.rs`. A name that begins with a dot must be asked for with that dot.
   pub patterns: Vec<String>,
-  /// The digest of each text that the agent has already, by its path. A file that still holds this text is left out.
+  /// The digest of each text that the agent has already, by its path. A file that still holds this text is left out, and so is one whose first
+  /// `most` characters are this text.
   pub known: HashMap<String, String>,
   /// The most characters to give of each file, or 0 for all.
   pub most: usize,

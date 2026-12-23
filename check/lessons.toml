@@ -58,6 +58,7 @@ held = [
   { law = "An agent that waits beside a loop of its own is asked after 15 minutes what it waits for.", case = "kits/patience/check.py a listener" },
   { law = "A message of a person in the room gets an answer or a sign.", case = "check/orders.py a person who spoke is left with no answer" },
   { law = "A task in the background that raises is told.", case = "check/orders.py a task in the background ends in silence" },
+  { law = "An agent that says something to itself beside its way back comes to the end of that way and hears the next one.", case = "check/breaks.py selfsaid", at = "crates/furb-session", line = "if self.ends(call) || own {", instead = "if self.ends(call) || own && !matches!(asked, Some(Ok(Call::Talk(_)))) {" },
 ]
 gap = [
   { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", where = "crates/furb-window" },
@@ -139,7 +140,7 @@ held = [
   { law = "A client that follows a session is not sent what its agents found in files.", case = "check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
   { law = "Who holds the head of a text and asks for heads is not given it again.", case = "check/breaks.py grows", at = "crates/furb-machine", line = "!whole && *had == digest(part.as_bytes())", instead = "!whole && false && *had == digest(part.as_bytes())" },
   { law = "A window that opens reads what it shows and no past of the other agents, and loses no row between that and what is new.", case = "check/breaks.py views", at = "crates/furb-session", line = "*session.name != *of, most + 1)?", instead = "false, most + 1)?" },
-  { law = "A session with the same texts takes the first snapshot that another one made, wherever both stand.", case = "check/breaks.py shared", at = "crates/furb-session", line = "{ texts.apart(&at) } else { texts }", instead = "{ drop(at); texts } else { texts }" },
+  { law = "A session with the same texts takes the first snapshot that another one made, wherever both stand.", case = "check/breaks.py snapshot", at = "crates/furb-session", line = "{ texts.apart(&at) } else { texts }", instead = "{ drop(at); texts } else { texts }" },
   { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
   { law = "A session with more at work than its usual threads still hears each word and each stop.", case = "check/breaks.py crowded", at = "crates/furb", line = "thread_pool_limit(THREADS)", instead = "thread_pool_limit(256)" },
   { law = "A message that is too long is refused with what to do, and never sent again and again.", case = "check/breaks.py heavy", at = "crates/furb-protocol", line = "if said.len() > MOST {", instead = "if said.len() > MOST && false {" },

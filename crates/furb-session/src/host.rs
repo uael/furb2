@@ -11,7 +11,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{BORN, Session, Stand, Want, flows, known},
+  session::{BORN, Session, Stand, Want, born_at, flows, known},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
@@ -38,6 +38,10 @@ const SILENT: f64 = 35.0;
 const GONE: &str = ".gone";
 /// Its name there when it never began: nobody heard it, so its own name is free again.
 const UNBORN: &str = ".unborn";
+/// Why a call of an agent cannot follow a session.
+const ONCE: &str = "only a client that stays reads along or logs in, and a call of an agent gets one answer: read(\"agent:NAME\") gives the past of an agent";
+/// The most bytes of a past that a window gets at once, but for one row that is longer.
+const PAST: usize = 1 << 20;
 /// So many letters of a label stand in the name of an agent, since a name is a folder and a disk takes 255 bytes.
 const LABEL: usize = 60;
 
@@ -164,7 +168,7 @@ impl Host {
     let people = People::new(folder.join("people.json"), account()?, now())?;
     let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
-      let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
+      let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
     }
     bury(&host.folder)?;
@@ -181,6 +185,14 @@ impl Host {
     Ok(host)
   }
 
+  /// The event with which an agent begins. It names the session and the home of furb when the texts of the agent name the folders of its kits from there: those of a copy do as
+  /// those of its source, and those of a new one unless the engine that runs is from before that.
+  fn birth(&self, (name, model, given): (&str, &str, &Value), source: Option<&Session>) -> Result<String> {
+    let knows = || self.home.texts.get("").is_some_and(|engine| engine.contains("given=None, at="));
+    let at = source.map_or_else(|| Ok(knows().then(|| [self.folder.clone(), self.home.shipped.home.clone()])), |source| born_at(&source.log.life()?.first))?;
+    Ok(if let Some(at) = at { json!([BORN, name, model, given, at]) } else { json!([BORN, name, model, given]) }.to_string())
+  }
+
   /// Make the file of an agent, fresh or as a copy of another one up to the step of an event.
   fn create(&self, name: &str, birth: Birth, copy: Option<(&Session, i64)>) -> Result<()> {
     let folder = self.folder.join(name);
@@ -193,6 +205,7 @@ impl Host {
     let first: Vec<Value> = serde_json::from_str(birth.first)?;
     let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
     let texts = self.home.all(model);
+    let texts = if let Some(at) = born_at(birth.first)? { texts.apart(&at) } else { texts };
     Log::begin(&path, birth, &texts.digest(), &texts.said())
   }
 
@@ -303,7 +316,7 @@ impl Host {
     let known = self.clients.iter().find(|(_, one)| matches!(&one.to, To::Call(name, own) if name == agent && *own == call)).map(|(id, _)| *id);
     known.unwrap_or_else(|| {
       self.came += 1;
-      self.clients.insert(self.came, Client::new(To::Call(agent.to_owned(), call), Caller { who, from: None, last: None, stage: Stage::Speaks }));
+      self.clients.insert(self.came, Client::new(To::Call(agent.to_owned(), call), Caller { who, from: None, last: None, view: None, stage: Stage::Speaks }));
       self.came
     })
   }
@@ -364,6 +377,7 @@ impl Host {
       Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
     let (said, command, settles) = match what {
+      What::Nothing | What::Login(_) | What::Older(..) | What::View { .. } if matches!(one.to, To::Call(..)) => return self.put(client, &refused(&key, ONCE)),
       What::Nothing => return Ok(()),
       What::Login(name) => {
         one.login(&name, &self.people);
@@ -388,6 +402,7 @@ impl Host {
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
       What::Older(before, most) => return older(one, (&to, self.agents.get(&*to)), before, most),
+      What::View { of, before, most } => return view(one, &self.agents, &of, (before.as_ref(), most)),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(delete) => return self.end((client, &key), &to, delete),
       What::Stop => return self.stop(client, &key),
@@ -487,7 +502,7 @@ impl Host {
         n += 1;
         name = format!("{plain}{n}");
       }
-      let first = json!([BORN, name, begin.model, begin.given]).to_string();
+      let first = self.birth((&name, &begin.model, &begin.given), source)?;
       self.create(&name, Birth { made: &made, first: &first, source: "" }, source.map(|source| (source, row)))?;
       let session = Session::new(&name, self.folder.join(&name), Rc::clone(&self.home))?;
       self.agents.insert(name.clone(), session);
@@ -629,6 +644,9 @@ impl Host {
           client.put(&json!({"halted": halted}));
           client.halted.clone_from(&halted);
         }
+        if let Some((of, most)) = client.caller.view.take() {
+          view(client, &self.agents, &of, (None, most))?;
+        }
         bytes = mem::take(&mut client.said);
       }
       let last = client.caller.stage == Stage::Ends;
@@ -689,6 +707,39 @@ fn older(client: &mut Client, (to, session): (&str, Option<&Session>), before: i
     session.log.older((born, before), most, Out { also: &session.also, to: &mut client.said })?;
   }
   client.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
+  Ok(())
+}
+
+/// Give a client the end of the past of a view, before the rows that he has. Each agent gives the last of its rows, so one number for each says
+/// where the next part goes on.
+fn view(client: &mut Client, agents: &BTreeMap<String, Session>, of: &str, (before, most): (Option<&BTreeMap<String, i64>>, usize)) -> Result<()> {
+  let mut sides = Vec::new();
+  for session in agents.values().filter(|session| of == MAIN || *session.name == *of) {
+    let upto = before.map_or(Some(session.row + 1), |before| before.get(&*session.name).copied());
+    let Some((born, upto)) = session.born.zip(upto) else { continue };
+    let rows = session.log.shows((born, upto), *session.name != *of, most + 1)?;
+    sides.push((session, upto, rows.into_iter().peekable()));
+  }
+  // Newest first, so what is too much is what is oldest.
+  let (mut past, mut size) = (Vec::new(), 0);
+  while past.len() < most {
+    let newest = sides.iter_mut().filter_map(|(session, upto, rows)| rows.peek().copied().map(|(row, at)| (at, row, session, upto, rows)));
+    let Some((_, row, session, upto, rows)) = newest.max_by(|one, other| one.0.total_cmp(&other.0)) else { break };
+    let mut entry = Vec::new();
+    session.log.entry(row, Out { also: &session.also, to: &mut entry })?;
+    size += entry.len();
+    if size > PAST && !past.is_empty() {
+      break;
+    }
+    rows.next();
+    *upto = row;
+    past.push(entry);
+  }
+  past.reverse();
+  let left: BTreeMap<&str, i64> = sides.iter_mut().filter_map(|(session, upto, rows)| rows.peek().map(|_| (&*session.name, *upto))).collect();
+  client.said.extend_from_slice(br#"{"past":["#);
+  client.said.extend_from_slice(&past.join(&b","[..]));
+  client.said.extend_from_slice(format!("],\"view\":{},\"before\":{},\"rows\":{}}}\n", json!(of), json!(Some(left).filter(|left| !left.is_empty())), json!(client.caller.from)).as_bytes());
   Ok(())
 }
 

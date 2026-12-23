@@ -264,6 +264,15 @@ impl Texts {
   /// The texts as JSON, which is how the interpreter takes them.
   pub fn said(&self) -> String { shipped::said(self) }
 
+  /// These texts with the folder of each kit named from the session or from the home of furb, which `at` gives in this order. So they are the
+  /// same in each session, and an agent that begins from them hears both places at its birth.
+  #[must_use]
+  pub fn apart(self, at: &[PathBuf; 2]) -> Self { shipped::apart(self, at) }
+
+  /// These texts with the whole path of each folder that [`apart`](Self::apart) cut, as an agent has them that was born there.
+  #[must_use]
+  pub fn placed(self, at: &[PathBuf; 2]) -> Self { shipped::placed(self, at) }
+
   /// The digest of these texts, which names the snapshot that they give.
   pub fn digest(&self) -> String { shipped::digest(self) }
 

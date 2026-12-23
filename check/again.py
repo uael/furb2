@@ -36,7 +36,7 @@ def speaks(place):
 def copied(home, was, base):
   """A copy of a session with no saved memory and no open call, at the place that a folder of its own has."""
   shutil.rmtree(base, ignore_errors=True)
-  (base / "w").mkdir(parents=True); (base / "home/.cache").mkdir(parents=True)
+  (base / "w").mkdir(parents=True); (base / "home/.cache").mkdir(parents=True); (base / "tmp").mkdir()
   (base / "home/.cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
   place = base / "h/sessions" / hashlib.sha256(os.fsencode((base / "w").resolve())).hexdigest()[:12]
   (base / "h/snapshots").mkdir(parents=True)
@@ -58,7 +58,7 @@ def copied(home, was, base):
 
 def opened(base, place, agents, most=300):
   """Open the copy, and give why an agent stands still, or nothing once each one took one more event."""
-  env = {**os.environ, "HOME": str(base / "home"), "FURB_HOME": str(base / "h")}
+  env = {**os.environ, "HOME": str(base / "home"), "FURB_HOME": str(base / "h"), "TMPDIR": str(base / "tmp")}  # SQLite writes there what it sorts, and the wall is around the base
   with open(base / "daemon.log", "wb") as log:
     daemon = subprocess.Popen(["sandbox-exec", "-p", WALL.format(base.resolve(), pathlib.Path(FURB).resolve()), FURB, "serve", str(base / "w")], env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
   end, link, rest, took = time.monotonic() + most, None, b"", set()
@@ -75,7 +75,9 @@ def opened(base, place, agents, most=300):
       except socket.timeout: continue
       *lines, rest = (rest + got).split(b"\n")
       for line in map(json.loads, lines):
-        if line.get("halted"): return "; ".join(f"{agent}: {why}" for agent, why in line["halted"])
+        # The copy lost its open calls, so an ask that waited for one can only say so, and its past has played again by then.
+        if differ := [f"{agent}: {why}" for agent, why in line.get("halted") or [] if "would wait for ever" not in why]: return "; ".join(differ)
+        took |= {agent for agent, _ in line.get("halted") or []}
         if "kept" in line: took.add(line["kept"][6:])
       if took == set(agents): return
     return f"no end after {most} s: {sorted(set(agents) - took)} took no event"

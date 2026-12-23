@@ -460,6 +460,17 @@ impl Log {
     entries::older(&self.db, span, most, out)
   }
 
+  /// The rows from the first of `span` to before the second that show something, the newest first and at most `most`, each with its time. What a
+  /// kit looked up for itself and what gives the agent its kits shows nothing. With `talk` it takes only what the agent and people said.
+  pub fn shows(&self, span: (i64, i64), talk: bool, most: usize) -> Result<Vec<(i64, f64)>> {
+    entries::shows(&self.db, span, talk, most)
+  }
+
+  /// Writes the entry of one row.
+  pub fn entry(&self, row: i64, out: Out) -> Result<()> {
+    entries::entry(&self.db, row, out)
+  }
+
   /// Writes the row of each call that is still open, in order, with commas between.
   pub fn open_entries(&self, out: Out) -> Result<()> {
     entries::open_entries(&self.db, out)

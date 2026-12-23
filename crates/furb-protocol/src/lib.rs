@@ -16,6 +16,14 @@
 //! open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older": [entries], "agent": agent}`, the last m rows
 //! before that one, or fewer when they are long.
 //!
+//! A window begins with `{"window": true, "view": agent, "most": m}`. It gets no past row but by one line, after all that follows here:
+//! `{"past": [entries], "view": agent, "before": cursor, "rows": {agent: row}}`, the last m rows of what this view shows, the oldest first, at most 1 MB. Each new row of
+//! each agent comes after it as an entry. The view of an agent shows its rows, but not what a kit looked up for itself. That of main shows
+//! beside its own what each other agent and people say, in the order of time. `{"view": agent, "before": cursor, "most": m}` is answered once, by such a line with
+//! the rows before that one. The cursor is null at the beginning of the past, and one of null asks for the end of it. A window that comes back
+//! names its rows in `entries`, with `"last": 0` so that an agent that it does not name begins at its end. `rows` holds them for each agent: the
+//! last one that this connection was sent, or that stood before it began.
+//!
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
 //! - `{"flow": [agent, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
@@ -157,6 +165,9 @@ pub struct Caller {
   /// How many rows before the end he wants at most of the agents that he did not name in `from`. The session uses it once, to give each of them
   /// its place in `from`, and leaves nothing here. So an agent that begins later is read whole.
   pub last: Option<i64>,
+  /// The view with which he begins, and how many rows of its past he wants. The session uses it once, as it gives him his place in each agent,
+  /// so no row is missing or twice between that past and what comes after it.
+  pub view: Option<(String, usize)>,
   /// How far the connection came.
   pub stage: Stage,
 }
@@ -192,6 +203,15 @@ pub enum What<'a> {
   Login(String),
   /// The last rows of the agent before this one, and how many at most.
   Older(i64, i64),
+  /// A part of the past of a view.
+  View {
+    /// The agent that he looks at. That of the first agent shows also what all others and people say.
+    of: Cow<'a, str>,
+    /// The first row that he has of each agent, as the part after this one named them, or nothing for the end of the past.
+    before: Option<BTreeMap<String, i64>>,
+    /// How many rows at most.
+    most: usize,
+  },
   /// Something that no log holds.
   Look(Look),
   /// What each agent is and does.
@@ -310,7 +330,7 @@ pub fn person(word: &str) -> result::Result<String, String> { socket::person(wor
 /// Serving clients.
 impl Caller {
   /// Who comes through the socket. It opens to the account of the machine alone, so he is `owner` until a login says else.
-  pub fn new(owner: &str) -> Self { Self { who: owner.to_owned(), from: None, last: None, stage: Stage::Fresh } }
+  pub fn new(owner: &str) -> Self { Self { who: owner.to_owned(), from: None, last: None, view: None, stage: Stage::Fresh } }
 
   /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
   /// give him more.

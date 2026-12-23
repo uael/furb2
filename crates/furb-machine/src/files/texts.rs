@@ -45,11 +45,11 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
     let real = places.real(cwd, &path);
     let Ok(Some(text)) = text(&real) else { continue };
     let now = digest(text.as_bytes());
-    if known.get(&path) == Some(&now) {
-      continue;
-    }
     let whole = *most == 0 || text.chars().nth(*most).is_none();
     let part = if whole { text } else { text.chars().take(*most).collect() };
+    if known.get(&path).is_some_and(|had| *had == now || !whole && *had == digest(part.as_bytes())) {
+      continue;
+    }
     // A look at a part gives no right to replace the whole.
     if whole {
       seen.push((real.display().to_string(), now));

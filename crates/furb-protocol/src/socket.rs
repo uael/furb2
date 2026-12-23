@@ -27,7 +27,10 @@ struct Line<'a> {
   window: bool,
   entries: Option<BTreeMap<String, i64>>,
   last: Option<i64>,
-  before: Option<i64>,
+  #[serde(borrow)]
+  before: Option<&'a RawValue>,
+  #[serde(borrow)]
+  view: Option<Word<'a>>,
   past: Option<i64>,
   upto: Option<i64>,
   agents: Option<IgnoredAny>,
@@ -114,6 +117,17 @@ impl Caller {
     }
   }
 
+  /// A window that begins hears of its past once it has its place in each agent.
+  fn view<'a>(&mut self, of: Cow<'a, str>, (before, most): (Option<&RawValue>, Option<i64>), begins: bool) -> Result<What<'a>, String> {
+    let most = most.and_then(|most| usize::try_from(most).ok()).unwrap_or(300).clamp(1, 4000);
+    if begins {
+      (self.from, self.last, self.view, self.stage) = (Some(BTreeMap::new()), Some(0), Some((of.into_owned(), most)), Stage::Window);
+      return Ok(What::Nothing);
+    }
+    let before = before.map(|before| serde_json::from_str(before.get())).transpose();
+    Ok(What::View { of, before: before.map_err(|why| format!("before is what the last past gave under that name, or null: {why}"))?, most })
+  }
+
   /// A login comes before all else, so nothing that a guest says can hold one.
   fn what<'a>(&mut self, line: Line<'a>, whole: &str, (may, owner): (May, &str)) -> Result<What<'a>, String> {
     let (fresh, reads, needs) = (self.stage == Stage::Fresh, line.entries.is_some(), line.needs());
@@ -130,7 +144,11 @@ impl Caller {
     if let Some(from) = line.entries {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
+    if let Some(Word(of)) = line.view {
+      return self.view(of, (line.before, line.most), line.window && !reads);
+    }
     if let Some(before) = line.before {
+      let before = before.get().parse().map_err(|why| format!("before is the number of a row, or with a view what its last past gave: {why}"))?;
       return Ok(What::Older(before, line.most.unwrap_or(400).clamp(0, 4000)));
     }
     if line.look.is_some() {

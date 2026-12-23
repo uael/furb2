@@ -1,6 +1,6 @@
 //! back: how the agent goes back to a moment of its past. What it began since is stopped first, then its sandbox opens as it was, and there it hears
 //! that it came back. The call that asks for it stays open until that stands in the log, so a kill on the way begins it again.
-use super::Session;
+use super::{Session, Want};
 use crate::{Result, call::{self, Call}};
 use furb_log::{Event, kind};
 use serde_json::{Map, Value, json};
@@ -75,10 +75,12 @@ impl Session {
     let later: Vec<String> = self.open.keys().filter(|call| !but.contains(call) && row(call) > since).cloned().collect();
     for call in &later {
       let asked = self.open.get(call).map(|said| Call::of(said));
-      if self.ends(call) || matches!(&asked, Some(Ok(Call::Ask(one))) if *one.to == *self.name) {
-        // It forgets a question to itself, so it must not hear of it later either.
-        let heard = format!("ask {call}");
-        self.queue.retain(|(event, _)| event.key.as_ref() != Some(&heard));
+      let own = matches!(&asked, Some(Ok(Call::Ask(call::Ask { to, .. }) | Call::Talk(call::Talk { to, .. }))) if **to == *self.name);
+      if self.ends(call) || own {
+        // It takes no step on the way, so what it said to itself would never come to its end. It must not hear of it later either.
+        let heard = if matches!(asked, Some(Ok(Call::Talk(_)))) { format!(" {}", self.key(call)) } else { format!("ask {call}") };
+        self.queue.retain(|(event, _)| event.key.as_ref().is_none_or(|key| !key.ends_with(&heard)));
+        self.wants.retain(|want| !matches!(want, Want::Say { call: said, .. } if said == call));
         self.settle(call)?;
       } else if !matches!(asked, Some(Ok(Call::Write(_) | Call::Talk(_)))) && !self.log.stopped(call)? {
         self.leave(call)?;

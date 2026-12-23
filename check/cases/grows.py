@@ -19,6 +19,12 @@ def grows(s):
   law(work[0] <= 200 and work[1] <= 60_000, "ten asks with a command each add (rows, bytes)", work)
   looks = spent(lambda: [s.answer(s.ask(f"look{n}", f"await files(['~/.agents/skills/*/SKILL.md'], most=1000 + {n % 2})\nanswer(1)")) for n in range(8)])
   law(looks[1] <= 200_000, "eight looks that give two answers of 60 kB add (rows, bytes)", looks)
+  heads = """at = '~/.agents/skills/*/SKILL.md'
+named = lambda got: {path: hashlib.sha256(text.encode()).hexdigest() for path, text in got}
+parts, wholes = await files([at], most=1000), await files([at])
+answer([len(parts), *[len(await files([at], *how)) for how in [(named(parts), 1000), (named(wholes), 1000), (named(wholes),), (named(parts), 900), (named(parts),)]]])"""
+  told = s.answer(s.ask("heads", heads))
+  law(told == [60, 0, 0, 0, 60, 60], "who holds the head or the whole of 60 texts, and asks for heads or wholes, gets", told)
   print("rows and bytes of", {"four builds": builds, "ten asks": work, "eight looks": looks})
   link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20); link.sendall(json.dumps({"entries": {}, "last": 400}).encode() + b"\n")
   got = b""
