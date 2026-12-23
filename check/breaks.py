@@ -156,7 +156,8 @@ got = await asyncio.gather(write(t.replace("A", "A{n}")), write(t.replace("B", "
 answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got[:2]) == 1, "of two writes of one text there held", got[:2])
     law(s.file("f") == next(x for x in got[:2] if isinstance(x, str)), "the file holds", s.file("f"), "and the writes gave", got[:2])
-    law(got[2] == "0" and s.file(f"new{n}") == "0" and all(isinstance(x, list) for x in got[3:]), "a new file of four writers holds", s.file(f"new{n}"), got[2:])
+    held = [x for x in got[2:] if isinstance(x, str)]  # any of the four may be the first at the disk, since nobody awaited one before the next
+    law(len(held) == 1 and s.file(f"new{n}") == held[0], "a new file of four writers holds", s.file(f"new{n}"), "and the writes gave", got[2:])
 
 @case
 def older(s):
@@ -736,6 +737,17 @@ def far(s):
   env = {**s.env, "FURB_HOME": str(s.folder / ("deep" * 25))}
   asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=env, capture_output=True, text=True, timeout=60)
   law(asked.returncode and "too long for a socket" in asked.stderr and "FURB_HOME" in asked.stderr, "furb says", asked)
+
+@case
+def cut(s):
+  """A command wrote more than 1 MB, and its program took the two ends of it for all that it wrote."""
+  id = s.ask("a", """few = await bash("seq 3")
+out = await bash("seq 300000")
+ends = await bash(f"tail -1 '{getattr(out, 'whole', '')}'; wc -l < '{getattr(out, 'whole', '')}'", ok=range(256))
+answer([getattr(few, 'whole', None), len(out.lines) < 300000, str(ends).split()])""")
+  law(s.answer(id) == ["", True, ["300000", "300000"]], "the program knows", s.said("answer"))
+  s.rest()
+  law(s.answer(s.ask("b", "answer(sum('holds all ' + 'of it' in t[1] for t in history))")) == 1, "the agent does not read that the output was cut")
 
 @case
 def recalled(s):
