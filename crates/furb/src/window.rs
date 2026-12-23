@@ -81,6 +81,11 @@ fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
 }
 
+/// Whether an event is something that a person did. A pointer that moves, a wheel, a focus or an answer of the terminal says nothing for him.
+fn presses(event: &str) -> bool {
+  ["[\"key\",", "[\"type\",", "[\"paste\",", "[\"click\","].iter().any(|kind| event.starts_with(kind)) && !event.starts_with("[\"key\",\"wheel")
+}
+
 fn who() -> String {
   env::var("USER").unwrap_or_else(|_| "somebody".to_owned())
 }
@@ -222,7 +227,11 @@ impl Window<'_> {
         self.step(false, &events)?;
       }
       if !typed.is_empty() {
-        self.step(true, &typed)?;
+        let acting = typed.iter().any(|event| presses(event));
+        if acting {
+          self.sent.moves();
+        }
+        self.step(acting, &typed)?;
       }
     }
     Ok(())
@@ -425,12 +434,13 @@ impl Window<'_> {
     let one = act.get(1).unwrap_or(&Value::Null);
     match act.get(0).and_then(Value::as_str).unwrap_or_default() {
       "send" => {
-        if !self.sent.takes(acting, &who(), one)? {
+        if !self.sent.takes(acting, &who(), one, now())? {
           self.next.push(json!(["line", {"refused": one.get("key"), "why": "a part tried to speak for you with no key or click of yours"}]).to_string());
         } else if let Link::Up { out, .. } = &mut self.link {
           out.extend_from_slice(format!("{one}\n").as_bytes());
         }
       }
+      "promise" => self.sent.promises(acting, one, now()),
       "keep" => {
         self.sent.keeps(one.get("sent"));
         let at = if act.get(2) == Some(&Value::Bool(true)) { 0.0 } else { now() + PAUSE };

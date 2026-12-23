@@ -12,9 +12,9 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
   @on("fact")          hears each event of that kind.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
-import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
+me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -456,10 +456,27 @@ def send(**said):
   save()
   do("send", state("sent")[key]["line"])  # also with no link: the step of a key is the one that gives it the right to go later
 
+def promise(**to):
+  """At a key or a click: the right to say one thing a moment later, to the reader that to names now, as the last words of a dictation do. Give its last words to what this gives, as later("words"),
+  within 10 seconds. That says whether they went: his next key or click ends the promise, and the words then belong in the input."""
+  me.count += 1
+  key, kit = f"{me.id}.{me.count}", sys._getframe(1).f_globals["__name__"]
+  do("promise", {"key": key, **to})
+  me.promised = key, me.now + 10
+  def later(words):
+    if not me.promised or me.promised[0] != key or me.now > me.promised[1] or sys._getframe(1).f_globals["__name__"] != kit: return False
+    me.promised = None
+    state("sent")[key] = {"at": me.now, "got": False, "text": words, "line": {"key": key, **to, "say": words}}
+    save()
+    do("send", state("sent")[key]["line"])
+    return True
+  return later
+
 # What comes in, and what goes out.
 
 def hear(kind, *x):
-  me.acting = kind in ("key", "type", "paste", "click")
+  me.acting = kind in ("key", "type", "paste", "click") and x[0][:5] != "wheel"
+  if me.acting: me.promised = None
   match [kind, *x]:
     case ["open", about, old]:
       me.__dict__.update(about)

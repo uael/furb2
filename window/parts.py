@@ -408,7 +408,8 @@ def typed():
   a, to = turned(), aimed(draft.text)[0]
   goes = to.get("for") or to["to"]
   if now.seek is not None: return box(edit(now.seek, len(now.seek), hint="Find in this session"), title=(" find ", "warn"), edge="round", style="warn", lead=("› ", "warn"))
-  return box(edit(draft.text, draft.caret, hint="Say what you want done" if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=(f" answer {a.mind} ", "warn") if a else (f" to {goes} ", "accent") if goes else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
+  soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in ", "warn"))
+  return box(edit(draft.text, draft.caret, hint="Say what you want done" if not a else "Choose, or type a number" if picks(a) else "Type your answer", most=max(3, me.height // 3), lead=("› ", "warn" if a else "accent")), title=soon or (f" answer {a.mind} ", "warn") if a or soon else (f" to {goes} ", "accent") if goes else None, edge="round", style="warn" if a else "accent" if me.focused else "line")
 
 @part("foot")
 def foot():

@@ -144,6 +144,51 @@ def speaks(w):
   w.kill(); w.open(); w.until("● script"); w.rest(1.5)
   assert w.said() == ["honest"], w.said()
 
+PROMISE = '''
+went = state("went", said="")
+@key("ctrl+g")
+def _():
+  go = seen["go"] = promise(**{"for": "@people"})
+  loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go('soon')} {go('twice')}]"))
+@key("ctrl+t")
+def _(): seen["go"] = promise(**{"for": "@people"})
+@on("late")
+def _(): setattr(went, "said", went.said + f"[{seen['go']('late')}]")
+@wrap("top")
+def top_(top): return column(top, text("WENT " + went.said))
+'''
+OTHER = """
+@key("ctrl+y")
+def _(): notice(f"THE OTHER {seen['go']('stolen')}", "good", 60)
+at = me.now + 1
+@wrap("foot")
+def foot_(foot):
+  again(0.3)
+  if "go" in seen and me.now - state("took", at=0).at > 1 and state("went").said.endswith("]") and not state("took").at:
+    state("took").at = me.now
+    notice(f"WITH NO KEY {seen['go']('stolen')}", "good", 60)
+  return foot
+"""
+
+def promises(w):
+  """A key may promise one thing that is said a moment later. It goes once, soon, and from no other kit, and the input says that it waits."""
+  w.until("● script")
+  for name, code in ("mine", PROMISE), ("other", OTHER):
+    kit = w.base / "home/kits" / name
+    kit.mkdir(parents=True)
+    (kit / "window.py").write_text(code); (kit / "kit.toml").write_text(f'about = "{name}"\ndefault = true\n')
+  w.until("WENT")
+  w.type("\x07"); w.until("goes as soon as the last words are in")
+  w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
+  assert "goes as soon" not in w.text(), w.text()
+  w.type("\x14"); w.until("goes as soon as the last words are in")
+  w.type("\x19"); w.until("THE OTHER False")  # his next key ended it too
+  assert "goes as soon" not in w.text(), w.text()
+  w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
+  w.type("\x14"); w.until("goes as soon"); w.rest(10.5)
+  assert "goes as soon" not in w.text(), w.text()
+  assert w.said() == ["soon"], w.said()
+
 def keys(w):
   """A key reaches the screen within a frame, also in a session of a thousand messages."""
   w.until("● script")
@@ -359,7 +404,7 @@ WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, pi)}
 
 def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
