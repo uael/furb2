@@ -11,7 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold 
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
 # ///
-import ast, fcntl, os, pathlib, re, subprocess, sys, tempfile, time
+import ast, fcntl, filecmp, os, pathlib, re, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
@@ -127,9 +127,11 @@ def placed(built, builds):
   if not at.exists():
     must("rm", "-rf", new)
     new.mkdir(parents=True)
-    must("cp", "-c", built, new / "furb")
+    last, lock = builds.with_name("ready").resolve(), "interpreter/interpreter.lock"
+    same = (last / lock).exists() and filecmp.cmp(last / "furb", built, shallow=False)  # cargo links anew what comes out the same
+    must("cp", "-cp", last / "furb" if same else built, new / "furb")  # what is open knows another program by its size and its time, and then begins again. Texts alone it reads where it stands
     for name in ("text", "kits", "window", "interpreter"): must("cp", "-Rc", TREE / name, new / name)
-    (new / "furb").touch()  # an open window knows a new build by this time, also when the program is the same
+    if same and (last / lock).read_bytes() != (new / lock).read_bytes(): (new / "furb").touch()  # a process keeps the interpreter that it began with
     new.rename(at)
   return at
 
