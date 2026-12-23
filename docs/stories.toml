@@ -89,7 +89,7 @@ lines = [
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
   { says = "He leaves the next task in sight for when this one is done.", at = "window" },
   { says = "He pauses all agents, or all but one, and none goes on before he says so: what he said meanwhile is answered then.", run = "flows:pauses + walks:a pause", at = "kits/agents" },
-  { says = "He lets an agent that is paused take a single step.", at = "kits/agents" },
+  { says = "He lets an agent that is paused take a single step.", at = "kits/agents", run = "walks:a pause" },
 ]
 
 [[story]]
