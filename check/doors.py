@@ -51,7 +51,8 @@ def given(name, door, root):
   finally:
     try: w.kill()
     except OSError: pass
-    subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"])
+    for pid in subprocess.run(["pgrep", "-f", f"furb keep {base}/"], capture_output=True, text=True).stdout.split(): subprocess.run(["pkill", "-KILL", "-P", pid])
+    subprocess.run(["pkill", "-KILL", "-f", f"furb (serve|keep) {base}/"])
     for one in side: one.kill(); one.wait()
     shutil.rmtree(base, ignore_errors=True)
 

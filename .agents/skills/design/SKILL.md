@@ -66,6 +66,10 @@ event comes as a fault, then it comes as it was and each program is let go with 
 agent that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
 bad event would then cost all that runs. To halt after two tries (10), since one bad wait then ends a session.
 
+An agent knows an entry once a step of it took the event that brings it (95). That step alone ends the delivery of a stop, and it alone gives the
+right to write over a file whose text the event brought. What a write may replace is fixed at the step that made the write. Refused: the
+moment when the daemon puts the event in the queue (10), since a kill or a long word then stands between the log and the agent.
+
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
 who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
@@ -91,7 +95,8 @@ A kill between the two brings the creation with the next start, so no copy ever 
 ### 5. Where the rules of a session live
 
 In the Python text that the model reads and that runs in its sandbox (82). An agent can read the rule that wakes it, and change it with no
-build. Rust checks what comes out at the socket: each step must give each open ask exactly one state, and a wait must name its calls.
+build. Rust checks what comes out at the socket: each step must give each open ask exactly one state, and a wait must name a call that is
+still open after that step, or a moment (92). A step that leaves an ask with neither is undone.
 Refused: all rules in Rust (68), since agents could then be no kit and each change would need a build. A judge process beside the
 agent (55), since it is one more truth.
 
@@ -114,7 +119,11 @@ that was killed before it wrote down what it began is no gap: it led a session o
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
-the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job.
+the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job. A stopped ask to another
+agent stays open until the step in which that agent hears so, and a start says the stop again.
+
+A command runs at most once. When its supervisor was killed between its claim and the start of the command, nothing can tell whether it began,
+so its end says that it may never have, and nobody starts it again.
 
 ### 8. The room
 
@@ -324,9 +333,11 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
 | A stop | `stop(name)` ends one program or one call. A person can do the same, or stop a whole ask with all that runs for it | 88. Only a whole ask (50): a change of course then ends good work too |
+| Several programs that await one call | Each has a wait of its own. The call belongs to the program that began it, then to one that still awaits it, and ends with the last of these | 93. One cancel that all share (20): a stop of one program ends the others and the call. Only a stop of the call ends it (45): the command of a stopped program runs on. The last that waits ends it (40): a timeout of one program ends what another left to run |
+| A stop of the room | It ends all that runs for the room, and the room stays | 88. Refuse it (72): a person then stops each thing by its name |
 | A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
-| A wait that nothing can end | The program is stopped and told why | 90. Wait for ever (0) |
+| A wait that nothing can end | The program is stopped and told why. One that waits so again after each stop is let go | 90. Wait for ever (0) |
 | A call that nobody awaits | It is told at once, since the function did not run | 88. Silence (0) |
 | A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
 | Replies that do nothing | After three, a person is asked, with what is open | 80 |
@@ -385,6 +396,7 @@ clicks for the window, and each list lacked something of the others.
 - What belongs to furb as a whole, such as `reload`, a model, an account, a setting, a session or an update, is a function as well.
 - An agent can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what an agent
   does is signed by the agent.
+- What a command left to run belongs to its person to the end: he is told each end under the name of the command, and it wakes no model, which reads it in its next turn. 93, against the room as its owner (10): each background command of a person then paid for a reply.
 - The rights of a person hold for a command as for a message.
 
 The check takes each function that an agent can call, runs it once as a function and once as a command, and compares the events. A function
@@ -409,9 +421,13 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
 - `write(text)` shows what changed since the read. It carries the digest of the text that it was made from, and it is refused when the file
-  holds another one, whoever wrote it. A look at a part of a file gives no right to write it.
-- The writes of one file run one after the other, by whatever spelling of its path, and the check and the write are one turn. Writes of
-  different files run at once.
+  holds another one, whoever wrote it, or is gone: `write(path, str(text))` makes a file that is gone anew. A look at a part of a file gives
+  no right to write it.
+- Each write takes a lock on the folder of the file while the new text takes its place (92), so two sessions never lose a change of each other,
+  also those of two homes. Refused: a list in the session (20), which no other session sees. A file of locks in the home (65), since two homes
+  miss each other. The check before a write takes no lock, so a write that hangs keeps no other from the file.
+- An editor of a person takes no lock. So the new file and the old one change places in one step, and a text that nobody expected there goes
+  back. Of two writes of one text that nobody awaited, one holds and the other is told.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
@@ -619,5 +635,9 @@ One entry for each belief that a run or a question overturned: what was believed
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
+- **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
+- **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
+- **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
 - **A text that still stands in what a model reads stands there with its changes.** The rules of a folder stood whole, their change waited to be read, and a copy of the agent lost it: the copy took the new rules for known. A compaction can take the base and leave the change. `kits/memory` now holds which part of the past gave each text, and trusts one only while that part stands.
+- **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.

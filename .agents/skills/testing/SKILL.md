@@ -35,6 +35,9 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
 - A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.
 - Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
+- What leaves furb is a result as much as what stays in it: a law compares each word of a call with the state that it stands for. The walks held the past of an agent right and never looked at the turns with which a reply was asked, so a model was asked with a past that it had forgotten.
+- A law follows a thing to the end of all that it started, not to the end of its own event. A command woke no model at its event, and the end of what it had left to run did.
+- Let two hold one thing in the random orders, then stop one: where each call has one that awaits it, no order shows what a stop takes from others.
 - A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the agent read.
 - Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.

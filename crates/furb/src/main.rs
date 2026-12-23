@@ -133,20 +133,20 @@ const COMMANDS: &[Command] = &[
   Command {
     name: "run",
     takes: "[--model <model>] <text>",
-    about: "Give one task to a session of its own, print its answer and leave nothing running.",
+    about: "Give one task to a session of its own, print its answer and leave nothing running. What comes by a pipe follows the text.",
     example: "run --model opus/high \"Repair the test that fails\"",
     call: |words| match words {
-      ["--model", model, words @ ..] => talk::run(Some(model), &text(words)?),
-      _ => talk::run(None, &text(words)?),
+      ["--model", model, words @ ..] => talk::run(Some(model), &task(words)?),
+      _ => talk::run(None, &task(words)?),
     },
   },
   Command {
     name: "ask",
     takes: "<text>",
-    about: "Ask the session of this folder, and print its answer.",
+    about: "Ask the session of this folder, and print its answer. What comes by a pipe follows the text.",
     example: "ask \"Which test is the slowest?\"",
     call: |words| {
-      let text = text(words)?;
+      let text = task(words)?;
       talk::ask(&here()?, &text)
     },
   },
@@ -224,6 +224,18 @@ fn text(words: &[&str]) -> Result<String> {
   let text = words.join(" ");
   let option = words.first().is_some_and(|word| word.starts_with("--") && !word.contains(char::is_whitespace));
   if option || text.trim().is_empty() { Err(Fault::Words) } else { Ok(text) }
+}
+
+/// The task of a person: his words, then what comes by a pipe, as in `git diff | furb ask "Is this right?"`.
+fn task(words: &[&str]) -> Result<String> {
+  let said = if words.is_empty() { String::new() } else { text(words)? };
+  let piped = talk::piped()?;
+  match (said.is_empty(), piped.trim().is_empty()) {
+    (true, true) => Err(Fault::Words),
+    (true, false) => Ok(piped),
+    (false, true) => Ok(said),
+    (false, false) => Ok(format!("{said}\n\n{piped}")),
+  }
 }
 
 fn print(text: &str) -> Result<()> {

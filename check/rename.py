@@ -53,6 +53,11 @@ CALLED = r"(?:(?<![.\w])|(?<=\\n))%s(?=\((?!self\b))"  # a method of its own tha
 QUOTED_AS = r"(?:[=!]=|case|in) [\"'](?P<w>%s)[\"']|(?<=[\"'])%s(?=\\?[\"'](?!\s*:))"  # a key of a dict is no kind
 # where, in what, which text, what comes instead: None keeps it, and a text after = is taken as it stands
 RULES = [
+  ("check/breaks", "s", r"\"(?P<w>guest/kernel\.py|/mind\.py)\"", None),  # the paths of an older build
+  ("check/breaks", "s", r"(?<=row = \{)id\[6:\]", "=id.removeprefix('ask')"),
+  ("check/orders", "s", r"(?<=\")/clos(?=\")", "=/answ"),
+  ("claude/|limits", "", r"Prompt is too long", None),  # what Claude Code says
+  ("openrouter/try", "c", r"\bmine\b", None),
   ("check/window", "s", r"(?<=def )widget(?=\(box\))", "=framed"),
   ("/tests/", "s", r"(?<=\[\")close(?=\()", "answer"),
   (r"session\.rs", "c", r"(?<=let )asked(?= = self\.log)", "sent"),
@@ -104,6 +109,7 @@ RULES = [
   ("check/shows", "s", r"\bhear\b", "receive"),
   ("window/window.py|window/parts.py|window/kernel.py", "c", r"(?:(?<![.\w])|(?<=\\n))tell(?=\()", "emit"),
   ("check/teach", "c", r"\bholds\b", None),
+  ("claude/try", "s", r"\bsay(?=\(text=piece\))", None),
   ("check/(guest|settings|kills)|claude/claude|claude/accounts|claude/try|openrouter/", "c", r"\b(?:tell|say|close|answer|cut|done|holds|word)\b", None),
   ("", "sp", r"prompt close stop tell forget", "=ask answer stop say forget"),
   ("", "sp", r"in end close hear;", "=in end answer receive;"),
@@ -111,7 +117,7 @@ RULES = [
   (PY + r"|\.md$|\.toml$", "csp", r"(?:(?<![.\w])|(?<=\\n))say(?=\((?!self\b))|(?<=furb\.)say(?=\()|(?<=\.)say\\\\(?=\()", "to_inbox"),
   (PY + r"|\.md$|\.toml$", "csp", CALLED % "close", "answer"),
   ("", "sp", r"(?<=\[)close(?= with)", "answer"),
-  ("text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
+  (r"text/engine|check/(orders|replies|commands|breaks)|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))answer(?=\(a, )|(?<=furb\.)answer(?=\()", "run_reply"),
   (MIND + r"|check/orders|kits/\w+/check", "csp", r"(?:(?<![.\w])|(?<=\\n))done(?=\((?!self\b))(?!\(event)|(?<=furb\.)done(?=\()", "finish"),
   (PY + r"|\.md$", "csp", CALLED % "hear" + r"|(?<=furb\.)hear(?=\()|(?<=[\"'])hear(?=[\"'])", "receive"),
   ("", "csp", r"(?<=furb\.)free(?=\(\))|(?<=def )free(?=\(\))|(?<=`)free(?=\(\)`)", "cancel_deadlocked"),
@@ -119,7 +125,7 @@ RULES = [
   ("acp/try", "c", r"\bholds\b", None),
   ("check/orders", "s", r"(?<=int, ')part(?=')", None),
   (MIND + r"|kits/\w+/check", "csp", CALLED % "holds" + r"|(?<=furb\.)holds(?=\()", "in_history"),
-  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word)|(?<=furb\.)mine\b", "asking"),
+  (PY, "csp", r"(?<!\w)mine(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")mine|^mine(?=, word| = contextvars)|(?<=furb\.)mine\b", "asking"),
   (PY, "csp", r"(?<!\w)word(?=\.(?:get|set|reset)\()|(?<=ContextVar\(\")word|(?<=^mine, )word|(?<=furb\.)word\b", "program"),
   ("", "p", r"(?<=`)turn(?=\(\)`)", "ask_model"),
   (PY, "csp", r"(?<=def )turn(?=\(\))|(?<=furb\.)turn(?=\(\))", "ask_model"),
@@ -127,7 +133,7 @@ RULES = [
   ("kits/|check/|SKILL|AGENTS", "csp", r"(?<!\w)shrink(?=\()|(?<=me\.)shrink|(?<=[\"'])shrink(?=[\"'])", "compact"),
   ("", "csp", r"(?:(?<![.\w])|(?<=\\n))trial(?=\()|(?<=[\"'])trial(?=[\"'])", "test_on_past"),
   ("kits/|text/", "csp", r"(?:(?<![.\w])|(?<=\\n))mind(?=\((?:name|label|source))", "create_agent"),
-  (MIND + "|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, loop\(\))", "before_reply"),
+  (MIND + "|check/orders", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False|first))|(?<=first=)first|(?<=\b[ax]\.)first|(?<=, )first(?=, (?:loop\(\)|asyncio\.get_running))", "before_reply"),
   ("kits/|check/", "csp", r"(?:(?<![.\w])|(?<=\\n))first(?==(?:True|False))", "before_reply"),
   ("text/engine", "p", r"while a first act runs", "=while one with before_reply runs"),
   # what the engine keeps

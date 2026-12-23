@@ -12,7 +12,7 @@ USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input
 DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300}}
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
-  'too long': ('Ask is too long', None),
+  'too long': ('Prompt is too long', None),
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
@@ -101,7 +101,7 @@ REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
-  'pieces': ({}, REPLY, None, ("to_inbox(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
+  'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),

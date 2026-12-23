@@ -140,6 +140,23 @@ def scrolls(w):
   w.type("\x1b[<64;20;10M" * 3000)
   w.until("thing 0 of many", 10)
 
+def pasted(w):
+  """A message of thousands of lines stands as its first rows, opens at a click, and slows no key."""
+  w.until("● script")
+  w.type("\x1b[200~" + "\n".join(f"row **{n}** of a paste" for n in range(5000)) + "\x1b[201~")
+  w.until("pasted|5,?000|4999", 10)
+  w.type("\r")
+  w.until("4,988 more lines", 10)
+  w.until("heard", 10)
+  took = []
+  for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1), 2))
+  took.sort()
+  print(f"    a key beside a paste of 5,000 lines: {took[6] * 1000:.1f} ms at the median, {took[-1] * 1000:.1f} ms at most")
+  assert took[6] < 0.05, took
+  at = next(n for n, line in enumerate(w.text().splitlines()) if "4,988 more lines" in line)
+  w.type(f"\x1b[<0;12;{at + 1}M\x1b[<0;12;{at + 1}m")
+  w.until("row 4999 of a paste", 10)
+
 def widget(w):
   """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
   w.until("● script")
@@ -351,7 +368,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, widget, sizes, asks, signs, people, settings, wishes, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})

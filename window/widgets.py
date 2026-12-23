@@ -90,8 +90,13 @@ def talked(i):
   about = [(f" about {i.about}", "dim")] if i.about else []
   head = text((name, "bold you" if i.who[:1] == "@" or mine else "bold accent"), *to, *about, right=mark, cut=True)
   if getattr(i, "answers", False): return box(markdown(i.text), edge="bar", style="accent")
-  body = text((i.text, "bold")) if getattr(i, "plain", False) else markdown(i.text)
-  return column("", box(column(head, body), edge="bar", style="you" if mine else "good" if i.who[:1] == "@" else "accent"))
+  said, rest, wide = i.text, i.text.count("\n") - 11, folds.get(i.key)
+  if rest < 30 or i.who[:1] != "@" and not mine: more = None  # what an agent says is there to be read
+  else:
+    more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"open {i.key}", cut=True)
+    if not wide: said = "\n".join(said.split("\n", 12)[:12])
+  body = text((said, "bold")) if getattr(i, "plain", False) else markdown(said)
+  return column("", box(column(head, body, more), edge="bar", style="you" if mine else "good" if i.who[:1] == "@" else "accent"))
 
 folds = state("folds")
 
@@ -454,7 +459,7 @@ def enter():
   said = draft.text.strip()
   if not said: return
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  if said[0] == "/" and re.match(r"/\w*( |$)", said):
+  if said[0] == "/" and re.match(r"/\w*(\s|$)", said):
     if not order(said): return
   else:
     where.at, where.skip = None, 0
