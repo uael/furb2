@@ -3,6 +3,7 @@
   python3 check/stories.py                     each story with its state, and what each expert has open now
   python3 check/stories.py NAME                one of them whole: its way, its lines, what each run said
   python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, of all or of who works in that folder
+  python3 check/stories.py --play fails|RUN...  play again only the runs that failed or were never played, or those that you name as they stand in the list
   python3 check/stories.py --play [NAME|now|next|later]... [--paid] [--again]    play the runs of these stories, three at once, on the newest furb that landed. One that holds and reads nothing that changed since is left out, but for --again
   python3 check/stories.py --watch [SECONDS]   play what is now after each landing, and end as soon as a line changes its state. It asks no model
   python3 check/stories.py --judge             is the list right in itself? It runs with each commit
@@ -126,11 +127,11 @@ def once(file, args, env):
   lines = (ran.stdout + ran.stderr).strip().splitlines() or ["it said nothing"]
   return not ran.returncode, (next((line for line in lines if checks.NAMED.search(line)), lines[-1]) if ran.returncode else lines[-1]).strip()
 
-def play(stories, paid=False, again=False):
+def play(stories, paid=False, again=False, only=None):
   """Play each run of these stories once, but those that hold on these very files, and keep what came of it."""
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
-  runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows)]
+  runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows and (only is None or one in only))]
   furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
   at, seen = ground(), kept()
   if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
@@ -213,9 +214,13 @@ def main(words):
         if got[story["name"], n][0] in ("none", "fails") and (not names or any(checks.within(line["at"], name) or checks.within(name, line["at"]) for name in names)):
           print(f"{story['when']:<6}{story['name']:<14}{line['at']:<20}{SIGNS[got[story['name'], n][0]]} {line['says']}" + (f"\n{'':<42}{got[story['name'], n][1][:200]}" if got[story["name"], n][0] == "fails" else ""))
     return
+  every, seen = {one for story in stories for line in story["lines"] for one in parts(line)}, kept()
+  only = {one for one in every if one in names or "fails" in names and not seen.get(one, {}).get("good")} if every & {*names} or "fails" in names else None
+  names = [story["name"] for story in stories if any(only & {*parts(line)} for line in story["lines"])] if only is not None else names
+  if only is not None and not names: return print("no run fails, and each was played")
   if unknown := set(names) - {story["name"] for story in stories} - {*WHEN}: sys.exit(f"no story is named {', '.join(sorted(unknown))}. They are: {', '.join(story['name'] for story in stories)}")
   those = [story for story in stories if not names or {story["name"], story["when"]} & {*names}]
-  if "--play" in words: play(those, paid, "--again" in words)
+  if "--play" in words: play(those, paid, "--again" in words, only)
   got = states(stories)
   if names and "--play" not in words: return [whole(story, got) for story in those] and 0
   short(those, got)
