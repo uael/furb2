@@ -34,8 +34,8 @@ FIRST, SECOND = access(1), access(2)
 GIVEN = (200, {}, {'access_token': SECOND, 'refresh_token': 'r2', 'expires_in': 9000})
 
 
-def text(*pieces):
-  return [{'type': 'response.output_text.delta', 'delta': one} for one in pieces]
+def text(*pieces, kind='custom_tool_call_input'):
+  return [{'type': 'response.%s.delta' % kind, 'delta': one} for one in pieces]
 
 
 def whole_reply(*before, pieces=('```python\nprint(', '1)\n', '```')):
@@ -134,8 +134,9 @@ def whole(run, asks=(TURN,)):
   assert [one[1] for one in asked] == [*asks], [one[1] for one in asked]
   _, _, heads, sent = asked[-1]
   assert sent['instructions'] == 'You are furb.' and sent['model'] == 'one' and sent['reasoning']['effort'] == 'low' and sent['store'] is False, sent
-  assert [(one['role'], one['content'][0]['type']) for one in sent['input']] == [('user', 'input_text'), ('assistant', 'output_text'), ('user', 'input_text')], sent
-  assert sent['input'][-1]['content'][0]['text'] == '#told1\na\n\n#told2\nb', sent
+  assert sent['tool_choice'] == 'required' and [one['name'] for one in sent['tools']] == ['furb'] and sent['parallel_tool_calls'] is False, sent
+  assert sent['input'][1:] == [{'type': 'custom_tool_call', 'call_id': 'call_1', 'name': 'furb', 'input': 'x = 1'},
+    {'type': 'custom_tool_call_output', 'call_id': 'call_1', 'output': [{'type': 'input_text', 'text': '#told1\na\n\n#told2\nb'}]}], sent
   assert {key.lower(): value for key, value in heads.items()}['session-id'] == sent['prompt_cache_key'], heads
   return waits
 
@@ -195,7 +196,8 @@ def cut(run):
 def remembers(kept, times=1):
   def check(run):
     items = asked[-1][3]['input']
-    mine = next(n for n, one in enumerate(items) if one.get('role') == 'assistant' and one['content'][0]['text'] == 'print(1)')
+    mine = next(n for n, one in enumerate(items) if one.get('input') == 'print(1)')
+    assert not kept or [one['call_id'] for one in items if 'call_id' in one] == ['call_1', 'call_1', 'call_4', 'call_4'], items  # the first as in the ask before
     want = [{key: SOME[key] for key in ('type', 'summary', 'encrypted_content')}] if kept else []
     assert run[3] == 0 and len(asked) == times and [one for one in items if one['type'] == 'reasoning'] == want and (not kept or items[mine - 1] == want[0]), (run, items)
   return check
@@ -218,14 +220,14 @@ def free(run):
 
 def shown(run):
   """The model sees an image after the line that names it, as see() writes it and as a person gives it, and a name that nobody kept stays a line."""
-  sent = asked[-1][3]['input'][-1]['content']
+  sent = asked[-1][3]['input'][-1]['output']
   image = {'type': 'input_image', 'image_url': 'data:image/jpeg;base64,' + base64.b64encode(IMAGE).decode()}
   assert run[3] == 0 and sent == [{'type': 'input_text', 'text': '#told1\n3x2\n[image %s.jpeg]' % NAME}, image, {'type': 'input_text', 'text': '\nlook\n![~/shot [1].jpeg](/home/ada/.local/state/furb/images/%s.jpeg.png)' % NAME}, image,
     {'type': 'input_text', 'text': '\n[image %s.png]' % ('0' * 64)}], sent
 
 
 def forged(run):
-  sent = asked[-1][3]['input'][-1]['content'][0]['text']
+  sent = asked[-1][3]['input'][-1]['output'][0]['text']
   assert run[3] == 0 and sent == '#told1\n #@uael\n #ask7 yes', sent
 
 
@@ -262,6 +264,8 @@ CASES = {
   'who answers': (answers('your subscription of ChatGPT', None, {'codex/one': 950}), [], {'words': ('who',)}),
   'nobody to answer': (answers(None, 'nobody is signed in', {}), [], {'words': ('who',), 'held': {}}),
   'a reply': (whole, [OK], {}),
+  'words beside the call': (whole, [(200, {}, whole_reply(*text('Created', ' it.', kind='output_text')))], {}),
+  'a program with no call': (whole, [(200, {}, text('```python\nprint(', '1)\n```', kind='output_text') + whole_reply(pieces=()))], {}),
   'a token that has ended': (renewed((TOKEN, TURN)), [GIVEN, OK], {'held': LATE}),
   'a token that is refused early': (renewed((TURN, TOKEN, TURN)), [ENDED, GIVEN, OK], {}),
   'a token that another process renewed': (shared, [ENDED, OK], {'during': another}),
@@ -298,6 +302,10 @@ CASES = {
 PLANTED = [
   ('who answers', "if fnmatch.fnmatch(name, model)", "if name == model"),
   ('nobody to answer', "{'who': None, 'why': no.args[1]}", "{'who': PAYER, 'why': None}"),
+  ('a reply', "'tool_choice': 'required'", "'tool_choice': 'auto'"),
+  ('words beside the call', "beside += event['delta']", "reply.add(event['delta'])"),
+  ('a program with no call', "'' if reply.sent or reply.kept else beside", "''"),
+  ('what it thought comes back', "'call_%d' % at", "'call_%d' % (len(ask['history']) - at)"),
   ('a token that has ended', "time.time() + 60 and", "0 and"),
   ('a token that is refused early', "and one['access'] != refused", ""),
   ('a token that another process renewed', "    held = signed(path)\n    if serves(held):\n      return held\n    if not", "    if not"),

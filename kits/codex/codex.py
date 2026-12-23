@@ -255,6 +255,11 @@ def refusal(status, said):
 
 # A reply.
 
+# These models are trained to act by a call. Asked for a program as text, gpt-6-luna often thought that it had called something, wrote nothing and
+# waited for the result: 7 of 16 first turns gave no program, and 15 of 16 turns after such a one gave none either. As a call it was 1 and 0.
+TOOL = {'type': 'custom', 'name': 'furb', 'description': 'Runs your reply: one Python program, as the instructions say. Each reply is one call of it.'}
+
+
 def thoughts(name, ask):
   """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
   sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
@@ -291,14 +296,20 @@ def parts(text, seen):
 
 
 def items(ask, places):
-  """The turns, with what stands together in one message, and what the model thought before each reply of its own."""
+  """The turns, with what stands together in one item: each reply is a call, after what the model thought before it, and what came then is its output."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
-  made, at, seen = [], 0, images(text for name, text in ask['history'] if whose([name]) == 'user')
+  made, at, called, seen = [], 0, None, images(text for name, text in ask['history'] if whose([name]) == 'user')
   for role, history in itertools.groupby(ask['history'] + [['go on', '']] * (whose(ask['history'][-1]) == 'assistant'), whose):
     history, mine = [*history], role == 'assistant'
     text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
-    made += (load(places[at]) if places and mine else None) or []
-    made.append({'type': 'message', 'role': role, 'content': [{'type': 'output_text', 'text': text}] if mine else parts(text, seen)})
+    if mine:
+      called = 'call_%d' % at  # by its place, so the bytes stay the same
+      made += (load(places[at]) if places else None) or []
+      made.append({'type': 'custom_tool_call', 'call_id': called, 'name': TOOL['name'], 'input': text})
+    elif called:
+      made.append({'type': 'custom_tool_call_output', 'call_id': called, 'output': parts(text, seen)})
+    else:
+      made.append({'type': 'message', 'role': role, 'content': parts(text, seen)})
     at += len(history)
   return made
 
@@ -322,7 +333,7 @@ class Reply:
 
 def listen(request, quiet, stall):
   """Say one reply as it comes, and give what it used and what the model thought."""
-  box, reply, heard, told, thought = queue.Queue(), Reply(), time.time(), None, []
+  box, reply, heard, told, thought, beside = queue.Queue(), Reply(), time.time(), None, [], ''
 
   def pump():
     try:
@@ -351,8 +362,10 @@ def listen(request, quiet, stall):
       continue
     heard, event = time.time(), json.loads(line)
     kind, answer = event.get('type'), event.get('response') or {}
-    if kind == 'response.output_text.delta':
+    if kind == 'response.custom_tool_call_input.delta':
       reply.add(event['delta'])
+    elif kind == 'response.output_text.delta':
+      beside += event['delta']  # words beside a call are no program
     elif kind == 'response.output_item.done' and event['item'].get('type') == 'reasoning' and event['item'].get('encrypted_content'):
       thought.append({key: event['item'][key] for key in ('type', 'summary', 'encrypted_content') if key in event['item']})
     elif (kind or '').startswith('response.reasoning') and told != 'thinks':
@@ -366,7 +379,7 @@ def listen(request, quiet, stall):
       raise Fault('cut' if reply.sent else 'refused', {'max_output_tokens': 'the reply was longer than the model may write'}.get(why, 'the reply stopped: %s' % why))
     elif kind in ('response.completed', 'response.done'):
       break
-  reply.add('', last=True)
+  reply.add('' if reply.sent or reply.kept else beside, last=True)
   used = answer.get('usage') or {}
   tokens, out, read = used.get('input_tokens') or 0, used.get('output_tokens') or 0, (used.get('input_tokens_details') or {}).get('cached_tokens') or 0
   return {'used': tokens + out, 'read': read, 'written': 0, 'new': tokens - read, 'out': out, 'version': answer.get('model')}, thought
@@ -380,7 +393,7 @@ def attempt(ask, settings):
   session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]
   while True:
     held = credential(path, refused)
-    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
+    body = {'model': name, 'instructions': ask['system'] or 'Reply with one Python program.', 'input': items(ask, places), 'tools': [TOOL], 'tool_choice': 'required', 'parallel_tool_calls': False, 'store': False, 'stream': True, 'include': ['reasoning.encrypted_content'],
       'prompt_cache_key': session, 'reasoning': dict({'summary': 'auto'}, **{'effort': effort} if effort else {}), 'text': {'format': {'type': 'text'}, 'verbosity': 'low'}}
     more = {'session-id': session, 'x-client-request-id': session, 'openai-beta': 'responses=experimental', 'Accept': 'text/event-stream', 'Content-Type': 'application/json'}
     try:
