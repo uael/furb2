@@ -25,7 +25,7 @@ again, and what held is kept. The build of what changed is told apart and has no
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", __file__, *sys.argv[1:]])
-import contextlib, functools, hashlib, pathlib, re, shutil, signal, subprocess, threading, time, tomllib
+import contextlib, functools, hashlib, json, pathlib, re, shutil, signal, subprocess, threading, time, tomllib
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 for name in [name for name in os.environ if name.startswith("GIT_")]: del os.environ[name]  # git names its folder to a hook, and a `git init` of a check would then write into this repository
@@ -234,7 +234,12 @@ def build():
 @functools.cache
 def compiled():
   """Builds the tests of the workspace once for all that run them."""
-  good, text = said("compiled", *CARGO, "test", "-q", "-j", JOBS, "--workspace", "--no-run")
+  good, text = said("compiled", *CARGO, "test", "-q", "-j", JOBS, "--workspace", "--no-run", "--message-format", "json-render-diagnostics")
+  rows = [json.loads(line) for line in text.splitlines() if line[:1] == "{"]
+  text = "\n".join(line for line in text.splitlines() if line[:1] != "{")
+  programs = LOGS / f"tests.{os.getpid()}.json"
+  programs.write_text(json.dumps([[row["executable"], os.path.dirname(row["manifest_path"])] for row in rows if row.get("executable") and row["profile"]["test"]]))
+  os.environ["FURB_TESTS"] = str(programs)  # so a check runs these programs and asks cargo for nothing: that waits as long as anybody builds in this folder
   return [] if good else findings(text) or told(text)
 
 def warm(files):

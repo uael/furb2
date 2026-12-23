@@ -32,8 +32,8 @@ PLANTS = [  # the law that sees it, and the edit
   ("a slow one", '  if wrong and name in STOPPED: verdict += ", stopped"', '  if False: verdict += ", stopped"'),
 ]
 
-def played(source):
-  """The law that this all.py breaks first, with what was seen, or nothing. A check has two seconds in place of 30 where one stands still."""
+def played(source, only=""):
+  """The law that this all.py breaks first, with what was seen, or nothing. The one that stands still needs no run before it, so its planted faults play that law alone. A check has two seconds in place of 30 where one stands still."""
   with tempfile.TemporaryDirectory(dir=TMP, prefix="furb-door-") as at:
     root = pathlib.Path(at) / "r"
     (root / "check").mkdir(parents=True)
@@ -80,6 +80,7 @@ def played(source):
     ]
     try:
       for law, act, holds in laws:
+        if only not in ("", law): continue
         if not holds(*(got := act())): return law, got
     finally:
       if (root.parent / "child").exists() and lives(): os.kill(int((root.parent / "child").read_text()), signal.SIGKILL)
@@ -88,7 +89,7 @@ def played(source):
 def main():
   source = (ROOT / "check/all.py").read_text()
   if gone := [old for _, old, _ in PLANTS if source.count(old) != 1]: return print("FAULT the place of a planted fault is gone:", *gone, sep="\n") or True
-  with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)])
+  with ThreadPoolExecutor() as pool: right, *wrong = pool.map(played, [source, *(source.replace(old, new) for _, old, new in PLANTS)], ["", *(law if law == "a slow one" else "" for law, _, _ in PLANTS)])
   if right: return print(f"FAULT {right[0]}: {right[1]}") or True
   missed = [f"{law}: {old!r} became {new!r}, and {seen[0] if seen else 'nothing'} saw it" for (law, old, new), seen in zip(PLANTS, wrong) if not seen or seen[0] != law]
   print(*(f"NOT SEEN {one}" for one in missed), f"9 laws hold, and {len(PLANTS) - len(missed)} of {len(PLANTS)} planted faults are seen", sep="\n")

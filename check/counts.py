@@ -10,7 +10,7 @@ The bounds stand in the tests that it runs. It exits 1 when one does not hold.""
 # when = "change"
 # builds = "tests"
 # ///
-import os, re, subprocess, sys
+import json, os, re, subprocess, sys
 from kills import ROOT
 
 PATHS = {"message": "a_message", "call": "a_step_with_an_call", "key": "a_key", "open": "an_open"}
@@ -36,12 +36,16 @@ def places(out, most=40):
 def main(names):
   if wrong := [name for name in names if name not in PATHS]: sys.exit(f"no path is named {', '.join(wrong)}: take {', '.join(PATHS)}")
   if names: os.environ["FURB_TRACE"] = "1"  # a trace has many lines, so these run one at a time
-  got = subprocess.run(["cargo", "test", "-j", "4", "--workspace", "--no-fail-fast", "--", "--nocapture", *(["--test-threads", "1"] if names else []), *(f"counts::{PATHS[name]}" for name in names or PATHS)], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
-  told = re.findall(rf"(?m)(?:^|\.\.\. )( *(?:{'|'.join(PATHS)})\b.* calls.*)$", got.stdout)
-  print(*told, *places(got.stdout), sep="\n")
+  words = ["--nocapture", *(["--test-threads", "1"] if names else []), *(f"counts::{PATHS[name]}" for name in names or PATHS)]
+  built = os.environ.get("FURB_TESTS")  # what check/all.py built, since cargo waits while anybody builds in the same folder
+  runs = [([program, *words], folder) for program, folder in json.loads(open(built).read())] if built else [(["cargo", "test", "-j", "4", "--workspace", "--no-fail-fast", "--", *words], ROOT)]
+  got = [subprocess.run(run, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True) for run, folder in runs]
+  text, wrong = "".join(one.stdout for one in got), any(one.returncode for one in got)
+  told = re.findall(rf"(?m)(?:^|\.\.\. )( *(?:{'|'.join(PATHS)})\b.* calls.*)$", text)
+  print(*told, *places(text), sep="\n")
   missing = {name for name in names or PATHS if not any(line.split(":")[0].strip() == name for line in told)}
-  over = re.findall(r"(?m)^a \w+ takes .*", got.stdout)
-  if got.returncode or missing: print(*over or [got.stdout[-1500:]], f"FAULT not counted: {sorted(missing)}" if missing else "", sep="\n")
-  return bool(got.returncode or missing)
+  over = re.findall(r"(?m)^a \w+ takes .*", text)
+  if wrong or missing: print(*over or [text[-1500:]], f"FAULT not counted: {sorted(missing)}" if missing else "", sep="\n")
+  return bool(wrong or missing)
 
 if __name__ == "__main__": sys.exit(main(sys.argv[1:]))
