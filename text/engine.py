@@ -18,11 +18,11 @@ class Text(str):
     self.path, self.before = path, before
     return self
   @property
-  def lines(self): return self.removesuffix("\n").split("\n") if self else []
+  def lines(self): return _Lines(self)
   def replace(self, old, new, count=1):
     """old must stand there exactly count times. count=0 takes each."""
     seen = self.count(old)
-    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}")
+    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}{'' if seen else _nearest(self, old)}")
     return Text(self.path, super().replace(old, new), self)
   def edit(self, lo, hi, text):
     """Put text in place of the lines lo to hi."""
@@ -35,9 +35,9 @@ class Text(str):
   def append(self, text): return self.insert(len(self.lines) + 1, text)
   def undo(self): return self if self.before is None else self.before
   def show(self, how):
-    """Print the lines whose numbers how gives. @12 says that the next line is line 12."""
+    """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12."""
     rows = self.lines
-    picked = {0, *how(rows)}
+    picked = {0, *(grep(how) if isinstance(how, str) else how)(rows)}
     out = [f"@{n}\n" * (n - 1 not in picked) + row for n, row in enumerate(rows, 1) if n in picked]
     print(f"{self.path}, {len(out)} of {len(rows)} lines\n" + shorten("\n".join(out)))
 
@@ -54,23 +54,8 @@ def differs(old):
   return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
 
 def defined(*names):
-  """Show each named definition whole, in any language that indents. With no name: the first line of each."""
-  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
-  begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
-    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names))
-  def pick(rows):
-    found = set()
-    for n, row in enumerate(rows):
-      if not begins.match(row.lstrip()): continue
-      first = last = n
-      while names and first and depth(rows[first - 1]) == depth(row) and re.match(r"\s*(@|#\[|///)", rows[first - 1]): first -= 1
-      for m in range(n + 1, len(rows) if names else 0):
-        if not rows[m].strip(): continue
-        if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
-        last = m
-      found |= {*range(first + 1, last + 2)}
-    return found
-  return pick
+  """Show each named definition whole, in any language that indents, or each section of Markdown. With no name: the first line of each."""
+  return lambda rows: _defined(rows, names)
 
 class Out(Text):
   """What a command wrote, with its exit code."""
@@ -124,7 +109,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
 def read(path, show=None):
-  """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
+  """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
@@ -343,6 +328,59 @@ async def run(p, name, code):
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+class _Lines(list):
+  """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
+  def __init__(self, text):
+    super().__init__(text.removesuffix("\n").split("\n") if text else [])
+    self.path = text.path
+
+def _nearest(text, old):
+  """Where a text that stands nowhere may be meant: the line most like that one of its lines which stands there least."""
+  rows, line = text.lines, min(old.split("\n"), key=text.count).strip()
+  at, best, like = next((n for n, row in enumerate(rows) if line and line in row), None), 0.6, difflib.SequenceMatcher(None, "", line)
+  for n, row in enumerate(rows if at is None else ()):
+    like.set_seq1(row.strip())
+    if like.real_quick_ratio() > best and like.quick_ratio() > best and like.ratio() > best: at, best = n, like.ratio()
+  return "" if at is None else f". The nearest is line {at + 1}: {rows[at][:200]!r}"
+
+def _defined(rows, names):
+  return re.search(r"\.(md|mdx|markdown)$", getattr(rows, "path", "")) and _sections(rows, names) or _definitions(rows, names)
+
+def _sections(rows, names):
+  """The headings of Markdown, or each named one with all that stands under it. A fence of code holds none."""
+  which, found, inner, fence = "|".join(map(re.escape, names)) or r"\w+", set(), 0, ""
+  for n, row in enumerate(rows, 1):
+    mark, head = re.match(r"\s*(`{3,}|~{3,})", row), re.match(r"(#{1,6})\s", row)
+    if mark and (not fence or mark[1].startswith(fence)): fence = "" if fence else mark[1]
+    elif head and not fence:
+      if len(head[1]) <= inner: inner = 0
+      if not inner and re.search(rf"(?<!\w)({which})(?!\w)", row):
+        found.add(n)
+        inner = len(head[1]) if names else 0
+    if inner: found.add(n)
+  return found
+
+def _definitions(rows, names):
+  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
+  begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
+    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names)
+    # a method that no word such as def begins: its name, its parameters and a brace
+    + r"|(?!(pub|if|for|while|until|switch|catch|match|with|else|elif|return|do|new|await|case|guard|when|go|defer|throw|yield)\b)([\w<>\[\],.:*&?@]+\s+)*[*&#]*(?!func(tion)?\b)"
+    rf"({which})(<[^()]*>)?\(([^()]|\([^()]*\))*\)(?!,)[^()=;?]*\{{")
+  found = set()
+  for n, row in enumerate(rows):
+    head = row.strip()
+    if head.endswith("("): head += next((r.strip() for r in rows[n + 1:] if r.strip() and depth(r) <= depth(row)), "")  # its parameters stand on lines of their own
+    if not begins.match(head): continue
+    first = last = n
+    while names and first and depth(rows[first - 1]) == depth(row) and re.match(r"\s*(@|#\[|///)", rows[first - 1]): first -= 1
+    for m in range(n + 1, len(rows) if names else 0):
+      if not rows[m].strip(): continue
+      if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
+      last = m
+    found |= {*range(first + 1, last + 2)}
+  return found
 
 def _picked(keep):
   """The parts of history that keep picks: those that it names, or those that a function gives back."""

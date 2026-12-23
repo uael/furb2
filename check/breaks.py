@@ -512,7 +512,7 @@ def stillborn(s):
 
 @case
 def history(s):
-  """A write that was stopped kept the next one of its file from its turn, and two names of one file had a turn each."""
+  """A write that was stopped kept the next one of its file from its turn, and two names of one file were two files. One that hangs keeps no other from it."""
   law(s.answer(s.ask("a", "a = write('g', '1'); stop(a.id)\nawait write('g', '2')\nanswer('written')")) == "written" and s.file("g") == "2", "after a stopped write the file holds", s.file("g"))
   (s.work / "f").write_text("AB"); (s.work / "l").symlink_to("f")
   for n in range(6):
@@ -532,9 +532,7 @@ answer([a.id, b.id])""")
   pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
   s.until("second write", 20, lambda: s.file("known"))
   os.write(fd, b"A"); os.close(fd)
-  first, second = s.answer(id)
-  ended = [said[1] for said in s.said("done", calls=False) if said[1] in (first, second)]
-  law(ended == [first, second], "a write by a link did not wait for the one before it:", ended)
+  s.answer(id)
   law(s.file("p") == "yours", "after both the file holds", s.file("p"))
 
 @case
@@ -695,6 +693,112 @@ def far(s):
   asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=env, capture_output=True, text=True, timeout=60)
   law(asked.returncode and "too long for a socket" in asked.stderr and "FURB_HOME" in asked.stderr, "furb says", asked)
 
+@case
+def recalled(s):
+  """An ask was stopped, and a kill came before the agent that it asked had heard so: that agent went on with the work."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  id = s.ask("b", """a = ask(str, 'work', 'kid', first_programs=["await bash('touch up; while ! test -f go; do sleep 0.01; done')\\nawait bash('echo ran > late')"])
+await bash('while ! test -f halt; do sleep 0.01; done')
+stop(a.id)
+answer(1)""")
+  s.until("work of the agent", 40, lambda: s.file("up") is not None)
+  link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket"))  # long steps wait in line there, and the stop comes after them
+  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "check"}, *({"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(4_000_000))"} for n in range(8)))).encode())
+  s.until("busy agent", 40, lambda: s.rows("select 1 from log where agent = 'kid' and kind = 'command'"))
+  (s.work / "halt").touch(); s.until("stop", 20, lambda: s.said("stop"))
+  s.end()
+  law(not s.said("stop", "kid", calls=False), "the agent heard the stop before the kill, so this proves nothing")
+  s.begin_again(); (s.work / "go").touch()
+  law(s.answer(id) == 1, "who stopped it says", s.said("answer")); s.rest(60)
+  law(s.file("late") is None, "the work of a stopped ask went on")
+
+@case
+def unread(s):
+  """A write replaced a text of another person that a read had brought, and that its agent had not heard yet."""
+  (s.work / "x").write_text("v1")
+  s.answer(s.ask("a", "await read('x')\nanswer(1)"))
+  (s.work / "x").write_text("v2")
+  s.send({"key": "b", "to": "main", "command": "/run bg = read('x')"}, {"key": "c", "to": "main", "command": "/run sum(i * i for i in range(4_000_000)); await write('x', 'stale')"}, most=60)
+  s.rest(60)
+  rows = {kind: max(row for row, said in s.rows(f"select row, said from entry where agent = 'main' and kind = '{kind}' and cause {how} 0") if call in said) for kind, how, call in (("write", ">", "stale"), ("done", "=", '"read'))}
+  law(rows["write"] < rows["done"], "the read was heard before the write, so this proves nothing", rows)
+  law(s.file("x") == "v2", "the file holds", s.file("x"))
+  s.answer(s.ask("d", "await read('x')\nawait write('x', 'mine')\nanswer(1)"))
+  law(s.file("x") == "mine", "after a read a write leaves", s.file("x"))
+  (s.work / "y").write_text("theirs")
+  got = s.answer(s.ask("e", "try: await write('y', 'stale'); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("never read it" in got and s.file("y") == "theirs", "a write over a file that nobody read is", got, "and leaves", s.file("y"))
+
+@case
+def shown(s):
+  """A pattern as a show raised a TypeError, and a change of a text that is not there did not say where it may be meant."""
+  (s.work / "d/sub").mkdir(parents=True); (s.work / "d/a.md").write_text("# One\ntext\n## Two\nmore\n")
+  got = s.answer(s.ask("a", """t = await read('d/a.md', 'te.t')
+await bash('echo one; echo two', show='two')
+try: t.replace('mores', 'x')
+except Refused as why: got = str(why)
+answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+  law(got == want, "the agent read", got)
+
+@case
+def gone(s):
+  """A change of a file that was moved away brought the old file back."""
+  (s.work / "draft").write_text("one\ntwo\n")
+  got = s.answer(s.ask("a", """t = await read('draft')
+await bash('mv draft archived')
+try: await write(t.replace('one', '1')); got = 'written'
+except Refused as why: got = str(why)
+answer(got)"""))
+  law("is gone" in got and s.file("draft") is None, "the write is", got, "and there stands", s.file("draft"))
+  s.answer(s.ask("b", "await write('draft', str(t))\nanswer(1)"))
+  law(s.file("draft") == "one\ntwo\n", "a write by its path leaves", s.file("draft"))
+
+@case
+def race(s):
+  """Two sessions wrote one file from one text, and the change of one of them was lost."""
+  two = {"one": s, "two": Play("race2")}
+  try:
+    for n in range(20):
+      (s.work / "f").write_text("AB")
+      asked = {who: at.ask(f"r{n}", f"""import pathlib
+at = {str(s.work)!r}
+async def change(path, make):
+  try: await make(); return 'written'
+  except Refused as why: return str(why)
+t = await read(at + '/f')
+await bash(f"touch {{at}}/{who}{n}; while ! test -f {{at}}/go{n}; do sleep 0.002; done")
+answer(await asyncio.gather(change('f', lambda: write(t.replace('AB', '{who}'))), change('g', lambda: write(at + '/g{n}', '{who}'))))""") for who, at in two.items()}
+      s.until("both at the start", 30, lambda: all(s.file(f"{who}{n}") is not None for who in two))
+      (s.work / f"go{n}").touch()
+      got = {who: at.answer(asked[who]) for who, at in two.items()}
+      for k, name in enumerate(("f", f"g{n}")):
+        won = [who for who in two if got[who][k] == "written"]
+        law(len(won) == 1 and s.file(name) == won[0], "of two sessions there wrote", won, "and", name, "holds", s.file(name), got)
+    law(not [p.name for p in s.work.iterdir() if p.name.endswith(".new")], "beside the files there stay", [p.name for p in s.work.iterdir()])
+  finally: over(two["two"])
+
+@case
+def unbegun(s):
+  """A supervisor was killed before it began its command, and who asked for it was not told that it may never have run."""
+  id = s.ask("a", "try: await bash('echo ran >> ran; sleep 60'); got = 'ended'\nexcept Refused as why: got = str(why)\nanswer(got)")
+  s.until("command", 20, lambda: s.file("ran"))
+  [job] = [p for p in (s.place / "jobs").iterdir() if ">> ran" in (p / "job.json").read_text()]
+  supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
+  s.end(); os.kill(supervisor, signal.SIGKILL); os.killpg(group, signal.SIGKILL)
+  (s.work / "ran").unlink(); (job / "out").write_bytes(b""); (job / "claim").write_bytes(struct.pack("<II", supervisor, 0))  # as that moment leaves it
+  s.begin_again()
+  law("never have begun" in s.answer(id) and s.file("ran") is None, "who asked reads", s.said("answer"), "and the command wrote", s.file("ran"))
+
+def over(s):
+  """End a session and each command that it left."""
+  s.daemon.kill(); s.daemon.wait()
+  for claim in s.place.glob("jobs/*/claim"):
+    if (claim.parent / "end").exists(): continue
+    supervisor, group = struct.unpack("<II", claim.read_bytes())
+    for end, which in (os.kill, supervisor), (os.killpg, group):
+      with contextlib.suppress(ProcessLookupError, PermissionError): which and end(which, signal.SIGKILL)
+
 def ends(place):
   """The last rows of a session that broke, without the ticks of its clock, so nobody has to ask its log by hand."""
   look = ROOT / "check/log.py"
@@ -714,7 +818,7 @@ def play(name):
     fault = s.daemon.poll() is not None and f"the daemon ended by itself: {s.told()}"
   except Exception as why: fault = f"{type(why).__name__}: {why}"
   finally:
-    if s: s.daemon.kill(); s.daemon.wait()
+    if s: over(s)
   if s and fault: fault += "\n" + ends(s.place)
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began

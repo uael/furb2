@@ -52,7 +52,3 @@ fn starred(name: &str, pattern: &str) -> bool {
   }
 }
 
-pub(crate) fn identity(real: &Path) -> String {
-  let new = || Some(fs::canonicalize(real.parent()?).ok()?.join(real.file_name()?));
-  fs::canonicalize(real).ok().or_else(new).unwrap_or_else(|| real.to_path_buf()).display().to_string().to_lowercase()
-}
