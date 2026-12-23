@@ -6,7 +6,7 @@ use furb_config::{Config, Known, Run, Shipped, Texts, event, near};
 use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome}, job::{self, Spec}};
 use furb_protocol::May;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
@@ -927,7 +927,7 @@ impl Session {
 impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
-    let Open { name: call, said, state } = open;
+    let Open { name: call, said, state, .. } = open;
     let asked = Call::of(&said);
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
@@ -1161,6 +1161,40 @@ impl Session {
     Ok(Task::Plan { call, real, new, basis, was })
   }
 
+  /// What its model reads, in bytes: each part that stands before its turns, then its turns by their names without the number at the end, and
+  /// whether it let go of a part of them since its last reply.
+  pub(crate) fn context(&self) -> Result<Value> {
+    let home = &self.home;
+    let rests;
+    let (texts, sent) = if let Some(life) = &self.life {
+      (&life.texts, &life.sent)
+    } else {
+      rests = (home.all(&self.model()), self.log.sent(None)?);
+      (&rests.0, &rests.1)
+    };
+    let parts = sent.iter().map(|turn| {
+      let (Word(name), _): (Word<'_>, IgnoredAny) = serde_json::from_str(turn.get())?;
+      Ok((name.into_owned(), turn.get().len()))
+    });
+    let (mut parts, mut cut) = (parts.collect::<Result<Vec<_>>>()?, false);
+    for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
+      let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      parts.retain(|(name, _)| stay.contains(name));
+      parts.push(("past".to_owned(), text.len()));
+      cut = true;
+    }
+    let mut turns: Vec<(&str, usize)> = Vec::new();
+    for (name, size) in &parts {
+      let name = name.trim_end_matches(|sign: char| sign.is_ascii_digit());
+      match turns.iter_mut().find(|(known, _)| *known == name) {
+        Some((_, sum)) => *sum += size,
+        None => turns.push((name, *size)),
+      }
+    }
+    let system: Vec<_> = Shipped::parts(&home.instructions, &home.config, texts).into_iter().map(|(name, text)| (name, text.len())).collect();
+    Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
+  }
+
   /// The folder of what a call runs.
   pub(crate) fn job(&self, call: &str) -> PathBuf {
     self.folder.join("jobs").join(call)
@@ -1186,7 +1220,7 @@ impl Session {
     life.sent.extend(one.new);
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
-      let system = Shipped::system(&home.instructions, &life.texts);
+      let system = Shipped::system(&home.instructions, &home.config, &life.texts);
       self.log.keep_system(&system)?;
       system
     };

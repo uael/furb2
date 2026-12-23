@@ -79,7 +79,7 @@ def imports(files, path, places):
 def found(files):
   """Each check of this tree by its name, as its head says it."""
   own = {"when": "change", "builds": False, "args": [], "places": RUST}
-  checks = dict.fromkeys(OWN, own)
+  checks = {name: {**own, "when": "after" if name == "docs" else "change"} for name in OWN}  # a broken link in a doc hurts nobody before the landing
   for path in files:
     if not re.fullmatch(r"check/[^/]+\.py|kits/[^/]+/try[^/]*\.py", path): continue
     head = re.search(r"(?ms)^# /// script$(.*?)^# ///$", (ROOT / path).read_text())
@@ -171,7 +171,7 @@ def main(words):
   for short, many in (True, len(due)), (False, 1 if bench else LONG):
     with ThreadPoolExecutor(many) as pool: good &= all([*pool.map(lambda row: one(*row), [row for row in due if row[0] not in held and (row[1]["when"] in ("commit", "change")) == short])])
   short = {name: USED[name] for name, check, _, _ in due if check["when"] in ("commit", "change") and name in USED}
-  if not asked and not cold and sum(short.values()) > MOST:  # the first build of all that furb rests on is none of ours
+  if not asked and not cold and "CI" not in os.environ and sum(short.values()) > MOST:  # the first build of all that furb rests on is none of ours, and nobody waits for CI
     print(f"too slow: the checks of a change took {sum(short.values()):.0f} s of processor, and {MOST} at most:", *(f"{name} {used:.0f}" for name, used in sorted(short.items(), key=lambda one: -one[1])[:4]))
     good = False
   return not good

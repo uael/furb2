@@ -9,6 +9,7 @@ PLANTS = [
   ("the first answer waits until all files are read", "loop().call_later(hold,", "loop().call_later(99,"),
   ("files that were read while a program worked count for the moment before it", 'if a.before_reply or works == b["works"]:', "if True:"),
   ("files that were not kept come back as another moment had them", "  if then and not then[0][0]:", "  if False:"),
+  ("a copy begins after its moment", '"before": row}', '"row": row}'),
   ("the note of a going back is lost", "{told}\\n{given['note']}", "{told}"),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
@@ -50,6 +51,15 @@ def follows(texts, Walk):
   told = " ".join(text for name, text in w.furb.history if name == "back")
   if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge")): return f"the agent reads {told}"
 
+def copies(texts, Walk):
+  """An agent begins a copy of itself at a moment, and stays where it is."""
+  w = Walk(texts, ["rewind"]); row = w.rows + 1; w.step("ask", f"ask{row}", "str", "work", [])
+  def give(kind, value): w.give(next(n for n, a in w.open.items() if a[0] == kind), value)
+  while rest := [a for a in w.open.values() if a[0] != "reply"]: give(rest[0][0], w.good(rest[0][0], rest[0][2]) if rest[0][0] == "files" else [1, "no git"])
+  give("reply", ["answer(await rewind('ask%d', copy='old'))" % row, 100])
+  asked = [a[2] for a in w.open.values() if a[0] == "talk"]
+  if [(to, line["begin"]["source"], line["begin"]["before"]) for to, line in asked] != [("old", w.furb.me.name, row)]: return f"it asks for {asked}, and reads {w.furb.inbox}"
+
 def slow(texts, Walk):
   """A repository that takes long to read holds the model for one second. What was read after the work began counts for no moment, and the agent says so."""
   w = Walk(texts, ["rewind"]); first = w.rows + 1; w.say("")
@@ -67,7 +77,7 @@ def slow(texts, Walk):
   told = " ".join(text for name, text in w.furb.history + w.furb.inbox if name == "back")
   if "not kept at that moment: work began" not in told or one("read-tree"): return f"the agent reads {told}, and there run {w.open}"
 
-SCENES = {"the files go back too": follows, "a repository is slow to read": slow}
+SCENES = {"the files go back too": follows, "a copy begins at a moment": copies, "a repository is slow to read": slow}
 
 def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""

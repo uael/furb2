@@ -230,8 +230,7 @@ impl Config {
 
   /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
   pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
-    let more = taken.iter().filter(|name| !self.0.runs(name)).filter_map(|name| self.0.wanted(name).ok());
-    self.0.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
+    self.0.windows(taken)
   }
 
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
@@ -281,9 +280,15 @@ impl Shipped {
     shipped::sources(self, config)
   }
 
-  /// What a model reads before its turns: how to work here, and the code that runs under it.
-  pub fn system(instructions: &str, texts: &Texts) -> String {
-    shipped::system(instructions, texts)
+  /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
+  /// stands in its turns, so taking one leaves the start of each request as it was.
+  pub fn system(instructions: &str, config: &Config, texts: &Texts) -> String {
+    Self::parts(instructions, config, texts).into_iter().map(|(_, text)| text).collect()
+  }
+
+  /// The same as its parts, each with its name: the instructions, the engine as furb, and each kit.
+  pub fn parts(instructions: &str, config: &Config, texts: &Texts) -> Vec<(String, String)> {
+    shipped::parts(instructions, config, texts)
   }
 }
 

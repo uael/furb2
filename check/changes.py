@@ -156,9 +156,12 @@ def cache(wrong):
   s, _ = session("cache", CACHE)
   asks = [json.loads((job / "ask.json").read_text()) for job in sorted((s.place / "main/jobs").glob("reply*"), key=lambda job: int(job.name.split("reply")[1]))][:7]
   held = [[k for k in (2, 3, 6) if f"# step {k}" in ask["system"]] for ask in asks]
-  if held != [[]] * 4 + [[2, 3]] * 3 or len({ask["system"] for ask in asks}) != 2: wrong.append(f"the text before the turns moved with no forget: {held}")
+  # The daemon keeps the folders of the last replies alone.
+  n = len(asks)
+  if n < 4: wrong.append(f"only {n} replies stand, so this case shows nothing")
+  if held != ([[]] * 4 + [[2, 3]] * 3)[-n:] or len({ask["system"] for ask in asks}) != 2: wrong.append(f"the text before the turns moved with no forget: {held}")
   told = [sum(name == "furb is changed" for name, _ in ask["history"]) for ask in asks]
-  if told != [0, 0, 1, 2, 0, 0, 1]: wrong.append(f"a change stands as so many turns: {told}")
+  if told != [0, 0, 1, 2, 0, 0, 1][-n:]: wrong.append(f"a change stands as so many turns: {told}")
   return s
 
 def run(case):

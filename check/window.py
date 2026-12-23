@@ -395,7 +395,7 @@ def asks(w):
   w.type("1\r")
   w.until("sleep 2")
   w.type("a draft")
-  w.until("Which one[^›]*tab or a press answers it")
+  w.until("tab or a press answers it[^›]*Which one")
   w.type("s"); w.until("▎ a drafts")
   assert "answered main: blue" not in w.text(), w.text()
   w.type("\x15\t"); w.until("or type its number")
@@ -562,9 +562,24 @@ def side(w):
   w.type("@docs\r"); w.until("← docs"); w.until("Write it")
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
-  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for")
-  w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "waits for" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for +tests")
+  w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
+
+def context(w):
+  """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""
+  w.resize(130, 34)
+  w.until("● script"); w.type("go\r"); w.until("All is said"); w.until("[\\d.]+k?( used| read)")
+  at = w.find("Context ▸")
+  assert at[0] > 95 and at[1] == w.find("▎ +Say what comes next")[1] - 1, at
+  w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
+  assert w.find("Context ▾") == at, w.text()
+  w.press(*w.find("■ Engine")); w.until("  furb +\\d"); w.rest(0.3)
+  w.type("one\x1b[13;2utwo\x1b[13;2uthree"); w.until("three"); w.rest(0.3)
+  assert w.find("Context ▾") == at, w.text()
+  w.press(*at); w.until("Context ▸"); w.rest(0.3); assert "■" not in w.text(), w.text()
+  w.resize(60, 30); w.rest(0.5); assert "Context" not in w.text(), w.text()
+  w.type("\x7f" * 20 + "/context\r"); w.until("■ Engine"); w.type("\x1b"); w.rest(0.4); assert "■" not in w.text(), w.text()
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
@@ -673,15 +688,19 @@ def wishes(w):
   w.until("● script")
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
-  w.until("2 open +1 rule"); w.until("wish1 Make a.txt")
+  w.until("2 open +paint it blue"); w.until("∞ Always write short texts")
+  def names(): return re.search(r"(?m)^ *[☐∞✓✗] +(wish|rule)\d", w.text())
+  assert not names(), w.text()  # a name such as wish1 is for commands
   assert not re.search(r"list\.toml|\d writes?", w.text()), w.text()  # what the kit keeps for itself is no work to look at
-  w.type("go\r"); w.until("(?m)^    proved"); w.until("1 open +1 rule +1 done")
+  w.type("go\r"); w.until("(?m)^    proved"); w.until("✓ Make a.txt"); w.rest(0.5)
+  assert not re.search(r"\d open", w.text()) and not names(), w.text()  # his words above say what is still open
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
-  w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.until("● script"); w.until("1 open +paint it blue")  # nothing in this room says it
   w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
-  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.until("(?m)^ +∞ +1 rule +1 done")
-  w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
+  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
+  assert not re.search(r"\d open", w.text()), w.text()
+  w.type("/wish A second page\r"); w.until("1 open +A second page")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
   w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
   w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
@@ -838,6 +857,7 @@ PLANTS = {
   "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
+  "context": '@wrap("context")\ndef dead(node, wide): return box(column(*[text(*t[2]) for t in node[2][2]]), edge="none")\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
@@ -875,6 +895,7 @@ say("proved")
 say("heard")''',
   "draws": "say(" + repr("| name | what it is |\n|---|---|\n| 日本 | a long text " + "of many words " * 10 + "FINIS |\n| b | short |") + ")",
   "mouse": 'got = await bash("echo one; echo two")\nsay("All is said.")',
+  "context": 'say("All is said.")',
   "colors": 'got = await bash("echo one; echo two")\nsay("All is said.")',
   "copies": "say(" + repr("Here it is:\n\n```python\n" + CODE + "\n```\n\nThat is all.") + ")",
   "taken": 'await kit("late")\nsay("It is here.")',
@@ -882,7 +903,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own

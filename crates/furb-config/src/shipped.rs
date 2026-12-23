@@ -97,9 +97,9 @@ pub(crate) fn sources(shipped: &Shipped, config: &Config) -> Result<(String, Vec
   Ok((text(&read)?, sources, marks))
 }
 
-pub(crate) fn system(instructions: &str, texts: &Texts) -> String {
-  let kits = texts.kits.iter().map(|(name, code, _)| (name.as_str(), code.as_str()));
+pub(crate) fn parts(instructions: &str, config: &Config, texts: &Texts) -> Vec<(String, String)> {
+  let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
-  [instructions.to_owned()].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect()
+  [("instructions".to_owned(), instructions.to_owned())].into_iter().chain(codes.map(|(name, code)| (name.to_owned(), format!("\n# {name}\n\n{}\n", read(code))))).collect()
 }

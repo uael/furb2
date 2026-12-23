@@ -53,7 +53,7 @@ async fn serve(from: &impl Source, asks: Vec<Ask>, most: Duration) -> Sizes {
 
 ## Processes
 
-- What must outlive the daemon is a job: a folder made whole, and a supervisor, `furb keep <folder>`, in a session of its own. It gets the lock of the folder as its stdin, writes its claim before it starts the command, and puts `end` into its place whole. The daemon waits for the lock and reads that file, so a new daemon hears the end as well.
+- What must outlive the daemon is a job: a folder made whole, and a supervisor, `furb keep <folder>`, in a session of its own. It gets the lock of the folder as its stdin and puts `end` into its place whole. It writes its own id into `claim`, and the command adds its own between its fork and its exec, so no command runs that the claim does not name. The daemon waits for the lock and reads that file, so a new daemon hears the end as well.
 - Where a future waits for a child, use `compio::process::Command`. `wait` takes the `Child` by value, so take its `id` first. A `Child` that drops runs on, and one that nobody waits for stays as a zombie. A `wait` that has begun still reaps its child after it was dropped.
 - `Child::kill` ends the leader alone. So a command leads a process group, and `rustix` signals the group. A leader that ends by itself leaves the rest of its group alive.
 - The number of a group is its own while one of its processes lives or its leader is not reaped. After that it can go to a stranger.

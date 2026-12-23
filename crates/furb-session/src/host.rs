@@ -368,20 +368,16 @@ impl Host {
         let all = self.agents.values().map(Session::about).collect::<Result<Vec<_>>>()?;
         return self.put(client, &json!({"seen": key, "agents": all}).to_string());
       }
+      What::Context => {
+        let context = self.agents.get(&*to).map(Session::context).transpose()?;
+        return self.put(client, &context.map_or_else(|| refused(&key, &none(&to)), |context| json!({"seen": key, "context": context}).to_string()));
+      }
       What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
       What::Past(row) => {
         let past = self.agents.get(&*to).map(|session| session.past(row)).transpose()?.flatten();
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
-      What::Older(before, most) => {
-        // What stands before its creation is of its source.
-        one.said.extend_from_slice(br#"{"older":["#);
-        if let Some((session, born)) = self.agents.get(&*to).and_then(|session| Some((session, session.born?))) {
-          session.log.older((born, before), most, Out { also: &session.also, to: &mut one.said })?;
-        }
-        one.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
-        return Ok(());
-      }
+      What::Older(before, most) => return older(one, (&to, self.agents.get(&*to)), before, most),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(delete) => return self.end((client, &key), &to, delete),
       What::Stop => return self.stop(client, &key),
@@ -670,6 +666,16 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
     client.put(&json!({"config": config.said()}));
     client.config = read;
   }
+  Ok(())
+}
+
+/// Give a client what an agent did before a row. What stands before its creation is of its source.
+fn older(client: &mut Client, (to, session): (&str, Option<&Session>), before: i64, most: i64) -> Result<()> {
+  client.said.extend_from_slice(br#"{"older":["#);
+  if let Some((session, born)) = session.and_then(|session| Some((session, session.born?))) {
+    session.log.older((born, before), most, Out { also: &session.also, to: &mut client.said })?;
+  }
+  client.said.extend_from_slice(format!("],\"agent\":{}}}\n", json!(to)).as_bytes());
   Ok(())
 }
 

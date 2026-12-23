@@ -839,11 +839,13 @@ impl<'a> Frame<'_, 'a> {
       at += many;
     }
     if caret >= at {
-      cells.push(mark);
+      // the hint begins where the first letter will stand, so the caret stands on it
+      let hint = self.said(if value.is_empty() { opts.get("hint").text() } else { "" }, "faint");
+      cells.extend(if hint.is_empty() { bumpalo::vec![in self.arena; mark] } else { hint });
+      if let Some(cell) = cells.get_mut(places.len()) {
+        cell.style.marks |= CARET;
+      }
       places.push(at);
-    }
-    if value.is_empty() {
-      cells.extend(self.said(opts.get("hint").text(), "faint"));
     }
     let rows = breaks(self.arena, &cells, (inner, inner), (false, true));
     self.rows = self.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).into_bump_slice();

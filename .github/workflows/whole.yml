@@ -1,0 +1,35 @@
+# The checks of a change on Linux, when somebody asks: gh workflow run whole. No work waits for it.
+name: whole
+on:
+  workflow_dispatch:
+  push: { branches: [ci-try] }  # to try this file itself
+permissions: { contents: read }
+concurrency: { group: whole, cancel-in-progress: true }
+jobs:
+  whole:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env: { GH_TOKEN: "${{ github.token }}" }
+    steps:
+      - uses: actions/checkout@v7
+        with: { fetch-depth: 0 }
+      - uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            target
+          key: whole-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+      - name: The interpreter that interpreter.lock names
+        run: |
+          at=~/.cache/furb-v2/interpreter; mkdir -p "$at"; cd interpreter
+          sums=$(sed -n '/^\[outputs\]/,$s/^"\(.*\)" = "\(.*\)"$/\2  \1/p' interpreter.lock)
+          name=interpreter-$(echo "$sums" | head -c 12)
+          gh release download "$name" -D "$at" || { echo "Only a Mac builds the interpreter. There: interpreter/build.sh && cd ~/.cache/furb-v2/interpreter && gh release create $name interpreter.wasm library.json -R $GITHUB_REPOSITORY --title $name --notes 'What interpreter.lock names'"; exit 1; }
+          cd "$at" && echo "$sums" | sha256sum -c
+      - run: curl -LsSf https://astral.sh/uv/install.sh | sh
+      - name: Build first, so that the bound on the processor counts the checks alone
+        run: cargo build -p furb && cargo test --workspace --no-run -q && cargo clippy --workspace --all-targets -q
+      - run: cargo xtask check
+      - name: Whether a newer version of something is out
+        if: always()
+        run: cargo xtask check newest
