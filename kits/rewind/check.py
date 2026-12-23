@@ -15,6 +15,8 @@ PLANTS = [
   ("the note of a going back is lost", "undoes it.\\n{given['note']}", "undoes it."),
   ("the files are kept again at each reply", '  b["dirty"] = any(', '  b["dirty"] = True or any('),
   ("a large file that changed is named to nobody", "    if large: told", "    if 0: told"),
+  ("who goes back does not read how many commands ran", '.append(loop().row)  # what', '  # what'),
+  ("the commands that an agent went back from are forgotten", '"ran": ran,', ""),
   ("what changed at rest is taken for work", 'async def _rests(): await _keep("rest")', "async def _rests(): pass"),
 ]
 
@@ -46,12 +48,14 @@ def follows(texts, Walk):
   w.say(""); git("t4"); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('late')", 100])  # it runs when the agent goes back
   if (kept := [what for what, *_ in done]) != ["keep"] * 5: return f"for five moments of the files there ran {kept}"
   done.clear(); w.open.clear()
-  w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "who": "", "about": "", "by": "room"})
+  ran, w.furb.me.rewind["ran"] = w.furb.me.rewind["ran"], []  # the log is played again up to the moment, where none had run
+  w.step("back", first, "script", [*w.open], {"to": first, "undo": w.rows, "note": "that way fails", "files": True, "marks": w.furb.me.rewind["marks"], "ran": ran, "who": "", "about": "", "by": "room"})
   if fault := git("t4", ["M\0own\0", "M\0a\0M\0own\0D\0made\0"]): return fault
   want = [("keep", "", ""), ("differ", "t2 t3", ""), ("differ", "t4 t1", ""), ("drop", "/top", "made\0"), ("put", "t1", "a\0"), ("keep", "", "")]
   if done != want: return f"git is asked for {done}"
   told = " ".join(text for name, text in w.furb.history if name == "back")
-  if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge")): return f"the agent reads {told}"
+  if not all(one in told for one in ("that way fails", "a, made", "at rest: own", "as they are: huge", "3 commands ran since, and what they did elsewhere stays.")): return f"the agent reads {told}"
+  if len(w.furb.me.rewind["ran"]) != 3: return "it went back, and the commands that ran are counted no more"
 
 def copies(texts, Walk):
   """An agent begins a copy of itself at a moment, and stays where it is."""
@@ -107,9 +111,9 @@ def rewinds(w):
   assert file.read_text() == "two\n"
   w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
   w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
-  w.until("Take back, from Write two"); w.type("\r")
+  w.until("Take back, from Write two"); w.until("1 command ran since, and what it did elsewhere"); w.shown("asked"); w.type("\r")
   w.until("message set aside"); w.until("┃ Write two")
-  w.until("Back to before “Write two”"); w.rest(0.5)
+  w.until("Back to before “Write two”"); w.until("1 command ran since"); w.rest(0.5)
   assert file.read_text() == "one\n" and "wrote it" not in w.text() and "echo two" not in w.text(), w.text()
   w.shown("back")
   at = next(n for n, line in enumerate(w.text().split("\n")) if "set aside" in line)
@@ -129,3 +133,4 @@ def rewinds(w):
   w.shown("undone")
 
 WINDOWS = {"rewinds": ('await bash("echo two > a")\nsay("wrote it")', rewinds)}
+WINDOW_PLANTS = {"rewinds": (" and bool(a.by)", "")}

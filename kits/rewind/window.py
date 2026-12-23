@@ -69,6 +69,10 @@ class Moment:
   def __init__(self, agent, row, at, who, text, mine): self.agent, self.row, self.at, self.who, self.text, self.mine = agent, row, at, who, text, mine
   def __str__(self): return f"{time.strftime('%H:%M', time.localtime(self.at + me.offset))}  {'' if self.mine or not self.who else self.who + ': '}{'' if self.agent == 'main' else 'to ' + self.agent + ': '}{short(self.text, 120)}"
 
+def since(agent, row):
+  """How many commands of an agent ran since a row, those that it went back from too: what they did is done."""
+  return sum(a.kind == "bash" and bool(a.by) and a.agent == agent and int(re.search(r"\d+$", a.name)[0]) > row for a in calls.values())
+
 OLDER = "… look further back"
 HOW = {"the talk and the files": "", "the talk alone": " files=no", "the files alone": " talk=no", "nothing: begin a copy there": " copy="}
 
@@ -86,7 +90,8 @@ async def rewind(line=""):
     first = {**me.first}
     more()
     while me.first == first and me.linked: await asyncio.sleep(0.1)
-  how = await choose(f"Take back, from {short(one.text, 40)}", [*HOW])
+  ran = since(one.agent, one.row)
+  how = await choose(f"Take back, from {short(one.text, 40)}" + (f". {many(ran, 'command')} ran since, and what {'it' if ran == 1 else 'they'} did elsewhere stays" if ran else ""), [*HOW])
   if how is None: return
   words, to = HOW[how], ""
   if words == " copy=":
