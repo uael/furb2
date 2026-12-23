@@ -400,9 +400,10 @@ def asleep(place):
   try:
     [pid] = place.daemons()
     os.kill(pid, signal.SIGKILL)
-    subprocess.Popen([FURB, 'serve', place.work], env=place.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    until, ended = time.time() + LIMIT, False
+    until, ended, child = time.time() + LIMIT, False, None
     while not ended and time.time() < until:
+      if child is None or child.poll() is not None:  # one that begins while the killed one still goes finds it there, and ends
+        child = subprocess.Popen([FURB, 'serve', place.work], env=place.env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
       try:
         with place.door() as door, door.makefile('rb') as lines:
           door.settimeout(LIMIT)
@@ -412,6 +413,7 @@ def asleep(place):
         time.sleep(0.05)
   finally:
     one.child.send_signal(signal.SIGCONT)
+  assert ended, 'the work did not end while the agent slept, so this proves nothing'
   assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'went on', one.text()
   assert [update['status'] for update in one.updates('tool')][-1] == 'completed', one.updates('tool')
 
