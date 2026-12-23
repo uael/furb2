@@ -35,8 +35,8 @@ def child(s):
   met = 0
   for n in range(8):
     id = run(s, f"""/run q = ask(str, "child", "kid", first_programs=['await asyncio.sleep(1.5); await write("receipt{n}", "ran"); answer("done")']); q.id""")
-    s.until("the wait of the child", 20, lambda: s.rows("select 1 from waits where agent = 'kid' and said like '%clock%'"))
-    stops = lambda agent: len(s.rows(f"select 1 from entry where agent = '{agent}' and kind = 'stop'"))
+    s.until("the wait of the child", 20, lambda: s.rows("select 1 from life where waits like '%clock%'", "kid"))
+    stops = lambda agent: len(s.rows("select 1 from entry where kind = 'stop'", agent))
     before, link = stops("main"), socket.socket(socket.AF_UNIX)
     link.connect(str(s.place / "socket"))
     # The child computes while the stop is kept, and the kill comes before it can hear of it.
@@ -61,8 +61,8 @@ def unread(s):
     path.write_text("v2")
     s.send({"key": f"read{n}", "to": "main", "command": f"/run bg = read('x{n}')"}, {"key": f"edit{n}", "to": "main", "command": f"/run sum(i * i for i in range(500000)); await write('x{n}', 'stale')"})
     s.until("write", 30, lambda: [1 for said in s.said("write") if said[2] == f"x{n}"]); s.rest(30)
-    [(wrote,)] = s.rows(f"select max(n) from entry where kind = 'write' and said like '%\"x{n}\"%'")
-    [(back,)] = s.rows(f"select max(done.n) from entry done join entry read on read.agent = done.agent and read.kind = 'read' and json_extract(done.said, '$[1]') = 'read' || read.row where done.kind = 'done' and read.said like '%\"x{n}\"%'")
+    [(wrote,)] = s.rows(f"select max(row) from entry where kind = 'write' and said like '%\"x{n}\"%'")
+    [(back,)] = s.rows(f"select max(done.row) from entry done join entry read on read.kind = 'read' and json_extract(done.said, '$[1]') = 'read' || read.row where done.kind = 'done' and read.said like '%\"x{n}\"%'")
     if wrote > back: continue
     met += 1
     law(path.read_text() == "v2", "a write that never saw v2 left", path.read_text())
@@ -126,9 +126,9 @@ def loaded(s):
 def shared(s):
   """A stop of one program also ended the command that another one waited for, and that one with it."""
   one = s.ask("a", "job = bash('sleep 1.5; echo ran >> effect')\nawait job\nanswer('first')")
-  s.until("command", 20, lambda: s.rows("select 1 from call where name like 'bash%'"))
+  s.until("command", 20, lambda: s.rows("select 1 from call join entry using (row) where kind = 'bash' and said like '%sleep 1.5%'"))
   two = s.ask("b", "await job\nanswer('second')")
-  s.until("the second wait", 20, lambda: s.rows(f"select 1 from waits where agent = 'main' and said like '%{two}%bash%'"))
+  s.until("the second wait", 20, lambda: s.rows(f"select 1 from life where waits like '%{two}%bash%'"))
   s.send({"key": "stop", "to": "main", "stop": one})
   law(s.answer(two) == "second", "the other program gave", s.said("answer"))
   law(s.file("effect") == "ran\n", "the command left", s.file("effect"))
