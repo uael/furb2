@@ -82,11 +82,15 @@ class Proxy:
       except OSError: break  # it left
       client.settimeout(None)
       if self.holds: self.ends.append(client); self.note("holds a link"); continue
-      behind = socket.socket(socket.AF_UNIX)
-      for _ in range(5):
-        try: behind.connect(str(real)); break
-        except OSError: time.sleep(0.01)
-      else: client.close(); self.note("nobody stands behind, so it refuses"); break  # the daemon died as this took its place
+      behind, end = None, time.monotonic() + 10
+      while not behind:
+        one = socket.socket(socket.AF_UNIX)
+        try: one.connect(str(real)); behind = one
+        except OSError:  # its door stands a moment before the daemon listens there, which a busy machine makes long
+          one.close()
+          if self.server is not server or server.fileno() < 0 or time.monotonic() > end: break
+          time.sleep(0.01)
+      if not behind: client.close(); self.note("nobody stands behind, so it refuses"); break  # the daemon died as this took its place
       self.note("a link"); threading.Thread(target=self.link, args=(client, behind), daemon=True).start()
     server.close()
 
@@ -173,7 +177,7 @@ def scene(number, many, seed, plant):
       if n % 4 == 2 and not plant: time.sleep(chance.uniform(0, 0.02)); crash(w, proxy); met["the daemon dies after a message"] += 1
       typed.append(n)
       if n % 16 == 3:
-        w.until(f"typed {n} end", 10); w.kill(); w.open(); met["the window dies after it shows a message"] += 1
+        w.until(f"typed {n} end", 10); w.kill(); w.open(); w.until("to main", 60); met["the window dies after it shows a message"] += 1  # an enter before its first page is no key of the input
       if storm: w.rest(chance.uniform(0, 0.3)); continue
       try: w.until(rf"@people\s+(✓ received|\d\d:\d\d)[^\n]*\n[^\n]*typed {n} end", 5 if plant else 20)
       except AssertionError as why:
