@@ -248,10 +248,10 @@ impl Host {
       texts.after(&event(&name, &code, &given).to_string())?;
     }
     let mut agents = Vec::new();
-    for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (session.name == MAIN || session.wakes())) {
+    for session in self.agents.values().filter(|session| session.born.is_some() && session.halted.is_none() && (*session.name == *MAIN || session.wakes())) {
       let said: Vec<String> = home.lacks(&session.model(), &session.texts()?).into_iter().map(|(_, said)| said.to_string()).collect();
       if !said.is_empty() {
-        agents.push((self.log(&session.name), session.name.clone(), said));
+        agents.push((self.log(&session.name), session.name.to_string(), said));
       }
     }
     self.running.checking = true;
@@ -364,7 +364,7 @@ impl Host {
       let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), apart: true };
       Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", serde_json::to_vec(&asked)?)] }, work }
     };
-    self.jobs.push(Job::Of(agent, task));
+    self.jobs.push(Job::Of(agent.into(), task));
     Ok(())
   }
 

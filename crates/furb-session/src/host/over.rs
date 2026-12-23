@@ -33,7 +33,7 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
 /// Open each agent of a session that is a copy, and take its new texts and the steps that wait. Nothing that leaves the session is done. It
 /// gives each agent that cannot go on, with why.
 pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
-  let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.name.clone()).collect();
+  let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.name.to_string()).collect();
   let mut jobs = Vec::new();
   for _ in 0..STEPS + 2 * names.len() {
     jobs.extend(host.due()?);
@@ -50,7 +50,7 @@ pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
   }
   match host.running.unkerneled() {
     Some(why) => Err(Fault::Refused(format!("its kernel does not run here, and this build needs it: {why}"))),
-    None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.name.clone(), why))).collect()),
+    None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.name.to_string(), why))).collect()),
   }
 }
 
@@ -66,11 +66,11 @@ impl Host {
     let folder = self.folder.join(TAKE);
     let Some(program) = self.build.as_mut().and_then(|build| build.newer(&folder)) else { return Ok(()) };
     // A kill can have left the one before.
-    if let Err(why) = build::supervisor().and_then(|supervisor| job::clear(&folder, &supervisor).map_err(|why| why.to_string())) {
+    if let Err(why) = build::supervisor().and_then(|supervisor| job::remove(&folder, &supervisor).map_err(|why| why.to_string())) {
       return self.decline(&why);
     }
     let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), apart: true };
-    self.jobs.push(Job::Of(String::new(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new() }, work: Work::Trial }));
+    self.jobs.push(Job::Of("".into(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new() }, work: Work::Trial }));
     Ok(())
   }
 
@@ -78,7 +78,7 @@ impl Host {
   pub(super) fn rehearsed(&mut self, done: Done) -> Result<()> {
     let got: Outcome<Value> = match done {
       Done::Laid { call, got: Ok(()), work } => {
-        self.jobs.push(Job::Of(String::new(), Task::Job { call, folder: self.folder.join(TAKE), work }));
+        self.jobs.push(Job::Of("".into(), Task::Job { call, folder: self.folder.join(TAKE), work }));
         return Ok(());
       }
       Done::Laid { got: Err(why), .. } => Err(why),

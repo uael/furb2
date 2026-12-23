@@ -143,6 +143,12 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   Ok(Opened { sandbox, prints, clock })
 }
 
+/// Why a program gave nothing, by what it wrote to stderr. A line that begins with `note: ` is for who repairs the program: it stays in the file and is no reason.
+fn reason(err: &str) -> Option<String> {
+  let why: Vec<&str> = err.lines().filter(|line| !line.starts_with("note: ")).collect();
+  Some(why.join("\n")).filter(|why| !why.trim().is_empty())
+}
+
 /// What a program of furb or of a kit told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
 fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
   if end.how == How::Stopped {
@@ -151,7 +157,7 @@ fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
   }
   if end.how != How::Lost && (end.how != How::Ended || end.code.get() != 0) {
     let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
-    let why = Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get()));
+    let why = reason(&job::output(&folder.join("err")).text).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code.get()));
     return Err(if end.how == How::Late { format!("it ran longer than its limit and was ended. {why}") } else { why });
   }
   let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
@@ -166,7 +172,7 @@ async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
     if work != Work::Command {
       let got = answered(&folder, work, end);
       if work == Work::Trial {
-        job::clear(&folder, &supervisor).map_err(|why| format!("{}: {why}", folder.display()))?;
+        job::remove(&folder, &supervisor).map_err(|why| format!("{}: {why}", folder.display()))?;
       }
       return got.map(ended);
     }

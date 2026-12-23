@@ -102,6 +102,9 @@ pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> 
 /// ended, or after two seconds. The wish is written down first, so no kill loses it, and a command that has not begun never runs.
 pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
+/// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
+pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
+
 /// Stops each job in the folder `jobs`, and waits until all have ended. It does not reach what a command left behind, which is
 /// [`End::left`].
 pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }
@@ -109,7 +112,7 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder
 /// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone.
 ///
 /// A folder that is removed while its supervisor lives comes back with the end that the supervisor writes, so remove none by other means.
-pub fn clear(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::clear(folder, supervisor) }
+pub fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::remove(folder, supervisor) }
 
 /// Reads `out` or `err` as text. Of more than 1 MiB it gives the first and the last 512 KiB, and between them a line that says how much is
 /// left out and where all of it stands. A file that cannot be read gives the reason in its place, in brackets.

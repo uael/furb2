@@ -23,5 +23,5 @@ async def _watch(*_):
     p, now = asks[due[1]], loop().time()
     runs = [f"{x.id} ({(now - x.since) / 60:.0f} min{': ' + str(x.what[1][0])[:100] if hasattr(x, 'what') and x.what[1] else ''})" for x in (calls | running).values() if x.by is p]
     to_inbox("patience", f"{p.id} has waited {(now - p.asked) / 60:.0f} minutes on {', '.join(runs)}. Is that right? Do now what needs none of it, stop what will not come, or write pass to wait on.")
-    p.unread, p.asked = True, now
+    p.unread, p.now, p.asked = True, True, now
     return
