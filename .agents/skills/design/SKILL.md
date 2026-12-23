@@ -483,6 +483,11 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
 | A wait that nothing can end | The program is stopped and told why. One that waits so again after each stop is let go | 90. Wait for ever (0) |
 | A call that nobody awaits | It is told at once, since the function did not run | 88. Silence (0) |
+| A statement that only binds what it awaits, when that fails | The name takes what came all the same: the output of the command, or the list of all that a gather waited for. Then the program ends there | 88. A failed command as a value like any other (60): a program goes on past a step that failed. Only a note that the name is not bound (55): the model has read the result, so it takes the name for bound, and one run paid a thought of 87 s twice |
+| The name of a call | It is bound to the call, until its result leaves the past | 85. Only a call that the program named (50): what a later reply wants to await has no name there |
+| An answer in words alone | It is the answer when a text was asked, or what the agent says in the room, once nothing runs | 82. A fault of form (45): the reply is paid again for the same words |
+| A text that was shown or written, printed again | One line in place of the text | 85. The text again (40): it stands twice in the past |
+| A program that changes a text that it made by hand | It replaces what was read or written of that file | 84. A refusal (50): the model reads the file again and writes the same |
 | A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
 | Replies that do nothing | After three, a person is asked, with what is open | 80 |
 
