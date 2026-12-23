@@ -59,10 +59,14 @@ def ahead(me):
     elif (said := path.read_text()) and json.loads(said) < me[0]: return True
   return False
 
-def tight():
-  """macOS says that memory is short: one more heavy command could take the machine down."""
-  got = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], stdout=subprocess.PIPE, universal_newlines=True) if sys.platform == "darwin" else None
-  return bool(got) and got.stdout.strip() not in ("", "1")
+def tight(places):
+  """While macOS says that memory is short, one more heavy command beside another could take the machine down. One alone goes on, since that state can last for hours, and none begins while it is critical."""
+  if sys.platform != "darwin": return False
+  level = subprocess.run(["sysctl", "-n", "kern.memorystatus_vm_pressure_level"], stdout=subprocess.PIPE, universal_newlines=True).stdout.strip()
+  if level != "2": return level == "4"
+  spots = [held(OWN / f"place{n}") for n in range(places)]
+  for one in spots: one and one.close()
+  return None in spots
 
 @contextlib.contextmanager
 def place(places, rank, who, what):
@@ -72,7 +76,7 @@ def place(places, rank, who, what):
   me[1].write_text(json.dumps(me[0]))
   mine, spot = held(me[1]), None
   while not spot:
-    if not ahead(me) and not tight(): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
+    if not ahead(me) and not tight(places): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
     spot or time.sleep(.2)
   me[1].unlink(); mine.close()
   waited = time.time() - me[0][1]

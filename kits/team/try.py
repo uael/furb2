@@ -15,7 +15,7 @@ ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
 class Room:
   """A repository with a folder for each of its owners, and the program."""
   def __init__(self, at, text, owners=4):
-    self.runs = []
+    self.runs, self.env = [], {}
     self.at, self.program = pathlib.Path(at) / "work", pathlib.Path(at) / "team.py"
     self.program.write_text(text)
     self.at.mkdir()
@@ -24,7 +24,7 @@ class Room:
     self.git("add", "-A"); self.git("commit", "-q", "-m", "begin")
   def git(self, *words): return subprocess.run(["git", *words], cwd=self.at, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True).stdout.strip()
   def begin(self, *words, **given):
-    run = subprocess.Popen([sys.executable, "-B", str(self.program), *map(str, words)], cwd=self.at, env={**ENV, "TEAM_WHO": given.get("who", "")}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    run = subprocess.Popen([sys.executable, "-B", str(self.program), *map(str, words)], cwd=self.at, env={**ENV, **self.env, "TEAM_WHO": given.get("who", "")}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
     run.stdin.write(json.dumps({k: v for k, v in given.items() if k != "who" or words[0] != "heavy"})); run.stdin.close(); run.stdin = None
     self.runs.append(run)
     return run
@@ -45,6 +45,14 @@ def places(room):
     now += 1 if row[0] == "+" else -1; most = max(most, now); order += [row[1:]] * (row[0] == "+")
   if most > 2: return f"{most} ran at once"
   if order.index("short") > 2: return f"they ran as {order}"
+
+def short(room):
+  """While memory is short, two places take one command at a time, and all of them still run."""
+  if sys.platform != "darwin": return
+  (stand := room.at / "../sysctl").write_text("#!/bin/sh\necho 2\n"); stand.chmod(0o755)
+  room.env, log = {"PATH": f"{stand.resolve().parent}:{ENV['PATH']}"}, room.at / "../log"
+  for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep .4; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
+  if (said := log.read_text().split() if log.exists() else []) != ["+", "-"] * 3: return f"they ran as {said}"
 
 def bound(room):
   """The bound counts from the start of the command, ends all that it began, and says so."""
@@ -72,8 +80,10 @@ def quality(room):
   if "and 1 repaired" not in said: return f"it says {said!r}"
 
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
-  (places, "a place more than there are", "for n in range(places)", "for n in range(places + 1)"),
+  (places, "a place more than there are", "(held(OWN / f\"place{n}\") for n in range(places))", "(held(OWN / f\"place{n}\") for n in range(places + 1))"),
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
+  (short, "a second one begins while memory is short", "return None in spots", "return False"),
+  (short, "none begins while memory is short", "return None in spots", "return True"),
   (bound, "the bound counts the wait", "ran(command, most, stdin)", "ran(command, max(.01, most - waited), stdin)"),
   (bound, "what the command began lives on", "for pid in reversed(below(run.pid))", "for pid in [run.pid]"),
   (quality, "no landing counts as work done again", "sum(map(bool, map(mends, held)))", "0"),
@@ -90,7 +100,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, short, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds = []
   for case in cases:
     why = play(case, text); bad += bool(why); holds += [case] * (not why)
