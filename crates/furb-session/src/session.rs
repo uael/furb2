@@ -512,7 +512,7 @@ impl Session {
     if self.asked.is_empty() {
       return Ok(());
     }
-    let waits: BTreeMap<Word, IgnoredAny> = serde_json::from_str(&self.waits.now)?;
+    let waits: BTreeMap<Word, &RawValue> = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
       let command = name.starts_with("command");
       let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
