@@ -1,0 +1,30 @@
+about = "Other agents as models, such as acp/codex or acp/opencode/<its model>: each works in the folder of the session with its own tools, and answers you."
+default = true  # whether each agent runs it from its start
+
+[provider]
+models = ["acp/*"]
+program = "acp.py"
+
+[settings.agents]
+type = "list of tables"
+default = []
+about = "More agents than claude, codex, copilot, cursor, gemini, goose, kimi, opencode and qwen, or another command for one of them. Each is a program that speaks the Agent Client Protocol"
+
+[settings.agents.fields]
+name = { type = "text", about = "What stands after acp/ in the name of the model" }
+command = { type = "text", about = "The program with its words, such as opencode acp" }
+
+[settings.permit]
+type = "yes or no"
+default = true
+about = "Whether such an agent gets what it asks leave for. An agent of furb runs its commands without asking too"
+
+[settings.quiet]
+type = "seconds"
+default = 60
+about = "After how much silence of the agent you are told"
+
+[settings.stall]
+type = "seconds"
+default = 3600
+about = "After how much silence of the agent it is ended, and asked again. A long command of its own can be silent"

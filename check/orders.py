@@ -59,7 +59,7 @@ sys.modules["_furb"].library = lambda name: None
 KERNEL, RENEW = (root / "interpreter/kernel.py").read_text(), (root / "interpreter/renew.py").read_text()
 TEXTS = {"engine": (root / "text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/agent.py"))}}
 TEXTS["beat"] = "@on('created', 'kit')\nasync def _beat(*_):\n  bash('beat')\n  await asyncio.sleep(1)\n  me.beats = getattr(me, 'beats', 0) + 1"  # a program of a kit that waits for the clock alone, with a call that nothing awaits
-GIVEN = {p.parent.name: {k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()} for p in sorted((root / "kits").glob("*/kit.toml"))}
+GIVEN = {p.parent.name: {"folder": f"/kits/{p.parent.name}", **{k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()}} for p in sorted((root / "kits").glob("*/kit.toml"))}
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # an agent loads these when it needs them
 CHECKS = {}
 for path in sorted((root / "kits").glob("*/check.py")):
@@ -506,6 +506,12 @@ def scene(texts, name):
     if most > 4 and len(told) != part + 1: return f"the agent was told {len(told)} times"
     w.give(n, "go on")
 
+OWN = {}
+def scene(name):
+  """A scene of the core says so where it stands. No list names it, so two branches that each add one do not conflict."""
+  return lambda f: OWN.setdefault(name, f)
+
+@scene("a message moves to a stuck room")
 def moved(texts, Walk):
   """The room waits for a person when an ask ends with a message that it never read. The room reads that message, and asks nobody what to do."""
   w = Walk(texts, []); w.say(""); w.step("ask", "ask90", "int", "from a person", []); w.say("ask90")
@@ -513,6 +519,7 @@ def moved(texts, Walk):
   w.say("ask90"); w.halt("ask90")
   if not any(a[0] == "reply" and a[1] == "room" for a in w.open.values()): return f"the room does not read it: {w.open}"
 
+@scene("a program that is let go")
 def loosened(texts, Walk):
   """A program that awaits a command is let go. Nobody awaits the command any more, so its end is told."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
@@ -520,6 +527,7 @@ def loosened(texts, Walk):
   name = next(n for n, a in w.open.items() if a[0] == "bash"); w.give(name, [0, "its end"])
   if not any(t == [name, "its end"] for t in w.furb.history + w.furb.inbox): return "the end of the command is told to nobody"
 
+@scene("a kit with no verb")
 def silent(texts, Walk):
   """A kit that has no verb comes: nobody is told, since there is nothing to teach. One with a verb is told."""
   for name, code in ("silent", "limit = 3\n\n@on('tick')\ndef _hear(*_): pass"), ("extra", EXTRA):
@@ -527,6 +535,7 @@ def silent(texts, Walk):
     told = [t for t in w.furb.history + w.furb.inbox if t[0] == f"kit {name}"]
     if bool(told) != (name == "extra"): return f"of the kit {name} the agent is told {told}"
 
+@scene("a person stops the room")
 def emptied(texts, Walk):
   """A person stops the room: what runs for it ends, the room stays, and the next message is read there."""
   for way in "stop", "command":
@@ -538,6 +547,7 @@ def emptied(texts, Walk):
     w.say("")
     if not reply(): return f"{way}: nobody is asked what was said after it"
 
+@scene("a person speaks to a stuck agent")
 def called(texts, Walk):
   """An agent did nothing three times, and then a person speaks: the count begins again."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
@@ -546,6 +556,7 @@ def called(texts, Walk):
     [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
     if any(a[0] == "ask" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
+@scene("a step that was undone in the room")
 def cutoff(texts, Walk):
   """The host undid the only program that ran for a message in the room."""
   w = Walk(texts, []); w.say("")
@@ -553,6 +564,7 @@ def cutoff(texts, Walk):
   w.undone(name)
   if not any(a[0] == "reply" for a in w.open.values()): return "the agent stands still"
 
+@scene("a copy of a program that waits")
 def left(texts, Walk):
   """A program of the source waits when the agent is copied, beside a command that keeps it from being stopped. What wakes it in the copy lets nothing of it go on there."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
@@ -569,6 +581,7 @@ def lose():
 me.left = 0
 lose()
 answer(1)"""
+@scene("the collector runs at each line")
 def swept(texts, Walk):
   """The collector runs at each line that it can, and each time the cleanup of something lost starts a call and wakes the loop."""
   was = gc.get_threshold(); gc.set_threshold(1)
@@ -618,6 +631,7 @@ s = \\
 print(len(b), one)
 answer(7)'''
 RUNS = ["elif", "await", "try", "finally", "a", "b", "end"]
+@scene("a reply that comes in pieces")
 def streamed(texts, Walk, program=STREAM, runs=RUNS):
   """What a model writes comes in two or three pieces, cut after any lines. Each statement runs once and in its order, one that waits holds those after it, and the turn is what was written."""
   rows = program.splitlines(True); n = len(rows)
@@ -636,6 +650,7 @@ def streamed(texts, Walk, program=STREAM, runs=RUNS):
     if w.answer_types: return f"cut at {cuts} the ask is still open"
     if [t[1] for t in w.furb.history if t[0] == name] != [program]: return f"cut at {cuts} the turn is {[t for t in w.furb.history if t[0] == name]}"
 
+@scene("a fault while the model writes")
 def broken(texts, Walk):
   """A statement that raises, or that can be no program, stops the model that writes on. Its turn holds what ran and no more, and the agent reads the fault."""
   for text, holds, reads in (("bash('one')\nraise ValueError('mine')\nbash('two')\n", "bash('one')\nraise ValueError('mine')\n", 'line 2, in <module>'), ("bash('one')\nx = = 1\nbash('two')\n", "bash('one')\nx = = 1\nbash('two')\n", "line 2"), ("bash('one')\nx = [\n", None, None), ("bash('one')\nNow I look at it.\n", None, None)):
@@ -657,6 +672,7 @@ ASKED = [  # a type, the text of it that an ask sends, or None when it is refuse
   ("typing.Literal['a', 2] | None", "typing.Literal['a', 2] | None", ["a", None], ["b"]), ("dict[str, list[{'n': int}]]", "dict[str, list[{'n': int}]]", [{"a": [{"n": 1}]}], [{"a": [1]}]), ("'Literal[\"a\"]'", "typing.Literal['a']", ["a"], ["b"]), ("typing.Any", "typing.Any", [[1]], []),
   *((one, None, [], []) for one in ("datetime.date", "list[datetime.date]", "{'at': datetime.date}", "Finding", "list[Finding]", "set[int]", "dict[int, str]", "typing.Literal[b'a']", "3", "'datetime.date'", "'none such'", "'int int'")),
 ]
+@scene("an ask takes each type that JSON holds")
 def shaped(texts, Walk):
   """An ask takes each type that JSON holds, gives its value, and refuses any other one at the line that asks, with the reason. An ask of a client is judged alike."""
   for made, text, good, bad in ASKED:
@@ -681,12 +697,21 @@ def shaped(texts, Walk):
     else:
       if text == "datetime.date": return "a client can ask for a type that nobody knows"
 
+@scene("another model")
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
+@scene("a kit goes while it acts")
+def quits(texts, Walk):
+  """A kit is turned off while a call of its own is open."""
+  w = Walk(texts, ["beat"])
+  if not any(a.kit == "beat" for a in w.furb.calls.values()): return "the kit has no call, so this proves nothing"
+  w.on.remove("beat"); w.step("kit", "beat", None)
+
+@scene("a call that two programs await")
 def shared(texts, Walk):
   """Who ends a call that programs await: the last one that is stopped when it owns the call, and nobody else."""
   def begun(*codes):
@@ -720,6 +745,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
     return f"walk {number} with {[*w.kits]}, on {sorted(w.on)}: {type(x).__name__} {x} | {'; '.join(held)}", w.told
   return None, w.rows
 
+@scene("an answer ends the turns of a message")
 def spoken(texts, Walk):
   """A person never waits or pays for a reply after the answer, unless the agent has something to read that it has not seen."""
   def after(*codes):
@@ -735,6 +761,7 @@ def spoken(texts, Walk):
   w.step("stop", first)
   if asked(): return "the stop of a program whose print was read asks for a reply"
 
+@scene("a kit that imports a module goes")
 def imported(texts, Walk):
   """A kit imports a module that the agent has too, and is turned off: the agent keeps its own."""
   w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["import pathlib", 100])
@@ -744,7 +771,7 @@ def imported(texts, Walk):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "an answer ends the turns of a message": spoken, "an ask takes each type that JSON holds": shaped, "a reply that comes in pieces": streamed, "a fault while the model writes": broken, "a kit that imports a module goes": imported}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in OWN.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""

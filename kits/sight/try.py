@@ -1,0 +1,106 @@
+#!/usr/bin/env python3
+"""try.py: does see.py put an image where a model finds it, small enough? The images are made here, and each case has a planted fault."""
+# /// script
+# [tool.furb.sight]
+# when = "after"
+# reads = ["kits/sight"]
+# ///
+import hashlib, os, re, struct, subprocess, sys, tempfile, zlib
+from concurrent.futures import ThreadPoolExecutor
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def png(wide, high, noise=False):
+  """An image whose left half is red and whose right half is blue, or one that no program can make small."""
+  row = b'\0' + b'\xff\0\0' * (wide // 2) + b'\0\0\xff' * (wide - wide // 2)
+  rows = b''.join(b'\0' + os.urandom(3 * wide) for _ in range(high)) if noise else row * high
+  part = lambda name, data: struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+  return b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', wide, high, 8, 2, 0, 0, 0)) + part(b'IDAT', zlib.compress(rows)) + part(b'IEND', b'')
+
+
+GIF = b'GIF89a\x03\0\x02\0\x80\0\0\0\0\0\xff\xff\xff,\0\0\0\0\x03\0\x02\0\0\x02\x02\x84\x7f\0;'
+JPEG = b'\xff\xd8\xff\xe0\0\x04ab\xff\xc2\0\x0b\x08\0\x14\0\x1e\x01\x01\x11\0\xff\xd9'
+WEBP = b'RIFF\0\0\0\0WEBPVP8X\x0a\0\0\0\0\0\0\0\x0f\0\0\x07\0\0'
+# case: the image, the other words, whether ImageMagick and sips are there, what must be printed or told, and the fault to plant
+CASES = {
+  'small': (png(40, 20), [], True, r'^40x20\n\[image SAME\.png\]\n$', ('return data', "return data + b'x'")),
+  'large': (png(3000, 1000), [], True, r'^1568x52[23], from 3000x1000\n\[image \w{64}\.png\]\n$', ('max(found[1:]) <= EDGE', 'True')),
+  'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000\n', ("['sips', '-Z'", "['sips', '-g'")),
+  'large and no program': (png(3000, 1000), [], False, r'it is 3000x1000 .* install ImageMagick$', ('found[1:] + (len(data),)', '0, 0, 0')),
+  'heavy': (png(1500, 1200, True), [], True, r'^1500x1200\n\[image \w{64}\.jpeg\]\n$', ("in 'png', 'jpg'", "in 'png',")),
+  'a part': (png(3000, 1000), ['400x300+1400+0'], True, r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
+  'a part by sips': (png(3000, 1000), ['400x300+1400+0'], 'sips', r'^400x300, from 3000x1000\n', ("['-c',", "['-Z',")),
+  'a wrong part': (png(40, 20), ['half'], True, 'crop takes WIDTHxHEIGHT', ('if crop and not', 'if not crop and not')),
+  'gif': (GIF, [], True, r'^3x2\n\[image SAME\.gif\]\n$', ("'<HH', data[6:10]", "'>HH', data[6:10]")),
+  'jpeg': (JPEG, [], True, r'^30x20\n\[image SAME\.jpeg\]\n$', ("return 'jpeg', wide, high", "return 'jpeg', high, wide")),
+  'webp': (WEBP, [], True, r'^16x8\n\[image SAME\.webp\]\n$', ("'little') + 1 for", "'little') for")),
+  'no image': (b'only words', [], True, 'no image that a program here can open', ("if not found:", "if found is False:")),
+  'an old image goes': (png(40, 20), [], True, None, ('> KEPT', '> KEPT * 9')),
+}
+
+
+def wrong(folder, program, case):
+  data, words, have, want, _ = CASES[case]
+  os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
+  image, old = os.path.join(folder, "an image's.x"), os.path.join(folder, 'state', 'furb', 'images', 'old.png')
+  for path, text in (image, data), (old, b''):
+    with open(path, 'wb') as file:
+      file.write(text)
+  os.utime(old, (1, os.path.getmtime(old) - 100 * 86400))
+  paths = {True: os.environ['PATH'], 'sips': '/usr/bin', False: folder}
+  got = subprocess.run([sys.executable, '-B', program, image] + words, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60,
+    env=dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), PATH=paths[have]))
+  said, why = got.stdout.decode(), got.stderr.decode()
+  if want is None:
+    return os.path.exists(old) and 'the old image stays'
+  if not re.search(want.replace('SAME', hashlib.sha256(data).hexdigest()), said or why) or 'Traceback' in why or bool(said) == bool(got.returncode):
+    return 'exit %s, %r, %r' % (got.returncode, said, why[-300:])
+  name = re.search(r'\[image (.*)\]', said)
+  if not name:
+    return None
+  with open(os.path.join(folder, 'state', 'furb', 'images', name.group(1)), 'rb') as file:
+    kept = file.read()
+  if case.startswith('a part'):  # the edge between red and blue stands 100 from its left
+    return edge(kept, folder) not in range(98, 103) and 'it is another part, with its edge at %s' % edge(kept, folder)
+  return hashlib.sha256(kept).hexdigest() != name.group(1).split('.')[0] and 'the name is not that of the image'
+
+
+def edge(data, folder):
+  """Where the first row of an image turns from red to blue. A bmp has its rows as they are, from the last."""
+  one, two = os.path.join(folder, 'e.png'), os.path.join(folder, 'e.bmp')
+  with open(one, 'wb') as file:
+    file.write(data)
+  tool = ['magick', one, '-type', 'TrueColor', 'BMP3:' + two] if subprocess.run(['which', 'magick'], stdout=subprocess.DEVNULL).returncode == 0 else ['sips', '-s', 'format', 'bmp', one, '--out', two]
+  subprocess.run(tool, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+  with open(two, 'rb') as file:
+    bmp = file.read()
+  start, size = struct.unpack('<I', bmp[10:14])[0], struct.unpack('<H', bmp[28:30])[0] // 8
+  return next((n for n in range(400) if bmp[start + n * size] > bmp[start + n * size + 2]), None)
+
+
+def main():
+  with open(os.path.join(HERE, 'see.py')) as file:
+    source, failed = file.read(), []
+  tools = {name: subprocess.run(['which', name], stdout=subprocess.DEVNULL).returncode == 0 for name in ('magick', 'convert', 'sips')}
+  runs = [name for name, one in CASES.items() if one[2] is not True and (one[2] is False or tools['sips']) or one[2] is True and (any(tools.values()) or name in ('small', 'gif', 'jpeg', 'webp'))]
+
+  def both(case):
+    old, new = CASES[case][4]
+    with tempfile.TemporaryDirectory() as folder:
+      fault = os.path.join(folder, 'see.py')
+      with open(fault, 'w') as file:
+        file.write(source.replace(old, new))
+      return case, wrong(os.path.join(folder, 'right'), os.path.join(HERE, 'see.py'), case), old in source and wrong(os.path.join(folder, 'fault'), fault, case)
+
+  with ThreadPoolExecutor(6) as pool:
+    for case, bad, seen in pool.map(both, runs):
+      bad and failed.append('%s: %s' % (case, bad))
+      seen or failed.append('%s: the planted fault was not seen' % case)
+  left = [name for name in CASES if name not in runs]
+  print('%d cases, each with a planted fault, %d wrong%s' % (len(runs), len(failed), '. Not run, since no program here changes images: ' + ', '.join(left) if left else ''), *failed, sep='\n')
+  sys.exit(bool(failed))
+
+
+if __name__ == '__main__':
+  main()

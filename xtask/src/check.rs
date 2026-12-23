@@ -253,13 +253,11 @@ impl Run<'_> {
     let name = due.check.name.as_str();
     match &due.check.play {
       Play::Lint => {
-        let _place = self.repo.alone()?;
         let (good, said) = self.said(name, &mut self.repo.cargo(&["clippy", "-j", "4", "--workspace", "--all-targets", "--message-format", "short"]))?;
         let found = self.findings(&said);
         Ok(if good { Vec::new() } else if found.is_empty() { told(&said) } else { found })
       }
       Play::Docs => {
-        let _place = self.repo.alone()?;
         let (docs, mut said) = self.said(name, &mut self.repo.cargo(&["doc", "-q", "-j", "4", "--no-deps", "--workspace"]))?;
         let (tests, more) = self.said("tests", &mut self.repo.cargo(&["test", "-q", "-j", "4", "--workspace"]))?;
         said.push_str(&more);
@@ -297,7 +295,6 @@ impl Run<'_> {
   fn built(&self) -> &[String] {
     self.built.get_or_init(|| {
       let build = || -> Result<bool> {
-        let _place = self.repo.alone()?;
         Ok(self.said("build", &mut self.repo.cargo(&["build", "-q", "-j", "4", "-p", "furb"]))?.0 && self.said("first", Command::new(self.repo.root.join("target/debug/furb")).arg("--help"))?.0)
       };
       match build() {
