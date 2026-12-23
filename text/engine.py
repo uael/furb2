@@ -25,7 +25,7 @@ class Text(str):
     """old must stand there exactly count times. count=0 takes each."""
     seen = self.count(old)
     if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}{'' if seen else _nearest(self, old)}")
-    return Text(self.path, super().replace(old, new), self)
+    return Text(self.path, str.replace(self, old, new), self)
   def edit(self, lo, hi, text):
     """Put text in place of the lines lo to hi."""
     rows = self.lines
@@ -216,8 +216,10 @@ def receive(kind, *words):
       if to[:1] == "@": who += f" to {to}"
       else:
         p = asks.get(to) or asks["room"]
-        p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "", p.called or who[0] == "@"
-        p.owed |= who[0] == "@" and p.id == "room"
+        p.unread, p.now, p.idle, p.why = True, True, 0, ""
+        if who[0] == "@":
+          p.called, p.owed = True, p.owed or p.id == "room"
+          _again(True)
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
@@ -305,6 +307,15 @@ async def run(p, name, parts):
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+_exact = Text.replace
+
+def _replace(self, old, new, *count, **named):
+  """The library takes a Text for any str, so there it replaces as a str does. What a program or a kit names must stand in it."""
+  own = inspect.currentframe().f_back.f_globals
+  return (_exact if own is names or own.get("__name__") in kits else str.replace)(self, old, new, *count, **named)
+
+_replace.__wrapped__, _replace.__doc__, Text.replace = _exact, _exact.__doc__, _replace
 
 def start(f, *x):
   """Run a hook: its calls belong to no ask, and its fault stops nothing."""
@@ -607,7 +618,7 @@ def _nothing(p):
   count, idle = 0, 0 if p.live(calls) or p.live(running) else p.idle
   for at in range(len(history) - 2, -1, -1):
     if count == idle: break
-    if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours"): continue
+    if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours") or history[at + 1][0][:5] != "reply": continue
     try: called = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
     except SyntaxError: called = True
     if called: break
@@ -639,8 +650,9 @@ def _take(name):
     _again()
   return name
 
-def _again():
-  for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
+def _again(said=False):
+  """Ask anew where a reply ran nothing yet. For words of a person only while none of it came, since the rest of one that is written comes soon."""
+  for a in [a for a in calls.values() if a.id.startswith("reply") and not (a.parts or said and a.got)]:
     if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
     a.cancel()
 

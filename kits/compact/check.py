@@ -182,7 +182,6 @@ def alone(texts, Walk):
   if asked()[1] != own[0]: return f"it asks itself, and there is asked {asked()}"
   w.give(asked()[0], ["answer(1)", 100])
   w.say("")
-  w.give(asked()[0], ["print('d')", 100])
   if asked()[1] != "room": return f"a person spoke, and there is asked {asked()}"
 
 def later(texts, Walk):
