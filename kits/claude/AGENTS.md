@@ -48,6 +48,7 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 | A setting `first` that wins over the list | 70 | One key in place of a list, but it hides each later change of the list in silence. |
 
 `claude auth login` needs no terminal: it opens the browser by `BROWSER`, prints the address inside signs of a link, takes the code of the page on stdin, and ends with 1 and the reason. `CLAUDE_CONFIG_DIR` gives each account a login of its own. Play it with a folder, a `BROWSER` of your own and a wrong code: nobody is signed in then.
+It finds the login by `USER`: a probe with an environment of its own passes the real one, or the program says that it is signed out.
 `/sign_in NAME` runs it as a command of the agent, whose first line is the address (88): a kill of the daemon cuts no sign-in, and the list reads the page and the reason there. A terminal beside furb (30) takes him out of the window. A login of our own (0) is a second truth beside that of Claude Code.
 
 It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84).
