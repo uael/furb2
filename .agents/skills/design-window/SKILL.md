@@ -47,6 +47,9 @@ when that very line began in one before (90). The state of the widgets as the pr
 the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
 moves, a wheel, a focus or a key that goes up is no act of his.
 
+Not built yet, for a terminal that shows what its programs do, as Rex: the state by `OSC 7501` (working, blocked, done) and how to resume by `OSC 7577`
+([its pages](https://www.superlogical.com/rex/docs/llms.txt)). `rex block call -s <session> -b <block> program_status` reads it back, so prove it so.
+
 What a person sees of an agent, settled on a real session that a person judged:
 
 | Question | Taken | Weight, and what lost |

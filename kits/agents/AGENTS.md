@@ -1,0 +1,33 @@
+# The kit agents: all of how agents work together
+
+A number behind a way is its weight, and the skill `design` says how one is taken back.
+
+No part of how agents work together may leak into the Rust, and forks and filters are powers of a program. A session is one agent and knows no other. The host of the
+daemon alone maps a name to an open file: it brings a line there, copies the file and ends it. What several agents are for stands in the kit alone,
+over one verb of the engine, `talk(to, ...)`, which says the lines that any client says.
+
+| Option | Weight | Why |
+|---|---|---|
+| **A verb for each intent: `start_agent` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh agent cannot be written. |
+| One `start_agent(label, source, model, keep, first_programs)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
+| `consult` with the words of both | 58 | Six words, and each new word of an agent comes twice. It takes an agent instead: `consult(bool, question, fork(keep=...))`. |
+| `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `history` says each, and a name for it costs tokens in every agent. |
+
+| Power of furb-land | Its place here |
+|---|---|
+| A fork with a filter | `fork(keep=lambda history: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
+| A fork of another agent | `fork(source="reader")`: one agent reads much, and each fork of it starts from that for the price of a cached read |
+| Setup turns | `first_programs=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
+| A jump to a fresh agent | `forget(keep, text)` in place: names, asks and programs stay, so nothing has to move. `handover()` when someone else goes on |
+| Names, and who made it | The name is given once in a session and never again. `agents()` gives the source and the maker |
+| Answers to who asked | `ask(type, message, name)`: who waits hears the answer, or that the agent ended or cannot go on |
+| An ask on another agent with another model | `start_agent(label, "haiku")`. A fork keeps the model of its source unless told |
+| The past of an agent, also of one that ended | `read("agent:reader", show)` |
+
+A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no
+Rust spells a verb of a kit.
+
+**Many agents at once: asyncio alone (90).** A pipeline, a panel of judges and a race are `asyncio.gather`, `asyncio.as_completed` and a loop over `consult()`,
+`start_agent()` and `fork()`. A verb for each form has 35: Sonnet wrote each form right from the text alone, and each word costs tokens in every session.
+In furb-land most programs that made a chain asked one, and those with several used `gather`. `check/teach.py` holds the three forms as `pipeline`, `judges` and
+`race`: each has a proof that fails before the work, and a judgment of how the log says that it went, such as that a race leaves no agent alive.

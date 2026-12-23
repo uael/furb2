@@ -61,20 +61,32 @@ Do not read code for it. Cut the time at borders that something already wrote do
 3. **The threads.** On macOS `sample <pid> 2` says where each one stands. Take it several times while it is slow: what stands there each time is the cause, and what stands there once is chance.
 4. **The parts add up to the whole.** When they do not, the part that you did not measure is the one that you look for.
 
+Before you say that a lock or who waits slows the work, look twice, a minute apart, and at what uses the cores. Of three that stood idle at one look, two worked a minute later, and one check kept all 14 cores busy.
+Take the speed of ordinary code first: a simpler path, fewer copies, a better algorithm. That is nearly all of it, and everyone who reads the code pays for the rest.
 Then change one cause, and measure again as before. Take the change out when the number stays: it is code with no reason.
-For memory, take the peak of the process and its growth over many repeats. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
+For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 
 ## 5. Tokens and the cache are a cost
 - What a reply costs: what is new, what is written into the cache, what comes out, and a tenth or so of what comes from the cache. Give the four apart. The sum of all hides which one moved.
 - The cache holds what stands before the first byte that changed. A time, a count or an order that changes near the front makes all behind it new, at each reply.
+- Judge the cache by how much of the request before it a request reads again, and not by its share of its own input: with all of the past cached, 2,000 new tokens are 95% only from 40,000 on.
 - Fewer tokens in one reply is no gain when it takes one reply more. Count to the end of the task.
 - A text that is shorter and teaches less costs a wrong turn. Take away what changes no decision, and keep each fact that does.
+
+### Where agents use furb badly
+Begin with their short programs in the log of a real session, above all several in a row for one task: most often they are one longer program that nobody wrote. Let counts choose what you read, and judge from the programs with what they printed. It ends in a change of a text or of a verb.
 
 ### The bench against other harnesses
 `bench/bench.py` plays the same real tasks in furb and in other harnesses, and `bench/runs.jsonl` holds each run. Its first lines say each command.
 - `play` with `--furb`, `--root` and `--label` for the program that you judge, then `table` and `verdict` with that label. `why`, `parts` and `turns` say where the tokens of one run went.
+- A program that is kept shows its gain on the second task. So measure pairs of tasks in one session that share code too, beside those that begin fresh.
+- Take tasks that are large enough to need a plan: many files, several rounds, a check that fails at first. A small one shows only the price of the start.
+- When furb solves less than another harness on the same model, stop the round and find the cause before you pay for more: look first at what the model got back, such as its thinking, or a turn that was cut.
 - Compare only on the same tasks, with several runs of each. One task alone moved by three times between two runs.
-- A judge counts only when `prepare` says that it holds: the known solution passes, and no change fails.
+- A judge counts only when `prepare` says that it holds: the known solution passes, and no change fails. Judge by the hidden tests that failed before the work: a share of all tests stood at 0.97 for a run that passed 14 of the 24 that counted.
+- **How many tasks.** Costs show soon and solved tasks late. To see a gap of 1.5 to 2 times in tokens, 30 tasks played once find it in 70 % of the draws and ten tasks played three times in 52 %. A gap of 10 points in solved tasks shows only half the time with 30 to 63 tasks ([HarnessTax](https://arxiv.org/abs/2612.05657v1), section 3). So say "solves no fewer by more than N", with N named before.
+- Compare tokens by the mean over the tasks of the log of their ratio, and never by the sums: those named the wrong harness in a quarter of the draws of ten tasks. Count what a task that was solved cost with the failed runs in it, and name what a provider did not tell: a missing number is no zero. Price each write to the cache by its kind, since one kept for an hour costs more than one kept for five minutes.
+- What others published counts beside furb only when a harness of their board, played here on the same tasks, gets what the board says. The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) holds the settings of each in `docs/harness-settings.md`.
 - The token of a subscription goes only through the program of Claude, so opencode, goose and fx are compared on the cheap model alone.
 - The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
 - Start a long round as a process of its own: one that ran inside a session was lost with that session. `finish` judges a run that was cut.

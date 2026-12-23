@@ -62,6 +62,9 @@ Look at what the merge itself decided with `git show --remerge-diff <merge>`, th
 - **Two repairs of one fault.** Two hooks ran twice. Each side removed another one of the two, and after the merge none was left.
 - **A planted fault with no place.** The text that it changes is gone, so it proves nothing. `check/orders.py 600 1` names it.
 
+## Larger than its idea
+Say the idea of the change in one sentence and compare. When the diff is larger, the finding is the smaller diff that does the same, written out.
+
 ## A finding
 Order them by what a person loses: work that is gone or done twice, then a wrong answer, then a wait, then words. Leave out what `cargo xtask check` says by itself, and what is only your taste.
 Each one says, in this order:
@@ -102,6 +105,11 @@ What went to who repaired it:
 
 The bad form of it: "The grep in rewind looks fragile, maybe handle the empty case." It names no input and no loss, so it waits until a person loses his files.
 Two agents then repaired this one within minutes of each other, in two ways, and the merge of both had to be read by hand. So say at once who repairs a finding.
+
+## Work that was made without its craft
+Judge it file by file, with the skill of that craft in hand, and one verdict for each: it stands, it needs a repair, it is written again. That its checks pass keeps nothing: they prove what it does, and never its form.
+After some twenty changes of `text/engine.py`, read it whole once, as a model does, and list each truth with two homes, each word with two meanings and each part that the wrong owner holds. Single repairs never show what the whole has lost.
+When a small wish needs a large change of a part that stands, read the decision behind that part again before you review the lines.
 
 ## A design
 A design is a list of claims. Give each one the event that would break it, from the table above, and play it by hand to the end. "It goes on after a restart" is no claim before you know what stands on disk at each line.

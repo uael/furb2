@@ -1,0 +1,6 @@
+# The kit learn: learnings, and a step back
+
+A number behind a way is its weight, and the skill `design` says how one is taken back.
+
+- **Learnings before a compaction**: the kit `learn` asks an agent what its past taught, while it is whole, through the event `compact` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each agent for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each agent has something to teach.
+- **A step back in the middle of work**: `learn` also asks after each 15 minutes of work which step cost the most, and wants a change and no report. Work that ends brings the question (90), so an agent at rest or a night that was off costs nothing. A timer (45) asks who does nothing, and keeps furb from ending a program that nothing can wake. A line in the text of each agent (25) is paid by all and forgotten in long work. A count of replies alone (60) knows no minutes. It counts from the end of the last question, so its own work brings no next one. Five replies must stand between two, and since a person spoke while the agent works. A copy begins its own count. One long program that waits brings no question, which is for `patience`.

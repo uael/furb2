@@ -1,0 +1,8 @@
+# kits: each power in a folder of its own
+
+Load the skill `kits` before the first edit, and for a part of the window the skill `window` too. A folder with decisions or traps of its own has them in its `AGENTS.md`.
+
+- `uv run -q --no-project -p 3.15 python -B check/kit.py NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in.
+- `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, so its words cost as those of `text/` do.
+- A program beside it runs on the `python3` of the person, which is 3.9 on macOS, with nothing installed. On macOS a script finds no `timeout` and no `flock`.
+- A verb of the same name in two kits hides one of them in silence: `grep -n "def NAME" kits/*/agent.py` before you name one.

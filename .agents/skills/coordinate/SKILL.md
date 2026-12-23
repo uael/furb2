@@ -18,7 +18,7 @@ Agents are cheap. Builds, memory, merges and the patience of the person are not.
 ## Give a folder to an owner
 
 ```python
-owner = await start_agent("furb-log", first_programs=['await skill("rust")', 'await skill("sqlite")', 'print(await read("crates/furb-log/src/lib.rs", span()))'])
+owner = await start_agent("furb-log", first_programs=['await skill("rust")', 'await skill("rust-io")', 'print(await read("crates/furb-log/src/lib.rs", span()))'])
 work = ask(str, f"""You own crates/furb-log, and you alone write there.
 What the person said, word for word: {words}
 It is done when: python3 -B check/kills.py 100 holds.

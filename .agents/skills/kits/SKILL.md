@@ -26,7 +26,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 
 ## 2. The files
 
-`cargo xtask new kit NAME` writes the first three. A name has small letters and `_`.
+`cargo xtask new kit NAME` writes the first three. With no build, begin from a copy of `green`. A name has small letters and `_`.
 
 | File | What it is |
 |---|---|
@@ -36,6 +36,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 | `window.py` | a part of the window. Read the skill `window` before you write one: the kit gives the data and the place, and the craft of how it looks and moves stands there |
 | `try.py` | the real program of the kit against a stand-in server |
 | `skills/NAME/SKILL.md` | what an agent needs only once it does the work of the kit |
+| `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |
 
 `default = true` costs each agent the text of your verbs in each request, so it is for what most work uses. A kit that needs an account, a server or a habit starts with `false`.
 A setting is for what two people want differently. What one right value answers is a constant.
@@ -54,7 +55,7 @@ async def green(command: str, keep=True) -> str:
   """Keep a command true, such as the tests of what you change: it must hold now, runs again after each write(), and wakes you when it breaks. So go on with your work and do not run it yourself. keep=False lets it go."""
 ```
 
-- One verb does one thing that the agent wants. Turn off by an argument of the same verb, not by a second verb.
+- One verb does one thing that the agent wants. Turn off by an argument of the same verb, or by `stop(name)` when what runs is a call, and not by a second verb.
 - Each verb is a command of a person too: `/green cargo test`. The types come from the annotation, else from the default, so give each argument one of them. An argument named `id`, `to`, `name`, `key` or `label` takes one word, and the text after it goes to the next one.
 - Each name with no `_` in front that is no module goes to the agent, as a verb that it did not ask for. So `from asyncio import Event as _Event`, and `def _runs(...)`.
 - What cannot be done raises `Refused` with the call that works, and with the real names in it: `` `cargo tset` is not kept. Kept true, …: `cargo test` holds ``. An answer such as `False` or "nothing found" is read as done.
@@ -74,7 +75,7 @@ Read a setting where you use it. New settings replace `settings` and run nothing
 
 ## 5. Calls: all that is outside
 
-A file, a command, the clock, the network and chance are met through a call only: `read`, `write`, `bash`, or your own `call(kind, ..., made=...)`. So the daemon does it, a stop reaches it, and a scene can end it in any order. `open()`, `time.time()` and `random` in `agent.py` do none of that. The time is `loop().time()`.
+A file, a command, the clock, the network and chance are met through a call only: `read`, `write`, `bash`, or your own `call(kind, ..., made=...)`. So the daemon does it, a stop reaches it, and a scene can end it in any order. `open()`, `time.time()` and `random` in `agent.py` do none of that. The time is `loop().time()`, and a timer is `await asyncio.sleep(seconds)` in a program or a hook, as in `kits/patience`. A wait that must hold an ask open is a call: an ask for which nothing runs is asked again at once.
 
 - `made` turns the raw value into what the agent gets. A raise in it reaches the one who awaits, so check the value there.
 - `show` is what the turn says of the call. `before_reply=True` holds the next request to the model until it ends: only for what the model must have read before it goes on.
@@ -89,7 +90,7 @@ A file, a command, the clock, the network and chance are met through a call only
 Ask three things at each hook:
 1. **Whose event is it?** `names` holds the calls of the agent alone and `calls` those of all. `_wrote` looks in `names`, else each file that a kit writes for itself would run the tests.
 2. **Who must know?** `to_inbox(name, text)` tells with the next request and wakes nobody. `p.unread = True` on the ask wakes it. Each wake is a paid request, so wake only for what changes the next step: `green` wakes when a command breaks, and says that it holds again without waking.
-3. **Is it a person?** What a person starts by a command is his to the end, and no model may be paid for it. So wake by `hearer(call.by).unread = True`, which is he himself then, and never by `asks["room"]`.
+3. **Is it a person?** What a person starts by a command is his to the end, and no model may be paid for it, so wake by `hearer(call.by).unread = True`, which is he himself then. Only where to wake the agent is what he asks for, as with a reminder, wake `asks["room"]`.
 
 ## 7. What a kit lives through
 
@@ -103,6 +104,7 @@ Take your kit through each row, and write the scene of each one that touches it.
 | A copy of the agent | state comes along. Calls, asks and the inbox are empty, programs are let go | what is kept runs again after the next write |
 | A compaction | turns go, and with them all that you told. The event is `forget` | `_tells` looks whether a turn still holds it, and tells it again |
 | A stop | the ask and its calls end by `CancelledError` | `_again` catches `Refused` alone |
+| A step that was undone | what a kit runs can be let go with it, a timer too | `_wrote` begins anew at the next event |
 | Another setting | `settings` changes and nothing runs | `_runs` reads it at each run |
 
 Judge what a compaction left by the turns: `any(t[1] == now for t in history + inbox)`. A flag such as `told = True` in `me` outlives the text that it speaks of, and the agent then loses its list in silence.
@@ -121,6 +123,7 @@ A name taken from it at the top is one of a kit that may be off by now, or was o
 ## 9. A program of the kit
 
 What `agent.py` cannot do, such as to open a connection, stands in a program beside it, which a verb starts by `bash` from `settings['folder']`, as `kits/web` does. It runs on the Python of the machine, which can be 3.9, with nothing installed: use the standard library, and no newer syntax. It says why it failed on stderr in words that the agent can act on, and exits with 1. A program that answers for a model prints lines of JSON: read `kits/openai/openai.py` before you write one.
+A request that ran out of time may have been done there: before a verb tries again, let it ask the server for the thing, or send a key that makes the second try the same one.
 `try.py` runs it against a stand-in server on this machine, with a planted fault for each case: it closes in the middle, answers late, answers nonsense. The head of `kits/web/try.py` shows how `cargo xtask check` finds it.
 
 ## 10. The check
@@ -134,7 +137,7 @@ A scene plays events and returns what is wrong, or nothing. `Walk` is the agent 
 - `laws(walk)` holds after each event of each random order. Put there what must never be, such as two runs of one command at once.
 - An agent that is asked again and again with nothing new counts as stuck, and a person is asked. So a scene with several replies calls `.say("")` between them.
 
-All that `check.py` may define:
+All that `check.py` may define. These names are taken, so a scene that is called `asked` or `files` breaks each walk:
 
 | Name | What it is |
 |---|---|
@@ -154,6 +157,6 @@ All that `check.py` may define:
 
 1. `--play` the whole life once: use it, let it fail, `off`, `on`, `copy`, a compaction. Read what the agent reads.
 2. Show the verb with its docstring alone to a fresh model and ask when it would call it and what it gets (`model-text` says how).
-3. `cargo xtask check` proves what you touched. With no build, these say most of it: `check/kit.py NAME`, then `check/commands.py`, `check/apart.py`, `check/size.py` and `check/settings.py`, each by `uv run`. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
+3. `cargo xtask check` proves what you touched. With no build, these say most of it: `check/kit.py NAME`, then `check/commands.py`, `check/apart.py`, `check/names.py` and `check/size.py`, each by `uv run`. `check/settings.py` needs a furb that is built, named in `FURB`. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
 4. Write a skill into `skills/` when a verb needs more than its docstring: how to do the work well with it, and not what the verb does.
 5. Ask one last time what a person sees of it: a kit that works in silence is one that nobody trusts, and one that tells each step is one that is turned off.

@@ -14,7 +14,6 @@ The bar: a stranger reads the code once, finds nothing to take away, and can nam
 | A process, file, folder, lock or socket | `rust-io` |
 | A copy, a buffer, a large value, a hot loop | `rust-memory` |
 | `unsafe`, a pointer, bytes as a type, the border to wasm | `rust-unsafe` |
-| The log | `sqlite` |
 | A test of any of it | `testing` |
 
 `Cargo.toml`, `clippy.toml` and `.cargo/config.toml` hold each rule that a machine can hold, each with its reason: a warning fails `cargo clippy --workspace --all-targets`.
@@ -165,6 +164,8 @@ pub fn held(path: &Path) -> io::Result<Option<File>>
 - Inline a function with one caller, unless its name spares the reader its body or a contract calls it. No trait with one type, no builder for three fields, no parameter that each caller gives alike.
 - A module reads from the top: public types, public functions, then each helper below its first caller. Each item is as private as it can be and has one path.
 - A comment in a body says why, where the code looks free to be otherwise. It restates no code.
+- When the code makes your change awkward, first change its shape in a commit that alters no behavior, then make the change.
+- Before you add a crate read its code, and look at what it brings: `cargo tree -e normal -i <crate>`, the seconds of a clean build and its size in the program.
 - Look in `std` before you add a crate or a helper. Stable by now: `File::try_lock`, `io::pipe`, `mem::DropGuard`, `cfg_select!`, `fmt::from_fn` (it builds a text with `write!` and `?`), `assert_matches!`, `get_disjoint_mut` of slices and `HashMap`, `extract_if` of `Vec` and maps, `str::floor_char_boundary`, `Path::with_added_extension`, async closures, `let` chains, `if let` guards, and `Allocator`.
 
 ## Read the diff as a stranger

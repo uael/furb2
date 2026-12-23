@@ -1,0 +1,38 @@
+# The kit rewind: going back
+
+A number behind a way is its weight, and the skill `design` says how one is taken back.
+
+A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
+
+| Option | Weight | Why |
+|---|---|---|
+| **The same agent, by an event in its log** | 88 | Its name, its open asks and its links stay. What was left stays in the log, so going back is undone by going back. |
+| A new agent at that moment | 55 | Each link to the old one breaks, and the person has to follow to another name. |
+| Cut the log there | 0 | It loses what was left. |
+
+- What the agent began since is stopped first (80), then the sandbox plays the log again from its first event (65 for a saved snapshot of each
+  moment: play took 0.06 to 0.6 ms an event, and 1.92 s for 30,012 events). It hears in an event what is over and what still stands.
+- The programs of that time are let go, and what a kit does for itself goes on (88). To let go of all (40) lost a skill that a message named.
+- An agent has no moment before its creation, and nobody goes back to before an ask of another agent without its asker hearing it (82).
+- An agent whose past does not come out again takes `/back <row>` from a person, and the text of its halt names that row (90). The core does it,
+  since no sandbox is there to run a command. A new agent in its place (45) loses its name and what others asked of it.
+- The event is in the core, since it cuts what is played. The files, the verb and the window are the kit `rewind`, so the core stays blind
+  to them. The kit is not named back (40), since that is the word of the event.
+
+The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
+
+- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer is read beside the reply,
+  and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
+  two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
+- A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
+- A folder in which git tracks nothing keeps no files, even below a repository (90). A home that is a repository of its own, as for dotfiles, else has each folder
+  in it read and stored as its work. The top itself always counts, so a repository with no commit yet keeps its files.
+- Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
+- What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
+- Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
+  with no count of what still uses it. One store with refs and `git gc` (68) packs better, and stops for good once the gc of the project took a
+  file that a kept tree names. No collection (0) fills the disk. A return to what went is refused, and says so.
+- A new file over 20 MB is not kept, since each change of a database would store it again (88). Its time and size are, so who goes back reads which
+  of them changed and stay. A file that only git holds can go with the gc of the project.
+
+A copy at a moment is the file of the agent up to that row. The agent itself goes back by an event and not by such a copy (88), since its name, its open asks and the way to undo it stay.

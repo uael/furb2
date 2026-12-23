@@ -1,9 +1,6 @@
----
-name: sqlite
-description: Use before you change the tables or the pragmas of the log of an agent, or copy or open that log from outside the daemon.
----
+# furb-log: SQLite as the log
 
-# SQLite as the log
+Why one agent is one file, what a step keeps and how a call is named stands in the skill `design-log`. A number behind a way is its weight, and the skill `design` says how one is taken back.
 
 ## Commits
 
@@ -26,6 +23,24 @@ description: Use before you change the tables or the pragmas of the log of an ag
 - `spares/<time>` beside the log is a whole copy with nothing beside it, so `mode=ro` reads it.
 - A check opens the log with `mode=ro`. A read-write connection that closes last moves the WAL into the file, and so changes what a kill left behind.
 - The SQLite of macOS refuses `mode=ro` when `log-wal` and `log-shm` are both gone. No commit stands outside the file then: with no writer, open it with `immutable=1`.
+
+## When the log itself is lost
+
+A log that another program wrote over, cut or deleted, or that the disk damaged, was the end of its agent.
+
+| Question | Taken | Weight, and the strongest other |
+|---|---|---|
+| From what an agent goes on | From `spares`, two whole copies beside its log, the last at most ten minutes old while rows come. A copy is a clone between two steps, so it takes no time where the disk shares blocks, and elsewhere it holds the loop for one copy of the log | 92. A second log that is written along (45): it doubles each full sync, and what damages one can damage both. `vacuum into` (60): it writes the whole past each time |
+| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands | 92. Untested (20): both spares are copies of the damage |
+| Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
+| How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
+| How no name is given twice | The row of that event is a million on. The jobs, the other agents and the windows know names from after the copy | 92. To search the jobs for the highest one (50): other agents hold names too |
+| A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
+| What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
+| An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
+| A handle on the open log | The one that `Log` keeps. A process that closes a file loses each lock that it has there, those of SQLite too | 85. `fs::copy` (45): the lock of the log was gone after the first fork. No lost row was seen from it, but SQLite calls it a way to corrupt a file |
+
+Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ## Sources
 

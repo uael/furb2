@@ -37,6 +37,9 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 | A call that blocks | `time.sleep`, `input`, a thread or a process is refused with the form that works. An endless loop is cut by its fuel | 88 |
 | Replies that do nothing | After two that did nothing, or six that brought nothing new, who gave the task is asked: another agent, or the people | 80 |
 
+Not weighed yet: before people are asked, another model is asked once for the next step. An advisor called only when an agent repeats itself gained 5 to 15 points
+([source](https://arxiv.org/abs/2608.06701v1)).
+
 What the model must see of this, beside the code itself:
 
 - The last line of each turn names what still runs for that ask and since when, so it never has to guess or to ask.
@@ -54,6 +57,10 @@ programs and of kits, and the place itself only when furb did not refuse (85). B
 **What Python cannot do in a sandbox is refused with the form that works (88).** `os`, `glob`, `pathlib`, `urllib` and `sys` are bound from the start, for their paths. Bound alone (55),
 `glob.glob("*")` gave `[]` and `os.path.exists(path)` gave False for a file that stands: a wrong fact that nobody told. Left out (30), a model imports them and meets the same.
 The library itself still calls the real ones, since `inspect` and others ask for files that they do without.
+
+**Nothing happens to an agent in silence (90).** Each thing that it reads as its past did run, or came from code that it can read. What furb or a kit
+adds to a turn, and each change of a name or of the past, is told under the name of who did it. A text from nowhere teaches a model a wrong picture
+of what runs it, and it then explains its own state wrongly.
 
 ## When a reply runs
 
@@ -83,6 +90,12 @@ cutting it to what ran: 20), since the model may have read it already, and its p
 
 `forget()` runs no program and changes no call or ask. It unbinds only the names of ended calls whose results leave. Each kit hears that it happened, so memory knows which texts the model no longer
 holds. The kit decides when, and asks the model what to keep.
+The thinking of a reply is sent back only while all that stood before it is the same. So a compaction, another model or another account throws away
+what was just thought: do each before the hard question, or at a border of the work, and never right after it.
+Before you lower a limit of the kit `compact`, play real tasks: another harness cost 1.7 times as much with a compaction at 100,800 tokens as at 167,000
+([HarnessTax](https://arxiv.org/html/2612.05657v1), table 34). A summary of the past nearly doubled the runs with a loop on a small model
+([source](https://arxiv.org/html/2610.19376v1)), and state in a living Python lost 3 to 4 points where a summary lost 21
+([source](https://arxiv.org/html/2608.21690v1)). So keep parts word for word, and let the text of a compaction say which name holds what [inferred].
 
 ## Files in the hands of an agent
 

@@ -80,12 +80,16 @@ It says what happened, to what, since when, and what can be done now:
 ## 6. What no text asks for
 
 Ask no model to write down what it thinks, in a comment, a field or a plan. With such a line in its instructions Claude refused 13 of 15 asks on Haiku, and none of 45 without it. Ask for the result and for what showed it.
+Say what to do and what comes of it. "Run code of the project with bash" tells a model where to go. "Do not import the project here" leaves it with nothing to do, and makes it think of the import. A "never" stands only where the wrong form is what a model does by itself, with the right form in the same sentence.
+One text serves all models. For a line that only one of them needs, find what misled it, and say that better for all.
 Shouting, such as MUST in capitals, and a rule for one incident make a model do too much of it elsewhere. Give the trigger and the reason instead: "When X, Y, since Z". A reason lets it judge the case that you did not foresee.
 
-## 7. A description of a skill, and a brief
+## 7. A description of a skill, a brief, and a question to a person
 
 A description is a trigger and no summary: "Use before you …", in the words that a task has. It must match before the first edit. Try it with ten real tasks, five of which it must not match.
 A brief for another agent holds what the best person of that craft would want in hand: what is wanted and why, what was said about it, what stands already and is liked, the skills by name, what it may change, what proves the end, and what form the answer has. It knows nothing of your past, so a name that you made up needs its meaning.
+
+A question to a person stands alone: the work, what is unclear, and what each answer leads to and costs. He saw nothing of the last hours, so it has no `ask9`, no word that you made up and no "as above". Who must ask what is meant answers late or wrongly. The kit `choose` gives it its form.
 
 ## 8. What it costs, and what may be cut
 

@@ -1,10 +1,6 @@
----
-name: design-crates
-description: Use before you add, split, merge or move a crate of furb or a type between two, change what an error is, or choose where memory comes from, such as an arena, a pool or a count of allocations.
----
-# Decisions: the crates and memory
+# The crates and their memory
 
-How to write the Rust stands in `rust` and the skills that begin with its name. How a decision is taken stands in `design`.
+Load the skill `rust` before the first edit of any Rust. A number behind a way is its weight, and the skill `design` says how one is taken back.
 
 ## The crates
 
@@ -48,6 +44,8 @@ How each ring opens. Those of the trial and of the build come with these parts:
   brings SQLite into each crate and tells no reader what can fail. A text brings nothing in, and seven files and `thiserror` went.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
+- One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap`. Each file directly in `tests/` links a program of its own.
+
 ## Memory
 
 Every allocation counts: arenas and allocators fit to each need, and no global one of ours.
@@ -66,7 +64,7 @@ Every allocation counts: arenas and allocators fit to each need, and no global o
 - A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
   calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
 
-The bounds stand in the tests: `MESSAGE` and `CALL` in `host/counts.rs` of `furb-session`, and `KEY` in `window/counts.rs` of `furb-window`. Two in
+The bounds stand in the tests: `MESSAGE` and `CALL` in `crates/furb-session/src/host/counts.rs`, and `KEY` in `crates/furb-window/src/window/counts.rs`. Two in
 three calls of a message, and nearly each one of a key, are in the crates of others, so our own code has the smaller part to win.
 
 - The second copy of what a person says takes 8 of the calls of a message. Each time that another program runs in an agent, the kernel tells the host its

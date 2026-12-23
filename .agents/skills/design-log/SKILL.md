@@ -1,28 +1,10 @@
 ---
 name: design-log
-description: Use before you change or judge what furb keeps of an agent and how it goes on after a kill: the interpreter, its log, a spare, the saved memory, a step and its undo, the name of a call, time or chance.
+description: Use before you change or judge what furb keeps of an agent and how it goes on after a kill: its log, the saved memory, a step and its undo, the name of a call, time or chance, and before you repair a session that does not open.
 ---
 # Decisions: the log and what plays it
 
-One agent is one file, and all that it is comes from that file. How to change the tables stands in `sqlite`, how a decision is taken in `design`.
-
-## The interpreter
-
-| Option | Weight | Why |
-|---|---|---|
-| **Stock CPython as a WebAssembly interpreter in the daemon** | 86 | No clock, chance, file or address enters but by a recorded event, so a past program cannot read the present. Programs that wait survive a KILL. A copy of an agent takes its running programs too. A step that goes wrong is undone. An open runs no past program again. |
-| One native CPython process for each agent, which outlives the daemon | 72 | Native speed. In the sketch, 21 of 27 plain reads gave another value in a new process, so it needs a guard, and the guard had a hole. A lost process runs every past program again. |
-| One native process for each agent, a child of the daemon | 68 | One path for each start, but its cost grows with the past. |
-| Monty as published | 45 | Parts of Python are missing. |
-| Lua | 30 | Models know Python better [inferred]. |
-
-The price: on one mixed computation, the interpreter took 82 ms and native Python 36 ms. A program has no compiled package such as numpy.
-A sandbox loads only in the interpreter that made it, so a session names its interpreter by digest and keeps it. It moves to another interpreter by a
-replay from its first event, when each call comes out equal.
-
-`interpreter/build.sh` makes it from the source of CPython, and `check/interpreter.py` proves that two builds give the same bytes and that the
-same events give the same memory. An earlier project ran stock CPython in WebAssembly too and left it: it kept the interpreter shut by patches from
-inside, where here the host gives each import, so there is nothing to shut.
+One agent is one file, and all that it is comes from that file. The tables, a lost log and its spares stand in `crates/furb-log/AGENTS.md`, the choice of the interpreter in `interpreter/AGENTS.md`, how a decision is taken in `design`.
 
 ## The one truth
 
@@ -62,23 +44,19 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
 and length (90). A snapshot also carries its digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
 
-### When the log itself is lost
+## A session that does not open
 
-A log that another program wrote over, cut or deleted, or that the disk damaged, was the end of its agent.
+It is repaired until that same session opens and goes on. It holds weeks of work that no summary brings back, so a new one is never the way out.
+1. Copy its folder whole, with `log-wal` and `spares/`, before anything else touches it, and work on the copy in a `FURB_HOME` of its own.
+2. `python3 check/log.py <the copy> --faults` names the event at which it stops. When the text of furb or a kit is at fault, repair that, and play the copy on it.
+3. When the log is, repair the copy by code, and compare it with the original by key: each message of a person, each open ask and each answer stands there.
+4. Put it in place only once the copy went on with a real message. The case goes into `check/cases/`.
 
-| Question | Taken | Weight, and the strongest other |
-|---|---|---|
-| From what an agent goes on | From `spares`, two whole copies beside its log, the last at most ten minutes old while rows come. A copy is a clone between two steps, so it takes no time | 92. A second log that is written along (45): it doubles each full sync, and what damages one can damage both. `vacuum into` (60): it writes the whole past each time |
-| When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands | 92. Untested (20): both spares are copies of the damage |
-| Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
-| How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
-| How no name is given twice | The row of that event is a million on. The jobs, the other agents and the windows know names from after the copy | 92. To search the jobs for the highest one (50): other agents hold names too |
-| A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
-| What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
-| An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |
-| A handle on the open log | The one that `Log` keeps. A process that closes a file loses each lock that it has there, those of SQLite too | 85. `fs::copy` (45): the lock of the log was gone after the first fork. No lost row was seen from it, but SQLite calls it a way to corrupt a file |
+## What a release will promise
 
-Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
+Until the first stable release a log from before is refused, and no code for it is written. From then on a session that one version made opens, goes on
+and plays again in each later one, until a new major version. So each thing that a past rests on carries a version from the start. At a release a real
+session of it is kept as a file, which a check opens and plays with each newer build. A change that it does not survive brings the step that lifts it, or waits for the next major version.
 
 ## A step
 

@@ -1,0 +1,118 @@
+---
+name: programs
+description: Use when a task has several steps, items, rounds or agents, will come again, or goes on too long, before you do it one command at a time. It says which part becomes code, which an ask, which a fork, and how the work ends by itself.
+---
+
+# Turn a task into a program
+
+A reply that runs one command gives away what you have here: a program that loops, branches, waits, asks and ends by a proof. Each reply costs your whole past once more. So reply to judge, and let code do what needs no judgment.
+
+## 1. Find the ground, then write the program
+
+First look, and only as far as you need to know what is to do: read, reproduce, settle what is unclear. Here small replies are right, since each one decides the next.
+Then stop looking step by step. Write what is to do as data, a loop over it, and a proof behind each item:
+
+```python
+async def renamed(path):
+  await write((await read(path)).replace("oldName", "newName", count=0))
+
+await asyncio.gather(*[renamed(path) for path in (await bash("grep -rl oldName src")).lines])
+await bash("make test", show=grep("FAIL|error", 3))
+```
+
+## 2. For each part, take the first form that can do it
+
+| The part | Its form |
+|---|---|
+| Always the same: a search, an edit, a build, a comparison | code |
+| A judgment on a text that you give whole: which of these, is this right, in one word | `consult(bool, question, start_agent("judge", "haiku"))`. It knows only what you wrote, so it judges the text and not your hopes |
+| A judgment that needs what you know | `ask(bool, question)` asks yourself, `consult(bool, question, fork())` asks a copy of you, and your own past stays as it is |
+| Work that needs what you know now, and whose steps nobody needs afterwards | a fork that ends with a value |
+| Work on a subject of its own, more than once | an agent that stays: `start_agent("tests", first_programs=[...])`. Ask it again next time, since what it has read is paid |
+
+Ask for a type, never for prose that you then read: `bool`, `typing.Literal["keep", "drop"]`, `{"ok": bool, "why": str}`. A program can go on from a value.
+
+## 3. Forks from one ground
+
+The best result comes from a past that holds what matters now and nothing else. What you know after step 1 is that ground. Give each round to a copy that stands there, with only what the round before found:
+
+```python
+ground = len(history)
+
+async def one_round(found):
+  return await consult({"commit": str, "left": list[str]}, f"Do what is left, commit it, and say what is still wrong.\n{found}", fork(keep=lambda past: past[:ground]))
+
+found = "the first round: all of it"
+for _ in range(6):
+  got = await one_round(found)
+  if not got["left"]: break
+  found = f"{await bash('git show ' + got['commit'])}\nstill wrong: {got['left']}"
+print(got)
+```
+
+Each copy reads the ground from the cache, up to the first part that you left out: so cut the end, as `past[:ground]`, and not the middle. Your own past gets one value for each round and none of its steps. When a person steers a round, only that copy hears it.
+
+## 4. Teach an agent by its first programs
+
+A model copies what it reads itself do more surely than it follows a rule. `first_programs` run before anybody asks, and stand in its past as its own replies:
+
+```python
+reader = await start_agent("reader", "haiku", first_programs=[
+  "async def names(path):\n  text = await read(path, defined())\n  return re.findall(r'(?m)^def (\\w+)', text)\nprint(await names('src/a.py'))",
+  "print(await asyncio.gather(*[names(path) for path in ['src/b.py', 'src/c.py']]))",
+])
+print(await ask(list[str], "Which functions of src/ does no other file name?", reader))
+```
+
+- Write each as the best reply that you want next: a real call on real files, several at once, a show that picks, a def that it will use again, and an end that prints what the next step needs. One that prints nothing teaches that this is right.
+- Two or three do more than a longer brief. Give agents that begin together the same ones, and what differs in the ask: they read the start from one cache.
+- Read afterwards what it read, `await read("agent:reader", span())`, and try the task once without them.
+
+## 5. The second time, make it a function
+
+When you ask a model the same kind of thing again, or do the same steps again, lower it: what never changes becomes code, the rest becomes smaller asks with a type, and what can run at once goes into `gather`. Then look at the smaller asks in the same way, until none can be lowered.
+
+```python
+# the first time, one long reply: "read the 40 tests and say which only repeat another one"
+async def repeats(test, others):
+  return await consult(typing.Literal["repeats", "alone", "unsure"], f"Does this test catch a fault that none of the others catches?\n{test}\nThe others:\n{others}", start_agent("judge", "haiku"))
+```
+
+All in code is too strict, and all in a model is chance. Take the strong model for the one ask that decides, and a small one for the many that sort.
+Such a def is code like any other: one job, a plain name, changed in place, gone when nothing calls it. One that will serve another session goes into a kit or a skill.
+A form, such as the body of a pull request, is filled by code: `ask({"problem": str, "change": str, "gaps": list[str]}, ...)`, and your program puts the parts in their place. A model that writes the whole form forgets one.
+
+## 6. Let the program end by a proof
+
+```python
+while (faults := await bash("make lint", ok=range(256))).code:
+  await ask(None, f"Repair these, then answer:\n{faults}")
+```
+
+- The proof is a command, or a judge who did not do the work. "I think that it is done" is neither.
+- A loop that can go round for ever has a bound, and says at the bound what is left. When a round changes nothing, more rounds will not help: look for the cause, or for another way.
+- A question such as "is all of it done?" comes when nothing of it runs any more. Before that the answer is no, and it is paid.
+
+## 7. Wait for the thing, never for a time
+
+`await call` ends when the call does. For what no call of yours does, let a command end when it happened:
+
+```python
+await bash("until test -s build/report.json; do sleep 1; done", timeout=300)
+await bash("gh pr checks --watch", timeout=1800, ok=range(256))
+```
+
+A sleep of ten minutes costs ten minutes when the thing took one. Give `timeout` two or three times what it took before, and say what happens then: an hour for safety hides a hang.
+While it runs, do what needs none of it. An end wakes you by itself.
+
+## Habits from elsewhere that cost you here
+
+| Habit | Here |
+|---|---|
+| One command in each reply | All that needs no judgment between, in one program |
+| A new worker for each item, with a long brief | A fork, which knows it, or `first_programs` that give the thing itself |
+| A list in prose that you tick | A list in a name, and a loop over it |
+| "Tell me how it goes" to an agent | `await` its answer. `read("agent:tests", span(-40))` shows what it does |
+| `long command \| tail` | `bash(command, show=span(-40))`: you see it fail by its own code, and your program keeps all of it |
+| To write file after file as you go | Make each new text first and write them together at the end, so a refusal leaves nothing half changed |
+| To read a file whole, for one line of it | `read(path, grep("word", 3))`. Your program holds all of it |

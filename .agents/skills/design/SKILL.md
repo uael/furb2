@@ -7,42 +7,68 @@ description: Use before you design, change or judge any part of furb, name somet
 A session is a room. People and agents talk and work in it. An agent is a model with a living Python: each of its replies is a
 program, and the names that it binds stay. One daemon owns every session, and each client reads and speaks through one door.
 
+**What it is for.** Elsewhere an agent is a text that hopes for the right next step. Here the harness is code: loops, tests, work side by side and
+functions, with `ask()` as the one place where a model judges, for a value of a stated type. A habit becomes a function that is the same each time,
+and judgment is paid only where code cannot decide. So when a choice is open, take the way that lets an agent turn more of its work into such code.
+**A session lives for months**: one for the taxes of each year, one for reviews, one that runs a project. It keeps its functions, its knowledge and
+its widgets, and each next task costs less. So nothing at a start, an event or a key grows with its past, and no text ever offers a new session as the way out.
+
 This is the best answer so far to `AGENTS.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
 them from passing, the decision goes, however much was built on it.
 
 ## Where each decision stands
 
-Load the skill of the part before you change it, and one more for each part that your change reaches. Each ends with what proved false there.
+What one folder alone needs stands in the `AGENTS.md` of that folder, with its decisions. furb gives it to an agent at the first `read()` or `write()` there. Elsewhere, and before you decide on a folder that you did not open yet, read it by its path.
+What several folders share stands in a skill. Load it before you change that part.
 
-| You change or judge | Load |
+| You change or judge | It stands in |
 |---|---|
-| The interpreter, the log, a spare, the saved memory, a step and its undo, the name of a call, time, chance, going on after a kill | `design-log` |
-| A command, its supervisor, a stop, the scratch folder, a full disk, a folder or a file that is not what furb expects | `design-jobs` |
+| The log and what plays it, the saved memory, a step and its undo, the name of a call, time, chance, a session that does not open | `design-log` |
 | `text/engine.py` and the kernel: who is asked next, when a reply runs, what a stop or an answer does, `forget()`, `read()` and `write()`, the words that a model reads | `design-agent` |
-| What a kit is and may do, kits beside each other, several agents at once, kits and tools from elsewhere | `design-kits` |
-| The kits `wishes`, `choose`, `rewind`, `guard`, `git`, `learn` and `ceiling` | `design-feature-kits` |
+| What a kit is and may do, kits beside each other, what other harnesses have | `design-kits` |
 | The socket, who may do what, an invitation, a message between people, a command that a person types | `design-people` |
-| A setting, its file, its schema, a secret | `design-settings` |
-| A program that asks a model, its cache, its limits, its accounts, what a reply costs | `design-providers` |
+| Any program that asks a model: its cache, its limits, the effort, what a reply costs | `design-providers` |
 | What the window is made of, what a kit can do in it, its link to a session | `design-window` |
-| Live talk from a phone, and dictation | `design-voice` |
-| The crates and their contracts, where memory comes from | `design-crates` |
 | `cargo xtask`, a check, a landing, how furb repairs itself, what proves that it is ready | `design-work` |
+| The crates and their order, an error, where memory comes from | `crates/AGENTS.md` |
+| The tables of the log, a spare, a lost log | `crates/furb-log/AGENTS.md` |
+| A command, its supervisor, a stop, the scratch folder, a full disk | `crates/furb-machine/AGENTS.md` |
+| A setting, its file, its schema, a secret | `crates/furb-config/AGENTS.md` |
+| Which Python runs the programs, and how it is built | `interpreter/AGENTS.md` |
+| One kit | `kits/<name>/AGENTS.md`, where it has one |
 
-These hold decisions. How to write the thing stands in the skill of its craft, such as `rust`, `sqlite`, `window`, `kits` or `testing`. `AGENTS.md` names each with its moment.
+How to write the thing stands in the skill of its craft, such as `rust`, `window`, `kits` or `testing`.
 
 ## How a decision is taken
 
 1. Say the question in one line, and which criterion of `AGENTS.md` it serves.
-2. Look for what stands: `grep -rn '<word>' .agents/skills/design*` finds the decision that answers it already or that it meets, and
+2. Look for what stands: `git grep -n '<word>' -- '*AGENTS.md' .agents` finds the decision that answers it already or that it meets, and
    `check/lessons.py <word>` the mistakes that it could bring back. Read the code of the part too. When the two differ, the code says what is and the
-   decision what was wanted: find out which one is late, and repair that one.
+   decision what was wanted: find out which one is late, and repair that one. `check/lessons.toml` also holds under `good` what an older furb did
+   well here: a new part that does less is a fault, however clean.
+   Then look outside: a crate that does it whole, how other harnesses do it, the papers and issues of this year. What a model remembers is older
+   than this field, and a way that runs elsewhere is a probe that somebody already paid for.
 3. Take each thing in it against each event: made, changed, turned off, failed half way, copied, two at once, restarted, replayed, gone back,
    grown too big. Each case with no answer is one more question.
-4. List every way, with doing nothing. Weigh each from 0 to 100 on the criteria, on what is simple, and on how many classes of bugs it leaves
-   possible. A way that breaks a criterion has 0. When two are close, the one that leaves fewer classes of bugs wins, and a probe of an hour goes before
+4. List every way, with doing nothing. Weigh each from 0 to 100 on the criteria, on what is simple, on how long it takes to run and to land each later
+   change, and on how many classes of bugs it leaves possible. A way that breaks a criterion has 0. When two are close, the one that leaves fewer classes of bugs wins, and a probe of an hour goes before
    the code that rests on it.
-5. Write it into the skill of its part, in the same commit as the code.
+   When two wishes pull against each other, such as "never stop" and "always the newest", look first for the design that gives both. When there is
+   none, put both before who asked, with what each costs, before you build either.
+5. Write it into the skill or the `AGENTS.md` of its part, in the same commit as the code.
+
+**A cut**, such as a crate, a kit, a function or a verb, is judged by what its caller must know, and not by its length. A good one hides much behind little: its format, its order of steps, its odd cases.
+Take it away in your head: when its work comes back in many callers it earned its place, and when nothing comes back it only passed on. One user of an opening is a guess, so make it when a second one stands.
+To find what to make simpler begin with the files that changed most, since a better cut pays there: `git log --since='1 month' --name-only --format= | sort | uniq -c | sort -rn | head`.
+For one that many will call let three agents design it at once, each under another bound: the fewest calls, the most uses, the commonest caller in one line. Each writes the calls as a user would. Then compare what a caller must know.
+
+## When to write a part again
+
+A second repair for one cause, or a part that grew by a third since anyone read it whole, says that the decision behind it is wrong, and each change
+built on it pays again. Let a reader who made none of it say what it must do, and compare that with what stands. Then write it again from nothing:
+list each power, each law and each case that it has, write the contract, then the body, and play each old case on the new one before the old one goes.
+Two things are never traded for time: that each session opens again and goes on, and the window, by which people judge furb.
+When poor code reached main, repair also what let it through: the brief, the skill that was not loaded, the model that was too weak for it.
 
 ## How a decision is written
 
@@ -65,7 +91,7 @@ Bad, since it can neither be checked nor taken back:
 - Give the number that was measured, with what it was measured on. Say [inferred] where nobody measured.
 - Name what holds it: a type, a check with the name of its case, or nothing.
 - Write no count, line or state that the next commit changes. Name the constant or the function that says it.
-- A decision that falls leaves its table. What was believed, what showed it false and what changed goes to `What proved false` of the same skill, in
+- A decision that falls leaves its table. What was believed, what showed it false and what changed goes to `What proved false` of the same file, in
   three sentences.
 
 ## What could fall first
@@ -126,16 +152,11 @@ A law is held at the first of these steps that can hold it:
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
-## Why the design stands in skills
-
-| Option | Weight | Why |
+| Where a decision stands | Weight | Why |
 |---|---|---|
-| **One skill for each part, and this one for all** | 90 | A skill loads by its description before the first edit, and again after a compaction. An agent reads the few thousand tokens of its part. |
-| One skill for all | 45 | Each change of one part read 30,000 tokens, so agents skipped it or read it in slices. |
-| A short skill with files beside it | 60 | The same cut, but nothing loads a file: it rests on a line that a model must follow, and a compaction takes the file away with no sign. |
+| **In the folder that it is about, or in a skill when several folders share it** | 90 | The file of a folder comes by itself at the first look there, and who works elsewhere never pays for it. A skill comes by its description, before a file is open |
+| All in skills, one for each part | 78 | Who changed the kit `guard` read the decisions of six other kits, and each description costs each agent at its start |
+| All in folders | 40 | What five folders share has no home there, and what is needed before the first file is open comes too late |
+| One skill for all, or Markdown files beside them | 45, 0 | It was read in slices, and a file that no harness loads comes back to nobody after a compaction |
 
-## What proved false
-
-Each was believed, and a run or a question showed it false.
-
-- **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in skills, one for each subject, and the criteria in `AGENTS.md`.
+`check/skills.py` says when a name in one of them is gone.

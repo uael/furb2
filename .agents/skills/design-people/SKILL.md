@@ -10,7 +10,8 @@ What a line may hold stands at the head of `crates/furb-protocol/src/lib.rs`. Ho
 
 Each message says who said it, to whom it goes, and what it is about: a call, a place in a file, or nothing. The daemon writes the
 author from the connection. The sender names the reader, so people can talk without waking a model, and an agent hears that talk later as
-one block. A thread would be a kit that groups messages by what they are about, and none is built (89 for the room, 38 for threads in the core).
+one block. [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam) is the nearest to it, a session that several people share: read its
+`docs/ui-extension-points.md` before you say that furb gives as much. A thread would be a kit that groups messages by what they are about, and none is built (89 for the room, 38 for threads in the core).
 
 ## The socket
 

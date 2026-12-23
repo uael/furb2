@@ -1,0 +1,14 @@
+# check: the proofs
+
+Load the skill `testing` before you write one, and `design-work` before you change when one runs.
+
+- A check is one file here, or a `try.py` of a kit. Its head says when it runs, what it reads and whether it needs a build, in the form that `check/all.py` explains. No list names it, so two branches never meet in one.
+- A fault that a session met gets `check/cases/<name>.py` with one function of that name, and its cause a line in `check/lessons.toml`.
+- Each one has a control that must fail, planted at each run, and says that it saw it.
+- Read the log only through `Session.rows(ask, agent="main")` of `check/kills.py`. When each agent got a log of its own, five checks that opened the file themselves broke at once.
+- A check with a `HOME` of its own links `.cache/furb-v2` there to the real one, or no interpreter is found and the session ends with no reply. One with a real model keeps `XDG_STATE_HOME`, so that all know the limits of the account, and a stand-in gets a state folder of its own.
+- A run of minutes plays a copy of `target/ready/furb`, since each landing replaces that, named `furb` too, as `FURB` or `FURB_BIN` for the window.
+- A seed gives the same walk only with the hash seed that `orders.py` sets: in each process of Python a set of texts has another order.
+- macOS examines each program that is new on the disk at its first start, one at a time, about a second for 100 MB. So many stand-in programs are links to one file by `os.link`, and the first run after a build says nothing of speed.
+- git gives a hook names such as `GIT_DIR`. A check drops them before it makes a repository of its own, as `check/kills.py` does, or it commits into the one that it judges.
+- Beside other work a check waits long for the processor. So it says each result as it ends, and a bound on its wait is one that a busy machine never meets.

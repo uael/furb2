@@ -1,10 +1,6 @@
----
-name: design-jobs
-description: Use before you change or judge how furb runs a command or a program, stops it, takes it over after a kill, keeps its folder or its output, or what it does on a full disk or a missing folder.
----
-# Decisions: what runs outside, and a machine that fails
+# furb-machine: what runs outside, and a machine that fails
 
-How to write the Rust of it stands in `rust-io`, how a decision is taken in `design`.
+How to write its Rust stands in the skill `rust-io`. A number behind a way is its weight, and the skill `design` says how one is taken back.
 
 ## What runs outside
 

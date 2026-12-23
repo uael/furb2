@@ -2,28 +2,39 @@
 
 A harness in which each reply of a model is a Python program that runs at once, in a session that people and models share.
 
-- `text/` is what each model reads: the engine, which is also the code that runs, and the instructions. furb sends both, so neither is a note.
-- `interpreter/` is what runs that code. A model never reads it.
-- `window/window.py` is each widget of the window, in Python that Rust draws.
-- `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
-  kit and works without any.
-- `cargo xtask` is the one door for who works on furb: `check` is the only way to test. It proves what you changed and skips what held on the same files, and each change waits for it, so make it faster before you add to it, `land` is the one way into
-  main and waits for a build alone, `land --after` plays each check there, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
-- `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts the Rust that ships and what a model
-  reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
-  `land.py --look` says which branches wait and where they conflict, `accept.py` runs the check of each criterion below and keeps what it saw as a proof of
-  that tree, `accept.py --ready` says which are proved, `review.py` plays the faults that a review found, and `night.py` lets
-  work go on alone through limits, a lost network, hung replies and kills, in hours that are compressed.
-- `uv run --no-project -p 3.14 python -B check/lessons.py <file or word>` (`python3` of macOS is 3.9 and lacks `tomllib`), before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
-  laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
-- Load a skill of `.agents/skills` before the first edit that it is for:
-  - `design` for any part that you design, change or judge. It names the skill `design-<part>` that holds each decision on it with its weights, and what proved false.
-  - `rust` for any Rust, and `rust-io` too when it awaits, starts a process or writes a file. `sqlite` for the log of an agent.
-  - `window` for what a person sees or does there.
-  - `testing` for a test or the proof of a change, `measure` before you say that something is fast, small or unused, `review` before a change lands.
-- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
-- Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
-- What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
+| Folder | What it is |
+|---|---|
+| `text/` | what each model reads: the engine, which is also the code that runs, and the instructions. furb sends both, so neither is a note |
+| `interpreter/` | the kernel and the Python in WebAssembly that run that code |
+| `kits/<name>/` | all of one power: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no kit and works without any |
+| `window/` | each widget, in Python that Rust draws |
+| `crates/` | the daemon and what it stands on. The contract of a crate is its `lib.rs` |
+| `check/` | the proofs, each one file that says in its head what it needs. `cargo xtask check --list` names them |
+| `.agents/skills/` | how each part is decided and made |
+
+## How to work here
+
+- What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb gives it to you at your first `read()` or `write()` there, with those of the folders above. After a look by `bash` or in another harness, read it yourself.
+- A craft or a procedure stands in a skill. Load the one whose description fits before the first edit, and `design` when you decide something. `$name` in a message loads one in furb, and `.claude/skills` holds them for Claude Code.
+
+| You want to | Do | It takes |
+|---|---|---|
+| use furb as it stands | `target/ready/furb`, the newest that landed, with the texts that landed with it. `FURB_ROOT=$PWD target/ready/furb` takes the texts of your tree, and `cargo xtask run` its Rust too | none, or a build |
+| see what an agent reads of a kit | `uv run -q --no-project -p 3.15 python -B check/kit.py NAME --play "<program>" "/<command>"` | 2 s, no build |
+| ask the real program a question | a function in a file, by `.agents/skills/testing/probe.py` | seconds, no build |
+| know what a session did, and what it waits for | `python3 check/log.py <its folder>` | 1 s |
+| know what broke here before, and what holds it now | `uv run -q --no-project -p 3.14 python -B check/lessons.py <file or word>` | 1 s |
+| look at the window | `check/eye.py`, whose head gives its words | 5 s |
+| prove your change | `cargo xtask check`, or by name, as `check kits window:mouse`. It skips what held on the same files | 30 s |
+| bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build and for nothing else, and the checks run on main after it | 10 to 60 s |
+| begin a kit | `cargo xtask new kit NAME` | none |
+
+- All write in one tree, and each folder has one owner: the skill `coordinate` says how, before you begin an agent, a branch or a worktree.
+- Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
+- The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first.
+- What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.
+- **Where a lesson or a rule of this repository goes**: to the first of these that can hold it, and there once. A type or a check. A comment beside the code. The `AGENTS.md` of the folder, for what only the work in that folder needs: here such a file does load where it applies, since furb gives it to each agent at its first look there. A skill, for what several folders need. This file, for what each task needs. Any other Markdown comes back to nobody after a compaction.
+- This repository is written for strangers: no name, path, account or word of a person.
 
 ## What must hold
 

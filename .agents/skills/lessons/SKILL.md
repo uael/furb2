@@ -74,8 +74,10 @@ Take the first place that can hold it, and only that one.
 | A type, or code that is gone | the mistake has a form that a compiler or an absence can refuse | |
 | A check, with its planted fault | code can see it, and only then | it needs taste |
 | The refusal or the docstring of the thing | who calls it wrongly reads it at that moment | the caller never sees it |
-| A skill | only who does this work needs it, before the first edit | each task needs it |
+| The `AGENTS.md` of a folder | only who works in that folder needs it, such as an invariant or a trap of its code | several folders need it, or it is needed before a file there is open |
+| A skill | a craft or a procedure that several folders need, before the first edit | each task needs it |
 | `AGENTS.md` | each task here needs it, and no other place can hold it | anything above can |
+| `text/` or a kit | each person who uses furb needs it | it is about this repository: each of them would pay for it at each reply |
 
 Then take away the line that misled. Two texts that disagree are the next mistake. When a check holds the lesson now, the sentence that asked for it goes too.
 
@@ -92,6 +94,13 @@ The second time is a fault of furb or of its texts, and never of the person. Fin
 | It was done, and broke again | the proof: it ran on a toy, or not since. Run it on what the person uses |
 
 Then do the whole of what was asked, and answer with what will keep it so.
+What a person points at is a sample and no list. Say which rule it breaks, judge the whole part by that rule and by its neighbors, and repair all of it before he looks again.
+
+## Before you say that no old mistake comes back
+
+An old cause comes back at another place, so a check of the old symptom stays green. Give each area of furb to one auditor with the whole list of causes. He shows each gap by a probe
+on the real program and names the line behind it. Six of them found about 90 gaps in half an hour, while each check held.
+When furb broke the project, the settings or the kit of somebody, repair furb: a change of his files hides the fault from everyone else who has it.
 
 ## Write it as a rule
 

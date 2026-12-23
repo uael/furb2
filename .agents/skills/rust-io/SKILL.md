@@ -72,7 +72,7 @@ let Some(lock) = held(&path)? else { return Ok(()) };
 - A write at a fixed place is no whole write either: a reader of `claim` takes four bytes or none.
 - `NotFound` is mostly a case and no fault. Each other error goes up with its path. A read that fails must never look like an empty file.
 - What an agent wants to change was read before by somebody. Take what he saw as the base, compare it when you write, and refuse when it moved: `files::plan` makes the change, `Change::make` looks again and puts it in place.
-- The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on an entry before its commit. See `sqlite`.
+- The log is SQLite in WAL mode with a full sync. What belongs together stands in one transaction, and nothing acts on an entry before its commit. `crates/furb-log/AGENTS.md` says how.
 - A stored or sent shape only grows. A new field has a default, a reader passes over what it does not know, and no name changes its meaning. A test reads a file of each older shape.
 - A stored time comes from the system clock, by the one function that reads it.
 

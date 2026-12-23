@@ -1,12 +1,6 @@
----
-name: design-voice
-description: Use before you change or judge kits/voice or kits/dictation: when a person has finished to speak, what he heard, a lost connection, the models of speech, or the words that are misheard.
----
-# Decisions: live talk and dictation
+# The kit voice: live talk from a phone
 
-How a decision is taken stands in `design`.
-
-## Live talk
+A number behind a way is its weight, and the skill `design` says how one is taken back.
 
 The kit `voice` lets a person talk with a session from his phone. The core and the other kits know nothing of it: its server is one more client of the
 socket, so what is said stands in the log like what is typed.
@@ -30,20 +24,10 @@ socket, so what is said stands in the log like what is typed.
 
 `kits/voice/try.py` proves this with stand-ins, its `page` in two browsers and its `real` with a real model, and it pays nothing for speech. What it
 cannot show needs his yes, since each call of speech is paid, and his phone: that he is understood in a car, that the voice comes soon enough, that an
-iPhone gives its microphone back after a call and a lock, and that Tailscale serves the page. After such a talk, `voice/heard.jsonl` in the folder of
+iPhone gives its microphone back after a call and a lock, and that Tailscale serves the page. An iPhone runs one VPN at a time, so another one turns
+Tailscale off: ask about that first when the page finds no network. After such a talk, `voice/heard.jsonl` in the folder of
 the session holds each piece with its `turn` and the quiet before it: set `FINISHED` in `voice.py` on that, and never on a feeling.
 
-## Dictation
-
-Dictation is a kit on that door. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
-to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
-`local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
-at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing. macOS can
-forget how the model fits the Mac, as after its disk ran full: a start that takes seconds then took 11 minutes. So each start that lasts past
-3 s is told to who speaks (90, only the first one 0, a model that never leaves the memory 30).
-
-Whisper goes on in the way of the text before. So it reads the names of the work, then one sentence in French and English with the words of this
-craft (90, the sentence first 84, a list of both 60). Over 24 clips of synthetic voices that took the wrong words from 20.8 % to 12.8 % and the
-right terms from 41 % to 62 %, and to 16.0 % and 60 % with the names that the kit found by itself. A short list of what a model writes in the
-place of a word of the craft mends more (82, a match by sound 60, the language model of macOS 30, since it translates unasked and invents).
-macOS keeps one translation model for each strategy and can hold one of them alone, so the kit tries the exact one, then the other.
+Refused: the live models of speech of OpenRouter (30), since they take no `keyterms`, lose the words of the work and bill silence. The live voice of Codex (0), which wants an API key.
+Smart Turn hears the turn cut to 0.2 s after the last speech: with 0.8 s of quiet left it took far more pauses for an end. The voices of `say` on macOS sound finished in the middle
+of a phrase, so they prove nothing on a pause. A page cannot listen while the phone is locked. When somebody needs that, a shell around the page declares sound in the background, as [Babel3](https://github.com/babel3-com/b3) does.
