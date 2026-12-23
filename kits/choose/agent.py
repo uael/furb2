@@ -24,6 +24,9 @@ def _choose(question, options, best, many, within, to):
     if late: late.cancel()
     return got
   a = call("ask", to, f"list[{answer_type}]" if many else answer_type, question, [{"looks": looks, "best": best, "until": within and loop().time() + within}], made=made)
+  if late:  # a stop gives no answer to made, and a callback on the call would count as a program that awaits it
+    ends = a.cancel
+    a.cancel = lambda msg=None: late.cancel() or ends(msg)
   return a
 
 def _late(a, value):

@@ -1,0 +1,507 @@
+# What furb-land did wrong, sorted by cause and not by symptom, the heaviest for a person first, and what it did well.
+# `once` is how it looked there. `held` is what makes it impossible here, and check/lessons.py proves it. `gap` is what still can happen, how to see it and the lane that repairs it.
+# When a fault comes back or a new one shows: find its cause here, look for the same cause in all of furb, and add the law with the case that saw it red.
+
+[[mistake]]
+name = "loss"
+cause = "What matters stood where something else may delete it or write over it. Nobody had decided so, and nothing noticed."
+once = "Conversations in a temporary folder that a reboot emptied. A window that wrote 102 bytes of its own state over a record of 966 MB. A cleaner that removed the backup of an open fault. A draft that a reload dropped."
+held = [
+  { law = "An event and the calls that it made enter the log in one transaction, on the disk before anybody is told.", at = "crates/furb-log/src/tables.rs", line = "pragma synchronous = full;" },
+  { law = "A file is replaced whole or not at all.", at = "crates/furb-machine/src/files/whole.rs", line = "fs::rename(&new, &path)?;" },
+  { law = "A write replaces only what its Text was made from.", case = "check/breaks.py older" },
+  { law = "Two writes of one file never both hold, and the loser is told.", case = "check/breaks.py writes" },
+  { law = "A write that waited does not cover one that came meanwhile.", case = "check/breaks.py between" },
+  { law = "No compaction drops an open ask or what a person said.", case = "check/orders.py what a person said is forgotten" },
+  { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "check/window.py draft" },
+]
+gap = [
+  { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
+  { law = "A folder that looks like a cache holds nothing that cannot be made again.", see = "empty ~/.furb/snapshots: no session created on it opens", lane = "repair" },
+  { law = "`kept` is said only of what stands in the file at its path.", see = "remove the folder of a session under its daemon, then speak", lane = "repair" },
+  { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
+  { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
+]
+
+[[mistake]]
+name = "blank"
+cause = "What could not be read was taken for nothing: an error, a torn file, an unknown kind or an empty answer went on as a normal empty value."
+once = "A host took the record that it could not read for an empty life, and deleted its snapshot and its log. A command that a kill of macOS ended looked like one with no output. A reply with no text passed for an answer."
+held = [
+  { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor" },
+  { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables" },
+  { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol/src/socket.rs", line = "the provider ended before its reply did" },
+  { law = "A pipe whose first part fails is told as failed.", case = "check/breaks.py pipe" },
+  { law = "A call with words of another type is refused alone, and empties no file.", case = "check/breaks.py bad" },
+  { law = "An agent that never began is told of and gives its name back.", case = "check/breaks.py stillborn" },
+]
+gap = [
+  { law = "A damaged snapshot is made again, since it is only a cache.", see = "cut ~/.furb/snapshots/<digest>.<interpreter> to half: main stands with a wasm trap", lane = "repair" },
+  { law = "A last line of a reply that does not parse is told, and never dropped as prose.", see = "a program that ends with `awiat bash('deploy')`", lane = "chains" },
+  { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", lane = "window" },
+  { law = "A reply with no program is a failure with its kind.", see = "a provider that says done with no text is asked 6 times in 0.5 s", lane = "limits" },
+]
+
+[[mistake]]
+name = "silence"
+cause = "A part can stand still, and no value says what it waits for, since when and who can act."
+once = "Threads at rest with work open, 65 messages of the owner in four days that ask whether it runs, a reply that waits at a limit, a word that waits for itself, a window with no sign of a daemon that opens a large session."
+held = [
+  { law = "One place asks a model, and an open ask with nothing that runs is asked.", case = "check/orders.py an ask with no call rests" },
+  { law = "A program that waits for itself, or a ring of them, is told.", case = "check/breaks.py itself" },
+  { law = "An agent that cannot go on tells who asked it.", case = "check/breaks.py halts" },
+  { law = "An asker hears that its ask was stopped.", case = "check/breaks.py cancel" },
+  { law = "A result that nobody awaited is told.", case = "check/orders.py a result that nobody awaited is lost" },
+  { law = "An agent that gets nowhere is told so, then a person is asked with the cause.", case = "check/orders.py an agent that is stuck is not told" },
+  { law = "What is stopped since nothing can wake it says so.", case = "check/orders.py what still runs is not named" },
+]
+gap = [
+  { law = "A call that ends is told although another program of its ask still loops.", see = "`b = bash('false')` beside `while True: await asyncio.sleep(1)`", lane = "chains" },
+  { law = "A message of a person in the room gets an answer or a sign.", see = "a first reply that only reads a file", lane = "chains" },
+  { law = "A task in the background that raises is told.", see = "asyncio.create_task(watch()) that raises after its program ended", lane = "chains" },
+  { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", lane = "window" },
+  { law = "`furb ask` ends when its question was stopped.", see = "furb ask hi, then stop that ask from another client", lane = "people" },
+]
+
+[[mistake]]
+name = "crossing"
+cause = "What runs is not data, so a new build must rebuild it from a list that someone wrote by hand, and the list lacks a thing."
+once = "Eight methods in a month to carry a session to a new engine. Lost ears, loops, tasks and answers after an update. Programs that a new engine cut."
+held = [
+  { law = "The sandbox of an agent is data, and a new kernel takes what runs in it.", case = "check/orders.py another kernel loses what runs" },
+  { law = "A session that an older build began goes on: its word, its timer and its command finish.", case = "check/breaks.py build" },
+  { law = "A copy that a kill and a new build kept from its creation is created after them.", case = "check/breaks.py newer" },
+]
+gap = [
+  { law = "A new text of the engine brings the move of the state that it changes, and takes back the names that it drops.", see = "add a field to Ask while one is open: the step raises AttributeError", lane = "change" },
+  { law = "Three builds take over in turn while programs, commands and replies run, and nothing is cut.", see = "the criterion survive-build", lane = "change" },
+]
+
+[[mistake]]
+name = "twice"
+cause = "An action crosses a border, such as a kill, a retry or a link, with no name that both sides keep, so it is lost or done twice."
+once = "A message sent again after a reconnect, a command run again by a replay, two copies of one task after a jump, a question asked twice."
+held = [
+  { law = "Kills at random moments lose nothing and do nothing twice.", case = "check/kills.py" },
+  { law = "Of two answers at once one is kept, and both know which.", case = "check/breaks.py twice" },
+  { law = "A key counts once, also after a kill.", case = "check/breaks.py people" },
+  { law = "A command that began is taken up and never begun again.", case = "check/breaks.py orphan" },
+  { law = "A stopped command does not run after a kill.", case = "check/breaks.py stops" },
+  { law = "What a person sends stands once around cuts of the link.", case = "check/window.py once" },
+]
+gap = [
+  { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", see = "a full disk, or a torn conversation file, after the reply of a provider", lane = "limits" },
+  { law = "A fault stands at the line that made it, so no call that went well is done again.", see = "await bash(...), then read(pathlib.Path('a')): the bash is told as failed", lane = "chains" },
+  { law = "A show that raises never takes the result of a call that ran.", see = "bash('deploy', show=grep('error('))", lane = "chains" },
+]
+
+[[mistake]]
+name = "drift"
+cause = "A program of the past reads the present: a clock, a view, a name, the text of an error, a counter, or new code."
+once = "Replays that differ at a call, so a session does not open on the build that the owner must run."
+held = [
+  { law = "The past must come out call by call as it was, or the agent stands and says which row differs.", at = "crates/furb-session/src/session.rs", line = "of the past gives other calls now" },
+  { law = "The interpreter has no file, no clock and no chance of its own.", at = "interpreter/interpreter.c", line = "SHUT(NOSYS, path_open" },
+  { law = "The collector runs at no moment of its own.", case = "check/orders.py the collector runs in the middle of a step" },
+  { law = "Chance is new in each session and in each copy, and the same in a replay.", case = "check/breaks.py chance" },
+]
+gap = [
+  { law = "A person has a way on from a past that does not come out again.", see = "change one call of the log: each message is refused with no next step", lane = "repair" },
+]
+
+[[mistake]]
+name = "copies"
+cause = "One truth stands in two places, and one of them is old: a cache, a derived file, a list, a second computation of the same state."
+once = "The window showed idle where the engine worked. A snapshot and a log that did not agree. Five lists of the same verbs. Docs that named what was gone."
+held = [
+  { law = "What an agent holds is read from its turns, not from a note beside them.", case = "kits/memory/check.py a copy trusts what it never read" },
+  { law = "The core names no kit, so no list of kits can grow old.", case = "check/apart.py" },
+  { law = "Each command comes from the function itself: its words, its types and its line.", case = "check/commands.py" },
+  { law = "The log alone says that a job was stopped.", at = "crates/furb-session/src/session.rs", line = "The log is the truth of a stop" },
+]
+gap = [
+  { law = "After forget() a model is asked with its new past.", see = "forget() that keeps the first turn: `same` of the next reply is the old length", lane = "chains" },
+  { law = "The window and `furb say` read the state of an ask from one place.", see = "talk.rs guesses the end of an ask from entries of its own", lane = "people" },
+]
+
+[[mistake]]
+name = "growth"
+cause = "Memory, disk, time or tokens grow with the whole past or with what one side sends, and nothing bounds them."
+once = "A daemon of 21 GB, 137 s to open a session, a log of gigabytes, a crash of the Mac for memory, a listing of 60,000 tokens told to a model."
+held = [
+  { law = "A step has a bound of work and of memory.", at = "crates/furb-agent/src/host.rs", line = "config.consume_fuel(true)" },
+  { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine/src/job/output.rs", line = "const MOST: u64 = 1 << 20;" },
+  { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine/src/files/texts.rs", line = "const MOST: u64 = 4 << 20;" },
+  { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },
+  { law = "What was printed leaves with the past.", case = "check/orders.py what was printed stays for ever" },
+]
+gap = [
+  { law = "A session as large as the largest of furb-land opens with 500 MB at most.", see = "check/open.py of the branch accept: 4,850 MB", lane = "change" },
+  { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", lane = "repair" },
+  { law = "A command cannot fill the disk, and a full disk ends no daemon.", see = "bash('yes')", lane = "repair" },
+  { law = "A client that does not read cannot fill the memory.", see = "80 pages asked and none read: 432 MB", lane = "repair" },
+  { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", lane = "back" },
+]
+
+[[mistake]]
+name = "place"
+cause = "The window moves, hides or forgets what the person looks at or types, or shows a state that is not so."
+once = "Feeds that jump, text that is cut with no sign, a selection or a draft lost at a redraw, flicker, keys that do nothing and say nothing."
+held = [
+  { law = "What a person looks at stays while more comes.", case = "check/window.py scrolls" },
+  { law = "Every size shows what fits and says what does not.", case = "check/window.py sizes" },
+  { law = "A question takes no key that a person types for his message.", case = "check/window.py asks" },
+  { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "check/window.py signs" },
+  { law = "A part changes in the open window, and the draft and the caret stay.", case = "check/window.py widget" },
+]
+gap = [
+  { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", lane = "window" },
+  { law = "What a person types to a question never becomes an order when somebody else answered it first.", see = "Ada types no, Bob answers, Ada presses enter", lane = "window" },
+]
+
+[[mistake]]
+name = "blocked"
+cause = "One slow or broken thing holds all others, since they share a loop, a lock, a process or a queue."
+once = "A window that stands while the daemon opens, a key that waits 900 ms beside large outputs, one agent at a limit that stops the others."
+held = [
+  { law = "A step that always fails is undone alone, and its agent goes on.", case = "check/breaks.py undone" },
+  { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent/src/host.rs", line = "fuel_async_yield_interval(Some(SLICE))" },
+  { law = "What a client looks at changes nothing in the folder of the person.", case = "check/breaks.py look" },
+  { law = "Files are read and written beside the loop.", at = "crates/furb-session/src/session.rs", line = "spawn_blocking(work).await" },
+  { law = "Keys are answered while a large output comes.", case = "check/window.py keys" },
+]
+gap = [
+  { law = "Reads that hang take no place from the rest.", see = "mkfifo pipe; for _ in range(300): read('pipe')", lane = "repair" },
+]
+
+[[mistake]]
+name = "panic"
+cause = "Code assumes one form and ends all when it is another one, where only the one thing at hand should fail."
+once = "One panic ended every session of the host, and again at each start."
+held = [
+  { law = "A home whose path is too long is told, and the daemon serves.", case = "check/breaks.py far" },
+  { law = "A stop of the room or of a wrong name is refused with what is open.", case = "check/orders.py a stop by name ends nothing" },
+]
+gap = [
+  { law = "No text of a program can end the daemon.", see = "print(chr(0xd83d)): the daemon panics at each start", lane = "repair" },
+  { law = "A faulty kit loses its part of the window and nothing else.", see = "while True at the top of its window.py: no window opens", lane = "window" },
+  { law = "Only a fault of the log ends the daemon: one agent, kit or file fails alone.", see = "take text/engine.py away for a moment", lane = "repair" },
+]
+
+[[mistake]]
+name = "misled"
+cause = "A model acts wrongly since a name, a text or an answer of furb misleads it, or says nothing of what went wrong."
+once = "Python that the interpreter lacked, a name of a program that hid a verb, a wait whose number meant something else, an error that names no way out, powers that no model used since nothing taught them."
+held = [
+  { law = "The usual slips of a reply are mended, and the others raise with their line.", case = "check/replies.py" },
+  { law = "The Python of the interpreter is CPython.", at = "interpreter/build.sh", line = "https://www.python.org/ftp/python" },
+  { law = "Why a step was undone is told.", case = "check/orders.py nobody reads why a step was undone" },
+  { law = "A mistyped command names the one that was meant.", case = "check/usage.py a mistyped command names no other" },
+]
+gap = [
+  { law = "A command that fails shows what its show picks.", see = "bash('make', show=grep('error')) that exits 1", lane = "chains" },
+  { law = "What furb teaches is never refused: answer(Refused(why)) ends a task that cannot be done.", see = "three idle replies, then that line", lane = "limits" },
+  { law = "A name that a program binds never breaks a command of a person.", see = "furb = 'x', then /cost", lane = "chains" },
+]
+
+[[mistake]]
+name = "paid"
+cause = "A model is paid for something that gives nothing new."
+once = "A prefix of the cache lost by one changed byte, replies that only wait, the same text told twice, a compaction that came too late, a page of 31,000 tokens that each task reads."
+held = [
+  { law = "The past goes out as it was, byte for byte.", case = "check/orders.py the past of a model changes" },
+  { law = "An awaited result and a shown read are told once.", case = "check/orders.py a read that is shown is told whole too" },
+  { law = "The rules of a folder are told once, also under two names.", case = "kits/memory/check.py one text is told under two names" },
+  { law = "An agent that rests shrinks before its cache ends.", case = "kits/compact/check.py the cache ends while an agent rests" },
+  { law = "Talk between people wakes no model.", case = "check/window.py people" },
+  { law = "What a model reads at its start has a bound.", case = "check/size.py" },
+]
+gap = [
+  { law = "95% of the input comes from the cache in real work.", see = "72% and 89% in two real sessions: a new text of furb, a new model in the middle, agents that begin at once", lane = "change" },
+  { law = "A request that was refused is not sent again as it was.", see = "a refusal of the provider: three requests in 0.4 s", lane = "limits" },
+]
+
+[[mistake]]
+name = "guess"
+cause = "A rule judges by a proxy, such as a count, free text or a regular expression, where the entry itself could be stated."
+once = "A command taken for safe by its first word, a life taken for busy by its size, a limit read from the prose of an error."
+held = [
+  { law = "Who acts next is one state of an ask, made from what is open.", case = "check/orders.py two replies at once" },
+  { law = "Progress is something that the ask never had, not a count of replies.", case = "check/orders.py what is printed again counts as progress" },
+]
+gap = [
+  { law = "Who hears an end is its owner, stated, not guessed from five flags.", see = "heard, loud, ended, news and called in text/engine.py", lane = "chains" },
+  { law = "A provider states the kind of a fault and the time of its end.", see = "`limit: ... [time]` is written as prose and read back by patterns", lane = "limits" },
+]
+
+[[mistake]]
+name = "ages"
+cause = "Two programs of different ages meet, and one refuses the other or reads it wrongly."
+once = "90 versions of the protocol in 50 days, windows that could not attach after an update, a daemon started by an old program, an old text that a new one took for its own."
+held = [
+  { law = "A field that a daemon does not know costs a client neither its line nor its link.", case = "check/breaks.py protocol" },
+  { law = "A kernel of any age takes the next one.", at = "interpreter/renew.py", line = 'space["renewed"](old)' },
+]
+gap = [
+  { law = "The window and `furb say` of the build before work with the daemon of now, and the other way round.", see = "no check runs two builds of the client", lane = "change" },
+  { law = "A line with a key and no known event is refused by name.", see = '{"key": "k", "to": "main", "sya": "hi"} gets no answer', lane = "repair" },
+  { law = "What a kit keeps on the disk is read by a kit of another age, or left out.", see = "limits.json in another form fails each reply", lane = "limits" },
+]
+
+[[mistake]]
+name = "who"
+cause = "Who did or may do something is guessed and not known."
+once = "Agents that wrote in the name of the owner, keys sent into the window where he typed, a right that a removed person kept, a secret printed in a log."
+held = [
+  { law = "No record of a real session stands in the repository.", case = "check/breaks.py records" },
+  { law = "No client answers for an agent.", case = "check/breaks.py wrong" },
+  { law = "Each person has his own name, draft and answers.", case = "check/window.py people" },
+  { law = "An answer goes to who asked, also when two agents use one name.", case = "check/breaks.py who" },
+]
+gap = [
+  { law = "The kits and the programs of a cloned folder run only once the person accepted them.", see = "a folder with a kit named claude: `furb run hi` runs its program", lane = "limits" },
+  { law = "A project cannot send the key of a person to an address of its choice.", see = "kits.openrouter.url in .furb/furb.toml of a cloned folder", lane = "limits" },
+  { law = "What an agent says through `furb say` stands in its own name.", see = "bash('furb say hello')", lane = "people" },
+  { law = "Only the person reads what furb keeps.", see = "ls -l ~/.furb/sessions/*: 0755 and 0644", lane = "repair" },
+]
+
+[[mistake]]
+name = "half"
+cause = "An interaction or a law came with one side alone: a start with no stop, a stop that spares a part, a case for one and none for zero or two."
+once = "A close that left the work running, a cancel that ended the neighbour, a kit that could be turned on and not off, 44 repairs of one rule of close."
+held = [
+  { law = "A kit that is off leaves no verb, no hook, no program and no call.", case = "check/orders.py a kit that is off leaves its calls" },
+  { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
+  { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
+  { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired" },
+]
+gap = [
+  { law = "A second stop ends a program that catches everything.", see = "a loop with a bare except, then /stop twice", lane = "chains" },
+]
+
+[[mistake]]
+name = "order"
+cause = "Two things that happen at once are read in an order that nothing guarantees."
+once = "An ear that acts before an older ear heard the same entry. A stop that arrives before the start. A close that crosses a new message."
+held = [
+  { law = "Random orders of all events keep every law.", case = "check/orders.py" },
+  { law = "A stop that comes before its job has a folder holds.", case = "check/breaks.py stop" },
+  { law = "Writes of one file take turns, also under two names.", case = "check/breaks.py history" },
+  { law = "A message to an ask that closes wakes the room.", case = "check/orders.py a message to an ask that closes wakes nobody" },
+]
+
+[[mistake]]
+name = "final"
+cause = "A failure that passes by itself was made final, with no next try and no next choice."
+once = "A lost network that ended a thread, a limit that paused a night of work, a daemon that did not come back."
+held = [
+  { law = "Another model answers at a limit, and the model of before comes back.", case = "kits/claude/check.py the model before never comes back" },
+  { law = "A reply that waits at a limit is asked again of the model that the agent takes.", case = "check/orders.py a reply waits at the limit of a model that the agent left" },
+]
+gap = [
+  { law = "A lost line in the middle of a text is a lost link, and the client connects again.", see = "a daemon that dies in the middle of a line ends furb ask", lane = "people" },
+  { law = "A waiting reply takes new settings at once.", see = "add an account while a reply waits at a limit", lane = "limits" },
+]
+
+[[mistake]]
+name = "name"
+cause = "A name was unique in a smaller place than the one where it was used."
+once = "The same call name in two lives, a thread of one agent that another one closed, a port and a folder that two tests shared."
+held = [
+  { law = "An ask is named with its agent wherever agents meet.", case = "check/breaks.py who" },
+  { law = "The same question asked again gets its own answer.", case = "check/breaks.py again" },
+  { law = "The name of an agent that ended is free only when nothing of it is left.", case = "check/breaks.py retired" },
+]
+gap = [
+  { law = "The folder of a job has a name that never comes again.", see = "agents Review and review on a disk that ignores case: one gets the output of the other", lane = "repair" },
+]
+
+[[mistake]]
+name = "left"
+cause = "What was started has no owner that ends it."
+once = "Daemons, sandboxes, folders and test sessions that stay, 52 GB held by nobody known, a disk that fills until a build fails."
+held = [
+  { law = "One daemon holds one session.", at = "crates/furb-protocol/src/site.rs", line = "Err(fs::TryLockError::WouldBlock) => Ok(None)" },
+  { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb/src/main.rs", line = "job::stop_all(" },
+  { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
+  { law = "An agent that ends stops what ran for it.", case = "check/breaks.py leaves" },
+]
+gap = [
+  { law = "A write that was killed leaves no hidden copy in the folder of the person.", see = "kill the daemon around a large write: .<name>.<pid>.new stays", lane = "repair" },
+  { law = "A check removes what its last run left.", see = "du -sh ~/src/github.com/uael/tmp/furb-breaks: 7 GB", lane = "accept" },
+]
+
+[[mistake]]
+name = "settings"
+cause = "A person cannot say where a value comes from, what it may be, or when it acts."
+once = "Three JSON files that win over each other with five that furb wrote, 37 repairs of settings, a value that needs a restart, a key misspelled in silence."
+held = [
+  { law = "A wrong key or value names its file, its line and what fits.", case = "check/settings.py kits.greets.on" },
+  { law = "A file that is no TOML keeps the last good values, and says so.", at = "crates/furb-config/src/config.rs", line = "this is no TOML, so all that this file gave before stays" },
+  { law = "New settings reach a kit with no restart.", case = "check/orders.py new settings do not reach a kit" },
+]
+gap = [
+  { law = "A file with one error keeps its last good values in each session, also in a new one.", see = "oops = = 1 in furb.toml, then a new session: all defaults", lane = "limits" },
+  { law = "A value that cannot work is refused where it is written.", see = 'model = "opsu", kits.compact.limit = -5', lane = "limits" },
+]
+
+[[mistake]]
+name = "outside"
+cause = "Something outside furb behaves otherwise than somebody believed: a provider, a system, a terminal, a tool."
+once = "Claude Code that adds an email or a reply of its own, a socket path past 103 bytes, line endings, a terminal that draws a sign two cells wide, a kernel that refuses a program that changed."
+held = [
+  { law = "What Claude Code adds or changes by itself is seen on a stand-in.", case = "kits/claude/try.py same bytes" },
+  { law = "A path that a socket cannot take still serves.", case = "check/breaks.py far" },
+]
+gap = [
+  { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", lane = "window" },
+  { law = "One bad line of a provider is left out, and the reply goes on.", see = "a stand-in that writes half a line", lane = "limits" },
+]
+
+[[mistake]]
+name = "look"
+cause = "No rule said how the window spaces, colours, wraps and aligns, so each part chose anew and each repair moved another."
+once = "7 to 9% of all repairs: a column off by one, a colour that nobody can read on white, a wrap in the middle of a word, two kinds of the same box."
+held = [
+  { law = "Each part is drawn at every size, dark and light, with no row that breaks.", case = "check/window.py sizes" },
+]
+gap = [
+  { law = "A part takes spacing and colour only from one table.", see = "window/widgets.py names colours by hand", lane = "window" },
+]
+
+[[mistake]]
+name = "false-green"
+cause = "A check says that all is well where it is not: it ran on a toy, cannot fail, or judged another program."
+once = "One Life was declared proven over a scripted run while each real update failed. Tests ran on an older build."
+held = [
+  { law = "Each law of the engine has a planted fault that it must see.", case = "check/orders.py" },
+  { law = "The kills see a command that runs twice.", case = "check/kills.py" },
+  { law = "Each case that once broke is played on the build that broke.", case = "check/breaks.py" },
+  { law = "Each entry of this list stands on something, and a dead one is told.", at = "check/lessons.py", line = "it names no case, no line and nothing that must not exist" },
+]
+gap = [
+  { law = "The request that a model gets is judged, and not the turns beside it.", see = "all laws of check/orders.py read furb.history", lane = "chains" },
+]
+
+[[mistake]]
+name = "late"
+cause = "The check was right and ran after the landing, or on each branch and never on both together."
+once = "A desktop build that broke on main for days, two branches that were each green and red together."
+held = [
+  { law = "main moves only to a merge that every check passed.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", "land", at=ROOT)' },
+]
+gap = [
+  { law = "Two landings at once never put on main what failed.", see = "check/land.py twice at once: it moves main to the name of a shared branch", lane = "crates" },
+  { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", lane = "crates" },
+  { law = "What runs only on Linux is compiled before it lands.", see = "nothing calls check/run.py --linux", lane = "crates" },
+]
+
+[[mistake]]
+name = "false-red"
+cause = "A check fails by load, by its clock or by the machine of a person, so nobody believes it when it is right."
+once = "None of 31 whole checks of a day ended green. A flake that a retry hid."
+held = [
+  { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = '''for name in re.findall(r"(?m)^(\w+): fails", out):''' },
+]
+gap = [
+  { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", lane = "accept" },
+]
+
+[[mistake]]
+name = "surface"
+cause = "A capability came before the base that it needs held, or beside a door that already did the same, so each later change had to know all of them."
+once = "Kits, a daemon and several people that came partway, a desktop app and two windows written and deleted, a file with four jobs, 66,000 lines behind a window."
+held = [
+  { law = "No file of the core names a kit.", case = "check/apart.py" },
+  { law = "What no other crate uses is not public.", case = "check/contracts.py" },
+  { law = "What a model reads has a wall, with the kits in it.", case = "check/size.py" },
+]
+gap = [
+  { law = "All Rust stands under 10,000 lines.", see = "main has 6,700 and the open branches bring 5,000", lane = "accept" },
+  { law = "A part that nobody uses is found.", see = "nothing measures use", lane = "accept" },
+]
+
+[[good]]
+name = "reply-is-a-program"
+what = "A reply is one Python program: it loops, branches and runs many calls at once, and its names stay for the next one."
+held = [
+  { law = "What runs outlives the reply, a kill and a new build.", case = "check/breaks.py build" },
+  { law = "A copy of an agent has its names and what it computed.", case = "check/breaks.py young" },
+]
+gap = [ { law = "Each statement runs while the next is written.", see = "decision 17: a reply is read only once it ended", lane = "limits" } ]
+
+[[good]]
+name = "typed-questions"
+what = "A program asks an agent or a person for a value of an answer_type, and goes on with it."
+held = [
+  { law = "An answer of another type is refused, also from a person.", case = "check/orders.py a person answers with a value of another type" },
+  { law = "An answer that was refused by the interpreter is told to who gave it.", case = "check/breaks.py wrong" },
+]
+
+[[good]]
+name = "agents"
+what = "Forks with a filter, fresh agents, a handover, first replies written by who asks, and one answer from another model."
+held = [
+  { law = "A copy reads what its filter kept and nothing else.", case = "kits/agents/check.py a copy reads what was left out" },
+  { law = "The first programs of an agent run before anybody asks it.", case = "check/breaks.py setup" },
+  { law = "An ask that is handed on is answered.", case = "kits/agents/check.py an ask that is handed on is answered by nobody" },
+]
+
+[[good]]
+name = "text"
+what = "read() gives a Text that shows what is asked and holds all, and write() shows what changed."
+held = [
+  { law = "span, grep, differs, defined, replace, edit and undo do what they say.", case = "check/shows.py" },
+  { law = "A Text that is older than its file is refused.", case = "check/breaks.py older" },
+]
+gap = [ { law = "An agent is told when a file that it read was changed by another.", see = "nothing tells it before its write is refused", lane = "back" } ]
+
+[[good]]
+name = "engine-is-the-text"
+what = "The code that runs under a model is what it reads, so it knows how it works."
+held = [ { law = "The engine that is sent is the engine that runs, within its bound.", case = "check/size.py" } ]
+
+[[good]]
+name = "one-record"
+what = "One log holds all, a life can be played again from it, and each reader makes its view from it."
+held = [ { law = "Each call of the past comes out again.", at = "crates/furb-session/src/session.rs", line = "of the past gives other calls now" } ]
+
+[[good]]
+name = "memory-and-skills"
+what = "The rules of a folder and the skills that a task needs come by themselves, once, and stay after a compaction."
+held = [
+  { law = "The rules stay after a compaction.", case = "kits/memory/check.py a compaction loses the rules" },
+  { law = "A skill comes when a message names it.", case = "kits/skills/check.py a skill that a message names does not come" },
+  { law = "The code of a skill runs.", case = "kits/skills/check.py the code of a skill does not run" },
+]
+
+[[good]]
+name = "compaction-by-choice"
+what = "The model says what stays, before the past is too long and before the cache ends."
+held = [
+  { law = "It is asked once, also in a copy.", case = "kits/compact/check.py a copy never compacts" },
+  { law = "A smaller model comes to an answer too.", case = "kits/compact/check.py a smaller model" },
+  { law = "What the past taught is asked while it is whole.", case = "kits/learn/check.py a past that teaches" },
+]
+
+[[good]]
+name = "fold-of-a-program"
+what = "The window shows each program folded, with its result, and opens it at a click."
+held = [ { law = "A click opens a program and its output.", case = "check/window.py tool" } ]
+gap = [ { law = "What fills the context is shown by kind.", see = "widgets.py shows one number", lane = "window" } ]
+
+[[good]]
+name = "accounts"
+what = "Several accounts of Claude take turns at a limit, and what is spent is shown."
+held = [ { law = "At a limit the next model or account answers.", case = "kits/claude/check.py falls" } ]
+gap = [ { law = "Spending is told by agent, model, account and hour.", see = "cost() knows no account and no hour", lane = "limits" } ]
+
+[[good]]
+name = "ceiling"
+what = "A person or an agent puts a ceiling on what an agent may spend, and can hold it and wake it."
+held = [ { law = "An agent that spent its ceiling, or that is held, asks no model before a person answers.", case = "kits/ceiling/check.py an agent has a ceiling" } ]
+
+[[good]]
+name = "command-line"
+what = "`furb run` gives a script one answer and an exit code that tells the truth."
+held = [ { law = "Each word of the command line has a usage with an example, and a wrong one is refused.", case = "check/usage.py" } ]

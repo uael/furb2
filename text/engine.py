@@ -114,12 +114,12 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
     if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
-    if out.code not in ok: raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+    if out.code not in (*ok, 141): raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
     return out
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
@@ -318,8 +318,7 @@ def run_reply(a, code, used, *_):
   p, name = a.by, a.id
   me.used = used or me.used
   history.append([name, code])
-  running[name] = task = loop().create_task(run(p, name, code))
-  task.id, task.by, task.since = name, p, loop().time()
+  _begin(p, name, code)
 
 async def run(p, name, code):
   """One program of yours. A raise ends it alone."""
@@ -338,6 +337,10 @@ async def run(p, name, code):
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def _begin(p, name, code):
+  running[name] = task = loop().create_task(run(p, name, code))
+  task.id, task.by, task.since = name, p, loop().time()
 
 def cancel_deadlocked():
   """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""
@@ -536,8 +539,7 @@ def _order(who, line, why=""):
   p = Ask(name, None)
   p.who = who
   to_inbox(name, f"{who} gave {line}")
-  running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  _begin(p, name, f"await furb._called({who!r}, {line!r}, {why!r})")
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
