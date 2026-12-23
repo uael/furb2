@@ -256,10 +256,12 @@ def alarm(s):
   """After a checkpoint with no event since, a timer woke nobody."""
   count = lambda: s.rows("select count(*) from log where cause = 0")[0][0]
   while count() < 29: s.send({"key": f"n{count()}", "to": "main", "stop": "none"})
-  id = s.ask("a", "await asyncio.sleep(1.5); close('awake')")
-  while s.rows("select saved < (select max(row) from log) from mind")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
-  law(not s.said("close"), "the timer was due before the checkpoint, so this proves nothing")
-  s.end(); time.sleep(1.6); s.begin_again()
+  for wait in 1.5, 5, 15, 45:  # a busy machine can take longer to its checkpoint than a short timer lasts
+    id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); close('awake')")
+    while s.rows("select saved < (select max(row) from log) from mind")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
+    if not [1 for said in s.said("close") if said[2] == id]: break
+  else: law(False, "each timer was due before its checkpoint, so this proves nothing")
+  s.end(); time.sleep(wait + 0.1); s.begin_again()
   law(s.answer(id, most=10) == "awake", "another answer")
 
 @case

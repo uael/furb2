@@ -47,4 +47,5 @@ acts! {
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
+  "cost" Cost {}
 }
