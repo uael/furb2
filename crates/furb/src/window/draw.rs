@@ -570,6 +570,8 @@ impl Painter {
     let grows = |node: &Value| high.is_some() && matches!(tag(node), "f" | "m");
     let mut made: Vec<Vec<Line>> = nodes.iter().map(|node| if grows(node) { Vec::new() } else { self.block(node, wide, None) }).collect();
     let Some(high) = high else { return made.into_iter().flatten().collect() };
+    // a part that is lifted stands over the rows before it, so it moves none of them
+    let lifted: Vec<(usize, Vec<Line>)> = nodes.iter().enumerate().filter(|(_, node)| node.get(1).is_some_and(|opts| yes(opts, "lift"))).filter_map(|(at, _)| Some((at, made.get_mut(at).map(mem::take)?))).collect();
     let least = if nodes.iter().any(grows) { LEAST } else { 0 };
     let total = |made: &[Vec<Line>]| made.iter().map(Vec::len).sum::<usize>();
     while total(&made) + least > high {
@@ -586,6 +588,10 @@ impl Painter {
     }
     if let Some(at) = nodes.iter().position(|node| tag(node) == "f") {
       self.top = made.iter().take(at).map(Vec::len).sum();
+    }
+    for (at, lines) in lifted.into_iter().filter(|(_, lines)| !lines.is_empty()) {
+      let y: usize = made.iter().take(at).map(Vec::len).sum();
+      self.floats.push((0, y.saturating_sub(lines.len()), lines));
     }
     made.into_iter().flatten().collect()
   }
@@ -858,11 +864,12 @@ impl Painter {
         }
       }
     }
+    let nothing = blank(Style::default());
     for (x, y, lines) in mem::take(&mut self.floats) {
       let across = lines.iter().map(|line| span(line)).max().unwrap_or(0);
       let (x, y) = (x.min(wide.saturating_sub(across)), y.min(high.saturating_sub(lines.len())));
       for (line, row) in lines.iter().zip(base.iter_mut().skip(y)) {
-        for (cell, place) in grid(line, across).into_iter().zip(row.iter_mut().skip(x)) {
+        for (cell, place) in grid(line, across).into_iter().zip(row.iter_mut().skip(x)).filter(|(cell, _)| *cell != nothing) {
           *place = cell;
         }
       }
