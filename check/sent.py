@@ -104,6 +104,10 @@ class Proxy:
     way(behind, client, False)
     client.close(); behind.close()
 
+def crash(w):
+  """Kill the daemon as a crash does, or nothing while none stands: a cut comes at any moment here."""
+  subprocess.run(["pkill", "-KILL", "-f", f"furb serve {w.room}"])
+
 def scene(number, many, seed, plant):
   """One session with one window and one command line, which say so many things together. It gives what is wrong, the times and what was met."""
   chance, met, took, wrong = random.Random(f"{seed}-{number}"), collections.Counter(), [], []
@@ -122,12 +126,12 @@ def scene(number, many, seed, plant):
       if n % 5 == 4:
         one = subprocess.Popen([FURB, "say", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         said.append((n, one))
-        if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies while furb say talks"] += 1
+        if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); crash(w); met["the daemon dies while furb say talks"] += 1
         continue
-      if n % 4 == 1: w.daemon(must=False); met["the daemon dies before a message"] += 1
+      if n % 4 == 1: crash(w); met["the daemon dies before a message"] += 1
       began = time.time()
       w.type(f"@people typed {n} end\\r".replace("\\r", "\r"))
-      if n % 4 == 2: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies after a message"] += 1
+      if n % 4 == 2: time.sleep(chance.uniform(0, 0.02)); crash(w); met["the daemon dies after a message"] += 1
       typed.append(n)
       if n % 16 == 3:
         w.until(f"typed {n} end", 10); w.kill(); w.open(); met["the window dies after it shows a message"] += 1
