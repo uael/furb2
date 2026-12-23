@@ -72,7 +72,6 @@ for call in calls { self.start(call)?; }                 // a kill here loses no
 ### A token for an order that must not break
 
 When a later step is right only after an earlier one, the earlier one gives a value that the later one takes, with the data that it permits. `Log::record` gives an `Open` for each call that the world must do, and `Session::start` takes it by value. Who has committed nothing has nothing to hand in, once nobody else can make or copy an `Open`. This is the seal, and where you meet such a type without it, add it:
-It proves that only when nobody else can make one:
 
 ```rust
 /// A call that the log holds. Only [`Log::record`] and [`Log::open_calls`] make one.
