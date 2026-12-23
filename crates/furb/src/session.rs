@@ -278,12 +278,12 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
   let keeper = Keeper(env::current_exe().map_err(|why| why.to_string())?);
   let end = job::run(&folder, &keeper).await?;
   apart(move || {
-    let out = job::output(&folder.join("out"));
     let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
+      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };
     }
+    let out = job::output(&folder.join("out"));
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
       How::Ended | How::Failed => Ok(ended(json!([code, out + more]))),

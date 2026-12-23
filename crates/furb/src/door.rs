@@ -186,11 +186,15 @@ pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
 
 /// The program that a provider wrote, how many tokens it read and wrote, and the rest of what it says of them: `read` from the cache of the
 /// provider, `written` to it, `new` beside both, `out`, the `window` of the model, for how many seconds the cache `keeps` it, what it costs at
-/// list price in `usd`, and whether a subscription covers it, as `plan`.
+/// list price in `usd`, and whether a subscription covers it, as `plan`. A line with `again` takes back the text before it: the reply broke
+/// off, and the provider asks once more.
 pub(crate) fn replied(out: &str) -> Result<Value, String> {
   let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {
     let mut line: Value = serde_json::from_str(line).map_err(|why| format!("the provider wrote a line that is no JSON, {why}: {line:.300}"))?;
+    if line.get("again").is_some() {
+      code.clear();
+    }
     if let Some(text) = line.get("text").and_then(Value::as_str) {
       code += text;
     }

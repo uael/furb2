@@ -5,7 +5,8 @@ It reads ask.json in its folder and writes JSON lines: text, waits, and done at 
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time, and so is `signed out`, four times. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`.
+each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. `signed out` is asked again four times.
+The others end the ask, and stderr says why: `too long`, `refused`, and `needs a person`.
 """
 import json, os, queue, re, subprocess, sys, threading, time, uuid
 
@@ -199,8 +200,9 @@ def main():
       accounts.learn(name, session)
     tries += 1
     why = str(problem) or 'Claude Code stopped with no word'
-    if reply.sent:
-      sys.exit('cut: the reply has no end: ' + why)
+    if reply.sent and problem.kind != 'refused':
+      say(again=True)
+      reply, problem = Reply(), Fault('cut' if problem.kind == 'odd' else problem.kind, why)
     if problem.kind == 'odd' and tries > 5:
       sys.exit('needs a person: %s. Install Claude Code, or name it in kits.claude.command' % why if 'No such file' in why else 'needs a person: ' + why)
     if problem.kind in ('too long', 'refused', 'needs a person'):

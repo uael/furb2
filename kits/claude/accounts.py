@@ -14,7 +14,7 @@ CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FIL
 
 class Fault(Exception):
   """Why a try gave no whole reply. Its kind says what follows. After `limit` and `signed out` another account may serve, after `busy`,
-  `no network` and `hangs` it is asked again, and after `odd` a few times. `too long`, `refused` and `needs a person` end the ask."""
+  `no network`, `hangs` and `cut` it is asked again, and after `odd` a few times. `too long`, `refused` and `needs a person` end the ask."""
 
   def __init__(self, kind, why):
     super().__init__(why)

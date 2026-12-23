@@ -184,7 +184,7 @@ class Walk:
           line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "tell" | "forget" | "commands": pass
         case "stop":
-          self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
+          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.shapes: ends.append(["stop", words[0]])

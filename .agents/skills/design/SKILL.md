@@ -183,7 +183,10 @@ back. The first request had 1,830 tokens more in Pi. Both read all of the past f
 reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
 
 What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
-the daemon cuts no wait, and another model ends it. `too long`, `cut` and `refused` end the ask, and `needs a person` asks one at once.
+the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once.
+A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
+engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
+When the accounts, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
 A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
 
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
@@ -306,6 +309,8 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | A mistake | The key keeps its last good value and all others hold. furb names the file, the line, what it expects and the closest known key | 90. Refuse the file (40): one typo stops all |
 | When it acts | At once, with no restart. The change is an event of the log, so a session that plays again never reads the file of today | 90 |
 | Kits | `kit.toml` gives each setting its type, default and meaning, and the window makes the form from it. Your values stand under `[kits.<name>]` | 90 |
+| For some models | `[models."opus*".kits.compact]` holds a value for the models that the pattern names. In one file it wins over the general one, and a later file wins over both. `on`, `model` and `order` are refused there. When the model of a mind changes, the daemon gives it each kit again with its settings, as an event of the log | 84. The heap resolves the patterns itself (78): a second place that knows them |
+| For one session | `config(key, value, place="session")`, `/config ... place=session` or `furb config --session` writes the `furb.toml` in the folder of the session, which wins over all others | 88. In the log alone (60): a second way to read a value and to name its place |
 | Secrets | Never a value: `{ file = "..." }`, `{ env = "..." }` or `{ keychain = "..." }` | 92 |
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
@@ -556,3 +561,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
 - **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.
 - **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.
+- **One timer can stand for the patience of a prompt.** Two acts at once left the timer of the first behind, and since a timer can wake a program, `free()` never ended one that nothing could wake. Each wait now takes its own timer away.
+- **Credits are one fact of an ask.** One flag said that a reply was billed, so the reply of one account was told as paid by the credits of another. The program now keeps the names of the accounts that are billed.

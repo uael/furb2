@@ -404,6 +404,7 @@ class Flow:
     for l in whole:
       try: l = json.loads(l)
       except ValueError: continue
+      if "again" in l: self.text = ""
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]
 

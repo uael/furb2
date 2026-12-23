@@ -67,7 +67,7 @@ def play(case):
     return time.sleep(60)
   if case == 'error':
     return print('error: unknown option', file=sys.stderr) or sys.exit(1)
-  if case == 'cut':
+  if case == 'cut' and first:
     return begin('x = 1\n', 'y =')
   if case == 'login':
     folder = os.path.join(os.environ['CLAUDE_CONFIG_DIR'], 'projects', 'x')
@@ -108,8 +108,8 @@ CASES = {
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
-  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}], r'\Acut: ', ("    if reply.sent:\n      sys", "    if False:\n      sys")),
-  'refusal': ({}, REPLY[:2], r'\Acut: .*safety check', ("if why not in (", "if why in ('x', ")),
+  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
+  'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check', ("if why not in (", "if why in ('x', ")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,

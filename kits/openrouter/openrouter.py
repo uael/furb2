@@ -10,11 +10,12 @@ What the model thought before a program goes back to it with that program, as th
 of the model and of all that came before. So a past that a compaction changed finds none, no other model reads it, and a lost file costs no more.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
-each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
+each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. The others end the ask, and stderr says
+why: `too long`, `refused`, and `needs a person`."""
 import hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
-AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
+AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
 LONG = re.compile('context length|context window|too long|too many tokens', re.I)
@@ -188,7 +189,7 @@ def listen(request, calls, quiet, stall):
         say(waits='The model thinks', until=None)
   reply.add('' if reply.sent else beside, last=True)
   if why not in ('stop', 'tool_calls'):
-    raise Fault('cut' if reply.sent else 'busy' if why in (None, 'error') else 'refused', ENDS.get(why, 'the reply stopped: %s' % why))
+    raise Fault('refused' if why not in (None, 'error') else 'cut' if reply.sent else 'busy', ENDS.get(why, 'the reply stopped: %s' % why))
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
   return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out, 'usd': used.get('cost'), 'plan': False}, thought
@@ -264,6 +265,8 @@ def main():
       kind, why, until = (*no.args, 0)[:3]
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
+    if kind == 'cut':
+      say(again=True)
     until = max(until, time.time() + min(60, 2 ** tries))
     say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps

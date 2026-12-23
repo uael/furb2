@@ -1,0 +1,194 @@
+"""night: does work go on alone while limits, a lost network, hung replies and kills come, and does each item end or name who must act?
+
+The real furb runs with the real kit claude. A stand-in for Claude Code reads the past that it is given, works on the item whose turn it is,
+and meets the weather of the moment. Three minds always have open items. Each item is three commands that append a line, then an answer.
+Meanwhile the daemon, the keepers and what asks the model are killed. The hours are compressed: a limit lasts 2 seconds, and Claude is
+asked again after 2 seconds of silence. In the morning the weather is clear, and a person answers what was asked of him.
+
+  python3 check/night.py [seconds] [seed]
+  python3 check/night.py --plant    the control: furb is told late that Claude is silent, and the check must see it
+
+The laws: at each moment each open prompt names what it waits on, and a reply that has nothing says why and until when. In the morning each
+item is answered or a question to the people names it. Then each has its one right answer, and each line stands once."""
+import collections, json, os, pathlib, random, re, shutil, signal, socket, subprocess, sys, time
+
+SILENT = 6  # the most seconds for which a reply may have nothing and say nothing, with what a busy machine takes to start two programs
+SKIES = ["clear"] * 6 + ["limit", "both", "offline", "busy", "cut", "hang", "out"]
+
+def play(folder):
+  """One process of Claude Code."""
+  words, sky = sys.argv, json.loads((folder / "sky").read_text())
+  with open(folder / "met", "a") as met: met.write(sky + "\n")
+  tell = lambda **event: print(json.dumps(event), flush=True)
+  fails = lambda why, status=None: tell(type="result", is_error=True, result=why, api_error_status=status)
+  if sky == "both" or sky == "limit" and os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "a":
+    window = {"status": "rejected", "resetsAt": int(time.time()) + 2}
+    tell(type="rate_limit_event", rate_limit_info={**window, "unifiedWindows": {"five_hour": window}})
+    return fails("You have hit your limit")
+  if sky == "offline": return fails("API Error: Connection error.")
+  if sky == "busy": return fails("API Error: 529", 529)
+  if sky == "out": return fails("Please run /login")
+  if sky == "hang": return time.sleep(600)
+  rows = [json.loads(row)["message"] for row in open(words[words.index("--resume") + 1])] if "--resume" in words else []
+  said = "\n\n".join(part["text"] for one in [*rows, json.loads(sys.stdin.read())["message"]] if one["role"] == "user" for part in one["content"])
+  whose = re.findall(r"^#turn\n(\S+) is yours", said, re.M)[-1]
+  item = re.search(rf"^#{re.escape(whose)}\nitem (\d+)$", said, re.M)
+  code = f"""n{item[1]} = globals().get("n{item[1]}", 0) + 1
+try: await bash(f"sleep 0.1; echo {item[1]}.{{n{item[1]}}} >> out.txt") if n{item[1]} < 4 else close({int(item[1]) * 7}, "{whose}")
+except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {item[1]}.{{n{item[1]}}} >> out.txt")""" if item else "tell('I read it')"
+  stream = lambda **event: tell(type="stream_event", event=event)
+  stream(type="message_start", message={"usage": {"input_tokens": 9}})
+  for piece in (code[:40], code[40:]):
+    stream(type="content_block_delta", delta={"type": "text_delta", "text": piece})
+    if sky == "cut": return
+  stream(type="message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 6})
+  tell(type="result", is_error=False, total_cost_usd=0.01, modelUsage={"m": {"contextWindow": 200000}})
+
+if sys.argv[1:2] == ["play"]: sys.exit(play(pathlib.Path(sys.argv[2])))
+
+from kills import TMP, Session
+
+class Night(Session):
+  def __init__(self, seed, plant):
+    super().__init__(TMP / f"furb-night/{os.getpid()}", seed)
+    quiet = 600 if plant else 0.5
+    command = json.dumps([sys.executable, "-B", os.path.abspath(__file__), "play", str(self.folder)])
+    (self.folder / "h/furb.toml").write_text(f"""model = "haiku"
+[kits.claude]
+command = {command}
+accounts = [{{ name = "a", token = {{ env = "NIGHT_A" }} }}, {{ name = "b", token = {{ env = "NIGHT_B" }} }}]
+order = "list"
+quiet = {quiet}
+stall = {quiet + 1.5}
+""")
+    self.env |= {"XDG_STATE_HOME": str(self.folder / "state"), "NIGHT_A": "a", "NIGHT_B": "b"}
+    self.lines, self.items, self.killed, self.asked = [], {}, collections.Counter(), set()
+    self.skies = ["hang"] if plant else SKIES
+    self.sky("clear")
+
+  def sky(self, kind):
+    (self.folder / "sky.new").write_text(json.dumps(kind))
+    (self.folder / "sky.new").rename(self.folder / "sky")
+
+  def say(self):
+    """Say all that was said once more, as a client does after each start, and give the connection."""
+    door = socket.socket(socket.AF_UNIX)
+    try:
+      door.connect(str(self.place / "door"))
+      door.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "abel"}, *self.lines]).encode())
+      return door
+    except OSError: door.close()
+
+  def send(self, **line):
+    self.lines.append(line)
+    if door := self.say(): door.close()
+
+  def open(self):
+    """The open acts as (mind, name, age, act)."""
+    return [(mind, name, time.time() - at, json.loads(said)) for mind, name, at, said in
+      self.rows("select act.mind, act.name, fact.at, fact.said from act join fact on fact.mind = act.mind and fact.row = act.row")]
+
+  def answers(self):
+    """The values with which each item was closed."""
+    names = {(mind, f"prompt{row}"): key for mind, row, key in self.rows("select mind, row, key from log where key like '%item%' and cause = 0")}
+    got = collections.defaultdict(list)
+    for mind, said in self.rows("select mind, said from fact where kind = 'close' and cause > 0 and cut is null"):
+      _, _, name, value, *_ = json.loads(said)
+      if key := names.get((mind, name)): got[int(key.rpartition("item")[2])].append(value)
+    return got, names
+
+  def look(self):
+    """What stands still and does not say why."""
+    for mind, said in self.rows("select mind, said from waits"):
+      for name, on in json.loads(said).items():
+        if not on: self.wrong.append(f"{name} of {mind} names nothing that it waits on")
+    for mind, name, age, act in self.open():
+      if act[0] != "reply" or age < SILENT: continue
+      out = self.place / f"jobs/{mind}.{name}/out"
+      last = out.read_text().splitlines()[-1:] if out.exists() else []
+      if not last: self.wrong.append(f"{name} of {mind} has said nothing for {age:.0f} s")
+      elif (until := json.loads(last[0]).get("until")) and time.time() > until + SILENT: self.wrong.append(f"{name} of {mind} waits for a time that is over: {last[0]}")
+
+  def strike(self):
+    """Kill one thing that runs."""
+    table = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()]
+    keepers = {pid: command for pid, _, command in table if f" keep {self.place}" in command or " keep " in command and str(self.place) in command}
+    asks = [pid for pid, over, _ in table if ".reply" in keepers.get(over, "")]
+    kind = self.chance.choice(["daemon", "keeper", "asks the model"])
+    if kind == "daemon": self.end(); self.start(); self.until("door", 60, self.say).close()  # as a client does
+    elif some := {"keeper": [*keepers], "asks the model": asks}[kind]:
+      try: os.kill(int(self.chance.choice(some)), signal.SIGKILL)
+      except ProcessLookupError: return
+    else: return
+    self.killed[kind] += 1
+
+  def more(self, minds):
+    """Each mind always has two open items."""
+    got, _ = self.answers()
+    for mind in minds:
+      while sum(k not in got for k, whose in self.items.items() if whose == mind) < 2:
+        k = len(self.items) + 1
+        self.items[k] = mind
+        self.send(key=f"item{k}", to=mind, prompt=f"item {k}", shape="int")
+
+  def pass_(self, seconds):
+    minds, began, sky, blow = ["main", "east", "west"], time.monotonic(), 0, 2
+    self.lines = [{"key": f"born {name}", "to": "main", "command": f"/chain {name}"} for name in minds[1:]]
+    self.start()
+    self.until("door", 120, self.say).close()
+    self.until("minds", 60, lambda: len(self.rows("select 1 from log where key = 'born'")) == 3)
+    while (now := time.monotonic() - began) < seconds and not self.wrong:
+      if now > sky: self.sky(self.chance.choice(self.skies)); sky = now + self.chance.uniform(0.3, 2.5)
+      if now > blow: self.strike(); blow = now + self.chance.uniform(0.3, 3)
+      self.more(minds); self.look()
+      time.sleep(0.1)
+
+  def morning(self):
+    """The sky is clear, and a person answers what was asked of him."""
+    self.sky("clear")
+    self.start() if self.daemon.poll() is not None else None
+    self.until("door", 60, self.say).close()
+    began = time.monotonic()
+    while not self.wrong:
+      got, names = self.answers()
+      if len(got) == len(self.items) and not self.open(): break
+      for mind, name, _, act in self.open():
+        if act[0] == "prompt" and act[2] == "@people" and (mind, name) not in self.asked:
+          self.asked.add((mind, name))
+          if not any(of == mind and f"{item} cannot go on: " in act[4] for of, item in names): self.wrong.append(f"a question names no item: {act}")
+          self.send(key=f"yes {mind} {name}", to=mind, answer=name, value="Go on.")
+      self.look()
+      if time.monotonic() - began > 150: self.wrong.append(f"{len(self.items) - len(got)} items have no end. Open: {[(m, n, f'{age:.0f} s', str(a)[:150]) for m, n, age, a in self.open()]}")
+      time.sleep(0.1)
+
+  def judge(self):
+    got, _ = self.answers()
+    for k in self.items:
+      if got[k] != [k * 7]: self.wrong.append(f"item {k} was answered {got[k]}")
+    lines, want = collections.Counter((self.work / "out.txt").read_text().split()), {f"{k}.{n}" for k in self.items for n in (1, 2, 3)}
+    if set(lines) != want or max(lines.values()) > 1: self.wrong.append(f"lines lost {sorted(want - lines.keys())}, too many {[line for line, n in lines.items() if n > 1 or line not in want]}")
+
+def main():
+  words = [word for word in sys.argv[1:] if word != "--plant"]
+  seconds, seed, plant = float(words[0]) if words else 30, int(words[1]) if words[1:] else int(time.time()), "--plant" in sys.argv
+  s = Night(seed, plant)
+  try:
+    s.pass_(seconds); s.morning()
+    if not s.wrong: s.judge()
+  except Exception as why: s.wrong.append(f"{type(why).__name__}: {why}")
+  finally:
+    s.daemon.kill(); s.daemon.wait()
+    subprocess.run(["pkill", "-KILL", "-f", str(s.folder)])
+  met = collections.Counter((s.folder / "met").read_text().split()) if (s.folder / "met").exists() else {}
+  missed = [sky for sky in SKIES if f'"{sky}"' not in met]
+  print(f"seed {seed}, {seconds:.0f} s: {len(s.items)} items in 3 minds, {sum(met.values())} asks of the model, met {dict(met)}, killed {dict(s.killed)}, {len(s.asked)} questions to a person")
+  if missed and seconds >= 60 and not plant: s.wrong.append(f"these never came: {missed}")
+  if plant:
+    seen = any("has said nothing" in one for one in s.wrong)
+    print("the planted silence was seen" if seen else f"NOT SEEN: {s.wrong[:3]}")
+    s.wrong = [] if seen else ["not seen"]
+  else: print("\n".join([f"{len(s.wrong)} faults in {s.folder}", *s.wrong[:12]]) if s.wrong else "no fault")
+  if not s.wrong: shutil.rmtree(s.folder)
+  return bool(s.wrong)
+
+if __name__ == "__main__": sys.exit(main())

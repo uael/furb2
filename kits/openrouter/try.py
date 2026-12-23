@@ -80,7 +80,8 @@ def play(program, url, answers, model='openrouter/maker/one/low', key='a key', t
         json.dump({'model': one, 'system': 'You are furb.', 'turns': said, 'same': 2, 'mind': 'main', 'settings': dict(settings, url=url)}, file)
       ran = subprocess.run([sys.executable, program], cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
   lines = [json.loads(line) for line in ran.stdout.decode().splitlines()]
-  text = ''.join(line.get('text', '') for line in lines)
+  since = max([0] + [at for at, line in enumerate(lines) if 'again' in line])
+  text = ''.join(line.get('text', '') for line in lines[since:])
   return text, [line for line in lines if 'waits' in line], [line['done'] for line in lines if 'done' in line], ran.returncode, ran.stderr.decode()
 
 
@@ -108,11 +109,6 @@ def split(run):
 def as_text(run):
   whole(run)
   assert 'tools' not in asked[-1][1], asked[-1]
-
-
-def cut(run):
-  text, _, done, code, err = run
-  assert (text, done, code) == ('print(1', [], 1) and err.startswith('cut: ') and len(asked) == 1, run
 
 
 def remembers(blocks, times=1):
@@ -159,7 +155,7 @@ CASES = {
   'a limit with a reset': (limit, [(429, {'Retry-After': '4'}, []), (200, {}, WHOLE)], {}),
   'a host that is down': (waited('503', 'busy: '), [(503, {}, []), (200, {}, WHOLE)], {}),
   'a cut before the text': (waited('left before', 'busy: '), [(200, {}, []), (200, {}, WHOLE)], {}),
-  'a cut in the text': (cut, [(200, {}, called('{"program": "print(1')[:1])], {}),
+  'a cut in the text': (waited('left before', 'cut: '), [(200, {}, called('{"program": "print(1')[:1]), (200, {}, WHOLE)], {}),
   'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
   'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
   'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
@@ -192,7 +188,7 @@ PLANTED = {
   'a host that takes no thought back': ("places and no.code == 400", "places and no.code == 401"),
   'a line that forges a turn': ("HEAD.sub(' #', text)", "text"),
   'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
-  'a cut in the text': ("if why not in ('stop', 'tool_calls'):", "if why == 'length':"),
+  'a cut in the text': ("      say(again=True)\n", "      pass\n"),
 }
 
 
