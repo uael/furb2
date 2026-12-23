@@ -20,7 +20,7 @@ def laws(walk):
 def _begun(texts, Walk, name, *given):
   """An agent of that name to which the kit comes."""
   w = Walk(texts, []); w.step("created", name, "script", *given)
-  w.comes = lambda more="", **settings: w.step("kit", "voice", texts["voice"] + more, {"model": "sonnet/low", **settings})
+  w.comes = lambda more="", **settings: w.step("kit", "voice", texts["voice"] + more, {"model": "sonnet/low", "folder": "/kits/voice", **settings})
   w.runs = lambda kind="bash": [n for n, a in w.open.items() if a[0] == kind]
   w.reads = lambda name: [t[1] for t in w.furb.history + w.furb.inbox if t[0] == name]
   w.comes()
@@ -39,7 +39,7 @@ def server(texts, Walk):
   """One server runs. It comes again after each end, later each time, and what keeps it away is told once. In a `furb run` it stays away."""
   w = _begun(texts, Walk, "voice", {"voice": True})
   w.comes("\n# newer")
-  if len(w.runs()) != 1 or not w.open[w.runs()[0]][2][0].endswith("voice.py\" \"$session\" \"$PWD\" \"$furb\" voice"): return f"there run {w.open}"
+  if len(w.runs()) != 1 or not w.open[w.runs()[0]][2][0].endswith("/kits/voice/voice.py \"$session\" \"$PWD\" \"$furb\" voice"): return f"there run {w.open}"
   pauses = []
   for n in range(9):
     w.give(w.runs()[0], [1, "the voice needs uv"])

@@ -104,9 +104,7 @@ held = [
   { law = "The interpreter has no file, no clock and no chance of its own.", at = "interpreter/interpreter.c", line = "SHUT(NOSYS, path_open" },
   { law = "The collector runs at no moment of its own.", case = "check/orders.py the collector runs in the middle of a step" },
   { law = "Chance is new in each session and in each copy, and the same in a replay.", case = "check/breaks.py chance", at = "crates/furb-agent", line = 'from.chance.cast_unsigned()', instead = 'from.chance.cast_unsigned() & 0' },
-]
-gap = [
-  { law = "A person has a way on from a past that does not come out again.", see = "change one call of the log: each message is refused with no next step", lane = "repair" },
+  { law = "A person has a way on from a past that does not come out again.", case = "check/breaks.py halts" },
 ]
 
 [[mistake]]
