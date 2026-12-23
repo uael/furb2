@@ -4,8 +4,8 @@ use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termio
 use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 
 /// The other screen, paste as one text, the mouse with each of its moves, the focus, wide signs as one, the size as it changes, keys with
-/// their names, and what color the paper has.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>1u\x1b[2J";
+/// their names and with their release, and what color the paper has.
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1003h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[2J";
 const LEAVE: &str = "\x1b]22;\x1b\\\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1003l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
@@ -19,6 +19,8 @@ pub(crate) struct Term {
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Input<'a> {
   Key(&'a str),
+  /// A key that went up again. A terminal that does not tell it gives none.
+  Release(&'a str),
   Text(&'a str),
   Paste(&'a str),
   Mouse { what: &'static str, x: usize, y: usize },
@@ -132,7 +134,7 @@ fn next<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)> {
             return Some((Input::Key(if sign == ' ' { "alt+space" } else { arena.text(format_args!("alt+{sign}")) }), 1 + sign.len_utf8()));
           }
           Input::Key(name) => Input::Key(arena.text(format_args!("alt+{name}"))),
-          other @ (Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
+          other @ (Input::Release(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
         };
         Some((input, size + 1))
       }
@@ -196,7 +198,9 @@ fn sequence<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)>
     return Some((moused(mouse, last), size));
   }
   let mut numbers = words.split(';').map(|word| word.split(':').next().and_then(|word| word.parse().ok()).unwrap_or(0));
-  let (one, mods) = (numbers.next().unwrap_or(0), numbers.next().unwrap_or(0));
+  // Caps lock and num lock are held beside each key and change no name.
+  let (one, mods) = (numbers.next().unwrap_or(0), numbers.next().map_or(0, |mods: u32| (mods.saturating_sub(1) & 0b11_1111) + 1));
+  let up = words.split(';').nth(1).is_some_and(|word| word.ends_with(":3"));
   let input = match (last, one) {
     (b'~', 200) => {
       let text = bytes.get(size..)?;
@@ -229,6 +233,11 @@ fn sequence<'a>(bytes: &'a [u8], arena: Arena<'a>) -> Option<(Input<'a>, usize)>
     _ if words.starts_with('?') => Input::Nothing,
     _ => letter(last, mods, arena),
   };
+  let input = match input {
+    Input::Key(name) if up => Input::Release(name),
+    Input::Text(sign) if up => Input::Release(if sign == " " { "space" } else { sign }),
+    input @ (Input::Key(_) | Input::Release(_) | Input::Text(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => input,
+  };
   Some((input, size))
 }
 
@@ -238,7 +247,7 @@ fn named(code: u32, mods: u32, arena: Arena<'_>) -> Input<'_> {
     9 => held("tab", mods, arena),
     13 | 57414 => held("enter", mods, arena),
     27 => held("esc", mods, arena),
-    32 => held("space", mods, arena),
+    32 if mods > 2 => held("space", mods, arena),
     127 => held("backspace", mods, arena),
     57344..=63743 => Input::Nothing,
     _ => match char::from_u32(code) {
@@ -296,6 +305,14 @@ mod tests {
     let names = ["enter", "shift+enter", "alt+left", "alt+b", "ctrl+c", "ctrl+c", "shift+tab", "backspace", "f1", "delete", "esc"];
     let want: Vec<Input> = [Input::Text("hé")].into_iter().chain(names.map(Input::Key)).collect();
     assert_eq!(all(bytes), (want, 4));
+  }
+
+  #[test]
+  fn a_key_that_goes_up_is_no_second_press() {
+    let up = Input::Release;
+    let bytes = b"\x1b[32;1:3u\x1b[97;1:3u\x1b[97;65:3u\x1b[99;5:3u\x1b[1;1:3D\x1b[3;1:3~\x1b[1;1:2D\x1b[32;1:2u\x1b[32;1u\x1b[57441;2:3u";
+    let want = [up("space"), up("a"), up("a"), up("ctrl+c"), up("left"), up("delete"), Input::Key("left"), Input::Text(" "), Input::Text(" "), Input::Nothing];
+    assert_eq!(all(bytes), (want.into(), 0));
   }
 
   #[test]
