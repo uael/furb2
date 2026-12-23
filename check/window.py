@@ -62,8 +62,10 @@ class Window:
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
   def daemon(self, must=True):
     """Kill the daemon as a crash does."""
-    done = subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"])
-    assert not must or not done.returncode, "no daemon ran"
+    end = time.monotonic() + 10  # the sign of the link can still be that of the daemon before
+    while subprocess.run(["pkill", "-KILL", "-f", f"furb serve {self.room}"]).returncode and must:
+      assert time.monotonic() < end, "no daemon ran"
+      self.rest(0.05)
   def kill(self):
     os.kill(self.pid, signal.SIGKILL); os.close(self.fd); os.waitpid(self.pid, 0)  # closed first: on macOS a process ends only when its terminal has taken all that it wrote
   def said(self):

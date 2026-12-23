@@ -7,14 +7,14 @@ PLANTS = [
   ("a compaction loses the list", '"set", "forget")\nasync def listed', '"set")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
   ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
-  ("a kit in the home of furb brings no skill", 'await home + "/kits/*", ', ""),
+  ("a kit in the home of furb brings no skill", '"$FURB_HOME/kits/*", ', ""),
   ("a kit that is off brings its skill", 'if f"kits.{kit}.on = false" not in await on:', "if True:"),
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
   ("a look that began first tells its old list last", "if found is me.skills:", "if True:"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
 ]
 # compact can be turned off, none is off, and plain is on and has no code for a mind.
-KITS = {"/home of furb/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none": "n", "furb:kits/plain": "p", "furb:kits/skills": "z"}
+KITS = {"$FURB_HOME/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none": "n", "furb:kits/plain": "p", "furb:kits/skills": "z"}
 
 def files(walk):
   text = lambda name: f"---\nname: {name}\ndescription: Use when {name}.\n---\n"
@@ -29,12 +29,11 @@ def files(walk):
   }
 
 def world(walk):
-  """Answer as furb does where its home stands and which kits are on."""
+  """Answer as furb does which kits are on."""
   give, walk.home = walk.give, True
   def answer(name, value=None, error=None):
     kind, _, words = walk.open[name]
     on = {**{kit: kit in walk.on for kit in ("compact", *walk.kits)}, "none": False, "plain": True}
-    if kind == "bash" and "FURB_HOME" in words[0]: value, error = [0, "/home of furb"], None
     if kind == "config" and words[0] == "kits": value, error = "".join(f"kits.{kit}.on = {str(is_on).lower()}  (default)\n" for kit, is_on in on.items()), None
     give(name, value, error)
   walk.give = answer
@@ -66,10 +65,9 @@ def finish(walk):
     walk.command("/skill c"); walk.rest(); walk.law("less" in walk.kernel.names, "gone", "the code of c does not run")
     good = lambda name: walk.give(name, walk.good(walk.open[name][0], walk.open[name][2]))
     walk.command("/forget keep=[] in short")
-    for kind in "files", "config":  # this look knows the kits that are on, and still waits for the home
-      for name in [name for name, one in walk.open.items() if one[0] == kind]: good(name)
+    for name in [name for name, one in walk.open.items() if one[0] == "config"]: good(name)  # this look knows the kits that are on, and still waits for the files
     old = [*walk.open]
     walk.on.remove("compact"); walk.step("kit", "compact", None)
-    while late := [name for name, (kind, *_) in walk.open.items() if name not in old and kind in ("bash", "config", "files")]: good(late[0])
+    while late := [name for name, (kind, *_) in walk.open.items() if name not in old and kind in ("config", "files")]: good(late[0])
     walk.rest(); walk.say(""); walk.rest()  # what began before the change ends last, and asked() reads the list
     walk.law("less" not in walk.kernel.names, "gone", "compact is off, and the code of its skill still runs")

@@ -62,7 +62,7 @@ impl Here {
   }
 
   fn places(&self) -> Places {
-    Places { folder: self.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone() }
+    Places { folder: self.folder.clone(), home: self.home.clone(), furb: self.shipped.root.clone(), kept: self.shipped.home.clone() }
   }
 
   /// The settings of now, as one that looks at the files alone sees them.

@@ -9,15 +9,15 @@ async def skill(name):
   holds(f"skill {name}") or say(f"skill {name}", text)
 
 # What follows is in no text that you read at your start. await read("furb:kits/skills/mind.py", span()) shows it.
-PLACES = "~/.agents", ".furb/kits/*", ".claude", ".agents"
+PLACES = "furb:kits/*", "$FURB_HOME/kits/*", "~/.agents", ".furb/kits/*", ".claude", ".agents"
 
 @on("born", "kit", "set", "forget")
 async def listed(*_):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins."""
   found = me.skills = {}
-  home, on = bash("echo -n ${FURB_HOME:-~/.furb}"), config("kits")
-  home.first = on.first = True
-  for path, text in await files([top + "/skills/*/SKILL.md" for top in ("furb:kits/*", await home + "/kits/*", *PLACES)], most=1500, first=True):
+  on = config("kits")
+  on.first = True
+  for path, text in await files([top + "/skills/*/SKILL.md" for top in PLACES], most=1500, first=True):
     *_, kit, _, name, _ = path.split("/")
     front = defaultdict(str, re.findall(r"(?m)^ *(\w+): *(.*\S)", text.split("\n---")[0]))
     if f"kits.{kit}.on = false" not in await on: found[name] = name + " (runs code)" * bool(front["furb"]) + ": " + front["description"], path, path[:-8] + front["furb"]

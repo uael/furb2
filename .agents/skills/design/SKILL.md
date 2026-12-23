@@ -335,6 +335,7 @@ What the model must see of this, beside the code itself:
 
 - The last line of each turn names what still runs for that prompt and since when, so it never has to guess or to ask.
 - A path that starts with `furb:` reads any file that furb ships, the kernel too, so a mind can look up each thing that its text leaves out.
+- A path that starts with `$FURB_HOME/` is in the folder that furb keeps for the person, set or not. 92. Before, each mind started a process at its birth to ask where that folder is (45).
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
 Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
