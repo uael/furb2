@@ -177,6 +177,8 @@ lines = [
   { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", at = "window" },
   { says = "Each change of furb that he asked for says whether the furb that he uses has it by now.", at = "window" },
   { says = "A reply in which an agent only waits shows no program.", at = "window" },
+  { says = "Each subject that he has going shows in one row how far it is, as steps done of all or its last result, so he never asks where one stands.", at = "window" },
+  { says = "When something that had failed works again, one quiet line says that it does and what had stopped it.", at = "window" },
 ]
 
 [[story]]
@@ -220,6 +222,7 @@ lines = [
   { says = "One message of his that answers several open questions by their numbers closes each of them.", at = "kits/choose" },
   { says = "When an agent cannot reach a file that he can, such as a picture behind a login, it asks him for that file at once and goes on with the rest.", at = "text" },
   { says = "An agent puts more than words into its answer: a chart, a table that he sorts, a row of images, a form or a few buttons, and what he presses there comes back to it as his choice.", at = "window" },
+  { says = "While he answers a question with an empty input, ctrl+c refuses that question at once, with no second press.", at = "window" },
 ]
 
 [[story]]
@@ -314,6 +317,7 @@ lines = [
   { says = "After a fault of its own program the window stands there again by itself with the draft, and he never lands in the shell with an error from the inside.", at = "crates/furb-window" },
   { says = "However the window ends, by a key, a fault or a signal, the shell after it gets each key, the pointer and the screen as they were before.", at = "crates/furb-window" },
   { says = "The largest session also opens with no saved memory, by a play of its whole log, and the window shows how far it is.", at = "crates/furb-session" },
+  { says = "A key reloads the window at once with the draft kept, and the palette shows that key beside the command.", at = "window" },
 ]
 
 [[story]]
@@ -339,6 +343,7 @@ lines = [
   { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
   { says = "An open session works on the newest furb within a minute after it landed, however long its past is.", at = "crates/furb-session" },
+  { says = "A person opens one plain list in the window with each large change of the work under way, ticked or not, and it is right within seconds of each landing with no command of his.", at = "window" },
 ]
 
 [[story]]
@@ -471,6 +476,7 @@ lines = [
   { says = "A session that he removes goes with all its files to the trash of his system, and no empty row of it stays.", at = "crates/furb-session" },
   { says = "A session with no folder says so in the top and in the list.", at = "window" },
   { says = "He keeps a session or an agent at the top of its list, and puts sessions into groups that he names.", at = "window" },
+  { says = "A session begun with no folder has a place of its own for its files, and he can open it.", at = "crates" },
 ]
 
 [[story]]
@@ -492,6 +498,7 @@ lines = [
   { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", at = "crates/furb-session" },
   { says = "He puts an agent away from its row, finds it again under what was put away, and one press opens it with all that it knew.", at = "kits/agents" },
   { says = "A session and its pane have one name: a new name for one is the name of both, and the old one still finds it.", at = "kits/rex" },
+  { says = "When he chooses at the input who reads him, the page goes to that agent at once, as after a press in the list of agents.", at = "window" },
 ]
 
 [[story]]
@@ -537,6 +544,7 @@ lines = [
   { says = "After @ the letters that he types need not touch in the name: hidden files and those outside of the folder are found too, the best first, with the letters marked.", at = "window" },
   { says = "Python in the input has a history and grey rests of its own, apart from those of his messages.", at = "window" },
   { says = "A command that he types by the name that it has in Claude Code, Codex, opencode or Pi offers the one that does it here.", at = "window" },
+  { says = "The grey rest never offers a command that failed or a path that is gone when another earlier line fits as well.", at = "window" },
 ]
 
 [[story]]
@@ -558,6 +566,7 @@ lines = [
   { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git" },
   { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
   { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind" },
+  { says = "He sees all the ways that a talk took, with the points where he went back, and moves from one to another by a press.", at = "kits/rewind" },
 ]
 
 [[story]]
@@ -641,7 +650,7 @@ way = [
 lines = [
   { says = "He changes the model and its effort of any agent at any time, by a press or a command.", run = "window:effort", at = "window" },
   { says = "The list of models is current, with what each can read, and each answer says which version gave it.", at = "kits/claude" },
-  { says = "He signs in to OpenRouter from the window.", at = "kits/openai" },
+  { says = "He signs in to OpenRouter from the window.", run = "window:router_in", at = "kits/openai" },
   { says = "A model on his own machine works beside the others, and is found by itself.", at = "kits/openai" },
   { says = "He says which models are cheap and which are for hard work, and how much one may think, and furb chooses by that.", at = "crates/furb-config" },
   { says = "The provider of a stranger works as those that come with furb.", run = "no-privilege", at = "kits" },
@@ -693,6 +702,7 @@ lines = [
   { says = "He sees what each kit or service, such as the voice, has cost since it began.", at = "window" },
   { says = "When an agent has a bound on what it may spend, the window shows what is used of it beside the bound.", at = "kits/ceiling" },
   { says = "He sees what share of all use of an account is that of furb, beside what his other programs spend there.", at = "kits/spending" },
+  { says = "He can ask how many minutes and how many tokens a feature takes now, from his wish until he uses it.", at = "kits/spending" },
 ]
 
 [[story]]
@@ -788,6 +798,8 @@ lines = [
   { says = "He can begin a task that asks nobody: each choice takes what is recommended, and at the end he reads which ones.", at = "kits/choose" },
   { says = "The window shows what furb begins by itself, when it comes next and how the last run ended, and a press starts, pauses or ends it.", at = "window" },
   { says = "At an hour that he sets an agent opens a report for him in a pane of its own, and takes no key from what he types.", at = "kits/rex" },
+  { says = "While work that he gave goes on, its agent asks itself every 15 minutes what is done, what stands still and what it does about that, and he hears only what changed.", at = "text" },
+  { says = "For work with an end in sight he reads, where he follows it, when it should be done, newly reckoned at each step.", at = "window" },
 ]
 
 [[story]]
@@ -866,6 +878,8 @@ lines = [
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "window" },
   { says = "furb runs on Windows, with its paths, drive letters and line ends, and until then it says so there and names the way that works. That something works there is said only after a run on a real Windows machine.", at = "crates/furb" },
   { says = "He opens any of his sessions in a browser with nothing to install, and reads, speaks and answers there as in the window.", at = "crates/furb-protocol" },
+  { says = "On the day that the desktop app lands he reads where he looks for it how he gets it and starts it.", at = "docs" },
+  { says = "The desktop app runs on a Mac first, and on Windows and Linux from the same code.", at = "crates" },
 ]
 
 [[story]]
