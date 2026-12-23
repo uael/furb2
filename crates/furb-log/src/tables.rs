@@ -1,15 +1,18 @@
-//! The tables of the file, and which older ones this furb can go on with.
+//! The tables of the file, which files are a log at all, and which older ones this furb can go on with.
 
 use crate::{Fault, Log, Result};
 use rusqlite::{Connection, OpenFlags};
-use std::{path::Path, time::Duration};
+use std::{fs, io::{self, Read as _}, path::Path, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
 const VERSION: i64 = 2;
 
-/// What tells a log from the file of another program, as `application_id`: the letters `furb`.
-const FURB: i64 = 0x6675_7262;
+/// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
+const FURB: i32 = i32::from_be_bytes(*b"furb");
+
+/// How each file of SQLite begins.
+const SQLITE: &[u8] = b"SQLite format 3\0";
 
 /// Each commit waits until the disk itself has it, since a call starts right after it.
 const COMMITS: &str = "
@@ -40,14 +43,61 @@ create temp view if not exists shown as
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
-  let mut db = Connection::open(path)?;
-  let number = |name: &str| db.query_row(&format!("pragma {name}"), [], |r| r.get::<_, i64>(0));
-  let (owner, version) = (number("application_id")?, number("user_version")?);
-  let (any, log): (bool, bool) = db.query_row("select count(*) > 0, coalesce(max(name = 'log'), false) from sqlite_master where type = 'table'", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
-  // The first logs had no number of their own, so a table tells them.
-  if owner != FURB && (owner != 0 || any && !log && version == 0) {
-    return Err(Fault(format!("{}: another program made this file, so it stays as it is. Move it away and furb begins a new session", path.display())));
+  if !path.exists() {
+    begun(path)?;
   }
+  known(path)?;
+  let mut db = Connection::open(path)?;
+  checked(&db, path)?;
+  db.execute_batch(COMMITS)?;
+  tables(&mut db)?;
+  Ok(Log { db })
+}
+
+/// Makes a new log beside its place, and then puts it there whole. So an empty file in that place is never a log that was only begun.
+fn begun(path: &Path) -> Result<()> {
+  let mut beside = path.as_os_str().to_owned();
+  beside.push("-wal");
+  if Path::new(&beside).exists() {
+    return Err(refused(path, "is gone, and what was last written to it still stands beside it"));
+  }
+  let new = path.with_added_extension("new");
+  if new.metadata().is_ok_and(|found| found.len() > 0) {
+    known(&new)?;
+  }
+  let mut db = Connection::open(&new)?;
+  tables(&mut db)?;
+  db.close().map_err(|(_, why)| why)?;
+  fs::rename(&new, path).map_err(|why| Fault(format!("{}: {why}", path.display())))
+}
+
+/// Refuses a file that is no log of furb, and changes nothing in it.
+fn known(path: &Path) -> Result<()> {
+  let at = |why: io::Error| Fault(format!("{}: {why}", path.display()));
+  let mut head = Vec::new();
+  fs::File::open(path).and_then(|file| file.take(72).read_to_end(&mut head)).map_err(at)?;
+  let id = match head.last_chunk() {
+    Some(id) if head.len() == 72 && head.starts_with(SQLITE) => i32::from_be_bytes(*id),
+    _ => return Err(refused(path, &format!("is no log of furb: it begins with {:?}", String::from_utf8_lossy(head.get(..head.len().min(24)).unwrap_or_default())))),
+  };
+  if id == FURB {
+    return Ok(());
+  }
+  // The first logs had no such number. To look for their tables, SQLite opens the file for reading alone.
+  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
+  let ours = id == 0 && version > 0 && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])?;
+  if ours { Ok(()) } else { Err(refused(path, "is a database of another program")) }
+}
+
+fn refused(path: &Path, what: &str) -> Fault {
+  let folder = path.parent().unwrap_or(path);
+  Fault(format!("{} {what}. furb changed nothing. Put the log of this session back there, or move {} away to begin a new session", path.display(), folder.display()))
+}
+
+/// Refuses a log of a newer furb, and one that this furb cannot play again. It stays as it is.
+fn checked(db: &Connection, path: &Path) -> Result<()> {
+  let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
   if version > VERSION {
     return Err(Fault(format!(
       "{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one",
@@ -55,19 +105,22 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
     )));
   }
   // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
-  if version < 2 && log {
+  if version < 2 && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
     return Err(Fault(format!(
       "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
       path.display()
     )));
   }
-  db.execute_batch(COMMITS)?;
+  Ok(())
+}
+
+/// Makes the tables that are missing, in one transaction.
+fn tables(db: &mut Connection) -> Result<()> {
   let to = db.transaction()?;
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
-  to.commit()?;
-  Ok(Log { db })
+  Ok(to.commit()?)
 }
 
 /// The file of a session that another daemon may write now, for reading alone.

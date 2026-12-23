@@ -13,7 +13,7 @@ use furb_protocol::Site;
 use furb_session::Session;
 use furb_window::Far;
 use serde_json::Value;
-use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::PermissionsExt as _, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -118,8 +118,11 @@ fn serve(here: &Here) -> Result<()> {
     let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
     let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
     let socket = site.socket();
-    if socket.exists() {
-      fs::remove_file(&socket).map_err(Fault::at(&socket))?;
+    match fs::symlink_metadata(&socket) {
+      Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,
+      Ok(_) => return Err(Fault::Refused(format!("{} is no socket, and furb changed nothing. Move it away, then start furb again", socket.display()))),
+      Err(why) if why.kind() == io::ErrorKind::NotFound => {}
+      Err(why) => return Err(Fault::at(&socket)(why)),
     }
     sessions::keep(here)?;
     far::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
