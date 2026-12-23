@@ -16,6 +16,8 @@ use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
 use serde_json::json;
 use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
+const DOOR: &str = "door";
+
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
   shipped: Shipped,
@@ -50,9 +52,9 @@ impl Here {
       name = format!("{name}-{once}");
     }
     let session = place.join("sessions").join(name);
-    if SocketAddr::from_pathname(session.join("door")).is_err() {
-      return Err(Fault::Refused(format!("the path of {} is too long, since the system opens no socket at a path of more than about 100 characters: give FURB_HOME a shorter one", session.display())));
-    }
+    // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
+    let door = session.join(DOOR);
+    SocketAddr::from_pathname(&door).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", door.display(), door.as_os_str().len())))?;
     fs::create_dir_all(&session).map_err(Fault::at(&session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
@@ -78,7 +80,7 @@ impl Here {
   }
 
   pub(crate) fn door(&self) -> PathBuf {
-    self.session.join("door")
+    self.session.join(DOOR)
   }
 }
 

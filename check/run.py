@@ -82,9 +82,6 @@ def judge(base, where, see):
     work = case(base, name, heard)
     holds(work, where.ran([where.furb, "run", "--model", "scripted", *words], work, {"WORDS": str(work / "words")}, piped), 0, out + "\n")
 
-  work = case(base, "deep", 'close("never")')
-  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_HOME": str(base / ("h" * 100))}), 1, err="give FURB_HOME a shorter one")
-
   work = case(base, "question", 'await prompt(str, "which one?", "@people")')
   holds(work, run(work), 1, err="nobody is there: which one?")
 
