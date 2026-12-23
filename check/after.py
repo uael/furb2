@@ -33,6 +33,7 @@ def over(folder, whole):
       except OSError: pass
     time.sleep(0.05)
   if whole: shutil.rmtree(folder, ignore_errors=True)
+  elif os.path.exists(f"{folder}/.of"): os.utime(f"{folder}/.of")  # aired() of check/kills.py takes it away an hour from now
 
 if __name__ == "__main__":
   *folders, last = [*sys.stdin.read().splitlines()] or [""]

@@ -23,6 +23,8 @@ leaves no call open.
 # ///
 import atexit, collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, threading, time
 
+import after
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
@@ -76,7 +78,20 @@ def goes(folder):
       AFTER.append(subprocess.Popen([sys.executable, "-S", "-B", str(ROOT / "check/after.py")], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True))
       atexit.register(lambda: (AFTER[0].stdin.write("well\n"), AFTER[0].stdin.close()))
     AFTER[0].stdin.write(f"{folder}\n"); AFTER[0].stdin.flush()
+  if folder.parent == pathlib.Path("/tmp").resolve(): (folder / ".of").write_text(str(os.getpid())); aired()
   return folder
+
+@functools.cache
+def aired(base=pathlib.Path("/tmp").resolve()):
+  """Take away each folder in /tmp whose run ended an hour ago, which says its pid in `.of` or, for a test of a crate, in its name. Runs with a fault left theirs to be read, and in five hours 250 of them held 14 GB."""
+  for old in base.glob("furb-*"):
+    with contextlib.suppress(OSError, ValueError):
+      if (mark := old / ".of").exists(): pid = int(mark.read_text())
+      elif found := re.fullmatch(r"furb-count-\w+-(\d+)", old.name): pid, mark = int(found[1]), old
+      else: continue
+      try: os.kill(pid, 0)
+      except ProcessLookupError:
+        if time.time() - mark.stat().st_mtime > 3600: after.over(str(old), True)
 
 @functools.cache
 def sweep(base):
@@ -374,8 +389,14 @@ def swept():
     (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
   sweep(base)
   left = {one.name for one in base.iterdir()}
+  for name, pid, age in ("sent-a", gone.pid, 4000), ("sent-b", late.pid, 0), ("sent-c", os.getpid(), 4000), ("sent-d", "", 4000), (f"count-open-{gone.pid}", None, 4000):
+    (one := base / f"furb-{name}").mkdir()
+    if pid: (one / ".of").write_text(str(pid)); os.utime(one / ".of", (time.time() - age,) * 2)
+    os.utime(one, (time.time() - age,) * 2)
+  aired(base)
+  aired_ = {one.name for one in base.glob("furb-*")}
   shutil.rmtree(base)
-  return left == {str(late.pid), str(os.getpid())}
+  return left == {str(late.pid), str(os.getpid())} and aired_ == {"furb-sent-b", "furb-sent-c", "furb-sent-d"}
 
 def main():
   plant, words = "--plant" in sys.argv, [int(time.time()) if x == "now" else int(x) for x in sys.argv[1:] if x != "--plant"]
