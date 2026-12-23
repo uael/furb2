@@ -45,10 +45,10 @@ lines = "At a limit the next account answers the same request, and nothing runs 
 
 Keep three groups: now, next and later. Take them in this order, and the first answer that differs decides:
 
-1. What stops a person who uses it today.
+1. What stops a person who uses it today, and a fault that costs tokens at each reply.
 2. What he asked to have now. It goes to the top at once, before all that is planned, and its expert hears it from you or from him.
 3. What makes a whole way work for the first time, before what makes three ways half work.
-4. What others stand on, and what is most likely to be wrong.
+4. What others stand on, and what is hardest or most likely to be wrong: it changes how the simple parts are made.
 5. What he meets often, before what he meets once.
 
 What is now is small enough that each line of it has somebody at work. When something comes in, something goes out. Say no by leaving it in later, with its reason.
