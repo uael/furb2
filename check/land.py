@@ -4,7 +4,7 @@ The proof is check/all.py, then check/ready.py, which does a real task on Sonnet
 tag stays where it was. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
 
 --look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
-import pathlib, subprocess, sys
+import pathlib, re, subprocess, sys
 sys.dont_write_bytecode = True
 from kills import TMP
 
@@ -36,6 +36,20 @@ def look(names):
     for other in ["main", *names[n + 1:]]:
       if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files)}")
 
+def prove():
+  """Prove the tree whole. The checks that the branches change come first, since those fail most and a landing then ends at once. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks. Both move nothing."""
+  names = must(sys.executable, "-B", "-c", "from all import LANES; print(*[name for lane in LANES for name, _ in lane])", at=TREE / "check").split()
+  changed = {pathlib.Path(path).stem for path in must("git", "diff", "--name-only", "main", "land", "--", "check").split()}
+  first = [name for name in names if {name, {"walks": "orders", "control": "kills"}.get(name)} & changed]
+  for some in filter(None, (first, [name for name in names if name not in first])):
+    code, out = ran(sys.executable, "-B", "check/all.py", *some)
+    print(out.rstrip(), flush=True)
+    if not code: continue
+    for name in re.findall(r"(?m)^(\w+): \d+ faults", out):
+      again = ran(sys.executable, "-B", "check/all.py", name)[0]
+      print(f"{name}, once more by itself: {'fails again' if again else 'holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close'}", flush=True)
+    sys.exit("nothing moved: a check does not hold")
+
 def main():
   words = sys.argv[1:]
   if "--look" in words: return look([word for word in words if word != "--look"])
@@ -51,7 +65,7 @@ def main():
       files = must("git", "diff", "--name-only", "--diff-filter=U")
       ran("git", "merge", "--abort")
       sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files}")
-  if ran(sys.executable, "-B", "check/all.py", told=True)[0]: sys.exit("nothing moved: a check does not hold")
+  prove()
   if not free and ran("uv", "run", "-q", "--no-project", "--with", "pyte", "python", "-B", "check/ready.py", told=True)[0]: sys.exit("nothing moved: the real task does not hold")
   must("git", "merge", "-q", "--ff-only", "land", at=ROOT)
   if not free: must("git", "tag", "-f", "ready", at=ROOT)
