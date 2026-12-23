@@ -151,6 +151,11 @@ def talked(i):
 
 folds = state("folds")
 
+@part("hides")
+def hides(a):
+  """Whether an act is housekeeping, such as a file that a kit keeps for itself, so that nobody needs to see it."""
+  return False
+
 # The program block: what a mind did, as the program that it wrote, with what came of each line under that line.
 
 FEW = 12  # the most lines of a program that show while it is written
@@ -161,8 +166,10 @@ def program(i):
   a = i.act
   if a.error and not a.value: return column("", text((plain(str(a.error)), "bad" if a.error != "stopped" else "dim"), lead=("✗ ", "bad") if a.error != "stopped" else ("■ ", "dim"), most=6, left=2))
   if a.end is None: return writes(a)
-  code, those = str(a.value[0]), sorted(programs.get((a.mind, a.name), []), key=lambda b: b.row)
+  code, made = str(a.value[0]), sorted(programs.get((a.mind, a.name), []), key=lambda b: b.row)
+  those = [b for b in made if not show("hides", b)]
   bad = fell(a)
+  if made and not those and not bad: return None
   plan = planned(a, code, those, bad)
   if not plan["of"] and not bad: return None
   live_ = [b for b in those if b.end is None]
@@ -448,7 +455,7 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 # What goes on now.
 
-def going(): return [a for a in running() if a.kind != "prompt"]
+def going(): return [a for a in running() if a.kind != "prompt" and not show("hides", a)]
 
 def named(mind, name):
   if name == "clock": return "a timer"
