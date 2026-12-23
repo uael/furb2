@@ -1,8 +1,9 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Caller, Look, MAIN};
+use crate::{Asked, Begin, Caller, Look, MAIN};
 use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
 use serde_json::{Value, json};
+use std::collections::BTreeMap;
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
@@ -10,9 +11,14 @@ const MOST: usize = 32 << 20;
 #[derive(Deserialize)]
 struct Line {
   who: Option<String>,
-  entries: Option<i64>,
+  entries: Option<BTreeMap<String, i64>>,
   last: Option<i64>,
   before: Option<i64>,
+  past: Option<i64>,
+  #[serde(default)]
+  agents: bool,
+  begin: Option<Begin>,
+  end: Option<String>,
   most: Option<i64>,
   look: Option<String>,
   files: Option<Vec<String>>,
@@ -47,10 +53,17 @@ impl Caller {
     if let Some(from) = line.entries {
       (self.from, self.last) = (Some(from), line.last);
     }
+    let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
     if let Some(before) = line.before {
-      return Ok(Asked::Older { before, most: line.most.unwrap_or(400).clamp(0, 4000) });
+      return Ok(Asked::Older { to, before, most: line.most.unwrap_or(400).clamp(0, 4000) });
     }
     if let Some(key) = line.look {
+      if line.agents {
+        return Ok(Asked::Agents { key });
+      }
+      if let Some(row) = line.past {
+        return Ok(Asked::Past { to, key, row });
+      }
       let most = line.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
       let look = match (line.files, line.paths) {
         (Some(patterns), _) => Look::Files { patterns, most },
@@ -59,10 +72,15 @@ impl Caller {
       };
       return Ok(Asked::Look { key, look });
     }
-    let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
-    if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
+    let Line { begin, end, key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
+    if key.is_empty() && ([&say, &ask, &command, &stop, &answer, &end].iter().any(|one| one.is_some()) || begin.is_some()) {
       return Err("an event needs a key".to_owned());
+    }
+    if let Some(begin) = begin {
+      return Ok(Asked::Begin { label: to, key, begin });
+    }
+    if let Some(how) = end {
+      return Ok(Asked::End { to, key, delete: how == "delete" });
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name, key, value });
@@ -70,7 +88,7 @@ impl Caller {
     let words = if let Some(text) = say {
       vec![json!("message"), json!(self.who), json!(reader), json!(about), json!(text)]
     } else if let Some(text) = ask {
-      vec![json!("ask"), Value::Null, json!(if answer_type.is_empty() { "str" } else { &answer_type }), json!(text), json!(first_programs)]
+      vec![json!("ask"), Value::Null, json!(if answer_type.is_empty() { "str" } else { &answer_type }), json!(text), json!(first_programs), json!(self.who)]
     } else if let Some(text) = command {
       vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {

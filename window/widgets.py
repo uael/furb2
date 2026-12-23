@@ -35,17 +35,18 @@ where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and
 @widget("room")
 def room():
   sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"]) for k, p in state("sent").items() if p["text"]]
-  if not items and not sent and me.first <= 1: return show("welcome")
+  if not items and not sent and not behind(): return show("welcome")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height: more()
-  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and me.first > 1 else []
+  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "")
 
 @on("grown")
-def grown(many):
-  if where.at is not None: where.at += many
-  if now.seek and now.looks: find(1)
+def grown(many, place):
+  """So many things came at this place. None says that all of a past that was asked for is here."""
+  if where.at is not None and place <= where.at: where.at += many
+  if not many and now.seek and now.looks: find(1)
 
 def scroll(rows):
   """Move by rows, up when it is above zero."""
@@ -115,7 +116,8 @@ def worked(i):
   wide = folds.get(i.key, not over)
   bad = sum(raised(a) or bool(a.error) and a.error != "stopped" or a.kind == "bash" and bool(a.value) and a.value[0] != 0 for a in did)
   lasted = max(a.end or me.now for a in did) - i.at
-  count = [many(n, w) for k, w in (("reply", "program"), ("bash", "command"), ("read", "read"), ("write", "write"), ("edit", "edit"), ("agent", "agent"), ("ask", "question")) if (n := sum(a.kind == k for a in did))]
+  count = [many(n, w) for k, w in (("reply", "program"), ("bash", "command"), ("read", "read"), ("write", "write"), ("edit", "edit"), ("ask", "question")) if (n := sum(a.kind == k for a in did))]
+  if n := sum(a.kind == "talk" and "begin" in a.words[1] for a in did): count.append(many(n, "agent"))
   if over and not count: return None
   said = " · ".join(count)
   who = [] if i.agent == "main" else [(i.agent + " ", "dim bold")]
@@ -143,7 +145,10 @@ def label(a):
     case "files", [paths, *_]: return [("look at ", "dim"), short(", ".join(paths))]
     case "reply", [model, *_]: return [f"{a.agent} writes", (f" with {model}", "dim")]
     case "ask", [to, answer_type, asked, *_]: return [(f"ask {'itself' if to == a.agent else to} ", "dim"), short(asked)]
-    case "agent", [name, *_]: return [("start ", "dim"), name]
+    case "talk", [to, {"begin": how}]: return [(f"copy {how['source']} as " if how.get("source") else "start ", "dim"), a.value if isinstance(a.value, str) else to]
+    case "talk", [to, {"end": _}]: return [("end ", "dim"), to]
+    case "talk", [to, {"look": _}]: return [("look at ", "dim"), to or "the agents"]
+    case "talk", [to, *_]: return [("talk to ", "dim"), to]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
 def opened(a): return folds.get(f"{a.agent} {a.name}", False)
@@ -559,7 +564,7 @@ def find(step):
       where.at, where.skip, now.looks = at, 0, False
       if items[at].sort == "work": folds[items[at].key] = True
       return
-  now.looks = step > 0 and me.first > 1
+  now.looks = step > 0 and bool(behind())
   if now.looks: more()
   else: notice(f"nothing {'older' if step > 0 else 'newer'} holds {now.seek}", "warn", 3)
 

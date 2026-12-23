@@ -12,7 +12,7 @@ the widgets of furb: top, room, talk, work, call, requests, runs, questions, not
   @on("entry")          hears each event of that kind.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
-import ast, asyncio, base64, difflib, fnmatch, functools, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, time, traceback, types
 
 me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
@@ -296,7 +296,8 @@ class Item:
 
 calls, agents, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
-me.first, me.asking = 0, False  # the oldest entry that is here, and whether older ones are on their way
+spoken = []  # when people spoke, in order
+me.rows, me.first, me.asking = {}, {}, False  # of each agent the last row that is here, the first one with its time, and whether older ones are on their way
 
 def running(agent=None): return [a for a in calls.values() if a.end is None and agent in (None, a.agent)]
 def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
@@ -305,12 +306,16 @@ def requests():
   return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
 
 def put(sort, at, key="", **o):
-  items.append(Item(sort, at, key or f"own{me.count}.{len(items)}", **o))
-  return items[-1]
+  """Show a thing in the room at its time, since each agent brings its own rows and can bring old ones after new ones of another."""
+  one, place = Item(sort, at, key or f"own{me.count}.{len(items)}", **o), bisect.bisect(items, at, key=lambda i: i.at)
+  items.insert(place, one)
+  if place < len(items) - 1: emit("grown", 1, place)
+  return one
 
 def work(a, key):
-  """Add a call to what its agent does since it last spoke."""
+  """Add a call to what its agent does since it, or a person, last spoke."""
   last = agents.setdefault(a.agent, State()).get("work")
+  if last and bisect.bisect(spoken, last.calls[-1].at) != bisect.bisect(spoken, a.at): last = None
   if not last: last = agents[a.agent]["work"] = put("work", a.at, key, agent=a.agent, calls=[])
   last.calls.append(a)
 
@@ -332,9 +337,15 @@ def over(agent, id, at, value=None, error=None):
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((agent, id), None)
 
-def entry(n, agent, row, cause, at, said, undone=None, **_):
-  me.n, me.first = max(me.n, n), min(me.first or n, n)
-  key, (kind, *w) = f"n{n}", said
+def asks(agent, id):
+  """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks."""
+  who = (asked.get((agent, id)) or {}).get("who") or ""
+  return who if who[:1] == "@" else ""
+
+def entry(agent, row, cause, at, said, undone=None, **_):
+  me.rows[agent] = max(me.rows.get(agent, 0), row)
+  if agent not in me.first or row < me.first[agent][0]: me.first[agent] = row, at
+  key, (kind, *w) = f"{agent}.{row}", said
   if undone: return put("note", at, key, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
   if cause:
     a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
@@ -344,7 +355,7 @@ def entry(n, agent, row, cause, at, said, undone=None, **_):
         talk(agent, at, key, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
       case "answer", [id, value]:
-        if (agent, id) in asked and "." not in id and (agent, id) not in calls: talk(agent, at, key, who=agent, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+        if asks(agent, id): talk(agent, at, key, who=agent, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(agent, id, at, error="stopped")
       case "ask", [to, *_] if to[:1] == "@": put("ask", at, key, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
@@ -358,17 +369,16 @@ def entry(n, agent, row, cause, at, said, undone=None, **_):
     case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      for m in agents.values(): m["work"] = None
+      bisect.insort(spoken, at)
       talk(None, at, key, who=who, text=text, to=to or (agent if agent != "main" else ""), about=about, mine=mine)
       if mine: landed(text, at)
     case "command", [who, *_, text]:
       orders[agent, f"command{row}"] = text
       talk(None, at, key, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
       if who == "@" + me.who: landed(text, at)
-    case "ask", [id, answer_type, text, *_]:
-      id = id or f"ask{row}"
-      asked[agent, id] = State(answer_type=answer_type, text=text, at=at)
-      if "." not in id and (agent, id) not in calls: talk(None, at, key, who="", text=text, to="", about="", mine=True)
+    case "ask", [id, answer_type, text, _, who]:
+      asked[agent, id] = State(answer_type=answer_type, text=text, at=at, who=who)
+      if asks(agent, id): talk(None, at, key, who=who, text=text, to=agent if agent != "main" else "", about="", mine=who == "@" + me.who)
     case "done", [id, value, error]:
       over(agent, id, at, value, error)
     case "answered", [who, id, value, *_]:
@@ -382,26 +392,28 @@ def landed(text, at):
   sent = next((k for k, p in state("sent").items() if p["text"] == text and at >= p["at"] - 2), None)
   if sent: del state("sent")[sent]; me.dirty = True
 
-def older(entries):
-  """Entries from before what is here. They go to the start, and a call among them runs only when the session said that it is open."""
+def older(entries, agent):
+  """Entries of an agent from before what is here. A call among them runs only when the session said that it is open."""
   me.asking = False
-  if not entries: me.first = 1; return
-  new, works = [*items], {m: s.get("work") for m, s in agents.items()}
-  known = {*calls}
-  items.clear()
-  for s in agents.values(): s["work"] = None
+  if not entries: me.first[agent] = 1, 0; return
+  own, known = agents.setdefault(agent, State()), {*calls}
+  work, own["work"] = own.get("work"), None
   for f in entries: entry(**f)
-  for m, s in agents.items(): s["work"] = works.get(m)
+  own["work"] = work
   for k in calls.keys() - known:
     a = calls[k]
     if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
-  many = len(items)
-  items.extend(new)
-  emit("grown", many)
+  emit("grown", 0, 0)
+
+def behind():
+  """The agents of which older entries are not here, each with its first row here and the time of it. One at rest brings no row until it is asked."""
+  return {agent: (row, at) for agent in agents.keys() | me.first.keys() for row, at in [me.first.get(agent, (1 << 53, 0))] if row > 1}
 
 def more():
-  """Ask for what came before."""
-  if me.first > 1 and me.linked and not me.asking: me.asking = True; do("send", {"before": me.first, "most": 400})
+  """Ask for what came before, of the agent whose past here is the shortest, so that the room has no gap where it is read."""
+  if me.linked and not me.asking and (those := behind()):
+    me.asking, to = True, max(sorted(those), key=lambda agent: those[agent][1])
+    do("send", {"to": to, "before": those[to][0], "most": 400})
 
 class Flow:
   """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
@@ -433,7 +445,7 @@ def line(said):
     case {"entry": f}: entry(**f)
     case {"open": entries}:
       for f in entries: calls.setdefault((f["agent"], f"{f['said'][0]}{f['row']}"), Call(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
-    case {"older": entries}: older(entries)
+    case {"older": entries, "agent": agent}: older(entries, agent)
     case {"kept": key}:
       if one := state("sent").get(key):
         if one["text"]: one["got"] = True
@@ -447,7 +459,9 @@ def line(said):
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
     case {"agents": now}:
-      for name, about in now.items(): agents.setdefault(name, State()).update(about)
+      for name, about in now.items():
+        if about is None: agents.pop(name, None); waits.pop(name, None)
+        else: agents.setdefault(name, State()).update(about)
     case {"commands": now}: me.commands = now
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
@@ -479,7 +493,7 @@ def receive(kind, *x):
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
-      do("send", {"who": me.who, "entries": me.n, **({} if me.n else {"last": 400})})
+      do("send", {"who": me.who, "entries": {**me.rows}, **({} if me.rows else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]: me.linked, me.why, me.asking = False, why, False
     case ["paper" | "focused" as name, value]: setattr(me, name, value)

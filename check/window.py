@@ -75,7 +75,7 @@ class Window:
     os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
   def said(self):
     """What people said, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from entry where kind = 'message' order by n"], capture_output=True, text=True).stdout
+    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "main/log"), "select said from entry where kind = 'message' order by row"], capture_output=True, text=True).stdout
     return [json.loads(line)[4] for line in got.splitlines()]
 
 def draft(w):

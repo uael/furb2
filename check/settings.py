@@ -39,7 +39,7 @@ class Open(Session):
     self.link = self.until("socket", 120, self.say)
     self.link.settimeout(0.05)
     self.rest = b""
-    self.send({"who": "ada", "entries": 0})
+    self.send({"who": "ada", "entries": {}})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
@@ -200,7 +200,7 @@ def check(s):
   law(any("@ada gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
   s.end()
 
-  db = sqlite3.connect(s.place / "log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
+  db = sqlite3.connect(s.place / "main/log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
   law(SECRET not in told and not any(SECRET in json.dumps(x) for x in s.seen), "a secret stands in the log or was told at the socket")
   law(not any(SECRET.encode() in path.read_bytes() for path in s.place.rglob("*") if path.is_file()), "a secret stands in a file of the session")
   law("\"set\"" in told, "a change of a setting stands in the log")

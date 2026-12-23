@@ -1,12 +1,12 @@
-//! The tables of the file, and which older ones this furb can go on with.
+//! The file: its tables, how one begins, and how one is copied.
 
-use crate::{Fault, Log, Result};
-use rusqlite::Connection;
-use std::path::Path;
+use crate::{Birth, Fault, Log, Result, events::digested};
+use rusqlite::{Connection, params};
+use std::{fs, path::{Path, PathBuf}};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 /// Each commit waits until the disk itself has it, since a call starts right after it.
 const COMMITS: &str = "
@@ -16,21 +16,20 @@ pragma fullfsync = on;
 ";
 
 const TABLES: &str = "
-create table if not exists agent(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, created integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
+create table if not exists life(
+  one integer primary key check(one = 1), base text not null, saved integer not null default 0, size integer not null default 0, clock real, waits text not null default '{}',
+  chance integer not null, source text not null default '', made text not null, first text not null, ended integer not null default 0) strict;
 create table if not exists log(
-  n integer primary key, agent text not null, row integer not null, cause integer not null, at real not null, kind text not null,
-  key text, said text, long text, undone text, unique(agent, row), unique(agent, key)) strict;
-create index if not exists kinds on log(agent, kind, row);
+  row integer primary key, cause integer not null, at real not null, kind text not null, key text unique, said text, long text, undone text) strict;
+create index if not exists kinds on log(kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
-create table if not exists call(agent text not null, name text not null, row integer not null, state text, primary key(agent, name)) strict, without rowid;
-create table if not exists page(agent text not null, k integer not null, data blob not null, primary key(agent, k)) strict, without rowid;
-create table if not exists waits(agent text primary key, said text not null) strict, without rowid;
-create table if not exists seen(agent text not null, path text not null, digest text not null, primary key(agent, path)) strict, without rowid;
+create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
+create table if not exists page(k integer primary key, data blob not null) strict;
+create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
 create table if not exists spent(
-  agent text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
-  primary key(agent, model)) strict, without rowid;
+  model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null) strict, without rowid;
 create view if not exists entry as
-  select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+  select row, cause, at, kind, key, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
@@ -39,20 +38,57 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
   let to = db.transaction()?;
   let version: i64 = to.query_row("pragma user_version", [], |r| r.get(0))?;
   if version > VERSION {
-    return Err(Fault(format!(
-      "{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one",
-      path.display()
-    )));
+    return Err(Fault(format!("{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one", path.display())));
   }
-  // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
-  if version < 2 && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
-    return Err(Fault(format!(
-      "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
-      path.display()
-    )));
+  if version < VERSION && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+    return Err(Fault(format!("{}: this log is from before each agent had a file of its own, so this furb cannot go on with it. Begin a new session, or start the furb that made it", path.display())));
   }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
   Ok(Log { db })
+}
+
+pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
+  whole(path, |new| {
+    let Log { db } = open(new)?;
+    digested(&db, base, texts)?;
+    db.execute("insert into life(one, base, chance, made, first) values(1, ?, random(), ?, ?)", params![base, birth.made, birth.first])?;
+    Ok(db)
+  })
+}
+
+pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>) -> Result<()> {
+  // The file alone is the whole log once a checkpoint took all of it, and a clone of it costs nothing. Somebody who reads can hold that up.
+  let busy: i64 = db.query_row("pragma wal_checkpoint(truncate)", [], |r| r.get(0))?;
+  let source = db.path().filter(|_| busy == 0).map(PathBuf::from);
+  whole(path, |new| {
+    match &source {
+      Some(source) => fs::copy(source, new).map(drop).map_err(|why| Fault(format!("{}: {why}", new.display())))?,
+      None => db.execute("vacuum into ?", [new.to_string_lossy()]).map(drop)?,
+    }
+    let Log { db: mut own } = open(new)?;
+    let to = own.transaction()?;
+    if let Some(row) = row {
+      to.execute("delete from log where iif(cause = 0, row, cause) > ?", [row])?;
+    }
+    to.execute_batch("delete from call; delete from spent;")?;
+    // Pages that hold a later step are of no use, and then every event plays again.
+    if to.execute("update life set saved = 0, size = 0 where saved > (select coalesce(max(row), 0) from log)", [])? > 0 {
+      to.execute("delete from page", [])?;
+    }
+    to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
+    to.commit()?;
+    Ok(own)
+  })
+}
+
+/// Makes a file under another name, and gives it its own once it is whole and closed.
+fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<()> {
+  let new = path.with_extension("new");
+  let gone = |end: &str| fs::remove_file(format!("{}{end}", new.display())).or_else(|why| if why.kind() == std::io::ErrorKind::NotFound { Ok(()) } else { Err(why) });
+  let fault = |why| Fault(format!("{}: {why}", new.display()));
+  ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(fault)?;
+  make(&new)?.close().map_err(|(_, why)| why)?;
+  fs::rename(&new, path).map_err(fault)
 }

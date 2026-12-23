@@ -4,7 +4,7 @@ use furb_machine::job::{self, Supervisor};
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{env, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeMap, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
@@ -28,19 +28,18 @@ pub(crate) fn piped() -> Result<String> {
   got.flatten().map_err(|why| Fault::File("the input".to_owned(), why))
 }
 
+/// The answer to the ask of this connection, once it comes. An ask that ends with none is a fault, which [`talk`] gives.
+fn answer(line: &Value) -> Option<String> {
+  line.get("answered")?;
+  let value = line.get("value")?;
+  Some(value.as_str().map_or_else(|| value.to_string(), str::to_owned))
+}
+
 /// Ask the main agent, and print its answer.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  let mut id = String::new();
   Ok(talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "ask": text})), |line| {
-    if let Some(row) = line.get("row").and_then(Value::as_i64) {
-      id = format!("ask{row}");
-    }
-    let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
-    // Each agent counts its own rows, so another one can have an ask of the same name.
-    if kind != "answer" || *name != id || line.pointer("/entry/agent").is_none_or(|agent| agent != MAIN) {
-      return Ok(false);
-    }
-    writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;
+    let Some(answer) = answer(line) else { return Ok(false) };
+    writeln!(io::stdout(), "{answer}")?;
     Ok(true)
   })?)
 }
@@ -56,7 +55,8 @@ pub(crate) fn say(here: &Here, text: &str) -> Result<()> {
       id = format!("command{row}");
     }
     let Some([Value::String(kind), Value::String(by), _, Value::String(about), Value::String(text)]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
-    if kind != "say" || *by != id || *about != id {
+    // Each agent counts its own rows, so another one can have a command of the same name.
+    if kind != "say" || *by != id || *about != id || line.pointer("/entry/agent").is_none_or(|agent| agent != MAIN) {
       return Ok(false);
     }
     writeln!(io::stdout(), "{text}")?;
@@ -79,8 +79,20 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
   daemon.end().map_err(Fault::at(&here.site.session))?;
-  env::current_exe().and_then(|furb| job::stop_all(&here.site.session.join("jobs"), &Supervisor(furb))).map_err(Fault::at(&here.site.session))?;
+  stop_jobs(&here.site.session).map_err(Fault::at(&here.site.session))?;
   writeln!(io::stdout(), "{}", got?).map_err(|why| Fault::File("stdout".to_owned(), why))
+}
+
+/// End each job that an agent of a session still has.
+pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
+  let supervisor = Supervisor(env::current_exe()?);
+  for agent in fs::read_dir(session)? {
+    let jobs = agent?.path().join("jobs");
+    if jobs.is_dir() {
+      job::stop_all(&jobs, &supervisor)?;
+    }
+  }
+  Ok(())
 }
 
 fn answered(here: &Here, daemon: &mut Daemon, text: &str) -> Result<String> {
@@ -96,18 +108,16 @@ fn answered(here: &Here, daemon: &mut Daemon, text: &str) -> Result<String> {
 /// What a run reads along with its task.
 #[derive(Default)]
 struct Look {
-  /// The name of the task in the main agent.
-  id: String,
-  /// The last entry that was read, since a new daemon tells each one again.
-  seen: i64,
+  /// The last row of each agent that was read, since a new daemon tells some again.
+  seen: BTreeMap<String, i64>,
   /// The last fault of a call, which says why a run cannot go on.
   fault: String,
 }
 
 #[derive(serde::Deserialize)]
 struct Told {
-  n: i64,
   agent: String,
+  row: i64,
   cause: i64,
   said: Vec<Value>,
   undone: Option<String>,
@@ -122,24 +132,22 @@ impl Told {
 impl Look {
   /// Read one line of the socket: print what it says happened, and give the answer, or why there is none.
   fn at(&mut self, line: &Value) -> io::Result<Option<Result<String, String>>> {
-    if let Some(row) = line.get("row").and_then(Value::as_i64) {
-      self.id = format!("ask{row}");
+    if let Some(answer) = answer(line) {
+      return Ok(Some(Ok(answer)));
     }
     if let Some(why) = line.pointer("/halted/0") {
       return Ok(Some(Err(format!("an agent cannot go on: {why}"))));
     }
     let Some(Ok(entry)) = line.get("entry").map(Told::deserialize) else { return Ok(None) };
-    if entry.n <= self.seen {
+    let seen = self.seen.entry(entry.agent.clone()).or_default();
+    if entry.row <= *seen {
       return Ok(None);
     }
-    self.seen = entry.n;
+    *seen = entry.row;
     let (kind, call) = (entry.word(0), entry.cause > 0);
     if call && kind == "ask" && entry.word(2).starts_with('@') {
       let after = if self.fault.is_empty() { String::new() } else { format!("\nThe last fault: {}", self.fault) };
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", entry.word(4)))));
-    }
-    if call && kind == "answer" && entry.agent == MAIN && entry.word(2) == self.id {
-      return Ok(Some(Ok(entry.word(3))));
     }
     if let Some(told) = self.happened(&entry, &kind, call) {
       let head = told.get(..told.floor_char_boundary(4000)).unwrap_or_default();

@@ -1,11 +1,19 @@
-//! client: what a session keeps of one connection. What is told once is told again only when it changed.
+//! client: what a session keeps of one who speaks to it. What is told once is told again only when it changed.
 use compio::net::UnixStream;
 use furb_protocol::Caller;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, rc::Rc};
 
+/// Where the lines for a client go.
+pub(crate) enum To {
+  /// Through a connection.
+  Stream(Rc<UnixStream>),
+  /// To the call of an agent here, which says a line as any client does.
+  Call(String, String),
+}
+
 pub(crate) struct Client {
-  pub(crate) stream: Rc<UnixStream>,
+  pub(crate) to: To,
   pub(crate) sending: bool,
   pub(crate) said: Vec<u8>,
   pub(crate) caller: Caller,
@@ -22,16 +30,16 @@ pub(crate) struct Client {
 }
 
 impl Client {
-  pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(), halted: Vec::new(), agents: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
+  pub(crate) fn new(to: To, caller: Caller) -> Self {
+    Self { to, sending: false, said: Vec::new(), caller, halted: Vec::new(), agents: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {
     self.said.extend_from_slice(value.to_string().as_bytes());
     self.said.push(b'\n');
   }
+}
 
-  pub(crate) fn refuse(&mut self, key: &str, why: &str) {
-    self.put(&json!({"refused": key, "why": why}));
-  }
+pub(crate) fn refused(key: &str, why: &str) -> Value {
+  json!({"refused": key, "why": why})
 }
