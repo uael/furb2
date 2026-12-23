@@ -1,8 +1,8 @@
-about = "Any model of OpenRouter with your key there, and of each other service that speaks as OpenAI does, such as one on a machine of yours."
+about = "Any model of OpenRouter with your key there, each model that Ollama, LM Studio or llama.cpp has on this machine, and those of each other service that speaks as OpenAI does."
 default = true  # whether each agent runs it from its start
 
 [provider]
-models = ["openrouter/*"]
+models = ["openrouter/*", "local/*"]
 names = "services"  # each name in this setting is the start of more models, such as desk/*
 program = "openai.py"
 who = true  # `openai.py who` says whose key answers
@@ -19,6 +19,11 @@ url = { type = "text", about = "Its address, up to the part before /chat/complet
 key = { type = "secret", about = "Where its key stands: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }. With none, it is asked with no key" }
 window = { type = "number", about = "How many tokens its models read, when it does not say so itself" }
 signed = { type = "text", about = "When /openrouter got the key" }
+
+[settings.local]
+type = "list of numbers"
+default = [11434, 1234, 8080, 9931]
+about = "The ports of this machine at which a server of models is looked for: that of Ollama, that of LM Studio and the two of llama.cpp. A model that is found there is named local/ and its name, such as local/qwen3:8b. An empty list looks nowhere"
 
 [settings.hosts]
 type = "list of texts"

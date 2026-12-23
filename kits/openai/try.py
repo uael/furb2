@@ -406,6 +406,214 @@ def signs_as(name, wrong=False):
   return 'sign-in, %s: the planted fault was not seen' % name if wrong else None
 
 
+class Own(http.server.BaseHTTPRequestHandler):
+  """A server of models on the machine of a person, in the form of its kind, as its own documents show it. What it has, and what it was asked, stands in the server."""
+  def log_message(self, *_):
+    pass
+
+  def says(self, said, status=200, heads=()):
+    text = (said if isinstance(said, str) else json.dumps(said)).encode()
+    self.send_response(status)
+    for key, value in dict(heads, **{'Content-Length': len(text)}).items():
+      self.send_header(key, str(value))
+    self.end_headers()
+    self.wfile.write(text)
+
+  def do_GET(self):
+    at, path = self.server, self.path
+    if at.kind == 'drips':  # it is alive and never comes to an end
+      self.send_response(200)
+      self.end_headers()
+      for _ in range(60):
+        self.wfile.write(b' ')
+        time.sleep(0.5)
+    if at.kind == 'moved':
+      return self.says('', 302, {'Location': served['url'][:-3] + path})
+    if at.kind == 'no server of models':
+      return self.says('Hello, world!')
+    if path == '/v1/models':
+      return self.says({'object': 'list', 'data': [{'id': name, 'object': 'model'} for name in at.names] or None})
+    if (at.kind, path) == ('Ollama', '/api/ps'):
+      return self.says({'models': [{'name': name, 'model': name, 'context_length': at.reads} for name in at.loaded]})
+    if (at.kind, path) == ('LM Studio', '/api/v1/models'):
+      return self.says({'models': [{'type': 'llm', 'key': name, 'max_context_length': 99999, 'loaded_instances': [{'id': name, 'config': {'context_length': at.reads}}] * (name in at.loaded)} for name in at.names]})
+    if (at.kind, path) == ('llama.cpp', '/props'):
+      return self.says({'default_generation_settings': {'n_ctx': at.reads}, 'total_slots': 1})
+    self.says({'error': 'Unexpected endpoint or method. (GET %s)' % path}, 200 if at.kind == 'LM Studio' else 404)
+
+  def do_POST(self):
+    at, body = self.server, json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+    at.asked.append((self.path, body, self.headers.get('Authorization')))
+    if at.plain and 'reasoning_effort' in body:
+      return self.says({'error': {'message': '"%s" does not support thinking' % body['model'], 'type': 'invalid_request_error'}}, 400)
+    at.loaded.add(body['model'])
+    if self.path == '/api/generate':
+      return self.says({'model': body['model'], 'response': '', 'done': True, 'done_reason': 'load'})
+    self.says(''.join('data: %s\n\n' % (line if isinstance(line, str) else json.dumps(line)) for line in at.gives[:-2] + [{'choices': [], 'usage': {'prompt_tokens': 9, 'completion_tokens': 3}}, '[DONE]']))
+
+
+def serve(kind, names=('qwen',), reads=32768, loaded=(), plain=False, port=0, program=None):
+  at = http.server.ThreadingHTTPServer(('127.0.0.1', port), Own)
+  at.daemon_threads, at.handle_error = True, lambda *_: None  # who asked may have left
+  at.kind, at.names, at.reads, at.loaded, at.plain, at.asked, at.gives = kind, names, reads, set(loaded), plain, [], called(json.dumps({'program': program})) if program else WHOLE
+  threading.Thread(target=at.serve_forever, daemon=True).start()
+  return at
+
+
+def off(at):
+  at.shutdown()
+  at.server_close()
+  return at.server_port
+
+
+class Mine:
+  """The machine of a person: the program with a state folder of its own, and a proxy that lets nothing pass."""
+  def __init__(self, program, folder, *ports, services=()):
+    self.program, self.folder, self.settings = program, folder, {'services': [*services], 'local': [*ports]}
+    self.env = dict(os.environ, XDG_STATE_HOME=folder, http_proxy='http://127.0.0.1:9', no_proxy='')
+
+  def who(self, *models):
+    began = time.time()
+    ran = subprocess.run([sys.executable, '-B', self.program, 'who'], input=json.dumps({'models': models, 'settings': self.settings}), env=self.env, stdout=subprocess.PIPE, universal_newlines=True, timeout=60)
+    served['took'] = time.time() - began
+    told = json.loads(ran.stdout)
+    return [told[model] for model in models]
+
+  def ask(self, model='local/qwen', then=None):
+    """The lines of a reply, its exit and why it failed. then() comes after its first line."""
+    with open(os.path.join(self.folder, 'ask.json'), 'w') as file:
+      json.dump({'model': model, 'effort': 'low', 'system': 'You are furb.', 'history': HISTORY, 'same': 0, 'agent': 'main', 'settings': self.settings}, file)
+    child = subprocess.Popen([sys.executable, '-B', self.program], cwd=self.folder, env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+    late = threading.Timer(40, child.kill)
+    late.start()
+    try:
+      first = [child.stdout.readline()] if then else []
+      then and then()
+      out, err = child.communicate()
+    finally:
+      late.cancel()
+    return [json.loads(line) for line in first + out.splitlines() if line.strip()], child.returncode, err
+
+
+def right(ran, kind='Ollama', window=32768):
+  """The reply came, it cost nothing, and it says who gave it. Give its waits."""
+  lines, code, _ = ran
+  assert code == 0 and ''.join(line.get('text', '') for line in lines) == 'print(1)', ran
+  done = lines[-1]['done']
+  assert (done['usd'], done['who'], done['window']) == (0, kind + ' on this machine', window), done
+  return [line['waits'] for line in lines if 'waits' in line]
+
+
+def by_itself(program, folder):
+  """Each server is found among what else has a port, with what each model reads now, and nothing goes out of the machine."""
+  all_ = [serve('drips'), serve('moved'), serve('no server of models'), serve('Ollama', ('qwen:1b', 'nomic-embed-text'), loaded=['qwen:1b']), serve('LM Studio', ('maker/one', 'maker/two'), 20000, ['maker/two']), serve('llama.cpp', ('one.gguf', 'qwen:1b'), 64000)]
+  [got] = Mine(program, folder, 9, *[at.server_port for at in all_]).who('local/*')
+  assert got == {'who': 'Ollama, LM Studio and llama.cpp on this machine', 'why': None, 'has': {'local/qwen:1b': 32768, 'local/maker/one': None, 'local/maker/two': 20000, 'local/one.gguf': 64000}}, got
+  assert served['took'] < 15, 'a server that never ends holds the list for %d s' % served['took']
+
+
+def none_here(program, folder):
+  """A server with no model says so, also of one that it had, and with no server at all he reads what to start."""
+  at = serve('Ollama')
+  it = Mine(program, folder, at.server_port)
+  assert it.who('local/qwen')[0]['who'] == 'Ollama on this machine'
+  at.names = ()
+  assert [one['why'] for one in it.who('local/*', 'local/qwen')] == ['Ollama on this machine has no model yet, so get one there'] * 2, it.who('local/*', 'local/qwen')
+  at.names = ('qwen',)
+  it.who('local/*')
+  off(at)
+  every, one = it.who('local/*', 'local/qwen')
+  assert 'Start Ollama, LM Studio or llama.cpp' in every['why'] and one['why'] == 'Ollama, which has qwen, does not answer now', (every, one)
+
+
+def loads(program, folder):
+  """Ollama is asked in its own words, with no key, after it loaded the model."""
+  at = serve('Ollama')
+  waits = right(Mine(program, folder, at.server_port).ask())
+  assert waits[0] == 'Ollama loads qwen' and [one[0] for one in at.asked] == ['/api/generate', '/v1/chat/completions'], (waits, at.asked)
+  assert at.asked[1][1]['model'] == 'qwen' and at.asked[1][2] is None and 'provider' not in at.asked[1][1], at.asked
+
+
+def too_short(program, folder):
+  """A server that would cut what an agent reads, and say nothing of it, is not asked: he reads what to change."""
+  at = serve('Ollama', reads=4096)
+  lines, code, err = Mine(program, folder, at.server_port).ask()
+  assert code == 1 and err.startswith('needs a person: qwen reads only 4096 tokens') and 'OLLAMA_CONTEXT_LENGTH' in err and len(at.asked) == 1, (lines, code, err)
+
+
+def at_the_ask(program, folder):
+  """LM Studio loads a model at its first ask, so what it reads is known only after the reply."""
+  assert right(Mine(program, folder, serve('LM Studio', reads=20000).server_port).ask(), 'LM Studio', 20000) == []
+
+
+def no_thinking(program, folder):
+  at = serve('llama.cpp', plain=True)
+  right(Mine(program, folder, at.server_port).ask(), 'llama.cpp')
+  assert len(at.asked) == 2, at.asked
+
+
+def no_such(program, folder):
+  _, code, err = Mine(program, folder, serve('Ollama').server_port).ask('local/other')
+  assert code == 1 and err.strip() == 'needs a person: other is no model of this machine. There are: qwen', err
+
+
+def comes_back(program, folder):
+  """A server that is off for an hour ends no ask: it goes on once the server is there again."""
+  at = serve('Ollama')
+  it = Mine(program, folder, at.server_port)
+  it.who('local/*')
+  port = off(at)
+  waits = right(it.ask(then=lambda: serve('Ollama', port=port)))
+  assert waits[0].startswith('no network: the server of local/qwen cannot be reached'), waits
+
+
+def starts_late(program, folder):
+  """With no server ever seen here, the ask goes on by itself once he starts one."""
+  port = off(serve('Ollama'))
+  waits = right(Mine(program, folder, port).ask(then=lambda: serve('Ollama', port=port)))
+  assert waits[0].startswith('no network: no server of models answers on this machine at %d' % port), waits
+
+
+def his_own(program, folder):
+  """A service that he named local himself stays that one."""
+  at = serve('Ollama')
+  it = Mine(program, folder, serve('Ollama', ('other',)).server_port, services=[{'name': 'local', 'url': 'http://127.0.0.1:%d/v1' % at.server_port}])
+  lines, code, err = it.ask()
+  assert code == 0 and lines[-1]['done']['who'].startswith('local at http') and [*it.who('local/*')[0]['has']] == ['local/qwen'], (lines, err)
+
+
+# What a model of his own machine must do, each with the faults to plant.
+OWN = {
+  by_itself: [("ProxyHandler({})", "ProxyHandler()"), ("ProxyHandler({}), Stays)", "ProxyHandler({}))"), (" if 'embed' not in one['id'].lower()", ""), ("one.join(max(0, until - time.time()))", "one.join()"), ("now.setdefault(name, one)", "now[name] = one")],
+  none_here: [(" and one['url'] not in answered}", "}"), ("    tidy(lambda: save(path, dict(off, **now)))", "    pass")],
+  loads: [("usd=0 if near else used['usd']", "usd=used['usd']")],
+  too_short: [("if one['kind'] == 'Ollama' and name in now and not one['reads']:", "if False:"), ("one['reads'] < LEAST", "one['reads'] < 0")],
+  at_the_ask: [("service['window'] or here(settings)[0].get(name, {}).get('reads')", "service['window']")],
+  no_thinking: [("|support thinking", "")],
+  no_such: [("if now else Fault(", "if None else Fault(")],
+  comes_back: [("now.get(name) or off.get(name)", "now.get(name)")],
+  starts_late: [("Fault('no network' if settings", "Fault('refused' if settings")],
+  his_own: [(" and not any(one.get('name') == 'local' and one.get('url') for one in settings['services'])", "")],
+}
+
+
+def owns(name, fault=None):
+  """Play a case of a server of his own, with the program as it stands or with a fault in it."""
+  check = globals()[name]
+  with open(os.path.join(HERE, 'openai.py')) as file:
+    text = file.read()
+  if fault and text.count(fault[0]) != 1:
+    return 'own server, %s: the fault %r has no place to stand' % (name, fault[0])
+  with tempfile.TemporaryDirectory() as folder:
+    with open(os.path.join(folder, 'openai.py'), 'w') as file:
+      file.write(text.replace(*fault) if fault else text)
+    try:
+      check(os.path.join(folder, 'openai.py'), folder)
+    except AssertionError as no:
+      return None if fault else 'own server, %s: %s' % (name, no)
+  return 'own server, %s: the planted fault %r was not seen' % (name, fault[1]) if fault else None
+
+
 def lists(program):
   """What is wrong with the models that a service is said to have, with how much each reads, also while it is off."""
   with tempfile.TemporaryDirectory() as folder:
@@ -453,8 +661,9 @@ def plant(name):
 def main():
   with ProcessPoolExecutor(8, initializer=begin) as pool:  # each process has a server of its own
     right = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES]
-    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] + [pool.submit(signs_as, name, wrong) for name in SIGNS for wrong in (False, True)] if one.result()]
-  print('%d cases, %d planted faults, %d do not hold' % (len(CASES) + len(SIGNS), len(PLANTED) + len(SIGNS), len(bad)))
+    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] + [pool.submit(signs_as, name, wrong) for name in SIGNS for wrong in (False, True)] +
+      [pool.submit(owns, one.__name__, fault) for one, faults in OWN.items() for fault in [None] + faults] if one.result()]
+  print('%d cases, %d planted faults, %d do not hold' % (len(CASES) + len(SIGNS) + len(OWN), len(PLANTED) + len(SIGNS) + sum(map(len, OWN.values())), len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Turns an ask of an agent into a reply of a model of any service that speaks as OpenAI does: it reads ask.json and writes JSON lines, text,
 waits, and done at the end. A model is named <service>/<model>, and an effort can follow. OpenRouter is known, as openrouter/<maker>/<model>, and
-the maker can be left out when one model alone has that name. The setting `services` names each other one. The same turns always give the same
+the maker can be left out when one model alone has that name. A model of Ollama, LM Studio or llama.cpp on this machine is local/<model>, and is found at their
+ports by itself. The setting `services` names each other one. The same turns always give the same
 bytes, so the host of the model reads them from its cache.
 
 A model that was trained to call tools writes a call even when it was given none, and its host then throws the whole reply away: DeepSeek V4.1
@@ -24,6 +25,15 @@ LONG = re.compile('context length|context window|too long|too many tokens', re.I
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host says it
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openai')
 THOUGHTS = os.path.join(STATE, 'thoughts')
+PORTS = [11434, 1234, 8080, 9931]  # of Ollama, of LM Studio, and of llama.cpp in its older and its newer releases
+LEAST = 16384  # tokens that an agent needs to begin its work and to go on with it
+# The servers that a person runs on his own machine: where each says how much a model reads now, how that stands there, and what gives it more. A name of None is each model.
+KINDS = {
+  'Ollama': ('/api/ps', lambda said: {one['name']: one['context_length'] for one in said['models']}, 'Set OLLAMA_CONTEXT_LENGTH=64000 for Ollama, or the length of the context in its app, and start it again'),
+  'LM Studio': ('/api/v1/models', lambda said: {one['key']: one['loaded_instances'][0]['config']['context_length'] for one in said['models'] if one['loaded_instances']}, 'Load it in LM Studio with a longer context'),
+  'llama.cpp': ('/props', lambda said: {None: said['default_generation_settings']['n_ctx']}, 'Start llama.cpp with --ctx-size 64000'),
+}
+NONSENSE = OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError, IndexError  # what a server that is off, or none of models, comes to
 ROUTER = {'name': 'openrouter', 'url': 'https://openrouter.ai/api/v1', 'key': {'env': 'OPENROUTER_API_KEY'}}
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = '. /openrouter signs you in'
@@ -45,6 +55,20 @@ def to_inbox(**line):
 
 class Fault(Exception):
   """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
+
+
+class Stays(urllib.request.HTTPRedirectHandler):
+  def redirect_request(self, *_):
+    return None
+
+
+DIRECT = urllib.request.build_opener(urllib.request.ProxyHandler({}), Stays)
+
+
+def opened(request, timeout):
+  """An answer. What this machine is asked goes through no proxy and follows no way out of it."""
+  near = urllib.parse.urlsplit(request.full_url).hostname in ('127.0.0.1', 'localhost', '::1')
+  return (DIRECT.open if near else urllib.request.urlopen)(request, timeout=timeout)
 
 
 def tidy(*calls):
@@ -255,7 +279,7 @@ def listen(called, request, calls, quiet, stall):
 
   def pump():
     try:
-      for line in urllib.request.urlopen(request, timeout=stall + 60):
+      for line in opened(request, stall + 60):
         line.startswith(b'data:') and box.put(line[5:].strip())
       box.put(b'[DONE]')
     except Exception as no:
@@ -314,13 +338,81 @@ def known(service, heads, most=60):
   path, url = kept_in(service), service['url']
   if os.path.exists(path) and time.time() - os.path.getmtime(path) < 86400 and load(path):
     return load(path)
-  with urllib.request.urlopen(urllib.request.Request(url + '/models', headers=heads), timeout=most) as answer:
-    models = {one['id']: one.get('context_length') or one.get('max_model_len') or (one.get('meta') or {}).get('n_ctx') for one in json.load(answer)['data']}
+  with opened(urllib.request.Request(url + '/models', headers=heads), most) as answer:
+    models = {one['id']: one.get('context_length') or one.get('max_model_len') or (one.get('meta') or {}).get('n_ctx') for one in json.load(answer)['data'] or []}
   tidy(lambda: save(path, models))
   for one in os.scandir(THOUGHTS) if os.path.isdir(THOUGHTS) else ():  # once a day, what a month did not renew goes
     if time.time() - one.stat().st_mtime > 30 * 86400:
       tidy(lambda: os.remove(one.path))
   return models
+
+
+def is_here(model, settings):
+  """Whether a model is one of this machine, and of no service that a person named local himself."""
+  return model.startswith('local/') and not any(one.get('name') == 'local' and one.get('url') for one in settings['services'])
+
+
+def said_here(url, body=None, most=1):
+  with opened(urllib.request.Request(url, body and json.dumps(body).encode(), {'Content-Type': 'application/json'}), most) as answer:
+    return json.load(answer)
+
+
+def here(settings):
+  """The models of this machine, by name, each with the address and the kind of its server and what it reads now, if that is known: those that answer now, then
+  those of a server that is off, as it was last seen, then each kind of server that has none. It looks at all ports at once, for a second at most. The first port that has a name is the one that is asked."""
+  urls, heard = ['http://127.0.0.1:%d' % port for port in settings.get('local', PORTS)], {}
+
+  def look(url):
+    try:
+      names = [one['id'] for one in said_here(url + '/v1/models')['data'] or [] if 'embed' not in one['id'].lower()]  # an embedding writes no text
+      kind, reads = 'A server', {}
+      for name, (path, how, _) in KINDS.items():
+        try:
+          kind, reads = name, how(said_here(url + path))
+          break
+        except NONSENSE:
+          pass  # another kind of server
+      heard[url] = kind, {name: {'url': url, 'kind': kind, 'reads': reads.get(name, reads.get(None))} for name in names}
+    except NONSENSE:
+      pass  # nobody is there, or no server of models
+  work, until = [threading.Thread(target=look, args=(url,), daemon=True) for url in urls], time.time() + 1
+  for one in work:
+    one.start()
+  for one in work:
+    one.join(max(0, until - time.time()))
+  answered, path, now = dict(heard), os.path.join(STATE, 'here.json'), {}
+  kept = load(path)
+  for url in urls:
+    for name, one in answered.get(url, ('', {}))[1].items():
+      now.setdefault(name, one)
+  off = {name: one for name, one in kept.items() if name not in now and one['url'] in urls and one['url'] not in answered}
+  if kept != dict(off, **now):
+    tidy(lambda: save(path, dict(off, **now)))
+  return now, off, [kind for kind, names in answered.values() if not names]
+
+
+def listed(words):
+  return ' and '.join([', '.join(words[:-1])] * (len(words) > 1) + words[-1:])
+
+
+def nobody(settings, bare):
+  ports = ', '.join(map(str, settings.get('local', PORTS)))
+  return '%s on this machine has no model yet, so get one there' % listed(bare) if bare else 'no server of models answers on this machine at %s. Start Ollama, LM Studio or llama.cpp, or name its port in kits.openai.local' % ports if ports else 'kits.openai.local names no port to look at'
+
+
+def ready(name, settings):
+  """The service of a model of this machine, once it can be asked. Ollama loads a model first, since only then it says how much it reads."""
+  now, off, bare = here(settings)
+  one = now.get(name) or off.get(name)  # one that is off or slow is asked all the same, and that says why
+  if not one:
+    raise Fault('needs a person', '%s is no model of this machine. There are: %s' % (name, ', '.join(now))) if now else Fault('no network' if settings.get('local', PORTS) else 'needs a person', nobody(settings, bare))
+  if one['kind'] == 'Ollama' and name in now and not one['reads']:
+    to_inbox(waits='Ollama loads %s' % name, until=None)
+    said_here(one['url'] + '/api/generate', {'model': name}, settings['stall'])
+    one['reads'] = KINDS['Ollama'][1](said_here(one['url'] + '/api/ps', None, 9)).get(name)
+  if one['reads'] and one['reads'] < LEAST:
+    raise Fault('needs a person', '%s reads only %d tokens at a time there, and an agent needs %d. %s' % (name, one['reads'], LEAST, KINDS[one['kind']][2]))
+  return {'name': 'local', 'url': one['url'] + '/v1', 'called': one['kind'], 'here': True, 'window': one['reads']}
 
 
 def window(name, service, heads):
@@ -341,7 +433,8 @@ def window(name, service, heads):
 def attempt(ask, settings):
   """Ask once, and give the end of the reply with what its thought is kept by. The name of the agent and its first turn keep a conversation on
   the host that holds its cache."""
-  service = serves(ask['model'], settings)
+  near = is_here(ask['model'], settings)
+  service = ready(ask['model'].partition('/')[2], settings) if near else serves(ask['model'], settings)
   key, url, router = secret(service, to_inbox), service['url'], service['name'] == 'openrouter'
   heads = dict({'Content-Type': 'application/json', 'X-Title': 'furb'}, **{'Authorization': 'Bearer ' + key} if key else {})
   name, effort = ask['model'].partition('/')[2], ask['effort']
@@ -352,7 +445,8 @@ def attempt(ask, settings):
     name = found[0]
   claude = router and name.startswith('anthropic/')  # it writes a program as text, and refuses a forced call while it thinks
   calls, places, sight = not claude, thoughts(service['name'] + '/' + name, ask), True
-  mine, reads = places[-1], window(name, service, heads)
+  mine = places[-1]
+  reads = (lambda: service['window'] or here(settings)[0].get(name, {}).get('reads')) if near else window(name, service, heads)  # LM Studio loads it at the ask
   while True:
     body = {'model': name, 'messages': messages(ask, calls, places, sight), 'stream': True,
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}}}
@@ -361,11 +455,11 @@ def attempt(ask, settings):
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
       used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
-      return dict(used, window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
+      return dict(used, usd=0 if near else used['usd'], window=reads(), keeps=KEEPS if claude else None, who=payer(service), version=thought.pop('by', None)), lambda: thought['details'] and save(mine, thought)
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
-      if effort and not router and no.code in (400, 422) and 'reasoning_effort' in said:
-        effort = None  # the service knows no effort
+      if effort and not router and no.code in (400, 422) and re.search('reasoning_effort|reasoning value|support thinking', said):
+        effort = None  # the service or the model knows no such effort
       elif places and no.code == 400 and re.search('reasoning|thinking|signature|thought', said):
         places = ()  # a host that does not take back what it gave is asked without it
       elif sight and no.code in (400, 404, 422) and 'image' in said:
@@ -378,13 +472,24 @@ def attempt(ask, settings):
 
 def payer(service):
   """Who answers and what pays for it."""
+  if service.get('here'):
+    return '%s on this machine' % service['called']
   return 'your key of ' + service['called'] if service.get('key') else '%s at %s' % (service['called'], service['url'])
 
 
 def who():
   """Say who answers for each model that stdin names, before anybody asks one, and which models a service has, with how much each reads."""
   ask, told = json.load(sys.stdin), {}
+  near = [model for model in ask['models'] if is_here(model, ask['settings'])]
+  now, off, bare = here(ask['settings']) if near else ({}, {}, [])
+  for model in near:
+    name = model[len('local/'):]
+    mine = now if name == '*' else {name: now[name]} if name in now else {}
+    told[model] = {'who': '%s on this machine' % listed([*dict.fromkeys(one['kind'] for one in mine.values())]), 'why': None, 'has': {'local/' + one: at['reads'] for one, at in mine.items()} if name == '*' else {}} if mine else {
+      'who': None, 'why': '%s, which has %s, does not answer now' % (off[name]['kind'], name) if name in off else '%s is no model of this machine. There are: %s' % (name, ', '.join(now)) if now and name != '*' else nobody(ask['settings'], bare)}
   for model in ask['models']:
+    if model in told:
+      continue
     try:
       service = serves(model, ask['settings'])
       key, all_ = secret(service), {}
@@ -493,7 +598,7 @@ def sign_in(given):
 
 def main():
   ask = json.load(open('ask.json'))
-  given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600}, ask['model'].partition('/')[0].replace('openrouter', 'OpenRouter')
+  given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600}, 'OpenRouter' if ask['model'].startswith('openrouter/') else 'the server of ' + ask['model']
   for tries in itertools.count(1):
     try:
       done, keep = attempt(ask, dict(given, **ask.get('settings') or {}))
@@ -501,7 +606,8 @@ def main():
     except urllib.error.HTTPError as no:
       kind, why, until = refusal(called, no.code, no.read().decode(errors='replace'), no.headers).args
     except (OSError, http.client.HTTPException) as no:
-      kind, why, until = 'no network', '%s cannot be reached (%s)' % (called, getattr(no, 'reason', None) or no), 0
+      no = getattr(no, 'reason', None) or no
+      kind, why, until = 'no network', '%s cannot be reached (%s)' % (called, getattr(no, 'strerror', None) or no), 0
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     if kind not in AGAIN:
