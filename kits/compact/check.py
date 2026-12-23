@@ -1,4 +1,5 @@
 """Past the limit exactly one compaction is asked, also in a copy, and at rest one comes before the cache ends."""
+import re
 CHOICE = "answer({k: 'in short' if k == 'know' else [] for k in asking.get().answer_type})"
 LINES = {"/remember land what it is for": {"name": "land", "about": "what it is for"}}
 BEGUN = "some = [1]"  # what each door of remember() names
@@ -20,6 +21,10 @@ PLANTS = [
   ("a reply from before a compaction says how long the past is after it", 'if id in getattr(me, "stale", ()) and', "if False and"),
   ("what people said fills the past", "(left := left - _tokens([t])) > 0", "True"),
   ("words of people go and nobody says where they are", '  if old := sum(', '  if False and sum('),
+  ("older words of people are looked for where they are gone", "@{loop().row}', grep", "', grep"),
+  ("a past that was cut in need is looked for where it is gone", 'f"{me.name}@{loop().row}"', "me.name"),
+  ("a past of 200,000 tokens shrinks", 'min(settings["limit"], SHARE', 'min(settings["limit"] - 60_000, SHARE'),
+  ("a past goes on to 300,000 tokens", 'min(settings["limit"], SHARE', 'min(settings["limit"] + 60_000, SHARE'),
   ("a start that is too large is told to nobody", "    _weighs()\n", ""),
   ("it is told at each reply that a start is too large", '  me.weighed = those\n', ""),
   ("a past that was cut in need is asked its old questions", "and not one.done(): one.cancel()", "and False: one.cancel()"),
@@ -86,6 +91,7 @@ def small(texts, Walk):
   long = [["from reply1", chr(97 + n) * 30_000] for n in range(6)]; w.furb.history += long; w.read += long  # each of the last turns is long
   for tries in range(3):
     size = sum(len(text) for _, text in w.furb.history)
+    if tries and not re.search(r"read\('agent:\w+@\d+', span", str(w.furb.history)): return "the past was cut, and nothing says where the whole of it stands"
     if size < 40_000: return None if any(t[0] == "ask9" for t in w.furb.history) and any(t[0] == "@ada" for t in w.furb.history) else "what is open is gone"
     w.give(reply(), None, "too long: Ask is too long")
   return f"after {tries} tries {size} characters stand there"
@@ -124,14 +130,14 @@ def speaks(texts, Walk):
   w.say(""); w.give(reply(), ["await compact()", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [], "know": "in short"})
   said = [text for name, text in w.furb.history if name == "@ada"]
   past = next(text for name, text in w.furb.history if name == "past")
-  if not 3 <= len(said) <= 5 or not said[-2].startswith("11 ") or "older messages of people are gone" not in past: return f"of 13 messages {len(said)} stand, and the model reads {past}"
+  if not 3 <= len(said) <= 5 or not said[-2].startswith("11 ") or not re.search(r"older messages of people are gone from here. await read\('agent:\w+@\d+'", past): return f"of 13 messages {len(said)} stand, and the model reads {past}"
 
 def large(texts, Walk):
   """What an agent reads at each reply whatever it does passes its bound: who made it hears so once for each set of texts, a person for the first agent, with the heaviest."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   told = lambda: sum("its bound is" in t[1] for t in w.furb.history + w.furb.inbox)
-  w.give(reply(), ["stand('skill big', 'x' * 220_000)", 20_000, {"window": 1_000_000, "keeps": 300}])
+  w.give(reply(), ["stand('skill big', 'x' * 310_000)", 20_000, {"window": 1_000_000, "keeps": 300}])
   for n in range(3): w.give(reply(), [f"print({'abc'[n]!r})", 120_000, {"window": 1_000_000, "keeps": 300}])
   if told() != 1 or not any("skill big 100,000" in t[1] for t in w.furb.history + w.furb.inbox): return f"it is told {told()} times"
 
@@ -162,6 +168,14 @@ def once(texts, Walk):
   w.copy(); w.say("")
   works(191_000, 200_000)
   if len(choices()) != 1: return f"a copy with a long past has the choices {choices()}"
+
+def large_model(texts, Walk):
+  """A model that reads a million tokens is asked what stays between 200,000 and 300,000."""
+  w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
+  for size, want in (200_000, 0), (300_000, 1):
+    w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('x')", size, {"window": 1_000_000, "keeps": 300}])
+    if (got := sum(a[0] == "ask" for a in w.open.values())) != want: return f"at {size:,} tokens it is asked {got} times what stays"
+    for b in [b for b, a in w.open.items() if a[0] == "bash"]: w.give(b, [0, f"after {w.rows}"])
 
 def alone(texts, Walk):
   """While an agent is asked what stays no other work of it goes on and makes the past grow, but a person has his answer."""
@@ -247,4 +261,4 @@ def fault(texts, Walk):
   if asked != ["{'keep': list[str], 'know': str}"]: return f"after a fault of another kit there is asked {asked}"
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
-SCENES = {"one question at a time": once, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}

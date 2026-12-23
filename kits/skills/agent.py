@@ -27,7 +27,7 @@ def _ours_here():
   """The files of the skills of this project."""
   return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith(("~/.agents/", "~/.claude/", "furb:", "$"))]
 def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
-def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 2.2  # as the kit of compaction counts
+def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.1  # as the kit of compaction counts prose
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
 
 async def _turn_on(name):
@@ -72,9 +72,12 @@ async def listed(*event):
   more = [path for path, _ in await _files([f"{top}/skills/*/SKILL.md" for top in tops], most=1)] if tops else []
   paths = {f"{tops[path.rsplit('/skills/', 1)[0]]}:{path.split('/')[-2]}": path for path in more} | {path.split("/")[-2]: here(path) for path in _ours([path for path, _ in await there])}
   found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
-  order = [*those]
+  order, had = [*those], getattr(me, "heads", {})
   is_on = await kit_on
-  for path, text in await _files(order, most=HEAD):
+  known = {path: _hashlib.sha256(had[path].encode()).hexdigest() for path in order if path in had}
+  now = dict(await _files(order, known, HEAD))
+  me.heads = heads = {path: now.get(path, had.get(path)) for path in order if path in now or path in known}  # what did not change is left out of the answer
+  for path, text in heads.items():
     front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
     for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0]): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
     kit, name = path.split("/")[-4], those[path]

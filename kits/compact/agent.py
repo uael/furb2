@@ -10,7 +10,7 @@ def remember(name, about="", on=True):
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
-DENSE = 2.2  # characters in a token of what an agent reads, as measured: AGENTS.md beside this says how
+PROSE, DENSE = 3.1, 2.2  # characters in a token of a text that stays or that a person wrote, and of all else, as measured: AGENTS.md beside this says how
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
 def _remember(name, about="", on=True):
@@ -43,7 +43,7 @@ async def _before():
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
   return more
 
-def _tokens(parts): return sum(len(text) for _, text in parts) / DENSE
+def _tokens(parts): return sum(len(text) / (PROSE if name[:1] == "@" or name in stays else DENSE) for name, text in parts)
 def _part(name): return name.removeprefix("from ")
 def _size(name):
   """About how many tokens the parts of this name have, with what the program of this name printed."""
@@ -58,7 +58,7 @@ def _said():
 
 def _standing():
   """What each request of this agent reads whatever it does: the texts that stay, the heaviest first."""
-  return sorted(((_tokens([["", _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
+  return sorted(((_tokens([[name, _stood[name][-1][1]]]), name) for name in stays if _stood.get(name)), reverse=True)
 
 def _room():
   """How many tokens may stay word for word, beside what stays by itself."""
@@ -87,7 +87,7 @@ def _fitting(chosen, text):
 def _cut(stay, text):
   """Let go of all but these parts and what stays by itself. Of what people said a long life keeps the newest, since it would else fill the past."""
   said = {id(t) for t in _said()}
-  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}', grep('@')) finds them."
+  if old := sum(t[0][0] == "@" and id(t) not in said for t in history): text += f"\n{old} older messages of people are gone from here. await read('agent:{me.name}@{loop().row}', grep(r'^#@', 3)) finds them."
   _leave([t for t in history if _part(t[0]) in stay or (id(t) in said if t[0][0] == "@" else _lasts(t))], text)
 
 def _due(size):
@@ -165,7 +165,7 @@ async def _grown(id, value=None, error=None):
     if (one := getattr(me, "compact", None)) and not one.done(): one.cancel()  # its questions need a past that is gone now
     last = history[max(0, len(history) - 6 // me.over ** 2):]
     heads = "\n".join(f"{name}: {' '.join(text[:300].split())}" for name, text in history)
-    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent:" + me.name + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
+    return _cut([_part(t[0]) for t in last if t[0][0] != "@"], "The request was too long for the model, so of your past stand here the first words alone. What it taught was not written down: await read('agent:" + f"{me.name}@{loop().row}" + "', span(-400)) has it whole.\n" + shorten(heads, 40000 // me.over))
   if _due(min(settings["limit"], SHARE * (getattr(me, "window", None) or 1e9))): return await compact()
   asked, keeps = getattr(me, "asked", now), getattr(me, "keeps", None)
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return

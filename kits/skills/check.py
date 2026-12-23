@@ -3,6 +3,8 @@
 PROGRAMS = ["await skill('x')", "await skill('x', on=False)", "print(await skills())", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
+  ("each look brings all that is said of every skill", "for path in order if path in had}", "for path in []}"),
+  ("a skill that did not change leaves the list", "now.get(path, had.get(path)) for path in order if path in now or path in known}", "now[path] for path in order if path in now}"),
   ("each look at the start asks the machine again", "  runs = next((one for one in calls.values()", "  runs = next((one for one in ()"),
   ("a description over several lines is cut", "(?:\\n\\1[ \\t]+.*|\\n(?=\\n))*", ""),
   ("a description keeps its quotes", "r\"\\2\", ", "r\"\\1\\2\\1\", "),
@@ -111,7 +113,7 @@ def stood(texts, Walk, has, *kits, about="{}"):
   return w
 
 A, B = ".agents/skills/a/SKILL.md", ".agents/skills/b/SKILL.md"
-def two(): return {A: place("a", "Use when a.", "metadata:\n  furb: code.py\n", "what a knows\n" * 5000), ".agents/skills/a/code.py": "def more():\n  'Give a number.'\n  return 2", B: place("b", "Use when b.", body="what b knows")}
+def two(): return {A: place("a", "Use when a.", "metadata:\n  furb: code.py\n", "what a knows\n" * 7000), ".agents/skills/a/code.py": "def more():\n  'Give a number.'\n  return 2", B: place("b", "Use when b.", body="what b knows")}
 
 def turns(texts, Walk):
   """One that is on stands whole after each compaction, by its file of then, and one that was turned off is gone from the next one on, its code at once."""
@@ -155,6 +157,18 @@ def bounded(texts, Walk):
   if lacks := [n for n in ("own59", "near", "zone", "p0", "p89") if n not in text]: return f"the list lacks {lacks}"
   if not text.startswith("zone (for this repository): " + long.strip()): return f"the list begins with {text[:200]}"
   if f"near: {long.strip()}" not in text or "Use when own 59 is what the task needs." not in text: return "what is said of a near skill is cut before that of a far one"
+
+def heads(texts, Walk):
+  """One skill of many changes. The look names what it holds, so the machine gives that one alone, and the list has all of them."""
+  has = {f"~/.agents/skills/own{n}/SKILL.md": place(f"own{n}", f"Use when own {n}.") for n in range(20)}
+  w = stood(texts, Walk, has); give, got = w.give, []
+  def gives(name, value=None, error=None):
+    if w.open[name][0] == "files" and w.open[name][2][2] > 1: got.append(len(value))
+    give(name, value, error)
+  w.give = gives; w.has["~/.agents/skills/own7/SKILL.md"] = place("own7", "Use when seven."); w.do("forget([], 'in short')")
+  if got != [1]: return f"one of 20 skills changed, and the looks bring {got}"
+  text = w.reads("skills")[-1]
+  if len(w.furb.me.skills) != 20 or "+own7: Use when seven." not in text or text.count("\n-own") != 1: return f"of {len(w.furb.me.skills)} skills the list says {text}"
 
 def found(texts, Walk):
   """An agent finds the skills of its repository from each folder of it, and those of a plugin by the name of that."""
@@ -211,4 +225,4 @@ def once(texts, Walk):
   w.about = '{"plugins": {"plug": "/plug"}, "here": ""}'; w.has["/plug/skills/p/SKILL.md"] = place("p", "Use when plug."); w.settle()
   if "plug:p" not in w.furb.me.skills: return f"the list misses what the machine told: {[*w.furb.me.skills]}"
 
-SCENES = {"what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
