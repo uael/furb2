@@ -40,6 +40,7 @@ Go one step down when the type costs its readers more than the defect: no brand 
 - Take `&str`, `&Path` and `&[T]` for what you read, and the value for what you keep. A generic needs two types that call it.
 - `From` never fails and never guesses: a conversion with a fallback is `TryFrom`.
 - A number from outside takes `checked_` or `saturating_` operations: an overflow panics in release too.
+- Compare a length that a guest or a peer gives with a bound before you take memory for it. Fuel does not count the work of a host function, so bound that work too ([source](https://github.com/pinguxx/skills/blob/d2f49dd9e8dc379ef910e421cc7e898ad01d7632/skills/rust-wasm-sandbox/SKILL.md), no license, so copy none of its text).
 
 ## Errors
 
