@@ -512,12 +512,12 @@ impl Session {
     if self.asked.is_empty() {
       return Ok(());
     }
-    let waits: Value = serde_json::from_str(&self.waits.now)?;
+    let waits: BTreeMap<Word, IgnoredAny> = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
       let command = name.starts_with("command");
       let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
       // A question that it came back to waits again, also when it had an answer before. A command has its answer although a part of it still runs.
-      if waits.get(&name).is_some() && self.halted.is_none() && !(command && got.is_some()) {
+      if waits.contains_key(&Word(Cow::Borrowed(&name))) && self.halted.is_none() && !(command && got.is_some()) {
         self.asked.push((client, key, name));
         continue;
       }

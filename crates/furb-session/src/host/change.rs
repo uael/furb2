@@ -225,14 +225,14 @@ impl Host {
     let mut new = Vec::new();
     for (kit, Source { text, .. }) in &*sources {
       let one = held.get(kit);
-      let was = one.and_then(|held| held.now.clone());
-      if was.as_ref() == Some(text) {
+      let was = one.and_then(|held| held.now.as_ref());
+      if was == Some(text) {
         refused.remove(kit);
       } else if let Some(why) = one.filter(|held| held.was.as_ref() == Some(text)).and_then(|held| held.why.clone()) {
         // One that was taken and failed stays out until its file changes, also after a start.
         refused.insert(kit.clone(), (text.clone(), why));
       } else if refused.get(kit).is_none_or(|(bad, _)| bad != text) {
-        new.push(New { kit: kit.clone(), text: text.clone(), was });
+        new.push(New { kit: kit.clone(), text: text.clone(), was: was.cloned() });
       }
     }
     if new.is_empty() { Ok(()) } else { self.attempt(new) }
