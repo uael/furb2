@@ -37,6 +37,7 @@ way = [
 lines = [
   { says = "He asks for a change, reads what was done, and looks into the command that failed.", run = "flows:first", at = "window" },
   { says = "A real model repairs a fault, runs its test and a slow command in the window, and three kills on the way cost nothing.", run = "paid: ready", at = "check" },
+  { says = "When the time that he gave has passed, he is told how it stands, what is done and what is left, with no question of his.", at = "text" },
   { says = "What he says while a command or a program runs is answered at once, and that work goes on.", run = "flows:talks + breaks:thinks", at = "text" },
   { says = "A task of hours goes on until a run shows it done, and he is asked only what nobody else can settle.", at = "text" },
   { says = "Each thing that he did with the old furb in a week works here.", run = "takes-over", at = "check" },
@@ -64,6 +65,7 @@ lines = [
   { says = "The window lists each account with a bar for each limit in the color of its own share, their order, which one serves and when each comes back.", at = "kits/claude", run = "window:accounts" },
   { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude + window:accounts + limits" },
   { says = "Each folder can have an order of its own, and its worktrees have the same.", at = "kits/claude", run = "settings:layers" },
+  { says = "He sees which account still has a free reset and until when, and what would expire first is used first.", at = "kits/claude" },
   { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude" },
   { says = "One or two agents at work all day stay well inside a subscription, and nothing that furb does puts the account at risk.", at = "kits/claude" },
 ]
@@ -326,6 +328,7 @@ lines = [
   { says = "Agents that nobody uses go by themselves, after a time that he sets.", at = "kits/agents" },
   { says = "An agent can be made that reads and runs but changes no file.", run = "flows:judges + walks:one who changes no file", at = "kits/guard" },
   { says = "He sees who began whom, and what goes between them, as a tree or a graph.", at = "window" },
+  { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents" },
 ]
 
 [[story]]
