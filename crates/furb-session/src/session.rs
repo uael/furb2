@@ -880,7 +880,7 @@ impl Session {
         self.settle(&[call])?;
       }
       Ok(Call::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&call);
         if folder.exists() {
           return Ok(Some(Task::Job { call, folder, reply: false }));
