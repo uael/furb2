@@ -572,7 +572,7 @@ def main(walks, seed):
     wrong = {**TEXTS, owner: whole.replace(old, new)}
     try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
     except Exception as x: caught = f"a scene: {x!r}"
-    caught = caught or next((f for n in range(walks) if (f := walk(wrong, seed, n)[0])), None)
+    caught = caught or next((f for again in ("", " b", " c", " d") for n in range(walks) if (f := walk(wrong, f"{seed}{again}", n)[0])), None)  # a new kit or event changes each walk, so one seed misses by chance
     missed += not caught; seen += bool(caught)
     if not caught or "-v" in sys.argv: print(f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}")
   print(f"{seen} planted faults are seen, {missed} are not")
