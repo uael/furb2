@@ -225,7 +225,7 @@ impl Log {
   }
 
   /// Keep an event with the acts that it caused, and give the acts that the world must end now.
-  pub(crate) fn took(&mut self, step: &Step, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
+  pub(crate) fn took(&mut self, step: &Step, acts: &[&RawValue], waits: &str) -> Result<Vec<Open>> {
     let (event, row, at) = (&step.event, step.row, step.at);
     let to = self.db.transaction()?;
     let mind = event.mind.as_str();

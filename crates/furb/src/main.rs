@@ -1,6 +1,9 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
 mod act;
+mod arena;
 mod config;
+#[cfg(test)]
+mod count;
 mod door;
 mod fault;
 mod files;
@@ -11,6 +14,7 @@ mod look;
 mod session;
 mod shipped;
 mod talk;
+mod tree;
 mod window;
 
 use crate::{config::{Config, Known}, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};

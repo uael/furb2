@@ -37,6 +37,11 @@ def lint():
 def build():
   with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
 
+def tests():
+  """The tests of the crate, those that count what a path takes from the global allocator among them."""
+  with alone(): code, out = ran(*CARGO, "test", "-q", "-j", "4", "-p", "furb")
+  return [out[-3000:]] if code else []
+
 def built():
   """The program, built once: on macOS cargo puts a new file in its place at each build, so a second one takes it from a check that runs."""
   with ONCE: return build()
@@ -74,7 +79,7 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("tests", tests), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],

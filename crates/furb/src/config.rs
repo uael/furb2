@@ -67,7 +67,9 @@ pub(crate) struct Wrong {
 /// The value of each key that is no default, as the log last said it, with its file and its line.
 pub(crate) type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 
-type Stamp = (PathBuf, Option<(i64, i64, u64, u64)>);
+/// What tells a file from the same one after a change, or nothing when none stands there.
+type Mark = Option<(i64, i64, u64, u64)>;
+pub(crate) type Stamp = (PathBuf, Mark);
 
 #[derive(Clone, Debug)]
 pub(crate) struct Config {
@@ -87,9 +89,8 @@ struct Source {
   doc: Document<String>,
 }
 
-fn stamp(path: PathBuf) -> Stamp {
-  let found = fs::metadata(&path).ok().map(|one| (one.mtime(), one.mtime_nsec(), one.size(), one.ino()));
-  (path, found)
+pub(crate) fn stamp(path: &Path) -> Mark {
+  fs::metadata(path).ok().map(|one| (one.mtime(), one.mtime_nsec(), one.size(), one.ino()))
 }
 
 fn short(home: &Path, path: &Path) -> String {
@@ -301,7 +302,7 @@ impl Config {
     let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml")];
     let [mine, shared] = paths.map(|path| {
       let got = parsed(home, &path);
-      all.stamps.push(stamp(path));
+      all.stamps.push((path.clone(), stamp(&path)));
       got.unwrap_or_else(|why| {
         all.lost.insert((why.file.clone(), None));
         all.wrong.push(why);
@@ -350,7 +351,7 @@ impl Config {
           continue;
         }
         let got = parsed(home, &path).and_then(|source| source.map(|source| Kit::of(&name, folder.clone(), &source).map_err(|why| Wrong { file: source.file.clone(), line: 1, key: String::new(), why })).transpose());
-        self.stamps.push(stamp(path));
+        self.stamps.push((path.clone(), stamp(&path)));
         match got {
           Ok(Some(kit)) => { kits.insert(name, kit); }
           Ok(None) => {}
@@ -362,7 +363,7 @@ impl Config {
           }
         }
       }
-      self.stamps.push(stamp(place));
+      self.stamps.push((place.clone(), stamp(&place)));
     }
     self.kits = kits.into_values().collect();
   }
@@ -495,7 +496,7 @@ impl Config {
 
   /// Whether a file or a folder changed since all was read.
   pub(crate) fn stale(&self) -> bool {
-    self.stamps.iter().any(|(path, was)| stamp(path.clone()).1 != *was)
+    self.stamps.iter().any(|(path, was)| stamp(path) != *was)
   }
 
   /// Each setting that differs from what the log last said of it, as an event, with that value from now on.

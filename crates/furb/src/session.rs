@@ -24,6 +24,9 @@ const EVERY: u32 = 32;
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
 
+#[cfg(test)]
+mod counts;
+
 type Name = (String, String);
 
 /// What the loop waits for.
@@ -69,7 +72,7 @@ pub(crate) struct Made {
 /// What ended.
 pub(crate) enum Done {
   Opened { mind: String, got: Result<Opened> },
-  Stepped { heap: Box<Heap>, step: Step, said: Result<Said, Stopped> },
+  Stepped { heap: Box<Heap>, step: Step, said: Result<(), Stopped> },
   Laid { act: Name, got: Answer<()>, reply: bool },
   Ended { act: Name, got: Answer<Got> },
   Planned { act: Name, change: Change },
@@ -175,7 +178,7 @@ async fn run(task: Task) -> Done {
   match task {
     Task::Open { mind, from } => Done::Opened { got: opened(from).await, mind },
     Task::Step { mut heap, step } => {
-      let said = heap.step(step.at, step.row, &step.event.said).await;
+      let said = heap.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { heap, step, said }
     }
     Task::Lay { act, folder, made, reply } => {
@@ -235,9 +238,11 @@ async fn opened(from: Image) -> Result<Opened> {
   // The pages hold each timer and no word of when it is due, so a heap with no event after them hears the time.
   let mut clock = past.is_empty().then_some(0.0);
   for event in past {
-    let said = heap.step(event.at, event.row, &event.said).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
-    if !said.acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
-      return Err(Fault::Refused(format!("row {} of the past gives other acts now: {:?} and not {:?}", event.row, said.acts, event.acts)));
+    heap.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
+    let said = Said::of(heap.said()).map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let acts: Vec<&RawValue> = serde_json::from_str(said.acts.get())?;
+    if !acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
+      return Err(Fault::Refused(format!("row {} of the past gives other acts now: {acts:?} and not {:?}", event.row, event.acts)));
     }
     clock = said.clock;
   }
@@ -513,7 +518,7 @@ impl Session {
         Ok(Vec::new())
       }
       Done::Stepped { heap, step, said } => match said {
-        Ok(said) => self.stepped(heap, &step, &said),
+        Ok(()) => self.stepped(heap, &step),
         Err(why) => {
           drop(heap);
           self.cut(step, why)
@@ -591,23 +596,24 @@ impl Session {
     Ok(Vec::new())
   }
 
-  fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
-    let (event, waits) = (&step.event, said.waits.to_string());
-    let acts = self.log.took(step, &said.acts, &waits)?;
+  fn stepped(&mut self, heap: Box<Heap>, step: &Step) -> Result<Vec<Task>> {
+    let said = Said::of(heap.said()).map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let (event, waits, clock, says) = (&step.event, said.waits.get().to_owned(), said.clock, serde_json::from_str::<Vec<&RawValue>>(said.acts.get())?);
+    let (acts, count) = (self.log.took(step, &says, &waits)?, says.len());
     self.waits.insert(event.mind.clone(), waits);
-    if let Some(can) = said.acts.iter().rev().find(|act| kind(act.get()) == "commands") {
+    if let Some(can) = says.iter().rev().find(|act| kind(act.get()) == "commands") {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
       self.commands.insert(event.mind.clone(), can);
     }
-    if matches!(kind(&event.said), "born" | "done") || said.acts.iter().any(|act| kind(act.get()) == "reply") {
+    if matches!(kind(&event.said), "born" | "done") || says.iter().any(|act| kind(act.get()) == "reply") {
       self.know(&event.mind)?;
     }
     for act in &event.settles {
       self.open.remove(act);
     }
     if let Some(life) = self.minds.get_mut(&event.mind) {
-      life.row = step.row + i64::try_from(said.acts.len()).unwrap_or(0);
-      (life.at, life.clock, life.heap) = (step.at, said.clock, Some(heap));
+      life.row = step.row + i64::try_from(count).unwrap_or(0);
+      (life.at, life.clock, life.heap) = (step.at, clock, Some(heap));
       life.since += 1;
       if life.since >= EVERY {
         self.save(&event.mind)?;
