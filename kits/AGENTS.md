@@ -7,3 +7,4 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - A program beside it runs on the `python3` of the person, which is 3.9 on macOS, with nothing installed. On macOS a script finds no `timeout` and no `flock`.
 - A verb of the same name in two kits hides one of them in silence: `grep -n "def NAME" kits/*/agent.py` before you name one.
 - A scene of one kit gives another one its settings by hand, so a new setting breaks it with a `KeyError` in a kit that you did not touch: `git grep -n '"folder": "/kits' kits/*/check.py` names these scenes.
+- An agent that begins bare knows only what it is told (`start_agent(.., bare=True)`, and each one of `consult()`). A kit that tells something at a start or in a turn asks `getattr(me, "given", {}).get("bare")` first and tells it nothing. A scene gives that word to `created`, as `bare` in `kits/wishes/check.py`.
