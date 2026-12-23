@@ -498,12 +498,14 @@ def unsaid(a, those):
   said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
   said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
   shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
-  whole, part = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4]
-  rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole and r.strip() not in part]
-  if rows:
-    words_ = re.findall(r"\w+", " ".join(rows)); known = {*re.findall(r"\w+", shown)}
-    if len(words_) > 5 and sum(w in known for w in words_) > 0.7 * len(words_): rows = []  # it is what a call above gave, in another form
-  return rows
+  whole, part, words_ = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4], {*shown.split()}
+  rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole]
+  # Only the last ones show, so only these are sought within the lines of the calls, and first by their words: a long text in a long text takes 100 ms here.
+  last = [r for r in rows[-99:] if not words_.issuperset(r.split()[1:-1]) or r.strip() not in part]
+  if last:
+    said_, known = re.findall(r"\w+", " ".join(last)), {*re.findall(r"\w+", " ".join(words_))}
+    if len(said_) > 5 and sum(w in known for w in said_) > 0.7 * len(said_): last = []  # it is what a call above gave, in another form
+  return rows[:-99] + last if last else []
 MUCH = 40000  # letters: what a model reads of one text at most
 
 def said_last(a, those, bad, whole):

@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import FURB, ROOT, TMP, goes, sweep
 
-BOUNDS = {"rest": 100, "key": 200, "wheel": 200, "restart": 60000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image
+BOUNDS = {"rest": 100, "key": 200, "wheel": 200, "restart": 20000}  # millions of instructions. 200 is what a core does while a screen of 60 Hz shows one image
 MORE, SAME = 1.25, 1.05  # past half of its bound a measure may grow by a quarter in one landing, and past the bound by no more than chance
 MUCH = 3000  # what no turn takes: past it the window is slow, and the rest of that turn says nothing more
 END, BASE = time.monotonic() + 90, TMP / f"judged/{os.getpid()}"  # a landing holds the others while it waits for this
@@ -33,7 +33,7 @@ PLANTS = [  # what is wrong, the measure and the function that must be named, th
 """),
   ("a key reads each call", "key", "receive", "window/window.py", '    case ["type", said]: ', '    case ["type", said]:\n      [json.dumps([a.words, a.value]) for a in calls.values()]\n      '),
   ("a frame reads each call", "rest", "drawn", "window/window.py", "  if me.tip: tipped()\n", "  if me.tip: tipped()\n  [json.dumps([a.words, a.value]) for a in calls.values()]\n"),
-  ("each row that comes reads each call again", "restart", "entry", "window/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()]]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
+  ("each row that comes reads each call again", "restart", "entry", "window/window.py", '  own = agents.setdefault(agent, State())\n  own["at"]', '  [json.dumps(a.words) for a in [*calls.values()] * 2]\n  own = agents.setdefault(agent, State())\n  own["at"]'),
 ]
 
 class Unjudged(Exception):
@@ -202,17 +202,19 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
     if not (got := os.read(screen, 1 << 20)): raise Unjudged("the window ended by itself")
     drawn = drawn[-400000:] + got
     return got
-  def turn(said=b""):
-    """The work from an event to the end of its frame. With none it is the next frame that comes by itself. A window that does nothing for half a second draws none."""
+  def turn(said=b"", each=False):
+    """The work from an event to the end of its frame. With none it is the next frame that comes by itself. A window that does nothing for half a second draws none.
+    On a busy Mac several come at once, so `each` gives the work of one."""
     while reads(0): pass
     before = did = work(pid)
     if said: os.write(screen, said)
-    got = b""
+    got, many = b"", 0
     while not got.endswith(FRAME) and did - before < MUCH:
       came, was, did = reads(.5), did, work(pid)
       if not came and did - was < 1: break
+      many += (got[1 - len(FRAME):] + came).count(FRAME)
       got = (got + came)[-100:]
-    return work(pid) - before
+    return (work(pid) - before) / (max(many, 1) if each else 1)
   try:
     end = time.monotonic() + 45
     while SIGN not in re.sub(rb"\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", drawn).decode(errors="replace"):
@@ -221,8 +223,9 @@ def played(program, life, name, root=None, these=(*BOUNDS,)):
       if work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
       if time.monotonic() > end: raise Unjudged(f"the window did not show the end of the past in 45 s. It asked for: {'; '.join(asked)}")
     cost["restart"] = work(pid)
-    for _ in range(3): turn()  # what it asks once it stands comes in here
-    if "rest" in these: cost["rest"] = statistics.median(turn() for _ in range(9))
+    taken = still = 0
+    while still < 3 and taken < 60: many = len(asked); turn(); taken += 1; still = still + 1 if len(asked) == many else 0  # the pages that it asks for once it stands come in here: none is a frame at rest
+    if "rest" in these: cost["rest"] = statistics.median(turn(each=True) for _ in range(9))
     if "key" in these: cost["key"] = statistics.median(turn(b"x") for _ in range(15))
     if "wheel" in these: cost["wheel"] = sorted(turn(b"\x1b[<64;60;20M") for _ in range(50))[45]  # one of ten may bring a page of the past
     return cost
