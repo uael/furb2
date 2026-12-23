@@ -11,7 +11,7 @@ The others end the ask, and stderr says why: `too long`, `too much`, `refused`, 
 import base64, json, os, queue, re, subprocess, sys, threading, time, uuid
 
 sys.dont_write_bytecode = True  # the folder of a kit holds only what its author wrote
-from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, load, save, tidy
+from accounts import KEEPS, LOCKED, SIGNED_OUT, Accounts, Beside, Fault, called, load, save, tidy
 
 FLAGS = '''-p --verbose --input-format stream-json --output-format stream-json --include-partial-messages --strict-mcp-config
   --system-prompt-file system.md --system-prompt-snapshot off --disable-slash-commands --setting-sources= --tools='''.split()
@@ -218,7 +218,7 @@ def listen(child, reply, settings, told, begun):
         if reply.sent:
           raise Fault('cut', 'Claude Code began another reply')
         used, thought['by'] = dict(event['message'].get('usage') or {}), event['message'].get('model')
-        begun()
+        begun(spent(used))
       elif event['type'] == 'content_block_start' and 'thinking' in event['content_block']['type']:
         say(waits='Claude thinks', until=None)
       elif event['type'] == 'content_block_delta' and event['delta']['type'] == 'text_delta':
@@ -239,8 +239,12 @@ def listen(child, reply, settings, told, begun):
     with open('claude.err') as file:
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
+  return spent(used, window, usd), thought
+
+
+def spent(used, window=None, usd=None):
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}, thought
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}
 
 
 def main():
@@ -251,7 +255,7 @@ def main():
     account = accounts.pick()
     if account is None:
       states = {one['name']: accounts.why(one['name']) for one in accounts.all}
-      why = 'no account of Claude can answer: %s' % ', '.join('%s is %s' % one for one in states.items())
+      why = 'no account of Claude can answer: ' * (len(states) > 1) + ', '.join('%s is %s' % (called(name), why) for name, why in states.items())
       if accounts.lost():
         sys.exit('needs a person: ' + why)
       resets, until = [accounts.until(one) for one in states if one not in accounts.out], min(map(accounts.until, states))
@@ -272,8 +276,9 @@ def main():
       payer, begun = Beside(lambda: accounts.who(account)), accounts.first(name, say)
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=env)
-      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda: tidy(begun))
-      say(done=dict(done, plan=name not in accounts.billed, who=payer.within(2) or name))
+      paid = lambda used, wait: dict(used, plan=name not in accounts.billed, who=payer.within(wait) or name)
+      done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info), lambda used: say(spent=paid(used, 0)) or tidy(begun))
+      say(done=paid(done, 2))
       return tidy(lambda: accounts.held(name, thought if thought['blocks'] else None, thought.get('by')))
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))

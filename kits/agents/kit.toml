@@ -1,2 +1,7 @@
 about = "Agents beside yours, fresh or a copy of you."
 default = true  # whether each agent runs it from its start
+
+[settings.first_programs]
+type = "list of texts"
+default = []
+about = "Programs that the main agent of a new session runs as its own first replies, before anybody speaks to it, such as a def that it should have or a command whose output it should know"

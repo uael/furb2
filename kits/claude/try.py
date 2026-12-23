@@ -140,9 +140,9 @@ CASES = {
     ("return max(ends.get('all', 0)", "return max(60 * bool(ends) + ends.get('all', 0)")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
-  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] * 3, 'needs a person: .*a is signed out.*/login', ("(0,))[0] > 3", "(0,))[0] > 2")),
-  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
-  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
+  'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] * 3, 'needs a person: .*a is signed out.*`claude ', ("(0,))[0] > 3", "(0,))[0] > 2")),
+  'signed in since': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] + REPLY, None, ("(0,))[0] > 3", "(0,))[0] > 0")),
+  'signed out elsewhere': ({'accounts': [A]}, ['signed out: .*a is signed out.*`claude '] + REPLY, None, ("accounts.signed_out(name, why, 4", "accounts.park(name, SIGNED_OUT + ' /login', time.time() + 60) or accounts.signed_out(name, why, 4")),
   'too long': ({}, [], r'\Atoo long: ', ("'too long|context", "'x|context")),
   'no model': ({}, [], r'\Aneeds a person: ', ("404: 'needs a person'", "404: 'busy'")),
   'refused connection': ({}, ['no network: .*ECONNREFUSED'] + REPLY, None, ("'connect|network|socket|fetch failed|ENOTFOUND|ECONN'", "'nothing'")),
@@ -332,6 +332,9 @@ def wrong(folder, program, case):
     os.killpg(child.pid, signal.SIGKILL)
     out, err = child.communicate()
   got, err = [json.loads(line) for line in out.splitlines()], re.sub(r'(?m)^note: .*\n', '', err)
+  spent, got = [one['spent'] for one in got if 'spent' in one], [one for one in got if 'spent' not in one]
+  if any(dict(one, who=None) != dict(SHORT['done'], plan=one['plan'], who=None) for one in spent) or case == 'pieces' and not spent:
+    return 'a reply that is stopped would count %s' % spent
   if any(one['done'].pop('who', None) not in PAYERS for one in got if 'done' in one):
     return 'nobody reads who paid for the reply'
   if case == 'hang':  # on a busy machine the second start is silent too

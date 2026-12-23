@@ -103,6 +103,18 @@ def paused(texts, Walk):
   give("wake('kid')")
   if not any(kind == "talk" and words[1:] == ["kid", {"command": "/wake"}] or words[:2] == ["kid", {"command": "/wake"}] for kind, _, words in w.open.values()): return f"another agent hears no wake: {w.open}"
 
+def crafted(texts, Walk):
+  """The main agent runs the programs of the settings as its own first replies, before it hears anybody, and an agent that another one made runs none of them."""
+  for given in {}, {"by": "main"}:
+    w = Walk(texts, ["agents"]); w.furb.kits["agents"].settings = {"first_programs": ["tool = 6", "print(tool * 7)"]}
+    w.step("created", "main", "haiku", given)
+    ran = []
+    while found := waiting(w, "first_programs"): [(name, words)] = found; ran += words[:1]; w.give(name, [words[0], 0])
+    if ran != ([] if given else ["tool = 6", "print(tool * 7)", "answer()"]): return f"an agent with {given} began with {ran}"
+    w.say("")
+    if not waiting(w, "reply"): return "the first message is not answered"
+    if not given and not any(t[1].strip() == "42" for t in w.furb.history): return f"it does not read what its first programs printed: {w.furb.history}"
+
 def together(texts, Walk):
   """The cost is of all agents and the list of those that live, and an end keeps the past unless it says otherwise."""
   w, give = begun(texts, Walk); give("print(await cost())")
@@ -113,4 +125,4 @@ def together(texts, Walk):
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
-SCENES = {"a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}
+SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}
