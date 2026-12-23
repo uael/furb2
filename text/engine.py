@@ -182,13 +182,13 @@ def forget(keep: list, text):
   own = {id(t) for t in _picked(keep)}
   _leave([t for t in history if id(t) in own or t[0] in asks or t[0][0] == "@"], text)
 
-def shorten(text, most=40000):
+def shorten(text, most=40000, row=0):
   half = most // 2
-  return text if len(text) <= most else f"{text[:half]}\n[{len(text) - most} characters hidden]\n{text[-half:]}"
+  return text if len(text) <= most else f"{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent:{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
 
-def to_inbox(who, text):
+def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
-  inbox.append([who, shorten(text)])
+  inbox.append([who, shorten(text, most, row)])
 
 def in_history(name):
   """Whether a part of that name stands in what you read."""
@@ -224,12 +224,12 @@ def receive(kind, *words):
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs]:
       asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs)
-      to_inbox(id, f"{text}\n[answer with {answer_type}]")
+      to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to != "@people":
         p = asks.get(to) or asks["room"]
         p.unread, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
+      to_inbox(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -241,6 +241,7 @@ def receive(kind, *words):
 
 def finish(a, value, error=None):
   a.heard |= bool(a._callbacks)
+  a.row = loop().row
   try:
     if error: raise Refused(error)
     if a.made: value = a.made(value)
@@ -261,7 +262,7 @@ def wake(p):
     if not a.heard:
       hearer(p).unread, p.loud = True, False
       got = a.exception() or a.result()
-      if a.exception() or not a.show: to_inbox(a.id, (shorten(a.what[1][2], 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got)))
+      if a.exception() or not a.show: to_inbox(a.id, (shorten(a.what[1][2], 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got)), 9000, a.row)
   p.ended.clear()
 
 def outside():
@@ -277,7 +278,9 @@ def waits(p):
 def cancel_deadlocked():
   """Stop each program that nothing can wake."""
   if outside() or loop().timers: return
-  for t in [t for t in running.values() if not hearer(t.by).live(calls)]: t.cancel("since nothing that runs can wake it")
+  for t in [t for t in running.values() if not hearer(t.by).live(calls)]:
+    hearer(t.by).unread = True
+    t.cancel("since nothing that runs can wake it")
 
 def kit(name):
   """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
@@ -510,7 +513,7 @@ def _order(who, line, why=""):
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
-  own, (name, _, rest) = program.get(), line.removeprefix("/").partition(" ")
+  own, (name, rest) = program.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
   try:
     if why: raise Refused(why)
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
