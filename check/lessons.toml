@@ -165,6 +165,7 @@ name = "blocked"
 cause = "One slow or broken thing holds all others, since they share a loop, a lock, a process or a queue."
 once = "A window that stands while the daemon opens, a key that waits 900 ms beside large outputs, one agent at a limit that stops the others."
 held = [
+  { law = "A job that cannot be stopped keeps no other one running, and is named.", case = "check/breaks.py stubborn", at = "crates/furb-machine", line = 'Err(why) => got = got.and(Err(at(&folder, &why))),', instead = 'Err(why) => return Err(at(&folder, &why)),' },
   { law = "Reads that hang take no place from the rest.", case = "check/breaks.py waiting", at = "crates/furb-machine", line = 'Ok(found) if !found.is_file()', instead = 'Ok(found) if !found.is_file() && false' },
   { law = "A step that always fails is undone alone, and its agent goes on.", case = "check/breaks.py undone" },
   { law = "An agent that computes yields to the others inside its step.", at = "crates/furb-agent", line = "fuel_async_yield_interval(Some(SLICE))" },

@@ -114,16 +114,17 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   print(&got?)
 }
 
-/// End each job that an agent of a session still has.
+/// End each job that an agent of a session still has. One that cannot be ended keeps no other running, and the first fault is told.
 pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   let supervisor = furb_session::supervisor().map_err(io::Error::other)?;
+  let mut got = Ok(());
   for agent in fs::read_dir(session)? {
     let jobs = agent?.path().join("jobs");
     if jobs.is_dir() {
-      job::stop_all(&jobs, &supervisor)?;
+      got = got.and(job::stop_all(&jobs, &supervisor));
     }
   }
-  Ok(())
+  got
 }
 
 /// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call, and `kits` the calls that kits

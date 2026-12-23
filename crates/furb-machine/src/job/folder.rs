@@ -88,14 +88,21 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   if !jobs.exists() {
     return Ok(());
   }
+  let at = |folder: &Path, why: &io::Error| io::Error::new(why.kind(), format!("{}: {why}", folder.display()));
   let folders = fs::read_dir(jobs)?.map(|one| one.map(|one| one.path())).collect::<io::Result<Vec<_>>>()?;
-  for folder in &folders {
-    stop(folder)?;
+  let (mut asked, mut got) = (Vec::with_capacity(folders.len()), Ok(()));
+  for folder in folders {
+    match stop(&folder) {
+      Ok(()) => asked.push(folder),
+      // It runs on, so nobody waits for it here.
+      Err(why) => got = got.and(Err(at(&folder, &why))),
+    }
   }
-  for folder in &folders {
-    waited(folder, supervisor)?;  // a job whose supervisor was killed gets one more, which reads the stop
+  for folder in asked {
+    // A job whose supervisor was killed gets one more, which reads the stop.
+    got = got.and(waited(&folder, supervisor).map(drop).map_err(|why| at(&folder, &why)));
   }
-  Ok(())
+  got
 }
 
 /// A folder that a kill left half removed gives no end. Nothing of its job runs then, since the removal began after the end.
