@@ -20,6 +20,8 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
 - **With his settings and a real model**: clone the repository into `$FURB_EYES/NAME/room`, take its remote away, and copy the `furb.toml` of his session to `$FURB_EYES/NAME/home`. Then `check/eye.py up NAME 200x57`, and each `check/eye.py NAME STEP...` is one act of his. It asks his accounts, so one such session at a time.
 - **On a long session with many agents**: `check/eye.py bed NAME SESSION ROOM` holds a real one still, to look at and to press on. It reads its whole log first, so wait for `more is on its way` to go.
 - With `FURB_ROOT` and `FURB_BIN` at `target/ready` you play what landed, and nothing that is half written.
+- Such a session has his home too: what it learns goes to `~/.agents` with a commit and a push. Turn the kit `learn` off in the `furb.toml` of the bed, unless that is what you play.
+- `down` takes the bed with its `room`. Take out first what the agent made there, as patches.
 - **A fault that you see becomes a flow that fails**, `check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Write it outside of the tree first and play it with `check/eye.py flow PATH.toml out=FOLDER`. In its stand-in:
   - What a program answers after he went back comes from `history`, since an agent that goes back takes the replies of its script again from there.
   - `/compact` asks twice before it ends, first for a `list[str]` and then for a dict: look at `asking.get().answer_type`, as `compacts.toml` does.
