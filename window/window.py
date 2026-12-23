@@ -124,12 +124,14 @@ def short(value, most=200):
   return line if len(line) <= most and len(whole) <= most * 20 else line[:most - 1] + "…"
 def plain(value): return (re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value) if "\x1b" in value else value).replace("\r\n", "\n")
 
-INLINE = re.compile(r"`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*)\*(?!\w)|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?://[^\s)>\]]+)")
+INLINE = re.compile(r"`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*)\*(?!\w)|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?://[^\s)>\]]+)|~~(?=\S)(.+?)~~|\[\^(\w+)\]")
+RAISED = str.maketrans("0123456789", "⁰¹²³⁴⁵⁶⁷⁸⁹")
 def inline(line, base=""):
   made, at = [], 0
   for m in INLINE.finditer(line):
-    code, bold, italic, label, link, bare = m.groups()
-    made += [[homed(line[at:m.start()]), base], [homed(code or bold or italic or label or bare), f"{base} {'code' if code else 'bold' if bold else 'italic' if italic else 'link'}".strip()]]
+    code, bold, italic, label, link, bare, struck, note = m.groups()
+    how = "code" if code else "bold" if bold else "italic" if italic else "strike" if struck else "faint" if note else "link"
+    made += [[homed(line[at:m.start()]), base], [homed(code or bold or italic or label or bare or struck or note.translate(RAISED)), f"{base} {how}".strip()]]
     if link or bare: made[-1].append(f"link {link or bare}")
     elif code and re.fullmatch(r"[\w./-]*\w\.\w{1,6}(:\d+)?", code) and not code[0].isdigit(): made[-1].append(f"file {code}")
     at = m.end()
@@ -145,7 +147,7 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
-READS = 104  # the most columns of a line of words
+READS = 160  # the most columns of a line of words: those of the page, since a person refused a narrower column of words beside free space
 
 def changed(code):
   """The lines of a diff, each in the color of what it does."""
@@ -205,6 +207,12 @@ def marked(said):
       made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
     elif m := re.fullmatch(r"\s*!\[([^\]]*)\]\(([^)]+)\)\s*", line): made.append(["picture", m[2], m[1]])
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
+    elif m := re.match(r"(\s*)[-*+]\s+\[([ xX])\]\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + "☐ ", "") if m[2] == " " else (m[1] + "✓ ", "dim"), measure=READS))
+    elif m := re.match(r"\s*\[\^(\w+)\]:\s+(.*)", line): made.append(text(*inline(m[2], "dim"), lead=(m[1].translate(RAISED) + " ", "faint"), measure=READS))
+    elif m := re.match(r"\s*>\s?\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\]\s*$", line):
+      hue = {"WARNING": "warn", "CAUTION": "bad"}.get(m[1], "")
+      made.append(text((m[1].capitalize(), f"bold {hue}".strip()), lead=("▎ ", hue or "dim")))
+      while lines and (m := re.match(r"\s*>\s?(.*)", lines[0])): made.append(text(*inline(m[1]), lead=("▎ ", hue or "dim"), measure=READS)); lines.pop(0)
     elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
     elif re.match(r"\s*\|.*\|\s*$", line):

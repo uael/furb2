@@ -18,7 +18,7 @@ def ink(kind): return (me.theme or {}).get(KINDS[kind][0], KINDS[kind][0]).remov
 
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
-  return min(40 if me.wide >= 140 else 34, me.wide - 4)
+  return min(48 if me.wide >= 180 else 40 if me.wide >= 140 else 34, me.wide - 4)
 
 def kind_of(name):
   """The kind of a turn, by its name."""

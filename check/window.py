@@ -1158,10 +1158,15 @@ say("It is gone")''',
 }
 SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, chips, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
+for path in sorted((ROOT / "check/scenes").glob("*.py")):  # a scenario in a file of its own, so two that are made at once never meet in this one
+  exec(compile(path.read_text(), str(path), "exec"), own := {})
+  assert path.stem not in SCENARIOS, f"two scenarios are named {path.stem}"
+  SCENARIOS[path.stem], WORDS[path.stem], PLANTS[path.stem], HOMES[path.stem] = own[path.stem], own["WORDS"], own["PLANT"], own.get("HOME", {})
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 OWN = os.environ.get("KIT")  # the folder of a kit from elsewhere, as its link in ~/.furb/kits. It runs in each window here, and its own check is played
 for path in [*sorted(ROOT.glob("kits/*/check.py")), *([pathlib.Path(OWN) / "check.py"] if OWN else [])]:  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
+  assert not (twice := kit.get("WINDOWS", {}).keys() & SCENARIOS), f"{path} names a scenario that stands already: {twice}"  # the later one hid the other, and its planted fault passed
   for name, (words, f, *files) in kit.get("WINDOWS", {}).items(): WORDS[name], SCENARIOS[name], HOMES[name] = words, f, *(files or [{}])
   for name, (old, new) in kit.get("WINDOW_PLANTS", {}).items(): PLANTS[name] = path.parent, old, new
 

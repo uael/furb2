@@ -57,7 +57,7 @@ Go over the screen word by word. For each noun answer: what does it show when he
 ## The input
 
 - **What he wrote is sacred.** It survives a view that opens, a question, a refusal, a new version of the window, a restart and a kill. No key of his draft ever answers something that opened by itself.
-- As he types, the rest of the newest line that begins so stands in `faint`, and `→` takes it. `↑` goes through what he sent, first in this session, then in this project. A draft that he left for it comes back.
+- As he types, the rest of the newest line that begins so stands in `faint`. `→` takes all of it, and the key that jumps a word takes one word. `↑` goes through what he sent, first in this session, then in this project. A draft that he left for it comes back.
 - `/`, `$` and `@` open a list over the input while he goes on writing. It is filtered by what he types, says what each entry does, marks the current value, and goes on to the values: after `/model ` come the models.
 - A picture, a file and a long paste become a chip at their place in the text. A picture has a small colored icon and a name with a number and its true kind, such as image-1.png and then image-2.jpg. A press on a chip opens it, and one delete takes it away.
 - A question stands right above the input, and the input takes its hue while the question has the keys. One choice is lit from the start, a press or a number takes one, and the last is his own words, which he writes in the input. While a draft stands, the question waits and takes no key. With several open it is plain which one he answers.
@@ -92,6 +92,7 @@ Motion tells that something works or that something changed for him. A window wi
 | this began to need you | its ground rises in its hue once and falls back | 1.4 s, once, never again for the same thing |
 | this takes time | the seconds count | from the first second on, in a column that does not move |
 | he thinks | his last words pass in one row | at most 10 times a second, no row more |
+| he dictates | small bars move with the loudness of his voice from the first moment that the bar is held, and lie flat when nothing is heard | no row moves |
 
 - Ease the light in and out. A hard spot that jumps from letter to letter looks cheap.
 - Motion changes ink and ground. It never moves a row, never changes a width and never delays a key.
