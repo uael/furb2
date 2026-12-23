@@ -404,12 +404,13 @@ gap = [
 [[mistake]]
 name = "false-green"
 cause = "A check says that all is well where it is not: it ran on a toy, cannot fail, or judged another program."
-once = "One Life was declared proven over a scripted run while each real update failed. Tests ran on an older build."
+once = "One Life was declared proven over a scripted run while each real update failed. Tests ran on an older build. Here a check of the window held on a session that was made up while a real one took 450 ms for each frame."
 held = [
   { law = "Each law of the engine has a planted fault that it must see.", case = "check/orders.py" },
   { law = "The kills see a command that runs twice.", case = "check/kills.py" },
   { law = "Each case that once broke is played on the build that broke.", case = "check/breaks.py" },
   { law = "Each entry of this list stands on something, and a dead one is told.", at = "check/lessons.py", line = "it names no case, no line and nothing that must not exist" },
+  { law = "A window that changed is judged on the life of a real session before others get it, and each planted fault is seen by its measure and its name.", case = "check/judged.py" },
 ]
 gap = [
   { law = "The request that a model gets is judged, and not the turns beside it.", see = "all laws of check/orders.py read furb.history", where = "check/orders.py" },

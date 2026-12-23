@@ -82,18 +82,18 @@ class Life:
       if name in self.told: return self.told[name]
       self.give(line)
       if begins(line):  # all until it rests
-        begun, seen, old = time.time(), at, time.monotonic() + 3
+        begun, seen, old, asked = time.time(), at, [], time.monotonic()
         def whole():
-          """No line ends the rows of entries, and rows of now come between them. So the past is here once none from before the question came for 2 s."""
-          nonlocal seen, old
+          """No line ends the rows of entries, and those of now come between them, some with a time of before. So the past is here once less than 20 of before the question came in 2 s."""
+          nonlocal seen
           for when, said in self.lines[seen:]:
             seen += 1
             if said[:8] == b'{"past":': return True
-            if said[:8] == b'{"entry"' and json.loads(said)["entry"]["at"] < begun: old = when
-          return time.monotonic() - old > 2
-        all_here = self.held(whole, 20)
+            if said[:8] == b'{"entry"' and json.loads(said)["entry"]["at"] < begun: old.append(when)
+          return len(old) >= 100 and time.monotonic() - max(asked, *old[-20:-19]) > 2
+        all_here = self.held(whole, 25)
         got = [said for _, said in self.lines[at:]]
-        self.cut = not all_here or sum(said.count(b'"cause"') for said in got) < 100
+        self.cut = not all_here
         self.first = got
       else:
         mine = lambda said: said[:8] in (b'{"seen":', b'{"older"', b'{"past":') and ("look" not in line or json.loads(said).get("seen") == line["look"])
@@ -217,7 +217,7 @@ def played(program, life, name, root=None):
     end = time.monotonic() + 45
     while SIGN not in re.sub(rb"\x1b\[[^a-zA-Z]*[a-zA-Z]|\x1b\][^\x07\x1b]*(\x07|\x1b\\)", b"", drawn).decode(errors="replace"):
       reads(.2)
-      if life.cut: raise Unjudged("the session did not give its past whole in 20 s, or less than 100 rows of it")
+      if life.cut: raise Unjudged("the session gave no 100 rows of its past in 25 s, or did not come to their end")
       if work(pid) > 6 * BOUNDS["restart"]: return {"restart": work(pid)}
       if time.monotonic() > end: raise Unjudged(f"the window did not show the end of the past in 45 s. It asked for: {'; '.join(asked)}")
     cost["restart"] = work(pid)
