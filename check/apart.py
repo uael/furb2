@@ -11,13 +11,14 @@ rust = sorted((root / "crates").glob("**/*.rs"))
 core = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/kernel.py", "check/orders.py")]
 window = sorted((root / "window").glob("*.py"))
 kits, verbs = [p.parent.name for p in minds], [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not d.decorator_list]
-named = re.compile(r"\b(%s)s?\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in kits), "|".join(verbs)), re.I)
+OURS = "minds"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
+named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in kits if k != OURS), OURS, "|".join(verbs)), re.I)
 spelled = re.compile(r"\bkits[./](%s)\b|[\"`](%s)[\"`]" % ("|".join(kits), "|".join(verbs)))
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
-others = [v for v in verbs if v not in own]
-offered = re.compile(r"\b(%s)s?\b|\b(%s)\b" % ("|".join(k.removesuffix("s") for k in kits), "|".join(others)), re.I)
+foreign, others = [k for k in kits if k != OURS and k not in own], [v for v in verbs if v not in own]
+offered = re.compile(r"\b(%s)s?\b|\b(%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), "|".join(others)), re.I)
 if len(minds) < 2 or not others or not rust or not window: sys.exit("no kits, no Rust or no window found")
 hits = [f"{p.relative_to(root)}:{n}: {line.strip()[:110]}" for form, files in ((named, core), (spelled, rust), (offered, window)) for p in files for n, line in enumerate(p.read_text().splitlines(), 1) if form.search(line)]
-missed = [plant for form, plants in ((named, kits + [f"{v}()" for v in verbs]), (spelled, [f"kits/{k}" for k in kits] + [f'"{v}"' for v in verbs]), (offered, kits + others)) for plant in plants if not form.search(f"  x = {plant}")]
+missed = [plant for form, plants in ((named, [k if k != OURS else f"kits/{k}" for k in kits] + [f"{v}()" for v in verbs]), (spelled, [f"kits/{k}" for k in kits] + [f'"{v}"' for v in verbs]), (offered, foreign + others)) for plant in plants if not form.search(f"  x = {plant}")]
 print(*hits, *(f"NOT SEEN: {m}" for m in missed), f"{len(core)} files of the core and {len(rust)} of Rust and {len(window)} of the window, {len(minds)} kits, {len(verbs)} verbs, {len(hits)} hits", sep="\n")
 sys.exit(bool(hits or missed))

@@ -3,7 +3,7 @@
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
 //! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no heap reaches, so no part
 //! can claim that an event began with a key.
-use crate::fault::{Fault, Result};
+use crate::{Fault, Result};
 use furb_machine::files;
 use serde_json::Value;
 use std::{fs, path::PathBuf};

@@ -162,6 +162,7 @@ def menu(*names):
 
 def sorts(sort): return {name: found[-1][3] for (s, name), found in doors.items() if s == sort}
 
+ranks = {}  # the place of each kit, as the setting order and then its name say: a later one stands over those before it
 def load(name, code, at=None):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
@@ -172,8 +173,8 @@ def load(name, code, at=None):
     made[:] = before
     return notice(f"window.py of {name} does not run, so the one before stays: {fault(why)}", "bad")
   finally: loading = "furb"
-  # furb first, then each kit by its name: the order in which a window that opens loads them, so what shows now shows after it too.
-  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: (m[0] != "furb", m[0]))
+  ranks[name] = ranks.get(name, len(ranks)) if at is None else at
+  made[:] = sorted([m for m in before if m[0] != name] + made, key=lambda m: ranks.get(m[0], 0))
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
