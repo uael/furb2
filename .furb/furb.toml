@@ -2,6 +2,9 @@
 [kits.memory]
 without = ["CLAUDE.local.md"]  # notes for another harness. Those for the agents of furb stand in AGENTS.local.md
 
+[kits.skills]
+without = ["furb-*"]  # skills on the furb before this one, which a person may still have. Those on this one stand in .agents/skills
+
 [kits.team]
 on = true
 land = "cargo xtask land"

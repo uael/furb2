@@ -18,6 +18,8 @@ PLANTS = [
   ("the code of a skill stays when its kit goes", " or _off(k)", " or None"),
   ("a look that began first tells its old list last", "if mine < me.looks: return found", "if False: return found"),
   ("a reload takes the answer of the machine from a look that waits", "{machine.get('here', '')}", "{me.about.get('here', '')}"),
+  ("a quote of an agent turns a skill on", 'if str(who)[:1] == "@" else', "if True else"),
+  ("a skill that is left out is offered", 'for one in settings.get("without", ())): continue', "for one in ()): continue"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
   ("a skill that is off comes back after a compaction", '  del stays[f"skill {name}"]\n', ""),
   ("the code of a skill that is off runs on", "in kits: _off(code)", "in kits: pass"),
@@ -252,4 +254,18 @@ def meets(texts, Walk):
   if faults := [t[1] for t in w.furb.history + w.furb.inbox if "Traceback" in t[1]]: return f"a look that a reload met fails: {faults[0][-300:]}"
   if not {"a", "b"} <= {*w.furb.me.skills}: return f"the list has {[*w.furb.me.skills]}"
 
-SCENES = {"a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+def left(texts, Walk):
+  """A project leaves out skills of the person by their names. None of them is in the list or can be turned on, and one that is allowed again comes back."""
+  w = stood(texts, Walk, {**two(), "~/.agents/skills/old-one/SKILL.md": place("old-one", "Use when old.")})
+  if "old-one" not in w.furb.me.skills: return "a skill of the person is not found"
+  w.furb.kits["skills"].settings["without"] = ["old-*"]; w.step("set", "kits.skills.without", ["old-*"], [], "furb.toml", 1); w.settle()
+  if {*w.furb.me.skills} != {"a", "b"}: return f"with old-* left out the list has {[*w.furb.me.skills]}"
+
+def quoted(texts, Walk):
+  """An agent quotes a person who named a skill, and that brings none. The person himself brings it."""
+  w = stood(texts, Walk, two()); w.step("ask", "ask98", "int", "He said: use $a for it", [], "main"); w.settle()
+  if w.reads("skill a"): return "a quote of an agent turned a skill on"
+  w.step("message", "@ada", "ask98", "", "use $a here"); w.settle()
+  if not w.reads("skill a"): return "a person names a skill, and it is not there"
+
+SCENES = {"an agent quotes a person": quoted, "skills that a project leaves out": left, "a reload meets a look": meets, "what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

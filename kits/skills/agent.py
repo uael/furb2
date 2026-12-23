@@ -10,6 +10,7 @@ def skills(find=""):
 
 # What follows is in no text that you read at your start. await read("furb:kits/skills/agent.py", span()) shows it.
 import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
+from fnmatch import fnmatchcase as _fnmatch
 MOST = 10500  # characters of the list, which is about 2,600 tokens
 HEAD = 1500  # so much of each file holds what is said of it
 FAR = "furb:kits/*", "$FURB_HOME/kits/*", "~/.codex", "~/.claude", "~/.agents", "*/.codex", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
@@ -89,6 +90,7 @@ async def listed(*event):
     front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
     for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0] if text[:3] == "---" else ""): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
     kit, name = path.split("/")[-4:][0], those[path]
+    if any(_fnmatch(name, one) for one in settings.get("without", ())): continue
     if f"kits.{kit}.on = false" in is_on: continue
     about = front["description"] or next((row.strip() for row in re.sub(r"(?s)^---.*?\n---", "", text).split("\n") if row.strip() and row[0] != "#"), "")  # a command may say nothing of itself
     found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
@@ -130,14 +132,16 @@ async def _renew():
 
 @on("message", "ask")
 async def named(*words):
+  """What a person names comes by itself. An agent that quotes him to another one means no skill: it gives those of the work by first_programs or by their names."""
   if hasattr(me, "skills"): await _renew()
-  me.named = [*getattr(me, "named", ()), *re.findall(r"\$([\w-]+(?::[\w-]+)?)", str(words))]
+  who = words[0] if len(words) == 4 else words[-1]  # of an ask it stands last
+  me.named = [*getattr(me, "named", ()), *(re.findall if str(who)[:1] == "@" else lambda *_: ())(r"\$([\w-]+(?::[\w-]+)?)", str(words))]
   await _bring()
 
 @on("set")
 async def _switched(key, *_):
-  """A kit that goes on or off brings or takes its skills. No other setting changes the list."""
-  if key.endswith(".on"): await listed()
+  """A kit that goes on or off brings or takes its skills. Of all else only the names that nobody shall read change the list."""
+  if key.endswith((".on", "kits.skills.without")): await listed()
 
 @on("back")
 async def _bring(*_):
