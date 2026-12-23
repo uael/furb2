@@ -102,6 +102,7 @@ An old cause comes back at another place, so a check of the old symptom stays gr
 on the real program and names the line behind it. Six of them found about 90 gaps in half an hour, while each check held.
 When furb broke the project, the settings or the kit of somebody, repair furb: a change of his files hides the fault from everyone else who has it.
 A landing takes the cause away and never hides it. A fault that keeps a person from his work is the one exception: free him first, by a workaround if needed, and land the repair of its cause in the same go. When you cannot, say what holds the cause in place and who can remove it.
+A repair of what others make, such as a crate, lands alone with the case that shows it, so its makers can take it as it stands.
 
 ## Write it as a rule
 
