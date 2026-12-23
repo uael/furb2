@@ -1,11 +1,11 @@
 //! What the log holds of each mind.
 
-use crate::{Fault, Mind, Past, Result, Saved};
+use crate::{Fault, Kin, Mind, Past, Result, Saved};
 use rusqlite::{Connection, OptionalExtension as _, params};
 use serde_json::value::RawValue;
 
 pub(crate) fn minds(db: &Connection) -> Result<Vec<Mind>> {
-  let mut ask = db.prepare_cached("select name, base, saved, size, clock, chance from mind order by name")?;
+  let mut ask = db.prepare_cached("select name, base, saved, size, clock, chance from mind where base != '' order by name")?;
   let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?;
   Ok(got.collect::<rusqlite::Result<_>>()?)
 }
@@ -36,6 +36,26 @@ pub(crate) fn unborn(db: &mut Connection, name: &str) -> Result<()> {
   to.execute("delete from mind where name = ?", [name])?;
   to.commit()?;
   Ok(())
+}
+
+pub(crate) fn named(db: &Connection, name: &str) -> Result<bool> {
+  Ok(db.prepare_cached("select 1 from mind where name = ?")?.exists([name])?)
+}
+
+/// A mind with no base runs no more.
+pub(crate) fn retire(db: &mut Connection, name: &str) -> Result<()> {
+  let to = db.transaction()?;
+  for table in ["page", "seen", "waits"] {
+    to.execute(&format!("delete from {table} where mind = ?"), [name])?;
+  }
+  to.execute("update mind set base = '', saved = 0, size = 0 where name = ?", [name])?;
+  to.commit()?;
+  Ok(())
+}
+
+pub(crate) fn kin(db: &Connection, name: &str) -> Result<Kin> {
+  let ask = "select parent, (select json_extract(fact.said, '$[3].by') from log join fact on fact.n = log.n where log.mind = name and log.key = 'born') from mind where name = ?";
+  Ok(db.prepare_cached(ask)?.query_row([name], |r| Ok(Kin { source: r.get(0)?, by: r.get(1)? }))?)
 }
 
 pub(crate) fn past(db: &Connection, mind: &str, after: i64) -> Result<Vec<Past>> {
