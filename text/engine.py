@@ -360,10 +360,24 @@ def _new(p, *what):
   if p and key not in _seen: p.idle = 0
   _seen.add(key)
 
+def _nothing(p):
+  """How many of the last replies for a prompt called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
+  count, idle = 0, 0 if p.live(acts) or p.live(running) else p.idle
+  for at in range(len(turns) - 2, -1, -1):
+    if count == idle: break
+    if turns[at][0] != "turn" or not turns[at][1].startswith(f"{p.id} is yours"): continue
+    try: calls = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(turns[at + 1][1])))
+    except SyntaxError: calls = True
+    if calls: break
+    count += 1
+  return count
+
 def _stuck(p, idle):
-  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of the people."""
-  if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
-    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", "@people")
+  """A reply that did nothing, or three that brought nothing new, are told to the mind. Two that did nothing, six, three that failed, or one that needs a person, are asked of the people."""
+  nothing = 0 if p.why else _nothing(p)
+  if nothing == 1: say("idle", f"That reply did nothing, and each reply is paid. Act, close {p.id} with its answer, or close(Refused(why)).")
+  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
+    prompt(str, f"{p.id} cannot go on: {p.why or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", "@people")
     p.idle, p.why = 0, ""
     return True
   if idle == 4: say("idle", "Three replies brought nothing new. Try another way, wait in one program, or close(Refused(why)).")

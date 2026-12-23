@@ -179,6 +179,15 @@ def refused(s):
   s.until("the end", 20, lambda: [said for said in s.said("close") if said[2:] == [id, None, "nobody can"]])
 
 @case
+def paid(s):
+  """A model that answered `pass` was paid six times before a person was asked, and a session told its cost in tokens alone."""
+  id = s.ask("a", shape="int"); s.question(f"{id} cannot go on: two replies did nothing. What now?")
+  said = s.answer(s.ask("b", "close(await cost())"))
+  law("main on scripted, 2 replies" in said and said.endswith(" $1.00 at list price, on a subscription."), "two replies of half a dollar cost", said)
+  s.again()
+  law(s.answer(s.ask("c", "close(await cost())")) == said, "after one more start the cost is", s.said("close"))
+
+@case
 def who(s):
   """`furb ask` printed the answer that another mind gave to a prompt of the same name."""
   s.answer(s.ask("a", "close(await chain('kid'))"))

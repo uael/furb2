@@ -9,7 +9,7 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 SETTINGS = {'order': 'list', 'credits': False, 'quiet': 30, 'stall': 60}
 USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input_tokens': 90}
-DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300}}
+DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300, 'usd': 0.25, 'plan': True}}
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
   'too long': ('Prompt is too long', None),
@@ -42,7 +42,7 @@ def play(case):
 
   def end(why='end_turn'):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
-    tell(type='result', is_error=False, modelUsage={'m': {'contextWindow': 200000}})
+    tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
   if case == 'lifted' and first or case == 'another model':
     limits('rejected', int(time.time()) + 90000)

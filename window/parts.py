@@ -26,6 +26,8 @@ def top():
   mind = minds.get("main", {})
   right = [("● ", "good"), (mind.get("model", ""), "dim")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn")]
   if me.linked and mind.get("used"): right.append((f"  {mind['used'] / 1000:.0f}k read", "faint"))
+  spent = [m for m in minds.values() if m.get("usd") is not None]  # of all minds, over each compaction, at list price
+  if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}{' subscription' * all(m.get('plan') for m in spent)}", "faint"))
   return column(text(("furb ", "bold accent"), (me.folder, "dim"), lead=" ", right=[*right, " "], cut=True), text(("─" * me.width, "line"), cut=True))
 
 # The room.

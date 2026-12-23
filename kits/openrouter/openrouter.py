@@ -191,7 +191,7 @@ def listen(request, calls, quiet, stall):
     raise Fault('cut' if reply.sent else 'busy' if why in (None, 'error') else 'refused', ENDS.get(why, 'the reply stopped: %s' % why))
   tokens, out, parts = used.get('prompt_tokens') or 0, used.get('completion_tokens') or 0, used.get('prompt_tokens_details') or {}
   read, written = parts.get('cached_tokens') or 0, parts.get('cache_write_tokens') or 0
-  return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out}, thought
+  return {'used': tokens + out, 'read': read, 'written': written, 'new': tokens - read - written, 'out': out, 'usd': used.get('cost'), 'plan': False}, thought
 
 
 def known(url, heads):

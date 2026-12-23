@@ -116,7 +116,7 @@ def events(child, quiet, stall):
 def listen(child, reply, settings, told):
   """Say the reply of one process as it comes, and give what it used and what the model thought."""
   thought = {'blocks': []}
-  used, window, whole = {}, None, False
+  used, window, usd, whole = {}, None, None, False
   for event in events(child, settings['quiet'], settings['stall']):
     if event['type'] == 'rate_limit_event':
       if told(event.get('rate_limit_info') or {}) and not reply.sent:
@@ -131,6 +131,7 @@ def listen(child, reply, settings, told):
       thought.update(model=event['message'].get('model'), blocks=thought['blocks'] + blocks)
     elif event['type'] == 'result':
       window = max([one.get('contextWindow') or 0 for one in (event.get('modelUsage') or {}).values()] or [0]) or None
+      usd = event.get('total_cost_usd')
       if event.get('is_error') and not whole:
         raise fault(str(event.get('result') or event.get('errors') or event.get('subtype')), event.get('api_error_status'))
       break
@@ -157,7 +158,7 @@ def listen(child, reply, settings, told):
       raise fault(file.read().strip()[-500:])
   reply.add('', last=True)
   read, written, new, out = (used.get(key + '_tokens') or 0 for key in ('cache_read_input', 'cache_creation_input', 'input', 'output'))
-  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS}, thought
+  return {'used': read + written + new + out, 'read': read, 'written': written, 'new': new, 'out': out, 'window': window, 'keeps': KEEPS, 'usd': usd}, thought
 
 
 def main():
@@ -187,7 +188,7 @@ def main():
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=accounts.environment(account))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info))
-      say(done=done)
+      say(done=dict(done, plan=not accounts.billed))
       return accounts.held(name, thought if thought['blocks'] else None)
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))

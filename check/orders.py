@@ -71,7 +71,10 @@ PROGRAMS += [*RING * 2, *[HELD, "globals().setdefault('box', asyncio.Queue()).pu
 PLANTS = [
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why or 'six replies brought nothing new'}", "it is stuck"),
+  ("a person is asked what now and reads no cause", "{p.why or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
+  ("a reply that did nothing is not told so", "  if nothing == 1: say(", "  if False: say("),
+  ("a mind that waits is told that it does nothing", "0 if p.live(acts) or p.live(running) else p.idle", "p.idle"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
   ("a mind that is stuck is not told", "  if idle == 4: say(", "  if False: say("),
   ("a prompt can starve", "  prompts[p.id] = prompts.pop(p.id)\n", ""),
@@ -389,7 +392,7 @@ FAILS, SAYS = "await bash('x')", "try: print(await bash('x'))\nexcept Refused as
 SCENES = {  # what the model answers each time, how each command ends the nth time, and after how many replies a person is asked, or None for never
   "one failing command": (FAILS, lambda n: [1, f"failed in {n} s"], 7), "one failing command that is caught and told": (SAYS, lambda n: [1, f"failed in {n} s"], 7),
   "two failing commands in turn": (lambda n: f"await bash('{n % 2}')", lambda n: [1, "failed"], 8), "the same good answer": (SAYS, lambda n: [0, "not yet"], 7), "a command that comes further": (SAYS, lambda n: [0, f"{n} of 90"], None),
-  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 6),
+  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 2), "words alone": ("# All is done.\n'it holds'", None, 2),
   "a reply that is refused": (Exception("refused: a filter"), None, 3), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
 }
 
@@ -414,7 +417,7 @@ def scene(texts, name):
     if not asked: return
     (n, words), told = asked[0], [t for t in w.furb.turns if t[0] == "idle"]
     if isinstance(program, Exception) and str(program) not in words[2]: return f"the person reads {words[2]}"
-    if most > 4 and len(told) != part + 1: return f"the mind was told {len(told)} times"
+    if (most > 4 or most == 2) and len(told) != part + 1: return f"the mind was told {len(told)} times"
     w.give(n, "go on")
 
 def called(texts, Walk):
@@ -422,7 +425,7 @@ def called(texts, Walk):
   w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
   for n in range(10):
     if n == 5: w.say("prompt9")
-    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["n = str(1)", 100])
     if any(a[0] == "prompt" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
 def left(texts, Walk):

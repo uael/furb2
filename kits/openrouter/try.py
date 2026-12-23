@@ -6,7 +6,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-USAGE = {'prompt_tokens': 100, 'completion_tokens': 7, 'prompt_tokens_details': {'cached_tokens': 80}}
+USAGE = {'prompt_tokens': 100, 'completion_tokens': 7, 'prompt_tokens_details': {'cached_tokens': 80}, 'cost': 0.002}
 asked, script = [], []
 
 
@@ -89,7 +89,7 @@ def whole(run):
   sent = asked[-1][1]
   assert text == 'print(1)', text
   claude = 'anthropic' in sent['model']
-  use = {'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': None if claude else 64000, 'keeps': 300 if claude else None}
+  use = {'used': 107, 'read': 80, 'written': 0, 'new': 20, 'out': 7, 'window': None if claude else 64000, 'keeps': 300 if claude else None, 'usd': 0.002, 'plan': False}
   assert done == [use] and code == 0, (done, code)
   assert [one['role'] for one in sent['messages']] == ['system', 'user', 'assistant', 'tool' if 'tools' in sent else 'user'], sent['messages']
   assert sent['messages'][-1]['content'] == '#told1\na\n\n#told2\nb' and sent['model'].endswith('/one') and sent['reasoning'] == {'effort': 'low'}, sent

@@ -183,7 +183,8 @@ pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
 }
 
 /// The program that a provider wrote, how many tokens it read and wrote, and the rest of what it says of them: `read` from the cache of the
-/// provider, `written` to it, `new` beside both, `out`, the `window` of the model, and for how many seconds the cache `keeps` it.
+/// provider, `written` to it, `new` beside both, `out`, the `window` of the model, for how many seconds the cache `keeps` it, what it costs at
+/// list price in `usd`, and whether a subscription covers it, as `plan`.
 pub(crate) fn replied(out: &str) -> Result<Value, String> {
   let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {

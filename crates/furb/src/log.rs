@@ -26,10 +26,13 @@ create table if not exists waits(mind text primary key, said text not null) stri
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
 create table if not exists spent(
   mind text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
-  primary key(mind, model)) strict, without rowid;
+  usd real not null default 0, priced integer not null default 0, plan integer not null default 0, primary key(mind, model)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
+
+/// What the replies of a row of `spent` cost, as SQL.
+const PRICE: &str = "iif(priced, printf(iif(usd < 0.01, ' $%.4f', ' $%.2f'), usd) || ' at list price' || iif(plan = 0, '', iif(plan = priced, ', on a subscription', ', of which ' || plan || ' replies on a subscription')) || iif(priced < replies, ', and ' || (replies - priced) || ' replies told no price', ''), ' No price is known') || '.'";
 
 pub(crate) struct Log {
   db: Connection,
@@ -141,10 +144,12 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
 fn spend(to: &Transaction, mind: &str, said: &str) -> Result<()> {
   if kind(said) == "done" {
     to.prepare_cached("
-      insert into spent select ask.mind, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
-        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0)
+      insert into spent(mind, model, replies, read, written, new, out, usd, priced, plan) select ask.mind, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
+        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0),
+        coalesce(json_extract(?2, '$[2][2].usd'), 0), json_extract(?2, '$[2][2].usd') is not null, json_extract(?2, '$[2][2].usd') is not null and coalesce(json_extract(?2, '$[2][2].plan'), 0)
       from fact as ask where ask.mind = ?1 and ask.kind = 'reply' and 'reply' || ask.row = json_extract(?2, '$[1]') and ask.row = cast(substr(json_extract(?2, '$[1]'), 6) as integer) and json_type(?2, '$[2][2]') = 'object'
-      on conflict(mind, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
+      on conflict(mind, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out,
+        usd = usd + excluded.usd, priced = priced + excluded.priced, plan = plan + excluded.plan")?
       .execute(params![mind, said])?;
   }
   Ok(())
@@ -173,6 +178,10 @@ impl Log {
     }
     if !db.prepare("select 1 from pragma_table_info('mind') where name = 'chance'")?.exists([])? {
       db.execute_batch("alter table mind add column chance integer not null default 0")?;
+    }
+    // What a reply cost in dollars, how many replies told it, and how many of those a subscription covers.
+    if !db.prepare("select 1 from pragma_table_info('spent') where name = 'usd'")?.exists([])? {
+      db.execute_batch("alter table spent add column usd real not null default 0; alter table spent add column priced integer not null default 0; alter table spent add column plan integer not null default 0")?;
     }
     Ok(Self { db })
   }
@@ -387,16 +396,21 @@ impl Log {
   pub(crate) fn works(&self, mind: &str) -> Result<String> {
     let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
     let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-    let mut ask = self.db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window')) from (select {last} as last)", word("reply"), word("born")))?;
+    let mut ask = self.db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'),
+      'usd', (select iif(sum(priced), sum(usd), null) from spent where mind = ?1), 'plan', json(iif((select sum(plan) from spent where mind = ?1), 'true', 'false'))) from (select {last} as last)", word("reply"), word("born")))?;
     Ok(ask.query_row([mind], |r| r.get(0))?)
   }
 
-  /// What each mind spent on each model, in the words of a person.
+  /// What each mind spent on each model, in the words of a person. No price that is unknown reads as none.
   pub(crate) fn cost(&self) -> Result<String> {
-    let mut ask = self.db.prepare_cached("
+    let mut ask = self.db.prepare_cached(&format!("
       select mind || ' on ' || model || ', ' || replies || ' replies: ' || printf('%,d', read) || ' tokens read from the cache, ' || printf('%,d', written) || ' written to it, ' || printf('%,d', new)
-        || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' from spent order by mind, model")?;
-    let lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+        || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' || {PRICE} from spent order by mind, model"))?;
+    let mut lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    if lines.len() > 1 {
+      let sums = "(select sum(usd) as usd, sum(priced) as priced, sum(plan) as plan, sum(replies) as replies from spent)";
+      lines.push(self.db.query_row(&format!("select 'In all:' || {PRICE} from {sums}"), [], |r| r.get(0))?);
+    }
     Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
   }
 
