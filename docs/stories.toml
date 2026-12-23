@@ -154,6 +154,7 @@ lines = [
   { says = "A program, a kit or a widget that wakes itself again and again with nothing new is stopped alone within a second, with an error that names it.", at = "crates/furb-session" },
   { says = "An agent whose session comes back after a crash knows since when it was down, what was cut and whether its own work caused it, starts no such load again, and says in one message what goes on and what is gone.", at = "crates/furb-session" },
   { says = "At its start furb repairs by itself what it can without a loss, then opens, and says in one line what it did.", at = "crates/furb-session" },
+  { says = "A window that opens shows by itself which sessions work with no window, and one press opens any of them.", at = "window" },
 ]
 
 [[story]]
@@ -647,7 +648,7 @@ lines = [
   { says = "A reply that the network cuts in the middle is asked again by itself, and nothing of it runs twice.", run = "breaks:asked_again", at = "kits/claude" },
   { says = "When the safety check of a provider refuses the same words again, he is told so once, with a way on, such as another model or a step back.", at = "kits/claude", run = "claude" },
   { says = "A provider that he turns off writes nothing more from that moment, also when another one has the same model.", at = "crates/furb-session" },
-  { says = "After another model is taken the context shows at once its share of what the new one can read, and the next compaction goes by it.", at = "kits/compact" },
+  { says = "After another model is taken the context shows at once its share of what the new one can read, in tokens as the new one counts them, and the next compaction goes by it.", at = "kits/compact" },
   { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", at = "kits/openai" },
   { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", at = "text" },
 ]
@@ -844,6 +845,8 @@ lines = [
   { says = "A right gives what it names and nothing more, also to what an agent does for somebody.", run = "breaks:rights,revoked,keys,people", at = "crates/furb-protocol" },
   { says = "A talk can hang on a place in the code or on a call.", at = "crates/furb-protocol" },
   { says = "A window can be opened to look only, where no key or press says, stops or changes anything.", at = "crates/furb-window" },
+  { says = "Each window that writes is an actor of its own, told apart from the other windows of the same person.", at = "crates/furb-protocol" },
+  { says = "Several people, several windows of one person and windows that only look can all be open on one session at once.", at = "crates/furb-protocol" },
 ]
 
 [[story]]
