@@ -19,9 +19,11 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
+import collections, functools, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+# The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
@@ -38,10 +40,32 @@ if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
 TASK = [{"who": "check"}, {"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
+@functools.cache
+def sweep(base):
+  """Take away what each run of a check left here: its folder is the pid of a process that is gone. An hour is enough to read what broke."""
+  for old in base.glob("[0-9]*"):
+    try: os.kill(int(old.name), 0)
+    except ProcessLookupError:
+      with contextlib.suppress(OSError):
+        if time.time() - old.stat().st_mtime > 3600: shutil.rmtree(old, ignore_errors=True)
+    except (ValueError, OSError): pass  # no folder of a run, or a process of another person
+
+def accounts(home, model):
+  """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
+  check ever takes the login that happens to stand on the machine."""
+  if not (mine := os.environ.get("FURB_ACCOUNTS")): sys.exit("this asks a real model: let FURB_ACCOUNTS name a furb.toml with the accounts that it may use")
+  text = pathlib.Path(mine).expanduser().read_text()
+  import tomllib  # Python 3.9 has none, and only a check with a real model needs it
+  its = tomllib.loads(text).get("kits", {}).get("claude", {}).get("accounts", [])
+  if not its or not all(one.get("token") for one in its): sys.exit(f"{mine} must name accounts of Claude, each with its token: with none, or with one that has no token, furb takes the login of the machine")
+  rest = re.sub(r"(?m)^model\s*=.*\n", "", text)
+  (home / "furb.toml").write_text(f"model = {json.dumps(model)}\n{rest}")
+
 class Session:
   def __init__(self, folder, seed):
+    sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
-    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
+    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True)
     (folder / "h").mkdir()
@@ -53,7 +77,7 @@ class Session:
     (kit / "words").write_text(WORDS)
     (home / ".cache").mkdir(parents=True)
     (home / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
-    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h")}
+    self.env = {**os.environ, "HOME": str(home), "FURB_HOME": str(folder / "h"), "GIT_CEILING_DIRECTORIES": str(TMP)}
     self.place = folder / "h/sessions" / hashlib.sha256(os.fsencode(self.work.resolve())).hexdigest()[:12]
 
   def start(self):
@@ -117,14 +141,22 @@ class Session:
     self.during["a shut socket"] += not link
 
   def plant(self):
-    """Take away what says that a command ran, once it ended and before the daemon heard of it."""
+    """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
+    one that runs twice changes no line of out.txt."""
     time.sleep(0.15)
     for name, said in self.rows("select call.name, entry.said from call join entry on entry.row = call.row where entry.kind = 'bash'"):
       job = self.place / f"main/jobs/{name}"
-      if not self.planted and "echo" in said and (job / "end").exists():
+      if not self.planted and ">> out.txt" in said and (job / "end").exists():
         (job / "end").unlink()
         (job / "claim").unlink()
-        self.planted = True
+        self.planted = name
+
+  def fate(self):
+    """Which command the plant took, and what furb did with it after that."""
+    if not self.planted: return "no command, since none of the task had ended unheard at a kill"
+    job = self.place / f"main/jobs/{self.planted}"
+    [(said,)] = self.rows(f"select said from entry where row = {self.planted.removeprefix('bash')}")
+    return f"{self.planted}, {json.loads(said)[2]!r:.80}, which {'began again' if (job / 'claim').exists() else 'never began again'} and has {'an' if (job / 'end').exists() else 'no'} end"
 
   def finish(self):
     (self.work / "stop").touch()
@@ -165,8 +197,21 @@ def run(folder, kills, seed, plant):
   finally:
     s.daemon.kill()
     s.daemon.wait()
+  if plant: s.planted = s.fate()  # before its folder goes
   if not s.wrong: shutil.rmtree(folder)
   return s
+
+def swept():
+  """Whether the folder of a run that is long over goes, and those of a run that lives and of one that just ended stay."""
+  gone, base = subprocess.Popen(["true"]), TMP / f"furb-swept-{os.getpid()}"
+  gone.wait()
+  late = subprocess.Popen(["true"]); late.wait()
+  for pid, age in (gone.pid, 4000), (late.pid, 0), (os.getpid(), 4000):
+    (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
+  sweep(base)
+  left = {one.name for one in base.iterdir()}
+  shutil.rmtree(base)
+  return left == {str(late.pid), str(os.getpid())}
 
 def main():
   plant, words = "--plant" in sys.argv, [int(time.time()) if x == "now" else int(x) for x in sys.argv[1:] if x != "--plant"]
@@ -182,8 +227,10 @@ def main():
   again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:
     seen = any("done twice" in w for w in wrong)
-    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
-    return not seen
+    took = f"the plant took {'; '.join(s.planted for s in all_)}"
+    print(f"the control is seen: {took}" if seen else f"THE CONTROL IS NOT SEEN: {took}. {wrong[:3]}\n{again}")
+    if not (clean := swept()): print("WHAT AN OLD RUN LEFT STAYS, or what a run needs goes")
+    return not (seen and clean)
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
   print(again)  # the last line, since a caller keeps the end
   return bool(wrong)

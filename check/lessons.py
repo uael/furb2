@@ -7,7 +7,8 @@
 
 A law stands on one of three things:
   case = "check/breaks.py stop"                a scenario or a planted fault of a check that runs before or after a landing, or the whole check when it names none
-  at = "<path>", line = "<exact text>"         a line, wherever it stands there, that makes the fault impossible. With `instead` and `case`, --plant proves that the case sees its loss
+  at = "<path>", line = "<exact text>"         a line, wherever it stands in that file or folder, that makes the fault impossible. Name a crate and not its file, so a move
+                                               inside it breaks nothing. With `instead` and `case`, --plant proves that the case sees its loss
   never = "<regex>", in = ["<path>"...]        code that must not exist. `sample` is a line that the regex must find, so a dead one is seen
 A law with none of them is refused, and so is a gap that names no lane."""
 # /// script
@@ -15,7 +16,7 @@ A law with none of them is refused, and so is a gap that names no lane."""
 # [tool.furb.lessons]
 # when = "change"
 # ///
-import os, re, shutil, subprocess, sys, tomllib
+import re, shutil, subprocess, sys, tomllib
 from kills import ROOT, TMP
 
 LIST = ROOT / "check/lessons.toml"
@@ -28,6 +29,10 @@ def runs(path):
   head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", path.read_text())
   return bool(head) and any(isinstance(one, dict) and one["when"] in ("change", "after") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
 
+def holds(law, root=ROOT):
+  """The files at the place of a law that hold its line."""
+  return [p for p in files([root / law["at"]]) if law["line"] in p.read_text()]
+
 def missing(law):
   """Why a law stands on nothing, or nothing when it stands."""
   told = []
@@ -38,7 +43,8 @@ def missing(law):
     elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
     elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
   if at := law.get("at"):
-    if not (ROOT / at).is_file() or law["line"] not in (ROOT / at).read_text(): told.append(f"{at} holds no {law['line']!r}")
+    if not (found := holds(law)): told.append(f"{at} holds no {law['line']!r}")
+    if "instead" in law and len(found) > 1: told.append(f"{law['line']!r} stands in {len(found)} files of {at}, so --plant cannot tell which to break")
     if ("instead" in law) != ("case" in law): told.append("a line with `instead` needs the case that falls, and a case beside a line needs `instead`")
   if never := law.get("never"):
     if not re.search(never, law.get("sample", "")): told.append(f"{never!r} does not find its sample")
@@ -49,19 +55,17 @@ def missing(law):
 
 def planted(name, law, copy):
   """Whether the case of a law falls once its line is broken, in a copy of this tree that keeps its build."""
-  path = copy / law["at"]
+  [path] = holds(law, copy)
   whole = path.read_text()
   check, _, case = law["case"].partition(" ")
   try:
     path.write_text(whole.replace(law["line"], law["instead"]))
     if path.suffix == ".rs":
-      got = subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=copy, capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-Awarnings"})
+      got = subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb", "--config", "build.warnings='allow'"], cwd=copy, capture_output=True, text=True)
       if got.returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
-    got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True, env={**os.environ, "GIT_DIR": str(gitdir())})
+    got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True)
     return "" if got.returncode and (case in got.stdout) else f"{name}: NOT SEEN by {law['case']}: {law['line']!r} became {law['instead']!r}. {(got.stdout + got.stderr)[-200:]}"
   finally: path.write_text(whole)
-
-def gitdir(): return subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
 
 def main():
   whole, words = tomllib.loads(LIST.read_text()), [w for w in sys.argv[1:] if w not in ("--plant", "--whole")]

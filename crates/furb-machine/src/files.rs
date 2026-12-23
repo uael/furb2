@@ -43,6 +43,8 @@ pub struct Places {
   pub home: PathBuf,
   /// The folder of the texts that furb is made of, for a path that begins with `furb:`.
   pub furb: PathBuf,
+  /// The folder that furb keeps for the person, with his kits, for a path that begins with `$FURB_HOME/`, whether that variable is set or not.
+  pub kept: PathBuf,
 }
 
 /// Which files an agent looks for.
@@ -115,50 +117,38 @@ pub struct Kept {
 }
 
 /// Opens a file that furb keeps for itself, or gives nothing when none stands there. Something else, and a part of a text, gets another name.
-pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
-  kept::kept(path, kind)
-}
+pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> { kept::kept(path, kind) }
 
-/// Keeps `text` and one line about it at `path` for furb itself, as [`replace`] does. A file of another kind that stands there is set aside
-/// first.
-pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> {
-  kept::keep(path, kind, note, text)
-}
+/// Keeps `text` and one line about it at `path` for furb itself, as [`replace`] does. Something else that stands there is set aside first.
+pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, note, text) }
 
 /// The [`FRONT`] bytes that [`keep`] puts before a text of this size. Who writes only what changed in a clone of the file needs them.
-pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> {
-  kept::front(kind, note, size)
-}
+pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind, note, size) }
+
+/// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
+pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path) }
 
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
 /// It refuses a file over 4 MiB, a file that is not UTF-8, and what is no file, such as a pipe.
-pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
-  texts::read(places, path, cwd)
-}
+pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> { texts::read(places, path, cwd) }
 
 /// Gives each file that is wanted, as pairs of path and text in the order of the patterns.
 ///
 /// A file that cannot be read is left out. Of a longer file than [`Wanted::most`] the agent gets the beginning, and it does not count as
 /// seen, so the agent cannot replace a text of which it knows a part.
-pub fn find(places: &Places, wanted: &Wanted) -> Got {
-  texts::find(places, wanted)
-}
+pub fn find(places: &Places, wanted: &Wanted) -> Got { texts::find(places, wanted) }
 
 /// Checks that an agent may put `new` in the place of the file at `real`, and writes nothing.
 ///
 /// It refuses a file that nobody may write, as its permissions say. `path` is the name that the agent gave, for the words of a refusal.
-pub fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> {
-  texts::plan(real, path, new, basis)
-}
+pub fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Change> { texts::plan(real, path, new, basis) }
 
 /// Whether a change stands on the disk, for one that a kill may have cut off.
 ///
 /// It fails when the file holds neither the old text nor the new one, since someone else wrote it then. A text of someone else that the
 /// change had just replaced is put back first.
-pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
-  texts::stands(path, before, after)
-}
+pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> { texts::stands(path, before, after) }
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///
@@ -166,25 +156,20 @@ pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
 /// file keeps its permissions.
 ///
 /// The writes of furb in one folder take turns, also those of two sessions.
-pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
-  whole::replace(path, text)
-}
+pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> { whole::replace(path, text) }
 
 /// The bytes that are free for this person on the disk of `path`.
-pub fn room(path: &Path) -> io::Result<u64> {
-  whole::room(path)
-}
+pub fn room(path: &Path) -> io::Result<u64> { whole::room(path) }
 
 /// The digest of a text: its SHA-256 in hexadecimal digits. Two texts with the same digest are the same text.
-pub fn digest(text: &[u8]) -> String {
-  whole::digest(text)
-}
+pub fn digest(text: &[u8]) -> String { whole::digest(text) }
 
 impl Places {
   /// Where a path of an agent is on the disk. `cwd` is the folder from which the agent counts, or `.` for the folder of the session.
-  pub fn real(&self, cwd: &str, path: &str) -> PathBuf {
-    place::real(self, cwd, path)
-  }
+  pub fn real(&self, cwd: &str, path: &str) -> PathBuf { place::real(self, cwd, path) }
+
+  /// A path of the disk for a person and an agent: `~/src` for one under the home of the person, and else the whole of it.
+  pub fn short(&self, path: &Path) -> String { place::short(&self.home, path) }
 }
 
 impl Change {
@@ -193,12 +178,5 @@ impl Change {
   /// It refuses when a command or a person changed the file after [`plan`], at any moment up to the end of the write, and their text
   /// stays. Of two sessions that change one text at once, one holds and the other is refused. A disk that cannot exchange two files in one
   /// step leaves a gap of some microseconds.
-  pub fn make(&self) -> Outcome<Got> {
-    texts::make(self)
-  }
-
-  /// What [`Change::make`] gave, for a change that stands already.
-  pub fn made(&self) -> Got {
-    texts::made(self)
-  }
+  pub fn make(&self) -> Outcome<Got> { texts::make(self) }
 }

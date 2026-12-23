@@ -6,7 +6,7 @@
 //! The file is never changed in place: a save changes a clone and puts that in its place. So who maps the file, and an agent that shares it,
 //! sees no change.
 
-use crate::{Fault, Memory, PAGE, Past, Result, life::past};
+use crate::{Fault, Memory, PAGE, Past, Result, life::{line, past}};
 use furb_machine::files::{FRONT, Kept, Kind, front, kept};
 use rusqlite::{Connection, OpenFlags, params};
 use std::{fs::{self, OpenOptions}, io::{self, ErrorKind}, os::unix::fs::FileExt as _, path::Path};
@@ -44,19 +44,19 @@ fn put(memory: &Memory, new: &Path) -> io::Result<()> {
   file.sync_all()
 }
 
-pub(crate) fn load(log: &Path, by: &str) -> Result<(Option<Kept>, Vec<Past>)> {
+pub(crate) fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
   let db = Connection::open_with_flags(log, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
   let path = log.with_file_name("pages");
-  let found = kept(&path, PAGES).map_err(at(&path))?.and_then(|file| Some((step(&file.note, by)?, file)));
-  let (row, file) = match found {
-    // The log can be an older one that was put back, and a copy can end before the step that its source saved.
-    Some(((row, at), file)) if db.prepare("select 1 from log where row = ? and at = ?")?.exists(params![row, at])? => (row, Some(file)),
-    _ => (0, None),
-  };
-  if file.is_none() {
-    remove(log)?;
+  let mut found = kept(&path, PAGES).map_err(at(&path))?.and_then(|file| Some((step(&file.note, by)?, file)));
+  if let Some(((row, at), _)) = found {
+    // An older log can have been put back, a copy can end before the step that its source saved, and the agent can have left that moment.
+    let stands = db.prepare("select 1 from log where row = ? and at = ?")?.exists(params![row, at])?;
+    if !stands || !line(&db, before)?.iter().any(|(from, upto)| (*from..=*upto).contains(&row)) {
+      found = None;
+    }
   }
-  Ok((file, past(&db, row)?))
+  let after = found.as_ref().map_or(0, |((row, _), _)| *row);
+  Ok((found.map(|(_, file)| file), past(&db, after, before)?))
 }
 
 /// The row and the time of the step after which it was saved, when this interpreter can go on from it.

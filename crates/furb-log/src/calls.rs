@@ -3,6 +3,7 @@
 use crate::{Open, Result, STOP};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::Value;
+use std::result;
 
 pub(crate) fn open_calls(db: &Connection) -> Result<Vec<Open>> {
   let mut ask = db.prepare("select name, said, state from call join entry using(row) order by row")?;
@@ -32,10 +33,15 @@ pub(crate) fn question(db: &Connection, name: &str) -> Result<Option<String>> {
   Ok(db.prepare_cached("select said from entry where row = ? and kind = 'ask' and cause > 0")?.query_row([row(name)], |r| r.get(0)).optional()?)
 }
 
-pub(crate) fn answer(db: &Connection, name: &str) -> Result<Option<Value>> {
-  let mut ask = db.prepare_cached("select said from entry where kind = 'answer' and cause > 0 and row > ?1 and json_extract(said, '$[2]') = ?2 limit 1")?;
+pub(crate) fn answer(db: &Connection, name: &str) -> Result<Option<result::Result<Value, String>>> {
+  let mut ask = db.prepare_cached("select said from entry where kind = 'answer' and cause > 0 and row > ?1 and json_extract(said, '$[2]') = ?2 order by row desc limit 1")?;
   let said: Option<String> = ask.query_row(rusqlite::params![row(name), name], |r| r.get(0)).optional()?;
-  Ok(said.map(|said| serde_json::from_str::<(Value, Value, Value, Value)>(&said)).transpose()?.map(|(.., value)| value))
+  let words = said.map(|said| serde_json::from_str::<Vec<Value>>(&said)).transpose()?;
+  Ok(words.map(|mut words| words.get(4).and_then(Value::as_str).map(str::to_owned).map_or_else(|| Ok(words.get_mut(3).map_or_default(Value::take)), Err)))
+}
+
+pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
+  Ok(db.prepare_cached("select 1 from entry where kind = 'back' and cause = 0 and undone is null and row > ?1 and json_extract(said, '$[1]') <= ?1")?.exists([row(name)])?)
 }
 
 pub(crate) fn author(db: &Connection, row: i64) -> Result<Option<String>> {

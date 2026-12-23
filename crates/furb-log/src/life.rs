@@ -18,37 +18,62 @@ pub(crate) fn end(db: &mut Connection) -> Result<()> {
   Ok(())
 }
 
-pub(crate) fn past(db: &Connection, after: i64) -> Result<Vec<Past>> {
+/// The rows that the agent goes on from, the newest part first, each by its first and its last row. Each time that it went back begins a part.
+pub(crate) fn line(db: &Connection, before: Option<i64>) -> Result<Vec<(i64, i64)>> {
+  let mut back = db.prepare_cached("select row, json_extract(said, '$[1]') from entry where kind = 'back' and cause = 0 and undone is null and row <= ? order by row desc limit 1")?;
+  let (mut parts, mut upto) = (Vec::new(), before.map_or(i64::MAX, |row| row - 1));
+  while let Some((row, to)) = back.query_row([upto], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?))).optional()? {
+    parts.push((row, upto));
+    upto = to - 1;
+  }
+  parts.push((0, upto));
+  Ok(parts)
+}
+
+pub(crate) fn moment(db: &Connection, row: i64) -> Result<Option<i64>> {
+  let ask = "select coalesce(nullif(log.cause, 0), log.row) as event from log join log as first on first.key = (select made from life) where log.row = ? and event > first.row";
+  Ok(db.prepare_cached(ask)?.query_row([row], |r| r.get(0)).optional()?)
+}
+
+pub(crate) fn past(db: &Connection, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
   let mut past: Vec<Past> = Vec::new();
-  let mut ask = db.prepare_cached("select row, cause, at, said from entry where row > ? and undone is null order by row")?;
-  let mut rows = ask.query([after])?;
-  while let Some(r) = rows.next()? {
-    let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
-    if cause == 0 {
-      past.push(Past { row, at, said, calls: Vec::new() });
-    } else if let Some(event) = past.last_mut().filter(|event| event.row == cause) {
-      event.calls.push(said);
-    } else {
-      return Err(Fault(format!("row {row} names the event {cause}, which does not stand before it")));
+  for (from, upto) in line(db, before)?.into_iter().rev() {
+    let mut ask = db.prepare_cached("select row, cause, at, said from entry where row between ? and ? and undone is null order by row")?;
+    let mut rows = ask.query([from.max(after + 1), upto])?;
+    while let Some(r) = rows.next()? {
+      let (row, cause, at, said): (i64, i64, f64, String) = (r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?);
+      if cause == 0 {
+        past.push(Past { row, at, said, calls: Vec::new() });
+      } else if let Some(event) = past.last_mut().filter(|event| event.row == cause) {
+        event.calls.push(said);
+      } else {
+        return Err(Fault(format!("row {row} names the event {cause}, which does not stand before it")));
+      }
     }
   }
   Ok(past)
 }
 
-pub(crate) fn changes(db: &Connection) -> Result<Vec<String>> {
-  let mut ask = db.prepare_cached("select said from entry where kind in ('furb', 'kit') and cause = 0 and undone is null order by row")?;
-  Ok(ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
+pub(crate) fn changes(db: &Connection, before: Option<i64>) -> Result<Vec<String>> {
+  let mut changes = Vec::new();
+  for part in line(db, before)?.into_iter().rev() {
+    let mut ask = db.prepare_cached("select said from entry where row between ? and ? and kind in ('furb', 'kit') and cause = 0 and undone is null order by row")?;
+    changes.extend(ask.query_map(part, |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?);
+  }
+  Ok(changes)
 }
 
-pub(crate) fn sent(db: &Connection) -> Result<Vec<Box<RawValue>>> {
+pub(crate) fn sent(db: &Connection, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
   let (mut history, mut need): (Vec<Box<RawValue>>, usize) = (Vec::new(), usize::MAX);
-  let mut ask = db.prepare_cached("select said from entry where kind = 'reply' and cause > 0 order by row desc")?;
-  let mut rows = ask.query([])?;
-  while need > 0 && let Some(r) = rows.next()? {
-    let (_, _, _, same, mut new): (String, Option<String>, String, usize, Vec<Box<RawValue>>) = serde_json::from_str(&r.get::<_, String>(0)?)?;
-    new.truncate(need.saturating_sub(same));
-    new.append(&mut history);
-    (history, need) = (new, need.min(same));
+  for part in line(db, before)? {
+    let mut ask = db.prepare_cached("select said from entry where row between ? and ? and kind = 'reply' and cause > 0 order by row desc")?;
+    let mut rows = ask.query(part)?;
+    while need > 0 && let Some(r) = rows.next()? {
+      let (_, _, _, same, mut new): (String, Option<String>, String, usize, Vec<Box<RawValue>>) = serde_json::from_str(&r.get::<_, String>(0)?)?;
+      new.truncate(need.saturating_sub(same));
+      new.append(&mut history);
+      (history, need) = (new, need.min(same));
+    }
   }
   Ok(history)
 }

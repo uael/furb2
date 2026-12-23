@@ -399,8 +399,8 @@ class Take:
     self.known.wait(1)
     sound = bytes(self.sound[lo * ear.PIECE:hi * ear.PIECE])
     if self.settings.get("local"):  # a glossary doubles its time, so a guess goes without
-      said = local.ask(sound=base64.b64encode(sound).decode(), terms=[] if before is None else self.terms)
-      return terms.respell(said, self.rules, self.settings.get("words") or [])
+      said = local.ask(sound=base64.b64encode(sound).decode(), **({} if before is None else {"terms": self.terms}))
+      return terms.respell(said, self.rules, self.settings.get("words") or [], self.terms)
     file = io.BytesIO()
     with wave.open(file, "wb") as made:
       made.setparams((1, 2, ear.RATE, 0, "NONE", ""))
@@ -418,7 +418,7 @@ class Take:
         raise
       # Some models refuse a glossary by its size, or by the length of a term.
       got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=[term for term in self.terms if len(term) <= 30][:100]), late)
-    return terms.respell(str(got.get("text") or "").strip(), self.rules, self.settings.get("words") or [])
+    return terms.respell(str(got.get("text") or "").strip(), self.rules, self.settings.get("words") or [], self.terms)
 
   def written(self, text):
     """The text as he would have typed it, in the language that he chose."""

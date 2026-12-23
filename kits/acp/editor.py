@@ -13,6 +13,8 @@ ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.di
 # Calls that say nothing to who looks on.
 STILL = {"answered", "created", "commands", "config", "first_programs", "files", "forget", "kit", "model", "reload", "send", "set", "take"}
 TAIL = 20_000
+# What gives the servers of the editor to an agent. No model is asked before it ends, so the first reply knows them.
+GIVES = '/run await call("kit", "mcp", before_reply=True); await kits["mcp"]._given('
 
 
 class Wrong(Exception):
@@ -125,6 +127,18 @@ def flat(blocks):
   return text
 
 
+def named_servers(params):
+  """The MCP servers that the editor names, in the form of .mcp.json, or None when it says nothing of them."""
+  if "mcpServers" not in params: return None
+  if not isinstance(params["mcpServers"], list): raise Wrong(-32602, "mcpServers is no list")
+  found = {}
+  for one in params["mcpServers"]:
+    if not isinstance(one, dict) or not isinstance(one.get("name"), str) or not isinstance(one.get("command", one.get("url")), str): raise Wrong(-32602, "an MCP server has a name, and a command or a url")
+    if one["name"] in found: raise Wrong(-32602, f"two MCP servers have the name {one['name']}")
+    found[one["name"]] = {key: one[key] for key in ("type", "command", "args", "url") if key in one} | {key: {each["name"]: each["value"] for each in one[key]} for key in ("env", "headers") if one.get(key)}
+  return found
+
+
 class Turn:
   """An ask of the editor that waits for its end."""
   def __init__(self, rpc, text): self.rpc, self.text, self.id, self.cancelled = rpc, text, None, False
@@ -132,14 +146,14 @@ class Turn:
 
 class Session:
   """One agent of a folder, as the editor sees it. One thread reads its door, and all else holds the lock."""
-  def __init__(self, editor, cwd, agent="", show=True):
-    self.editor, self.cwd, self.agent, self.show, self.new = editor, cwd, agent, show, not agent
+  def __init__(self, editor, cwd, agent="", show=True, servers=None):
+    self.editor, self.cwd, self.agent, self.show, self.new, self.servers = editor, cwd, agent, show, not agent, servers
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
     self.rows, self.until, self.seen, self.family = {}, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
     self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
-    self.tools, self.texts, self.flows, self.last, self.held, self.calls = {}, {}, {}, "", [], {}
+    self.tools, self.texts, self.flows, self.spoke, self.held, self.calls = {}, {}, {}, False, [], {}
 
   @property
   def id(self): return f"{os.path.basename(place(self.cwd))}.{self.agent}"
@@ -147,8 +161,9 @@ class Session:
   def tell(self, kind, /, **words):
     """One update of the session. Those of a new session wait until the editor knows its name."""
     if self.closed or self.muted or not (self.ready or self.show): return
-    if kind == "agent_message_chunk" and self.last == kind: words["content"]["text"] = "\n\n" + words["content"]["text"]
-    if kind.endswith("chunk") or kind.startswith("tool"): self.last = kind
+    # Each message is a paragraph of its own, whatever came between, since an editor may join those of one turn.
+    if kind == "agent_message_chunk" and self.spoke: words["content"]["text"] = "\n\n" + words["content"]["text"]
+    if kind.endswith("message_chunk"): self.spoke = kind[0] == "a"
     update = {"sessionUpdate": kind, **words}
     if self.new and not self.ready: self.held.append(update)
     else: self.editor.send({"method": "session/update", "params": {"sessionId": self.id, "update": update}})
@@ -216,12 +231,26 @@ class Session:
     """Tell the editor once that the session stands."""
     if not self.begun or not self.agent or self.models is None or not (self.new or self.until is not None and self.rows.get(self.agent, 0) >= self.until): return
     if not self.seen: raise Wrong(-32002, "Resource not found", {"sessionId": self.id})
+    self.give()
     begun, self.begun = self.begun, None
     begun(None)
     self.ready = True
     for update in self.held: self.editor.send({"method": "session/update", "params": {"sessionId": self.id, "update": update}})
     self.offer_commands()
     for name in [*self.questions]: self.question(name)
+
+  def give(self):
+    """Give the servers of the editor to the kit mcp, for this agent alone. They hold secrets, and the log keeps each word, so they stand in a file that this person alone can read.
+    The file outlives the editor, as the work does. An agent that has these very servers hears nothing."""
+    if self.servers is None: return
+    path, text, had = os.path.join(place(self.cwd), f"{self.agent}.mcp.json"), json.dumps({"mcpServers": self.servers}), ""
+    if os.path.exists(path):
+      with open(path) as file: had = file.read()
+    if not (self.servers or had) or had == text and not self.new: return
+    with open(os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as file: file.write(text)
+    def told(text):
+      if not text.startswith("Servers"): self.chunk("agent_message", f"The MCP servers of the editor do not run: {text}")
+    if self.servers: self.event({"command": f"{GIVES}{path!r})"}, lambda row: self.calls.__setitem__(f"command{row}", told), told)
 
   def options(self):
     all_ = [*dict.fromkeys([self.model, *(self.models or [])] if self.model else self.models or [])]
@@ -279,6 +308,7 @@ class Session:
     elif not own: return
     elif kind == "stop": self.end(words[0], "cancelled")
     elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.turns): self.chunk("user_message", words[2])
+    elif kind == "command" and words[1].startswith(GIVES): self.calls.setdefault(name, lambda _: None)  # no person wrote it
     elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.turns) and name not in self.calls: self.chunk("user_message", words[1])
     elif kind == "message": self.chunk("agent_message", f"{words[0]}: {words[3]}")
 
@@ -352,10 +382,11 @@ class Session:
       self.tell("tool_call_update", toolCallId=name, status="in_progress", **self.shown(self.texts[name]))
 
   def late(self, why, until):
-    """The model cannot answer yet. The person reads each reason once, since a provider says it again at each try."""
+    """What the reply waits for. The person reads each reason once, since a provider says it again at each try. One with no next try is the model at work, and no message."""
     if why == self.why: return
     self.why = why
-    self.chunk("agent_message", f"No model answers yet. {why}" + (f"\nThe next try is at {time.strftime('%H:%M', time.localtime(until))}." if isinstance(until, (int, float)) else ""))
+    if isinstance(until, (int, float)): self.chunk("agent_message", f"No model answers yet. {why}\nThe next try is at {time.strftime('%H:%M', time.localtime(until))}.")
+    else: self.chunk("agent_thought", f"{why}\n")
 
   # What the editor says, and what it is asked.
 
@@ -367,7 +398,7 @@ class Session:
 
   def ask(self, rpc, blocks):
     text = flat(blocks)
-    turn = Turn(rpc, text)
+    turn, self.spoke = Turn(rpc, text), False
     if not self.titled:
       self.titled = True
       self.tell("session_info_update", title=first(text))
@@ -519,14 +550,11 @@ class Agent:
     return one
 
   def begin(self, id, params, agent="", show=True):
-    if not isinstance(params.get("mcpServers", []), list): raise Wrong(-32602, "mcpServers is no list")
-    one = Session(self.editor, self.folder(params), agent, show)
+    one = Session(self.editor, self.folder(params), agent, show, named_servers(params))
     def begun(why):
       if why: return self.editor.refuse(id, *why.args)
       self.sessions[one.id] = one
       self.editor.answer(id, {**({} if agent else {"sessionId": one.id}), **({"configOptions": one.options()} if one.options() else {})})
-      servers = [str(server.get("name")) for server in params.get("mcpServers", []) if isinstance(server, dict)]
-      if servers: print(f"furb takes MCP servers from its own settings, so these of the editor do not run: {', '.join(servers)}", file=sys.stderr, flush=True)
     threading.Thread(target=one.run, args=[begun], daemon=True).start()
 
   def call(self, id, method, params):
@@ -534,7 +562,7 @@ class Agent:
     if method == "initialize":
       if not isinstance(params.get("protocolVersion"), int): raise Wrong(-32602, "protocolVersion is no number")
       self.editor.can, self.editor.begun = params.get("clientCapabilities") or {}, True
-      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
+      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}, "mcpCapabilities": {"http": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
     if not self.editor.begun: raise Wrong(-32600, "the first request is initialize")
     if method == "session/new": return self.begin(id, params)
     if method in ("session/load", "session/resume"):

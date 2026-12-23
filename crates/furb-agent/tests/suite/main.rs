@@ -15,7 +15,7 @@ fn texts() -> String {
   serde_json::to_string(&(text("interpreter/kernel.py"), text("text/engine.py"), Vec::<(String, String)>::new())).unwrap()
 }
 
-const ASKED: &str = r#"["ask","ask2","int","How many?",[]]"#;
+const ASKED: &str = r#"["ask","ask2","int","How many?",[],"@ada"]"#;
 
 #[test]
 fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {

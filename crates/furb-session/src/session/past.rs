@@ -11,7 +11,7 @@ impl Session {
       return Ok(self.log.said(row)?.map(|said| serde_json::from_str(&said)).transpose()?.map(|said| longest(&said)));
     }
     let mut parts = Vec::new();
-    for turn in self.log.sent()? {
+    for turn in self.log.sent(None)? {
       let (part, said): (String, String) = serde_json::from_str(turn.get())?;
       parts.push(format!("#{part}\n{said}\n\n"));
     }

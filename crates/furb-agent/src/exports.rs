@@ -29,15 +29,14 @@ pub(crate) fn linker(engine: &Engine) -> wasmtime::Result<Linker<Host>> {
   exports.func_wrap_async("furb", "library", |caller: Caller<'_, Host>, (name, size): (i32, i32)| Box::new(library(caller, name, size)))?;
   let wasi = "wasi_snapshot_preview1";
   exports.func_wrap(wasi, "clock_time_get", |mut caller: Caller<'_, Host>, _: i32, _: i64, at: i32| -> wasmtime::Result<i32> {
-    let now = nanoseconds(caller.data().now);
-    put(&mut caller, at, &now.to_le_bytes())
+    let (place, host) = part(&mut caller, at, 8)?;
+    place.copy_from_slice(&nanoseconds(host.now).to_le_bytes());
+    Ok(0)
   })?;
   exports.func_wrap(wasi, "random_get", |mut caller: Caller<'_, Host>, at: i32, size: i32| -> wasmtime::Result<i32> {
-    let exports = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
-    let (memory, host) = exports.memory.data_and_store_mut(&mut caller);
-    let (at, size) = (usize::try_from(at)?, usize::try_from(size)?);
-    for part in memory.get_mut(at..at + size).ok_or_else(|| wasmtime::Error::msg("no such place"))?.chunks_mut(8) {
-      part.iter_mut().zip(draw(&mut host.chance).to_le_bytes()).for_each(|(to, byte)| *to = byte);
+    let (place, host) = part(&mut caller, at, size)?;
+    for eight in place.chunks_mut(8) {
+      eight.iter_mut().zip(draw(&mut host.chance).to_le_bytes()).for_each(|(to, byte)| *to = byte);
     }
     Ok(0)
   })?;
@@ -49,10 +48,12 @@ fn nanoseconds(seconds: f64) -> u64 {
   (seconds * 1e6) as u64 * 1000
 }
 
-fn put(caller: &mut Caller<'_, Host>, at: i32, bytes: &[u8]) -> wasmtime::Result<i32> {
-  let memory = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?.memory;
-  memory.write(caller, usize::try_from(at)?, bytes)?;
-  Ok(0)
+/// A part of the memory of the interpreter, with what furb holds beside it.
+fn part<'a>(caller: &'a mut Caller<'_, Host>, at: i32, size: i32) -> wasmtime::Result<(&'a mut [u8], &'a mut Host)> {
+  let memory = caller.data().exports.as_ref().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?.memory;
+  let (memory, host) = memory.data_and_store_mut(caller);
+  let at = usize::try_from(at)?;
+  Ok((memory.get_mut(at..at + usize::try_from(size)?).ok_or_else(|| wasmtime::Error::msg("no such place"))?, host))
 }
 
 /// The next number of an agent that its start alone decides (splitmix64).
@@ -65,10 +66,8 @@ fn draw(chance: &mut u64) -> u64 {
 
 /// The text of a module, or nothing. A name after @ asks for none: it says which program runs from here on.
 async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime::Result<i32> {
-  let exports = caller.data().exports.clone().ok_or_else(|| wasmtime::Error::msg("no exports yet"))?;
-  let (memory, host) = exports.memory.data_and_store_mut(&mut caller);
-  let at = usize::try_from(name)?;
-  let name = str::from_utf8(memory.get(at..at + usize::try_from(size)?).ok_or_else(|| wasmtime::Error::msg("no such place"))?)?;
+  let (name, host) = part(&mut caller, name, size)?;
+  let name = str::from_utf8(name)?;
   if let Some(program) = name.strip_prefix('@') {
     program.clone_into(&mut host.runs);
     return Ok(0);
@@ -76,7 +75,8 @@ async fn library(mut caller: Caller<'_, Host>, name: i32, size: i32) -> wasmtime
   let library = Arc::clone(&host.library);
   let Some(text) = library.get(name) else { return Ok(0) };
   let size = i32::try_from(text.len())?;
-  let at = exports.room.call_async(&mut caller, size).await?;
-  exports.memory.write(&mut caller, usize::try_from(at)?, text.as_bytes())?;
+  let Some(Exports { room, .. }) = caller.data().exports.clone() else { return Ok(0) };
+  let at = room.call_async(&mut caller, size).await?;
+  part(&mut caller, at, size)?.0.copy_from_slice(text.as_bytes());
   Ok(size)
 }
