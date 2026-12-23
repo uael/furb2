@@ -33,6 +33,7 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - A case that needs a text that furb itself writes, such as an ask as a model reads it, takes its form from the file that writes it, as `kits/acp/try.py` does from `text/engine.py`.
 - A script that a kit gives to `bash` plays in its `try.py` as furb runs a command: `bash -o pipefail -c`. Under `sh -c` a `grep` that found nothing hid in a pipe, each case held, and in furb each going back lost its files.
 - A change of `text/`, `interpreter/kernel.py` or `kits/` needs no build: play its cases before it lands, with `FURB` and `FURB_BIN` as `target/ready/furb` of the main folder and `FURB_ROOT` as your tree, as `check/breaks.py back`, `check/window.py rewinds`.
+- In a tree that others write in, a case of `check/window.py` reads their open changes too. When it fails, play it on a copy of `git archive main` with your files over it, before you look for the cause in your kit.
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
 - A few runs start the real program and kill it at random moments, also between two builds. They print their seed, and run in the background after the landing.
