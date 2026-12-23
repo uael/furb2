@@ -6,6 +6,13 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.breaks]
+# when = "after"
+# builds = true
+# reads = ["check/scripted", "check/log.py"]
+# ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 

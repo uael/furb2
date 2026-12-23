@@ -38,7 +38,14 @@ It prints what is wrong and counts the rest. With -v it also says which law saw 
   orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
   orders.py --walk NUMBER SEED     tells that walk: each event with its row and its calls, up to the law that broke
   orders.py WORDS                  plays the scenes whose name holds these words, and tells all that the agent of a broken one read"""
-import ast, asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
+# /// script
+# requires-python = "==3.15.*"
+# [tool.furb.walks]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# args = ["600", "1"]
+# ///
+import ast, asyncio, fnmatch, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
@@ -554,38 +561,53 @@ def say(seed, number):
   return bool(fault)
 
 def seeds(walks, names):
-  """The walks of several seeds at once. A few seeds find what the one seed of check/all.py never meets."""
+  """The walks of several seeds at once. A few seeds find what the one seed of cargo xtask check never meets."""
   runs = [(name, subprocess.Popen([sys.executable, "-B", __file__, walks, name, "--bare"], stdout=subprocess.PIPE, text=True)) for name in names]
   told = [(name, run.communicate()[0].split("\n", 1)[0], run.returncode) for name, run in runs]
   for name, line, code in told: print(f"{name}: {line[:900]}" + (f"\n  orders.py --walk {line.split()[1]} {name}" if code and line.startswith("walk ") else ""))
   return any(code for *_, code in told)
 
-def main(walks, seed):
-  rows = 0; gc.collect(); gc.freeze()
-  for number in range(walks):
+def plants():
+  """Each planted fault: the text that it is planted in, its name, what stands there and what comes in its place."""
+  return [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]
+
+def one(given):
+  """One part of the whole, in a process of its own: a walk, a scene or a planted fault. Its number alone decides what it plays."""
+  kind, seed, number, walks = given
+  if kind == "walk":
     fault, seen = walk(TEXTS, seed, number)
-    if fault:
-      print(fault); [print("  ", json.dumps(e)[:160]) for e in seen[-14:]]
-      return 1
-    rows += seen
-  print(f"{walks} walks, {rows} rows, no fault")
-  if "--bare" in sys.argv: return 0
-  scenes = scenes_()
-  plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
-  if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
-  print(f"{len(scenes)} scenes, no fault")
-  missed = seen = 0
-  for owner, name, old, new in [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]:
-    whole = TEXTS.get(owner, KERNEL)
-    if whole.count(old) != 1: print(f"planted in {owner}: {name}: its place is gone"); missed += 1; continue
-    wrong = {**TEXTS, owner: whole.replace(old, new)}
-    try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
-    except Exception as x: caught = f"a scene: {x!r}"
-    caught = caught or next((f for again in ("", " b", " c", " d") for n in range(walks) if (f := walk(wrong, f"{seed}{again}", n)[0])), None)  # a new kit or event changes each walk, so one seed misses by chance
-    missed += not caught; seen += bool(caught)
-    if not caught or "-v" in sys.argv: print(f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}")
-  print(f"{seen} planted faults are seen, {missed} are not")
-  return 1 if missed else 0
+    return fault, [json.dumps(e)[:160] for e in seen[-14:]] if fault else seen
+  scenes, plays = scenes_(), lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
+  if kind == "scene":
+    _, name, f, key = scenes[number]
+    return (fault := plays(TEXTS, f, key)) and f"{name}: {fault}"
+  owner, name, old, new = plants()[number]
+  whole = TEXTS.get(owner, KERNEL)
+  if whole.count(old) != 1: return False, f"planted in {owner}: {name}: its place is gone"
+  wrong = {**TEXTS, owner: whole.replace(old, new)}
+  try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
+  except Exception as x: caught = f"a scene: {x!r}"
+  caught = caught or next((f for again in ("", " b", " c", " d") for n in range(walks) if (f := walk(wrong, f"{seed}{again}", n)[0])), None)  # a new kit or event changes each walk, so one seed misses by chance
+  return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
+
+def main(walks, seed):
+  gc.collect(); gc.freeze()
+  bare, rows, many = "--bare" in sys.argv, 0, {"walk": walks, "scene": len(scenes_()), "plant": len(plants())}
+  with multiprocessing.get_context("fork").Pool(2 if bare else None) as pool:
+    walked, scened, planted = (pool.imap(one, [(kind, seed, n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
+    for fault, seen in walked:
+      if fault: print(fault, *("   " + event for event in seen), sep="\n"); return 1
+      rows += seen
+    print(f"{walks} walks, {rows} rows, no fault")
+    if bare: return 0
+    if faults := [fault for fault in scened if fault]: print(*faults, sep="\n"); return 1
+    print(f"{many['scene']} scenes, no fault")
+    told = [*planted]
+  for caught, line in told:
+    if not caught or "-v" in sys.argv: print(line)
+  missed = sum(not caught for caught, _ in told)
+  print(f"{len(told) - missed} planted faults are seen, {missed} are not")
+  return missed > 0
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None  # words of a walk that is over

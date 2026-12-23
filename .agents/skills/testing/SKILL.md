@@ -11,7 +11,7 @@ A type that refuses the wrong use needs no test. When its refusal must stay, wri
 A test of a race asserts that the race came, as "a stop stood in the log and no mark in the folder at the kill", and fails with "this proves nothing" when it did not.
 To hold a program at a read, let the file be a named pipe with a second hard link: an open of the link with `O_NONBLOCK` holds once the reader waits, and what you write there is what it reads.
 `python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there. A case that breaks prints the last rows of its log.
-After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `check/all.py` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls.
+After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls.
 To prove a repair on the session that broke, copy its home and its room into the folders of a `Session` of `check/kills.py` and start the daemon there: a script stands in place of the model, and the log says whether the session goes on.
 See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
 

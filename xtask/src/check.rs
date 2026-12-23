@@ -18,7 +18,7 @@
 //! A check that held is a proof for the files that it reads. The proof stands in the git folder, so no working copy runs it again on the same files.
 use crate::{Repo, Result, tree::Tree};
 use serde::Deserialize;
-use std::{collections::{BTreeMap, BTreeSet}, fs::{self, File}, path::Path, process::Command, sync::{OnceLock, atomic::{AtomicUsize, Ordering}}, thread, time::Instant};
+use std::{collections::{BTreeMap, BTreeSet}, fs::{self, File}, path::{Path, PathBuf}, process::{Command, Stdio}, sync::{OnceLock, atomic::{AtomicUsize, Ordering}}, thread, time::Instant};
 
 /// All that a build of the workspace reads.
 const RUST: [&str; 7] = ["crates", "xtask", "Cargo.toml", "Cargo.lock", "clippy.toml", "rust-toolchain.toml", ".cargo"];
@@ -108,12 +108,12 @@ pub(crate) fn run(repo: &Repo, words: &[String], bench: bool) -> Result<bool> {
   let wanted = |when| if bench { when == When::Bench } else { when == When::Change || when == When::After && !flags.is_empty() };
   let (mut now, mut then, mut held) = (Vec::new(), Vec::new(), Vec::new());
   for check in &checks {
-    let named = asked.get(check.name.as_str());
-    if named.is_none() && !(asked.is_empty() && wanted(check.when)) {
+    let wish = asked.get(check.name.as_str());
+    if wish.is_none() && !(asked.is_empty() && wanted(check.when)) {
       continue;
     }
-    let due = Due { check, cases: named.copied().flatten(), number: tree.number(&check.places) };
-    if named.is_none() && !bench && repo.proof(&due).exists() {
+    let due = Due { check, cases: wish.copied().flatten(), number: tree.number(&check.places) };
+    if wish.is_none() && !bench && repo.proof(&due).exists() {
       held.push(check.name.as_str());
     } else if check.when == When::Change {
       now.push(due);
@@ -200,7 +200,7 @@ fn imports(repo: &Repo, tree: &Tree, path: &str, places: &mut BTreeSet<String>) 
 
 impl Repo {
   /// The file that stands once a check held on what it reads.
-  fn proof(&self, due: &Due<'_>) -> std::path::PathBuf {
+  fn proof(&self, due: &Due<'_>) -> PathBuf {
     self.shared.join(format!("xtask/{}-{:016x}", due.check.name, due.number))
   }
 }
@@ -217,8 +217,9 @@ impl Run<'_> {
       good
     };
     thread::scope(|scope| {
+      #[expect(clippy::needless_collect, reason = "each thread must begin before the first is awaited")]
       let hands: Vec<_> = (0..many.min(due.len())).map(|_| scope.spawn(work)).collect();
-      hands.into_iter().map(|hand| hand.join().unwrap_or(false)).fold(true, |all, one| all && one)
+      hands.into_iter().map(|hand| hand.join().unwrap_or(false)).filter(|good| !good).count() == 0
     })
   }
 
@@ -232,7 +233,7 @@ impl Run<'_> {
       let kept = proof.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(&proof, format!("{took:.1} s in {}\n", self.repo.root.display())));
       faults.extend(kept.err().map(|why| format!("{}: {why}", proof.display())));
     }
-    let verdict = if faults.is_empty() { "holds".to_owned() } else { format!("{} faults", faults.len()) };
+    let verdict = if faults.is_empty() { "holds".to_owned() } else { "fails".to_owned() };
     println!("{}", [format!("{name}: {verdict} ({took:.1} s)")].into_iter().chain(faults.iter().take(40).map(|fault| format!("  {fault}"))).collect::<Vec<_>>().join("\n"));
     faults.is_empty()
   }
@@ -278,7 +279,7 @@ impl Run<'_> {
     let path = self.repo.root.join(format!("target/xtask/{name}.log"));
     let at = |why| format!("{}: {why}", path.display());
     let log = File::create(&path).map_err(at)?;
-    let end = command.stdin(std::process::Stdio::null()).stdout(log.try_clone().map_err(at)?).stderr(log).status().map_err(|why| format!("{name} did not start: {why}"))?;
+    let end = command.stdin(Stdio::null()).stdout(log.try_clone().map_err(at)?).stderr(log).status().map_err(|why| format!("{name} did not start: {why}"))?;
     Ok((end.success(), String::from_utf8_lossy(&fs::read(&path).map_err(at)?).into_owned()))
   }
 

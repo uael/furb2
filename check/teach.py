@@ -4,6 +4,12 @@ Each case gives one task to `furb run` on a copy of this repository at HEAD. The
 and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
 which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
 the instructions. The folder of each case stays until its next run, with the log of its session under h/sessions."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.teach]
+# when = "asked"
+# builds = true
+# ///
 import ast, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
 sys.dont_write_bytecode = True
 import kills
