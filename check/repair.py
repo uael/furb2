@@ -1,0 +1,145 @@
+"""repair: a fault of furb that a session meets becomes a case that fails, then a change that passes, then runs in that session, with nobody there.
+
+  python3 check/repair.py FOLDER            watch the session of a folder, and repair each new fault of furb that it meets
+  python3 check/repair.py FOLDER --met      only tell the faults that its log holds
+  python3 check/repair.py FOLDER --once     repair the first fault that comes, and end
+
+The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a worktree on a branch `repair/<name>`. It writes
+check/cases/<name>.py and changes the Python of furb. Then this program judges, in a second worktree that begins as the commit from before the
+repair: it takes from the agent the case and the changed texts, and each check stays as that commit holds it. So no repair can touch its judge.
+The case must break on the old text by a law of its own, and hold on the new one, and the short checks must hold. What was judged is what is
+committed here and what the session takes with /reload. A refusal goes back to the agent, three times at most, and then to the people of the session."""
+import argparse, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, tempfile, time
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/"  # what runs without a build
+CHECKS = "walks", "commands", "shows", "replies", "size"
+TRIES = 3
+TASK = '''A session of furb met this fault, inside the text of furb and not in the program of its agent:
+
+{fault}
+
+The program that met it, or its end:
+{program}
+
+This folder is a worktree of the repository of furb, on a branch of your own. AGENTS.md says what stands where. Another copy of furb runs you.
+1. Find the cause. When the fault is right, such as a clear refusal of a wrong use, change nothing and answer with "no fault: " and why.
+2. Write check/cases/{name}.py: one function `{name}(s)` that plays the fault on the real program, as the cases in check/breaks.py do. Its first line
+   says in one sentence what went wrong for a person or an agent. law() must break in it on the text of now, by what the session does and never by a
+   text of the code. `law`, `json`, `time` and `os` are bound in it. Run it with: FURB={furb} FURB_ROOT=$PWD python3 -B check/breaks.py {name}
+3. Repair the cause for its whole class, with the least code, in text/, window/, interpreter/kernel.py or kits/. The checks and all other files are
+   those of your judge: a change of them is refused.
+4. Leave the change in this folder with no commit, and answer with one line for its commit, such as "fix: ...", that says what changes for a person.'''
+
+def ran(*words, cwd=ROOT, **more):
+  got = subprocess.run([*map(str, words)], cwd=cwd, capture_output=True, text=True, **more)
+  return got.returncode, (got.stdout + got.stderr).strip()
+
+def git(*words, cwd=ROOT):
+  code, out = ran("git", *words, cwd=cwd)
+  if code: raise RuntimeError(f"git {' '.join(map(str, words))}: {out}")
+  return out
+
+def met(log, since=0):
+  """Each fault that rose inside the text of furb, as (row of the log, its key, its text, the program)."""
+  ours = {"furb", "kernel", "window", *(kit.name for kit in (ROOT / "kits").iterdir())}
+  db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
+  try: rows = db.execute("select n, said, undone from entry where n > ? and (kind = 'reply' or undone is not null) order by n", (since,)).fetchall()
+  finally: db.close()
+  for n, said, undone in rows:
+    turns = dict(json.loads(said)[4]) if json.loads(said)[0] == "reply" else {}
+    for text in [*turns.values(), *([undone] if undone else [])]:
+      frames = re.findall(r'(?m)^\s*File "([^"]+)", line \d+(?:, in (\S+))?', str(text)) if "Traceback (most recent call last)" in str(text) else []
+      last = next((line for line in reversed(str(text).strip().splitlines()) if re.match(r"[\w.]+(:|$)", line)), "")
+      if frames and frames[-1][0] in ours and "Refused" not in last.split(":")[0] and "Cancelled" not in last.split(":")[0]:
+        yield n, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns.items() if name.startswith("reply"))[-4000:]
+
+def judged(tree, base, name):
+  """Why a repair is refused, or its commit."""
+  git("add", "-A", cwd=tree)
+  paths = git("diff", "--cached", "--name-only", "--no-renames", base, cwd=tree).splitlines()
+  case = f"check/cases/{name}.py"
+  if case not in paths: return f"{case} is missing", None
+  texts = [path for path in paths if path != case]
+  if wrong := [path for path in texts if not path.startswith(TEXTS) or path.endswith("/check.py")]: return f"these files belong to the judge, so put them back: {wrong}", None
+  if not texts: return "no text of furb changed", None
+  court = pathlib.Path(tempfile.mkdtemp(prefix="furb-court-"))
+  env = {**os.environ, "FURB": FURB, "FURB_ROOT": str(court)}
+  def play(): return ran(sys.executable, "-B", "check/breaks.py", name, cwd=court, env=env)
+  try:
+    git("worktree", "add", "-q", "--detach", court, base)
+    (court / case).parent.mkdir(exist_ok=True); shutil.copy(tree / case, court / case)
+    code, out = play()
+    if not code: return "the case holds on the old text too, so it shows no fault", None
+    if "\n  Broken: " not in out: return f"on the old text the case must break by a law of its own, and not by another fault:\n{out[-2500:]}", None
+    for path in texts:
+      if (tree / path).exists(): (court / path).parent.mkdir(parents=True, exist_ok=True); shutil.copy(tree / path, court / path)
+      else: (court / path).unlink()
+    code, out = play()
+    if code: return f"the case still breaks:\n{out[-2500:]}", None
+    code, out = ran(sys.executable, "-B", "check/all.py", *CHECKS, cwd=court, env=env)
+    if code: return f"a check that held breaks:\n{out[-3500:]}", None
+    git("add", "--", *paths, cwd=court)
+    return "", git("write-tree", cwd=court)
+  finally: ran("git", "worktree", "remove", "--force", court); shutil.rmtree(court, ignore_errors=True)
+
+def repaired(folder, key, fault, program):
+  """Repair one fault, and give what the people of the session read."""
+  name = "_".join(re.sub(r"\W+", "_", word.split(".")[-1]).strip("_").lower() for word in key if word)[:40] + f"_{int(time.time()) % 100000}"
+  base, tree = git("rev-parse", "HEAD"), pathlib.Path(tempfile.mkdtemp(prefix="furb-repair-"))
+  git("worktree", "add", "-q", "-b", f"repair/{name}", tree, base)
+  said, why, kept = TASK.format(fault=fault, program=program, name=name, furb=FURB), "", None
+  try:
+    for n in range(TRIES):
+      code, title = ran(FURB, "ask", cwd=tree, input=said, env={**os.environ, "FURB_ROOT": str(ROOT)})
+      print(f"  try {n + 1}: {title[:300]}", flush=True)
+      if code: why = title; break
+      if title.lower().startswith("no fault"): return title
+      why, kept = judged(tree, base, name)
+      print(f"  judge: {why or 'holds'}", flush=True)
+      if kept: break
+      said = f"The judge refuses it: {why}\n\nRepair that, and answer with the line for the commit again."
+    if not kept: return f"A fault of furb has no repair yet, after {n + 1} tries. {why[:600]}\nThe branch is repair/{name}. The fault:\n{fault[-600:]}"
+    title = title.strip().splitlines()[0][:200]
+    commit = git("commit-tree", kept, "-p", base, "-m", f"{title}\n\nfurb repaired itself after a fault of a session: {key[-1]} in {key[0]}.")
+    git("merge", "-q", "--no-edit", commit)
+    code, out = ran(FURB, "say", "/reload", cwd=folder)
+    return f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
+  finally:
+    stop(tree)
+    ran("git", "worktree", "remove", "--force", tree); shutil.rmtree(tree, ignore_errors=True)
+    if kept: ran("git", "branch", "-D", f"repair/{name}")
+
+def place(folder):
+  """Where the session of a folder stands. An ask of the settings makes it when it is new."""
+  import hashlib
+  home = pathlib.Path(os.environ.get("FURB_HOME") or pathlib.Path.home() / ".furb")
+  return home / "sessions" / hashlib.sha256(os.fsencode(folder)).hexdigest()[:12]
+
+def stop(folder):
+  """End the daemon of a session that this program began, by its lock."""
+  code, out = ran("pgrep", "-f", f"furb serve {re.escape(str(folder.resolve()))}$")
+  for pid in out.split() if not code else []: os.kill(int(pid), 15)
+
+def main():
+  words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  words.add_argument("folder"); words.add_argument("--met", action="store_true"); words.add_argument("--once", action="store_true")
+  words = words.parse_args()
+  folder = pathlib.Path(words.folder).resolve(); log = place(folder) / "log"
+  if not log.exists(): sys.exit(f"no session stands for {folder}")
+  since, known = 0, set()
+  while True:
+    for since, key, fault, program in met(log, since):
+      if key in known: continue
+      known.add(key)
+      print(f"row {since}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
+      if words.met: continue
+      said = repaired(folder, key, fault, program)
+      print(said, flush=True)
+      ran(FURB, "say", said, cwd=folder)
+      if words.once: return
+    if words.met: return
+    time.sleep(1)
+
+if __name__ == "__main__": main()
