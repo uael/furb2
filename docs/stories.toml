@@ -385,7 +385,7 @@ way = [
 ]
 lines = [
   { says = "It solves as many real tasks as Claude Code and Pi, with fewer tokens.", run = "cheaper", at = "bench" },
-  { says = "A table sets it beside the first furb, opencode, goose, oppi, fx, Hermes and Bionic on the same real tasks, and says where it loses.", at = "bench" },
+  { says = "A table sets it beside the first furb, Claude Code, Pi, opencode 2, goose, oppi, fx, Hermes and Bionic on the same real tasks, with its place on the public leaderboard of harnesses, and says where it loses.", at = "bench" },
   { says = "What was read is not paid again.", run = "cached", at = "kits/claude" },
   { says = "What stands before the first word is small, and no useful power is cut for that.", run = "small-text", at = "text" },
   { says = "No reply is paid that does nothing, and one that makes up a result is cut at once.", run = "breaks:paid,cut,recalled", at = "text" },
