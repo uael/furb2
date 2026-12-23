@@ -669,6 +669,22 @@ Each kit here reaches out by a command of its own program, so the core got no do
 | The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
 | Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
+### 31. Live talk
+
+The kit `voice` lets a person talk with a session from his phone. The core and the other kits know nothing of it: its server is one more client of the
+socket, so what is said stands in the log like what is typed.
+
+| Question | Answer | Weight |
+|---|---|---|
+| Who answers | An agent of its own on a fast model, `voice`, which hands work to `main` by an ask that it does not await | 88. The main agent (40): he waits while it works |
+| What runs the server | A `bash` of that agent, begun by a hook, again after each end. `kits.voice.on` is the one switch, and all of it goes with the kit | 90. A process of its own (60) outlives the kit |
+| How a word of his enters | As a message to the room of `voice`, with what he did not hear in `about` | 88. An ask for each piece (55) answers one thought twice |
+| When his turn ends | After 1.8 s of quiet, or 2.5 s in the middle of a phrase, as his own pauses showed | 85. A model that hears the end of a turn (50) needs a proof on his pauses |
+| What he heard | What played by the clock. The phone has the sound long before that | 86. What the phone acknowledged (30) loses what he cut |
+| Where words stand before the log has them | On the disk of the phone, then in one SQLite file of the session. A sound becomes a message in one transaction | 88. Files (60) |
+| When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
+| How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
