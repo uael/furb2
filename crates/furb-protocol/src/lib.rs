@@ -55,7 +55,7 @@
 //!
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
 //! it back. Its answer names the file, the line, the old value and the new one. `place=session` sets it for this session alone, `place=project` in
-//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.compact.limit` sets
+//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
 //! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
 use compio::net::UnixStream;

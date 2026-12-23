@@ -128,7 +128,7 @@ fn written(value: &Value) -> String {
   if value.is_null() { "nothing".to_owned() } else { toml(value).to_string().trim().to_owned() }
 }
 
-/// The models and the setting that a key for some models alone names, such as `models."opus*".kits.compact.limit`. The quotes can be left out.
+/// The models and the setting that a key for some models alone names, such as `models."opus*".kits.clock.quiet`. The quotes can be left out.
 fn modeled(key: &str) -> Option<(&str, &str)> {
   let rest = key.strip_prefix("models.")?;
   match rest.strip_prefix('"') {
@@ -662,7 +662,7 @@ impl Config {
         (kit.name.clone(), json!({"type": "object", "properties": schemas(&kit.settings, &format!("kits.{}.", kit.name)), "additionalProperties": false}))
       }).collect();
       let some = json!({"type": "object", "properties": {"kits": {"type": "object", "properties": some, "additionalProperties": others}}, "additionalProperties": false});
-      all.insert("models".to_owned(), json!({"type": "object", "additionalProperties": some, "description": "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.compact]"}));
+      all.insert("models".to_owned(), json!({"type": "object", "additionalProperties": some, "description": "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]"}));
       all.insert("kits".to_owned(), json!({"type": "object", "properties": kits, "additionalProperties": others}));
       all
     };

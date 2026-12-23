@@ -401,9 +401,9 @@ def _nothing(p):
   for at in range(len(history) - 2, -1, -1):
     if count == idle: break
     if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours"): continue
-    try: calls = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
-    except SyntaxError: calls = True
-    if calls: break
+    try: called = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
+    except SyntaxError: called = True
+    if called: break
     count += 1
   return count
 
