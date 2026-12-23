@@ -16,6 +16,8 @@ since its answer may be another one now. Of the replies in the logs of these ses
 # reads = ["check", "text", "crates", "xtask"]
 # args = ["--control"]
 # ///
+import os, sys
+if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import ast, concurrent.futures, json, os, pathlib, random, re, shutil, sqlite3, subprocess, sys, tempfile, tomllib
 sys.dont_write_bytecode = True
 import kills, lessons, teach

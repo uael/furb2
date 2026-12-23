@@ -13,6 +13,8 @@ tells it and judges the rest."""
 # when = "asked"
 # builds = true
 # ///
+import os, sys
+if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
 import contextlib, os, re, signal, subprocess, sys, time, tomllib
 from kills import ROOT
 from lessons import missing
