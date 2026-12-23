@@ -289,7 +289,8 @@ of the daemon opens a copy of the sessions first, and the last good build stays 
 `check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault. A session of its own writes
 a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
 
-- The judge works in a second worktree that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
+- The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
+  Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
   A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
 - The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
 - It repairs what runs without a build. A fault of the Rust goes to people, since a build takes a minute and the place of all others.
