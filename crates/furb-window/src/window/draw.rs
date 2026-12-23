@@ -188,6 +188,15 @@ fn clip(line: &[Cell], wide: usize) -> &[Cell] {
   line.get(..end.unwrap_or(line.len())).unwrap_or_default()
 }
 
+/// The cells of a text for `breaks`, with no place within a chip where a row could end.
+fn unbroken<'a>(cells: &Line<'a>, places: &[usize], chip: impl Fn(usize) -> bool) -> Line<'a> {
+  let mut whole = cells.clone();
+  for (cell, _) in whole.iter_mut().zip(places).filter(|(cell, at)| cell.glyph == SPACE && chip(**at)) {
+    cell.glyph = u32::from('\u{a0}');
+  }
+  whole
+}
+
 /// Where a text breaks: after a space where it can, or anywhere when `any`. With `keep`, a space that no longer fits begins the next row.
 fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (any, keep): (bool, bool)) -> List<'a, Range<usize>> {
   let (mut found, mut room) = (List::new_in(arena), first.max(2));
@@ -803,7 +812,7 @@ impl<'a> Frame<'_, 'a> {
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
-    let (hit, to) = (opts.get("hit"), opts.get("to").yes());
+    let (hit, to, full) = (opts.get("hit"), opts.get("to").yes(), opts.get("full").yes());
     let (mut parts, mut tall, mut met) = (self.list(), 0, false);
     for one in node.at(2).list().iter().rev() {
       let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
@@ -833,8 +842,11 @@ impl<'a> Frame<'_, 'a> {
     // An item that opened is seen whole, or from its first row on when it is taller than the screen.
     let own = |id: &Id| id.0 == item(held);
     let whole = ids.iter().rposition(own).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(own).unwrap_or(0).cast_signed());
+    // An end that got much shorter slides down until a third of the screen is empty at most. What a person folded himself stays under his pointer.
+    let floor = if skip == 0 && held.is_empty() && sought.is_none() { -free.max(high.cast_signed() / 3) } else { isize::MIN };
     // How many rows stand below the screen. Under zero it is how many are empty.
     let below = match up {
+      _ if full && skip == 0 && held.is_empty() && sought.is_none() => 0,
       // What a person seeks stands in the middle, or where it is in sight already.
       Some(up) if sought.is_some_and(|row| (up..up + high.cast_signed()).contains(&row)) => most - up,
       _ if let Some(row) = sought => (most - row + high.cast_signed() / 2).max(0),
@@ -842,7 +854,7 @@ impl<'a> Frame<'_, 'a> {
       Some(up) if skip == 0 && rest.end => (most - up).min(0),
       _ if skip > 0 || !rest.end && rest.last == last => hidden - free,
       _ => 0,
-    }.min(most);
+    }.max(floor).min(most);
     if skip == 0 || !held.is_empty() || sought.is_some() {
       self.skip = usize::try_from(below).unwrap_or(0);
       *rest = Rest { last, free: usize::try_from(-below).unwrap_or(0), end: self.skip == 0 };
@@ -912,7 +924,9 @@ impl<'a> Frame<'_, 'a> {
       }
       places.push(at);
     }
-    let rows = breaks(self.arena, &cells, (inner, inner), (false, true));
+    let inks = opts.get("inks").list();
+    let ink = |at: usize| inks.iter().find(|one| (one.at(0).size()..one.at(1).size()).contains(&at));
+    let rows = breaks(self.arena, &unbroken(&cells, &places, |at| ink(at).is_some()), (inner, inner), (false, true));
     self.rows = self.all(rows.iter().map(|row| places.get(row.start).copied().unwrap_or(at))).into_bump_slice();
     let most = opts.get("most").size().max(1);
     let stands = cells.iter().position(|cell| cell.style.marks & CARET != 0).and_then(|at| rows.iter().position(|row| row.contains(&at))).unwrap_or(0);
@@ -923,13 +937,18 @@ impl<'a> Frame<'_, 'a> {
     for (at_row, row) in rows.iter().enumerate().skip(top).take(most) {
       let mut line = if at_row == 0 { lead.clone() } else { blanks(self.arena, edge) };
       line.extend(cells.get(row.clone()).unwrap_or_default().iter().filter(|cell| cell.glyph != NEWLINE).copied());
+      self.rest(&mut line, if at_row + 1 == rows.len() && caret >= at && !value.is_empty() { opts.get("rest").text() } else { "" }, wide);
       pad(&mut line, wide);
       // a press sets the caret where it falls, and past the end of a row at that end
       let end = places.get(row.end).copied().unwrap_or(at);
       for (x, cell) in line.iter_mut().enumerate() {
         let here = row.start + x.saturating_sub(edge);
         let to = if here < row.end { places.get(here).copied().unwrap_or(end) } else { end };
-        cell.on = self.painter.name(text!(self.arena, "caret {to}"));
+        let chip = if x >= edge && here < row.end { ink(to) } else { None };
+        cell.on = self.painter.name(text!(self.arena, "caret {}", chip.map_or(to, |one| one.at(0).size())));
+        if let Some(one) = chip {
+          cell.style = cell.style.with(self.painter.look(one.at(2).text()));
+        }
         if x >= edge && here < row.end && picked.contains(&to) {
           cell.style = cell.style.with(mark);
         }
@@ -938,6 +957,24 @@ impl<'a> Frame<'_, 'a> {
     }
     self.beyond(&mut lines, (top, rows.len().saturating_sub(top + most)), wide);
     lines
+  }
+
+  /// Put what could follow a text behind it, from the cell of the caret on. It takes free cells alone, so it moves nothing.
+  fn rest(&mut self, line: &mut Line<'a>, rest: &str, wide: usize) {
+    let mut told = self.said(rest.split('\n').next().unwrap_or_default(), "faint aside");
+    let room = (wide + 1).saturating_sub(span(line));
+    if room < 2 || told.is_empty() {
+      return;
+    }
+    if span(&told) > room {
+      told.truncate(clip(&told, room - 1).len());
+      told.extend(self.said("…", "faint aside"));
+    }
+    if let Some(first) = told.first_mut() {
+      first.style.marks |= CARET;
+    }
+    line.pop();
+    line.extend(told);
   }
 
   /// Say at the ends of a text how many of its rows stand above and below what is seen.
@@ -985,6 +1022,37 @@ mod tests {
   }
 
   #[test]
+  fn what_could_follow_a_text_stands_behind_its_caret_and_adds_no_row() {
+    let rows = |value: &str, caret: usize, rest: &str| drawn(&json!(["e", {"most": 3, "rest": rest}, value, caret]), 8, 3).1;
+    assert_eq!(rows("git", 3, " push now"), ["git pus…", "", ""]);
+    assert_eq!(rows("git", 3, " log\nmore"), ["git log", "", ""]);
+    assert_eq!(rows("git", 2, " log"), ["git", "", ""], "the caret is not at its end");
+    assert_eq!(rows("", 0, "git"), ["", "", ""]);
+    assert_eq!(rows("one\ntwo", 7, " more"), ["one", "two more", ""]);
+    assert_eq!(rows("1234567", 7, "89"), ["1234567", "", ""], "no cell is free behind the caret");
+  }
+
+  #[test]
+  fn a_chip_in_a_text_has_one_name_and_stands_on_one_row() {
+    let (painter, rows) = drawn(&json!(["e", {"most": 3, "inks": [[4, 9, "on:#112233"]]}, "see [a b] o", 11]), 8, 3);
+    assert_eq!(rows, ["see", "[a b] o", ""]);
+    let row = painter.stands().nth(1).unwrap();
+    assert!(row[..5].iter().all(|cell| cell.on == row[0].on && cell.style.paper == 0x0111_2233));
+    assert!(row[5].on != row[0].on && row[5].style.paper == 0);
+  }
+
+  #[test]
+  fn an_end_that_gets_much_shorter_leaves_a_third_empty_at_most() {
+    let feed = |full: bool, many: usize| json!(["f", {"full": full}, [["a", ["t", {}, [["a1\na2\na3\na4\na5\na6\na7\na8\na9", ""]]]], ["b", ["t", {}, [[vec!["b"; many].join("\n"), ""]]]]]]);
+    let mut painter = Painter::default();
+    let mut free = |full, many| {
+      framed(&mut painter, &feed(full, many), 9, 9);
+      shown(&painter).iter().rev().take_while(|row| row.is_empty()).count()
+    };
+    assert_eq!([free(false, 9), free(false, 7), free(false, 1), free(false, 1), free(true, 1)], [0, 2, 3, 3, 0]);
+  }
+
+  #[test]
   fn rows_that_do_not_fit_are_counted_and_the_caret_stays() {
     let ten = json!(["t", {}, [["1\n2\n3\n4\n5\n6\n7\n8\n9\n10", ""]]]);
     let (_, rows) = drawn(&json!(["c", {}, [["f", {}, [["a", ["t", {}, [["said", ""]]]]]], ten, ["e", {"most": 3}, "me", 2]]]), 20, 8);
@@ -1023,16 +1091,16 @@ mod tests {
     let feed = |skip: usize, items: &[(&str, &str)]| json!(["f", {"skip": skip}, items.iter().map(|(key, text)| json!([key, ["t", {}, [[text, ""]]]])).collect::<Vec<_>>()]);
     let mut painter = Painter::default();
     let mut step = |skip, items: &[(&str, &str)]| {
-      framed(&mut painter, &feed(skip, items), 9, 5);
+      framed(&mut painter, &feed(skip, items), 9, 9);
       shown(&painter).join(" ")
     };
-    let said = "a1\na2\na3";
-    assert_eq!(step(0, &[("a", said), ("b", "b1\nb2\nb3\nb4")]), "a3 b1 b2 b3 b4");
-    assert_eq!(step(0, &[("a", said), ("b", "b1")]).trim_end(), "a3 b1", "the rest of it is gone, and nothing moved");
-    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 b1 c1 c2", "what comes next fills the rows");
-    assert_eq!(step(1, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]), "a2 a3 b1 c1 c2", "a turn of the wheel moves by its own rows alone");
-    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 b1 c1 c2");
-    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2\nc3\nc4")]), "b1 c1 c2 c3 c4");
+    let said = "a1\na2\na3\na4\na5\na6\na7";
+    assert_eq!(step(0, &[("a", said), ("b", "b1\nb2\nb3\nb4")]), "a3 a4 a5 a6 a7 b1 b2 b3 b4");
+    assert_eq!(step(0, &[("a", said), ("b", "b1")]).trim_end(), "a3 a4 a5 a6 a7 b1", "the rest of it is gone, and nothing moved");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 a4 a5 a6 a7 b1 c1 c2", "what comes next fills the rows");
+    assert_eq!(step(1, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]), "a2 a3 a4 a5 a6 a7 b1 c1 c2", "a turn of the wheel moves by its own rows alone");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2")]).trim_end(), "a3 a4 a5 a6 a7 b1 c1 c2");
+    assert_eq!(step(0, &[("a", said), ("b", "b1"), ("c", "c1\nc2\nc3\nc4")]), "a4 a5 a6 a7 b1 c1 c2 c3 c4");
   }
 
   #[test]

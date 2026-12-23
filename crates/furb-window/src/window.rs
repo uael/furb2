@@ -618,7 +618,7 @@ impl Window<'_> {
   /// Whether a window on this text showed the session in a process of its own. So a text that fails cuts nothing, and the snapshot of a new one,
   /// which takes a second to make, stands before this window needs it.
   fn proven(&mut self, base: &str, now: f64) -> Result<bool> {
-    let name = files::digest(base.as_bytes()).to_string();
+    let name = files::digest(base.as_bytes());
     if self.proves != name && !matches!(self.newer, Newer::Tries(..)) {
       self.proves = name;
       match self.tries() {
@@ -790,8 +790,7 @@ impl Window<'_> {
       "notify" => self.term.calls(text!(arena, "{}", plain(tree(one)?.text())))?,
       "status" => {
         let (state, said) = (tree(one)?.text(), tree(more.get())?.text());
-        let kind = if state == "blocked" { ":kind=question" } else { "" };
-        self.term.write(text!(arena, "\x1b]7501;app=furb:state={}{kind}:msg={}\x07", plain(state), plain(said)))?;
+        self.term.write(text!(arena, "\x1b]7501;app=furb:state={}{}:msg={}\x07", plain(state), if state == "blocked" { ":kind=question" } else { "" }, plain(said)))?;
       }
       "quit" => {
         // With words it ends as something that failed, and keeps nothing.

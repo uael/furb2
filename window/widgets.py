@@ -123,6 +123,7 @@ sending = []  # what this person sent and no log holds yet, as the last frame sh
 @widget("room")
 def room():
   ends_at()
+  full, now.full = now.full, False  # what is opened or led to its end has no empty rows under it
   sending[:] = sent = unsent()
   if not me.whole and not items and not sent: return middle(text(("Reading what was said here", "dim")) if late() else "")
   if not items and not sent and not behind(): return middle(show("welcome")) if me.known else middle("")
@@ -142,13 +143,14 @@ def room():
   old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
   (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, left=edge(), inset=edge(), **bar)
+  return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, full=full, left=edge(), inset=edge(), **bar)
 
 @on("drawn")
 def _(agent): setattr(places, agent, [items[where.at].key, where.skip] if where.at is not None and where.at < len(items) else None)
 @on("shows")
 def _(agent):
   key, skip = places.get(agent) or ("", 0)
+  now.full = True
   where.at, at = None, next((n for n, i in enumerate(items) if i.key == key), None)
   if at is not None: stand(at, skip)
 
@@ -193,7 +195,9 @@ def _(): scroll(3)
 @key("wheeldown")
 def _(): scroll(-3)
 @key("ctrl+end")
-def _(): where.at, where.skip = None, 0
+def _(): where.at, where.skip, now.full = None, 0, True
+@on("size")
+def _(*_): now.full = True
 
 def signed():
   """The signs that kits complete, each with what it names: the name of its function."""
@@ -904,7 +908,7 @@ def status():
 
 draft = state("draft", text="", caret=0, start=None, back=0, held="")  # start: where a mark in it begins. back, held: how far back in his messages he is, and what he wrote before
 past = state("past", said=[])
-now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", works=0.0, offered=False, hit=None, to=0, past="", none="", fold=None)
+now = types.SimpleNamespace(pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=state("form") if kept.get("form") else None, menu=None, hold="", full=True, works=0.0, offered=False, hit=None, to=0, past="", none="", fold=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
