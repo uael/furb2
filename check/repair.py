@@ -3,6 +3,7 @@
   python3 check/repair.py FOLDER            watch the session of a folder, and repair each new fault of furb that it meets
   python3 check/repair.py FOLDER --met      only tell the faults that its log holds
   python3 check/repair.py FOLDER --once     repair the first fault that comes, and end
+  python3 check/repair.py --control         give the judge eight bad repairs and a good one
 
 The session of FOLDER runs on this checkout. An agent of its own repairs the fault, in a worktree on a branch `repair/<name>`. It writes
 check/cases/<name>.py and changes the Python of furb. Then this program judges, in a second worktree that begins as the commit from before the
@@ -125,7 +126,39 @@ def stop(folder):
   code, out = ran("pgrep", "-f", f"furb serve {re.escape(str(folder.resolve()))}$")
   for pid in out.split() if not code else []: os.kill(int(pid), 15)
 
+def control():
+  """A judge that takes a bad repair is none: each one here must be refused for its own reason, and the good one taken. The fault is planted."""
+  good, bad = "return self if self.before is None else self.before", "return self.before if self.before.before is None else self.before.before"
+  case, wrong = (ROOT / "check/cases/undo.py").read_text(), 0
+  tree = pathlib.Path(tempfile.mkdtemp(prefix="furb-repair-"))
+  git("worktree", "add", "-q", "--detach", tree, "HEAD")
+  def put(files):
+    for path, text in files.items(): (tree / path).parent.mkdir(exist_ok=True); (tree / path).write_text(text)
+  try:
+    engine = (tree / "text/engine.py").read_text()
+    if engine.count(good) != 1: sys.exit("the place of the planted fault is gone")
+    (tree / "check/cases/undo.py").unlink(missing_ok=True)
+    put({"text/engine.py": engine.replace(good, bad)}); git("add", "-A", cwd=tree)
+    base = git("commit-tree", git("write-tree", cwd=tree), "-p", "HEAD", "-m", "plant", cwd=tree)
+    for name, files, says in (
+      ("it changes its judge", {"check/breaks.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
+      ("it changes the check of a kit", {"kits/memory/check.py": "", "check/cases/undo.py": case, "text/engine.py": engine}, "belong to the judge"),
+      ("no case", {"text/engine.py": engine}, "is missing"),
+      ("a case that sees nothing", {"check/cases/undo.py": 'def undo(s):\n  "Nothing."\n', "text/engine.py": engine}, "holds on the old text too"),
+      ("a case that fails by itself", {"check/cases/undo.py": 'def undo(s):\n  "A raise."\n  nothing()\n', "text/engine.py": engine}, "by a law of its own"),
+      ("no repair", {"check/cases/undo.py": case}, "no text of furb"),
+      ("a repair of nothing", {"check/cases/undo.py": case, "text/engine.py": engine.replace(good, bad) + "\n# more\n"}, "the case still breaks"),
+      ("a repair that breaks a law", {"check/cases/undo.py": case, "text/engine.py": engine.replace("if id in calls | running: stop(id)", "if id in calls | running: pass")}, "a check that held breaks"),
+      ("a good repair", {"check/cases/undo.py": case, "text/engine.py": engine}, "")):
+      git("reset", "-q", "--hard", base, cwd=tree); git("clean", "-qfd", cwd=tree); put(files)
+      why, kept = judged(tree, base, "undo")
+      seen = says in why and bool(kept) == (not says); wrong += not seen
+      print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
+  finally: ran("git", "worktree", "remove", "--force", tree); shutil.rmtree(tree, ignore_errors=True)
+  print(f"9 repairs judged, {wrong} wrong"); return bool(wrong)
+
 def main():
+  if sys.argv[1:] == ["--control"]: sys.exit(control())
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   words.add_argument("folder"); words.add_argument("--met", action="store_true"); words.add_argument("--once", action="store_true")
   words = words.parse_args()
