@@ -62,6 +62,7 @@ import ast, asyncio, fnmatch, functools, gc, hashlib, json, multiprocessing, os,
 from collections import Counter
 
 root = pathlib.Path(__file__).resolve().parent.parent
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # the check of a kit makes a repository, and in a hook it would commit into this one
 sys.modules["_furb"] = types.ModuleType("_furb")
 sys.modules["_furb"].library = lambda name: None
 KERNEL, RENEW = (root / "interpreter/kernel.py").read_text(), (root / "interpreter/renew.py").read_text()
