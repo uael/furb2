@@ -31,7 +31,8 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   The quick checks of a commit do not run in such a landing (70): they would hold the others for up to 11 s, and `land --after` plays them on main.
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
-  round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
+  round took 36 minutes under load, so a fault that shows in one minute was told after forty. As many of the long ones at once as
+  the cores and the memory that others leave have room for, each with the cores that it kept busy when it last ran, 86. Three at once 60: too many on a busy machine, and too few on a free one.
 - **What runs on Linux.** The checks of a change by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. Once a day
   85, as soon as main holds each check there: until then it is a red mail each morning that says what is known. At each push 45:
   each minute there counts for a private repository, and this one has a hundred pushes a day. Only a Mac builds the interpreter, so a release of the repository with the
@@ -56,8 +57,11 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
   each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
   any more would stand. That each one still has its place costs nothing, so the short check says it.
+- **What is told of a check that failed.** On the same files its words come again at once, and its name plays it again, 88. To play it each time 45: a check that was red on main cost each author its 60 s at each run,
+  and said what he knew. One that a signal ended is played again, since it says nothing of the files. `check/door.py` holds all this.
+- **At which priority the checks run.** `nice -n 10`, 90. At 15 and more macOS keeps a program on its four slow cores: 600 walks took 11 s and 50 s of processor there, and 4 s and 27 s at 10. A person who types still goes first.
 - **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
-  into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  into a folder. So the door builds into `target/door`, where its start takes 0.3 s beside a build in place of 7, and clippy into `target/lint`, for 410 MB and one long first run: neither shares anything with a build. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
   held it for 187 s while five commands waited, at a load of 18 on 14 cores.
 
 - **A debt that is accepted for now** stands in its check as a number that may only fall, 88. As a red check (0) no whole run ends green, so its verdict says nothing.

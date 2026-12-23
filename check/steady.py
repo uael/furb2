@@ -18,10 +18,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 BUSY = 60  # seconds of load at most in one call
 # It ends by its time, and at once when who began it is gone, however that ended.
 LOAD = """import os, sys, time
-os.nice(19)
+os.nice(10)
 end, parent = time.monotonic() + float(sys.argv[1]), int(sys.argv[2])
 while time.monotonic() < end and os.getppid() == parent: pass"""
-WORK = re.compile(r"\S*[Pp]ython\S* (-\S+ )*\S*slot\.py (?!--queue)|\S*xtask check\b|\S*cargo\S* .*\b(build|test|clippy|doc|xtask)\b")
+WORK = re.compile(r"\S*[Pp]ython\S* (-\S+ )*\S*team\.py heavy (?!--queue)|\S*xtask check\b|\S*cargo\S* .*\b(build|test|clippy|doc|xtask)\b")
 
 def others(rows, me):
   """The commands of others that check, build or wait for a place, among rows of (pid, parent, command)."""
@@ -56,8 +56,8 @@ def once(names):
   """One run: its seconds, and the checks that failed."""
   began = time.monotonic()
   got = subprocess.run(["cargo", "xtask", "check", *names], cwd=ROOT, capture_output=True, text=True)
-  parts = {name: float(took) for name, took in re.findall(r"(?m)^(\w+): .*\((\d+\.\d) s\)$", got.stdout)}
-  failed = tuple(re.findall(r"(?m)^(\w+): fails \(", got.stdout)) or (("the command itself",) if got.returncode or not parts else ())
+  parts = {name: float(took) for name, took in re.findall(r"(?m)^(\w+): .*\((\d+\.\d) s, \d+ of processor\)$", got.stdout)}
+  failed = tuple(re.findall(r"(?m)^(\w+): fails\b", got.stdout)) or (("the command itself",) if got.returncode or not parts else ())
   return time.monotonic() - began, failed, parts
 
 def judged(runs, most):
@@ -72,8 +72,9 @@ def main():
   if "--control" in sys.argv:
     cases = {"good": ([(9, ()), (8, ())], 0), "two verdicts": ([(9, ()), (8, ("kills",))], 1), "slow": ([(9, ()), (31, ())], 1), "always bad": ([(9, ("lint",))] * 2, 1)}
     bad = [name for name, (runs, want) in cases.items() if len(judged(runs, 30)) != want] + guarded()
-    table = [(1, 0, "launchd"), (5, 1, "python slot.py steady"), (6, 5, "python steady.py"), (7, 5, "python slot.py steady"), (8, 1, "python slot.py cargo xtask check"), (9, 1, "vim")]
-    if others(table, 6) != ["python slot.py cargo xtask check"]: bad.append("the work of others")
+    table = [(1, 0, "launchd"), (5, 1, "python team.py heavy steady"), (6, 5, "python steady.py"), (7, 5, "python team.py heavy steady"), (8, 1, "python team.py heavy cargo xtask check"), (9, 1, "vim")]
+    if [*(told := once(["apart"]))[2]] != ["apart"] or told[1]: bad.append(f"what a run of cargo xtask check says: {told}")
+    if others(table, 6) != ["python team.py heavy cargo xtask check"]: bad.append("the work of others")
     print(f"FAULT the judge is wrong on {bad}" if bad else f"the control is seen: {len(cases)} cases of the judge hold, a load ends in time and with who began it, and the work of others is seen")
     return bool(bad)
   words = [float(word) for word in sys.argv[1:]]

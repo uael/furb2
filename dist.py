@@ -33,7 +33,7 @@ def main():
   under = TARGET.replace("-", "_")
   env = {f"CC_{under}": tool("zig-cc", CC), f"AR_{under}": tool("zig-ar", '#!/bin/sh\nexec zig ar "$@"\n'),
     f"CARGO_TARGET_{under.upper()}_LINKER": "rust-lld", "CARGO_PROFILE_RELEASE_STRIP": "true"}
-  build = ["nice", "-n", "19", "cargo", "build", "-j", "4", "-p", "furb"]
+  build = ["nice", "-n", "10", "cargo", "build", "-j", "4", "-p", "furb"]
   ran(*build, "--release", "--target", TARGET, **env)
   ran(*build)  # the one for this machine, which compiles the interpreter for the target
 

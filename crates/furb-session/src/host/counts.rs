@@ -4,6 +4,7 @@ use super::*;
 use crate::count;
 use furb_machine::files::replace;
 use compio::runtime::Runtime;
+use rustix::net::sockopt::{set_socket_recv_buffer_size, set_socket_send_buffer_size};
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
 /// What a message of a person takes at most, of which 21 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
@@ -38,10 +39,13 @@ impl<F: Future<Output = Came>> Room<F> {
     let socket = folder.join("s/socket");
     drop(fs::remove_file(&socket));
     let listener = UnixListener::bind(&socket).await.unwrap();
+    // This client reads only between two turns of the loop, so all that the first line brings must fit, or each 8 KB of it waits for the next look at the files.
+    set_socket_send_buffer_size(&listener, 1 << 20).unwrap();
     let mut work = Pool::new();
     work.push(run(Job::Accept(Rc::new(listener))));
     let client = Socket::connect(&socket).unwrap();
     client.set_nonblocking(true).unwrap();
+    set_socket_recv_buffer_size(&client, 1 << 20).unwrap();
     Self { host, client, work, run, heard: vec![0; 1 << 20].into(), mark: b"{\"entry\":", entries: 0 }
   }
 

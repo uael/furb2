@@ -895,6 +895,7 @@ dependencies = [
  "furb-machine",
  "furb-protocol",
  "futures-util",
+ "rustix",
  "serde",
  "serde_json",
 ]

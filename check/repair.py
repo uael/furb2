@@ -24,7 +24,7 @@ import argparse, hashlib, json, os, pathlib, re, shutil, socket, sqlite3, subpro
 from kills import FURB, ROOT
 RUST = "crates/"  # what needs a build
 TEXTS = "text/", "window/", "interpreter/kernel.py", "kits/", RUST
-BUILD = "nice", "-n", "19", "cargo", "build", "-q", "-j", "4", "-p", "furb"
+BUILD = "nice", "-n", "10", "cargo", "build", "-q", "-j", "4", "-p", "furb"
 CHECKS = "walks", "commands", "shows", "replies", "size", "names"
 TRIES = 3
 TASK = '''A session of furb met this fault, inside furb and not in the program of its agent:

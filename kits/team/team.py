@@ -95,8 +95,8 @@ def below(pid):
   return found
 
 def ran(command, most, stdin=""):
-  """The exit code and the output of a shell command at the lowest priority."""
-  run = subprocess.Popen(["nice", "-n", "19", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": "1"})
+  """The exit code and the output of a shell command, which gives way to what a person does. At 15 and more macOS keeps a program on its slow cores, where it takes three times as long."""
+  run = subprocess.Popen(["nice", "-n", "10", "bash", "-o", "pipefail", "-c", command], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env={**os.environ, "TEAM_PLACE": "1"})
   try: out = run.communicate(stdin.encode(), timeout=most)[0]
   except subprocess.TimeoutExpired:
     for pid in reversed(below(run.pid)):

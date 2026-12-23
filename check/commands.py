@@ -117,24 +117,31 @@ def reached(walk, line):
   finally: walk.furb._actions = all_
   return got
 
-def faults(texts, seen):
-  """Each fault as it is found, so a planted one ends its search at the first."""
+def faults(texts, seen, alone=None):
+  """Each fault as it is found, so a planted one ends its search at the first. `alone` looks at one function, and "" at what holds for them all."""
   walk = begun(texts)
+  if not alone: yield from said(walk)
+  for name, f in walk.furb._actions().items():
+    if alone in (None, name): yield from doors(texts, walk, seen, name, f)
+
+def said(walk):
+  """What is wrong with what a person is offered, and with the lines that he types."""
+  yield from [f"{name} has no first line, so nobody could be offered it" for name, f in walk.furb._actions().items() if not (inspect.getdoc(f) or "").strip()]
   yield from [f"{line} gives {got}, and it means {words}" for line, words in LINES.items() if (got := reached(walk, line)) != words]
   several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
   yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - {line[1:].split()[0] for line in LINES})]
-  for name, f in walk.furb._actions().items():
-    if not (inspect.getdoc(f) or "").strip(): yield f"{name} has no first line, so nobody could be offered it"
-    ends, end = [], ""
-    for line, words in cases(walk, name, f):
-      try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
-      except Broken as why: yield f"{line}: {why}"[:700]; continue
-      seen[how] += 1; ends.append(how)
-      if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
-      elif came != sent: yield f"{line} sends {came}, and the function sends {sent}"[:700]
-      elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
-    if "ends" not in ends: yield f"{name} never comes to a good end: {end[:200]}"
-  seen["functions"] = len(walk.furb._actions())
+
+def doors(texts, walk, seen, name, f):
+  """What is wrong with one function, through both of its doors."""
+  ends, end = [], ""
+  for line, words in cases(walk, name, f):
+    try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
+    except Broken as why: yield f"{line}: {why}"[:700]; continue
+    seen[how] += 1; ends.append(how)
+    if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
+    elif came != sent: yield f"{line} sends {came}, and the function sends {sent}"[:700]
+    elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
+  if "ends" not in ends: yield f"{name} never comes to a good end: {end[:200]}"
 
 PLANTS = [
   ("a word with = is lost", "    given[m[1]] = m[2]\n", "    pass\n"), ("a type is not taken", "  if kind is str: return said\n", "  return said\n"),
@@ -145,16 +152,17 @@ PLANTS = [
 ]
 
 def one(plant):
-  """The faults of the text as it stands, or whether a planted one is seen, in a process of its own."""
-  if plant is None: return [*faults(TEXTS, seen := Counter())], seen
+  """The faults of the text as it stands in one function, or whether a planted one is seen, in a process of its own."""
+  if isinstance(plant, str): return [*faults(TEXTS, seen := Counter(), plant)], seen
   name, old, new = plant
   if TEXTS["engine"].count(old) != 1: return f"planted: {name}: its place is gone"
   return None if any(faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)}, Counter())) else f"planted: {name}: NOT SEEN"
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None
-  with multiprocessing.get_context("fork").Pool() as pool: (bad, seen), *missed = pool.map(one, [None, *PLANTS], 1)
-  count = seen.pop("functions", 0)
+  names = ["", *begun(TEXTS).furb._actions()]
+  with multiprocessing.get_context("fork").Pool() as pool: told = pool.map(one, [*names, *PLANTS], 1)
+  bad, seen, missed, count = [fault for own, _ in told[:len(names)] for fault in own], sum((seen for _, seen in told[:len(names)]), Counter()), told[len(names):], len(names) - 1
   if count < 10 or seen["ends"] < count: bad.append(f"only {count} functions and {dict(seen)}")
   missed = [line for line in missed if line]
   print(f"{len(bad)} faults: {count} functions, and their programs: {dict(seen)}", *bad[:12], *missed, sep="\n")

@@ -1,5 +1,6 @@
 [alias]
-xtask = "run -q -p xtask --"
+# Its own folder, or it waits for each build of anyone in this tree before it says a word.
+xtask = "run -q -p xtask --target-dir target/door --"
 
 [build]
 # A folder above turns this off for the trees of another project. Here each check after an edit takes less than half the time with it.

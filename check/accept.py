@@ -100,7 +100,7 @@ def control():
 def built():
   """Build this tree, as the checks run it."""
   for more in [], ["--release"]:
-    got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "19", "cargo", "build", "-j", "4", "-p", "furb", *more], cwd=ROOT, capture_output=True, text=True)
+    got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "10", "cargo", "build", "-j", "4", "-p", "furb", *more], cwd=ROOT, capture_output=True, text=True)
     if got.returncode: sys.exit(f"furb does not build:\n{got.stderr[-1500:]}")
 
 def main():

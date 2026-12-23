@@ -1593,7 +1593,7 @@ def old_build(revision):
     # The texts come after the copy of target and with the time of now, or cargo takes the build of this folder for that of the revision.
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
-    subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+    subprocess.run(["nice", "-n", "10", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
   return at, old
 
 def broke(revision, names):
