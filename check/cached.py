@@ -5,7 +5,7 @@
 It counts the replies of Claude to each agent that came to their end, and judges the sessions with 20 replies or more, since a short one mostly pays
 its start. Of all that they read, 95% must come from the cache, and what was paid again is told by its cause: the new end of a past is no loss. The
 first request of a copy must read there what the last one of its source had sent, when both ask one model, the copy kept the whole past and its
-source was asked within the time that Claude keeps it.
+source was asked within the time that Claude keeps it, by one account.
 The control is planted at each run: replies that pay again what was read, a copy that reads nothing, each cause, and the copy of a log that a furb
 makes while it takes a session over, which would count twice."""
 # /// script
@@ -32,12 +32,14 @@ def logs(place):
 
 def size(used): return used["read"] + used["written"] + used["new"]
 
+def account(used): return used.get("who", "").split(" (")[0]  # without its organization, which is told only when the login names it
+
 def again(rows, fresh):
   """The tokens that an agent paid again though a request before had written them, by cause. fresh says that no request came before its first one."""
   lost = collections.Counter({"a first request": size(rows[0][3]) - rows[0][3]["read"]} if fresh and rows else {})
   for (_, then, old, had), (_, at, model, used) in zip(rows, rows[1:]):
     missed, cut = min(size(had), size(used)) - used["read"], size(used) < .93 * size(had)
-    why = "another model" if old != model else "a past that was cut" if cut else "a rest past the life of the cache" if at - then > had.get("keeps", 300) else "a past that changed"
+    why = "another model" if old != model else "a past that was cut" if cut else "a rest past the life of the cache" if at - then > had.get("keeps", 300) else "another account" if account(had) != account(used) else "a past that changed"
     if missed > .02 * size(had): lost[why] += missed
   return lost
 
@@ -51,7 +53,7 @@ def agent(log):
   except sqlite3.OperationalError: return [], [], collections.Counter()  # a log from before each agent had its own
   finally: db.close()
   before, own = [row for row in rows if row[0] < born], [row for row in rows if row[0] > born]
-  whole = source and "cut" not in first and before and own and before[-1][2] == own[0][2] and own[0][1] - before[-1][1] < before[-1][3].get("keeps", 300)
+  whole = source and "cut" not in first and before and own and before[-1][2] == own[0][2] and account(before[-1][3]) == account(own[0][3]) and own[0][1] - before[-1][1] < before[-1][3].get("keeps", 300)
   return [row[3] for row in own], [(log.parent.name, own[0][3]["read"], size(before[-1][3]))] if whole else [], again([*before[-1:] * bool(whole), *own], not whole)
 
 def judged(used, made, lost={}):
@@ -67,8 +69,8 @@ def judged(used, made, lost={}):
 def main():
   good, bad = {"read": 97, "written": 2, "new": 1}, {"read": 50, "written": 49, "new": 1}
   if judged([good], [("a", 95, 100)])[1] or len(judged([good, bad], [("a", 0, 100)])[1]) != 2: sys.exit("FAULT the judge does not tell a cache that was missed")
-  row = lambda at, read, written: (0, at, "opus", {"read": read, "written": written, "new": 0})
-  if sorted(again([row(0, 0, 100), row(9, 100, 10), row(400, 10, 110), row(409, 0, 50), row(418, 10, 60)], True).values()) != [40, 50, 100, 100]: sys.exit("FAULT the causes do not tell what was paid again")
+  row = lambda at, read, written, who="a": (0, at, "opus", {"read": read, "written": written, "new": 0, "who": who})
+  if sorted(again([row(0, 0, 100), row(9, 100, 10), row(400, 10, 110), row(409, 0, 50), row(418, 10, 60, "a (organization)"), row(427, 0, 80, "b")], True).values()) != [40, 50, 70, 100, 100]: sys.exit("FAULT the causes do not tell what was paid again")
   with tempfile.TemporaryDirectory() as folder:
     for name in "main", ".take/main":
       (one := pathlib.Path(folder, name)).mkdir(parents=True)
