@@ -39,26 +39,30 @@ fn left(line: &Value, task: &str) -> bool {
 /// Why a task that was left has no answer.
 const LEFT: &str = "the main agent went back to before this task, so nobody works on it";
 
-/// Ask the main agent, and print its answer.
+/// Ask the main agent, and print its answer, or end with why it cannot give one.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  let (mut id, mut gone) = (String::new(), false);
+  let (mut id, mut refused) = (String::new(), Ok(()));
   talk(&here.site, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "ask": text})), |line| {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("ask{row}");
     }
-    gone = left(line, &id);
-    if gone {
+    if left(line, &id) {
+      refused = Err(Fault::Refused(LEFT.to_owned()));
       return Ok(true);
     }
-    let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    let Some([Value::String(kind), _, Value::String(name), value, why @ ..]) = line.pointer("/entry/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
     // Each agent counts its own rows, so another one can have an ask of the same name.
     if kind != "answer" || *name != id || line.pointer("/entry/agent").is_none_or(|agent| agent != MAIN) {
       return Ok(false);
     }
+    if let Some(Value::String(why)) = why.first() {
+      refused = Err(Fault::Refused(why.clone()));
+      return Ok(true);
+    }
     writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;
     Ok(true)
   })?;
-  if gone { Err(Fault::Refused(LEFT.to_owned())) } else { Ok(()) }
+  refused
 }
 
 /// Say something in the room, or give a command and print its answer.
@@ -158,7 +162,7 @@ impl Look {
       return Ok(Some(Err(LEFT.to_owned())));
     }
     if call && kind == "answer" && entry.agent == MAIN && entry.word(2) == self.id {
-      return Ok(Some(Ok(entry.word(3))));
+      return Ok(Some(entry.said.get(4).and_then(Value::as_str).map_or_else(|| Ok(entry.word(3)), |why| Err(why.to_owned()))));
     }
     if let Some(told) = self.happened(&entry, &kind, call) {
       let head = told.get(..told.floor_char_boundary(4000)).unwrap_or_default();

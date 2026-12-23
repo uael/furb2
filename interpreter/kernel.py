@@ -12,8 +12,10 @@ out, lines = [], []
 program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
-  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one."""
+  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one.
+  A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
+  if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
   out.append([kind, p and p.id, *words]); lines.append(line())
   return f"{kind}{loop.row + len(out)}"
 
@@ -346,14 +348,18 @@ def typed(s):
   raise furb.Refused(f"no answer can be {s!r:.200}, since it travels as JSON. Ask for str, int, float, bool, None, list[...], tuple[...], dict[str, ...], typing.Literal[...], a union of them, or the fields of a class as {{'path': str, 'line': int}}, and make your own value from what comes")
 
 def fits(v, s):
-  """Whether a value has the type that an ask asks for."""
+  """Whether a value answers an ask that asks for a type. A Refused answers each one."""
+  return isinstance(v, furb.Refused) or shaped(v, s)
+
+def shaped(v, s):
+  """Whether a value has a type."""
   o, a = typing.get_origin(s), typing.get_args(s)
-  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(fits(v[k], s[k]) for k in s)
+  if isinstance(s, dict): return isinstance(v, dict) and v.keys() == s.keys() and all(shaped(v[k], s[k]) for k in s)
   if o is typing.Literal: return v in a
-  if o in (typing.Union, types.UnionType): return any(fits(v, x) for x in a)
-  if o is dict: return isinstance(v, dict) and all(fits(k, a[0]) and fits(x, a[1]) for k, x in v.items())
-  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(fits, v, a))
-  if o: return isinstance(v, (list, tuple)) and all(fits(x, a[0]) for x in v)
+  if o in (typing.Union, types.UnionType): return any(shaped(v, x) for x in a)
+  if o is dict: return isinstance(v, dict) and all(shaped(k, a[0]) and shaped(x, a[1]) for k, x in v.items())
+  if o is tuple: return isinstance(v, (tuple, list)) and len(v) == len(a) and all(map(shaped, v, a))
+  if o: return isinstance(v, (list, tuple)) and all(shaped(x, a[0]) for x in v)
   if s is float and isinstance(v, bool): return False
   return s is typing.Any or isinstance(v, {None: types.NoneType, float: (float, int), list: (list, tuple), tuple: (list, tuple)}.get(s, s))  # JSON writes 1.0 as 1 too, and a tuple as a list
 

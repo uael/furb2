@@ -20,6 +20,8 @@ about = "The kits that come before the others, such as when two of them answer f
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
 /// The schema that furb keeps in its home for an editor.
 const SCHEMA: &str = "furb.schema.json";
+/// The title of that schema, by which furb knows a file that it made.
+const TITLE: &str = "furb.toml";
 const SECRET: &str = "the place of the secret and never the secret itself: { file = \"~/a.key\" }, { env = \"NAME\" } or { keychain = \"service\" }";
 
 /// A setting as furb or a kit names it.
@@ -40,6 +42,8 @@ pub(crate) struct Key {
   value: Value,
   /// The file and the line that give the value, or nothing when the default holds.
   from: Option<(String, usize)>,
+  /// The place of the table that gives it: a later one wins, also over one that names the model. 0 is the default.
+  rank: usize,
   /// The kits that go when this one is turned off.
   with: Vec<String>,
   /// Why another kit turned this one on or off.
@@ -123,6 +127,35 @@ fn toml(value: &Value) -> Toml {
 
 fn written(value: &Value) -> String {
   if value.is_null() { "nothing".to_owned() } else { toml(value).to_string().trim().to_owned() }
+}
+
+/// The models and the setting that a key for some models alone names, such as `models."opus*".kits.clock.quiet`. The quotes can be left out.
+fn modeled(key: &str) -> Option<(&str, &str)> {
+  let rest = key.strip_prefix("models.")?;
+  match rest.strip_prefix('"') {
+    Some(rest) => rest.split_once("\"."),
+    None => rest.find(".kits.").and_then(|at| Some((rest.get(..at)?, rest.get(at + 1..)?))),
+  }
+}
+
+fn moded(pattern: &str, key: &str) -> String {
+  format!("models.\"{pattern}\".{key}")
+}
+
+/// The parts of a key, as the tables of a file hold it.
+fn parts(key: &str) -> Vec<&str> {
+  modeled(key).map_or_else(|| key.split('.').collect(), |(pattern, key)| ["models", pattern].into_iter().chain(key.split('.')).collect())
+}
+
+/// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
+pub(crate) fn names(pattern: &str, model: &str) -> bool {
+  pattern.strip_suffix('*').map_or_else(|| pattern == model || model.split('/').next() == Some(pattern), |head| model.starts_with(head))
+}
+
+/// Whether some model can fit two patterns.
+fn meets(one: &str, two: &str) -> bool {
+  let head = |pattern: &str| pattern.trim_end_matches('*').to_owned();
+  names(one, &head(two)) || names(two, &head(one))
 }
 
 fn steps(one: &str, two: &str) -> usize {
@@ -286,23 +319,20 @@ impl Kit {
     Ok(Self {
       name: name.to_owned(),
       folder,
-      about: text(item.get("about")),
-      default: item.get("default").and_then(Item::as_bool).unwrap_or(false),
+      on: Setting { key: format!("kits.{name}.on"), kind: "yes or no".to_owned(), default: json!(item.get("default").and_then(Item::as_bool).unwrap_or(false)), about: text(item.get("about")), fields: Vec::new() },
       needs: texts(item.get("needs")),
       models: texts(provider.and_then(|one| one.get("models"))),
+      fixed: texts(provider.and_then(|one| one.get("models"))),
+      names: provider.and_then(|one| one.get("names")).and_then(Item::as_str).map_or_else(String::new, |one| format!("kits.{name}.{one}")),
+      who: provider.and_then(|one| one.get("who")).and_then(Item::as_bool).unwrap_or(false),
       program: text(provider.and_then(|one| one.get("program"))),
       settings,
     })
   }
-
-  fn on(&self) -> Setting {
-    Setting { key: format!("kits.{}.on", self.name), kind: "yes or no".to_owned(), default: json!(self.default), about: self.about.clone(), fields: Vec::new() }
-  }
 }
 
 pub(crate) fn answers(kit: &Kit, model: &str) -> bool {
-  let name = model.split('/').next().unwrap_or(model);
-  kit.models.iter().any(|one| one.strip_suffix('*').map_or(one == name || one == model, |head| model.starts_with(head)))
+  kit.models.iter().any(|one| names(one, model))
 }
 
 impl Config {
@@ -313,11 +343,19 @@ impl Config {
     all.find([folder.join(".furb/kits"), shipped.home.join("kits"), shipped.root.join("kits")], home, old);
     let core = CORE.parse::<DocumentMut>().map_err(|why| why.to_string()).and_then(|doc| settings(doc.as_item(), ""));
     let core = core.unwrap_or_else(|why| { all.wrong.push(Wrong { file: "furb".to_owned(), line: 0, key: String::new(), why }); Vec::new() });
-    let kits = all.kits.iter().flat_map(|kit| [kit.on()].into_iter().chain(kit.settings.clone()));
-    all.keys = core.into_iter().chain(kits).map(|one| Key { value: one.default.clone(), one, from: None, with: Vec::new(), why: None }).collect();
+    let kits = all.kits.iter().flat_map(|kit| [kit.on.clone()].into_iter().chain(kit.settings.clone()));
+    all.keys = core.into_iter().chain(kits).map(|one| Key { value: one.default.clone(), one, from: None, rank: 0, with: Vec::new(), why: None }).collect();
+    all.name();
+    let schema = shipped.home.join(SCHEMA);
+    if !ours(&schema) {
+      let why = "furb did not make this file, so it stays, and your editor cannot check furb.toml. Move it away, and furb writes its schema there".to_owned();
+      all.wrong.push(Wrong { file: short(home, &schema), line: 0, key: String::new(), why });
+      all.stamps.push((schema.clone(), stamp(&schema)));
+    }
 
-    let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml")];
-    let [mine, shared] = paths.map(|path| {
+    let paths = [shipped.mine.clone(), folder.join(".furb/furb.toml"), shipped.own.clone()];
+    let files = paths.each_ref().map(|path| short(home, path));
+    let [mine, shared, own] = paths.map(|path| {
       let got = parsed(home, &path);
       all.stamps.push((path.clone(), stamp(&path)));
       got.unwrap_or_else(|why| {
@@ -334,23 +372,28 @@ impl Config {
         here = projects.iter().collect();
         here.sort_by_key(|(path, _)| path.len());
       }
-      all.walk(source, &table, "");
+      all.walk(source, &table, ("", 1, ""));
     }
     if let Some(source) = &shared {
-      all.walk(source, source.doc.as_table(), "");
+      all.walk(source, source.doc.as_table(), ("", 2, ""));
     }
-    for (path, item) in here {
+    for (rank, (path, item)) in here.into_iter().enumerate() {
       if let (Some(source), Some(table)) = (&mine, item.as_table_like()) && folder.starts_with(long(home, path)) {
-        all.walk(source, table, "");
+        all.walk(source, table, ("", 3 + rank, ""));
       }
     }
-    for key in &mut all.keys {
-      if let Some((value, Some(from))) = known.get(&key.one.key) && [None, Some(key.one.key.clone())].into_iter().any(|which| all.lost.contains(&(from.0.clone(), which))) && key.one.fits(value).is_ok() {
-        (key.value, key.from) = (value.clone(), Some(from.clone()));
-      }
+    if let (Some(model), Ok(one)) = (&shipped.model, all.setting("model")) {
+      all.give(one, json!(model), (("--model".to_owned(), 0), usize::MAX - 1));
     }
-    if let (Some(model), Some(key)) = (&shipped.model, all.keys.iter_mut().find(|key| key.one.key == "model")) {
-      (key.value, key.from) = (Value::String(model.clone()), Some(("--model".to_owned(), 0)));
+    if let Some(source) = &own {
+      all.walk(source, source.doc.as_table(), ("", usize::MAX, ""));
+    }
+    for (name, (value, from)) in known {
+      let Some(from) = from.as_ref().filter(|from| [None, Some(name.clone())].into_iter().any(|which| all.lost.contains(&(from.0.clone(), which)))) else { continue };
+      let rank = files.iter().position(|file| *file == from.0).map_or(1, |at| if at == 2 { usize::MAX } else { at + 1 });
+      if let Ok(one) = all.setting(name) && one.fits(value).is_ok() {
+        all.give(one, value.clone(), (from.clone(), rank));
+      }
     }
     all.join();
     let order: Vec<String> = all.value("order").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(str::to_owned).collect();
@@ -385,31 +428,75 @@ impl Config {
     self.kits = kits.into_values().collect();
   }
 
-  /// Take each value that a table gives, over what the tables before it gave.
-  fn walk(&mut self, source: &Source, table: &dyn TableLike, head: &str) {
-    for (name, item) in table.iter() {
-      let key = format!("{head}{name}");
+  /// Take each value that a table gives, over what the tables before it gave. `rank` is the place of that table among them, and `pattern`
+  /// names the models that its part is for, or nothing.
+  fn walk(&mut self, source: &Source, table: &dyn TableLike, (head, rank, pattern): (&str, usize, &str)) {
+    // What is for some models comes last, since the same table can name the service that they are of.
+    let (last, first): (Vec<_>, Vec<_>) = table.iter().partition(|(name, _)| *name == "models");
+    for (name, item) in first.into_iter().chain(last) {
+      let plainly = format!("{head}{name}");
+      let key = if pattern.is_empty() { plainly.clone() } else { moded(pattern, &plainly) };
       let at = table.key(name).and_then(toml_edit::Key::span).or_else(|| item.span()).map_or(0, |span| span.start);
       let line = line(source.doc.raw(), at);
-      let under = format!("{key}.");
-      let why = if let Some(one) = self.keys.iter_mut().find(|one| one.one.key == key) {
+      let under = format!("{plainly}.");
+      let within = item.as_table_like().filter(|_| self.key(&plainly).is_none());
+      let why = if let Some(table) = within && key == "models" {
+        for (pattern, item) in table.iter() {
+          if let Some(table) = item.as_table_like() {
+            self.walk(source, table, ("", rank, pattern));
+          }
+        }
+        continue;
+      } else if let Some(table) = within && self.keys.iter().any(|one| one.one.key.starts_with(&under)) {
+        self.walk(source, table, (&under, rank, pattern));
+        continue;
+      } else {
         let value = plain(item);
-        match one.one.fits(&value) {
-          Ok(()) => {
-            (one.value, one.from) = (value, Some((source.file.clone(), line)));
+        match self.setting(&key).and_then(|one| one.fits(&value).map(|()| one)) {
+          Ok(one) => {
+            self.give(one, value, ((source.file.clone(), line), rank));
             continue;
           }
           Err(why) => why,
         }
-      } else if let Some(table) = item.as_table_like() && self.keys.iter().any(|one| one.one.key.starts_with(&under)) {
-        self.walk(source, table, &under);
-        continue;
-      } else {
-        self.unknown(&key)
       };
       self.lost.insert((source.file.clone(), Some(key.clone())));
       self.wrong.push(Wrong { file: source.file.clone(), line, key, why });
     }
+  }
+
+  fn give(&mut self, one: Setting, value: Value, (from, rank): ((String, usize), usize)) {
+    if let Some(key) = self.keys.iter_mut().find(|key| key.one.key == one.key) {
+      (key.value, key.from, key.rank) = (value, Some(from), rank);
+    } else {
+      self.keys.push(Key { one, value, from: Some(from), rank, with: Vec::new(), why: None });
+    }
+    self.name();
+  }
+
+  /// Give each kit the models that its settings name.
+  fn name(&mut self) {
+    for kit in &mut self.kits {
+      let given = self.keys.iter().find(|key| key.one.key == kit.names).and_then(|key| key.value.as_array());
+      let more = given.into_iter().flatten().filter_map(|one| Some(format!("{}/*", one.get("name")?.as_str()?)));
+      let more: Vec<String> = more.filter(|one| !kit.fixed.contains(one)).collect();
+      kit.models = kit.fixed.iter().cloned().chain(more).collect();
+    }
+  }
+
+  /// The setting that a key names, by its whole name, or why there is none.
+  fn setting(&self, key: &str) -> Outcome<Setting> {
+    let find = |key: &str| self.key(key).map(|key| key.one.clone()).ok_or_else(|| self.unknown(key));
+    let Some((pattern, plain)) = modeled(key) else { return find(key) };
+    let models = || self.kits.iter().flat_map(|kit| kit.models.iter().map(String::as_str));
+    if !models().any(|model| meets(pattern, model)) {
+      return Err(format!("no kit answers for a model such as {pattern}{}. They answer for {}", near(pattern, models()), models().collect::<Vec<_>>().join(", ")));
+    }
+    let one = find(plain)?;
+    if !self.kits.iter().any(|kit| kit.settings.iter().any(|one| one.key == plain)) {
+      return Err(format!("{plain} counts for all models: only what a kit does can differ from one to another"));
+    }
+    Ok(Setting { key: moded(pattern, plain), ..one })
   }
 
   fn unknown(&self, key: &str) -> String {
@@ -473,8 +560,8 @@ impl Config {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
   }
 
-  /// Each model that a kit answers for, and why it cannot be used now when it cannot.
-  pub(crate) fn models(&self, home: &Path) -> Value {
+  /// Each model that a kit answers for, who answers for it as the program of the kit says it, and why it cannot be used now when it cannot.
+  pub(crate) fn models(&self, home: &Path, ask: impl Fn(&Kit, &Value) -> Value) -> Value {
     let lacks = |key: &Key| {
       let word = |name: &str| key.value.get(name).and_then(Value::as_str);
       if let Some(name) = word("env") && env::var_os(name).is_none_or(|value| value.is_empty()) {
@@ -490,9 +577,21 @@ impl Config {
     for kit in self.running() {
       let head = format!("kits.{}.", kit.name);
       let why = self.keys.iter().filter(|key| key.one.key.starts_with(&head)).find_map(lacks);
-      models.extend(kit.models.iter().map(|name| json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why})));
+      let told = if kit.who && why.is_none() { ask(kit, &json!({"models": kit.models, "settings": self.given(kit, "")})) } else { Value::Null };
+      models.extend(kit.models.iter().map(|name| {
+        let said = |what: &str| told.get(name)?.get(what)?.as_str();
+        let why = why.as_deref().or_else(|| said("why"));
+        json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why, "who": said("who")})
+      }));
     }
     json!(models)
+  }
+
+  /// Whether a kit that runs answers for a model, or which models they answer for.
+  pub(crate) fn takes(&self, model: &str) -> Outcome<()> {
+    let models = || self.running().flat_map(|kit| kit.models.iter().map(String::as_str));
+    if self.running().any(|kit| kit.answers(model)) { return Ok(()) }
+    Err(format!("no kit that is on answers for the model {model}{}. They answer for {}", near(model, models()), models().collect::<Vec<_>>().join(", ")))
   }
 
   /// A kit that an agent asks for by itself, unless a person turned it off.
@@ -519,11 +618,20 @@ impl Config {
     Err(format!("the kit {name} came with this folder, so it starts no program on your machine until you turn it on for this folder: /config kits.{name}.on true place=here"))
   }
 
-  /// Each setting of a kit, by its own name.
-  pub(crate) fn given(&self, kit: &Kit) -> Value {
+  /// Each setting of a kit, by its own name, as it holds for a model.
+  pub(crate) fn given(&self, kit: &Kit, model: &str) -> Value {
     let head = format!("kits.{}.", kit.name);
     let folder = ("folder".to_owned(), json!(kit.folder.display().to_string()));
-    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.value(&one.key)?.clone()))).chain([folder]).collect::<Map<_, _>>().into()
+    kit.settings.iter().filter_map(|one| Some((one.key.strip_prefix(&head)?.to_owned(), self.holds(&one.key, model)?.value.clone()))).chain([folder]).collect::<Map<_, _>>().into()
+  }
+
+  /// What gives the value of a setting for a model: the last file that names it, and in that file the longest pattern that names the model.
+  fn holds(&self, key: &str, model: &str) -> Option<&Key> {
+    let fits = |one: &&Key| match modeled(&one.one.key) {
+      Some((pattern, plain)) => plain == key && names(pattern, model),
+      None => one.one.key == key,
+    };
+    self.keys.iter().filter(fits).max_by_key(|one| (one.rank, modeled(&one.one.key).map_or(0, |(pattern, _)| pattern.len() + 1)))
   }
 
   /// Whether a file or a folder changed since all was read.
@@ -535,11 +643,16 @@ impl Config {
   pub(crate) fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
     let mut changes = Vec::new();
     for Key { one, value, from, .. } in &self.keys {
-      let was = known.get(&one.key).map_or(&one.default, |(value, _)| value);
+      let was = known.get(&one.key).map_or(if modeled(&one.key).is_some() { &Value::Null } else { &one.default }, |(value, _)| value);
       if was != value {
         changes.push((one.key.clone(), json!(["set", one.key, value, was, from.as_ref().map(|from| &from.0), from.as_ref().map(|from| from.1)])));
       }
       known.insert(one.key.clone(), (value.clone(), from.clone()));
+    }
+    let gone: Vec<String> = known.keys().filter(|key| modeled(key).is_some() && self.key(key).is_none()).cloned().collect();
+    for key in gone {
+      let was = known.remove(&key).map(|(value, _)| value);
+      changes.push((key.clone(), json!(["set", key, null, was, null, null])));
     }
     changes
   }
@@ -547,7 +660,7 @@ impl Config {
   /// As the socket gives it.
   pub(crate) fn said(&self) -> Value {
     let fields = |one: &Setting| one.fields.iter().map(|field| json!({"key": field.key, "type": field.kind, "about": field.about})).collect::<Vec<_>>();
-    let keys = self.keys.iter().map(|Key { one, value, from, with, why }| {
+    let keys = self.keys.iter().map(|Key { one, value, from, with, why, .. }| {
       let mut said = json!({"key": one.key, "value": value, "default": one.default, "type": one.kind, "about": one.about, "file": from.as_ref().map(|from| &from.0), "line": from.as_ref().map(|from| from.1)});
       if let Some(said) = said.as_object_mut() {
         said.extend([("fields", json!(fields(one))), ("with", json!(with)), ("why", json!(why))].into_iter().filter(|(_, more)| more.as_array().map_or(!more.is_null(), |all| !all.is_empty())).map(|(name, more)| (name.to_owned(), more)));
@@ -560,13 +673,18 @@ impl Config {
   /// A JSON Schema of `furb.toml`, by which an editor completes and checks each key as `walk` does.
   pub(crate) fn schema(&self) -> Value {
     let kits = self.kits.iter().map(|kit| {
-      let all = schemas([&kit.on()].into_iter().chain(&kit.settings), &format!("kits.{}.", kit.name));
-      (kit.name.clone(), json!({"type": "object", "description": kit.about, "properties": all, "additionalProperties": false}))
+      let all = schemas([&kit.on].into_iter().chain(&kit.settings), &format!("kits.{}.", kit.name));
+      (kit.name.clone(), json!({"type": "object", "description": kit.on.about, "properties": all, "additionalProperties": false}))
     });
     let kits: Map<_, _> = kits.collect();
-    let core = schemas(self.keys.iter().map(|key| &key.one).filter(|one| !one.key.starts_with("kits.")), "");
+    let core = schemas(self.keys.iter().map(|key| &key.one).filter(|one| !one.key.starts_with("kits.") && modeled(&one.key).is_none()), "");
     let whole = |others: Value| {
       let mut all = core.clone();
+      let some: Map<_, _> = self.kits.iter().filter(|kit| !kit.settings.is_empty()).map(|kit| {
+        (kit.name.clone(), json!({"type": "object", "properties": schemas(&kit.settings, &format!("kits.{}.", kit.name)), "additionalProperties": false}))
+      }).collect();
+      let some = json!({"type": "object", "properties": {"kits": {"type": "object", "properties": some, "additionalProperties": others}}, "additionalProperties": false});
+      all.insert("models".to_owned(), json!({"type": "object", "additionalProperties": some, "description": "What a kit does with some models alone, by their name or its start, such as [models.\"opus*\".kits.clock]"}));
       all.insert("kits".to_owned(), json!({"type": "object", "properties": kits, "additionalProperties": others}));
       all
     };
@@ -574,16 +692,16 @@ impl Config {
     let part = json!({"type": "object", "properties": whole(json!({"type": "object"})), "additionalProperties": false});
     let mut all = whole(json!(false));
     all.insert("project".to_owned(), json!({"type": "object", "additionalProperties": part, "description": "What you alone want in one project, by its folder, such as [project.\"~/src/name\"]. It stands in your own file alone"}));
-    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": "furb.toml", "type": "object", "properties": all, "additionalProperties": false})
+    json!({"$schema": "http://json-schema.org/draft-07/schema#", "title": TITLE, "type": "object", "properties": all, "additionalProperties": false})
   }
 
   /// Keep the schema that the file of the person names, under the lock of the settings. That file serves each folder, so no kit of a
-  /// project is in it.
+  /// project is in it. A file that furb did not make stays, and `read` tells it.
   fn keep(shipped: &Shipped, places: &Places) -> Outcome<()> {
     let nowhere = Places { folder: shipped.home.clone(), ..places.clone() };
     let schema = format!("{:#}\n", Self::read(shipped, &nowhere, None, &Known::new()).schema());
     let path = shipped.home.join(SCHEMA);
-    if fs::read_to_string(&path).is_ok_and(|old| old == schema) { Ok(()) } else { files::replace(&path, schema.as_bytes()).map_err(|why| format!("{}: {why}", path.display())) }
+    if !ours(&path) || fs::read_to_string(&path).is_ok_and(|old| old == schema) { Ok(()) } else { files::replace(&path, schema.as_bytes()).map_err(|why| format!("{}: {why}", path.display())) }
   }
 
   /// These settings, with the schema of the person kept beside them. Only an editor needs it, so its loss is told and stops nothing.
@@ -606,13 +724,15 @@ impl Config {
   /// Each setting for a person, or one of them.
   pub(crate) fn told(&self, which: &str) -> Outcome<String> {
     let mut told = String::new();
-    let some: Vec<&Key> = self.keys.iter().filter(|one| which.is_empty() || one.one.key == which || one.one.key.starts_with(&format!("{which}."))).collect();
+    let which = &self.setting(which).map_or_else(|_| which.to_owned(), |one| one.key);
+    let within = |key: &str| key == which || key.starts_with(&format!("{which}."));
+    let some: Vec<&Key> = self.keys.iter().filter(|one| which.is_empty() || within(&one.one.key) || modeled(&one.one.key).is_some_and(|(_, plain)| within(plain))).collect();
     if some.is_empty() {
-      return Err(self.unknown(which));
+      return modeled(which).filter(|_| self.setting(which).is_ok()).map_or_else(|| Err(self.unknown(which)), |(_, plain)| self.told(plain));
     }
     for Key { one, value, from, why, .. } in some {
       let from = from.as_ref().map_or_else(|| "default".to_owned(), |(file, line)| format!("{file}:{line}"));
-      let about = if one.key == which { one.about.as_str() } else { one.about.lines().next().unwrap_or_default() };
+      let about = if one.key == *which { one.about.as_str() } else { one.about.lines().next().unwrap_or_default() };
       let default = if one.default == *value { String::new() } else { format!(", by default {}", written(&one.default)) };
       let _written = writeln!(told, "{} = {}  ({})\n    {about}\n    {}{default}", one.key, written(value), why.as_ref().unwrap_or(&from), one.kind);
     }
@@ -621,7 +741,7 @@ impl Config {
 
   /// What a person wants a setting to be, or why it cannot be that. Nothing stands for the default.
   pub(crate) fn wants(&self, key: &str, said: &Value) -> Outcome<Option<Value>> {
-    let one = &self.key(key).ok_or_else(|| self.unknown(key))?.one;
+    let one = &self.setting(key)?;
     if said.as_str().is_some_and(|text| text.trim() == "default") {
       return Ok(None);
     }
@@ -630,17 +750,24 @@ impl Config {
     Ok(Some(value))
   }
 
-  /// Write a setting into the file where it counts: that of the project when `place` says so, else yours, and there in the part of this
-  /// folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
+  /// Write a setting into the file where it counts: the one that `place` names, else that of the session when it gives the value now, else
+  /// yours, and there in the part of this folder when the project or that part gives the value now. It says the file, the line, the old value and the new one.
   pub(crate) fn set(&self, shipped: &Shipped, places: &Places, asked: &Wish) -> Outcome<String> {
-    let (key, place) = (asked.key.as_str(), asked.place.as_str());
+    let one = self.setting(&asked.key)?;
+    let (key, place) = (one.key.as_str(), asked.place.as_str());
     let want = self.wants(key, &asked.value)?;
     let (home, folder) = (&places.home, &places.folder);
     let shared = folder.join(".furb/furb.toml");
+    let (pattern, plain) = modeled(key).unwrap_or(("", key));
+    // What gives the value now, or the value for all models while none stands for these.
+    let from = [key, plain].into_iter().find_map(|key| self.key(key)?.from.as_ref()).map(|(file, _)| file.as_str());
     let path = match place {
+      "" if from == Some(&short(home, &shipped.own)) => &shipped.own,
       "" | "mine" | "here" => &shipped.mine,
       "project" => &shared,
-      _ => return Err(format!("a setting goes to mine, here or project, and not to {place}")),
+      "session" => &shipped.own,
+      other if other.starts_with(['~', '/']) => &shipped.mine,
+      _ => return Err(format!("a setting goes to mine, here, project, session or a folder such as ~/src, and not to {place}")),
     };
     let fault = |why: io::Error| format!("{}: {why}", path.display());
     let _lock = locked(shipped).map_err(fault)?;
@@ -649,27 +776,46 @@ impl Config {
       got => (String::new(), got.map_err(fault)?),
     };
     let mut doc: DocumentMut = text.parse().map_err(|why: toml_edit::TomlError| format!("{}:{}: mend this first: {}", short(home, path), line(&text, why.span().map_or(0, |span| span.start)), why.message().trim()))?;
-    let parts: Vec<&str> = key.split('.').collect();
-    let within = |item: Option<&Item>| item.and_then(|item| parts.iter().try_fold(item, |item, part| item.get(part))).is_some();
+    let within = |item: &Item, key: &str| parts(key).iter().try_fold(item, |item, part| item.get(part)).is_some();
     let parted = || doc.get("project").and_then(Item::as_table_like).into_iter().flat_map(|all| all.iter());
-    let gives = parted().filter(|(name, item)| folder.starts_with(long(home, name)) && within(Some(*item))).max_by_key(|(name, _)| name.len());
+    let gives = |key: &str| parted().filter(|(name, item)| folder.starts_with(long(home, name)) && within(item, key)).max_by_key(|(name, _)| name.len());
     let own = parted().find(|(name, _)| long(home, name) == *folder);
-    let common = self.key(key).and_then(|one| one.from.as_ref()).is_some_and(|(from, _)| *from == short(home, &shared));
+    let common = from == Some(&short(home, &shared));
     let part = match place {
-      "" => gives.or(own.filter(|_| common)).map(|(name, _)| name.to_owned()).or_else(|| common.then(|| short(home, folder))),
+      "" if *path == shipped.mine => gives(key).or_else(|| gives(plain)).or(own.filter(|_| common)).map(|(name, _)| name.to_owned()).or_else(|| common.then(|| short(home, folder))),
+      other if other.starts_with(['~', '/']) => Some(other.to_owned()),
       "here" => Some(own.map_or_else(|| short(home, folder), |(name, _)| name.to_owned())),
       _ => None,
     };
     let mut way: Vec<String> = part.map_or_else(Vec::new, |part| vec!["project".to_owned(), part]);
-    way.extend(parts.iter().map(|part| (*part).to_owned()));
+    way.extend(parts(key).into_iter().map(str::to_owned));
     put(&mut doc, &way, want.as_ref()).map_err(|why| format!("{}: {why}", short(home, path)))?;
     Self::keep(shipped, places)?;
     files::replace(path, format!("{head}{doc}").as_bytes()).map_err(fault)?;
     let new = Self::read(shipped, places, Some(self), &Known::new());
-    let (Some(old), Some(now)) = (self.key(key), new.key(key)) else { return Err(self.unknown(key)) };
-    let from = now.from.as_ref().map_or_else(|| format!("the default, as {} no longer gives it", short(home, path)), |(file, line)| format!("{file}:{line}"));
-    let holds = if want.as_ref().is_some_and(|want| *want != now.value) { format!(". But this value holds, since {} wins over {}", now.why.as_ref().unwrap_or(&from), short(home, path)) } else { String::new() };
-    Ok(format!("{key} was {} and is {} ({from}){holds}", written(&old.value), written(&now.value)))
+    let told = |one: Option<&Key>| one.map_or_else(|| "nothing".to_owned(), |one| written(&one.value));
+    let source = |one: &Key| one.why.clone().or_else(|| one.from.as_ref().map(|(file, line)| format!("{file}:{line}")));
+    let (was, now) = (self.key(key), new.key(key));
+    let source_now = now.and_then(source).unwrap_or_else(|| format!("{}, as {} no longer gives it", if pattern.is_empty() { "the default" } else { "what counts for all models holds" }, short(home, path)));
+    let mut said = format!("{key} was {} and is {} ({source_now})", told(was), told(now));
+    let wins = new.holds(plain, pattern.trim_end_matches('*'));
+    if let (Some(want), Some(wins)) = (&want, wins) && *want != wins.value {
+      let _written = write!(said, ". But {} holds, since {} wins over {}", written(&wins.value), source(wins).unwrap_or_default(), short(home, path));
+    }
+    for one in new.keys.iter().filter(|one| pattern.is_empty() && now.is_some_and(|now| one.rank >= now.rank)) {
+      if let Some((pattern, _)) = modeled(&one.one.key).filter(|(_, of)| *of == key) {
+        let _written = write!(said, ". For {pattern} {} holds ({})", written(&one.value), source(one).unwrap_or_default());
+      }
+    }
+    Ok(said)
+  }
+}
+
+/// Whether furb may write its schema at this path: nothing stands there, or a schema that furb made.
+fn ours(path: &Path) -> bool {
+  match fs::read_to_string(path) {
+    Ok(text) => serde_json::from_str::<Value>(&text).is_ok_and(|schema| schema.get("title").and_then(Value::as_str) == Some(TITLE)),
+    Err(why) => why.kind() == io::ErrorKind::NotFound && !path.is_symlink(),
   }
 }
 

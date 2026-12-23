@@ -73,7 +73,7 @@ PROGRAMS = [
   "answer(3); await bash('after')", "answer(3); await asyncio.Event().wait()", "answer(4); raise ValueError('after')", "await ask(int, 'myself')", "await ask(int, 'person', '@people')",
   "await asyncio.sleep(1)", "await asyncio.Event().wait()", "bash('stopped').cancel()", "await asyncio.wait([bash('timed')], timeout=1)",
   "await asyncio.gather(bash('one'), bash('two'))", "say('hello')", "say('done', '@ada', 'src/log.rs:1'); answer(5)", "this is no program",
-  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); answer(8)", "await asyncio.gather(bash('one'), bash('two')); answer(9)",
+  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); answer(8)", "await asyncio.gather(bash('one'), bash('two')); answer(9)", "answer(Refused('no way'))",
   "[answer(6, id) for id in [*asks] if id != 'room']", "await ask(int, 'crafted', first_programs=['b = bash(\"made\")', 'await b; answer(7)'])",
   "forget([], 'in short')", "forget([t[0] for t in history[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')", "read('quiet')",
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
@@ -101,8 +101,11 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why.strip() or 'six replies brought nothing new'}", "it is stuck"),
-  ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
+  ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
+  ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
+  ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
+  ("a missing login is asked of the model", ' or p.why.startswith(("needs a person", "refused"))', ""),
   ("an agent that is stuck is not told", "  if idle == 4: to_inbox(", "  if False: to_inbox("),
   ("an ask can starve", "  asks[p.id] = asks.pop(p.id)\n", ""),
   ("the count of idle replies never falls", '        p.unread, p.idle, p.why, p.called = True, 0, "",', '        p.unread, p.why, p.called = True, "",'),
@@ -137,11 +140,11 @@ PLANTS = [
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
   ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
+  ("a reply waits at the limit of a model that the agent left", "    _again()\n  return name", "  return name"),
+  ("a reply of the model before is stopped and nobody is asked again", "a.by.unread, a.by.idle = True, max", "a.by.idle = max"),
   ("what ran while the model wrote runs again at the end", "  a.got += text\n", ""),
   ("what never ran stays in the turn of a stopped reply", "    a.said[1] = code\n", ""),
   ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
-  ("a reply waits at the limit of a model that the agent left", "    for a in [a for a in calls.values() if a.id.startswith(\"reply\") and not a.parts]:\n", "    for a in []:\n"),
-  ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.unread = True\n", ""),
   ("a program that is stopped ends what others await", "      if a.program is None: a.cancel()\n", "      a.cancel()\n"),
   ("what a program began and awaits outlives its stop", "      if a.program is None: a.cancel()\n", ""),
   ("a gather that is stopped ends what others await", "  _asyncio_future_blocking = None", "  _other = None"),
@@ -156,6 +159,8 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a task that cannot be done has to look done", "return isinstance(v, furb.Refused) or shaped(v, s)", "return shaped(v, s)"),
+  ("the reason of a refusal is no reason", "*words[:-1], None, str(words[-1]) or \"it gave no reason\"", "*words[:-1], str(words[-1])"),
   ("a clause that comes later is a fault", "(?!(else|elif|except|finally)\\b)", ""),
   ("a body ends with the piece that brought it", '{"body", "cases"} & {*tree[-1]._fields}', "False"),
   ("a fault of form lets the model write on", "and broken(rest)", "and False"),
@@ -208,7 +213,7 @@ class Walk:
     self.kernel.begin(self.engines[0], self.first, {"__name__": "words"})
     self.furb = self.kernel.furb
 
-  def clear(self): self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
+  def clear(self): self.refused = []; self.open, self.answer_types, self.ran, self.passed, self.owned, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, {}, set(), set(), set(), {}
 
   @property
   def checks(self): return [c for n, c in self.known.items() if n in self.on]
@@ -288,13 +293,13 @@ class Walk:
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "say" | "forget" | "commands": pass
         case "stop":
-          self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
+          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])
         case "answer":
-          self.law(words[0] in self.answer_types, "one answer", words[0]); del self.answer_types[words[0]]; self.move(words[0])
-          if words[0] in self.open: ends.append(["done", words[0], words[1], None])
+          self.law(words[0] in self.answer_types, "one answer", words[0]); self.refused += words[2:]; del self.answer_types[words[0]]; self.move(words[0])
+          if words[0] in self.open: ends.append(["done", *words, *[None] * (3 - len(words))])
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
@@ -309,7 +314,7 @@ class Walk:
             if kind == "reply":
               told = re.findall(r"(\w+) \(\d+ s\)", furb.history[-1][1]); live = [x.id for x in [*furb.running.values(), *furb.calls.values()] if furb.hearer(x.by) is furb.asks[by] and x.id != name]
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
-          elif kind == "ask" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
+          elif kind == "ask" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["calls"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
     if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["calls"]): self.ask("asked")
@@ -338,7 +343,7 @@ class Walk:
     self.ever += [t[0] for t in new if t[0].startswith("bash")]
     self.got += Counter(text for _, said in new for text in {*OWED.values()} if text in said)
     self.looks["told"] += sum(said.count("shown, ") for _, said in new)
-    self.law(not any("quiet text" in said or said.strip() == "shown text" for _, said in new), "shown", "a read is told whole")
+    self.law(not any(("quiet text" in said or said.strip() == "shown text") and name not in self.loose for name, said in new), "shown", "a read is told whole")
     if any(kind == "forget" and words[1] == [] for kind, *words in got["calls"]):
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.history)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.history if t[0] not in furb.calls or t[0][:5] != "reply"]  # while a model writes, its turn grows, or shrinks to what ran
@@ -464,7 +469,7 @@ class Walk:
 
   def undone(self, which):
     """The host undid a step. What a program that is let go had read already can be told once more."""
-    runs, furb = [*self.furb.running], self.furb
+    runs, furb, row = [*self.furb.running], self.furb, self.rows
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
@@ -527,8 +532,8 @@ FAILS, SAYS = "await bash('x')", "try: print(await bash('x'))\nexcept Refused as
 SCENES = {  # what the model answers each time, how each command ends the nth time, and after how many replies a person is asked, or None for never
   "one failing command": (FAILS, lambda n: [1, f"failed in {n} s"], 7), "one failing command that is caught and told": (SAYS, lambda n: [1, f"failed in {n} s"], 7),
   "two failing commands in turn": (lambda n: f"await bash('{n % 2}')", lambda n: [1, "failed"], 8), "the same good answer": (SAYS, lambda n: [0, "not yet"], 7), "a command that comes further": (SAYS, lambda n: [0, f"{n} of 90"], None),
-  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 6),
-  "a reply that is refused": (Exception("refused: a filter"), None, 3), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
+  "a repair between two tries": (lambda n: FAILS if n % 2 else f"await write('f', '{n}')", lambda n: [1, "failed"], None), "nothing at all": ("pass", None, 2), "a value alone, which is told as a fault": ("# All is done.\n'it holds'", None, 6),
+  "a reply that is refused": (Exception("refused: a filter"), None, 1), "nobody is signed in": (Exception("needs a person: sign in"), None, 1),
 }
 
 def scene(texts, name):
@@ -552,7 +557,7 @@ def scene(texts, name):
     if not asked: return
     (n, words), told = asked[0], [t for t in w.furb.history if t[0] == "idle"]
     if isinstance(program, Exception) and str(program) not in words[2]: return f"the person reads {words[2]}"
-    if most > 4 and len(told) != part + 1: return f"the agent was told {len(told)} times"
+    if (most > 4 or most == 2) and len(told) != part + 1: return f"the agent was told {len(told)} times"
     w.give(n, "go on")
 
 OWN = {}
@@ -606,7 +611,7 @@ def called(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   for n in range(10):
     if n == 5: w.say("ask9")
-    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["pass", 100])
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; w.give(name, ["n = str(1)", 100])
     if any(a[0] == "ask" for a in w.open.values()): return f"a person is asked after {n + 1} replies, and spoke after 5"
 
 @own("a step that was undone in the room")
@@ -623,6 +628,16 @@ def left(texts, Walk):
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
+
+@scene("a task that cannot be done")
+def refuses(texts, Walk):
+  """A task cannot be done, so its agent closes it with a Refused in place of the number that was asked for, and the program that asked raises it."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  def give(code): name = next(n for n, a in w.open.items() if a[0] in ("reply", "first_programs")); w.give(name, [code, 100] if w.open[name][0] == "reply" else code)
+  give("try: await ask(int, 'part')\nexcept Refused as why: answer(Refused(f'the part says {why}'))")
+  [part] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", part, *w.open[part][2][1:])
+  give("answer(Refused('there is no such door'))")
+  if "ask9" in w.answer_types or w.refused != ["there is no such door", "the part says there is no such door"]: return f"who asked reads {w.refused}, and open is {[*w.answer_types]}"
 
 LOST = """class Lost:
   def __del__(self):
@@ -757,14 +772,14 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
-@scene("a room that was asked at that moment")
+@own("a room that was asked at that moment")
 def returned(texts, Walk):
   """An agent goes back to while its room was asked. That reply is let go, so the room is asked again."""
   w = Walk(texts, [], keeps=True); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('waited')", 100])
   w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
   if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
 
-@scene("a model that wrote at that moment")
+@own("a model that wrote at that moment")
 def rewritten(texts, Walk):
   """An agent goes back to while its model wrote and a statement of that ran. Nothing runs the rest of it, so that model is stopped and asked again."""
   w = Walk(texts, [], keeps=True); w.say(""); [name] = w.open

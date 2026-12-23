@@ -47,6 +47,7 @@ pub(crate) enum Task {
   Plan { call: Name, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
   Make { call: Name, change: Change },
   Set { call: Name, config: Arc<Config>, shipped: Shipped, places: Arc<Places>, wish: Wish },
+  Cost { call: Name, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
@@ -261,6 +262,7 @@ async fn run(task: Task) -> Done {
     }
     Task::Make { call, change } => Done::Ended { call, got: apart(move || change.make()).await },
     Task::Set { call, config, shipped, places, wish } => Done::Ended { call, got: apart(move || config.set(&shipped, &places, &wish).map(|told| ended(json!(told)))).await },
+    Task::Cost { call, told, config, places, model } => Done::Ended { call, got: apart(move || Ok(ended(json!(format!("{told}\n{}", look::who(&places, &config, &model)).trim_end())))).await },
     Task::Accept(socket) => {
       let stream = socket.accept().await.ok().map(|(stream, _)| stream);
       Done::Came { socket, stream }
@@ -300,13 +302,13 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
   let supervisor = Supervisor(env::current_exe().map_err(|why| why.to_string())?);
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let place = folder.join("out");
-    let Output { text: out, cut } = job::output(&place);
     let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { furb_protocol::replied(&fs::read_to_string(&place).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
+      return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };
     }
+    let place = folder.join("out");
+    let Output { text: out, cut } = job::output(&place);
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
       How::Ended | How::Failed if cut => Ok(ended(json!([code, out + more, place]))),
@@ -334,7 +336,7 @@ impl Session {
     let mut known = Known::new();
     for (_, said) in log.settings()? {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
-      known.insert(key, (value, file.zip(line)));
+      if value.is_null() { known.remove(&key) } else { known.insert(key, (value, file.zip(line))) };
     }
     let config = Arc::new(Config::read(&shipped, &places, &known).kept(&shipped, &places));
     Ok(Self {
@@ -378,14 +380,30 @@ impl Session {
     if let Some((source, before)) = copy {
       return Ok(self.log.copy(name, source, before)?);
     }
-    let texts = self.shipped.texts(&self.config)?;
+    let texts = self.shipped.texts(&self.config, &self.model(name))?;
     Ok(self.log.create(name, &texts.digest(), &texts.said())?)
   }
 
-  /// Look up what model an agent has, for those who look on.
-  fn know(&mut self, agent: &str) -> Result<()> {
-    note(&mut self.works, (agent, self.log.works(agent)?), &mut self.news);
-    Ok(())
+  /// Look up what model an agent has, for those who look on, and whether that is another one than before.
+  fn know(&mut self, agent: &str) -> Result<bool> {
+    let works = self.log.works(agent)?;
+    if self.works.get(agent).is_some_and(|old| old.now == works) {
+      return Ok(false);
+    }
+    let was = self.model(agent).into_owned();
+    note(&mut self.works, (agent, works), &mut self.news);
+    Ok(self.model(agent) != was)
+  }
+
+  /// The model that an agent works with, by which its kits are set.
+  fn model(&self, agent: &str) -> Cow<'_, str> {
+    #[derive(Deserialize)]
+    struct Works<'a> {
+      #[serde(borrow)]
+      model: Option<Cow<'a, str>>,
+    }
+    let works = self.works.get(agent).and_then(|works| serde_json::from_str::<Works>(&works.now).ok()?.model);
+    works.unwrap_or_else(|| self.config.text("model").into())
   }
 
   /// Open the sandbox of an agent, at a start or after a step that was cut. With `before` it opens as it was before the event in that row, which
@@ -431,7 +449,8 @@ impl Session {
 
   /// Give an agent each text of furb that changed since it last ran, and name them.
   fn renew(&mut self, name: &str) -> Result<Vec<String>> {
-    let new = self.shipped.texts(&self.config)?;
+    let model = &self.model(name).into_owned();
+    let new = self.shipped.texts(&self.config, model)?;
     let Some(life) = self.agents.get(name) else { return Ok(Vec::new()) };
     let mut events = Vec::new();
     let kernel = life.texts.kernel != new.kernel;
@@ -443,7 +462,7 @@ impl Session {
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
     for old in life.texts.kits.iter().filter(|(kit, ..)| !self.config.runs(kit)) {
-      match self.config.kit(&old.0).map(|kit| furb_config::run(&self.config, kit)).transpose()?.flatten() {
+      match self.config.kit(&old.0).map(|kit| furb_config::run(&self.config, kit, model)).transpose()?.flatten() {
         None => events.push(json!(["kit", old.0, null])),
         Some(kit) if kit != *old => events.push(took(&kit)),
         Some(_) => {}
@@ -726,9 +745,8 @@ impl Session {
       let (_, _, can): (String, Value, Value) = serde_json::from_str(can.get())?;
       note(&mut self.commands, (&event.agent, can), &mut self.news);
     }
-    if matches!(kind(&event.said), "created" | "done" | "back") || says.iter().any(|call| kind(call.get()) == "reply") {
-      self.know(&event.agent)?;
-    }
+    let works = matches!(kind(&event.said), "created" | "done" | "set" | "back") || says.iter().any(|call| kind(call.get()) == "reply");
+    let another = works && self.know(&event.agent)?;
     for call in &event.settles {
       self.open.remove(call);
     }
@@ -742,6 +760,9 @@ impl Session {
       }
     }
     self.known(event)?;
+    if another {
+      self.renew(&event.agent)?;
+    }
     let mut tasks = Vec::new();
     for call in calls {
       tasks.extend(self.start(call)?);
@@ -762,9 +783,9 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let rest = rest.split_whitespace().filter(|word| !word.starts_with("place=")).collect::<Vec<_>>().join(" ");
-    let (key, value) = rest.split_once(char::is_whitespace)?;
-    if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
+    let mut words = rest.split_whitespace().filter(|word| !word.starts_with("place=")).map(|word| ["key=", "value="].iter().find_map(|name| word.strip_prefix(name)).unwrap_or(word));
+    let (key, value) = (words.next()?, words.collect::<Vec<_>>().join(" "));
+    if name == "config" && !value.is_empty() { self.config.wants(key, &json!(value)).err() } else { None }
   }
 
   /// An ask that its agent took away with no answer, since a person stopped it or its step was cut, ends for who asked it. The log says so
@@ -952,19 +973,15 @@ impl Session {
       Ok(Call::Agent(one)) => return self.agent(&call, &one, state),
       Ok(Call::Back(one)) => return self.goes(&call, one.to),
       Ok(Call::Take(one)) => self.take(&call, &one.name)?,
-      Ok(Call::Model(one)) => self.model(&call, &one.name),
+      Ok(Call::Model(one)) => self.end(&call, self.config.takes(&one.name).map(|()| json!(one.name)), None),
       Ok(Call::Setting(one)) => return self.set(call, one),
-      Ok(Call::Cost(_)) => self.end(&call, Ok(json!(self.log.cost()?)), None),
+      Ok(Call::Cost(_)) => {
+        let (told, model) = (self.log.cost()?, self.model(&call.0).into_owned());
+        return Ok(Some(Task::Cost { call, told, config: Arc::clone(&self.config), places, model }));
+      }
       Ok(Call::Reload(_)) => self.reload(&call)?,
     }
     Ok(None)
-  }
-
-  /// Say whether a kit that is on answers for a model.
-  fn model(&mut self, call: &Name, name: &str) {
-    let models: Vec<&str> = self.config.running().flat_map(|kit| kit.models.iter().map(String::as_str)).collect();
-    let why = || format!("no kit that is on answers for the model {}{}. They answer for {}", name, near(name, models.iter().copied()), models.join(", "));
-    self.end(call, if self.config.running().any(|kit| kit.answers(name)) { Ok(json!(name)) } else { Err(why()) }, None);
   }
 
   /// Tell a setting, or lay the task that changes it.
@@ -1044,7 +1061,7 @@ impl Session {
       return Ok(None);
     };
     let system = self.shipped.system(&self.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "folder": self.places.folder, "settings": self.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": call.0, "folder": self.places.folder, "settings": self.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     Ok(Some(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }))
   }
@@ -1060,7 +1077,7 @@ impl Session {
           return Ok(());
         }
       };
-      runs.extend(furb_config::run(&self.config, kit)?);
+      runs.extend(furb_config::run(&self.config, kit, &self.model(&call.0))?);
       for need in &kit.needs {
         if !names.contains(need) {
           names.push(need.clone());
@@ -1104,7 +1121,7 @@ impl Session {
   fn answer(&mut self, call: Name, one: &call::Answer) -> Result<()> {
     match self.asker(&call.0, &one.id) {
       // Who took his question back hears no answer to it.
-      Some(asker) if !self.log.stopped(&asker.0, &asker.1)? => self.end(&asker, Ok(one.value.clone()), Some(call)),
+      Some(asker) if !self.log.stopped(&asker.0, &asker.1)? => self.end(&asker, one.why.clone().map_or_else(|| Ok(one.value.clone()), Err), Some(call)),
       _ => self.settle(&[call])?,
     }
     Ok(())

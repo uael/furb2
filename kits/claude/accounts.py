@@ -1,8 +1,8 @@
 """The accounts of Claude: which one serves an ask, what is known of its limits, and how Claude Code runs as it."""
-import glob, hashlib, json, os, re, subprocess, time
+import fcntl, glob, hashlib, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
 KEEPS = 300  # how long Claude keeps what it cached, in seconds. An hour costs 2 times the input at each write, and this 1.25 times
-SIGNED_OUT = 'signed out'
+SIGNED_OUT, LOCKED = 'signed out', 'locked'
 AGAIN = 1800  # an account at its limit is tried again after so long, since a limit can be lifted before its reset
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'claude')
 # Nothing of the person's own setup, no other model and no change of the past may enter the ask.
@@ -14,7 +14,7 @@ CLEAN = dict.fromkeys('''CLAUDE_CODE_DISABLE_AUTO_MEMORY CLAUDE_CODE_DISABLE_FIL
 
 class Fault(Exception):
   """Why a try gave no whole reply. Its kind says what follows. After `limit` and `signed out` another account may serve, after `busy`,
-  `no network` and `hangs` it is asked again, and after `odd` a few times. `too long`, `refused` and `needs a person` end the ask."""
+  `no network`, `hangs` and `cut` it is asked again, and after `odd` a few times. `too long`, `too much`, `refused` and `needs a person` end the ask."""
 
   def __init__(self, kind, why):
     super().__init__(why)
@@ -38,13 +38,48 @@ def load(path, other=None):
     return other
 
 
-def secret(place):
+def tidy(*calls):
+  """Do what follows a whole reply, or stands beside one. It was paid, so nothing that fails here may lose it: that is noted alone."""
+  for call in calls:
+    try:
+      call()
+    except Exception as no:
+      print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
+
+
+class Beside(threading.Thread):
+  """Work beside a reply, which waits for it no longer than it says."""
+  got = None
+
+  def __init__(self, work):
+    super().__init__(daemon=True, target=lambda: tidy(lambda: setattr(self, 'got', work())))
+    self.start()
+
+  def within(self, most):
+    self.join(most)
+    return self.got
+
+
+def keychain(name, say=None):
+  """What the keychain holds under a name. It can ask the person first, so that is told, and it is given up after a minute."""
+  child = subprocess.Popen(['security', 'find-generic-password', '-w', '-s', name], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+  for most in (1, 60) if say else (5,):
+    try:
+      return child.communicate(timeout=most)[0].decode()
+    except subprocess.TimeoutExpired:
+      if most == 1:
+        say(waits='The keychain of this machine asks you whether the token %s may be read' % name, until=time.time() + 60)
+  child.kill()
+  raise Fault(LOCKED, 'the keychain did not give %s. Allow `security` to read it' % name)
+
+
+def secret(place, say=None):
   """The secret that a setting names. A failure names the place, never the secret."""
   (kind, name), found = next(iter(place.items())), ''
   if kind == 'env':
     found = os.environ.get(name, '')
   elif kind == 'keychain':
-    found = subprocess.run(['security', 'find-generic-password', '-w', '-s', name], stdout=subprocess.PIPE).stdout.decode()
+    found = keychain(name, say)
   elif os.path.exists(os.path.expanduser(name)):
     with open(os.path.expanduser(name)) as file:
       found = file.read()
@@ -57,8 +92,12 @@ class Accounts:
   """Which account serves. What is known of each stands in files that every ask of this person reads."""
 
   def __init__(self, model, settings, system, said):
-    self.model, self.settings, self.all = model, settings, settings['accounts'] or [{'name': 'login'}]
+    self.model, self.settings = model, settings
+    self.all = [dict(one, name=one.get('name') or 'account %d' % at) for at, one in enumerate(settings['accounts'], 1)] or [{'name': 'login'}]
+    self.system, self.tokens, self.known = system, {}, {}  # `known` holds the limits that no file took
     self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
+    self.billed = set()  # the accounts that answer with credits, which the person pays beside his subscription
+    self.asked = model  # the whole name of the model while the cache of the conversation lasts, since a new one behind a short name reads none of it
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
       sofar.update(json.dumps([role, text]).encode())
@@ -68,7 +107,18 @@ class Accounts:
     return os.path.join(STATE, 'accounts', re.sub(r'\W', '_', name), *more)
 
   def limits(self, name):
-    return load(self.path(name, 'limits.json'), {'resets': 0, 'until': {}, 'why': ''})
+    """What is known of the limits of an account. What another build kept in another form is as if nothing was known."""
+    known = self.known.get(name) or load(self.path(name, 'limits.json'))
+    fits = isinstance(known, dict) and isinstance(known.get('until'), dict) and isinstance(known.get('why'), str)
+    fits = fits and all(isinstance(one, (int, float)) for one in (known.get('resets'), *known['until'].values()))
+    return known if fits else {'resets': 0, 'until': {}, 'why': ''}
+
+  def keep(self, name, known):
+    try:
+      save(self.path(name, 'limits.json'), json.dumps(known))
+      self.known.pop(name, None)
+    except OSError:
+      self.known[name] = known
 
   def until(self, name):
     """When the account serves this model again. A past time means that it serves now."""
@@ -79,9 +129,9 @@ class Accounts:
     """Why the account does not serve now."""
     return self.out[name][2] if name in self.out else self.limits(name)['why']
 
-  def signed_out(self, name, why):
+  def signed_out(self, name, why, count=1):
     """No other ask hears of it. One process that could not reach the login stopped each session of the machine for a minute at a time."""
-    times = self.out.get(name, (0,))[0] + 1
+    times = self.out.get(name, (0,))[0] + count
     self.out[name] = times, time.time() + min(600, 2 ** times), '%s (%s): run `claude setup-token` or `claude /login`' % (SIGNED_OUT, why)
 
   def lost(self):
@@ -94,16 +144,88 @@ class Accounts:
     if self.settings['order'] == 'reset':
       free.sort(key=lambda one: self.limits(one['name'])['resets'])
     warm = [load(mark) for mark in reversed(self.marks) if os.path.exists(mark) and time.time() - os.path.getmtime(mark) < KEEPS]
-    return min(free, key=lambda one: warm.index(one['name']) if one['name'] in warm else len(warm), default=None)
+    warm = [one for one in warm if isinstance(one, dict)]
+    names = [one.get('name') for one in warm]
+    taken = min(free, key=lambda one: names.index(one['name']) if one['name'] in names else len(names), default=None)
+    self.asked = next((one['model'] for one in warm if taken and one.get('name') == taken['name'] and one.get('model')), self.model)
+    return taken
+
+  def first(self, name, say):
+    """Wait while another ask writes the same start into the cache of this account, since each that begins beside it would pay to write it too.
+    Give what to call once the first words came, or with nothing when none will."""
+    mark, until, told = os.path.join(STATE, 'held', hashlib.sha256(json.dumps([name, self.asked, self.system, 'start']).encode()).hexdigest()[:32]), time.time() + 30, False
+    try:
+      os.makedirs(os.path.dirname(mark), mode=0o700, exist_ok=True)
+      file = open(mark, 'a')
+    except OSError:
+      return lambda came=True: None
+
+    def begun(came=True):
+      if came and not file.closed:
+        file.write('.')
+      file.close()  # and with it the lock
+    while time.time() < until and not (os.path.getsize(mark) and time.time() - os.path.getmtime(mark) < KEEPS):
+      try:
+        fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        break
+      except BlockingIOError:
+        told = told or say(waits='Another agent begins with the same text, so this one waits for its first words and reads the text from the cache', until=until) or True
+        time.sleep(0.05)
+    return begun
+
+  def login(self, account):
+    """What Claude Code says of a sign-in: whether there is one, its email and its organization."""
+    ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
+    ours.update({'CLAUDE_CONFIG_DIR': os.path.expanduser(account['folder'])} if account.get('folder') else {})
+    try:
+      return json.loads(subprocess.run(self.settings['command'] + ['auth', 'status'], env=ours, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=20).stdout)
+    except (OSError, ValueError, subprocess.TimeoutExpired):
+      return {}
+
+  def who(self, account):
+    """An account with the organization that pays for it, so that nobody spends on the wrong one unseen. The API gives a token the number of its
+    organization and no name, so the name comes from the login when both are of the same one. It is asked once a day."""
+    if 'token' not in account:
+      known = self.login(account)
+      if not known.get('loggedIn'):
+        raise Fault(SIGNED_OUT, '%s is signed out: run `claude /login`' % account['name'])
+      return '%s (%s)' % (account['name'], ', '.join(known[key] for key in ('email', 'orgName') if known.get(key)) or 'organization unknown')
+    token = self.token(account)
+    path, mark = self.path(account['name'], 'who.json'), hashlib.sha256(token.encode()).hexdigest()[:16]
+    known = load(path)
+    if not isinstance(known, dict) or known.get('mark') != mark or time.time() - known['at'] > 86400:
+      heads = {'Authorization': 'Bearer ' + token, 'anthropic-beta': 'oauth-2025-04-20', 'anthropic-version': '2023-06-01'}
+      try:
+        with urllib.request.urlopen(urllib.request.Request(os.environ.get('ANTHROPIC_BASE_URL', 'https://api.anthropic.com') + '/v1/models?limit=1', headers=heads), timeout=5) as got:
+          number = got.headers.get('anthropic-organization-id') or ''
+      except urllib.error.HTTPError as no:
+        if no.code == 401:
+          raise Fault(SIGNED_OUT, 'Claude refuses the token of %s: make another with `claude setup-token`' % account['name'])
+        number = ''
+      except OSError:
+        number = ''
+      if not number:
+        return account['name']
+      login = self.login({})
+      known = {'mark': mark, 'at': time.time(), 'who': login['orgName'] if login.get('orgId') == number and login.get('orgName') else 'organization ' + number[:8]}
+      tidy(lambda: save(path, json.dumps(known)))
+    return '%s (%s)' % (account['name'], known['who'])
+
+  def token(self, account, say=None):
+    """The token of an account, read once, since a keychain can ask the person each time."""
+    if account['name'] not in self.tokens:
+      self.tokens[account['name']] = secret(account['token'], say)
+    return self.tokens[account['name']]
 
   def thought(self, at):
     """What this model thought before the reply to the message of the user at this place, and the name that it had. A past that a compaction
     changed has another mark, so no thought ever stands behind words that it was not made from."""
-    return load(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[at])), {})
+    kept = load(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[at])))
+    return kept if isinstance(kept, dict) and isinstance(kept.get('blocks'), list) else {}
 
-  def held(self, name, thought=None):
-    """Remember which account cached this conversation and what the model thought, and forget what is too old to serve."""
-    save(self.marks[-1], json.dumps(name))
+  def held(self, name, thought=None, model=None):
+    """Remember which account and which model cached this conversation and what the model thought, and forget what is too old to serve."""
+    save(self.marks[-1], json.dumps({'name': name, 'model': model}))
     if thought:
       save(os.path.join(STATE, 'thoughts', os.path.basename(self.marks[-1])), json.dumps(thought))
     for one in glob.glob(os.path.join(STATE, 'held', '*')) + glob.glob(os.path.join(STATE, 'thoughts', '*')):
@@ -116,14 +238,15 @@ class Accounts:
   def park(self, name, why, until, key='all'):
     known = self.limits(name)
     known['until'][key], known['why'] = until, why
-    save(self.path(name, 'limits.json'), json.dumps(known))
+    self.keep(name, known)
 
   def told(self, name, info):
     """Keep what Claude tells of the limits, and park the account when they stop it. Say whether they do."""
+    (self.billed.add if info.get('isUsingOverage') else self.billed.discard)(name)
     windows, known = list((info.get('unifiedWindows') or {}).values()), self.limits(name)
     known['resets'] = max([one.get('resetsAt') or 0 for one in windows] or [known['resets']])
     known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
-    save(self.path(name, 'limits.json'), json.dumps(known))
+    self.keep(name, known)
     if info.get('status') != 'rejected' and (self.settings['credits'] or not info.get('isUsingOverage')):
       return False
     end = max([info.get('resetsAt') or 0] + [one.get('resetsAt') or 0 for one in windows if one.get('status') == 'rejected'])
@@ -132,12 +255,12 @@ class Accounts:
     self.park(name, 'at its limit until ' + time.strftime('%a %H:%M', time.localtime(end)), min(end, time.time() + AGAIN), self.model if one_model else 'all')
     return True
 
-  def environment(self, account):
+  def environment(self, account, say=None):
     """The environment of Claude Code: no key of the API, and a folder of its own, so no setup of the person."""
     ours = {key: value for key, value in os.environ.items() if not key.startswith(('ANTHROPIC_', 'CLAUDE'))}
     ours.update(CLEAN, CLAUDE_CODE_PROMPT_CACHE_TTL='5m', CLAUDE_CONFIG_DIR=self.path(account['name'], 'config'))
     if 'token' in account:
-      return dict(ours, CLAUDE_CODE_OAUTH_TOKEN=secret(account['token']))
+      return dict(ours, CLAUDE_CODE_OAUTH_TOKEN=self.token(account, say))
     return dict(ours, CLAUDE_SECURESTORAGE_CONFIG_DIR=os.path.expanduser(account.get('folder', '')))  # where he signed in
 
   def learn(self, name, session):
@@ -145,7 +268,8 @@ class Accounts:
     each later ask has them at its start, where the first ask had them. Else no ask would begin as the one before."""
     for path in glob.glob(self.path(name, 'config', 'projects', '*', session + '.jsonl')):
       with open(path) as file:
-        for row in map(json.loads, file):
-          if (row.get('attachment') or {}).get('type') == 'session_context':
-            save(self.path(name, 'context.json'), json.dumps(row['attachment']))
+        rows = file.read().splitlines()
       os.remove(path)
+      for row in rows:
+        if '"session_context"' in row:  # a kill can tear any other line
+          save(self.path(name, 'context.json'), json.dumps(json.loads(row)['attachment']))

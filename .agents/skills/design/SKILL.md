@@ -48,8 +48,9 @@ sandbox stand beside it as a cache: they can be thrown away, and a check compare
 once, by its digest. Everything else derives from the log.
 
 The file carries the version of its tables (93). A start brings an older log up in one transaction. It refuses a log of a newer furb, and
-one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
-not understand.
+one from before the new words, whose programs call functions that are gone. Each stays as it is. The version alone says who may write there. Refused: no version, only a look at the columns (45), since an older furb
+then writes into a log that it does not understand. The step itself adds each column that is missing (88), so it also brings up a log of
+version 3 from a working copy where that number meant another change. A step for each number (60) would break on such a log.
 
 furb writes over no file that it did not make, and deletes none that it cannot read.
 
@@ -207,6 +208,40 @@ A provider is a kit with a program, and an ask is a job: the turns come in as a 
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
 
+How the program of Claude serves an ask, where it differs from the extension of Pi that it replaces:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A new process for each ask, which brings the whole past** | 88 | No state to lose: a kill, another account and a copy of an agent are the same case. Its first word comes 0.7 to 0.8 s later than that of an open process. |
+| A process that stays open for each agent | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
+| A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
+
+Measured on Sonnet at high effort, two runs of 6 asks with each, on a busy Mac: after the first ask the first word came after 2.3 s
+here and 3.1 s in Pi (medians of 10), and each ask wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
+back. The first request had 1,830 tokens more in Pi. Both read all of the past from the cache, also after a kill. A kill in the middle of a
+reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py` names each old fault and what shows that it is gone.
+
+What fails begins with its class. The program itself waits for a reset, a busy host, a lost network, a hung reply or a login, so a kill of
+the daemon cuts no wait, and another model ends it. `too long` and `refused` end the ask, and `needs a person` asks one at once.
+A reply that was cut in the middle is asked again by the program too, after a line with `again`, which takes back its text (85). When the
+engine asked again (70), three cuts in a row of a network that comes and goes stopped a task and asked a person.
+When the accounts, the credits or the fallback change, a reply that waits is asked again with them (80), since an ask holds the settings of its start.
+A sign-out is never shared between asks, and a limit always is. A limit is tried again each half hour, since it can be lifted early.
+
+One kit, `openai`, serves each service that speaks the form of OpenAI, with OpenRouter as one of them (85): a service is a line in
+`kits.openai.services`, and no new program. A program says `done` before its own upkeep, so no slow disk or list of models holds back a reply.
+
+The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
+a compaction of each agent at rest from 150,000 tokens on 383 M.
+
+A task that cannot be done ends with `answer(Refused(why))`:
+
+| Option | Weight | Why |
+|---|---|---|
+| **A last word of `close` that holds the reason** | 85 | Who asked raises it, as each call that fails. An older engine sends none, and nothing changes. |
+| A call of its own | 60 | Each reader of `close` would need a second one. |
+| The reason inside the value | 0 | A value can look like it. |
+
 A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
 the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
 the instructions alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
@@ -354,6 +389,8 @@ change goes to, and 37 commits that repair settings. A person could not say wher
 | A mistake | The key keeps its last good value and all others hold. furb names the file, the line, what it expects and the closest known key | 90. Refuse the file (40): one typo stops all |
 | When it acts | At once, with no restart. The change is an event of the log, so a session that plays again never reads the file of today | 90 |
 | Kits | `kit.toml` gives each setting its type, default and meaning, and the window makes the form from it. Your values stand under `[kits.<name>]` | 90 |
+| For some models | `[models."opus*".kits.compact]` holds a value for the models that the pattern names. In one file it wins over the general one, and a later file wins over both. `on`, `model` and `order` are refused there. When the model of an agent changes, the daemon gives it each kit again with its settings, as an event of the log | 84. The sandbox resolves the patterns itself (78): a second place that knows them |
+| For one session | `config(key, value, place="session")`, `/config ... place=session` or `furb config --session` writes the `furb.toml` in the folder of the session, which wins over all others | 88. In the log alone (60): a second way to read a value and to name its place |
 | Secrets | Never a value: `{ file = "..." }`, `{ env = "..." }` or `{ keychain = "..." }` | 92 |
 | What furb itself writes | State, such as the last window, goes to the folder for state. The folder of the config holds only what a person wrote | 93 |
 
@@ -369,6 +406,7 @@ What the build added:
   another project any name of a kit passes, since that folder can hold kits of its own.
 - The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
   the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
+  A file there that lacks the title of its schema is not of furb: it stays, and is told as a wrong setting is.
   Weight 88. An address (0) needs the network and knows no kit of this machine, and a whole path (0) holds on one machine alone.
 - The file of a project has no such comment: no path leads from there to the home of each person. A copy of the schema in the project (35)
   would put the kits of one person into git. A file that a person made is never given the comment, since furb changes only the key asked for.
@@ -810,6 +848,12 @@ One entry for each belief that a run or a question overturned: what was believed
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
+- **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
+- **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
+- **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.
+- **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.
+- **One timer can stand for the patience of an ask.** Two calls at once left the timer of the first behind, and since a timer can wake a program, `cancel_deadlocked()` never ended one that nothing could wake. Each wait now takes its own timer away.
+- **Credits are one entry of an ask.** One flag said that a reply was billed, so the reply of one account was told as paid by the credits of another. The program now keeps the names of the accounts that are billed.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
 - **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
 - **The words of `consult()` were enough for a race of models.** Sonnet found no way there to name a model, made its agents by hand and left all three alive when the race was won. The text now gives `start_agent("judge", "haiku")` as who answers, and each run since ended its agents.

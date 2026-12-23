@@ -41,12 +41,22 @@ def theme():
 def screen():
   return column(paged(show("top")), "", *[paged(show("settings")), middle("")] if now.form else [show("room")], paged(show("runs")) or "", *map(paged, (show("questions"), show("notices"))), paged(show("list"), lift=True), *map(paged, (show("dialog"), show("input"), show("foot"))), show("menu"))
 
+def ready(model):
+  """What the kit of a model says of it: whether it is ready, and who answers for it."""
+  return next((m for m in look(models=True) if any(fnmatch.fnmatch(name, m["name"]) for name in (model, model.split("/")[0]))), {})
+
+def payer(agent):
+  """Who answers an agent: the account of its last reply, or the one that the first will take."""
+  return agent.get("who") or (ready(agent.get("model") or "").get("who") or "").split(", then ")[0]
+
 @widget("top")
 def top():
   agent = agents.get("main", {})
   before, _, last = me.folder.rstrip("/").rpartition("/")
-  right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
   if me.linked and agent.get("used"): right.append((f"  {agent['used'] / 1000:.0f}k", "faint", "model"))
+  spent = [m for m in agents.values() if m.get("usd") is not None]  # of all agents, over each compaction, at list price
+  if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}{' subscription' * all(m.get('plan') for m in spent)}", "faint"))
   return text((last or "/", "bold", "folder"), (f"  {before}" if before else "", "faint", "folder"), lead=("furb  ", "bold accent"), right=right, cut=True)
 
 # The room.
@@ -120,9 +130,10 @@ def signed():
 @widget("welcome")
 def welcome():
   model = agents.get("main", {}).get("model") or ""
-  shut = next((f"{model} is not ready. {m['why']}" for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) and not m["ready"]), "")
+  one = ready(model)
+  shut = f"{model} is not ready. {one['why']}" if one and not one["ready"] else ""
   rows = [("/", "what this session can do"), ("@", "a file, a person or an agent"), *signed(), ("ctrl+f", "find something said")]
-  return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else None,
+  return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else text((f"{model} answers as {one['who']}", "accent")) if one.get("who") else None,
     *[text((what, "dim"), lead=(f"{sign:<8}", "accent")) for sign, what in rows], "", text(("What you start goes on when you close this window.", "faint"))))
 
 def crowd(): return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1

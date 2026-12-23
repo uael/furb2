@@ -92,10 +92,12 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
 fn spend(to: &Transaction, agent: &str, said: &str) -> Result<()> {
   if kind(said) == "done" {
     to.prepare_cached("
-      insert into spent select ask.agent, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
-        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0)
+      insert into spent(agent, model, replies, read, written, new, out, usd, priced, plan) select ask.agent, json_extract(ask.said, '$[2]') || coalesce(' as ' || json_extract(?2, '$[2][2].who'), ''), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
+        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0),
+        coalesce(json_extract(?2, '$[2][2].usd'), 0), json_extract(?2, '$[2][2].usd') is not null, json_extract(?2, '$[2][2].usd') is not null and coalesce(json_extract(?2, '$[2][2].plan'), 0)
       from entry as ask where ask.agent = ?1 and ask.kind = 'reply' and 'reply' || ask.row = json_extract(?2, '$[1]') and ask.row = cast(substr(json_extract(?2, '$[1]'), 6) as integer) and json_type(?2, '$[2][2]') = 'object'
-      on conflict(agent, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
+      on conflict(agent, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out,
+        usd = usd + excluded.usd, priced = priced + excluded.priced, plan = plan + excluded.plan")?
       .execute(params![agent, said])?;
   }
   Ok(())

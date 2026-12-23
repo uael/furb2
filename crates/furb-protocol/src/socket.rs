@@ -129,6 +129,9 @@ pub(crate) fn replied(out: &str) -> Result<Value, String> {
   let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {
     let mut line: Value = serde_json::from_str(line).map_err(|why| format!("the provider wrote a line that is no JSON, {why}: {line:.300}"))?;
+    if line.get("again").is_some() {
+      code.clear();
+    }
     if let Some(text) = line.get("text").and_then(Value::as_str) {
       code += text;
     }

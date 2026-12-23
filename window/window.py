@@ -406,8 +406,8 @@ def entry(n, agent, row, cause, at, said, undone=None, line=None, **_):
       case "say", [to, about, text]:
         talk(agent, at, key, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
-      case "answer", [id, value]:
-        if (agent, id) in asked and "." not in id and (agent, id) not in calls: talk(agent, at, key, who=agent, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+      case "answer", [id, value, *why]:
+        if (agent, id) in asked and "." not in id and (agent, id) not in calls: talk(agent, at, key, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(agent, id, at, error="stopped")
       case "ask", [to, *_] if to[:1] == "@" and not (line or agents.get(agent, {}).get("last")): put("ask", at, key, call=a)
       case ("forget" | "first_programs" | "commands"), _: pass
@@ -479,6 +479,7 @@ class Flow:
     for l in whole:
       try: l = json.loads(l)
       except ValueError: continue
+      if "again" in l: self.text = ""
       if "text" in l: self.text += l["text"]; self.waits = ""
       if "waits" in l: self.waits = l["waits"]
 

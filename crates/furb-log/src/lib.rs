@@ -399,13 +399,14 @@ impl Log {
     entries::settings(&self.db)
   }
 
-  /// The model of an agent as JSON: its name as `model`, the tokens that its last reply read as `used`, and the most that it can read as
-  /// `window`.
+  /// The model of an agent as JSON. `model` is the last that its creation, a setting, a person or a reply of it named. `used` is how many tokens
+  /// its last reply read, and `window` the most that it can read. `usd` is what its replies cost at list price, or null when none told
+  /// one, and `plan` says whether a subscription covers some of them.
   pub fn works(&self, agent: &str) -> Result<String> {
     entries::works(&self.db, agent)
   }
 
-  /// What each agent spent on each model, in words for a person.
+  /// What each agent spent on each model, in words for a person. A price that is unknown is said to be so.
   pub fn cost(&self) -> Result<String> {
     entries::cost(&self.db)
   }

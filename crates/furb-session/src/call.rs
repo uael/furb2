@@ -41,7 +41,7 @@ calls! {
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
   "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
-  "answer" Answer { id: String, value: Value }
+  "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "say" Say { to: String, about: Value, text: Value }
   "agent" Agent { name: String, source: String, model: Value, #[serde(default)] given: Value }

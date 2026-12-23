@@ -61,7 +61,9 @@
 //! `"with": [names]`, the kits that go when it goes. A wrong value leaves the last good one in force.
 //!
 //! A setting is changed by the command `/config <key> <value>`: a text as it stands, and all else as TOML or JSON. `/config <key> default` takes
-//! it back. Its answer names the file, the line, the old value and the new one.
+//! it back. Its answer names the file, the line, the old value and the new one. `place=session` sets it for this session alone, `place=project` in
+//! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
+//! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
 use compio::net::UnixStream;
 use serde_json::{Value, value::RawValue};
@@ -250,9 +252,10 @@ pub async fn send(stream: &UnixStream, bytes: Vec<u8>) -> (bool, Vec<u8>) {
 
 /// What the program of a provider wrote, as `[program, used, spent]`: the program that the model replied, how many tokens it read and wrote,
 /// and the rest of what the provider says of them. That is `read` from its cache, `written` to it, `new` beside both, `out`, the `window` of
-/// the model, and for how many seconds the cache `keeps` it.
+/// the model, for how many seconds the cache `keeps` it, what it costs at list price in `usd`, and whether a subscription covers it, as `plan`.
 ///
 /// It writes a JSON object to a line too: `{"text": part}` for each part of the program, and `{"done": {"used": n}}` at the end.
+/// A line with `again` takes back the text before it: the reply broke off, and the provider asks once more.
 pub fn replied(out: &str) -> result::Result<Value, String> {
   socket::replied(out)
 }

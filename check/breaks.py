@@ -187,6 +187,24 @@ def older(s):
   law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
 
 @case
+def refused(s):
+  """A task that could not be done ended with a value that looked like an answer, since who asked had no way to read why."""
+  s.answer(s.ask("k", "answer(await start_agent('kid'))")); s.rest()
+  got = s.answer(s.ask("a", "try: answer(await ask(int, 'how many', 'kid', first_programs=['answer(Refused(\"no such socket\"))']))\nexcept Refused as why: answer(f'it says {why}')"))
+  law(got == "it says no such socket", "who asked reads", got)
+  id = s.ask("b", "answer(Refused('nobody can'))", answer_type="int")
+  s.until("the end", 20, lambda: [said for said in s.said("answer") if said[2:] == [id, None, "nobody can"]])
+
+@case
+def paid(s):
+  """A model that answered `pass` was paid six times before a person was asked, and a session told its cost in tokens alone."""
+  id = s.ask("a", answer_type="int"); s.question(f"{id} cannot go on: two replies did nothing. What now?")
+  said = s.answer(s.ask("b", "answer(await cost())"))
+  law("main on scripted, 2 replies" in said and said.endswith(" $1.00 at list price, on a subscription."), "two replies of half a dollar cost", said)
+  s.again()
+  law(s.answer(s.ask("c", "answer(await cost())")) == said, "after one more start the cost is", s.said("answer"))
+
+@case
 def who(s):
   """`furb ask` printed the answer that another agent gave to an ask of the same name."""
   s.answer(s.ask("a", "answer(await start_agent('kid'))"))
@@ -571,7 +589,11 @@ def tables(s):
   law(s.answer(s.ask("b", "answer(x)")) == 41, "a log with no lines goes on", s.said("answer")); s.end()
   law(change("pragma user_version") == [(now,)] and ("line",) in change("select name from pragma_table_info('log')"), "a log with no lines is of version", change("pragma user_version"))
   change(f"pragma user_version = {now}"); s.begin_again()
-  law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
+  law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer")); s.end()
+  for name in "usd", "priced", "plan": change(f"alter table spent drop column {name}")
+  change("pragma user_version = 2"); s.begin_again()
+  law(s.answer(s.ask("d", "answer(x)")) == 41, "a log from before a reply told its price:", s.said("answer"))
+  law(change("pragma user_version") == [(now,)] and "usd" in [row[1] for row in change("pragma table_info(spent)")], "that log has no place for a price", change("pragma table_info(spent)"))
 
 @case
 def between(s):
@@ -1199,7 +1221,7 @@ def main():
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names)]
   with contextlib.suppress(OSError): (TMP / f"furb-breaks/{os.getpid()}").rmdir()
   broken = [(name, fault) for name, fault, _ in told if fault]
-  for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}")
+  for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}\n  what it did: python3 check/log.py {TMP / f'furb-breaks/{os.getpid()}/{name}'}")
   print(f"{len(names)} cases, {len(broken)} break, the longest took {max(took for *_, took in told):.1f} s")
   return bool(broken)
 

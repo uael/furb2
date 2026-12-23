@@ -6,7 +6,7 @@ use std::{fs, io::{self, Read as _}, path::Path};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
@@ -34,7 +34,7 @@ create table if not exists waits(agent text primary key, said text not null) str
 create table if not exists seen(agent text not null, path text not null, digest text not null, primary key(agent, path)) strict, without rowid;
 create table if not exists spent(
   agent text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
-  primary key(agent, model)) strict, without rowid;
+  usd real not null default 0, priced integer not null default 0, plan integer not null default 0, primary key(agent, model)) strict, without rowid;
 create view if not exists entry as
   select n, agent, row, cause, at, kind, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
@@ -116,9 +116,14 @@ fn checked(db: &Connection, path: &Path) -> Result<()> {
 /// Makes the tables that are missing, in one transaction.
 fn tables(db: &mut Connection) -> Result<()> {
   let to = db.transaction()?;
-  // The first log of the new words did not know the line of a call. A view knows only the columns of its day.
-  if version == 2 {
+  let lacks = |table: &str, column: &str| to.query_row("select count(*) > 0 and max(name = ?2) = 0 from pragma_table_info(?1)", [table, column], |r| r.get::<_, bool>(0));
+  // Before version 3 nothing said the line of a call. A view knows only the columns of its day.
+  if lacks("log", "line")? {
     to.execute_batch("drop view if exists entry; alter table log add column line text")?;
+  }
+  // Before version 4 nothing said what the replies cost, so those of that time count as replies that told no price.
+  if lacks("spent", "usd")? {
+    to.execute_batch("alter table spent add column usd real not null default 0; alter table spent add column priced integer not null default 0; alter table spent add column plan integer not null default 0;")?;
   }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;

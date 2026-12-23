@@ -298,15 +298,17 @@ def widget(w):
   w.until("● script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
-  kit = w.base / "home/kits/mine"
+  kit = w.base / "home/kits/early"
   kit.mkdir(parents=True)
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   took = w.until("MY OWN ROW")
   print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert not FREE or took < 0.5, took
+  w.rest(1); w.kill(); w.open()  # furb comes before each kit whatever its name, else a kit that wraps a widget would be gone in the next window
+  w.until("MY OWN ROW"); w.until("a draft")
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
-  w.until("top of mine failed: ZeroDivisionError")
+  w.until("top of early failed: ZeroDivisionError")
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
   (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
   w.until("does not run, so the one before stays")
