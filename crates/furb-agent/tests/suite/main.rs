@@ -27,7 +27,7 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     fs::create_dir_all(&folder).unwrap();
     let open = async |memory: Option<&[u8]>| {
       let saved = memory.map(|memory| {
-        let (path, kind) = (folder.join("memory"), Kind { name: "memory", version: 1 });
+        let (path, kind) = (folder.join("pages"), Kind { name: "pages", version: 1 });
         keep(&path, kind, "", memory).unwrap();
         kept(&path, kind).unwrap().unwrap()
       });
