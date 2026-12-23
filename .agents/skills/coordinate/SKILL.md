@@ -13,7 +13,8 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 - A landing takes whole files. When another has open edits in one of yours, ask him to land them first and to leave the file closed until he sees your landing. Meanwhile prove yours in a copy, then merge main into it file by file with `git merge-file`, prove again, and look once more for open edits right before you put them over. Do that by a patch, `git diff HEAD --binary -- <paths> > p` in the copy and `git apply p` in the main folder, which refuses what does not fit. Files that are copied whole take back each landing since your last merge, with no word.
 - A landing waits for its build and for nothing else. The checks play on main afterwards: `dx` runs `cargo xtask land --after`, and sends each fault to the expert of what changed since that check last held. A check that takes long is a fault of that check, for `dx` to repair: nobody plays `--after --long` to wait for it.
 - Never stash, reset, check out or format there, since that takes the open edits of others.
-- When an open edit of another breaks your build, go on with `trial.py HEAD -- <command>` of the skill `testing`, which plays what is committed.
+- Make no clone and no worktree to try something: `cargo xtask try <your paths> -- <command>` plays main of now with your files over it and nobody else's, builds the Rust when it differs, and keeps that build for your next call. So an open line of another breaks nothing of yours, and yours nothing of his. No window and no session reads what you save here either: each runs on the texts that landed with its program, and `check/eye.py bed` shows yours.
+- `cargo xtask land --look` names each tree that stands beside this folder, how old it is and what it holds that main never had. One that holds nothing goes at once, by its owner.
 - Rename across folders with a program, in a landing that holds nothing else.
 
 ## Rust
@@ -43,6 +44,7 @@ The rule of one tree stood in writing from the morning of 23 December 2026. That
 | Tried | What it cost | Now |
 |---|---|---|
 | A worktree for each agent, since commits met at `index.lock` and a landing took a whole branch | merges of 28 files at once, a full disk, half of all commits merges | one tree, and a landing takes the paths of its author |
+| A tree of one's own for each try, since a check broke on a half-written line of another, and a build had to stay for the next round | 25 trees in one evening of eleven experts and 100 GB of builds, while the program that makes a copy was called five times in 1,560 commands | `cargo xtask try`, which keeps its builds and no work |
 | Briefs that name a branch and a tree | five trees in one minute | an ask names the wish and never a tree |
 | A leader who plans each step | each question passed through him, and the others waited for his next reply | experts ask each other, and decide with those whom it touches |
 | All checks before each landing | 17 agents waited seven hours in sum in one morning | the build before it, the checks after it |

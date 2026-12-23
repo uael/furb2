@@ -30,5 +30,5 @@ What counts is the time from a saved file to the verdict of `cargo xtask check`.
 ## How a tool is changed
 
 1. Take what costs most over a day: seconds of a run times runs, from `target/xtask/*.log` and what `cargo xtask check` prints at the end of each line.
-2. Play the new one beside the old one on the same tree: the same verdicts, on a right tree and with a planted fault. The old one is `git worktree add` of main.
+2. Play the new one beside the old one on the same tree: the same verdicts, on a right tree and with a planted fault. The old one plays by `cargo xtask try HEAD -- <command>`.
 3. Put the numbers of before and after, with the load, into the table above or into `design-work`.

@@ -39,6 +39,7 @@ def clash(one, other):
 
 def look(names):
   """What waits to land. It moves nothing."""
+  if not names: print(trees(), flush=True)
   heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:lstrip=2)", "refs/heads", at=ROOT).split()
   names, most = names or [name for name in heads if name != "land"], 1000 if names else 3
   for n, name in enumerate(names):
@@ -46,6 +47,10 @@ def look(names):
     print(f"{name}: {ahead} commits, {behind} behind main, last {must('git', 'log', '-1', '--format=%h %ad %s', '--date=format:%H:%M', f'refs/heads/{name}', at=ROOT)[:120]}")
     for other in ["main", *names[n + 1:]]:
       if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files[:most])}{f' and {len(files) - most} more' * (len(files) > most)}")
+
+def trees():
+  """Each tree beside the main folder that no tool made, with its age and what it holds that did not land."""
+  return ran("uv", "run", "-q", "--no-project", "check/trees.py", at=ROOT)[1].rstrip()
 
 def tree(path):
   """A working copy that only this file moves, on main of now, with what the main folder has built."""
@@ -186,6 +191,7 @@ def after(long):
   tree(AFTER)
   now, faults = must("git", "rev-parse", "HEAD", at=AFTER), 0
   print("on", must("git", "log", "-1", "--format=%h %s", at=AFTER), flush=True)
+  if not long: print(trees(), flush=True)
   out = ran("cargo", "xtask", "check", *["--long"] * long, at=AFTER)[1]
   print(out.rstrip(), flush=True)
   verdicts = dict(re.findall(r"(?m)^(\w+): (holds|fails)", out)) | dict.fromkeys(" ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split(), "holds")

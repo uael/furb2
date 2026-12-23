@@ -1,34 +1,42 @@
-"""trial.py [REV...] [--without FILE | --only FILE]... [--plant FILE OLD NEW]... [--build] -- COMMAND
-trial.py --since 'TIME' [PATH...] -- COMMAND
+"""cargo xtask try [PATH|REV]... [--over FOLDER] [--without FILE]... [--plant FILE OLD NEW]... -- COMMAND [--and COMMAND]...
+cargo xtask try --since 'TIME' [PATH...] -- COMMAND
 
-Run a command on a copy of this repository, and leave the tree in which you and others work as it is.
+Run a command on main with your files over it, and with no open edit of anybody else. The tree in which you and others work stays as it is, so make no clone and no worktree for that.
 
-  trial.py --without kits/ceiling/agent.py -- uv run -q --no-project check/orders.py an agent has a ceiling
-        your tree with its open changes, but this file as the last commit has it: does the new scene fail without the repair?
-  trial.py --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project check/orders.py an agent has a ceiling
+  cargo xtask try crates/furb-session check/cases/slow.py -- python3 check/breaks.py slow
+        the last commit with your open edits at these paths alone, as a landing of them would be. A half-written line of another breaks nothing here
+  cargo xtask try --over $TMPDIR/draft -- uv run -q --no-project check/orders.py 60 7 --plants
+        main with the files of a folder of yours over it, each at its path, as draft/text/engine.py: for a file that others play from the shared tree
+        while yours is half done, or that holds an open edit of another. It says when main changed one of them since you made the folder
+  cargo xtask try kits/ceiling --without kits/ceiling/agent.py -- uv run -q --no-project check/orders.py an agent has a ceiling
+        the same, but this file as the last commit has it: does the new scene fail without the repair?
+  cargo xtask try kits/ceiling --plant kits/ceiling/agent.py 'usd and me.spent[0] >= usd' 'usd and me.spent[0] > usd' -- uv run -q --no-project check/orders.py an agent has a ceiling
         does a check see this fault? OLD must stand once in the file
-  trial.py --only crates/furb-session/src/host.rs --plant crates/furb-session/src/host.rs OLD NEW --build -- python3 check/breaks.py newer
-        the last commit with these open changes alone, as a landing of them would be. While others have half an edit open, the whole tree may not build
-  trial.py main -- uv run -q --no-project check/orders.py --walk 150 7
+  cargo xtask try HEAD -- cargo xtask check window:mouse
         is this red mine or that of main? Several revisions are merged in their order first, so it also shows what two branches do together
-  trial.py --since '3 hours ago' -- uv run -q --no-project check/orders.py --walk 766 7
+  cargo xtask try window/widgets.py -- uv run -q --no-project check/window.py mouse --and uv run -q --no-project check/window.py tips
+        several commands at once on one copy and one build, with the exit code of each
+  cargo xtask try -- COMMAND
+        all that is open in your tree, the edits of others too
+  cargo xtask try --since '3 hours ago' -- uv run -q --no-project check/orders.py --walk 766 7
         on which commits a walk breaks. A change of a kit, a program or the engine draws another walk for the same number, so a walk that holds
         now proves no repair. It plays each commit that changed one of the PATHs, by default all that a walk is drawn from
 
-A command that starts furb gets the program of your tree, or the one that FURB names, with the texts of the copy. When Rust differs, say --build: it copies target and builds there.
-It gives the exit code of the command, and the copy goes at the end."""
-import argparse, concurrent.futures, os, pathlib, shutil, subprocess, sys
+It finds by itself which furb the command plays: the newest that landed, or one that it builds when the Rust differs from that, always with the texts of the copy. $FURB names another one.
+A copy is a folder try<n> of its own that the next call takes again, so a build after an edit takes seconds. Each call makes it anew from main and your files as they stand then: no work lives in it, and one that rests for hours goes.
+It gives the exit code of the command."""
+import argparse, concurrent.futures, contextlib, fcntl, itertools, os, pathlib, shutil, subprocess, sys, tempfile, time
 
 DRAWN = ["check/orders.py", "text", "interpreter", "kits"]
+RUST = ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]  # all that a build of furb reads
+RESTS = 12 * 3600  # seconds after which a copy that nobody took goes, with what was built in it
 
-def git(*words, at=".", ok=(0,)):
-  got = subprocess.run(["git", *words], cwd=at, capture_output=True, text=True)
-  if got.returncode not in ok: sys.exit(f"git {' '.join(words[:3])}: {got.stderr.strip()}")
+def git(*words, at=".", ok=(0,), **env):
+  got = subprocess.run(["git", *map(str, words)], cwd=at, capture_output=True, text=True, env={**{k: v for k, v in os.environ.items() if k[:4] != "GIT_"}, **env})
+  if got.returncode not in ok: sys.exit(f"git {' '.join(map(str, words[:3]))}: {got.stderr.strip()}")
   return got.stdout
 
-def place():
-  """Beside the first working copy, with a short name: the path of a socket has room for 104 bytes."""
-  return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parents[1] / ".tmp"
+def main_folder(): return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parent
 
 def together(revs):
   """The commit that these revisions give when they are merged in this order. It stands on no branch."""
@@ -39,55 +47,142 @@ def together(revs):
     at = git("commit-tree", tree, "-p", at, "-p", rev, "-m", "to look at").strip()
   return at
 
-def copy(revs=(), without=(), plants=(), name="trial", only=()):
-  """A clone with these revisions, or with the last commit and each open change of this tree but those left out, or `only` these."""
-  tree, to = pathlib.Path(git("rev-parse", "--show-toplevel").strip()), place() / f"{name}-{os.getpid()}"
-  to.parent.mkdir(exist_ok=True)
-  git("clone", "-q", "--shared", str(tree), str(to))
-  if revs: git("checkout", "-q", "--detach", together(revs), at=to)
-  else:
-    open_ = {*git("diff", "--name-only", "--no-renames", "-z", "HEAD", at=tree).split("\0"), *git("ls-files", "-o", "--exclude-standard", "-z", at=tree).split("\0")} - {""}
-    if same := {*without, *only} - open_: shutil.rmtree(to); sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(sorted(open_)) or 'none'}")
-    for file in {*only} or open_ - {*without}:
-      (to / file).unlink(missing_ok=True)
-      if (tree / file).exists(): (to / file).parent.mkdir(parents=True, exist_ok=True); shutil.copy2(tree / file, to / file)
-  for file, old, new in plants:
-    text = (to / file).read_text()
-    if text.count(old) != 1: shutil.rmtree(to); sys.exit(f"{file} holds {old[:80]!r} {text.count(old)} times, and a plant needs one")
-    (to / file).write_text(text.replace(old, new))
-  return tree, to
+def stands(tree, words=(), without=(), over=None):
+  """The commit to play: these revisions, or the last one with what is open in this tree, at these paths alone when some are named, and the files of a folder over it. It touches no file and no index there."""
+  known = lambda word: (tree / word).exists() or git("ls-files", "--", word, at=tree)  # a file that you took away is a path too
+  paths = [os.path.relpath(pathlib.Path(word).absolute(), tree) for word in words if known(word)]
+  revs = [word for word in words if not known(word)]
+  if revs and (paths or without or over): sys.exit(f"name paths or revisions, and not both: {' '.join(revs)} is no path here")
+  if revs: return together(revs)
+  with tempfile.TemporaryDirectory() as own:
+    env = {"GIT_INDEX_FILE": f"{own}/index"}
+    git("read-tree", "HEAD", at=tree, **env)
+    if paths or not over: git("add", "-A", "--", *(paths or ["."]), at=tree, **env)
+    if over:
+      over = pathlib.Path(over).resolve()
+      for file in (file for file in over.rglob("*") if file.is_file()):
+        name, blob = file.relative_to(over).as_posix(), git("hash-object", "-w", file, at=tree).strip()
+        git("update-index", "--add", "--cacheinfo", f"{'100755' if os.access(file, os.X_OK) else '100644'},{blob},{name}", at=tree, **env)
+        made = getattr(over.stat(), "st_birthtime", over.stat().st_ctime)
+        if news := git("log", f"--since={int(made)}", "--format=%h %s", "--", name, at=tree).splitlines(): print(f"main changed {name} since you made {over.name}, so take that in before you land: {news[0][:120]}", file=sys.stderr, flush=True)
+    open_ = git("diff", "--cached", "--name-only", "--no-renames", "HEAD", at=tree, **env).split("\n")[:-1]
+    if same := [path for path in without if path not in open_]: sys.exit(f"nothing is changed in {', '.join(same)}. The open changes are {', '.join(open_) or 'none'}")
+    for path in paths:
+      if path != "." and not any(name == path or name.startswith(path + "/") for name in open_): print(f"{path} has no open edit, so it is as the last commit has it", file=sys.stderr, flush=True)
+    if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)
+    return git("commit-tree", git("write-tree", at=tree, **env).strip(), "-p", "HEAD", "-m", "to look at", at=tree).strip()
 
-def runs(command, at, tree, **how):
-  """Run it there. No name of git goes along, and the texts are always those of the copy."""
+@contextlib.contextmanager
+def held(home, key):
+  """A folder that no other run holds: the one that had this key last, whose build fits best, then the one that rests longest, then a new one. The system frees it when its holder dies."""
+  mark = lambda one: home / f"{one.name}.lock"
+  since = lambda one: mark(one).stat().st_mtime if mark(one).exists() else 0
+  old = sorted((one for one in home.glob("try*") if one.name[3:].isdigit()), key=lambda one: (not mark(one).exists() or mark(one).read_text() != key, since(one)))
+  for to in itertools.chain(old, (home / f"try{n}" for n in itertools.count())):
+    file = open(mark(to), "a+")
+    try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: file.close(); continue
+    break
+  with file:
+    file.truncate(0); file.write(key); file.flush()
+    try: yield to
+    finally: os.utime(mark(to))
+
+def rest(home):
+  """Takes away each copy that nobody took for hours."""
+  for one in home.glob("try*"):
+    lock = home / f"{one.name}.lock"
+    if not one.name[3:].isdigit() or not lock.exists() or time.time() - lock.stat().st_mtime < RESTS: continue
+    with open(lock, "a+") as file:
+      try: fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+      except BlockingIOError: continue
+      with alone(home): git("worktree", "remove", "--force", one, ok=(0, 128))
+
+@contextlib.contextmanager
+def alone(home):
+  """One at a time changes the list of the worktrees of git."""
+  with open(home / "try.lock", "a+") as file: fcntl.flock(file, fcntl.LOCK_EX); yield
+
+@contextlib.contextmanager
+def copy(words=(), without=(), plants=(), over=None, at=None):
+  """A tree of its own that holds this commit with these faults, and nothing that a run before left but what it built. git writes the files that differ and no other, so cargo builds those alone."""
+  tree, home = pathlib.Path(git("rev-parse", "--show-toplevel").strip()), main_folder().parent / ".tmp"  # beside the main folder, with a short name: the path of a socket has room for 104 bytes
+  at = at or stands(tree, words, without, over)
+  home.mkdir(exist_ok=True)
+  with held(home, " ".join(sorted([*words, over or ""]))) as to:
+    if (to / ".git").exists():
+      pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-path", "index.lock", at=to).strip()).unlink(missing_ok=True)  # of a run that was killed
+      git("checkout", "-q", "-f", "--detach", at, at=to)
+      git("clean", "-ffdqx", "-e", "/target", at=to)
+    else:
+      with alone(home): git("worktree", "prune"); git("worktree", "add", "-q", "-f", "--detach", to, at)
+    for file, old, new in plants:
+      text = (to / file).read_text()
+      if text.count(old) != 1: sys.exit(f"{file} holds {old[:80]!r} {text.count(old)} times, and a plant needs one")
+      (to / file).write_text(text.replace(old, new))
+    yield tree, to
+  rest(home)
+
+def seeded(target, own, names):
+  """Begins with what was built before of the crates from outside. What was built of ours names another folder, and is built again."""
+  own.mkdir(exist_ok=True)
+  for name in names:
+    if (own / name).exists() or not (target / name).exists(): continue
+    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(target / name), str(own / f"{name}.new")], stderr=subprocess.DEVNULL)  # a build there may take a file away meanwhile
+    for old in "incremental", "debug/incremental": shutil.rmtree(own / f"{name}.new" / old, ignore_errors=True)
+    (own / f"{name}.new").rename(own / name)
+
+def readied(command, to):
+  """The environment in which the command plays the right furb. It builds only when the Rust there is not that of the newest that landed."""
   env = {k: v for k, v in os.environ.items() if k[:4] != "GIT_" and k not in ("FURB", "FURB_ROOT", "FURB_BIN")}
-  furb = os.environ.get("FURB") or str(tree / "target/debug/furb")
-  if not (at / "target").exists() and pathlib.Path(furb).exists(): env |= {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(at)}
+  main = main_folder()
+  ready, landed = (main / "target/ready").resolve(), main.parent / ".tmp/furb-v2-land/target"
+  furb, cargo = os.environ.get("FURB") or str(ready / "furb"), command[0] == "cargo"
+  differs = subprocess.run(["git", "diff", "--quiet", ready.name, "--", *RUST], cwd=to, capture_output=True).returncode  # what is no commit here differs too
+  if cargo: seeded(main / "target", to / "target", ("debug", "door", "lint")); return env  # it builds what it needs
+  if differs and "FURB" not in os.environ:
+    began = time.time()
+    with open(main / ".git/land.lock", "a+") as file:  # no landing builds there meanwhile
+      if landed.exists() and not (to / "target/release").exists(): fcntl.flock(file, fcntl.LOCK_SH); seeded(landed, to / "target", ("release",))
+    if code := subprocess.run(["nice", "-n", "10", "cargo", "build", "-q", "-j", "8", "--workspace", "--release"], cwd=to, env=env).returncode: sys.exit(code)  # as a landing builds it, since another choice of crates builds those from outside again
+    print(f"[furb was built in {time.time() - began:.0f} s]", file=sys.stderr, flush=True)
+    furb = str(to / "target/release/furb")
+  return env | {"FURB": furb, "FURB_BIN": furb, "FURB_ROOT": str(to)}
+
+def runs(command, at, env, **how):
+  if not shutil.which(command[0], path=env.get("PATH")) and not (at / command[0]).exists(): sys.exit(f"{command[0]} is no program: say it as you would in the folder of the repository, such as python3 check/stories.py")
   return subprocess.run(command, cwd=at, env=env, **how)
+
+def beside(commands, to):
+  """Runs several commands at once on one copy, and tells what each said once it ended."""
+  def one(command): return command, runs(command, to, readied(commands[0], to), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL, text=True, errors="replace")
+  readied(commands[0], to)  # one build for all
+  with concurrent.futures.ThreadPoolExecutor(len(commands)) as pool:
+    codes = []
+    for ended in concurrent.futures.as_completed([pool.submit(one, command) for command in commands]):
+      command, got = ended.result()
+      codes.append(got.returncode)
+      print(f"== exit {got.returncode}: {' '.join(command)}\n{got.stdout.rstrip()}", flush=True)
+  return max(codes, key=abs)
 
 def since(when, paths, command):
   commits = git("log", f"--since={when}", "--format=%h %cd %s", "--date=format:%H:%M", "--", *(paths or DRAWN)).splitlines()
   if not commits: sys.exit(f"no commit since {when} changed {' '.join(paths or DRAWN)}")
-  def one(n):
-    tree, to = copy([commits[n].split()[0]], name=f"trial{n}")
-    try: got = runs(command, to, tree, capture_output=True, text=True); return got.returncode, ((got.stdout + got.stderr).strip().splitlines() or [""])[-1][:200]
-    finally: shutil.rmtree(to, ignore_errors=True)
-  with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(one, range(len(commits)))]
+  def one(line):
+    with copy(at=line.split()[0]) as (_, to): got = runs(command, to, readied(command, to), capture_output=True, text=True)
+    return got.returncode, ((got.stdout + got.stderr).strip().splitlines() or [""])[-1][:200]
+  with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(one, commits)]
   for line, (code, last) in zip(commits, told): print(f"{'breaks' if code else 'holds '} {line[:80]}{' | ' + last if code else ''}")
   return any(code for code, _ in told)
 
 def main():
-  if "--" not in sys.argv: sys.exit(__doc__)
+  if "--" not in sys.argv or not sys.argv[sys.argv.index("--") + 1:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   ask = argparse.ArgumentParser(usage=__doc__)
-  ask.add_argument("revs", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--only", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--build", action="store_true"); ask.add_argument("--since")
-  given, command = ask.parse_args(sys.argv[1:cut]), sys.argv[cut + 1:]
-  if given.since: return since(given.since, given.revs, command)
-  tree, to = copy(given.revs, given.without, given.plant, only=given.only)
-  try:
-    if given.build:
-      if (tree / "target").exists(): subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(tree / "target"), str(to / "target")], check=True)
-      subprocess.run(["cargo", "build", "-q", "-j", "4", "-p", "furb"], cwd=to, check=True)
-    return runs(command, to, tree).returncode
-  finally: shutil.rmtree(to, ignore_errors=True)
+  ask.add_argument("words", nargs="*"); ask.add_argument("--without", action="append", default=[]); ask.add_argument("--plant", nargs=3, action="append", default=[]); ask.add_argument("--over"); ask.add_argument("--since")
+  given, command = ask.parse_intermixed_args(sys.argv[1:cut]), sys.argv[cut + 1:]
+  if given.since: return since(given.since, given.words, command)
+  commands = [[*part] for join, part in itertools.groupby(command, lambda word: word == "--and") if not join]
+  with copy(given.words, given.without, given.plant, given.over) as (_, to): return beside(commands, to) if len(commands) > 1 else runs(command, to, readied(command, to)).returncode
 
 if __name__ == "__main__": sys.exit(main())

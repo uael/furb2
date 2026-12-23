@@ -29,6 +29,11 @@ enum Task {
   },
   /// Land your paths of the main folder, or a branch, the one way into main: build, move main
   Land(Land),
+  /// Run a command on main with your files over it, and with no open edit of anybody else: `try PATH.. -- COMMAND`
+  Try {
+    #[arg(value_name = "PATH.. -- COMMAND", trailing_var_arg = true, allow_hyphen_values = true)]
+    _words: Vec<String>,
+  },
   /// Build furb of this tree and run it here
   Run {
     #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
@@ -105,11 +110,16 @@ impl Repo {
     Ok(Self { root: Path::new(&own).parent().context("xtask stands in no folder")?.to_owned() })
   }
 
-  /// Runs a program of this repository in Python, which names in its head what it needs. It says whether it held.
-  fn script(&self, file: &str, words: impl IntoIterator<Item = String>) -> Result<bool> {
+  /// A program of this repository in Python, which names in its head what it needs.
+  fn python(&self, file: &str, words: impl IntoIterator<Item = String>) -> Command {
     let mut uv = Command::new("uv");
     uv.args(["run", "-q", "--no-project"]).arg(self.root.join(file)).args(words).env("PYTHONDONTWRITEBYTECODE", "1");
-    Ok(uv.status().context("uv")?.success())
+    uv
+  }
+
+  /// Runs such a program, and says whether it held.
+  fn script(&self, file: &str, words: impl IntoIterator<Item = String>) -> Result<bool> {
+    Ok(self.python(file, words).status().context("uv")?.success())
   }
 
   /// Runs cargo on this tree behind all that a person does, and says whether it held.
@@ -129,6 +139,10 @@ impl Repo {
         self.script("check/all.py", ["lint".to_owned()])
       }
       Task::Land(Land { what, after, long, look }) => self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what)),
+      Task::Try { .. } => {
+        let words = env::args().skip_while(|word| word != "try").skip(1); // clap takes a first `--` away
+        bail!("uv: {}", self.python(".agents/skills/testing/trial.py", words).exec()) // so the exit code is that of the command
+      }
       Task::Run { words } => {
         if !self.cargo(&["build", "-q", "-j", "4", "-p", "furb"])? {
           return Ok(false);

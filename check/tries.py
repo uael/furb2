@@ -1,0 +1,108 @@
+"""tries.py: `cargo xtask try` plays main with the files of its caller over it, and nothing of anybody else.
+
+Each clone that stood beside the main folder was made since a check there broke on a half-written line of another. It plays the program on a small repository of its own, and each fault that it plants into it must be seen."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.tries]
+# when = "change"
+# reads = [".agents/skills/testing/trial.py"]
+# ///
+import os, pathlib, shutil, subprocess, sys, time
+sys.dont_write_bytecode = True
+from concurrent.futures import ThreadPoolExecutor
+from kills import ROOT, TMP, goes, sweep
+
+PROGRAM = ROOT / ".agents/skills/testing/trial.py"
+class Room:
+  """A main folder with an open edit of its caller, one of another and a file that he took away."""
+  def __init__(self, folder, text):
+    self.at, self.program = folder / "furb", folder / "trial.py"
+    self.at.mkdir(parents=True); self.program.write_text(text)
+    self.put(mine="one", other="one", gone="one", kept="one")
+    self.git("init", "-q", "-b", "main"); self.git("add", "-A"); self.git("commit", "-q", "-m", "a", GIT_COMMITTER_DATE="2026-01-01T00:00:00")  # long before the draft, since git counts whole seconds
+    self.put(mine="two", other="half a li"); (self.at / "gone").unlink()
+
+  def put(self, **files):
+    for name, text in files.items(): (self.at / name).write_text(text)
+  def git(self, *words, **env): return subprocess.run(["git", "-c", "user.name=a", "-c", "user.email=a", *words], cwd=self.at, env={**os.environ, **env}, capture_output=True, text=True, check=True).stdout
+  def tries(self, *words):
+    env = {**os.environ, "FURB": "/usr/bin/true", **{f"GIT_{who}_{what}": "a" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}}
+    got = subprocess.run([sys.executable, "-B", self.program, *words], cwd=self.at, env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    return got.returncode, got.stdout.strip(), got.stderr.strip()
+
+def files(room):
+  """What stands in the copy: his files, and nothing that another has open or that a run left."""
+  code, said, wrong = room.tries("mine", "gone", "--", "sh", "-c", "cat mine other; ls gone 2>&1 | grep -c '^gone$'; true")
+  if (code, said.split()) != (0, ["twoone0"]): return f"a line of another breaks it: {code} {said} {wrong}"
+  if (got := room.tries("mine", "gone", "--without", "mine", "--", "cat", "mine"))[:2] != (0, "one"): return f"a file that is left out: {got}"
+  if (got := room.tries("mine", "--plant", "mine", "two", "bad", "--", "sh", "-c", "cat mine; echo left > left; mkdir -p target; echo built > target/x"))[:2] != (0, "bad"): return f"a planted fault: {got}"
+  if (got := room.tries("mine", "--", "sh", "-c", "cat mine target/x; ls left 2>/dev/null; exit 5"))[:2] != (5, "twobuilt"): return f"what a run left is there for the next, or its build is not: {got}"
+  if (got := room.tries("HEAD", "--", "cat", "mine", "other"))[1] != "oneone": return f"main alone: {got}"
+
+def draft(room):
+  """The files of a folder of his over main, and a word when main changed one of them since."""
+  own = room.at.parent / "draft"
+  (own / "deep").mkdir(parents=True); (own / "deep/new").write_text("new"); (own / "other").write_text("mine")
+  if (got := room.tries("--over", str(own), "--", "cat", "mine", "other", "deep/new"))[:2] != (0, "oneminenew") or got[2]: return f"a draft beside the tree: {got}"
+  room.put(late="late"); room.git("add", "late"); room.git("commit", "-q", "-m", "b"); (own / "late").write_text("old")
+  if "main changed late since" not in (got := room.tries("--over", str(own), "--", "cat", "late"))[2] or got[1] != "old": return f"main went on: {got}"
+
+def pair(room):
+  """Two at once have a folder each, the next call takes its own again, and one that rests for long goes."""
+  def beside(name):
+    got = room.tries(name, "--", "sh", "-c", f"touch ../here-{name}; until [ -e ../here-mine ] && [ -e ../here-other ]; do sleep 0.05; done; cat {name}; echo; pwd")
+    (room.at.parent / f".tmp/here-{name}").touch()  # one that never began holds the other for ever
+    return got
+  with ThreadPoolExecutor(2) as pool: both = [*pool.map(beside, ("mine", "other"))]
+  if any(code for code, *_ in both): return f"two at once share a folder: {both}"
+  texts, folders = zip(*(said.split("\n") for _, said, _ in both))
+  if texts != ("two", "half a li") or len({*folders}) != 2: return f"two at once share a folder: {both}"
+  for at, other in folders, folders[::-1]:
+    os.utime(f"{other}.lock", (time.time() - 3600,) * 2)  # the other one rests for longer, so that alone would choose it. An hour is too short for it to go
+    if (got := room.tries("mine" if at == folders[0] else "other", "--", "pwd"))[1] != at: return f"the copy of the same files is not taken again: {got} of {folders}"
+  os.utime(f"{folders[1]}.lock", (time.time() - 30 * 24 * 3600,) * 2)
+  room.tries("mine", "--", "true")
+  if pathlib.Path(folders[1]).exists() or len(room.git("worktree", "list").splitlines()) != 2: return "a copy that rests for weeks stays"
+
+def ends(room):
+  """A run that was killed holds nobody up, and the worst exit code of several is the one of all."""
+  at = room.tries("mine", "--", "pwd")[1]
+  pathlib.Path(room.git("-C", at, "rev-parse", "--path-format=absolute", "--git-path", "index.lock").strip()).write_text("")
+  if (got := room.tries("mine", "--", "cat", "mine"))[:2] != (0, "two"): return f"a run that was killed stops the next: {got}"
+  if (got := room.tries("mine", "--", "sh", "-c", "exit 0", "--and", "sh", "-c", "echo no; exit 4"))[0] != 4 or "== exit 4: sh -c echo no; exit 4\nno" not in got[1]: return f"the exit code of one of several: {got}"
+
+def judged(laws, room):
+  """The first of these laws that does not hold."""
+  before = room.git("status", "--porcelain")
+  if wrong := laws(room): return wrong
+  if (after := room.git("status", "--porcelain")) != before and laws is not draft: return f"the tree of the caller changed: {before} {after}"
+
+PLANTS = [  # what is broken in the program, the law that sees it, and the part that holds this law
+  ("a line of another breaks it", files, '*(paths or ["."])', '*["."]'),
+  ("a draft beside the tree", draft, "if paths or not over: git(", "if True: git("),
+  ("main went on", draft, "if news := git(", "if news := '' and git("),
+  ("a file that is left out", files, 'if without: git("reset", "-q", "HEAD", "--", *without, at=tree, **env)', "pass"),
+  ("what a run left is there for the next", files, 'git("clean", "-ffdqx", "-e", "/target", at=to)', "pass"),
+  ("two at once share a folder", pair, "fcntl.LOCK_EX | fcntl.LOCK_NB)\n    except BlockingIOError: file.close(); continue", "fcntl.LOCK_SH)\n    except BlockingIOError: file.close(); continue"),
+  ("a run that was killed", ends, 'at=to).strip()).unlink(missing_ok=True)', "at=to).strip())"),
+  ("the exit code", ends, "return max(codes, key=abs)", "return 0"),
+  ("the copy of the same files", pair, "mark(one).read_text() != key", "False"),
+  ("a copy that rests", pair, "< RESTS: continue", "< RESTS or True: continue"),
+]
+
+def main():
+  folder, right = TMP / f"furb-tries/{os.getpid()}", PROGRAM.read_text()
+  plays = [(laws, right) for laws in (files, draft, pair, ends)]
+  for law, laws, old, new in PLANTS:
+    if right.count(old) != 1: sys.exit(f"the fault for {law!r} finds its place {right.count(old)} times")
+    plays.append((laws, right.replace(old, new)))
+  def one(n): (folder / f"{n}").mkdir(parents=True); return judged(plays[n][0], Room(folder / f"{n}", plays[n][1]))
+  goes(folder); sweep(folder.parent)
+  try:
+    with ThreadPoolExecutor(len(plays)) as pool: said = [*pool.map(one, range(len(plays)))]
+  finally: shutil.rmtree(folder, ignore_errors=True)
+  if wrong := [one for one in said[:4] if one]: sys.exit("\n".join(f"FAULT {one}" for one in wrong))
+  if missed := [f"NOT SEEN: {law}: {got}" for (law, *_), got in zip(PLANTS, said[4:]) if law not in (got or "")]: sys.exit("\n".join(missed))
+  print(f"each law holds, and {len(PLANTS)} planted faults are seen")
+
+if __name__ == "__main__": main()

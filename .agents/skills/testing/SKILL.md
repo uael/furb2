@@ -53,18 +53,19 @@ Each step costs far more than the one above it and says less of where the fault 
 | What does the tree break as it stands? | `cargo xtask check`. It plays what differs from main, the open edits of the others too, and skips what held on the same files |
 | Does this one hold? | `cargo xtask check lint window:mouse,rewinds! breaks:slow`, all in one call. It builds first, and plays nothing when the build fails |
 | The same, when I changed only `text/`, `interpreter/kernel.py` or a kit | No build: `uv run --no-project check/orders.py <words of the scene>`, or `FURB=<main>/target/ready/furb FURB_BIN=$FURB FURB_ROOT=$PWD python3 check/breaks.py back` |
-| Does my case fail without my repair? | `trial.py --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
-| Does a check see this fault? | `trial.py --plant <file> <old> <new> -- <command>` |
+| Does it hold with my files on main, whatever others have open? | `cargo xtask try <path>.. -- <command>`, and `--and <command>` plays one more beside it. Without a word before `--` it takes all that is open |
+| Does my case fail without my repair? | `cargo xtask try <path>.. --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
+| Does a check see this fault? | `cargo xtask try <path>.. --plant <file> <old> <new> -- <command>` |
 | What in this function does no check see? | `mutants.py <file> <function>... -- <command>` |
-| Is this red mine or main's? | `trial.py main -- <command>`. With no build it is `FURB=$PWD/target/ready/furb FURB_ROOT=$PWD/target/ready python3 check/breaks.py <case>`, which plays what landed last. Look at `git log -- <case>` too: words that a landing changed stay in a case that nobody played |
-| Do two branches break it only together? | `trial.py main <one> <other> -- <command>` |
-| Since when does this walk break? | `trial.py --since '3 hours ago' -- uv run --no-project check/orders.py --walk <number> <seed>` |
+| Is this red mine or main's? | `cargo xtask try main -- <command>`. With no build it is `FURB=$PWD/target/ready/furb FURB_ROOT=$PWD/target/ready python3 check/breaks.py <case>`, which plays what landed last. Look at `git log -- <case>` too: words that a landing changed stay in a case that nobody played |
+| Do two branches break it only together? | `cargo xtask try main <one> <other> -- <command>` |
+| Since when does this walk break? | `cargo xtask try --since '3 hours ago' -- uv run --no-project check/orders.py --walk <number> <seed>` |
 | What happens in this walk? | `check/orders.py --walk <number> <seed> '--see=me.used'`: each event, its calls, and that value after each |
 | What does the real program do when ...? | `probe.py <cases>`: one function for each question, with no build |
 | What did this session do, and what does it wait for? | `python3 check/log.py <folder>` |
 | Does the session that broke go on with my repair? | Copy its home and its room into the folders of a `Session` of `check/kills.py`, with a script as its model, and start the daemon there |
 
-`trial.py`, `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed.
+`cargo xtask try`, which is `trial.py`, and `mutants.py` and `probe.py` stand in `.agents/skills/testing/`, and each says its words when you call it with none. They work on a copy, so nobody who shares your tree is disturbed. `try` keeps what it built for the next call: the first build of Rust in a copy takes two minutes, and one after an edit some 10 s.
 A build joined to its checks by `;` once failed, and eight scenarios held on the program from before the change. So let `cargo xtask check` build, or join them by `&&`.
 
 ## 4. See it fail, for the right reason
@@ -85,14 +86,14 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 - To prove that something does not wait for a limit, set that limit to a minute in the check. Never count tenths of a second.
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
-- Each test has a folder, a server and a port of its own, and ends its processes. Cases and planted faults of a `try.py` run at once.
+- Each test has a folder, a server and a port of its own, and ends its processes. Those that they began too: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Cases and planted faults of a `try.py` run at once.
 - A check that runs others says each result as it ends, and gives each a limit. One that gathered them was silent for 20 minutes, and nobody could say which stood still.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 
 ## 6. When it is red
 A test that fails sometimes is a defect. Look for the race in the product first, then in the test.
-1. **Is it yours?** `trial.py main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already. To find the commit that broke it, play the tree of each commit with one build and then one tree with each build: the texts come from the tree, so when both changed at once a landing of Rust was blamed for a line of the window.
-2. In a tree that others write in, a case reads their open changes too, and a merge with conflict marks stops each session that starts. `trial.py HEAD -- <command>` plays it without them.
+1. **Is it yours?** `cargo xtask try main -- <command>`. Each new kit moves all walks, so a walk that breaks after your change may break on main too. Merge main first: twice in an hour the repair stood there already. To find the commit that broke it, play the tree of each commit with one build and then one tree with each build: the texts come from the tree, so when both changed at once a landing of Rust was blamed for a line of the window.
+2. In a tree that others write in, a case reads their open changes too, and a merge with conflict marks stops each session that starts. `cargo xtask try <your paths> -- <command>` plays it without them.
 3. **Make it small.** Take events out one at a time while the same law still breaks. Then read what is left.
 4. A walk that held again is no repair, since any change draws another walk for the same number. The proof is a scene with that order in it.
 5. After a change of the engine, the kernel or a kit, play new walks once: `check/orders.py 3000 <four new seeds>`. The check plays the same ones each time, and on a main that had passed them each of four other seeds broke a law.

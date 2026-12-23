@@ -15,7 +15,7 @@ answer, until, rows, file, end (a SIGKILL of the daemon), begin_again. law(holds
   SEEN                     a reply that answers with the last five turns that the agent read
 It plays target/debug/furb, or the program that FURB names, on the texts of this tree, so an edit of text/ or of a kit shows at once. A case that
 proves a repair then goes into check/cases/<name>.py, where it is a case of check/breaks.py. It exits 1 when one breaks."""
-import concurrent.futures, json, os, pathlib, subprocess, sys
+import concurrent.futures, json, os, pathlib, shutil, subprocess, sys
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", *sys.argv])
 sys.dont_write_bytecode = True
@@ -50,6 +50,7 @@ def main():
     except Exception as why: fault = f"{type(why).__name__}: {str(why)[:900]}"
     finally:
       if s: breaks.over(s)
+      if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # that of a case that breaks stays for an hour, to be read
     return name, got, fault
   with concurrent.futures.ThreadPoolExecutor(4) as pool: told = [*pool.map(play, names or cases)]
   for name, got, fault in told: print(f"## {name}: {'BREAKS ' + fault if fault else json.dumps(got, default=str, ensure_ascii=False)[:2500]}")

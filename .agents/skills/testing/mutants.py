@@ -5,8 +5,8 @@
 It makes each edit that still compiles in a copy of your tree, one at a time: a statement is dropped, a condition is turned round, one part of an
 `and` or an `or` goes, a filter of a comprehension lets all through. Then it runs COMMAND there. An edit SURVIVES when the command holds: either no
 rule asks for that code, so it can go, or a rule has no proof, so write one. It first runs the command on the right text, and stops when that
-fails. An edit that raises is caught too and proves little, so read what survives and not the count. For one edit of Rust take trial.py --plant with --build."""
-import ast, shutil, subprocess, sys
+fails. An edit that raises is caught too and proves little, so read what survives and not the count. For one edit of Rust take --plant of `cargo xtask try`."""
+import ast, subprocess, sys
 import trial
 
 def edits(path, raw, names):
@@ -33,9 +33,9 @@ def edits(path, raw, names):
     except SyntaxError: continue
     yield f"{node.lineno}: {what}: {' '.join(text(said).split())[:110]}", whole
 
-def holds(command, at, tree, most):
+def holds(command, at, env, most):
   """Whether it ended well within its time. What runs for ever sees the edit too."""
-  try: got = trial.runs(command, at, tree, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=most)
+  try: got = trial.runs(command, at, env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=most)
   except subprocess.TimeoutExpired: return False, "it never ended"
   return not got.returncode, got.stdout[-1500:]
 
@@ -43,16 +43,15 @@ def main():
   if "--" not in sys.argv[3:]: sys.exit(__doc__)
   cut = sys.argv.index("--")
   file, names, command = sys.argv[1], sys.argv[2:cut], sys.argv[cut + 1:]
-  tree, to = trial.copy(name="mutants")
-  try:
-    good, said = holds(command, to, tree, 600)
+  with trial.copy() as (_, to):
+    env = trial.readied(command, to)
+    good, said = holds(command, to, env, 600)
     if not good: sys.exit(f"on the right text this fails, so it shows nothing:\n{said}")
     raw, left, count = (to / file).read_bytes(), 0, 0
     for what, whole in edits(file, raw, names):
       (to / file).write_bytes(whole); count += 1
-      if holds(command, to, tree, 120)[0]: left += 1; print(f"SURVIVES {what}", flush=True)
+      if holds(command, to, env, 120)[0]: left += 1; print(f"SURVIVES {what}", flush=True)
     print(f"{count} edits, {left} survive")
     return left > 0
-  finally: shutil.rmtree(to, ignore_errors=True)
 
 if __name__ == "__main__": sys.exit(main())

@@ -29,7 +29,8 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   landings, so it holds no open edit of another, a text that somebody has half written breaks no build, and no two ever meet at the index of git. A folder whose owners commit by path on main, and a landing
   that builds what stands there 74: one commit that does not build stops each landing, and main has it before the build. A branch of that folder, landed whole 0: it brought the unfinished commits of others. A
   branch for each author, made beside the folder 55: the same commit, with a name to keep and to remove. A hook refuses a commit by hand on main and names the command (78), since an agent follows its habit.
-  The quick checks of a commit do not run in such a landing (70): they would hold the others for up to 11 s, and `land --after` plays them on main.
+- **How one tries his change beside others.** `cargo xtask try <path>.. -- <command>`, 88: main with these files over it, in a copy that each call makes anew and whose build stays, 7 s after an edit in place of 102 s. A copy that goes with its command 45: the experts made trees of their own beside it. One with a name 55: work lives in it once more.
+- **Who names the trees beside the main folder.** `check/trees.py`, at `cargo xtask land --look` and `--after`, 84, by files whose content main never had. By commits that main lacks 30: a landing takes files, so nearly each tree has some.
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. As many of the long ones at once as
@@ -44,11 +45,10 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
   puts the hook in its place, since git takes none from a clone.
 - **What a landing builds.** The release build, 90, since a person uses it. Beside our crates with no optimization the window draws 100 frames a second under the wheel in place of 51, a step takes 2.3 to 3.3 ms of processor in place of 4.0, and the
-  program 18 MB in place of 38. The last eight changes of Rust built in 2.5 s each and 5.3 at most, and with no optimization in 1.4 and 2.8. Our crates at level 2 in the build of the checks 80: as fast to use, but 3.9 s and 10.7 to build. The quick one
+  program 18 MB in place of 38. Our crates at level 2 in the build of the checks 80: as fast to use, but 3.9 s and 10.7 to build. The quick one
   at once and the optimized one after it 45: two takeovers of each session, to save 1 s. Only the first landing, and one that changes a crate from outside, takes a minute more. The checks build with no optimization, and see a broken `debug_assert`.
 - **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
-  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
-  it dropped a part of its store: measure again before it is taken for cold builds.
+  6.4 s. A store beside cargo, mr-boxington 2.4.0, 40: a build after an edit took 12.2 s with it.
 - **What keeps it fast.** A check has 30 s by the clock from its own start. One that takes longer is stopped at once with all that it started, as red, and says where it stood, what it used and whose it is, 86.
   The checks of a change start together, so these 30 s hold for all of them. One clock for the whole run, with its builds, 70: a red that names no test teaches people to pass over red. The processor alone, 120 s for all, 45: it told of a slow
   check only after its end, and one that waits uses no processor. The build of what changed is told apart and has no bound. What was stopped is no verdict on the files, so a busy machine leaves no false fault behind. The checks that took longer
@@ -74,7 +74,7 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
   and said what he knew. One that a signal ended is played again, since it says nothing of the files. `check/door.py` holds all this.
 - **At which priority the checks run.** `nice -n 10`, 90. At 15 and more macOS keeps a program on its four slow cores: 600 walks took 11 s and 50 s of processor there, and 4 s and 27 s at 10. A person who types still goes first.
 - **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
-  into a folder. So the door builds into `target/door`, where its start takes 0.3 s beside a build in place of 7, and clippy into `target/lint`, for 410 MB and one long first run: neither shares anything with a build. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
+  into a folder. So the door builds into `target/door`, where its start takes 0.3 s beside a build in place of 7, and clippy into `target/lint`, for 410 MB and one long first run: neither shares anything with a build. One lock for all 30: one check
   held it for 187 s while five commands waited, at a load of 18 on 14 cores.
 
 - **A debt that is accepted for now** stands in its check as a number that may only fall, 88. As a red check (0) no whole run ends green, so its verdict says nothing.
