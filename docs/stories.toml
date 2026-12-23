@@ -96,6 +96,8 @@ lines = [
   { says = "While the machine is loaded he sees which agent, and which command of it, loads it.", at = "window" },
   { says = "At each reply he can see what made the model be asked, and which messages and requests are still open.", at = "window" },
   { says = "For long work he reads what the agent means to do next, as its steps before they come, and can change them.", at = "window" },
+  { says = "In the past of an agent he reads, in order, all that it was given and all that ran, also what furb and its kits did by themselves.", at = "window" },
+  { says = "When a model made up the result of a command, one row says so at that place, so he can tell it from a real result and from a fault of the window.", at = "window" },
 ]
 
 [[story]]
@@ -215,6 +217,7 @@ lines = [
   { says = "He can put a question off: it leaves the card, stays on the list of what is open, and nobody asks it again until he takes it up.", at = "kits/choose" },
   { says = "One message of his that answers several open questions by their numbers closes each of them.", at = "kits/choose" },
   { says = "When an agent cannot reach a file that he can, such as a picture behind a login, it asks him for that file at once and goes on with the rest.", at = "text" },
+  { says = "An agent puts more than words into its answer: a chart, a table that he sorts, a row of images, a form or a few buttons, and what he presses there comes back to it as his choice.", at = "window" },
 ]
 
 [[story]]
@@ -237,6 +240,10 @@ lines = [
   { says = "The skills of a person, of the project and of the plugins that he has are offered in one list of 3,000 tokens at most.", run = "walks:more skills than fit,where skills stand", at = "kits/skills" },
   { says = "An agent begins with all its skills at 65,000 tokens at most beside the files of its person, and holds no text twice.", at = "kits/memory", run = "skills + walks:a second name comes between two looks,a copy of the project for a try,a file is for somebody else" },
   { says = "What a person asked for stays known until a run shows it done, through each compaction and in the next session.", run = "window:wishes", at = "kits/wishes" },
+  { says = "From the context he goes to each earlier past of the agent, from one compaction to the one before.", at = "window" },
+  { says = "An image that he sends with a wish is kept with his words, and each agent that takes the wish later gets both, also in another session.", at = "kits/wishes" },
+  { says = "An agent that is ended before a compaction is first asked what it learned since the last time, also when a person ends it or the session.", at = "kits/learn" },
+  { says = "He sees whether an agent gets better from one compaction to the next: the tokens, the minutes and the repairs of a finished piece of work, and what it had changed in its way of work.", at = "kits/learn" },
 ]
 
 [[story]]
@@ -350,6 +357,7 @@ lines = [
   { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "window" },
   { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "window" },
   { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
+  { says = "Where the terminal can draw them, a project stands with its own small logo and a film in the talk plays there. Elsewhere a sign and the name stand in their place.", at = "window" },
 ]
 
 [[story]]
@@ -540,6 +548,9 @@ lines = [
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
   { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", at = "kits/rewind" },
+  { says = "In the changes he opens a talk at a line, several lines, a file, a folder or an image, the agent answers right there, he closes it when it is settled, and the page shows it as one row that leads there.", at = "kits/git" },
+  { says = "Beside the branch the pull request says by a sign and a color whether its checks run, passed or failed, and a press leads to the one that failed.", at = "kits/git" },
+  { says = "When he goes back and keeps the files, the agent reads which of them changed since that moment and that this work is done, so it begins nothing again.", at = "kits/rewind" },
 ]
 
 [[story]]
@@ -577,7 +588,7 @@ way = [
 lines = [
   { says = "What a person can do an agent can do, and the other way round.", run = "same-power", at = "text" },
   { says = "It reads what a command wrote so far, and answers its prompt, without a stop.", at = "crates/furb-machine" },
-  { says = "It runs a part of an earlier program again with a few words changed.", at = "text" },
+  { says = "It runs an earlier program again by naming only the words to change: what stood before the first change keeps its result and runs no second time, and the fault that it reads shows this call.", at = "text" },
   { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "text" },
   { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", at = "interpreter" },
   { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
@@ -611,6 +622,7 @@ lines = [
   { says = "A provider that he turns off writes nothing more from that moment, also when another one has the same model.", at = "crates/furb-session" },
   { says = "After another model is taken the context shows at once its share of what the new one can read, and the next compaction goes by it.", at = "kits/compact" },
   { says = "Once he has signed in to OpenRouter from the window, the next hold of the key dictates, with nothing to set and no restart.", at = "kits/openai" },
+  { says = "A reply that writes the same statement again and again is cut after a few of them, so a model that is caught in a loop costs cents and never dollars.", at = "text" },
 ]
 
 [[story]]
@@ -658,6 +670,9 @@ lines = [
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "window" },
   { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone", at = "kits" },
+  { says = "A small change of the window that he asks for in the window stands in it one minute after his words.", at = "window" },
+  { says = "He tries one change of his window after another, then finds them all in one list with what each changed, and keeps, drops or alters each before it goes to others.", at = "window" },
+  { says = "In any project, with no copy of the repository of furb, an agent turns a script, a skill or a wish of his into a kit, such as a list of tasks or a view of his pull requests. It is tried before others get it, and looks as if furb had brought it.", at = "kits" },
 ]
 
 [[story]]
@@ -677,6 +692,9 @@ lines = [
   { says = "What asks him for a key or a token that only he can make says step by step where he makes it and where he puts it.", at = "window" },
   { says = "A model that he sets for the whole session is taken by each agent of it from its next reply on.", at = "crates/furb-config" },
   { says = "The list of models names the exact version behind each name.", at = "kits/claude" },
+  { says = "The settings are one calm page in groups, one for each kit, with a search, and each value is changed in its own row by a choice, a switch or a word.", at = "window" },
+  { says = "Small work that furb does by itself, such as the name of a session, goes to a cheap model that he names, and to the next of his list when that one is not there.", at = "crates/furb-config" },
+  { says = "How much a model may read before its past gets shorter starts at what its maker gives, and he changes it for each model in the window.", at = "kits/compact" },
 ]
 
 [[story]]
@@ -782,6 +800,7 @@ lines = [
   { says = "A session runs on a worker of a cloud.", at = "interpreter" },
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "window" },
   { says = "furb runs on Windows, with its paths, drive letters and line ends, and until then it says so there and names the way that works.", at = "crates/furb" },
+  { says = "He opens any of his sessions in a browser with nothing to install, and reads, speaks and answers there as in the window.", at = "crates/furb-protocol" },
 ]
 
 [[story]]
@@ -818,6 +837,8 @@ lines = [
   { says = "He opens a function that an agent wrote to judge it, and after a change that he asked for its old and new lines stand there for his yes.", at = "window" },
   { says = "When an agent has recorded what it learned, one row says so, and a press shows what and in which file.", at = "kits/learn" },
   { says = "After a program failed, he and the agent can both look at the values that its names held at the failed line.", at = "interpreter" },
+  { says = "A function in code shows under the pointer how it is called and the first line of its documentation, beside the row and never on it, and a press opens its code there.", at = "window" },
+  { says = "In the code and in the changes a name shows its type under the pointer, a press lists each place that uses it, and a fault that the language server found stands at its line.", at = "window" },
 ]
 
 [[story]]
