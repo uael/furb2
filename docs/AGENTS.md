@@ -26,6 +26,7 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
   - What a program answers after he went back comes from `history`, since an agent that goes back takes the replies of its script again from there.
   - `/compact` asks twice before it ends, first for a `list[str]` and then for a dict: look at `asking.get().answer_type`, as `compacts.toml` does.
   - A row of the screen ends with its last word, so a pattern asks for no space after it.
+- A flow presses what he reads there, such as a result, and never the second place of a word: `exit 1#2` broke when a row was cut, with no fault in the window.
 - One line, one claim. A line that joined "he takes back a message" and "the next task waits in sight" hid that only the first one was built.
 - Ask while it thinks and while it writes, and read the clock: only a reply that writes already ends before the question is read.
 

@@ -17,7 +17,7 @@ A word of his is no entry of an inbox. In the reply in which you read it, it bec
 2. **A rule in its place**, when it says how to work: the skill, the agent file or the check of the part that it binds. Its owner writes it, so hand him the meaning.
 3. **Nothing**, when it asks, thanks, or says again what stands there. When he had to say it again, the line was wrong, buried or not done: find out which, and count it at the line.
 
-Write what holds now, in plain words of your own, with the day. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
+Write what holds now, in plain words of your own, with the day. Keep his measure, his case, his reason, his example and how strongly he said it: a precise wish that became "good to use" binds nobody. Of 2,412 points on one subject every fourth had a place that had lost such a part, and nobody had seen it, since each writer believed that all was in. So a second reader compares the line with the words. The form that no longer holds goes in the same change. Keep no quote and no list of messages: two versions of one wish contradict each other within days.
 
 He names one fault of a thing today, and the next ones in the days after. So open the thing in the running product before you write, and look for a line that says the opposite.
 
