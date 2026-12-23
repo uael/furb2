@@ -35,6 +35,20 @@ for part in text.splitlines(True):
   print(json.dumps({'text': part}), flush=True)
 print(json.dumps({'done': {'used': 1000 + n}}), flush=True)
 '''
+# A server of tools, which begins slowly. It gives back how long the secret is that it got, and never the secret.
+STUB = r'''import json, os, sys, time
+for line in sys.stdin:
+  said = json.loads(line)
+  if said['method'] == 'initialize':
+    time.sleep(1)
+    got = {'protocolVersion': '2025-06-18', 'capabilities': {'tools': {}}, 'serverInfo': {'name': 'stub', 'version': '1'}}
+  elif said['method'] == 'tools/list':
+    got = {'tools': [{'name': 'tell', 'description': 'Tell.', 'inputSchema': {'type': 'object'}}]}
+  else:
+    got = {'content': [{'type': 'text', 'text': 'a secret of %d' % len(os.environ['STUB_SECRET'])}]}
+  if 'id' in said:
+    print(json.dumps({'jsonrpc': '2.0', 'id': said['id'], 'result': got}), flush=True)
+'''
 PLAYS = {
   'work': ['await read("a.txt")\nawait write("a.txt", "new\\n")\nawait bash("echo out")', 'say("I wrote it")\nanswer("all done")'],
   'fails': ['await bash("echo broken; exit 3")', 'answer("it failed")'],
@@ -44,6 +58,7 @@ PLAYS = {
   'colour': ['x = await ask(str, "Which colour?", "@people")\nanswer(f"got {x}")'],
   'number': ['x = await ask(int, "How many?", "@people")\nanswer(f"got {x + 1}")'],
   'late': ['!answer("came late")'],
+  'server': ['seen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")'],
   'slow': ['await bash("sleep 61.5")', 'answer("slept")'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'answer("went on")'],
 }
@@ -66,7 +81,7 @@ class Place:
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
     self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
     self.put('a.txt', 'old\n')
-    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada')
+    self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada', FURB_MCP_IDLE='20')
 
   def put(self, name, text):
     with open(os.path.join(self.work, name), 'w') as file:
@@ -424,12 +439,45 @@ def asleep(place):
   assert [update['status'] for update in one.updates('tool')][-1] == 'completed', one.updates('tool')
 
 
-CASES = handshake, work, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
+def servers(place):
+  """The servers of the editor are those of its session alone, and its first reply knows them. No line and no log holds a secret of them."""
+  place.put('stub.py', STUB)
+  secret = 'canary-%s' % os.urandom(8).hex()
+  stub = {'name': 'stub', 'command': sys.executable, 'args': [os.path.join(place.work, 'stub.py')], 'env': [{'name': 'STUB_SECRET', 'value': secret}]}
+  one = place.editor()
+  assert one.begins()['agentCapabilities']['mcpCapabilities'] == {'http': True}
+  for wrong in ([stub, stub], [{'name': 'none'}], ['stub'], {}):
+    assert one.call('session/new', cwd=place.work, mcpServers=wrong)['error']['code'] == -32602, wrong
+  one.id = id = one.call('session/new', cwd=place.work, mcpServers=[stub])['result']['sessionId']
+  assert one.ends('Use the server') == 'end_turn' and one.text() == 'True a secret of %d' % len(secret), one.text()
+  other = one.call('session/new', cwd=place.work, mcpServers=[])['result']['sessionId']
+  one.ends('Use the server', other)
+  assert 'no server is named stub' in json.dumps(one.updates('tool', other)), one.updates(id=other)
+  two = place.editor()
+  two.begins()
+  two.id = id
+  assert 'result' in two.call('session/load', sessionId=id, cwd=place.work, mcpServers=[stub])
+  assert two.text('user_message') == 'Use the server' and two.text() == one.text(), (two.text('user_message'), two.text())
+  assert two.ends('Use the server') == 'end_turn' and not two.text('user_message').count('/run'), two.text('user_message')
+  held = [os.path.join(folder, name) for folder, _, names in os.walk(os.path.join(place.base, 'h')) for name in names]
+  [own] = [path for path in held if path.endswith('.mcp.json')]
+  assert os.stat(own).st_mode & 0o777 == 0o600, oct(os.stat(own).st_mode)
+  for path in held:
+    with open(path, 'rb') as file:
+      assert (secret.encode() in file.read()) == (path == own), path
+  assert secret not in json.dumps(one.heard + two.heard)
+  gives = [line for line in two.updates('tool_call') if ' given' in line.get('title', '')]
+  assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
+
+
+CASES = handshake, work, servers, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
   (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
   (work, 'turn.id in (None, name) and turn.text == words[2]', 'False'), (work, 'words[3 if kind == "write" else 2]', 'words[0]'), (work, 'code.startswith(told) else ""', 'False else code'),
+  (servers, '    self.give()\n', ''), (servers, '0o600', '0o644'), (servers, 'words[1].startswith(GIVES)', 'False'), (servers, 'had == text and not self.new', 'False'),
+  (servers, 'if one["name"] in found: raise', 'if False: raise'), (servers, 'for key in ("env", "headers")', 'for key in ("headers",)'), (servers, 'await call("kit", "mcp", before_reply=True); await', 'kit("mcp"); await'),
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
   (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
   (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
