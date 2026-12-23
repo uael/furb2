@@ -51,6 +51,18 @@ The file carries the version of its tables (93). A start brings an older log up 
 one from before the new words, whose programs call functions that are gone. Each stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
+furb writes over no file that it did not make, and deletes none that it cannot read.
+
+| What stands in the place of a file of furb | What furb does | Weight, and the strongest other |
+|---|---|---|
+| No log, an empty one, or a file of another program | It refuses the start before SQLite opens the file for writing, and names the file and what to do | 94. An empty file is a new log (0): a torn one would be, too |
+| A log is gone, and its jobs or its last writes still stand | It refuses. A new log is made beside its place and then takes its name, so furb never leaves a half one | 92. Begin anew (0): new calls would take the names of old jobs |
+| Something else than a file that furb can make again, such as a snapshot, or a part of one | It gets another name, `<name>.aside1`, and furb makes its own anew | 90. Refuse (55): nothing of the session is lost with it |
+| No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
+
+The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
+and length (90). A digest there (75) would read the whole memory of an agent once more at each open.
+
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
@@ -623,6 +635,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
 - **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **An event in the queue is known to its reader.** A stop was over and a file counted as read before the agent had heard so. A kill then lost the stop, and a write replaced a text that nobody had read. Only the step that takes the event counts now.
+- **What stands where furb keeps a file is a file of furb.** A window of furb-land wrote its state over a record of 966 MB, and the host took the rest for a torn new life and deleted it. v2 took an empty log for a new session and deleted whatever stood at its socket. Each file now says what it is, and any other one is refused or set aside.
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
