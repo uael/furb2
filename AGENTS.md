@@ -8,7 +8,8 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
-  reads, `ready.py` does one real task in the window on Sonnet through three kills, and `accept.py` runs the check of each criterion below.
+  reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
+  `land.py --look` says which branches wait and where they conflict, and `accept.py` runs the check of each criterion below.
 - `python3 check/all.py walks size commands` runs these checks of all, each on the Python and the packages that it needs, and tells only faults. Start none by hand.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.

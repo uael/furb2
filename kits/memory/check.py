@@ -1,16 +1,57 @@
-"""Each AGENTS.md stands whole exactly once in what a model reads, at its newest text or with what changed of it."""
-PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')"]
+"""What a model reads holds the memory of each folder at its newest text, whole once and then by what changed: its AGENTS.md, or else its
+CLAUDE.md, by their exact names, and no text that it holds already under another name."""
+PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')", "forget(['./AGENTS.md'], 'in short')"]
 PLANTS = [
   ("a compaction loses the rules", '"say", "forget")', '"say")'),
-  ("a copy trusts what it never read", "  for path in held.keys() - whole: del held[path]\n", ""),
-  ("the rules are told twice", "    if old == text: continue\n", "    old = None\n"),
+  ("a copy trusts what it never read", "    if not holds(path): del held[path]\n", "    pass\n"),
+  ("a compaction keeps a text and loses its change", '"from " * bool(old)', '"new " * bool(old)'),
+  ("the rules are told twice", "if new != old and (old or", "if (old or"),
+  ("CLAUDE.md is not read", '"CLAUDE", ', ""),
+  ("CLAUDE.md is told beside AGENTS.md", 'path.replace("CLAUDE.", "AGENTS.")', "path"),
+  ("a name in another case counts", 'path + "*"', "path"),
+  ("a name that only begins so counts", "for path in places if path in there", "for path in there"),
+  ("the rules of a person for each folder are lost", ', "~/.claude"', ""),
+  ("one text is told under two names", "new not in held.values()", "True"),
+  ("a text is taken as held while the one that gave it changes", "[*held, *paths]", "paths"),
+  ("a file that goes between the two looks is a fault", "seen.get(path)", "seen[path]"),
 ]
 
-def files(walk): return {f"{folder}/AGENTS.md": f"rule {walk.rule} of {folder}\nand one that stays" for folder in (".", "src", "src/deep")}
-def whole(walk, path): return sum(t[0] == path and t[1].startswith("rule") for t in walk.furb.turns)
-def asked(walk): walk.law(whole(walk, "./AGENTS.md") == 1, "rules", "a reply is asked, and AGENTS.md does not stand whole once in", [t[0] for t in walk.furb.turns])
+def stands(at):
+  """The files at a rule. Each rule changes texts, takes one name away and brings another."""
+  text = lambda of, rule=at: f"rule {rule} of {of}\nand one that stays"
+  return {
+    "~/.agents/agents.md": "rule in another case", "~/.agents/CLAUDE.md": text("a twin", (at + 1) // 2), "~/.claude/CLAUDE.md": text("a twin", at // 2),
+    "~/.claude/CLAUDE.local.md": text("one that waits"), "./AGENTS.md": text("."), "./CLAUDE.md": "rule beside AGENTS.md", "./AGENTS.md.old": "rule of a copy", "./CLAUDE.local.md": text("this machine"),
+    "src/AGENTS.md": text("src"), "src/deep/AGENTS.md": text("src", 0),
+  } | ({"~/.agents/AGENTS.local.md": text("this machine")} if at else {"~/.claude/AGENTS.local.md": text("one that goes")})
 
-def finish(walk):
-  held = walk.furb.me.held
-  walk.law(held["./AGENTS.md"].startswith(f"rule {walk.rule} "), "rules", "it holds", held, "at", walk.rule)
-  for path in held: walk.law(whole(walk, path) == 1, "rules", path, "stands whole", whole(walk, path), "times")
+def files(walk):
+  """A disk that ignores the case of a name: a path with no star opens a file in any case."""
+  names = [name for kind, _, words in walk.open.values() if kind == "files" for name in words[0] if "GENTS" in name or "LAUDE" in name]
+  if names: walk.looked = {walk.rule} | (set() if "*" in names[0] else getattr(walk, "looked", set()))
+  found = stands(walk.rule)
+  return found | {name: found[path] for name in names if "*" not in name for path in found if path.lower() == name.lower()}
+
+def judge(walk, at):
+  """What the model knows is worked out from its turns alone."""
+  texts, knows, law, tops = stands(at), {}, walk.law, [*map(str, walk.furb.me.memory[2] if hasattr(walk.furb.me, "memory") else getattr(walk.furb.me, "tops", getattr(walk.furb.me, "been", [])))]
+  for name, text in walk.furb.turns:
+    path = name.removeprefix("from ")
+    if path not in texts and path not in stands(0) and path not in stands(1) and "AGENTS.md" not in path: continue
+    if text.startswith("rule"): law(path not in knows, "rules", path, "stands whole twice"); knows[path] = text
+    elif path in knows:
+      lines = text.split("\n")
+      new = "\n".join([x[1:] for x in lines if x[:1] == "+" and x[:3] != "+++"] + [x for x in knows[path].split("\n") if f"-{x}" not in lines])
+      law(new != knows[path], "twice", path, "is told with no change"); knows[path] = new
+  must = ["~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md" if at else "~/.claude/AGENTS.local.md"]
+  must += ["~/.agents/AGENTS.local.md"] * (at > 0) + [f"{top}/AGENTS.md" for top in ("src", "src/deep") if top in tops]
+  law({"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
+  law(all(name != "look" for name, _ in walk.furb.turns), "fault", [t for t in walk.furb.turns if t[0] == "look"])
+  for path in must: law(texts[path] in knows.values(), "newest", path, "is not known at", at, knows)
+  for path in ["./CLAUDE.md", "./AGENTS.md.old", "~/.agents/agents.md", "~/.agents/AGENTS.md"] + ["~/.claude/CLAUDE.md", "~/.claude/CLAUDE.local.md", "src/deep/AGENTS.md"] * (walk.rule == 0): law(path not in knows, "never", path, "is told")
+
+def asked(walk):
+  """The files may change between the two looks of the kit. Then its next look counts."""
+  if len(getattr(walk, "looked", ())) == 1: judge(walk, *walk.looked)
+
+def finish(walk): judge(walk, walk.rule)
