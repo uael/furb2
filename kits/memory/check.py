@@ -73,4 +73,14 @@ def waits(texts, Walk):
 def copied(texts, Walk): w = waits(texts, Walk); w.copy(); w.finish()
 def forgot(texts, Walk): w = waits(texts, Walk); w.command("/forget keep=[] in short"); w.finish()
 
-SCENES = {"a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot}
+def forgets(texts, Walk):
+  """A mind that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
+  w = Walk(texts, ["memory"])
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.say(""); settle()
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
+  judge(w, w.rule)
+
+SCENES = {"a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
+  "rules outlive a compaction": forgets}
