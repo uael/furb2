@@ -58,7 +58,7 @@ When nothing moves, color is the face of furb. Shades of grey carry the screen, 
 
 ## Signs and plates
 
-- One sign for one state everywhere, one cell and one space: a spinner for what works, `?` in `warn` for what needs him, `‖` for paused, `✗` in `bad` for failed, `●` in the ink of text for ended and not seen yet. What rests has none, and what went well none or a `dim` one. A command and an agent at work have spinners of their own, since he acts differently on each. Thought has no sign: its words move.
+- One sign for one state everywhere, one cell and one space: a spinner for what works, `?` in `warn` for what needs him, `‖` for paused, `✗` in `bad` for failed, `●` in the ink of text for what ended for him and is not seen yet, `◆` in the same ink for an agent that said something to him that he has not read. Both go once he saw it, and what one agent did for another bears neither. What rests has none, and what went well none or a `dim` one. A command and an agent at work have spinners of their own, since he acts differently on each. Thought has no sign: its words move.
 - What ended well is quiet. A stop that he asked for is no failure, and a failure that the next try repaired is grey.
 - A plate parts better than a frame, and nothing parts better than one empty row. A plate inside a plate parts nothing. The bar of a plate is as high as the plate: one cell holds no half row and a bar at once, so the bar takes the first cell of the plate, as `╻`, `┃` and `╹` on the paper of the page, and the ground begins in the next one.
 - A switch or a chip has two columns of its own ground on each side of its word.
@@ -78,7 +78,7 @@ When nothing moves, color is the face of furb. Shades of grey carry the screen, 
 | Place | What stands there |
 |---|---|
 | The top | the session, its folder, and the agent that he looks at. Each is a thing to press. Tokens and prices stand with the context |
-| His message | his words on a plate with his bar, the time at the right, and whether it was heard. Pasted images and files stand in the text as small colored chips |
+| His message | his words on a plate with his bar, the time at the right, and a mark that tells three states apart: sent, received by the session, read by the agent. One that is not read yet says what the agent waits for. Pasted images and files stand in the text as small colored chips |
 | A program | one living block. While it works: its own lines with their numbers, the running one lit with its spinner in the place of the number, what came of a call at the end of its line in words that mean something alone, and below it the last rows that it writes. What waits or runs is in sight with no scroll. At rest: one row, in the plain words that its agent wrote over the steps, or else what it did. A press brings the code with each output. What furb does for itself does not show |
 | Thought | one muted row below the block that shows the last words while it thinks, and opens on a press |
 | Prose | Markdown as good as on a page: tables, lists, quotes, code, links |
@@ -86,7 +86,7 @@ When nothing moves, color is the face of furb. Shades of grey carry the screen, 
 | The input | five rows at rest: half a row of air, his words, an empty row, the row of its buttons, half a row of air. That row begins with a switch that shows both words, Prompt and Python, with its key and the chosen one lit, then who reads it, the model and its effort. Each opens its choices there. Each agent has a draft of its own |
 | The foot | what the keys do at this moment, as buttons. With a list open it says how to choose, take and close |
 | The side | its titles in `dim`. The first agent, always at the top. Then who needs him, who works, who rests, and at the end `Finished 9`, closed, with those that ended and that he saw. Then the accounts, each with its bar and when it opens again, in the order in which they are asked, and nowhere else. Then the context. A quiet list: one row for each |
-| The context | its share and a colored bar, also when it is folded, and the price. The tokens come with a press. A press opens what fills it, and a press on a part shows that part |
+| The context | its share and a colored bar, also when it is folded, and the price. The bar always stands in its place: before the first answer, after a cut or with a model of unknown size it says in words what is not known yet. A mark on it shows where the agent makes its past shorter by itself, and the pointer on the mark says so. A press opens it: the tokens used of the whole, then a row for each part under a word that he would use, such as messages, files of the agent, tools, instructions and what is free, each with its color, its tokens and its share, so that the rows add up. A press on a part shows that part |
 | A second view | the same page, with other content: the same edges, top, foot, keys and way back |
 
 No timeline stands in the window. A chat with one agent has no list of agents.
