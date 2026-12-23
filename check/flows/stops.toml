@@ -1,0 +1,14 @@
+goal = "Work goes the wrong way: he sees what runs and since when, stops it, and says what he wants instead."
+model = '''
+await bash("echo begun; sleep 90")
+---
+say("I do the small one alone.")
+'''
+steps = [
+  "keys=do all of it<enter>",
+  "until=sleep 90",
+  "keys=<esc><esc>",
+  "until=stopped",
+  "keys=only the small one<enter>",
+  "until=I do the small one alone",
+]

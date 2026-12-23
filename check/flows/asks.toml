@@ -1,0 +1,15 @@
+goal = "An agent asks him while he writes something else: he answers, and his own text is still there."
+model = '''
+got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
+say(f"The button is {got}.")
+await bash("sleep 60")
+'''
+steps = [
+  "keys=go<enter>",
+  "type=and make it round",
+  "until=Which color",
+  "press=blue",
+  "keys=<enter>",
+  "until=The button is blue",
+  "until=and make it round",
+]

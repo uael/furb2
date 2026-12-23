@@ -33,7 +33,7 @@ skills = ["team", "rust", "kits", "design-providers"]
 [[kits.team.experts]]
 name = "window"
 owns = ["window", "crates/furb-window", "check/window.py", "check/motion.py", "check/shows.py", "check/eye.py"]
-skills = ["team", "window", "design-window", "rust"]
+skills = ["team", "window", "window-feel", "window-judge", "window-widget", "design-window", "rust"]
 
 [[kits.team.experts]]
 name = "kits"
@@ -43,7 +43,7 @@ skills = ["team", "kits", "model-text", "design-kits"]
 [[kits.team.experts]]
 name = "voice"
 owns = ["kits/voice", "kits/dictation"]
-skills = ["team", "kits", "window"]
+skills = ["team", "kits", "window", "window-widget"]
 
 [[kits.team.experts]]
 name = "dx"

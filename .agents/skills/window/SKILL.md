@@ -1,54 +1,140 @@
 ---
 name: window
-description: Use before you design, change or judge what a person sees and does in the window, such as a widget, a color, a word, a key, the mouse or a motion.
+description: Use before you design, change or judge how the window of furb looks, such as a view, a card, a list, the input, the side, a color, the space, a sign or a word on the screen.
 ---
 
-# The window
+# The window: how it looks
 
-Answer the first list before you write a widget, and the second before anyone sees it. An answer of "no" is a fault, whatever the checks say.
+People judge furb by its window and by nothing else, as a shop by its front. So a part that only works is half done. The bar is a screen that a person who knows the best programs of this kind wants to show to a friend.
 
-## A strict designer asks
+`window-feel` says what a press, a key, a wait and a motion do. `window-judge` says how the work goes and how you see and judge it: load it with either. `window-widget` says how the code is written, and `design-window` what was decided.
 
-What stands there:
-1. What must he know or do here, in one sentence? That one thing is strong, and the eye lands on it first. All else is quiet.
-2. What does he lose when this mark, label, count or line goes? Nothing: take it out. A fact stands once, and a block that would be empty is not drawn.
-3. Does he see, where he looks and with no scroll, what runs, what it waits for, since when, and whether he must act?
-4. Would he say it so? No name from the inside, no source where he expects text, one name for an act from its button to its notice. A refusal says what to do next and keeps what he typed.
-5. Does each color mean one thing, with a sign or a word beside it? Red is what failed and needs him, so a command that ends with 1 and an expected answer are not red.
-6. What is cut? Never what he needs to choose or to act. "2 more" above free rows is a fault.
-7. Is the air equal: above and below the input, on both sides of a plate, more between groups than inside one? Does what he types start in the column of its hint?
-8. Does it hold with none, one, many and too many, with a long name and a sign of two columns, at 60, 120 and 200 columns, on dark and on light paper? While it loads, waits, fails, is refused and is stopped? With none, it names the first useful thing to do.
-9. Is it the same product? A view, a list and a dialog are made of the same parts as the main one, with the same keys, presses, back and close.
+## What good is
 
-What he does:
-10. Does all that takes a press light under the pointer on its whole plate, and nothing else? Each act goes by the mouse and by a key.
-11. Does the second button offer the acts of the thing under it? A menu that is the same everywhere is none.
-12. Does what is under the pointer stay there? Only he moves it. The second press at one place never meets another thing.
-13. Can he look with no effect? A press that changes a setting, stops work or spends says so before, and leaves a way back.
-14. Does a key of a draft stay in the draft, when a question or a list opens by itself?
+1. **Simple to look at, deep to use.** All power is there, one step away: under the pointer, behind a press, in a list that a sign opens. At rest the screen holds what he needs now. Take a part away until the next one would be missed, then make what is left perfect.
+2. **One whole.** Begin with the whole screen, and judge the whole after each detail. A detail that is fine alone and unlike its neighbours is a fault. What is true at one place is true at each: the same edge, gap, sign, word and gesture for the same thing.
+3. **Each detail is meant.** For each cell you can say why it has this place, this ink and this width. "It came out so" is a fault.
+4. **It lives.** What runs shows that it runs, where it runs. A program is the heart of furb: what it calls, waits for and gets can be followed, opened and asked.
+5. **It is furb.** Learn from others how finished a thing can be, and copy no screen. The living program is what no other has, so boldness goes there and all around it is calm.
 
-What moves:
-15. Has each part its last size from its first frame? What is written, runs and is done is one block that changes in its place, so the rows above it go one way.
-16. Does each key and press show in the next frame, and each work of more than a second its progress? Nothing else moves: no loop, no fade, no pulse for beauty.
+## The whole screen
 
-## A strict tester does
+Set these before any part, at 140 columns first, then at 60 and at 200.
 
-1. He writes what a person wants to get done, then does it from the first screen to the end, on the real program, a real model and a real repository, with the revision written down. A widget alone in a scripted room hides what stands around it.
-2. He judges a still on its image, for a dump of text shows no color, no air and no plate. He judges motion on each frame, from before the input until all rests: two good images hide a jump between them.
-3. At each step he leaves by another way: esc, a press beside it, the same press twice, a resize, the wheel, another view, a draft in the input, a window or a daemon that ends. Each also while text streams.
-4. He varies one thing at a time, and points at each row, the gaps between them and the first and last column. He looks at the whole screen, not at the part that changed.
-5. He copies what he selected and reads it. He selects, then scrolls.
-6. He doubts what passes with ease. A run that never reached the thing proves nothing, so he plants the fault once and sees it.
-7. He runs a fault twice before he tells it, then on the revision before: is it new?
-8. He gives two verdicts, whether it is right and whether it is good. What works with friction is a fault.
-9. He tells each fault with its steps, its image, what should stand there and how often it came, the worst first and one for each cause. Then what is good and must stay, and what nobody judged.
+- **One frame.** The page has one left and one right edge, and every plate of the talk ends on both: his message, a program, a question, the input. A plate inside prose, such as a block of code, stands two columns in on both sides. A side is a column of its own from the top to the foot, and takes its width from all of the page, never from the input alone. What stands beside the input begins and ends on its rows. Read the columns of each edge out of the screen: two that differ by one or by twenty are both faults.
+- **His message and the input are one thing**: the same width, bar, air and ink. So he sees where his words will stand.
+- **One left edge for text.** In each plate the words begin two columns after its edge, and the bar stands on the edge: its cell is the edge of the plate. Where rows have a sign, the sign takes that place and all words of the plate begin two columns on, also in the rows with none.
+- **What supports goes to the edges.** The top says where he is, the side who works and what fills the context, the foot what he can do now. Five to seven rows of 42 are such rows, and the rest is content.
+- **What is new and what waits stands last**, just above the input. He never scrolls to see what happens now.
+- **The width works.** Prose stops at 88 columns, and code, tables and diffs go on. From 110 columns on the context is always in sight, and who works too once there are two. Two empty halves beside a page that hides what he wants to know are a fault, and so is a page out of its middle with a hole beside it.
+- **Air says what belongs together.** None stands between the acts of one turn. A plate has half a row inside at its top and its foot, in one ground, so two plates with no empty row between them show one row of paper, and that is their gap. Between a plate and prose stands one empty row, above and below alike. The air above a thing equals the air below it, and the left equals the right.
 
-`check/window.py` holds what a rule can hold. Pixels, the gaps between rows and the font are those of a real terminal. The owner accepts what he sees there, on a real session.
+Open `density.png` in the folder of this skill before your first design: one session drawn three times, two of them refused and one taken. The taken one is a measure of frame, air and weights, and not of today's colors or words. What was refused was too loose at first and too tight after, so when you change density, draw both ends and take the middle.
 
-## How to work on it
+## Color
 
-- `check/eye.py` keeps a window open on a copy of a real session, and draws it a second after each save of `window/*.py`. Begin each change with that image, on a session that a person judged, and judge the whole screen before the part.
-- A scripted room shows one state in seconds: `eye.py words`. Look at it while it is written, while it runs and once it is done, as three images.
-- Then `check/window.py <names>` for the scenarios that your change touches, with `FURB_BIN` as the newest program: no build. Only Rust needs one.
-- `check/motion.py` counts rows that jump, cells that flash and keys that show late. When it tells one, look at the frames around that second first: once in two the text of the test repeats itself, or the machine is full.
-- A kit owns its card. Tell its owner what the window promises, and change no card of a kit yourself.
+When nothing moves, color is the face of furb. Shades of grey carry the screen, and one warm orange is its accent. Other hues are rare and quiet.
+
+| Name in `theme()` | It says | Where |
+|---|---|---|
+| none, `bold` | what he reads | one bold thing in a row at most |
+| `dim` | what goes with it | an agent, a count, a tip |
+| `faint` | what he may miss | a time, a hint, a line number. Never the only place of what he must know |
+| `accent`, `live` | here and now | what works and its ground, the chosen row, the bar of the input, which turns `warn` while a question has the keys. The name furb has it too, and nothing else |
+| `you` | he himself | the bar and the name of his messages |
+| `warn` | it waits for him | an open question, a limit |
+| `bad` | it failed and needs him | `✗`, a refusal |
+| `fill`, `quiet` | a plate of a person, a plate of work | a message, a program |
+| `mark`, `pick`, `float` | the row of the keys, the row that enter takes, what stands over the rest | a view, a list, a menu |
+| `plus`, `minus` | a line that came or went | a diff |
+
+- **One hue, one meaning, on the whole screen.** Write down each hue that you see and all that it says. Two meanings are a fault, and so is one state in two hues.
+- **No green.** What is done asks for nothing, so it is a `dim` sign. An added line is a cool blue green beside the red of a removed one. Names of files and code in prose are told by their ground or a soft ink, never by a loud hue: a page of prose with ten colored words has no center.
+- **No bright white for a page of text.** Body text is one step softer than what is chosen or under the pointer.
+- Code has inks of its own inside its block, for words, calls, texts and numbers: clear and never washed out, and none louder than the accent. They count as one group, and none is green. The bar of the context has one too, each kind quieter than the accent.
+- Red is for what failed and needs him. A command that ended with 1 while the work goes on says so in `dim`, and no sign of success stands over it.
+- A sign or a word says each state too. Look at the screen in grey: when you cannot tell what matters, its weights are wrong, and no color repairs that.
+- Write a name of `theme()` and no color of your own, so that a person can change all of them, on dark and on light paper. The paper is that of his terminal.
+
+## Signs and plates
+
+- One sign for one state everywhere, one cell and one space: a spinner for what works, `?` in `warn` for what needs him, `‖` for paused, `✗` in `bad` for failed, `●` in the ink of text for ended and not seen yet. What rests has none, and what went well none or a `dim` one. A command and an agent at work have spinners of their own, since he acts differently on each. Thought has no sign: its words move.
+- What ended well is quiet. A stop that he asked for is no failure, and a failure that the next try repaired is grey.
+- A plate parts better than a frame, and nothing parts better than one empty row. A plate inside a plate parts nothing. The bar of a plate is as high as the plate: one cell holds no half row and a bar at once, so the bar takes the first cell of the plate, as `╻`, `┃` and `╹` on the paper of the page, and the ground begins in the next one.
+- A switch or a chip has two columns of its own ground on each side of its word.
+- Numbers stand at the right in a column of one width. Times are `9s`, `1m 05s`, `2h 10m`, and under a second there is no time at all. Counts have commas from 1,000 on.
+- On the screen keys are drawn as his system writes them, such as `⌃P` and `⌥↵` on a Mac: the key in ink, its word in `dim`. These skills write `ctrl+p`, as the code does.
+
+## Words
+
+- Use the words that he would say. A name of a function, a type, a file or an id of furb is none. An error of a program is told as what happened, what is kept and what he can do.
+- The tense is true for each act alone: `Changed 1 file, runs the tests`, and the accent is on what runs.
+- A fact stands once on the screen. What steers may repeat a name: the agent stands at the top, in the side and at the input, since a press does another thing at each. Of the agent on the page the side says its name, its sign and its time, and the page says the rest. A count that is wrong for a second is worse than none.
+- One word for one act, from its button to its notice. A title has one or two words, a hint begins with a verb, and nothing ends in "!".
+- An empty view says what comes there and what brings it. A view with nothing to say is not drawn.
+
+## What he expects at each place
+
+| Place | What stands there |
+|---|---|
+| The top | the session, its folder, and the agent that he looks at. Each is a thing to press. Tokens and prices stand with the context |
+| His message | his words on a plate with his bar, the time at the right, and whether it was heard. Pasted images and files stand in the text as small colored chips |
+| A program | one living block: the acts as code in one line each, what came of each at its right in words that mean something alone, the running one lit. It opens to the whole source and each output, and at rest it is smaller than the answer. What furb does for itself does not show |
+| Thought | one muted row below the block that shows the last words while it thinks, and opens on a press |
+| Prose | Markdown as good as on a page: tables, lists, quotes, code, links |
+| A question | what is asked, with all that he needs to decide, the choices as rows with what each one does, and last his own words. It stands once: while it is open, its program has one quiet row that says that it waits |
+| The input | what he writes, and one row below it with who reads it, the model, its effort and the mode. Each of these opens its choices there |
+| The foot | what the keys do at this moment, as buttons. With a list open it says how to choose, take and close |
+| The side | its titles in `dim`. Who needs him, then who works, then who rests, then the accounts with their limits, then the context. A quiet list: one row at rest |
+| The context | its share and a colored bar, also when it is folded, and the price. The tokens come with a press. A press opens what fills it, and a press on a part shows that part |
+| A second view | the same page, with other content: the same edges, top, foot, keys and way back |
+
+No timeline stands in the window. A chat with one agent has no list of agents.
+
+## Bad beside good
+
+One thing is strong, and nothing says the same twice. Bad, then good:
+
+```
+Commands (3 total)                                          Status: 1 running
+[1] [BASH] main | python3 -m unittest -v test_calc | FAILED (exit code: 1) | 6.0s
+[2] [BASH] main | sleep 30; wc -l *.csv            | RUNNING               | 30s
+```
+```
+Commands  3  1 runs                                                    3 of 3
+  python3 -m unittest -v test_calc                         2 tests fail    6s
+⠹ sleep 30; wc -l *.csv                                                   30s
+```
+
+The input as a line of text, then as the place where he steers. Each word of the last row is a button:
+
+```
+  Say what comes next
+  enter send   shift+enter new line   / commands   @ files   $ skills
+```
+```
+▎ Say what comes next
+▎
+▎ to main   opus   high effort   Python ⌃R
+  ⌃P all commands   ⌃F find
+```
+
+A fault told from the inside, then to a person:
+
+```
+● foot of limits failed: AttributeError: 'types.SimpleNamespace' object has no attribute 'offset' at line 13
+```
+```
+✗ The limits of the accounts do not show: their kit has a fault.     what happened   turn it off
+```
+
+What is cut is what he can guess: a path at its front, since its end names the file, a command at its end. The answers of a question, a price and the reason of a failure are never cut, and what is cut shows whole under the pointer. How much is hidden stands at the end of the same row, as `…+12`, and never on a row of its own.
+
+```
+crates/furb-window/src/win…        bad
+…/furb-window/src/draw.rs          good
+```
+
+## Sources
+Facts taken in our own words, with no text copied.
+- [gfargo/tui-design-skill](https://github.com/gfargo/tui-design-skill), MIT: count what makes a screen busy: borders, marks that stand on every row, the signals for one state.

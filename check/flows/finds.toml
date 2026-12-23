@@ -1,0 +1,15 @@
+goal = "He looks for something that was said long ago, reads around it, and comes back to the end."
+model = '''
+say("\n\n".join(f"Part {n} tells of the {'harbor' if n == 7 else 'meadow'} and of number {n * n}." for n in range(1, 80)))
+'''
+steps = [
+  "keys=tell me all<enter>",
+  "until=Part 79",
+  "keys=<ctrl+f>",
+  "type=harbor",
+  "keys=<enter>",
+  "until=Part 7 tells",
+  "keys=<esc>",
+  "keys=<ctrl+end>",
+  "until=Part 79",
+]

@@ -1,0 +1,18 @@
+goal = "Much stands on the screen at once: he sees what failed, what runs, who asks him and what he was writing."
+model = '''
+if me.name == "main":
+  await bash("printf 'def add(a, b):\\n  return a - b\\n' > crates_and_kits_of_the_whole_workspace.py; echo written")
+  await bash("echo 'FAILED test_add_of_two_numbers_that_are_negative: -1 + -1 is -2, and the function gives 0'; exit 1", ok=(0, 1))
+  say("The function **subtracts**. I look at `crates_and_kits_of_the_whole_workspace.py:2`, and a reviewer reads along.")
+  name = await start_agent("reviewer-of-the-numbers")
+  await asyncio.gather(ask(str, "Read it", name), bash("echo 12 of 40; sleep 600"))
+else:
+  got = await ask(typing.Literal["repair it", "write the test first"], "Which one do you want first?", to="@people")
+  answer(got)
+'''
+steps = [
+  "keys=repair the sum<enter>",
+  "until=Which one do you want",
+  "keys=and keep the names as they are",
+  "wait=0.3",
+]

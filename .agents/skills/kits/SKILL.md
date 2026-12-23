@@ -33,7 +33,7 @@ Look at what stands in `kits/` first. A verb more on a kit that has the subject 
 | `kit.toml` | `about`, one line that a person reads in the list of kits. `default`, whether it is on for all. `[settings.x]` with `type`, `default` and `about` |
 | `agent.py` | the verbs and the hooks. It runs inside each agent |
 | `check.py` | scenes and planted faults, with no model |
-| `window.py` | a part of the window. Read the skill `window` before you write one: the kit gives the data and the place, and the craft of how it looks and moves stands there |
+| `window.py` | a part of the window. Load the skill `window-widget` before you write one, for its code, and `window` for how it looks |
 | `try.py` | the real program of the kit against a stand-in server |
 | `skills/NAME/SKILL.md` | what an agent needs only once it does the work of the kit |
 | `AGENTS.md` | what only who changes the kit needs: its decisions with their weights, and its traps |

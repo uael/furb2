@@ -62,7 +62,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(self.furb, self.words, {**os.environ, "FURB_ROOT": str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
+      os.execve(self.furb, self.words, {**os.environ, "FURB_ROOT": os.environ.get("FURB_ROOT") or str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
     os.set_blocking(self.fd, False)
     OPEN[self.fd] = self
     self.resize(wide, high)
@@ -82,7 +82,7 @@ class Window:
       one.raw += got
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
       if one.film: one.film.take(got); continue
-      one.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
+      one.stream.feed(motion.clean(got))
     return self.fd in ready
   def type(self, text):
     """Give keys, and read while they wait: a window whose output nobody takes takes no key either, so a write that blocked here would wait for ever."""

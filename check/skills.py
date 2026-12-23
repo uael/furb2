@@ -18,7 +18,7 @@ import pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOPS = "check|crates|kits|text|window|interpreter|bench|xtask|\\.agents|\\.github|\\.cargo"
-PATH = re.compile(rf"(?<![\w/$~.:>-])((?:{TOPS})/[\w./*-]*\w)")
+PATH = re.compile(rf"(?<![\w/$~.:>-])(?!\S*…)((?:{TOPS})/[\w./*-]*\w)")  # one that ends in … is an example of a cut text
 
 def names(files): return {path.split("/")[-2] for path in files if path.endswith("/SKILL.md")}
 

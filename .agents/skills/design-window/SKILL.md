@@ -4,7 +4,7 @@ description: Use before you change or judge what the window is made of: its sand
 ---
 # Decisions: the window
 
-How to draw a widget and judge it stands in `window`. How a decision is taken stands in `design`.
+How it looks stands in `window`, how it answers in `window-feel`, how a widget is written in `window-widget`, and how a change is seen and judged in `window-judge`. How a decision is taken stands in `design`.
 
 ## The window
 
@@ -88,6 +88,17 @@ The window reaches each session through one command that speaks lines of JSON on
 reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
 crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
 and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
+## How a change is looked at
+
+| Way | Weight | Why |
+|---|---|---|
+| **Doubts first, a number or a text where one settles it, then one rich scene at full size and crops at double size, with a plan that is no limit** | 92 | It sees all that an eye can see, and leaves out only what tells nothing new |
+| The same with half size for what is judged by words and weight | 70 | A third of the tokens and as many known faults, 20 and 21 of 24. But it missed the short bars and the seams in both runs, and named wrong hues for thin signs |
+| A fixed sheet of all states after each change | 60 | No state is forgotten, but a sheet is shrunk, so it can only say where to look |
+| A judge of its own for each look | 60 | The past of the maker stays small, but each judge first reads the skills. Right for many images with long work after them |
+| A fixed number of images for each kind of change | 45 | Easy to check, and it is either waste or a limit on quality |
+| Laws alone and no image | 25 | Free, and nobody sees that it is ugly |
 
 ## What proved false
 

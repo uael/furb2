@@ -212,7 +212,7 @@ assert w.fills(y) != still, "nothing shows what the pointer is on"
 ```
 
 Its planted fault is a hook of a kit that takes the `on` from each part: `check/window.py 'mouse!'` plays it, and must see it by one of these sentences.
-- Ask for what a person sees, a word, a color, a place, and never for the tree that draws it. Then look at an image of it, as the skill `window` says: no law sees that it is ugly.
+- Ask for what a person sees, a word, a color, a place, and never for the tree that draws it. Then look at an image of it, as the skill `window-judge` says: no law sees that it is ugly.
 - Wait for a mark that only the wanted state draws, such as the bar of a card. A program shows while the model still writes it, so its words stand there before anything ran.
 - To say that a part is gone, name words that this part alone shows. One that looked for "waits for", which a row of the room says too, failed on a good main.
 

@@ -1,0 +1,124 @@
+---
+name: window-widget
+description: Use before you write or change code of the window of furb, such as window/*.py or the window.py of a kit, for a widget, a view, a row, a key, a press, a menu, a tip, a command, a dialog or a state that outlives a restart.
+---
+
+# A widget of the window
+
+Read `window` first for what it should look like, and see each change by `window-judge`.
+`ran/window.py` in the folder of this skill is a whole view in some 130 lines, with each door that a view needs. Read it before you write one, and begin a view from a copy of it. The head of `window/window.py` lists the doors, and its code is short: read the function that you call.
+
+## Where it goes
+
+| You want | You write |
+|---|---|
+| a fact in a row that exists | `@wrap("top")`, and put a piece into the node that you get |
+| a row beside a part | `@wrap("requests")`, which gives `column(below, text(...))` |
+| the look of one kind of call | `@widget("call <kind>")`, with `(a, named=False, whole=False)` |
+| no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
+| a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
+| a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title)`, each `None` after esc |
+| names that a sign completes | `@complete("#")` |
+
+What only one kit needs stands in that kit. `window/AGENTS.md` says what holds for the widgets of furb itself.
+
+## A widget is a function of what is known now
+
+It gets nothing but its item, reads the session, and gives a node. It keeps no copy of the session, for the next frame asks again.
+
+- `calls` holds each `Call` by `(agent, name)`: `kind`, `words`, `at`, `end`, `value`, `error`, `lasted`. The value of a `bash` is `[code, text]`, that of a `read` is the text. `live[agent, name].text` is what one that runs wrote so far.
+- `items` is what the room shows now, `every` is all of it. `agents`, `running()`, `questions()` and `living()` say who is there. `me` holds `width`, the columns that the side leaves, `height`, `now` and `linked`.
+- `look(files=[...])` gives files of the session as they were last seen, and draws again once they come. Before that it gives `[]`, so tell "not here yet" from "none".
+- Name a thing by what it is, as `f"{a.agent} {a.name}"`, and never by its place in a list. Older entries come in before the others at any moment, and a place then names something else.
+
+## Nodes
+
+```python
+text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6s':>8}", "faint")], cut=True, char=True, fill="mark", on="ran main bash12")
+```
+
+| Option of `text` | What it does |
+|---|---|
+| `lead` | stands before the first row and indents those after it. `aside` in its style keeps it out of a copy |
+| `right` | stands at the end of the first row. The text gives way to it and can touch it, so begin it with two spaces |
+| `cut=True` | one row, with `…` where it was cut. Without it the text wraps at words, and with `char=True` anywhere, as code does |
+| `most=4` | at most so many rows, of which one says how many are hidden. `tail=True` keeps the last ones |
+| `measure=READS` | wraps at that many columns, for prose |
+| `fill`, `on` | the ground of the whole row, and the name that a press on it has |
+| `rest=("─", "line")` | fills what is free before `right` |
+
+- A piece is a text, a `(text, style)` or a `(text, style, on)`, so one row can hold several things to press. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
+- `row(text(..., w=20), text(..., grow=True))` puts widgets side by side. Give a column of a table its `w`, or each row has other columns.
+- `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu, `box(x, title=...)` a frame, `paged(x)` a view, `middle(x)` the center.
+- `edit(value, caret, hint=..., most=...)` goes to Rust as it is: its `lead` must be `pieces(("› ", "warn"))`, since a bare pair shows nothing.
+- `markdown(said)`, `python(code)`, `inline(line)` and `table(rows)` stand ready. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
+- Give `python()` the whole statement and cut the pieces after it: a text that was cut first colors all that follows it wrong.
+- A sign can take two columns, so `len()` is no width. Let `w`, `cut` and `right` do it.
+- `column` gives what is left of the height to its one `feed` or `middle`. With too little room it cuts its tallest part. So a view counts its rows itself, and ends with `middle("")`:
+
+```python
+high = max(3, me.height - 9)  # what the top, the head, the foot and the least of middle("") leave
+return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]])), middle(""))
+```
+
+## A view that takes the keys
+
+- It is open while its function stands in `dialogs`. The newest one gets each key as `panel(name, *x)`: a typed text comes as `("type", "a")`, a press as `("click", "ran main bash12")`. What it does not know does nothing, so no letter falls into the draft behind it.
+- A function that stands in `dialogs` goes when its file changes. What must outlive that stands in `state()`.
+- `esc` takes one step back, and `dialogs.remove(panel)` is the last one.
+- Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
+- The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
+- `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `on="tell ran"` takes the wheel and a tip, and no press.
+
+## State
+
+| It holds | Where | It lives |
+|---|---|---|
+| what he chose, folded, wrote | `own = state("ran", on="", open=False)` | through a new version of the file, a restart and a kill |
+| what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])` | until the file changes |
+
+`state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
+
+## What it says for him
+
+`send(say=..., to=agent)`, `send(command="/stop bash12", to=agent)`, `send(stop=name, to=agent)` and `send(answer=name, to=agent, value=...)` speak in his name. The window lets such a line out only in the step of a key or a press of his, and refuses it from a timer, from a line of the session or from a first draw. An `await choose(...)` goes on in the step of his answer, so a `send` after it goes out. For words that come after the key, `later = promise(...)` in that step, then `later("words")`.
+A command of your kit's `agent.py` does what the session must do. The widget sends the command and shows what comes back, by `@on("told")`.
+
+## What a frame costs
+
+All widgets run again at each key, each move of the wheel, each second and each turn of a spinner, in a sandbox slower than your Python. A frame has 16 ms for all of them, in a session of some thousand calls.
+
+- Compute from all calls only when one came or ended:
+
+```python
+key = len(calls), len(running())
+if key != cache.key: cache.key, cache.rows = key, sorted(...)
+```
+
+- Draw only the rows that fit. Slice the list first, then make the nodes.
+- `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` asks for the next turn itself. A widget that calls `again()` with nothing to show keeps a core busy all night.
+- Work on a long text, such as a diff, once for each text, by `functools.lru_cache` or a dict under the name of its call.
+
+## A wrap meets other kits
+
+- `below` can be `None`, and another kit can have made it something else. Look at `below[0]` before you go into it, and give it back untouched when it is not what you know.
+- To change a node inside, search it by its kind and its value, as the node `"e"` whose value is the draft, and never by its place: a new frame around the input hid the words of a kit that counted places.
+- What you add to a row takes room from it. At 60 columns, leave it out.
+- A fault in a widget shows as a line and the part below stands in. It says the line of your file: read it in the images, since the window goes on.
+
+## Its check
+
+A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `check/window.py <name>` plays it.
+
+```python
+def ran(w):
+  """A command stands in /ran with how it ended, and a press shows what it wrote."""
+  w.until("● script"); w.type("go\r"); w.until("It is done")
+  w.type("/ran\r"); w.until("✗ echo wrong.*exit 3")
+  w.press(*w.find("echo wrong")); w.until("(?m)^ +wrong$")
+  w.type("\x1b\x1b"); w.until("It is done")
+WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done.")', ran)}
+```
+
+Seek what only the wanted state draws, since a program shows its words while it is still written. See the check fail once, with the act that it holds taken out.
+A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.

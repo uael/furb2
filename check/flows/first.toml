@@ -1,0 +1,20 @@
+goal = "On his first day he asks for a change, reads what was done, and looks into the command that failed."
+model = '''
+one = await bash("printf 'def add(a, b):\n  return a - b\n' > sum.py; echo written")
+two = await bash("echo 'FAILED test_add: 1 + 1 is 2, and the function gives 0'; exit 1", ok=(0, 1))
+say("The function **subtracts**. I repair it now, in `sum.py`.")
+print(two)
+---
+# slowly
+three = await bash("sleep 1; printf 'def add(a, b):\n  return a + b\n' > sum.py; echo '1 passed'")
+say("It adds now, and the test passes.")
+'''
+steps = [
+  "type=repair the sum",
+  "keys=<enter>",
+  "until=It adds now",
+  "press=exit 1#2",
+  "until=the function gives 0",
+  "press=exit 1#2",
+  "type=thanks",
+]

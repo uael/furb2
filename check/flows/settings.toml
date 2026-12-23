@@ -1,0 +1,12 @@
+goal = "He wants to see what he can change, looks through the settings, and leaves with nothing changed."
+model = 'say("heard")'
+steps = [
+  "keys=/",
+  "until=/config",
+  "keys=config<enter>",
+  "until=(?i)settings|model",
+  "wheel=2",
+  "keys=<down><down><up>",
+  "keys=<esc>",
+  "until=Say what|enter send",
+]

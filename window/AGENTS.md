@@ -1,8 +1,35 @@
-# window: each widget, in Python that Rust draws
+# window/: the widgets of furb
 
-Load the skill `window` before you change what a person sees, and `design-window` before you change what a widget or a kit can do.
+Load the skill `window-widget` before you write a widget here, and `window`, `window-feel` and `window-judge` before you change what a person sees or does. What stands below holds only for the code of this folder.
 
-- The head of `window.py` lists the doors for a widget. These files name no kit, and `check/apart.py` breaks when they do: what one kit alone shows stands in its own `window.py`.
-- The files run in a sandbox and not in the Python of your machine, and all of them at each frame. What reads a file, a clock or a process does nothing here.
-- No build: an open window takes a changed file by itself. `check/eye.py` draws it a second after each save.
-- A new look needs no Rust. `crates/furb-window` holds only what a widget cannot reach.
+## What stands where
+
+| File | It holds |
+|---|---|
+| `kernel.py` | the step of the sandbox of a window. It goes on after `interpreter/kernel.py` |
+| `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
+| `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
+| `side.py` | the list of agents, and how each one stands |
+| `context.py` | the box beside the input |
+
+- Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one.
+- `window.py` knows no widget, `kernel.py` neither. Widgets see a copy of the names of `window.py`, without those that begin with `_`. So `window.py` changes its lists and tables in place, as `notices[:] = ...`: a new value under the old name reaches no widget.
+- `show("side")` runs before all others and sets `me.width`. A widget that measures before it gets the width of the last frame.
+- No kit has a name here, and nothing here asks whether one is on: give a door, and let the kit use it. `check/apart.py` holds that.
+- What one feature alone needs goes into its kit, with its `window.py`.
+
+## See your change
+
+`FURB_ROOT=<your tree> target/ready/furb` shows the widgets of your tree in a furb that is built already, so a change of Python never needs a build. An open window takes each save by itself:
+
+| You save | What happens |
+|---|---|
+| `widgets.py`, `side.py`, `context.py` | it shows in a quarter of a second, with the draft and the folds. One that does not parse, or raises as it is read, is told in a line, and the version before stays |
+| a new file | nothing, until one of the others is saved |
+| `window.py`, `kernel.py` | the window begins again in about two seconds and reads the session anew. What stands in `state()` stays |
+
+**A `window.py` or a `kernel.py` that does not parse ends each window that is open on this tree.** Write such a change in a copy of the tree, or parse it before you save it here.
+
+## Prove it
+
+`cargo xtask check` picks the checks for what you changed. `cargo xtask check window:mouse,rewinds!` plays the scenarios that you name, and with `!` the fault planted for one. A new law of motion goes into `check/motion.py`, and what a person sees or presses into `check/window.py`.

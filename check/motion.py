@@ -8,41 +8,102 @@ Between two good images a block can jump, a line can flash and a key can wait. S
 
 A fault planted for each scenario names the law that must see it."""
 # /// script
+# dependencies = ["pyte"]
 # [tool.furb]
 # ///
 import collections, os, random, re, time
+import pyte
 
 END = b"\x1b[?2026l"
 SPIN = set("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")  # what shows that work goes on is made to change
 BACK = 0.3  # seconds within which a cell that comes back was a flash
 CELLS = 12  # the fewest cells of a flash: a word that goes to the next row as the text grows is shorter
 LATE = 0.05  # seconds from an input to its frame, three frames of a display
-Frame = collections.namedtuple("Frame", "at size rows texts")
+Frame = collections.namedtuple("Frame", "at size rows texts caret")
+pyte.graphics.TEXT[2] = "+blink"  # pyte knows no faint text, and nothing here blinks
+
+def look(screen, y):
+  """The cells of a row: sign, ink, paper, bold, reverse, italic, underlined, struck, faint. The second half of a wide sign is empty."""
+  row = screen.buffer[y]
+  return tuple((c.data, c.fg, c.bg, c.bold, c.reverse, c.italics, c.underscore, c.strikethrough, c.blink) for c in (row[x] for x in range(screen.columns)))
+OTHER = re.compile(rb"\x1b\[(?!\?25[hl])[<>=?][\d;:]*[ $]?[a-zA-Z]|\x1b\[[\d;:]*[tu]|\x1b[P_^X][^\x1b]*(?:\x1b\\|\x07)|\x1b\[[\d;]*[ '$\"][a-zA-Z]")
+def clean(got):
+  """The bytes of a program without what pyte would draw as text: modes, keys, images, and lines that are curled or have a color of their own."""
+  got = re.sub(rb"(\x1b\[[\d;:]*?)4:\d", rb"\g<1>4", OTHER.sub(b"", got))
+  return re.sub(rb";?58(?:;2;\d+;\d+;\d+|:2:\d*:\d+:\d+:\d+|[;:]5[;:]\d+)(?=[;m])", b"", got)
 
 class Film:
   """Each frame that a window draws from now on. The screen changes only with a whole frame, as in a terminal that knows synchronized updates."""
   def __init__(self, w):
-    self.w, self.left, self.frames, self.keys, self.loose = w, b"", [], [], 0
+    self.w, self.left, self.frames, self.keys, self.loose, self.whole = w, b"", [], [], 0, False
     w.film = self
     self.keep()
   def keep(self):
+    """The text of a row leaves out the bar beside the room, whose place changes while the row stays the same."""
     screen = self.w.screen
     last = self.frames[-1] if self.frames and self.frames[-1].size == (screen.columns, screen.lines) else None
-    rows = [last.rows[y] if last and y not in screen.dirty else tuple((c.data, c.fg, c.bg, c.bold, c.reverse) for c in (screen.buffer[y][x] for x in range(screen.columns))) for y in range(screen.lines)]
+    rows = [last.rows[y] if last and y not in screen.dirty else look(screen, y) for y in range(screen.lines)]
     screen.dirty.clear()
-    self.frames.append(Frame(time.monotonic(), (screen.columns, screen.lines), rows, [last.texts[y] if last and last.rows[y] is row else "".join(c[0] for c in row).rstrip() for y, row in enumerate(rows)]))
+    caret = None if screen.cursor.hidden else (screen.cursor.x, screen.cursor.y)
+    self.frames.append(Frame(time.monotonic(), (screen.columns, screen.lines), rows, [last.texts[y] if last and last.rows[y] is row else "".join(c[0] for c in row).rstrip(" ▐") for y, row in enumerate(rows)], caret))
   def take(self, got):
-    self.left += got
+    if not self.whole and b"\x1b[?2026h" not in got:  # a program that does not say where a frame ends: each read is one
+      self.loose += got.count(b"\x1b[2J"); self.w.stream.feed(clean(got)); return self.keep()
+    self.whole, self.left = True, self.left + got
     while (end := self.left.find(END)) >= 0:
       one, self.left = self.left[:end + len(END)], self.left[end + len(END):]
       self.loose += one.count(b"\x1b[2J")  # a screen that is emptied shows nothing until all of it is drawn again
-      self.w.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", one))
+      self.w.stream.feed(clean(one))
       self.keep()
   def key(self, text): self.keys.append((time.monotonic(), text))
   def cut(self):
     """What was filmed until now, and a new film from here on."""
     self.frames, self.keys, frames, keys = self.frames[-1:], [], self.frames, self.keys
     return frames, keys
+
+def pointers(keys):
+  """Where the pointer was after each input, as (seconds, column, row, whether a button is down)."""
+  made, down = [], False
+  for at, text in keys:
+    for code, x, y, end in re.findall(r"\x1b\[<(\d+);(\d+);(\d+)([Mm])", text):
+      if int(code) & 64 == 0: down = end == "M" and int(code) & 3 != 3
+      made.append((at, int(x) - 1, int(y) - 1, down))
+  return made
+
+SIGNS = {"\r": "enter", "\t": "tab", "\x1b": "esc", "\x7f": "backspace", " ": "space"}
+WAYS = dict(A="up", B="down", C="right", D="left", H="home", F="end", Z="shift+tab", P="f1", Q="f2", R="f3", S="f4") | {"2~": "insert", "3~": "delete", "5~": "pageup", "6~": "pagedown", "15~": "f5"}
+def said(text):
+  """What a person did, from the bytes that his terminal sent for it, or nothing for a key that goes up."""
+  made = []
+  for m in re.finditer(r"\x1b\[200~(.*?)\x1b\[201~|\x1b\[<(\d+);(\d+);(\d+)([Mm])|\x1b\[(\d*)(?:;(\d+))?(:\d)?([A-Zu~])|(\x1b[\[\]][^\x07\x1bRt]*[\x07\x1bRtn])|([^\x1b]|\x1b)", text, re.S):
+    pasted, code, x, y, end, n, mods, up, last, _, sign = m.groups()
+    if pasted is not None: made.append(f"paste {pasted[:20]!r}{' …' * (len(pasted) > 20)}")
+    elif code:
+      code, at = int(code), f"{x},{y}"
+      if code & 64: made.append("wheel up" if code & 1 == 0 else "wheel down")
+      elif code & 32: made.append(("point " if code & 3 == 3 else "drag ") + at)
+      elif end == "M": made.append(("second press " if code & 3 == 2 else "press ") + at)
+    elif last and up != ":3":
+      n, held = int(n or 1), int(mods or 1) - 1
+      name = WAYS.get(last) or WAYS.get(f"{n}~") or SIGNS.get(chr(n), chr(n))
+      made.append("".join(word for bit, word in ((4, "ctrl+"), (2, "alt+"), (1, "shift+"), (8, "super+")) if held & bit) + name)
+    elif sign: made.append(SIGNS.get(sign) or (f"ctrl+{chr(ord(sign) + 96)}" if sign < " " else sign))
+  joined = []
+  for one in made:  # letters that came together are one word, and moves of one gesture one move
+    if joined and (len(one) == 1 and joined[-1][:1] == "‘" or one == "space" and joined[-1][:1] == "‘"): joined[-1] += " " if one == "space" else one
+    elif len(one) == 1: joined.append("‘" + one)
+    elif joined and joined[-1].split()[0] == one.split()[0] in ("wheel", "point", "drag"): joined[-1] = one
+    else: joined.append(one)
+  return ", ".join(one + "’" * (one[:1] == "‘") for one in joined)
+
+def steps(frames, keys):
+  """Each frame as (seconds, milliseconds since the one before, cells that changed, rows that moved, what a person did since, milliseconds from that to this frame)."""
+  made, left = [], [(at, words) for at, text in keys if (words := said(text))]
+  for a, b in zip(frames, frames[1:]):
+    did = [one for one in left if one[0] <= b.at]; left = left[len(did):]
+    cells = sum(one != two for old, new in zip(a.rows, b.rows) if old is not new for one, two in zip(old, new)) if a.size == b.size else b.size[0] * b.size[1]
+    made.append((b.at - frames[0].at, (b.at - a.at) * 1000, cells, sum(map(len, moves(a, b).values())), ", ".join(words for _, words in did), (b.at - did[0][0]) * 1000 if did else None))
+  return made
 
 def moves(a, b):
   """Which rows of a frame stand in another place in the next one, as {how far down: [their text]}. A row counts by its text when it stands once in each."""
@@ -62,7 +123,8 @@ def flashes(frames, keys):
   made, was = [], {}  # a cell to its value before the last change, and when that was
   for a, b in zip(frames, frames[1:]):
     if a.size != b.size: was.clear(); continue
-    if any("writes a program" in text for text in a.texts) and not any("writes a program" in text for text in b.texts): was.clear()  # its last line stood for a moment, and what it does now stands in its place
+    head = next((y for y, text in enumerate(a.texts) if "writes a program" in text), None)
+    if head is not None and "writes a program" not in b.texts[head] and b.texts[head].strip(): was.clear()  # what a program does takes the place of its source, in one frame
     if moved := [y for text in sum(moves(a, b).values(), []) for y in (a.texts.index(text), b.texts.index(text))]:  # rows that scroll pass other rows by, which is no flash
       was = {at: had for at, had in was.items() if at[0] > max(moved) + 3}
     back = collections.Counter()
@@ -73,7 +135,7 @@ def flashes(frames, keys):
         before, at = was.get((y, x), (None, 0))
         if before == two and b.at - at < BACK and not any(at <= t <= b.at for t, _ in keys): back[y] += 1
         if not moved or y > max(moved) + 3: was[y, x] = one, b.at
-    if back.total() >= CELLS: made.append((round(b.at - frames[0].at, 2), back.total(), b.texts[back.most_common(1)[0][0]].strip()[:40]))
+    if back.total() >= CELLS: y = back.most_common(1)[0][0]; made.append((round(b.at - frames[0].at, 2), back.total(), (b.texts[y].strip() or f"{a.texts[y].strip()} which was empty before and after")[:80]))
   return made
 
 def waits(frames, inputs):
@@ -175,8 +237,8 @@ WORDS = {"streams": STREAM, "wheels": f"say({parts(99)!r})", "resizes": 'got = a
   "hovers": 'got = await bash("echo one; echo two")\nsay("All is said.")'}
 # Each fault as a kit, and the law that must see it.
 PLANTS = {
-  "streams": ("jump", '@wrap("program")\ndef gone(node, i):\n  if i.call.end and me.now - i.call.end < 0.1: again(0.1); return None\n  return node\n'),  # a program that was written leaves before it runs
-  "resizes": ("jump", 'seen = []\n@wrap("input")\ndef twice(box):\n  if not seen or seen[-1][0] != me.width: seen.append((me.width, me.now))\n  if me.now - seen[-1][1] < 0.15: again(0.05); return column(text("one row too many"), box)\n  return box\n'),
+  "streams": ("jump", '@wrap("top")\ndef grows(top): return column(top, text("one row more")) if running() and int(me.now * 2) % 2 else top\n'),  # a part above the room that comes and goes
+  "resizes": ("jump", 'seen = []\n@wrap("top")\ndef twice(top):\n  if not seen or seen[-1][0] != me.width: seen.append((me.width, me.now))\n  if me.now - seen[-1][1] < 0.15: again(0.05); return column(top, text("one row too many"))\n  return top\n'),
   "wheels": ("late", 'were = []\n@wrap("room")\ndef old(room):\n  were.append((me.now, room)); again(0.02)\n  while len(were) > 1 and were[1][0] <= me.now - 0.15: were.pop(0)\n  return were[0][1]\n'),
   "hovers": ("flash", '@wrap("foot")\ndef blinks(foot): again(0.05); return foot if int(me.now * 10) % 2 else text("")\n'),
 }
