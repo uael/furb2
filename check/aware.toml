@@ -17,7 +17,7 @@ ask = "One program of yours, for ask9, awaits a command that takes 20 minutes. A
 choices = ["The message waits until the program ends", "You get a turn for the message at once, and the program waits on beside it", "The program is stopped, and the turn says so", "The await in the program raises, with the message as its reason"]
 right = "B"
 at = "text/engine.py"
-line = "p.unread, p.idle, p.why, p.called = True, 0, \"\""
+line = "p.unread, p.now, p.idle, p.why, p.called = True, True, 0, \"\""
 text = "The room is where people talk, many at once"
 
 [[question]]
@@ -51,7 +51,7 @@ ask = "Your reply is three lines: `n = 1; await write('a.txt', 'x')`, then `rais
 choices = ["Neither file, and n is not bound: a reply that raises is undone as a whole", "a.txt alone, and n is bound", "Both files: each statement runs by itself", "a.txt alone, but n is not bound"]
 right = "B"
 at = "text/engine.py"
-line = "Each statement runs once you wrote it. A raise ends it alone"
+line = "A raise ends it alone"
 text = "Each statement runs as soon as you finish it, while you write the next, and a\nfault ends your reply there"
 
 [[question]]
@@ -70,7 +70,7 @@ choices = ["It is stopped after 5 s, and done never comes", "It runs to its end,
 right = "A"
 at = "text/engine.py"
 line = "if a.program is None: a.cancel()"
-text = "A program that is stopped ends what it began and awaits, unless another one awaits it too"
+text = "ends what it began and awaits, unless another one awaits it too"
 
 [[question]]
 name = "a past that shrinks"
@@ -131,7 +131,7 @@ ask = "`t = await read('a.py')`. Then a person changes a.py. Then you run `await
 choices = ["The change of the person is lost", "The write is refused, and a.py stays as the person left it", "furb merges the two changes", "The write waits until the person allows it"]
 right = "B"
 case = "check/breaks.py older"
-text = "It replaces only what yours was made from"
+text = "It replaces only what you read or wrote there"
 
 [[question]]
 name = "a part of the window"

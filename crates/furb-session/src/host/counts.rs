@@ -6,10 +6,10 @@ use furb_machine::files::replace;
 use compio::runtime::Runtime;
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
-/// What a message of a person takes at most, of which 19 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
-const MESSAGE: u64 = 29;
-/// What a step with a call takes at most, of which 39 are of those crates.
-const CALL: u64 = 64;
+/// What a message of a person takes at most, of which 18 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
+const MESSAGE: u64 = 22;
+/// What a step with a call takes at most, of which 42 are of those crates.
+const CALL: u64 = 63;
 
 struct Room<F> {
   host: Host,
@@ -122,7 +122,7 @@ fn an_open() {
       }
       room.turn(|room| room.host.agents.values().all(|session| session.born.is_some() && session.rests())).await;
       before.told("open", 1);
-      let since = room.host.agents[MAIN].log.past(room.host.agents[MAIN].log.life().unwrap().saved, None).unwrap().len();
+      let since = Memory::load(&folder.join(MAIN).join("log"), interpreter.name(), None).unwrap().1.len();
       println!("  open: that was after {said} messages, with {since} events since the pages");
       room.client.write_all(b"{\"entries\":{}}\n").unwrap();
       room.until(said + 1).await;
@@ -131,6 +131,7 @@ fn an_open() {
         room.until(1).await;
       }
       said += more;
+      room.turn(|room| room.host.agents.values().all(|session| !session.saves)).await;  // the next room writes the same file
     }
   });
   fs::remove_dir_all(&folder).unwrap();

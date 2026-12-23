@@ -1,57 +1,73 @@
 """wishes: what people want, on a list."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/wishes/agent.py", span()) shows it.
-import hashlib as _hashlib, json as _json, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
+import hashlib as _hashlib, json as _json, shlex as _shlex, time as _time, tomllib as _tomllib  # a name with _ is none of the agent, so it stays there when this kit goes
 _FOLDER = ".furb/wishes"
-_PATH = f"{_FOLDER}/list.toml"
+_RULES = "$FURB_HOME/wishes/rules.toml"  # what holds in each folder of a person
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
-- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. everywhere=True beside it only when they say that it holds in all their projects. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
+- await wish("their words", of="wish3") when they say more of one, or say it again: then it is open again.
+- print(await messages("wish3")) gives all that they said of one, whole. Read it before you begin one that you did not hear yourself. messages("red door|blue gate") finds any other message.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
 - await prove("wish3", "a command that fails while it is not done") runs it, and exit 0 ends the wish. await prove("wish3") asks the person instead, for what no command can show.
 - await drop("wish3", "their words") when they took it back. reopen("wish3", why) and print(await wishes()) are there too."""
 _own = vars(me).setdefault("wishes", {"said": [], "told": {}, "text": "", "asked": set()})
+_own.setdefault("rules", ""), _own.setdefault("read", set())
 
 # The list is a file, so it outlives a session, each agent and each window read the same one, and a person can change it by hand.
+# All worktrees of a repository have the one of its main folder, and each agent goes on with what was asked in its own worktree.
 
 def _flat(text): return " ".join(text.split())
-def _id(name): return "wish" + re.sub(r"\D", "", str(name))
+def _id(name): return ("rule" if str(name)[:4] == "rule" else "wish") + re.sub(r"\D", "", str(name))
+def _path(kind="wish"): return _RULES if kind == "rule" else _own.get("top", "") + f"{_FOLDER}/list.toml"
+def _quotes(r): return [r["words"], *r.get("also", [])]
+def _parts(words): return [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
 
-def _rows(text):
-  """The wishes of the file. One that a person wrote there with no name gets one."""
-  try: rows = [{"who": "@people", "agent": "main", "state": "open", **r} for r in _tomllib.loads(text).get("wish", []) if r.get("words")]
-  except (_tomllib.TOMLDecodeError, AttributeError, TypeError) as why: raise Refused(f"{_PATH} cannot be read, so the list stands still until it is repaired: {why}") from None
+def _rows(text, kind="wish"):
+  """The wishes of a file. One that a person wrote there with no name gets one."""
+  try: rows = [{"who": "@people", "agent": "main", "state": "open" if kind == "wish" else "rule", **r} for r in _tomllib.loads(text).get("wish", []) if r.get("words")]
+  except (_tomllib.TOMLDecodeError, AttributeError, TypeError) as why: raise Refused(f"{_path(kind)} cannot be read, so the list stands still until it is repaired: {why}") from None
   for r in rows:
-    if not r.get("id"): r["id"] = _next(rows)
+    if not r.get("id"): r["id"] = _next(rows, kind)
   return rows
 
-def _next(rows): return f"wish{1 + max([int(_id(r.get('id') or '')[4:] or 0) for r in rows], default=0)}"
+def _all(): return _rows(_own["text"]) + _rows(_own["rules"], "rule")
+
+def _next(rows, kind): return f"{kind}{1 + max([int(_id(r.get('id') or '')[4:] or 0) for r in rows], default=0)}"
 
 def _text(rows):
   put = lambda v: _json.dumps(v, ensure_ascii=False).replace("\x7f", "\\u007f")
   return _HEAD + "".join("\n[[wish]]\n" + "".join(f"{k} = {put(v)}\n" for k, v in r.items()) for r in rows)
 
 async def _load(before_reply=False):
-  got = await call("files", [_PATH], {}, 0, ".", before_reply=before_reply)
-  _own["text"] = got[0][1] if got else ""
-  return _own["text"]
+  first = "top" not in _own
+  got = dict(await call("files", [".git"] * first + [_RULES, _path()], {}, 0, ".", before_reply=before_reply))
+  if first:
+    link = re.match(r"gitdir: (/.+)/\.git/worktrees/([^/\s]+)", got.get(".git", ""))
+    _own["top"], _own["tree"] = (link[1] + "/", link[2]) if link else ("", "")
+    if link: return await _load(before_reply)
+  _own["text"], _own["rules"] = got.get(_path(), ""), got.get(_RULES, "")
 
-async def _rewrite(how):
-  """Change the list. When somebody else changed it in the meantime, the change is made again on his."""
+async def _rewrite(how, kind="wish"):
+  """Change a list. When somebody else changed it in the meantime, the change is made again on his."""
   while True:
-    old = await _load()
-    rows = _rows(old)
+    await _load()
+    path, own = _path(kind), "rules" if kind == "rule" else "text"
+    old = _own[own]
+    rows = _rows(old, kind)
     got = how(rows)
     new = _text(rows)
-    if rows == _rows(old): return got
+    if rows == _rows(old, kind): return got
     if not old:
-      try: await call("write", f"{_FOLDER}/.gitignore", "*\n", ".", None)
+      try: await call("write", path.rpartition("/")[0] + "/.gitignore", "*\n", ".", None)
       except Refused: pass
-    try: await call("write", _PATH, new, ".", _hashlib.sha256(old.encode()).hexdigest() if old else None)
+    try: await call("write", path, new, ".", _hashlib.sha256(old.encode()).hexdigest() if old else None)
     except Refused:
-      if await _load() == old: raise
+      await _load()
+      if _own[own] == old: raise
       continue
-    _own["text"] = new
+    _own[own] = new
     return got
 
 def _person():
@@ -60,7 +76,7 @@ def _person():
 
 def _speaker(words, source=""):
   """The person who said these words, here or in the text of a source, so nothing stands on the list that nobody said."""
-  parts = [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
+  parts = _parts(words)
   said = [t for t in reversed(history + inbox) if t[0][0] == "@"]
   for name, text in [((said or [["@people"]])[0][0], source)] if source else said:
     if parts and all(p in _flat(text) for p in parts): return name.split()[0]
@@ -68,10 +84,12 @@ def _speaker(words, source=""):
 
 def _line(r):
   state = {"open": "is open", "rule": "holds always", "done": "is done", "dropped": "was dropped"}[r["state"]]
-  return f"{r['id']} {state}: {r['words'] if r['state'] in ('open', 'rule') else r['words'][:80]}" + (f" ({r['why']})" if r.get("why") else "")
+  return f"{r['id']} {state}: {' … and: '.join(_quotes(r)) if r['state'] in ('open', 'rule') else r['words'][:80]}" + (f" ({r['why']})" if r.get("why") else "")
+
+def _mine(r): return r["agent"] == me.name and r.get("tree", "") == _own.get("tree", "")
 
 def _open():
-  try: return {r["id"] for r in _rows(_own["text"]) if r["state"] == "open" and r["agent"] == me.name}
+  try: return {r["id"] for r in _rows(_own["text"]) if r["state"] == "open" and _mine(r)}
   except Refused: return set()
 
 def _named(rows, id):
@@ -84,38 +102,48 @@ async def _set(id, state, **more):
     r.pop("why", None)
     r.update({"state": "rule" if r["state"] == "rule" and state == "done" else state, **{k: v for k, v in more.items() if v}, "changed": int(loop().time())})
     return r["id"], _line(r)
-  id, line = await _rewrite(put)
+  id, line = await _rewrite(put, _id(id)[:4])
   _own["told"][id] = line
   return line
 
-async def wish(words, rule=False, source=""):
-  """Put one thing that a person wants on the list, in his words as they stand. rule=True holds from now on and is never over. source is the file with his words when he said them elsewhere, as by voice. "" says that the rest of what he said here wants nothing."""
+async def wish(words, rule=False, source="", of="", everywhere=False):
+  """Put one thing that a person wants on the list, in his words as they stand. rule=True holds from now on and is never over, and everywhere=True holds so in each folder. of="wish3" adds the words to that one, and opens it again. source is the file with his words when he said them elsewhere, as by voice. "" says that the rest of what he said here wants nothing."""
   if not words.strip():
     _own["said"] = [one for one in _own["said"] if not _read(one)]
     return "nothing more stands to be sorted"
   text = await read(source) if source else ""
   who = _person() or _speaker(words, text)
   for one in _own["said"]:
-    for part in re.split(r"…|\.\.\.", _flat(words)):
-      if part.strip() and part.strip() in one["left"]: one.update(left=one["left"].replace(part.strip(), " … "), sorted=True)
+    for part in _parts(words):
+      if part in one["left"]: one.update(left=one["left"].replace(part, " … "), sorted=True)
+  kind, always = "rule" if everywhere else _id(of)[:4], rule or everywhere
   def put(rows):
-    r = next((r for r in rows if _flat(r["words"]) == _flat(words) and r["state"] in ("open", "rule")), None)
-    if r: r["state"] = "rule" if rule else r["state"]
-    else: rows.append(r := {"id": _next(rows), "state": "rule" if rule else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **({"source": source} if source else {})})
+    r = _named(rows, of) if of else next((r for r in rows if _flat(words) in map(_flat, _quotes(r)) and r["state"] in ("open", "rule")), None)
+    if r:
+      if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
+      if r["state"] in ("done", "dropped"): r.pop("why", None)
+      r["state"] = "rule" if always or r["state"] == "rule" else "open"
+    else: rows.append(r := {"id": _next(rows, kind), "state": "rule" if always else "open", "words": words.strip(), "who": who, "agent": me.name, "at": int(loop().time()), **{k: v for k, v in (("source", source), ("tree", _own["tree"])) if v}})
     return r["id"], _line(r)
-  id, _own["told"][id] = await _rewrite(put)
+  id, _own["told"][id] = await _rewrite(put, kind)
   if not _person(): to_inbox("wishes", f"{id}: {_flat(words)[:60]}")
   return id
 
-def _proof(command, cwd):
+async def _proof(command, cwd):
+  """Its exit code is the verdict, also where bash raises nothing: a search that finds nothing, or a pipe that was cut."""
   was, me.cwd = me.cwd, cwd
-  try: return bash(command)
+  try: run = bash(command)
   finally: me.cwd = was
+  if (got := await run).code: raise Refused(f"exit {got.code}: {command[:200]}")
+  return got
 
 async def prove(id="", command=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
   if not id: return await _again()
-  r = _named(_rows(await _load()), id)
+  await _load()
+  r = _named(_all(), id)
+  if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if t[0][0] == "@") for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
+    raise Refused(f"You have not heard this yourself. Read what was said of {r['id']}, do what it still lacks, and then prove it again:\n{said}")
   who, cwd = _person() or r["who"], me.cwd
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"
@@ -124,7 +152,8 @@ async def prove(id="", command=""):
 
 async def _again():
   held, lost = 0, []
-  for r in [r for r in _rows(await _load()) if r.get("proof") and r["state"] in ("done", "rule")]:
+  await _load()
+  for r in [r for r in _all() if r.get("proof") and r.get("tree", "") == _own["tree"] and r["state"] in ("done", "rule")]:
     try: await _proof(r["proof"], r.get("cwd", ".")); held += 1
     except Refused as why: lost.append(await _set(r["id"], "rule" if r["state"] == "rule" else "open", why=f"its proof fails now: {str(why)[:200]}"))
   return "\n".join([f"{held} proofs hold, {len(lost)} fail", *lost])
@@ -139,8 +168,32 @@ async def reopen(id, why=""):
 
 async def wishes(every=False):
   """The list: what is open and what holds always, and with every=True also what was done, with its proof, and what was dropped."""
-  rows = [r for r in _rows(await _load()) if every or r["state"] in ("open", "rule")]
+  await _load()
+  rows = [r for r in _all() if every or r["state"] in ("open", "rule")]
   return "\n".join(_line(r) + (f"\n  proof: {r.get('proof') or r['saw']}" if r.get("saw") else "") for r in rows) or "nothing is open"
+
+# Each message of a person is a file beside the list, so all that he said of one thing is found in one command, also from sessions that are gone.
+_NONE = "nobody said that here"
+
+async def _keep(who, text):
+  if "top" not in _own: await _load()
+  folder = _path().rpartition("/")[0]
+  for path, new in (f"{folder}/.gitignore", "*\n"), (f"{folder}/said/{int(loop().time())} {who} {me.name} {loop().row}.txt", text):
+    try: await call("write", path, new, ".", None)
+    except Refused: pass  # it stands there, or the disk is full, and the log holds it
+
+async def messages(about=""):
+  """Each message of a person that holds these words, whole, the oldest first, also from sessions that are gone. | stands between words for the same thing. wish3 gives all that was said of that wish."""
+  await _load()
+  r = _named(_all(), about) if re.fullmatch(r"(wish|rule)\d+", about.strip()) else None
+  plain = lambda words: "[[:space:]]+".join(re.sub(r"[.*+?(){}|\[$]", r"[\g<0>]", w.replace("\\", "\\\\")).replace("^", "\\^") for w in words.split())
+  sought = [plain(p) for q in _quotes(r) for p in _parts(q)] + [r["id"] + "([^0-9]|$)"] if r else [plain(p) for p in about.split("|")]
+  folder = _path().rpartition("/")[0] + "/said"
+  names = (await _proof(f"cd {_shlex.quote(folder)} 2>/dev/null && grep -rlizE -e {_shlex.quote('|'.join(sought))} . || true", ".")).split("\n")
+  names = sorted((n[2:] for n in names if n[:2] == "./"), key=lambda n: int(n.split()[0]))
+  if r: _own["read"].add(r["id"])
+  day = lambda at: _time.strftime("%Y-%m-%d %H:%M UTC", _time.gmtime(int(at)))
+  return "\n\n".join(f"# {day(n[0])}, {n[1]} to {n[2]}\n{text}" for path, text in await files([f"{folder}/{n}" for n in names]) if (n := path.rpartition("/")[2].split())) or _NONE
 
 # What an agent reads of the list by itself.
 
@@ -148,18 +201,19 @@ def _read(one): return any(t[0][0] == "@" and t[1] == one["text"] for t in histo
 
 async def _look():
   """Tell what the list holds for this agent, and later what others changed of it, before a model is asked."""
-  try: rows = _rows(await _load(True))
+  await _load(True)
+  try: rows = _all()
   except Refused as why:
     if not any(t == ["wishes", str(why)] for t in history + inbox): to_inbox("wishes", str(why))
     return
   told = _own["told"]
   if not any(t[0] == "wishes" and ("how" not in told or _HOW in t[1]) for t in history + inbox): told.clear()  # a note of this kit is not the list
-  new = [r for r in rows if told.get(r["id"]) != _line(r) and (r["id"] in told or r["state"] == "rule" or r["state"] == "open" and r["agent"] == me.name)]
-  how = "how" not in told and (_own["said"] or any(r["agent"] == me.name for r in new))
+  new = [r for r in rows if told.get(r["id"]) != _line(r) and (r["id"] in told or r["state"] == "rule" or r["state"] == "open" and _mine(r))]
+  how = "how" not in told and (_own["said"] or any(_mine(r) for r in new))
   if how: told["how"] = True
   past = [f"{n} {state}" for state in ("done", "dropped") if (n := sum(r["state"] == state for r in rows))]
   told.update({r["id"]: _line(r) for r in new})
-  if how or new: to_inbox("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new] + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(True)) before you say what was asked or done here."] * bool(how and past)))
+  if how or new: to_inbox("wishes", "\n".join([_HOW] * bool(how) + [_line(r) for r in new] + [f"The list also holds what is over, {' and '.join(past)}: print(await wishes(every=True)) before you say what was asked or done here."] * bool(how and past)))
 
 @on("created")
 async def _created(*_):
@@ -180,6 +234,11 @@ async def _heard(who, to, about, text):
   if who[0] != "@" or to[:1] == "@": return
   _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
+  await _keep(who, text)
+
+@on("answered")
+async def _replied(who, id, value, *_):
+  if isinstance(value, str) and who[:1] == "@": await _keep(who, value)
 
 @on("done", "stop", "tick")
 async def _rests(*_):

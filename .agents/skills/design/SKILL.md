@@ -43,8 +43,8 @@ patches from inside, where here the host gives each import of the interpreter. R
 
 ### 2. The one truth
 
-One SQLite file for each agent. Its log holds each event that the agent heard, and each call that this event caused. The pages of its
-sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
+One SQLite file for each agent. Its log holds each event that the agent heard, and each call that this event caused. The memory of its
+sandbox stands in the file `pages` beside it as a cache: it can be thrown away, and a check compares it with the log byte for byte. A long text stands
 once in a file, by its digest. Everything else derives from the log.
 
 His words: "re weigh one transcript/session per agent, because its the biggest lever to simplifications", and "what is important is that the
@@ -78,7 +78,7 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 | No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
 
 The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
-and length (90). A snapshot also ends with a digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
+and length (90). A snapshot also carries its digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
@@ -89,6 +89,14 @@ follow when the events since the last save pass a bound, or when the agent rests
 What a program does between two awaits is thus one step. When a step runs past its limit or breaks a law of the door, its transaction
 goes back, the log keeps the event as cut, and the agent hears why. The sandbox then opens again from its pages and the few events after
 them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
+
+A save goes to a file of its own, which another thread writes over a clone and then puts in the place of the last one (92). The thread that
+serves the session wrote it into the log before (0): 6 to 9 MB for each agent, during which no command began and no end was heard, for up
+to 4.4 s on a busy machine. A second file of SQLite (70) also lets the thread go, but no sandbox can map it. A save that fails costs only
+time, so the agent goes on and the next one takes each page (85, against 40 for the end of the daemon).
+
+A sandbox maps that file, or the snapshot where nothing was saved yet (92). An agent then has for itself only the pages that it changed:
+0.07 MB at rest and 5.5 MB after a step, where a copy takes 19.2 MB. So no file of furb is ever changed in place.
 
 After a cut the same agent goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
 event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only an
@@ -145,8 +153,14 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A supervisor
-that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. The command
+writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
+that looks for it by the session that the killed one led needs `ps` and a guess (55).
+
+Each agent has a scratch folder of its own, `tmp` beside its log, and its commands get it as `TMPDIR` (90). Agents name a folder there by
+their ask, such as `ask8`, so two of them met in the one of the machine, and `write()` refused the file of the other. A folder for each
+session leaves its agents to meet, since each counts its asks from 1 (55), and a rule in the text leaves it to the model (25). It stays over
+a restart and goes with the agent. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
@@ -331,6 +345,12 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 
 The price is about 32 MB for each window.
 
+The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and
+`ssh <machine> furb socket` elsewhere (82 to 88, by the two who own its sides). It has the form of a program of a kit, so one piece of code starts,
+reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
+crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
+and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
 ### 13. How v2 improves itself
 
 `test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
@@ -447,6 +467,12 @@ What the build added:
 - A reply that its provider lost after a statement ran ends there, and the model hears that what stands above did run (92), unless the new text begins
   with the same statements. To run the new text too (0) made one program of two. To hold back each statement until the reply is whole (35)
   gives up streaming for a rare fault.
+- Open, and decided (88): what a project brings runs only after the person said yes to it. Today a folder that he clones can hold a kit named
+  `claude`, or a `kits.claude.command` in its file, and both run at the first start. A setting `trust`, in the file of the person alone and by default
+  in his part for that folder, lists `<kit> <digest of all its files>` and `<key> <digest of its value>`. `/config trust yes` accepts all that waits,
+  and an agent cannot say it. It is read before the kits are found, so a kit that waits is as if absent and the built-in one of that name serves.
+  What furb itself writes into an accepted kit, or with `place=project`, accepts the new digest. A question at the first start for the whole folder
+  (60) says nothing of what a later pull brings, and a list of allowed programs (40) does not see a kit that calls `bash`.
 - The file of the person that furb makes begins with `#:schema ../../.furb/furb.schema.json`, which Taplo and Tombi follow from the place of
   the file. furb keeps that schema in its home: it writes it before the file, and again when a session opens or a kit or a setting changes.
   A file there that lacks the title of its schema is not of furb: it stays, and is told as a wrong setting is.
@@ -668,6 +694,7 @@ the first right answer are those of each ask.
 | What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
 | When an answer goes out | One by one, so the agent goes on with the first at once | 85. All at the end (60) |
 | Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| An answer with several parts, such as `{"ok": bool, "why": str}` | One part after another in the same card, with those already given above it. Backspace goes back | 88. All parts at once (70): more keys to learn, and a second form of the card |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
 ### 26. The words
@@ -693,7 +720,7 @@ and the one that both read right stayed. A close call went to the more common wo
 | the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
 | kit | the same | The owner likes it |
 
-`check/rename.py` holds each rule, and a second run changes nothing. A branch from before takes the words with `--branch`. A session from before cannot be played, since its programs
+A session from before cannot be played, since its programs
 call names that are gone, so furb refuses it and says so (88). To keep old names beside the new ones (30) would teach a model both.
 
 ### 27. The one door for who works on furb
@@ -713,6 +740,12 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
+- **What a commit says.** What the quick checks find wrong that the commit before did not have, in 3 s of processor, 88. It refuses nothing, and the push goes
+  beside it. All checks of a change 45: 60 s of processor at each commit of each agent. Nothing 40: a fault was seen first on main, by another. `check/all.py`
+  puts the hook in its place, since git takes none from a clone.
+- **What makes a build fast.** Cargo alone, and a new working copy that takes `target` by `cp -c`, 88: all that is built is there in 30 s, and a build after an edit took
+  6.4 s. mr-boxington 2.4.0 40: a cold build with its store took 278 s in place of 349, and one after an edit 12.2 s. One run of each, on a busy Mac whose disk was so full that
+  it dropped a part of its store: measure again before it is taken for cold builds.
 - **What keeps it fast.** The checks of a change fail together when they take more than 120 s of processor, which is 30 s on four cores, 88. The owner: "this
   new command fail if it go above 60s, always". By the clock 40: at a load of 86 the same work took nine times as long, and each run would fail. What it showed
   first: the 11 planted faults of `commands` took 107 of its 117 s, and end now at the first fault that they show, in 11 s for all.
@@ -736,9 +769,10 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 | Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
 
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- Its lists are those of `bumpalo` itself (86). An allocator of our own under the `Vec` of std (50) needs `unsafe`, and gives nothing more here.
 - The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
 - A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
-  a snapshot is read straight into it.
+  a file that holds a memory is mapped into it.
 - A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
   calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
 
@@ -786,6 +820,8 @@ Each kit here reaches out by a command of its own program, so the core got no do
 | Trust | `/install` says that the program of the kit runs with your rights. A sandbox waits, as decision 14 says | 75 |
 | Tools of MCP | `await mcp("name")` gives a server whose tools are functions, and an agent reads what they take when it asks | 90. Each tool in the text of each agent (20): thousands of tokens before the first word |
 | Servers that an editor names | `kits/acp/editor.py` gives them to kits/mcp for the agent of that session and its copies. They stand in a file of the session that only you can read, and the first reply waits up to 30 s for them and reads how many tools each has | 90. In the setting of the project (30): each other agent gets them, and the log holds their secrets. No wait (45): the first reply does not know them. Their tools in full (20), as for all of MCP |
+| Servers of the plugins of Claude Code | Those of each plugin that is on, by the same files that Claude Code reads, with what a project turns on or off for itself. They come last, so a name of yours is never taken | 88. A setting that names them again (50): each update moves the folder of a plugin |
+| A sign-in to a server | `mcp(name, sign_in=True)`, or `/mcp name sign_in=yes`, opens the browser of a person. furb registers there, keeps the token in a file that he alone can read, and makes the next one itself | 88. `npx mcp-remote` as the command (60): it wants Node, and a table for each server. The browser at the first refusal (35): an agent opens pages while nobody looks |
 | The web and images | `page()` and `web()` give a `Text` with its shows, and `see()` an image in the next turn. All are off until asked for | 85. In the core (30): each agent reads them at its start |
 | Other agents | `acp/<agent>` is a model, and `kits/acp/editor.py` lets an editor drive a session | 86 |
 
@@ -830,8 +866,10 @@ A person or an agent goes back to a message, with the files as they were or not,
 
 The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
-- They are kept before anybody is asked, for at most 5 s (85). Beside the work (60) the first change of a program stood in the tree already.
-  At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
+- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer is read beside the reply,
+  and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
+  two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
+- A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
 - Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
@@ -852,6 +890,7 @@ A disk that is full, a folder that is gone, a client that is stuck and a pipe ea
 | A disk that is nearly full | Under 64 MiB nothing new is kept. Who asks is refused, the agent is told and waits, and it goes on by itself once there is room | 88. To end the daemon (35): the work that runs is lost to a passing state |
 | A command that fills the disk | It ends past 1 GiB, or past 16 MiB with less than 128 MiB of the disk left, and the first 16 MiB of its output stay | 86. A wall on its output with no look at the disk (55): it ends honest work on an empty one |
 | A supervisor with no room for the end of its command | It waits for room | 85. Bytes reserved for each job (60): a file more for each command |
+| The folders of jobs that ended | They go once the log holds their end, but the last 64 of commands and the last 4 of replies. One of which a part still runs stays until it ends | 85, by count: a person finds what went wrong, and an agent the whole of an output that was cut. All kept (0): replies held 64 of the 118 MB of one session. A cut output kept for ever (40): each can hold 1 GB. None kept (30): nobody finds a fault afterwards |
 | The folder of a session that was moved or replaced | Its daemon ends, and the next open serves what stands there | 88. To write its open log out again (40): two logs then say that they are the session |
 | A client that does not read | Past 1 MiB unread, none of its lines is heard until it reads, so what it asks for waits on its own side | 88. No bound (5): one stuck client took 1 GB. To cut its link (60): it only looks away, and asks again |
 | A path that is no regular file | Refused by name | 90. A time limit for each read (50): the thread of a pipe never comes back |
@@ -892,7 +931,7 @@ A proof is a file that any program of this machine can write. So it shows what a
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
 | **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
 | **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks `people.json` each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
-| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send |
+| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send. The files of closed windows go to the widgets, which merge them, and they are cleared only once that step held: a kill leaves an event twice, and its key makes it count once |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
@@ -915,12 +954,16 @@ His words ask for a harness that a person can trust with his machine and that wa
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. The agent gets one line | 86. In a message (40): the model pays for each line that only a person reads |
+| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. Whoever calls `changes()` gets one line with its place, person or agent | 86. In a message (40): the model pays for each line that only a person reads |
 | New files | An index of its own, so they show and nothing of his index changes | 90. `git add -N` in his (20): it changes what he staged |
 | What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
 | What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |
 | A pull request | The program `gh` | 80. The API of GitHub (55): a key and code of our own |
-| What each agent reads of it at its start | One line that names its three functions | 88. The functions whole (40): 334 tokens in each start, for what few sessions use |
+| The threads of its review | A file, `.furb/git/threads.jsonl`, that `threads()` writes and the window draws at the lines. GitHub holds the truth | 86. A copy that both sides change (35): two truths to settle |
+| How an agent hears of a new word there | `threads(wait=True)`, one command that ends when a person said something new | 88. The agent looks again and again (40): a reply for each look |
+| Who speaks on GitHub | 🤖 stands before what an agent wrote, and nothing before what a person wrote in the window | 85. All in the name of the account (30): nobody sees who spoke, and an agent wakes on its own words |
+| A comment that GitHub refuses | It stays in the window, with the reason | 90. Lost with a notice (10) |
+| What each agent reads of it at its start | One line that names its functions | 88. The functions whole (40): hundreds of tokens in each start, for what few sessions use |
 
 ## The ladder of proof
 
@@ -980,6 +1023,7 @@ One entry for each belief that a run or a question overturned: what was believed
 
 - **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
 - **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
+- **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `check/breaks.py` holds a command against a disk that gives nothing.
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.

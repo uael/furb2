@@ -27,7 +27,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["real"]
 # ///
-import getpass, array, asyncio, contextlib, json, math, os, pathlib, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, contextlib, functools, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -60,10 +60,24 @@ echo "$@" >> served; echo $$ > serving; exec sleep 600
 '''
 
 
+UV = '''#!/bin/sh
+[ "$1 $2 $3" = "run -q --script" ] || exec %s "$@"
+shift 3; exec %s "$@"
+'''
+
+
 def free():
   with socket.socket() as one:
     one.bind(("127.0.0.1", 0))
     return one.getsockname()[1]
+
+
+@functools.cache
+def programs():
+  """uv, and the Python that it makes for voice.py. It would make another one for each copy of that file, which takes a busy machine a minute."""
+  uv = shutil.which("uv")
+  subprocess.run([uv, "sync", "-q", "--script", HERE / "voice.py"], check=True)
+  return uv, subprocess.run([uv, "python", "find", "--script", HERE / "voice.py"], check=True, capture_output=True, text=True).stdout.strip()
 
 
 async def until(what, holds, most=60):
@@ -133,7 +147,7 @@ class Yard:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
     shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
     (self.home / "kits/scripted/words.json").write_text(json.dumps({"voice": voice, "main": main}))
-    for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE):
+    for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE), (self.base / "bin/uv", UV % programs()):
       path.write_text(text)
       path.chmod(0o755)
     (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
@@ -188,6 +202,21 @@ class Yard:
     with contextlib.closing(sqlite3.connect(f"file:{self.session / agent / 'log'}?mode=ro", uri=True)) as db:
       rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
+
+
+  def waits(self):
+    """For each thing that he said: its text, the seconds until a model was asked, and from there those until the voice spoke, or None where that never came."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
+      rows = db.execute("select at, kind, said from entry where kind in ('message', 'reply', 'say') and undone is null order by row").fetchall()
+    found = []
+    for at, kind, said in rows:
+      if kind == "message" and json.loads(said)[3].startswith("voice"):
+        found.append([json.loads(said)[4], at, None, None])
+      elif found and kind == "reply" and found[-1][2] is None:
+        found[-1][2] = at
+      elif found and kind == "say" and found[-1][2] and found[-1][3] is None:
+        found[-1][3] = at
+    return [(text, asked and asked - at, spoke and spoke - asked) for text, at, asked, spoke in found]
 
 
 class Phone:
@@ -294,14 +323,18 @@ async def pauses(yard, phone):
 
 
 async def works(yard, phone):
-  """He is answered at once while another agent works. Until that one is done a sound comes back, and none after it."""
+  """He is answered at once while another agent works. Until that one is done a sound comes back, and none after it. The other agent works until the
+  case lets it end, and the sounds count only while nothing else runs."""
   await phone.speak(speech("Please count all the files of the project."))
   await until("the first answer", lambda: phone.told("rests"))
   assert phone.texts("furb") == ["I count them."], phone.texts("furb")
   await phone.speak(speech("And how are you today my friend?"))
   await until("a second answer beside the work", lambda: len(phone.told("rests")) == 2)
   assert phone.texts("furb")[1] == "Very well.", phone.texts("furb")
-  await until("a sound of work", lambda: len(phone.pulses()) > 1)
+  await until("the work of the other agent alone", lambda: any(words[0].startswith("reply") for words in yard.log("done", agent="main")))
+  before = len(phone.pulses())
+  await until("a sound of work", lambda: len(phone.pulses()) > before + 1)
+  (yard.room / "go").touch()
   await until("what came of it", lambda: len(phone.told("rests")) == 3)
   assert phone.texts("furb")[2] == "There are forty two.", phone.texts("furb")
   await asyncio.sleep(1)
@@ -430,7 +463,7 @@ FILES = ['say("There are forty two files.")']
 GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
   answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
-  works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("sleep 18")\nanswer("42")']),
+  works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
   asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
     GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   chosen: (["Pick a store.", "The table."], ['say("I look.")\nask(str, "pick a store", "main")', 'say("Files or a table?")', GIVE.replace('"true"', "'\"table\"'") + 'say(got, "main")', 'say("It is the table.")'],
@@ -645,6 +678,10 @@ async def real():
       first, late = await tells("Salut, tu peux me dire combien il y a de fichiers dans ce dossier ?", "a first answer", 90)
       faults += [f"it answers late: {first} after {late:.1f} s"] * (late > 20)
       await until("the count", lambda: any("3" in one or "trois" in one.lower() for one in phone.texts("furb")), 60)
+      known = len(phone.texts("furb"))
+      await tells("Attends, je cherche un truc, dis rien.", None, 0)
+      await asyncio.sleep(12)
+      faults += [f"it speaks while he looks for something: {phone.texts('furb')[known:]}"] * (len(phone.texts("furb")) > known)
       first, late = await tells("Écris-moi un module Python qui lit ces fichiers et calcule l'âge moyen, avec des tests complets, et lance-les.", "what begins", 90)
       await until("the work in other hands", lambda: yard.log("ask", True), 30)
       faults += [f"what begins comes late: {late:.1f} s"] * (late > 20)
@@ -670,8 +707,12 @@ async def real():
     for at, event in phone.events:
       if event["is_"] in ("sent", "furb"):
         print(f"{at - start:6.1f} s  {'he   ' if event['is_'] == 'sent' else 'voice'}  {event['text']}")
+    for text, asked, spoke in yard.waits():
+      print(f"  {asked or 0:5.1f} s until the model was asked, {f'then {spoke:.1f} s until the voice spoke' if spoke else 'and the voice stayed quiet'}: {text[:60]}")
+      faults += [f"something held his words for {asked:.1f} s before a model was asked: {text}"] * bool(asked and asked > 3)
     faults += [f"he says tu, and it says vous: {text}" for text in phone.texts("furb") if "vous" in text.lower()]
     for text in phone.texts("furb"):
+      faults += [f"it begins with a word that says nothing: {text}"] * bool(re.match(r"(d'accord|ok|okay|très bien|ça marche|compris|noté|parfait)\b", text.lower().replace("’", "'")))
       faults += [f"not made to be heard: {text}"] * (len(text) > 350 or any(mark in text for mark in ("`", "http", "/", "**", "\n-", "main")))
     faults += [f"it raises: {text[-600:]}" for text in {words[-1] for words in yard.log("say", True) if "Traceback" in str(words[-1])}]
   print("\n".join(faults) or "real: holds")
@@ -689,17 +730,20 @@ def past(base):
 
 
 async def played(case, name, plant=None):
-  """Play a case, and give why it broke."""
+  """Play a case, and give why it broke, and whether it came to its first step: a planted fault is not seen by a case that never began."""
+  began = False
   try:
     async with Yard(name, *CASES[case], plants=[*SET.get(case, ()), *[plant] * bool(plant)]) as yard:
       phone = Phone(yard)
       await phone.call()
+      began = True
       try:
         await case(yard, phone)
       finally:
         await phone.drop()
   except Exception as why:
-    return f"{type(why).__name__} {why}"[:900]
+    return f"{type(why).__name__} {why}"[:900], began
+  return None, True
 
 
 async def main(names):
@@ -718,13 +762,13 @@ async def main(names):
   async def one(case, name, plant=None):
     nonlocal bad
     async with few:
-      began, why = time.monotonic(), await played(case, name, plant)
-    good = bool(why) == bool(plant)
+      began, (why, ran) = time.monotonic(), await played(case, name, plant)
+    good = bool(why) == bool(plant) and ran
     bad += not good
     label = f"planted in {plant[0]}: {plant[2].strip()[:60] or 'nothing'!r}" if plant else "holds" if good else why
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
-    if why and not plant:
-      print(past(BASE / name), flush=True)
+    if why and not (plant and ran):
+      print(why, past(BASE / name), flush=True)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
   await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])

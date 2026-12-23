@@ -6,16 +6,28 @@ def first_programs(a): return next((x for x in a.words[3] if isinstance(x, dict)
 
 def form(a):
   """What a question takes: its answers with their values, whether several count, whether his own words do, and what the agent says of each."""
-  answer_type, said = a.words[1], first_programs(a)
+  answer_type, said, parts, step = a.words[1], first_programs(a), [], 0
+  if answer_type[:1] == "{":
+    its = ast.parse(answer_type, mode="eval").body
+    parts, step = [k.value for k in its.keys], kept.get(f"choice {name(a)}", {}).get("step", 0)
+    if parts: answer_type = ast.get_source_segment(answer_type, its.values[step])
   many = bool(re.match(r"list\[(typing\.)?Literal\[", answer_type))
   found = re.fullmatch(r"(?:typing\.)?Literal(\[.*\])( \| str)?", answer_type[5:-1] if many else answer_type, re.S)
   values = {str(v): v for v in ast.literal_eval(found[1])} if found else {"yes": True, "no": False} if answer_type == "bool" else {"done": None} if answer_type == "None" else {}
-  return types.SimpleNamespace(answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), until=said.get("until"))
+  return types.SimpleNamespace(parts=parts, step=step, answer_type=answer_type, many=many, values=values, names=[*values], own=not values or bool(found and found[2]), looks=said.get("looks", {}), best=said.get("best", []), until=said.get("until"))
 
 def held(a, f):
   """What this person did with a question so far: the answer that he stands on, those that he marked, and his own words."""
+  return state(f"choice {name(a)}", **begun(f), step=0, given={})
+
+def begun(f):
   first = [i for i, name in enumerate(f.names) if name in f.best]
-  return state(f"choice {a.agent} {a.name}", at=(first or [0])[0], marks=first if f.many else [], text="", caret=0)
+  return {"at": (first or [0])[0], "marks": first if f.many else [], "text": "", "caret": 0}
+
+def goes(a, s, step):
+  """To another part of an answer that has several."""
+  s.step = step
+  for k, v in begun(form(a)).items(): setattr(s, k, v)
 
 def sent(): return {(p["line"].get("to"), p["line"].get("answered")): p for p in state("sent").values()}
 def waiting(): return [a for a in questions() if (a.agent, a.name) not in sent()]
@@ -54,13 +66,17 @@ def answer(a, f, s):
   else:
     try: value = {"int": int, "float": float}.get(f.answer_type, ast.literal_eval)(words)
     except (ValueError, SyntaxError): return notice(f"it asks for {f.answer_type}", "warn", 4)
+  if f.parts:
+    s.given = {**s.given, f.parts[f.step]: value}
+    if f.step + 1 < len(f.parts): return goes(a, s, f.step + 1)
+    value = s.given
   before = [name(b) for b in waiting()]
   send(answer=a.name, to=a.agent, value=value)
   notice(f"answered {a.agent}: {told(value)}", "good", 4)
   rest = [b for b in before[before.index(name(a)) + 1:] + before if b != name(a)]
   which.at, takes.on = rest[0] if rest else "", bool(rest)
 
-def told(value): return short(", ".join(map(str, value)) if isinstance(value, list) else {True: "yes", False: "no"}.get(value, value) if isinstance(value, bool) else value)
+def told(value): return short(", ".join(f"{k}: {told(v)}" for k, v in value.items()) if isinstance(value, dict) else ", ".join(map(str, value)) if isinstance(value, list) else {True: "yes", False: "no"}.get(value, value) if isinstance(value, bool) else value)
 
 def pick(a, f, s, i):
   s.at = i
@@ -88,6 +104,7 @@ def takes(key, *x):
     case "type" | "paste" if not f.own: s.at = next((i for i, one in enumerate(f.names) if one.lower().startswith(x[0].lower())), s.at)
     case "type" | "paste": s.text, s.caret, s.at = lo + x[0] + hi, s.caret + len(x[0]), n
     case "backspace" if own and lo: s.text, s.caret = lo[:-1] + hi, s.caret - 1
+    case "backspace" if f.step and not (own and hi): goes(a, s, f.step - 1)
     case "delete" if own: s.text = lo + hi[1:]
     case "left" | "right": s.caret = min(max(s.caret + (1 if key == "right" else -1), 0), len(s.text))
     case "home" | "ctrl+a": s.caret = 0
@@ -110,13 +127,14 @@ def presses(on):
   if not a: return
   was, takes.on, which.at = takes.on, True, rest if what == "turn" else name(a)
   if what == "key": return takes(*rest.split("="))
+  if what == "step" and a.end is None: goes(a, held(a, form(a)), int(rest))
   if what == "pick" and a.end is None:
     f = form(a); s = held(a, f); i = int(rest)
     if was and not f.many and s.at == i < len(f.names): return answer(a, f, s)
     pick(a, f, s, i)
 
 @tip("choice")
-def _(on): return {"pick": "press chooses it, and a second press answers", "turn": "press shows this question", "on": "press to answer"}.get(on.split(" ")[0])
+def _(on): return {"pick": "press chooses it, and a second press answers", "turn": "press shows this question", "step": "press changes this part", "on": "press to answer"}.get(on.split(" ")[0])
 
 def one(i, f, s, on):
   """An answer: its number, its name, whether the agent recommends it, and what it does."""
@@ -164,7 +182,9 @@ def cards():
   tabs = [row(*[text(("● " if b is a else "○ ", "warn" if b is a else "faint"), (title(b) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
   left = (f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (f"{seconds(int(a.lasted))}", "dim")
   how = None if on else text(("tab or a click answers", "faint"))
-  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *body(a, f, s, on), how), "fill", edge="bar", style="warn", on="choice on"))
+  parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
+  if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
+  return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *parts, *body(a, f, s, on), how), "fill", edge="bar", style="warn", on="choice on"))
 
 @wrap("input")
 def rests(below):
@@ -181,7 +201,7 @@ def hints(below):
   if a.end is not None: keys = [("enter", "goes on", "enter")]
   else:
     f = form(a)
-    keys = [("enter", "answers", "enter"), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), ("esc", "to your message", "esc")]
+    keys = [("enter", "goes on" if f.step + 1 < len(f.parts) else "answers", "enter"), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("esc", "to your message", "esc")]
   return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"choice key {does}") for k, what, does in keys])
 
 @on("refused")
@@ -197,5 +217,5 @@ def ended(said):
   f = said.get("entry") or {}
   kind = f["said"][0] if f else ""
   a = calls.get((f["agent"], f["said"][2])) if kind in ("answered", "stop") else None
-  if a and kind == "answered" and isinstance(a.value, list): a.value = told(a.value)
+  if a and kind == "answered" and isinstance(a.value, (list, dict)): a.value = told({k: a.value[k] for k in form(a).parts or a.value} if isinstance(a.value, dict) else a.value)
   if a and kind == "stop" and a.kind == "ask" and (until := first_programs(a).get("until")) and (a.end or 0) >= until: a.error = f"nobody answered in time, so {told(first_programs(a)['best'])} holds"

@@ -1,9 +1,9 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
-use crate::{Here, fault::{Fault, Result}, print};
-use furb_machine::job::{self, Supervisor};
+use crate::{Here, print};
+use furb_machine::{Fault, Result, job::{self, Supervisor}};
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde_json::{Value, json};
-use std::{env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 pub(crate) fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(Fault::at("stderr"))
@@ -37,12 +37,12 @@ fn asked(here: &Here, daemon: &mut Daemon, text: &str, mut look: impl FnMut(&Val
   let mut end = Ok(String::new());
   talk(&here.site, daemon, Some(&json!({"key": key(), "ask": text})), |line| {
     if line.get("answered").is_some() {
-      end = Ok(line.get("value").map(plain).unwrap_or_default());
+      end = Ok(line.get("value").map_or_default(plain));
       return Ok(true);
     }
     let why = look(line)?;
     let ends = why.is_some();
-    end = why.map_or(Ok(String::new()), |why| Err(Fault::Refused(why)));
+    end = why.map_or(Ok(String::new()), |why| Err(Fault(why)));
     Ok(ends)
   })?;
   end
@@ -67,7 +67,7 @@ pub(crate) fn stop(here: &Here) -> Result<()> {
 /// Say an event, and print what comes of it: the text that comes with the receipt, or the answer of a command.
 fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
   let mut id = Value::Null;
-  Ok(talk(&here.site, daemon, Some(event), |line| {
+  talk(&here.site, daemon, Some(event), |line| {
     if line.get("kept").is_some() {
       id = format!("command{}", line.get("row").unwrap_or_default()).into();
       return line.get("text").map_or(Ok(event.get("command").is_none()), |text| writeln!(io::stdout(), "{}", plain(text)).map(|()| true));
@@ -76,12 +76,12 @@ fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
     // Each agent counts its own rows, so another one can have a command of the same name.
     let ours = word("/entry/agent") == MAIN && word("/entry/said/0") == "say" && *word("/entry/said/1") == id && *word("/entry/said/3") == id;
     if ours { writeln!(io::stdout(), "{}", plain(word("/entry/said/4"))).map(|()| true) } else { Ok(false) }
-  })?)
+  })
 }
 
 /// Print each entry as it comes.
 pub(crate) fn watch(here: &Here) -> Result<()> {
-  Ok(talk(&here.site, &mut here.daemon(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))?)
+  talk(&here.site, &mut here.daemon(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))
 }
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends
@@ -94,8 +94,9 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
     here.set("session", "model", model)?;
   }
   let (place, mut daemon, mut fault) = (here.site.session.clone(), Daemon::new(true), String::new());
+  let mut kits = BTreeSet::new();
   note(&format!("the session is {}. Reach it with furb --in {key}", place.display()))?;
-  let got = asked(&here, &mut daemon, text, |line| happened(line, &mut fault));
+  let got = asked(&here, &mut daemon, text, |line| happened(line, &mut fault, &mut kits));
   daemon.end().and_then(|()| stop_jobs(&place)).map_err(Fault::at(&place))?;
   print(&got?)
 }
@@ -112,8 +113,9 @@ pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
   Ok(())
 }
 
-/// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call.
-fn happened(line: &Value, fault: &mut String) -> io::Result<Option<String>> {
+/// Print what a line says happened, and say why a run cannot go on. `fault` keeps the last fault of a call, and `kits` the calls that kits
+/// made for themselves: their work is told only when it could not be done.
+fn happened(line: &Value, fault: &mut String, kits: &mut BTreeSet<String>) -> io::Result<Option<String>> {
   if let Some(why) = line.pointer("/halted/0") {
     return Ok(Some(format!("an agent cannot go on: {why}")));
   }
@@ -121,6 +123,13 @@ fn happened(line: &Value, fault: &mut String) -> io::Result<Option<String>> {
   let at = |place: &str| entry.pointer(place).unwrap_or_default();
   let word = |place: &str| plain(at(place));
   let (kind, name, call) = (word("/said/0"), word("/said/1"), at("/cause").as_i64() > Some(0));
+  if call && at("/said/1").is_null() && !matches!(kind.as_str(), "ask" | "say") {
+    kits.insert(format!("{kind}{}", word("/row")));
+    return Ok(None);
+  }
+  if !call && kits.remove(&name) && !at("/said/3").is_string() {
+    return Ok(None);
+  }
   let told = match (call, kind.as_str()) {
     _ if at("/undone").is_string() => format!("a step was undone: {}", word("/undone")),
     (true, "ask") if word("/said/2").starts_with('@') => {

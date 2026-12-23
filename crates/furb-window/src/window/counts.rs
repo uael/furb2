@@ -20,7 +20,7 @@ impl Parts {
   /// As `Window::step` does it.
   fn step(&mut self, typed: &str) -> usize {
     self.bump.reset();
-    let arena = Arena::of(&self.bump);
+    let arena = &self.bump;
     mem::swap(&mut self.next, &mut self.events);
     if !typed.is_empty() {
       self.events.add(&("type", typed)).unwrap();
@@ -29,12 +29,12 @@ impl Parts {
     block_on(self.sandbox.step(1e9, self.row, self.events.whole())).unwrap();
     self.events.0.clear();
     let said = self.sandbox.said().unwrap();
-    for (kind, one, _) in serde_json::from_str::<Vec<Ask>>(arena.copy(said.calls.get())).unwrap() {
+    for (kind, one, _) in serde_json::from_str::<Vec<Ask>>(arena.alloc_str(said.calls.get())).unwrap() {
       if kind.get() == "\"theme\"" {
         self.painter.dress(Tree::of(one.get(), arena).unwrap());
       }
     }
-    let size = self.painter.frame(Tree::of(arena.copy(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
+    let size = self.painter.frame(Tree::of(arena.alloc_str(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
     if let Some(news) = self.painter.news() {
       self.next.made(&[news]);
     }
@@ -52,7 +52,7 @@ fn a_key() {
   let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
-  parts.next.add(&("kit", "furb", text("window/widgets.py"), 0)).unwrap();
+  parts.next.add(&("kit", "furb", text("window/widgets.py") + "\u{c}side.py\n" + &text("window/side.py"), 0)).unwrap();
   parts.step("");
   for n in 1..=200 {
     let entry = json!({"n": n, "agent": "main", "row": n, "cause": 0, "at": 1e9, "said": ["message", "@bob", "@people", "", format!("thing **{n}** of many")], "undone": null});

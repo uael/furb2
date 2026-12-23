@@ -16,7 +16,7 @@ The controls: without the place where a window hears an agent the ways of an age
 # when = "asked"
 # builds = true
 # ///
-import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile, time
+import multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
 from window import FURB, ROOT, SCRIPT, Window
 
@@ -71,7 +71,8 @@ def ended(w):
   raise AssertionError(f"the window goes on:\n{w.text()}")
 
 def played(root, names, doors=DOORS):
-  with concurrent.futures.ThreadPoolExecutor(6) as pool: return [f for f in pool.map(lambda one: given(*one, root), [(n, d) for n in names for d in doors]) if f]
+  """A process for each session: a window of check/window.py reads for all others of its process, and two threads would read one terminal."""
+  with multiprocessing.Pool(6) as pool: return [f for f in pool.starmap(given, [(n, d, root) for n in names for d in doors]) if f]
 
 def real():
   """What the daemon does otherwise than the walks: how many kinds of call were asked, and what is wrong."""

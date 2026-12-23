@@ -63,11 +63,6 @@ pub(crate) fn texts(config: &Config, model: &str) -> Result<Texts> {
   Ok(Texts { kernel: text(&root.join("interpreter/kernel.py"))?, engine: text(&root.join("text/engine.py"))?, kits })
 }
 
-pub(crate) fn windows(config: &Config) -> Result<Vec<(String, String)>> {
-  let kits = config.running().map(|kit| (kit.name.clone(), kit.folder.join("window.py"))).filter(|(_, path)| path.exists());
-  kits.map(|(name, path)| Ok((name, text(&path)?))).collect()
-}
-
 pub(crate) fn system(config: &Config, texts: &Texts) -> Result<String> {
   let instructions = text(&config.0.shipped.root.join("text/instructions.md"))?;
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));

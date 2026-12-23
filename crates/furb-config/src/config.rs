@@ -4,7 +4,7 @@ use crate::{Kit, Known, Mark, Shipped, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde::{Deserialize as _, Serialize, de::{DeserializeOwned, IntoDeserializer as _}};
 use serde_json::{Map, Value, json};
-use std::{collections::BTreeMap, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
+use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Document, DocumentMut, Item, Table, TableLike, TomlError, Value as Toml, ser::ValueSerializer};
 
 const HEAD: &str = "# Your settings of furb. `furb config` lists each key with what it does.\n";
@@ -463,6 +463,11 @@ impl Config {
 
   pub(crate) fn text(&self, key: &str) -> &str {
     self.value(key).and_then(Value::as_str).unwrap_or_default()
+  }
+
+  pub(crate) fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
+    let more = taken.iter().filter(|name| !self.runs(name)).filter_map(|name| self.wanted(name).ok());
+    self.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
   }
 
   /// The setting that turns a kit on. Each reply and each turn looks here, so it makes no text of the key.

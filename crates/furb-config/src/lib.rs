@@ -25,36 +25,29 @@
 //! - `furb.toml` holds values that a person chose. `kit.toml` stands in the folder of a kit and says what the kit is: its program, the models
 //!   that it answers for, and each setting that it adds, with its type and its default. So a line `kits.<name>.<setting>` of a `furb.toml` can
 //!   only set what the `kit.toml` of that kit declares.
-//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of the kit `web` another
+//! - A part `models."opus*"` is a table of a `furb.toml` whose name is a pattern of models. This one gives a setting of the kit `compact` another
 //!   value for each model whose name begins with `opus`:
 //!
 //!   ```toml
-//!   [kits.web]
-//!   results = 10
+//!   [kits.compact]
+//!   limit = 300000
 //!
-//!   [models."opus*".kits.web]
-//!   results = 30
+//!   [models."opus*".kits.compact]
+//!   limit = 500000
 //!   ```
 //! - [`Places`] of `furb-machine` says which folders a path can begin in: that of the session, the home of the person, and those of furb.
 //! - [`Outcome`] of `furb-machine` is a value, or why there is none, in words for who asked. A [`Fault`] says that furb itself cannot go on.
 //! - [`Known`] is what a session was told of its settings until now. It is empty for a new session. The caller keeps it, so that a wrong line
 //!   can fall back on it and [`Config::changes`] tells only what is new.
 
+pub use furb_machine::{Fault, Result};
+
 use furb_machine::files::{Outcome, Places};
 use serde_json::Value;
-use std::{collections::BTreeMap, path::{Path, PathBuf}, result};
+use std::{collections::{BTreeMap, BTreeSet}, path::{Path, PathBuf}};
 
 mod config;
-mod fault;
 mod shipped;
-
-/// Why a text of furb or of a kit cannot be read, in words for a person.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
-
-/// What a file of furb gives, or why it cannot.
-pub type Result<T> = result::Result<T, Fault>;
 
 /// Where furb stands, and what the command line says of it.
 #[derive(Clone, Debug)]
@@ -191,6 +184,9 @@ impl Config {
   /// The kits that are on, in the order in which they run.
   pub fn running(&self) -> impl Iterator<Item = &Kit> { self.0.running() }
 
+  /// Where each kit that a window shows keeps its parts of the window, when it has some: the kits that run, then those that agents took.
+  pub fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> { self.0.windows(taken) }
+
   /// A kit that an agent takes by itself, or why it cannot, such as that a person turned it off.
   pub fn wanted(&self, name: &str) -> Outcome<&Kit> { self.0.wanted(name) }
 
@@ -216,9 +212,6 @@ impl Config {
 
   /// What a kit brings to an agent that works with a model, or nothing when it brings no code.
   pub fn run(&self, kit: &Kit, model: &str) -> Result<Option<Run>> { shipped::run(self, kit, model) }
-
-  /// What each kit that is on brings to a window: its name and its code.
-  pub fn windows(&self) -> Result<Vec<(String, String)>> { shipped::windows(self) }
 
   /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
   /// stands in its turns, so taking one leaves the start of each request as it was.

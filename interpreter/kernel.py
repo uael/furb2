@@ -65,7 +65,7 @@ class Program(asyncio.Task):
     return got
 
 class Loop(asyncio.AbstractEventLoop):
-  now, row, made, runs, works = 0.0, 0, 0, "", False
+  now, row, made, runs, works, ended = 0.0, 0, 0, "", False, []
   def __init__(self): self.ready, self.timers = deque(), []
   def time(self): return self.now
   def get_debug(self): return False
@@ -86,7 +86,9 @@ class Loop(asyncio.AbstractEventLoop):
     code = getattr(coro, "cr_code", None)
     if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
     elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
-    return (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
+    t = (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
+    t.add_done_callback(self.ended.append)
+    return t
   def call_exception_handler(self, context): furb.to_inbox("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
     while True:
@@ -133,6 +135,15 @@ def rest():
     loop.drain()
     if not stuck: return
   if stuck := {t.id for t in furb.cancel_deadlocked() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
+
+def raised():
+  """Tell the fault of each task that ended and that nobody awaited. Python tells it once the collector finds the task, which is at no moment of a log."""
+  while loop.ended:
+    t = loop.ended.pop(0)
+    if not t._log_traceback: continue
+    context = t.get_context()
+    if p := furb.hearer(context.get(furb.asking)): p.unread = True
+    furb.to_inbox(f"from {context.get(program) or t.get_name()}", f"A task raised that nobody awaits:\n{furb._fault(t.exception())}")
 
 def untied():
   """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
@@ -217,13 +228,20 @@ def fault(rows):
 def prose(rows):
   """Whether these lines are words, and no statement stands there, also no broken one."""
   text = "\n".join(rows)
-  words = lambda row: fault([row]) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
+  misspelled = lambda row: "(" in row and row.split()[1:] and not fault([row.split(None, 1)[1]])  # a word before a call, such as awiat bash("x"), is no prose
+  words = lambda row: fault([row]) and not misspelled(row) and not keyword.iskeyword(row.split()[0]) and re.search(r"^\s*[^\w\s#'\"(\[{@]|[^\W\d]+[,:]? [^\W\d]+", row)
   return all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and all(not row.strip() or words(row) for row in rows)
 
 def speech(rows):
   """Whether a reply is words alone, as of one that speaks and forgot say(). A sign of a program in any line makes it none, so its fault is told."""
   plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
   return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
+
+def final(rows):
+  """Whether a reply is the answer itself: words, with no line of a program and no word of what its writer does next. A row such as `x = f(` is a program that broke, so its fault is told."""
+  ends = "\n".join(rows).strip().split("\n\n")[-1]
+  plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'/#()-]+", row) and not keyword.iskeyword(row.split()[0]) and not re.fullmatch(r"\s*[\w.]+\(.*\)\s*", row)
+  return all(prose([row]) or plain(row) for row in rows if row.strip()) and not re.search(r"(?i)\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)\b|[:…]$|\.\.\.$", ends)
 
 TOOL = re.compile(r'\s*<(?:\w+:)?invoke name="(?!python)')
 
@@ -235,7 +253,7 @@ def acting(rows, ran=False):
   if not alone: return rows
   return ["# " + row if row.strip() else "" for row in rows] + ["raise Refused('This reply is a value alone, which does nothing: write Python that acts, such as await bash(command) or answer(value)')"]
 
-def mended(text, room=False, ran=False):
+def mended(text, to="", ran=False):
   """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing. A call of a tool becomes a fault that says what to write."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
@@ -251,11 +269,11 @@ def mended(text, room=False, ran=False):
     tail = len(body) if at is None else at - 1
     held = body[:tail]
     if (ran or any(row.strip() and row.lstrip()[0] != "#" for row in held)) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + acting(held, ran) + aside(body[tail:]))
-  return f"say({text.strip()!r})" if room and speech(rows) else text
+  return f"{to}({text.strip()!r})" if to == "say" and speech(rows) or to == "answer" and not ran and text.strip() and final(rows) else text
 
-def pieces(text, last=False, room=False, ran=False):
+def pieces(text, last=False, p=None, ran=False):
   """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
-  rows = re.findall(r".*\n|.+$", mended(text, room, ran) if last else text)
+  rows = re.findall(r".*\n|.+$", mended(text, "say" if p and p.id == "room" else "answer" if p and p.answer_type is str and not p.live(furb.calls) else "", ran) if last else text)
   bare, end = [row.removesuffix("\n") for row in rows], len(rows)
   while end and (at := fault(bare[:end])): end = next((n for n in range(min(end, at) - 1, 0, -1) if re.match(r"(?!(else|elif|except|finally)\b)[^\s#)\]}]", bare[n])), 0)
   cuts, tree = [0], ast.parse("".join(rows[:end])).body
@@ -288,7 +306,7 @@ def step(data):
   elif event[0] == "back": back(*event[1:])
   else: furb.receive(*event)
   rest()
-  while furb.ask_model() or rested(): loop.drain()
+  while raised() or furb.ask_model() or rested(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
   asyncio._set_running_loop(None)
   text = json.dumps({"calls": out, "lines": lines, "waits": waits, "clock": loop.timers[0][0] if loop.timers else None})
@@ -355,7 +373,7 @@ def sources(code):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, pieces=pieces)
+  vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, leave=leave, pieces=pieces)
 
 def typed(s):
   """The text of a type whose values JSON holds, as an ask sends it. A text is read as the type that it names. Any other type is refused here, in the program that asks."""

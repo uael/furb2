@@ -13,6 +13,7 @@ class Refused(Exception):
 
 class Text(str):
   """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
+  base = ""
   def __new__(cls, path, text="", before=None):
     self = super().__new__(cls, text)
     self.path, self.before = path, before
@@ -33,6 +34,7 @@ class Text(str):
   def insert(self, line, text): return self.edit(line, line - 1, text)
   def delete(self, lo, hi): return self.edit(lo, hi, "")
   def append(self, text): return self.insert(len(self.lines) + 1, text)
+  def __str__(self): return self  # so print knows what you read already
   def undo(self): return self if self.before is None else self.before
   def show(self, how):
     """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12."""
@@ -47,23 +49,23 @@ def span(lo=1, hi=-1):
 
 def grep(pattern, around=0):
   """Show the lines that a regular expression finds, with so many around each."""
-  return lambda rows: {m for n, row in enumerate(rows, 1) if re.search(pattern, row) for m in range(n - around, n + around + 1)}
+  find = re.compile(pattern).search
+  return lambda rows: {m for n, row in enumerate(rows, 1) if find(row) for m in range(n - around, n + around + 1)}
 
 def differs(old):
-  """Show the lines that an older Text does not have."""
-  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
+  """Show the first three lines of each change of an older Text."""
+  return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, min(b, a + 3))]
 
 def defined(*names):
   """Show each named definition whole, in any language that indents, or each section of Markdown. With no name: the first line of each."""
   return lambda rows: _defined(rows, names)
 
 class Out(Text):
-  """What a command wrote, with its exit code. Over 1 MB it holds the two ends alone, and whole is the file that has all."""
+  """What a command wrote, with its exit code."""
   code, whole = 0, ""
 
 class Call(asyncio.Future):
-  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end.
-  A program that is stopped ends what it began and awaits, unless another one awaits it too."""
+  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end."""
   heard, got, rest = False, "", ""
   show = kit = what = parts = said = None
   _asyncio_future_blocking = None  # so gather and wait_for go by __await__
@@ -76,6 +78,7 @@ class Call(asyncio.Future):
 class Ask:
   """What you were asked. Its state alone says who acts next. The room never closes, and asks only on news."""
   why = who = last = now = ""
+  owed = False
   def __init__(self, id, answer_type, first_programs=(), asker=""):
     self.asker, self.id, self.answer_type, self.first_programs, self.ended = asker, id, answer_type, [*first_programs], []
     self.unread, self.called, self.loud, self.idle = id != "room", False, set(), 0
@@ -103,25 +106,28 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe, but for a search that finds nothing."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
     if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
-    if out.code not in (*ok, 141): raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+    if out.code not in (*ok, 141) and not (out.code == 1 and not out and re.search(r"\b(grep|rg|diff|cmp|test -\w)\b", command)):
+      why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+      why.out = out
+      raise why
     return out
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
 def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
-  return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
+  return call("read", path, me.cwd, made=lambda got: _held(path, got), show=show)
 def write(path, text: str = None):
-  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
+  """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
   if text is None: path, text = path.path, path
   old = text
   while getattr(old, "before", None) is not None: old = old.before
-  base = hashlib.sha256(old.encode()).hexdigest() if getattr(old, "path", "") == path else None
-  return call("write", path, text, me.cwd, base, made=lambda _: Text(path, text), show=None if old is text else differs(old))
+  base = getattr(old, "path", "") == path and old.base or _bases.get(path)
+  return call("write", path, text, me.cwd, base, made=lambda _: _held(path, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
   """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
@@ -146,11 +152,11 @@ def end(p):
   del asks[p.id]
   for a in [*calls.values()]: a.by = hearer(a.by)
   room = asks["room"]
-  if p.called: room.called, room.now, room.unread, room.idle, room.why = True, True, True, 0, ""
+  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, ""
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
-  if one := (running | calls).get(name := getattr(name, "id", name)): one.cancel()
+  if (name := getattr(name, "id", name)) in running | calls: _force(name)
   elif p := asks.get(name):
     send("stop", name)
     _halt(p)
@@ -161,6 +167,7 @@ def say(text, to="", about=""):
   In the room it is your answer: only a later print asks you again."""
   _new(p := asking.get(), text)
   if p and to[:1] in "@": p.loud.discard(program.get())
+  if p and to[:1] in "@": p.owed = False
   send("say", to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
@@ -175,17 +182,19 @@ def shorten(text, most=40000, row=0):
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
-  inbox.append([who, shorten(text, most, row)])
+  inbox.append([who, shorten(text, most, row).encode(errors="replace").decode()])
 
 def in_history(name):
   """Whether a part of that name stands in what you read."""
   return any(t[0] == name for t in history + inbox)
 
 def print(*x, sep=" ", end=""):
-  text = sep.join(map(str, x)) + end
+  text = sep.join(f"{v.path}: you read what you picked or changed of it. .show(span()) prints all" if getattr(v, "told", 0) else str(v) for v in x) + end
   if p := asking.get(): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
-  to_inbox(f"from {program.get() or me.name}", text)
+  who = f"from {program.get() or me.name}"
+  if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000: text = inbox.pop()[1] + "\n" + text
+  to_inbox(who, text)
 
 def on(*kinds):
   """Run a function after each event of these kinds, or at each "call", as a kit does."""
@@ -217,33 +226,17 @@ def receive(kind, *words):
       else:
         p = asks.get(to) or asks["room"]
         p.unread, p.now, p.idle, p.why, p.called = True, True, 0, "", p.called or who[0] == "@"
+        p.owed |= who[0] == "@" and p.id == "room"
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_] if "by" not in me.given: _take(value)  # a task keeps its model
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: _halt(asks[id])
-    case ["stop", id] if id in calls | running: stop(id)
+    case ["stop", id]: _force(id)
     case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
-
-def finish(a, value, error=None):
-  a.heard |= bool(a._callbacks)
-  a.row = loop().row
-  try:
-    if error: raise Refused(error)
-    if a.made: value = a.made(value)
-    if a.show: a.space.run(value.show, a.show)
-    a.set_result(value)
-  except Exception as why: a.set_exception(why)
-  if a.parts: a.parts.put_nowait(None)
-  if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
-  else: _new(a.by, a.what, "failed" if a.exception() else value)
-  if (a.exception() or not a.before_reply) and a.by:
-    a.by.ended.append(a)
-    _wake(a.by)
-  elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
 
 def _wake(p):
   """A call that ended is told once no program of its ask runs: one may await it."""
@@ -257,22 +250,12 @@ def _wake(p):
       if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
   p.ended.clear()
 
-def outside():
-  """The calls that the world ends, which an ask to yourself is not."""
-  return [a for a in calls.values() if a.id not in asks]
-
-def waits(p):
-  """What can wake an ask: its own calls, else the reply that it queues behind, else all that a program of it may await."""
-  q = asks.get("setup", p)
-  works = q.live(running)
-  return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
-
 def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off, so ask when you need it: if "x" in kits: kits["x"].verb()."""
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does."""
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models alone. Each function here is a command too: a person says /config model opus."""
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models alone."""
   return call("config", key, value, place)
 
 def model(name):
@@ -284,7 +267,7 @@ def reload():
   return call("reload")
 
 def ask_model():
-  """The only place that asks a model. One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
+  """One reply at a time, so your turns only grow and stay cached. Who a person called comes first, and who was asked last waits longest."""
   p = next((p for p in sorted(asks.values(), key=lambda p: not p.called) if p.state == "asks"), None)
   if not p or any(a.before_reply for a in calls.values()): return
   asks[p.id] = asks.pop(p.id)
@@ -324,14 +307,46 @@ async def run(p, name, parts):
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if p.loud: p.unread = True
+  if p.loud or p.owed and "(" in code and not p.live(calls): p.unread = True
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
+def finish(a, value, error=None):
+  a.heard |= bool(a._callbacks)
+  a.row = loop().row
+  try:
+    if error: raise Refused(error)
+    seen = value = a.made(value) if a.made else value
+    if isinstance(value, Text): value.told = a.what[0] == "write"
+    a.set_result(value)
+  except Exception as why:
+    seen = getattr(why, "out", None)
+    a.set_exception(why)
+  if a.show and seen is not None:
+    try: seen.told = a.space.run(seen.show, a.show) is None  # so a print of it adds nothing
+    except Exception as why: a.space.run(print, f"{a.id} ran, and what it gave stands in your program. Its show failed: {why!r}")
+  if a.parts: a.parts.put_nowait(None)
+  if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
+  else: _new(a.by, a.what, "failed" if a.exception() else value)
+  if (a.exception() or not a.before_reply) and a.by:
+    a.by.ended.append(a)
+    _wake(a.by)
+  elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
+
 def talk(to, made=None, **line):
   """Say a line to an agent by its name, as each client of the session does, for what comes of it. The head of furb-protocol lists the lines: talk("judge", look="", past=0)."""
   return call("talk", to, line, made=made)
+
+def outside():
+  """The calls that the world ends, which an ask to yourself is not."""
+  return [a for a in calls.values() if a.id not in asks]
+
+def waits(p):
+  """What can wake an ask: its own calls, else the reply that it queues behind, else all that a program of it may await."""
+  q = asks.get("setup", p)
+  works = q.live(running)
+  return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
 
 def _run_reply(a, code, used, *_):
   me.used = used or me.used
@@ -341,7 +356,7 @@ def _write(a, at, text, last=False):
   """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
   if at != len(a.got): return
   a.got += text
-  found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
+  found, a.rest = pieces(a.rest + text, last, a.by, bool(a.parts))
   if found and not a.parts:
     history.append(said := [a.id, ""])
     a.said, a.parts = said, _begin(a.by, a.id)
@@ -356,6 +371,14 @@ def _begin(p, name):
   running[name] = task = loop().create_task(run(p, name, parts))
   task.id, task.by, task.since = name, p, loop().time()
   return parts
+
+_bases = {}
+
+def _held(path, text):
+  """The Text of a file as it stands now. A text that a program makes for this path, in any way, replaces this one alone."""
+  text = Text(path, text)
+  text.base = _bases[path] = hashlib.sha256(text.encode()).hexdigest()
+  return text
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -434,6 +457,13 @@ def _awaits(a):
   a.heard = True
   return a.result()
 
+def _force(name):
+  """Stop by name. A program that went on after a stop is let go at the next one, also when that names its ask, which is over by then."""
+  if name in calls: return calls[name].cancel()
+  for t in [t for t in running.values() if name in (t.id, t.by.id)]:
+    if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
+    else: t.cancel()
+
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
   for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
@@ -458,13 +488,13 @@ def _picked(keep):
 
 def _leave(stay, text):
   """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
+  send("forget", [t[0] for t in stay], text)
   own = {id(t) for t in stay}
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
   for k, a in [*names.items()]:
     if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
-  send("forget", [t[0] for t in stay], text)
   for f in hooks["forget"]: start(f)
 
 def _created(name, model, given=None):
@@ -651,7 +681,7 @@ def _order(who, line, why=""):
   p.who = who
   to_inbox(name, f"{who} gave {line}")
   parts = _begin(p, name)
-  for one in f"await furb._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
+  for one in f"await __import__('sys').modules['furb']._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""

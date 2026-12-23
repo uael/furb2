@@ -389,6 +389,8 @@ function pause(now) {
   rest(now);
   now.before = [];
   now.mic.getTracks().forEach(track => track.stop());
+  // After a lock WebKit can call it running while its clock stands. Only a resume that follows a suspend moves it.
+  now.audio.suspend().catch(() => {});
   flow(now);
   free();
   now.lock?.release();
