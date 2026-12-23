@@ -1,20 +1,24 @@
-"""chains: minds beside yours, which work while you do. Take a fresh one to judge or review, since it knows only what you tell it, and a copy of you to go on or to try another way, for the price of a cached read. One writes a file, the others give back values."""
+"""chains: minds beside yours, which work while you do. A fresh one judges well, since it knows only what you tell it. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. To go on yourself with a short past, forget()."""
 
-def chain(label, source="", model="", keep=None, craft=()):
-  """Begin a chain, for its name: await prompt(str, brief, await chain("reader")). source=me.name copies you as you stand, with each name and turn.
-  keep picks what your copy reads of your past, as in forget(): keep=lambda turns: turns[:40] is you at an earlier point. craft holds programs that it runs before anybody asks it: chains with one craft read it from one cache.
-  await minds() lists all, read("mind:reader", span(-40)) shows what one did, and retire("reader") ends it."""
-  return _begin(label, source, model, keep, craft)
+def chain(label, model="", craft=()):
+  """Begin a fresh chain, for its name: await prompt(str, brief, await chain("judge", "haiku")). craft holds programs that it runs before anybody asks it: chains with one craft read it from one cache.
+  await minds() lists all and who began each, read("mind:judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  return _begin(label, "", model, None, craft)
 
-async def consult(shape, message, source="", model="", keep=None, craft=()):
-  """Ask a chain that ends with its answer. Three at once, from one moment of you: await asyncio.gather(*[consult(bool, question, me.name) for _ in range(3)])."""
-  name = await chain("consult", source, model, keep, craft)
-  try: return await prompt(shape, message, name)
-  finally: retire(name).heard = True
+def fork(label="fork", keep=None, source="", model="", craft=()):
+  """Begin a copy of you as you stand, for its name, or of source, such as a chain that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda turns: turns[:40]) is you at an earlier point."""
+  return _begin(label, source or me.name, model, keep, craft)
+
+async def consult(shape, message, who=""):
+  """Ask a chain for one answer, which ends it: a fresh one, or who. Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
+  born = who or chain("consult")
+  if isinstance(born, str): (born := loop().create_future()).set_result(who)
+  try: return await prompt(shape, message, await asyncio.shield(born))
+  finally: born.add_done_callback(_ended)  # also when this is stopped before the chain is born
 
 async def handover(label="work", keep=None):
-  """Hand each prompt that you still owe to a copy of you, so that you are free to talk. Its answers are yours."""
-  name = await chain(label, me.name, keep=keep)
+  """Hand each prompt that you still owe to a fork of you, so that you are free to talk. Its answers are yours."""
+  name = await fork(label, keep)
   for p in [*prompts.values()]:
     if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
   return name
@@ -38,6 +42,9 @@ def _begun(*_):
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
   if cut: _leave([t for t in turns if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
+
+def _ended(born):
+  if not born.cancelled() and not born.exception(): retire(born.result()).heard = True
 
 async def _hand(p, name):
   """An open prompt waits for the copy as for any act, so a stop of it reaches the copy."""

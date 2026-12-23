@@ -93,7 +93,7 @@ async def waits():
   try: await q.get()
   finally: await bash(f"echo {me.name} task >> effect")
 t = asyncio.create_task(waits())
-try: child = await chain("twin", source=me.name)
+try: child = await fork("twin")
 finally: await bash(f"echo {me.name} word >> effect")
 q.put_nowait(1)
 await t
@@ -129,7 +129,7 @@ def stops(s):
 @case
 def unborn(s):
   """A kill after a copy was named and before its birth left a mind that took itself for its source."""
-  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await chain('kid', source=me.name))")
+  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await fork('kid'))")
   s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
   time.sleep(0.3)
   s.end()
@@ -217,7 +217,7 @@ def build(s):
   s.end(); s.env = new; s.begin_again()
   (s.work / "go").touch()
   law(s.answer(runs) == "ran", "a command of the older build gave", s.said("close"))
-  copied = s.ask("d", "try: child = await chain('twin', source=me.name)\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
+  copied = s.ask("d", "try: child = await fork('twin')\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
   law(s.answer(copied) == "twin" and s.answer(s.ask("e", "close([me.name, x])", to="twin"), "twin") == ["twin", 41], "the copy says", s.said("close", "twin"))
   law("refused" in s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "nine"})[0], "a value of another shape is taken")
   s.send({"key": "y", "to": "main", "answer": s.question("Q"), "value": 9})
@@ -233,7 +233,7 @@ def build(s):
 def young(s):
   """A copy of a mind that computes at that moment was that mind as it had been long before."""
   s.answer(s.ask("a", "close(await chain('kid'))"))
-  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nclose(await chain('late', source='main'))", to="kid")
+  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nclose(await fork('late', source='main'))", to="kid")
   main = s.ask("c", "x = 41\nawait bash('touch go')\nn = 0\nfor i in range(12_000_000): n += i\nclose(n)")
   law(s.answer(kid, "kid", 60) == "late", "the copy has another name")
   law(not [1 for said in s.said("close") if said[2] == main], "main was not computing any more, so this proves nothing")
@@ -444,7 +444,7 @@ def chance(s):
   try: its = other.answer(other.ask("a", word))
   finally: other.daemon.kill(); other.daemon.wait(); shutil.rmtree(other.folder, ignore_errors=True)
   law(not {*mine} & {*its}, "two sessions draw", mine, its)
-  law(s.answer(s.ask("b", "close(await chain('kid', source=me.name))")) == "kid", "the copy has another name")
+  law(s.answer(s.ask("b", "close(await fork('kid'))")) == "kid", "the copy has another name")
   s.rest()
   got = [s.answer(s.ask(f"c{mind}", draw, to=mind), mind) for mind in ("main", "kid")]
   law(not {*got[0]} & {*got[1]}, "a mind and its copy draw", got)
@@ -471,7 +471,7 @@ async def later():
   await asyncio.sleep(1)
   await bash(f'echo {me.name} >> effect')
 task = asyncio.create_task(later())
-a = chain('kid', source=me.name)
+a = fork('kid')
 stop(a.id)
 close(1)"""))
   s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
@@ -598,7 +598,7 @@ def filtered(s):
   id = s.ask("a", """n = 0
 for i in range(1_500_000): n += i
 other = asyncio.create_task(asyncio.sleep(0.5))
-close(await chain('kid', source=me.name, keep=[]))""")
+close(await fork('kid', keep=[]))""")
   s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
   s.end()
   law(not s.rows("select 1 from log where mind = 'kid' and key = 'born'"), "the copy was born before the kill, so this proves nothing")
@@ -607,7 +607,7 @@ close(await chain('kid', source=me.name, keep=[]))""")
   seen = "close([me.name, any(t[0] == 'past' for t in turns), any('[close with' in t[1] and t[1].startswith('old') for t in turns)])"
   law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("close", "kid"))
   law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("close"))
-  law(s.answer(s.ask("d", "try: await chain('bad', source=me.name, keep=lambda turns: 1 / 0)\nexcept ZeroDivisionError: close('raised')")) == "raised", "the fault of a filter", s.said("close"))
+  law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda turns: 1 / 0)\nexcept ZeroDivisionError: close('raised')")) == "raised", "the fault of a filter", s.said("close"))
   law(not s.rows("select 1 from mind where name = 'bad'"), "a filter that fails left a chain")
 
 @case
@@ -615,7 +615,7 @@ def setup(s):
   """A chain was asked before the programs of its setup had ended, and a copy of another chain took the model of who made it."""
   got = s.answer(s.ask("a", """kid = await chain('kid', model='scripted/kid', craft=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
 got = await prompt(int, 'ready', kid, craft=['close(ready)'])
-twin = await chain('twin', source=kid)
+twin = await fork('twin', source=kid)
 close([got, await prompt(str, 'model', twin, craft=['close(me.model)'])])"""), most=60)
   law(got == [7, "scripted/kid"], "the chains gave", got)
 @case

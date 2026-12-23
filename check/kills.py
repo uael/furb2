@@ -17,7 +17,7 @@ await asyncio.gather(bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sle
 await write(f"f{n % 5}.txt", f"{n}\\n")
 await write((await read(f"f{n % 5}.txt")).replace(f"{n}\\n", f"{n}!\\n"))
 if n % 3 == 0:
-  kid = await chain("kid", me.name, keep=lambda turns: turns[-9:])
+  kid = await fork("kid", keep=lambda turns: turns[-9:])
   if await prompt(str, "who are you", kid, craft=["close(me.name)"]) != kid: await bash("echo another >> out.txt")
   await retire(kid)
 await asyncio.sleep(0.03)
