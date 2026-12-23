@@ -9,6 +9,13 @@ Then two people each give a command at one time, to two agents that number it al
 
   uv run --no-project --with pyte python -B check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B check/sent.py --plant    the control: a proxy that loses a line and answers for the door must be seen"""
+# /// script
+# requires-python = "==3.15.*"
+# dependencies = ["pyte"]
+# [tool.furb.sent]
+# when = "asked"
+# builds = true
+# ///
 import collections, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

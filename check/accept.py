@@ -1,6 +1,6 @@
 """accept.py [ID...] [--paid]: run the check of each criterion of AGENTS.md, say what holds, and keep it as a proof of this tree. It exits 1 on a fault.
 accept.py --ready: is each criterion proved on this very tree? It runs nothing. It exits 1 while one has no proof, and check/land.py asks it before
-it moves the tag `ready`. check/all.py is the quick check of each change, and says nothing of the criteria.
+it moves the tag `ready`. cargo xtask check is the quick one of each change, and says nothing of the criteria.
 
 The column Check holds a command. It exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
 failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `owner: <what>` waits for
@@ -16,6 +16,13 @@ so a run that was cut goes on. A fault stays for its tree, also when a later run
   python3 check/accept.py --broke f5303fb never-silent   the checks of now on the furb of that revision, where each must find a fault, or it
                                              does not see what was repaired since. It keeps no proof
   python3 check/accept.py --control          the judge itself: a check that fails, hangs, is missing or shows no control, and a proof of another tree"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.accept]
+# when = "change"
+# reads = []
+# args = ["--control"]
+# ///
 import json, os, pathlib, re, subprocess, sys, tempfile, time
 from kills import ROOT, TMP
 
@@ -88,11 +95,9 @@ def control():
 
 def built():
   """Build this tree, as the checks run it."""
-  from all import CARGO, alone, ran
-  with alone():
-    for more in [], ["--release"]:
-      code, out = ran(*CARGO, "build", "-j", "4", "-p", "furb", *more)
-      if code: sys.exit(f"furb does not build:\n{out[-1500:]}")
+  for more in [], ["--release"]:
+    got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "19", "cargo", "build", "-j", "4", "-p", "furb", *more], cwd=ROOT, capture_output=True, text=True)
+    if got.returncode: sys.exit(f"furb does not build:\n{got.stderr[-1500:]}")
 
 def main():
   words = sys.argv[1:]

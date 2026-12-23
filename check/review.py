@@ -6,6 +6,12 @@ check/doors.py. The others are here.
 
   python3 check/review.py [name...]
   python3 check/review.py --plant [name...]    the control: the furb of f5303fb, on which each of them must break"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.review]
+# when = "asked"
+# builds = true
+# ///
 import json, os, socket, subprocess, sys, time
 import breaks
 from breaks import case, law

@@ -9,6 +9,13 @@ goes on behind it must wake no model.
   uv run --no-project -p 3.15 --with pyte python -B check/doors.py
 
 The controls: without the place where a window hears an agent the ways of an agent must fail, and the daemon must refuse a call that nobody knows."""
+# /// script
+# requires-python = "==3.15.*"
+# dependencies = ["pyte"]
+# [tool.furb.doors]
+# when = "asked"
+# builds = true
+# ///
 import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
 from window import FURB, ROOT, SCRIPT, Window

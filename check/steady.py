@@ -1,20 +1,30 @@
 """steady: is the one command that checks all fast, and does it say the same each time?
 
-It runs check/all.py on one tree again and again, half of the runs at rest and half while other processes keep each core busy, and wants one
+It runs each check of `cargo xtask check` on one tree again and again, by name, since one that held is else not run twice, half of the runs at rest and half while other processes keep each core busy, and wants one
 verdict and at most 30 seconds for each run. The machine is part of the measure, so it tells the load that it found.
 
   python3 -B check/steady.py [runs] [seconds]    40 runs and 30 seconds, which the owner set
   python3 -B check/steady.py --control           two verdicts, a slow run and good runs: only the good ones may hold"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.steady]
+# when = "asked"
+# ///
 import collections, os, pathlib, re, statistics, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
-def once():
+def names():
+  """The checks that each change must pass."""
+  told = subprocess.run(["cargo", "xtask", "check", "--list"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout
+  return [line.split()[0] for line in told.splitlines() if line.split()[1] == "change"]
+
+def once(names):
   """One run: its seconds, and the checks that failed."""
   began = time.monotonic()
-  got = subprocess.run([sys.executable, "-B", "check/all.py"], cwd=ROOT, capture_output=True, text=True)
+  got = subprocess.run(["cargo", "xtask", "check", *names], cwd=ROOT, capture_output=True, text=True)
   parts = {name: float(took) for name, took in re.findall(r"(?m)^(\w+): .*\((\d+\.\d) s\)$", got.stdout)}
-  failed = tuple(re.findall(r"(?m)^(\w+): \d+ faults", got.stdout)) or (("all.py itself",) if got.returncode or not parts else ())
+  failed = tuple(re.findall(r"(?m)^(\w+): fails \(", got.stdout)) or (("the command itself",) if got.returncode or not parts else ())
   return time.monotonic() - began, failed, parts
 
 def judged(runs, most):
@@ -33,11 +43,11 @@ def main():
     return bool(bad)
   words = [float(word) for word in sys.argv[1:]]
   many, most = int((words + [40])[0]), (words + [40, 30][len(words):])[1]
-  runs, loads = [], []
+  runs, loads, checks = [], [], names()
   for n in range(many):
     busy = [subprocess.Popen([sys.executable, "-c", "while True: pass"]) for _ in range((os.cpu_count() or 4) if n >= many // 2 else 0)]
     loads.append(os.getloadavg()[0])
-    try: runs.append(once())
+    try: runs.append(once(checks))
     finally:
       for one in busy: one.kill(); one.wait()
     print(f"{n + 1}: {runs[-1][0]:.1f} s, load {loads[-1]:.0f}, {' '.join(runs[-1][1]) or 'holds'}", flush=True)

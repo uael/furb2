@@ -1,6 +1,12 @@
 """shows: what Text and each show give, on small files, with faults that each must be seen by a case.
 
   uv run --no-project -p 3.15 python -B check/shows.py"""
+# /// script
+# requires-python = "==3.15.*"
+# [tool.furb.shows]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# ///
 import sys
 from orders import TEXTS, Walk
 

@@ -8,6 +8,13 @@ that stands for a model is there. In `strangers` that folder holds none as well,
   ... check/alone.py --plant    the control: a core that needs a kit, and a copy that is broken: each world must fail
 
 Without kits these are left out: the cases that call start_agent(), and the scenarios `signs` and `settings`, which use a skill and a key of a kit."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte", "taplo"]
+# [tool.furb.alone]
+# when = "asked"
+# builds = true
+# ///
 import inspect, os, pathlib, shutil, subprocess, sys
 import breaks, kills, window
 

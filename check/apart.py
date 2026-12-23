@@ -4,6 +4,12 @@ What an agent runs, the instructions, the kernel and the orders hold no name of 
 window a word such as `start_agent` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
 setting of a kit. A call such as `agent` is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
 The control plants each name and each verb in both forms: each one must be seen."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.apart]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "crates", "kits", "check/orders.py"]
+# ///
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent

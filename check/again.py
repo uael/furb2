@@ -7,6 +7,12 @@ differs stands still and says so.
   python3 check/again.py [folder...]     more folders of furb, each with sessions and snapshots. It exits 1 on a fault, and when it finds no session
 
 The control changes one call of the longest log by one word, and the daemon must name its row."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.again]
+# when = "asked"
+# builds = true
+# ///
 import hashlib, json, os, pathlib, shutil, socket, sqlite3, subprocess, sys, time
 from kills import FURB, ROOT, TMP
 

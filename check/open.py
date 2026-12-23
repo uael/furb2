@@ -5,6 +5,12 @@ that type here, through the door and with a script in place of a model. Then the
 in its log and with the pages of the first. The daemon starts on that, and a person asks the main agent: the time runs until he has the answer.
 
   python3 check/open.py [agents]      the control is one agent that must compute again and that holds 150 MB: both must show"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.open]
+# when = "asked"
+# builds = true
+# ///
 import hashlib, json, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent

@@ -3,6 +3,12 @@
 A model can write words before its program or after it, or the start of a call of a tool. Of 27 replies of Haiku to three asks, 17 did.
 
   uv run --no-project -p 3.15 python -B check/replies.py"""
+# /// script
+# requires-python = "==3.15.*"
+# [tool.furb.replies]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# ///
 import sys
 from orders import KERNEL, TEXTS, Walk
 

@@ -13,6 +13,12 @@ At the end a person answers what he was asked, and everything ends.
   python3 check/silent.py [seconds] [seed]
   python3 check/silent.py --plant    the control: a request that names nothing, one that names a thing that is over, and a command whose supervisor
                                      and whose processes are gone are put into a store, and each must be seen"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.silent]
+# when = "asked"
+# builds = true
+# ///
 import ast, collections, fcntl, json, os, pathlib, random, shutil, signal, socket, sqlite3, struct, subprocess, sys, threading, time
 from breaks import Broken, Play
 from kills import FURB

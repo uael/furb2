@@ -6,6 +6,13 @@ Tests are counted apart. A line of Rust of more than 140 characters counts as tw
 first counts planted texts on both sides of that wall, and fails when it does not see the one past it.
 
 uv run --no-project --with tiktoken python check/size.py [--since REVISION]"""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["tiktoken"]
+# [tool.furb.size]
+# when = "change"
+# reads = ["text", "kits", "crates"]
+# ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
 
 root = pathlib.Path(__file__).resolve().parent.parent
