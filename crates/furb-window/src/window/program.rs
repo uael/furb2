@@ -1,4 +1,4 @@
-//! program: what a part of a kit starts beside the window, where the person sits and not where the session runs: a microphone, a camera or
+//! program: what a widget of a kit starts beside the window, where the person sits and not where the session runs: a microphone, a camera or
 //! a browser is there. Both sides speak in lines of JSON. The end of what it reads tells a program that nobody needs it any more, or that
 //! the window is gone, and it ends by itself, so it can bring to a good end what it does.
 use super::lines::Lines;
@@ -26,9 +26,9 @@ impl Program {
     Ok(Self { child, lines: Lines::of(ours)?, busy: false, why: String::new() })
   }
 
-  /// What it said since the last look, as events for the parts, and whether it ended. One that closed what it writes has ended.
-  pub(crate) fn hear(&mut self, name: &str) -> (Vec<String>, bool) {
-    let (said, lost) = self.lines.hear();
+  /// What it said since the last look, as events for the widgets, and whether it ended. One that closed what it writes has ended.
+  pub(crate) fn receive(&mut self, name: &str) -> (Vec<String>, bool) {
+    let (said, lost) = self.lines.receive();
     let mut events = Vec::new();
     for line in said.lines() {
       match serde_json::from_str::<Value>(line) {

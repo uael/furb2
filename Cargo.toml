@@ -87,7 +87,7 @@ mod_module_files = "warn"
 module_name_repetitions = "warn"
 use_self = "warn"
 
-# The compiler of the guest is a dependency: with no optimization it takes minutes for one module.
+# The compiler of the interpreter is a dependency: with no optimization it takes minutes for one module.
 [profile.dev.package."*"]
 opt-level = 2
 

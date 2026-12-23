@@ -72,7 +72,7 @@ def follow():
     one["seen"] = new
 
 def fitted(said, at):
-  """The words with the spaces that part them from the text around their place."""
+  """The words with the spaces that widget them from the text around their place."""
   return said and " " * bool(at and not draft.text[at - 1].isspace()) + said + " " * bool(draft.text[at:at + 1].isalnum())
 
 def put_text(name, said, why):
@@ -155,7 +155,7 @@ def let_go():
   if its.take and its.held: end(drop=not its.shown)
 
 @key("ctrl+space", "f5")
-def turn(): end() if its.take else start()
+def ask_model(): end() if its.take else start()
 
 @key("click")
 def clicked(name):
@@ -213,9 +213,9 @@ def hint(foot):
 @on("line")
 def mended(said):
   """When he mended a word before he sent it, offer to write it so from now on."""
-  fact = said.get("fact") if isinstance(said, dict) else None
-  if not fact or fact["said"][:2] != ["say", "@" + me.who] or not (kept.last or {}).get("text"): return
-  old, new = ([w.strip(".,;:!?()\"'") for w in text.split()] for text in (kept.last["text"], fact["said"][4]))
+  entry = said.get("entry") if isinstance(said, dict) else None
+  if not entry or entry["said"][:2] != ["message", "@" + me.who] or not (kept.last or {}).get("text"): return
+  old, new = ([w.strip(".,;:!?()\"'") for w in text.split()] for text in (kept.last["text"], entry["said"][4]))
   kept.last = {**kept.last, "text": ""}
   for op, i, j, k, l in difflib.SequenceMatcher(None, old, new, autojunk=False).get_opcodes():
     form, term = " ".join(old[i:j]), " ".join(new[k:l])

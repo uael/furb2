@@ -246,9 +246,9 @@ def script(base):
   (base / "room").mkdir()
   kit = base / "home/kits/script"; kit.mkdir(parents=True)
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
-  (kit / "script.py").write_text(drive.SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('tell("heard")')
+  (kit / "script.py").write_text(drive.SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
 
-def hear(place, language, *files):
+def receive(place, language, *files):
   """Speak each file into the window with the speech of this Mac in place of the server. place keeps its program and its model between two runs."""
   place = pathlib.Path(place).resolve(); place.mkdir(parents=True, exist_ok=True)
   for file in files:
@@ -293,7 +293,7 @@ def one(name):
 def main():
   names = sys.argv[1:]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
-  if names[:1] == ["hear"]: return hear(*names[1:])
+  if names[:1] == ["receive"]: return receive(*names[1:])
   def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
   bad, broke = 0, []
@@ -303,7 +303,7 @@ def main():
       if "holds (" not in said: bad += 1; broke.append(name)
     def planted(at, name, file, old, new):
       root = pathlib.Path(copies) / str(at)
-      for part in "text", "guest", "window", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target"))
+      for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, root / part, ignore=shutil.ignore_patterns("__pycache__", "target"))
       path = root / "kits/dictation" / file; code = path.read_text(); assert old in code, f"no place for the fault {old}"
       path.write_text(code.replace(old, new, 1)); return run(name, root)
     those = [(at, *fault) for at, fault in enumerate(FAULTS) if not names or fault[0] in names]

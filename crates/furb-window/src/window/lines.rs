@@ -41,7 +41,7 @@ impl Lines {
   }
 
   /// Send what waits, and take the whole lines that came. It also says whether the other side is gone.
-  pub(crate) fn hear(&mut self) -> (String, bool) {
+  pub(crate) fn receive(&mut self) -> (String, bool) {
     self.send();
     let mut most = (&self.stream).take(MOST);
     let lost = most.read_to_end(&mut self.rest).map_or_else(|why| why.kind() != ErrorKind::WouldBlock, |_| most.limit() > 0);

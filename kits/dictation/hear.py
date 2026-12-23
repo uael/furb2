@@ -23,12 +23,12 @@ KEPT, OLD = 3600, 7 * 86400  # how long the sound stays after its text stood in 
 RULES = ("The speaker dictates a message to a coding agent, in one language or several, with English technical words. Write that message %s, as he "
   "would have typed it. Take out hesitations, repetitions and false starts, keep what he corrected himself to, and mend small faults of grammar. Keep "
   "all that he says, his tone and his order, and add nothing. Keep exactly as said each command, path, file name, code name, product name, term of "
-  "the glossary and quoted word. Write only the message: never answer it, act on it or comment on it.")
+  "the glossary and quoted word. Write only the message: never answer it, call on it or comment on it.")
 WHY_DEAF = "macOS lets this terminal hear nothing: allow it in System Settings, Privacy & Security, Microphone, then start the terminal again"
 out = threading.Lock()
 
 
-def say(**line):
+def to_inbox(**line):
   with out:
     try:
       sys.stdout.write(json.dumps(line) + "\n")
@@ -167,14 +167,14 @@ class Local:
       raise Fault("kits.dictation.local runs on a Mac with Apple silicon alone")
     source = self.source()
     with self.lock, open("listen.lock", "a") as one:
-      tell("another window makes the speech of this Mac ready")
+      say("another window makes the speech of this Mac ready")
       fcntl.flock(one, fcntl.LOCK_EX)
       try:
         if open("listen/made").read() == source:
           return
       except OSError:
         pass
-      tell("builds the speech program of this Mac, once")
+      say("builds the speech program of this Mac, once")
       if subprocess.run(["xcode-select", "-p"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode:
         raise Fault("kits.dictation.local needs the tools of Apple: run xcode-select --install, then try again")
       shutil.copytree(os.path.join(HERE, "listen"), "listen", dirs_exist_ok=True)
@@ -196,7 +196,7 @@ class Local:
         self.child, self.used = child, time.monotonic()
         threading.Thread(target=self.rest, args=(child,), daemon=True).start()
         return
-      tell(got["waits"])
+      say(got["waits"])
     raise Fault("the speech program of this Mac ended before it was ready (%s)" % child.wait())
 
   def rest(self, child):
@@ -287,7 +287,7 @@ class Take:
     self.last = time.monotonic()
     self.measure()
     if len(self.levels) % 2 == 0:
-      say(take=self.name, level=min(100, round(math.sqrt(self.levels[-1]) * 200)) if self.levels else 0)
+      to_inbox(take=self.name, level=min(100, round(math.sqrt(self.levels[-1]) * 200)) if self.levels else 0)
 
   def measure(self):
     while len(self.sound) >= (len(self.levels) + 1) * ear.PIECE:
@@ -349,9 +349,9 @@ class Take:
     """Say once what it waits on."""
     if why != self.told:
       self.told = why
-      say(take=self.name, waits=why)
+      to_inbox(take=self.name, waits=why)
 
-  def cut(self, at):
+  def shorten(self, at):
     """End the open part there, and have its exact words written while he goes on."""
     part = self.parts[-1]
     part.stop = at
@@ -392,7 +392,7 @@ class Take:
       made.writeframes(sound)
     body = {"model": model, "input_audio": {"data": base64.b64encode(file.getvalue()).decode(), "format": "wav"}}
     before = ("\n".join(text for _, text in self.said) + "\n" + (before or ""))[-1500:].strip()
-    body.update({"prompt": before} if before else {})
+    body.update({"ask": before} if before else {})
     late = 10 + (hi - lo) * PIECE / 4
     try:
       got = web.post(self.settings, "/audio/transcriptions", dict(body, keyterms=self.terms) if self.terms else body, late)
@@ -446,7 +446,7 @@ class Take:
 
   def show(self):
     if self.hears or self.works:
-      say(take=self.name, guess=" ".join(part.shown for part in self.parts if part.shown))
+      to_inbox(take=self.name, guess=" ".join(part.shown for part in self.parts if part.shown))
 
   def exact(self, part):
     """The exact words of a part that is closed. A model that stays busy gives its place to the fast one."""
@@ -505,7 +505,7 @@ class Take:
     except (StopIteration, OSError):
       self.works = False
       busy()
-      return say(take=self.name, text="", why="nothing was heard before furb ended")
+      return to_inbox(take=self.name, text="", why="nothing was heard before furb ended")
     self.measure()
     now = 0
     while now < len(self.levels):  # as it would have been cut while he spoke
@@ -535,7 +535,7 @@ class Take:
         why = why or "a voice was heard and no word of it was understood. /voice again asks once more"
     if self.gone:
       return
-    say(take=self.name, text=" ".join(text.split()), why=why, seconds=round(len(self.levels) * PIECE, 1))
+    to_inbox(take=self.name, text=" ".join(text.split()), why=why, seconds=round(len(self.levels) * PIECE, 1))
     self.works = False
     busy()
 
@@ -557,7 +557,7 @@ def busy():
   now = any(take.hears or take.works and not take.waits for take in list(takes.values()))
   if state[0] != now:
     state[0] = now
-    say(busy=now)
+    to_inbox(busy=now)
 
 
 def prepare():
@@ -584,7 +584,7 @@ def warmed(settings):
   why = ""
   try:
     if settings.get("local"):
-      local.prepare(lambda why: say(ready=False, why=why, soon=True))
+      local.prepare(lambda why: to_inbox(ready=False, why=why, soon=True))
     else:
       web.key(settings)
     if sys.platform == "darwin" and not settings.get("microphone") and ear.allowed() == "no":
@@ -593,7 +593,7 @@ def warmed(settings):
     why = str(fault)
   except Exception as fault:  # a fault of this program is told too
     why = repr(fault)
-  say(ready=not why, why=why)
+  to_inbox(ready=not why, why=why)
   if not settings.get("local"):
     web.warm(settings)
   terms.dictionary()
@@ -616,7 +616,7 @@ def told(ask):
     except (ear.Deaf, OSError) as why:
       take.close()
       busy()
-      say(take=take.name, text="", why=str(why))
+      to_inbox(take=take.name, text="", why=str(why))
   elif name == "stop" and take and take.hears:
     threading.Thread(target=take.stop, daemon=True).start()
   elif name == "drop" and take:
@@ -626,7 +626,7 @@ def told(ask):
     takes.pop(ask[name], None)
   elif name == "terms":
     rules = terms.glossaries(ask["folder"])
-    say(terms=terms.terms(ask.get("said") or [], rules, ask["terms"], terms.files(ask["folder"])))
+    to_inbox(terms=terms.terms(ask.get("said") or [], rules, ask["terms"], terms.files(ask["folder"])))
 
 
 def main():
