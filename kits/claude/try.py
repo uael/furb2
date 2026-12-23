@@ -207,6 +207,7 @@ HISTORY = {
   'the work stood still after the reset of a limit (eea019f)': ['limit', 'lifted', 'both limits'],
   'a reply was charged to credits (eee4a1f)': ['credits'],
   'the cache was asked for an hour, which costs more (4a27b23)': ['wire: cache'],
+  'Claude Code changed a heavy image the first time alone, so what stood behind it was written again': ['wire: past'],
   'a change of the system text joined two lines (2640cbf)': ['wire: system', 'it goes whole with each ask'],
   'a new release changed the model of an open conversation and wrote its whole cache again': ['a new release'],
   'the model was not known yet at the start (0d7c594)': ['kit.toml names it before any process runs'],

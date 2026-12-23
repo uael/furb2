@@ -28,7 +28,10 @@ CASES = {
   'large': (png(3000, 1000), [], True, r'^1568x52[23], from 3000x1000\n\[image \w{64}\.png\]\n$', ('max(found[1:]) <= EDGE', 'True')),
   'large by sips': (png(3000, 1000), [], 'sips', r'^1568x52[23], from 3000x1000\n', ("['sips', '-Z'", "['sips', '-g'")),
   'large and no program': (png(3000, 1000), [], False, r'it is 3000x1000 .* install ImageMagick$', ('found[1:] + (len(data),)', '0, 0, 0')),
-  'heavy': (png(1500, 1200, True), [], True, r'^1500x1200\n\[image \w{64}\.jpeg\]\n$', ("in 'png', 'jpg'", "in 'png',")),
+  'heavy': (png(700, 500, True), [], True, r'^700x500\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 85, 1), ('jpg', 50, 1), ('jpg', 50, .6)", '')),
+  'heavy by sips': (png(700, 500, True), [], 'sips', r'^700x500\n\[image \w{64}\.jpeg\]\n$', ('= 500000', '= 5000000')),
+  'too heavy as a jpeg too': (png(1568, 1568, True), [], True, r'^\d+x\d+, from 1568x1568\n\[image \w{64}\.jpeg\]\n$', ("('jpg', 50, .6)", '')),
+  'a heavy jpeg': (JPEG + bytes(600000), [], True, 'no program here makes it smaller', ('= 500000', '= 5000000')),
   'a part': (png(3000, 1000), ['400x300+1400+0'], True, r'^400x300, from 3000x1000\n', ("['-crop',", "['-chop',")),
   'a part by sips': (png(3000, 1000), ['400x300+1400+0'], 'sips', r'^400x300, from 3000x1000\n', ("['-c',", "['-Z',")),
   'a wrong part': (png(40, 20), ['half'], True, 'crop takes WIDTHxHEIGHT', ('if crop and not', 'if not crop and not')),
@@ -61,6 +64,8 @@ def wrong(folder, program, case):
     return None
   with open(os.path.join(folder, 'state', 'furb', 'images', name.group(1)), 'rb') as file:
     kept = file.read()
+  if len(kept) > 500000:
+    return 'it has %d bytes, and Claude Code changes one so heavy' % len(kept)
   if case.startswith('a part'):  # the edge between red and blue stands 100 from its left
     return edge(kept, folder) not in range(98, 103) and 'it is another part, with its edge at %s' % edge(kept, folder)
   return hashlib.sha256(kept).hexdigest() != name.group(1).split('.')[0] and 'the name is not that of the image'

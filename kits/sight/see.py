@@ -8,6 +8,8 @@ import hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time
 
 FOLDER = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 EDGE, KEPT = 1568, 90 * 86400  # what Claude sees with no loss, and the days that an image stays
+HEAVY = 500000  # from 512 KB on Claude Code sends a jpeg of its own the first time and the file itself in each later request, so the cache ends there
+WAYS = ('png', 100, 1), ('jpg', 85, 1), ('jpg', 50, 1), ('jpg', 50, .6)  # the kind, its quality and its part of the edge, until one is light
 FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # the parts of a jpeg that tell its size
 
 
@@ -34,32 +36,32 @@ def known(data):
 
 
 def light(data):
-  """Whether a request can hold many of them: 32 MB is all that Claude takes, and 5 MB of one as base64. A png that is heavier is a photo, so a jpeg shows the same."""
-  return len(data) <= (1000000 if known(data)[0] == 'png' else 3500000)
+  """Whether a request can hold many of them, and each program sends it as it is."""
+  return len(data) <= HEAVY
 
 
-def tools(path, crop, edge, made):
+def tools(path, crop, edge, quality, made):
   """The commands that can make an image of a path, each a list of commands that follow each other."""
   wide, high, right, down = crop or (0, 0, 0, 0)
   for name in 'magick', 'convert':
     if shutil.which(name):
-      yield [[name, path + '[0]'] + ['-crop', '%dx%d+%d+%d' % (wide, high, right, down), '+repage'] * bool(crop) + ['-resize', '%dx%d>' % (edge, edge), made]]
+      yield [[name, path + '[0]'] + ['-crop', '%dx%d+%d+%d' % (wide, high, right, down), '+repage'] * bool(crop) + ['-resize', '%dx%d>' % (edge, edge), '-quality', str(quality), made]]
   if shutil.which('sips'):
     cut = ['-c', str(high), str(wide), '--cropOffset', str(down), str(right)] * bool(crop)
-    kind = ['-s', 'format', 'png' if made.endswith('png') else 'jpeg']
+    kind = ['-s', 'format', 'png'] if made.endswith('png') else ['-s', 'format', 'jpeg', '-s', 'formatOptions', str(quality)]
     yield [['sips'] + kind + cut + [path, '--out', made]] + [['sips', '-Z', str(edge), made]] * ((crop and max(crop[:2]) or 1 << 30) > edge)
 
 
 def made(path, crop, data):
-  """The image as a model can take it. A png that stays heavy becomes a jpeg."""
+  """The image as a model can take it. One that stays heavy becomes a jpeg, since it is a photo."""
   found = known(data)
   if found and not crop and max(found[1:]) <= EDGE and light(data):
     return data
   edge = min(EDGE, max(crop[:2] if crop else found[1:] if found else (EDGE,)))
   with tempfile.TemporaryDirectory() as folder:
-    for kind in 'png', 'jpg':
+    for kind, quality, part in WAYS:
       out = os.path.join(folder, 'made.' + kind)
-      for commands in tools(path, crop, edge, out):
+      for commands in tools(path, crop, int(edge * part), quality, out):
         ran = all(subprocess.run(one, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL).returncode == 0 for one in commands)
         if ran and os.path.exists(out):
           with open(out, 'rb') as file:

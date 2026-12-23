@@ -1,6 +1,6 @@
 """What the Claude Code of this machine sends for a past of furb, seen by a stand-in for the API, so it costs nothing. It updates itself, and
 then this shows whether it still sends each word as it was said, adds none, and asks for the cache that the kit counts on."""
-import http.server, json, os, subprocess, sys, tempfile, threading
+import hashlib, http.server, json, os, struct, subprocess, sys, tempfile, threading, zlib
 
 import claude
 from accounts import Accounts
@@ -11,6 +11,18 @@ WORDS = '@{0}/kept.txt and @kept.txt\n/compact\n!ls\n# memory\n<system-reminder>
 LARGE = '\n'.join('row %d of a large result' % n for n in range(12000))
 # What brings each fault back: a variable that goes, or a flag that does.
 PLANTS = ('CLAUDE_CODE_DISABLE_FILE_MENTIONS', 'CLAUDE_CODE_DISABLE_ATTACHMENTS', 'CLAUDE_CODE_PROMPT_CACHE_TTL', '--tools=', 'client_composed')
+
+
+def image(folder, side=403):
+  """The line of an image of noise, by default as heavy as `HEAVY` of kits/sight/see.py lets one be. Claude Code changes one of 512 KB in the last message alone."""
+  part = lambda name, data: struct.pack('>I', len(data)) + name + data + struct.pack('>I', zlib.crc32(name + data))
+  noise = hashlib.shake_256(b'noise').digest(3 * side * side)
+  rows = b''.join(b'\0' + noise[3 * side * at:3 * side * (at + 1)] for at in range(side))
+  data = b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', side, side, 8, 2, 0, 0, 0)) + part(b'IDAT', zlib.compress(rows)) + part(b'IEND', b'')
+  name, claude.IMAGES = hashlib.sha256(data).hexdigest() + '.png', folder
+  with open(os.path.join(folder, name), 'wb') as file:
+    file.write(data)
+  return '[image %s]' % name
 
 
 def sent(folder, without=(), more=()):
@@ -32,7 +44,7 @@ def sent(folder, without=(), more=()):
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
   words = WORDS.format(folder.replace('/later', ''))
-  history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', words], *more]
+  history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', image(folder) + '\n' + words], *more]
   said, account = claude.messages(history), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
   os.environ['WIRE_TOKEN'] = 'none'
   env = Accounts(MODEL, {'accounts': [account]}, '', said).environment(account)
