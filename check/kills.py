@@ -29,6 +29,7 @@ for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+if not any((up / "text/engine.py").exists() for up in pathlib.Path(FURB).resolve().parents): os.environ.setdefault("FURB_ROOT", str(ROOT))  # a copy elsewhere
 
 @functools.cache
 def fresh(furb):

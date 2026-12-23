@@ -19,8 +19,9 @@ PLANTS = [
   ("no store ever goes", "tail -n +5", "tail -n +500"),
   ("what is older is read as no change", '|| { echo "furb keeps', '|| true || { echo "furb keeps'),
   ("a large file is kept", "$1 > 20000", "$1 > 20000000"),
+  ("a folder with work of its own takes the repository above it", '[ -n "$(git ls-files -- . | head -1)" ]', "true"),
   ("a repository inside is walked", "grep -zv '/$'", "cat"),
-  ("a repository with no new file is not kept", " || true; } | xargs -0 -r du", "; } | xargs -0 -r du"),
+  ("a repository with no new file is not kept", ' || true; } > "$GIT_INDEX_FILE.paths"', '; } > "$GIT_INDEX_FILE.paths"'),
   ("a repository inside is kept as a commit", "sed 's/^/:(exclude,top,literal)/'", "sed 's/^/:(exclude,top,literal)no/'"),
 ]
 
@@ -34,7 +35,7 @@ class Place:
     (base / "bin").mkdir(parents=True); (self.work / "deep").mkdir(parents=True)
     (base / "bin/date").write_text('#!/bin/sh\necho "$WEEK"\n'); (base / "bin/date").chmod(0o755)
     (base / "bin/du").write_text(f'#!/bin/sh\nfor one; do [ -d "$one" ] && echo "$one" >> "{base}/walked"; done\nexec /usr/bin/du "$@"\n'); (base / "bin/du").chmod(0o755)
-    self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n")
+    self.git("init", "-q"); (self.work / "a").write_text("one\n"); (self.work / ".gitignore").write_text("free\n"); (self.work / "deep/own").write_text("own\n")
     self.git("add", "."); self.git("-c", "user.name=ada", "-c", "user.email=ada@example.com", "-c", "commit.gpgsign=false", "commit", "-qm", "first")
 
   def git(self, *words): return subprocess.run(["git", *words], cwd=self.work, capture_output=True, text=True, check=True).stdout
@@ -106,7 +107,7 @@ def inside(at):
   assert not (at.base / "walked").exists(), (at.base / "walked").read_text()
   store = {"GIT_ALTERNATE_OBJECT_DIRECTORIES": str(at.work / ".git/furb/2026-01")}
   held = subprocess.run(["git", "ls-tree", "--name-only", tree], cwd=at.work, env={**os.environ, **store}, capture_output=True, text=True, check=True).stdout.split("\n")[:-1]
-  assert held == [".gitignore", "a", "new"], held
+  assert held == [".gitignore", "a", "deep", "new"], held
 
 def clean(at):
   """A repository where git knows each file is kept too, and comes back."""
@@ -115,7 +116,13 @@ def clean(at):
   now, _ = at.keep()
   assert not big and at.back(now, was) is None and at.files()["a"] == "one\n", at.files()
 
-CASES = clean, one_change, weeks, large, inside
+def above(at):
+  """A folder in which git tracks nothing belongs to no repository above it: nothing is read or written there."""
+  (at.work / "deep/own").unlink(); at.git("rm", "-q", "--cached", "deep/own")
+  code, out = at.run("_KEEP")
+  assert code and "tracks nothing" in out and not (at.work / ".git/furb").exists(), (code, out)
+
+CASES = above, clean, one_change, weeks, large, inside
 
 def broken(text):
   told = []

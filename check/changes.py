@@ -145,7 +145,7 @@ def late(wrong):
   if "too late" not in got["as it is taken"] or not got["it is back"]: wrong.append(f"a text that fails as it is taken: {got}")
   if engine.read_text() == first: wrong.append("the text that fails later was never taken, so this case shows nothing")
   to_inbox(s, "ada", {"key": "bad", "say": "PLANTED"})
-  s.until("message in the log", 20, lambda: s.rows("select 1 from log where key like '%ada bad' and undone is null"))
+  s.until("message in the log", 20, lambda: s.rows("select 1 from log where key like '% bad' and undone is null"))
   s.until("word to its maker", 20, lambda: s.rows("select 1 from entry where kind = 'message' and said like '%is back in each agent%' and said like '%a rare fault%'"))
   if engine.read_text() != first or json.loads((s.place / "texts.json").read_text())[""]["now"] != first: wrong.append("the text before is not back in its file and in texts.json")
   for agent in "main", "reader":

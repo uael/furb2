@@ -1008,6 +1008,41 @@ def protocol(s):
   law(sum("kept" in one for one in got) == 2 and any("seen" in one for one in got), "a message with an unknown field, a look with one and a message give", got)
 
 @case
+def unsaid(s):
+  """A command that failed ended `furb say` as one that held, and one whose agent ended or went back left who gave it waiting for ever."""
+  cli = lambda *words: subprocess.Popen([FURB, *words], cwd=s.work, env=s.env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+  def end(one):
+    try: out, err = one.communicate(timeout=20)
+    except subprocess.TimeoutExpired: one.kill(); law(False, one.args, "waits for ever")
+    return one.returncode, out.strip(), err.strip()
+  def begun(kind, text):
+    return s.until(text, 20, lambda: s.rows(f"select row from entry where kind = '{kind}' and cause = 0 and undone is null and said like '%{text}%'"))[-1][0]
+  law(end(cli("say", "/run 40 + 2")) == (0, "42", ""), "a command that holds")
+  got = end(cli("say", "/run 1 / 0"))
+  law(got[:2] == (1, "") and "ZeroDivisionError" in got[2], "a command that fails gives", got)
+  one = cli("say", "/run await asyncio.sleep(61)"); s.send({"key": "stop", "to": "main", "stop": f"command{begun('command', 'sleep(61)')}"})
+  law(end(one)[0] == 1, "a command that is stopped ends well")
+  one = cli("say", "/run await asyncio.sleep(62)")
+  got = end(cli("say", f"/rewind {begun('command', 'sleep(62)')}"))
+  law(got[0] == 0 and "is back" in got[1], "going back gives", got)
+  got = end(one)
+  law(got[0] == 1 and "went back" in got[2], "a command that the agent left gives", got)
+  (s.folder / "h/kits/scripted/words").write_text("await asyncio.sleep(64)")
+  one = cli("ask", "work of an hour"); s.send({"key": "stop ask", "to": "main", "stop": f"ask{begun('ask', 'work of an hour')}"})
+  got = end(one)
+  law(got[0] == 1 and "told to stop" in got[2], "furb ask whose question is stopped gives", got)
+  (s.folder / "h/kits/scripted/words").write_text("pass")
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  s.until("creation of kid", 20, lambda: s.created("kid")); s.rest()
+  link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20)
+  link.sendall(b'{"key": "c", "to": "kid", "command": "/run await asyncio.sleep(63)"}\n')
+  s.until("command of kid", 20, lambda: s.said("command", "kid", calls=False))
+  s.send({"key": "end", "to": "kid", "end": "keep"})
+  got = b""
+  while b'"ended":"c"' not in got and (more := link.recv(1 << 16)): got += more
+  law(b"has ended" in got, "a command to an agent that ended gives", got)
+
+@case
 def misspelled(s):
   """A line whose words nobody knows got no answer, so who wrote it took it for heard."""
   [got] = s.send({"key": "k", "to": "main", "sya": "hi"}, most=5)
@@ -1129,7 +1164,8 @@ def pipe(s):
 def records(s):
   """The record of a real session, with what a person said in it, stood among the tests."""
   held = [ROOT / name for name in subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0") if name]
-  bad = [str(p) for p in held if p.is_file() and (p.suffix in (".jsonl", ".sqlite", ".db") or p.read_bytes()[:15] == b"SQLite format 3")]
+  bad = [str(p) for p in held if p.is_file() and p != ROOT / "bench/runs.jsonl" and (  # its lines are measures alone
+    p.suffix in (".jsonl", ".sqlite", ".db") or p.read_bytes()[:15] == b"SQLite format 3")]
   law(len(held) > 40 and not bad, "of", len(held), "files these are records", bad)
 
 @case
@@ -1421,6 +1457,33 @@ def signed_out(s):
   script.write_text(was); (script.parent / "words").write_text("say('here again')")
   s.send({"key": "on", "to": "main", "answer": name, "value": "go on"})
   s.until("a reply after his sign-in", 20, lambda: any(said[4] == "here again" for said in s.said("say")))
+
+@case
+def asked_again(s):
+  """A provider lost a reply in the middle and asked again. The agent ran the first text, then the rest of another one, as one program."""
+  script = s.folder / "h/kits/scripted/script.py"
+  script.write_text(f"""#!{sys.executable}
+import json, pathlib, time
+def tell(**one): print(json.dumps(one), flush=True)
+n = sum(name.startswith("reply") for name, _ in json.loads(pathlib.Path("ask.json").read_text())["history"])
+if n < 2:
+  first = f"await write('first{{n}}', 'ran')\\n"
+  tell(text=first)
+  while not (pathlib.Path({str(s.work)!r}) / f"first{{n}}").exists(): time.sleep(0.01)
+  tell(again=True)
+  tell(text=[first, "# It says another thing now, and more of it.\\n"][n] + f"await write('rest{{n}}', 'ran')\\nsay('whole {{n}}')\\n")
+else: tell(text="say('goes on')\\n")
+tell(done={{"used": 1000, "usd": 0.5, "plan": True}})
+""")
+  heard = lambda text: any(said[4] == text for said in s.said("say"))
+  lost = lambda: [said for said, in s.rows("select said from entry where kind = 'done' and said like '%this reply was lost in the middle%'")]
+  s.send({"key": "same", "to": "main", "say": "hi"})
+  s.until("the reply whose text came again", 60, lambda: heard("whole 0")); s.rest(60)
+  ran = [said for said in s.said("write") if said[1] == "room"]
+  law(s.file("rest0") == "ran" and len(ran) == 2 and not lost(), "the same text again did not go on once", s.said("write"), lost())
+  s.send({"key": "other", "to": "main", "say": "hi"})
+  s.until("a reply after the one that was lost", 60, lambda: heard("goes on")); s.rest(60)
+  law(s.file("first1") == "ran" and s.file("rest1") is None and len(lost()) == 1, "another text ran after the first one", s.said("write"), lost())
 
 # On a busy machine a program begins before the files are kept, and that moment then has none, as the scene "a repository is slow to read" holds. These cases go back to one that has them.
 KEPT = "for a in [*calls.values()]:\n  if 'furb keeps the files' in str(a.what): await a\n"

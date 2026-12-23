@@ -645,8 +645,8 @@ impl Window<'_> {
   /// terminal does not cut it.
   #[expect(clippy::disallowed_methods, reason = "the window waits only for one that ended")]
   fn start(&self, asked: Tree<'_>) -> Result<Program> {
-    let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
-    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault)?.folder.join(asked.get("file").text());
+    let (Here { shipped, .. }, kit) = (self.here, asked.get("kit").text());
+    let program = self.config.trusts(kit).map_err(Fault)?.folder.join(asked.get("file").text());
     let place = shipped.home.join("state").join(kit);
     fs::create_dir_all(&place).map_err(Fault::at(&place))?;
     let mut command = Command::new(&program);

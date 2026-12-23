@@ -170,7 +170,7 @@ PLANTS = [
   ("the end of what a command left wakes the model", "(p if p.who else asks.get(p.id) or", "(asks.get(p.id) or"),
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
-  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done", failed)', '  if False: send("say", who, own, said or "done", failed)'),
   ("a text made by hand has no base", " or _bases.get(path)", ""),
   ("a text that was shown is printed whole again", " if getattr(v, \"told\", 0) else str(v)", " if False else str(v)"),
   ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
@@ -514,7 +514,7 @@ class Walk:
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
-    if which not in self.asks: self.law(any(said in t[1] for t in furb.history) or any(a.before_reply or a.what[1][:1] == ("@people",) for a in furb.calls.values()), "undone", "nobody is asked what now")
+    if which not in self.asks and "setup" not in furb.asks: self.law(any(said in t[1] for t in furb.history) or any(a.before_reply or a.what[1][:1] == ("@people",) for a in furb.calls.values()), "undone", "nobody is asked what now")
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")
 

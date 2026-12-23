@@ -144,8 +144,8 @@ impl Host {
       return Err(Fault(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
     }
     let was = if Log::stands(&main) { mended(&main, || known(&Log::open(&main)?))? } else { Known::new() };
-    let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
-    let running = change::Running::new(&folder, &shipped, &config)?;
+    let config = Arc::new(Config::read(&shipped, &places, &was).kept());
+    let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, now())?;
     let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };

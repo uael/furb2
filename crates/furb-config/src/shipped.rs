@@ -1,5 +1,5 @@
 //! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
-use crate::{Config, Fault, KERNEL, Result, Shipped, Source, Stamp, Texts, stamp};
+use crate::{Config, Fault, KERNEL, Result, Source, Stamp, Texts, stamp};
 use furb_machine::files;
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
@@ -50,12 +50,10 @@ pub(crate) fn digest(texts: &Texts) -> String {
 }
 
 pub(crate) fn of(said: &str) -> Result<Texts> {
-  let (kernel, engine, kits): (String, String, Vec<Vec<Value>>) = serde_json::from_str(said)?;
-  let word = |kit: &[Value], at: usize| kit.get(at).and_then(Value::as_str).unwrap_or_default().to_owned();
-  Ok(Texts { kernel, engine, kits: kits.iter().map(|kit| (word(kit, 0), word(kit, 1), kit.get(2).cloned().unwrap_or_default())).collect() })
+  let (kernel, engine, kits) = serde_json::from_str(said)?;
+  Ok(Texts { kernel, engine, kits })
 }
 
-/// The same texts after an event of an agent that changed one of them.
 pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   match brought(said)? {
     Some((kit, Some(text), given)) => put(texts, &kit, &text, given),
@@ -87,7 +85,8 @@ pub(crate) fn of_kit<'a>(texts: &'a Texts, kit: &str) -> Option<&'a String> {
 
 /// It gives all of them or none, since a file can be away for a moment, as while git changes a tree. The marks are those of each file from
 /// before it was read, also of one that a kit does not have yet.
-pub(crate) fn sources(shipped: &Shipped, config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
+pub(crate) fn sources(config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
+  let shipped = &config.0.shipped;
   let own = [(String::new(), "text/engine.py"), (KERNEL.to_owned(), "interpreter/kernel.py")].map(|(kit, file)| (kit, shipped.root.join(file)));
   let all: Vec<(String, PathBuf)> = own.into_iter().chain(config.0.kits.iter().map(|kit| (kit.name.clone(), kit.folder.join("agent.py")))).collect();
   let read = shipped.root.join("text/instructions.md");
@@ -97,7 +96,7 @@ pub(crate) fn sources(shipped: &Shipped, config: &Config) -> Result<(String, Vec
   Ok((text(&read)?, sources, marks))
 }
 
-pub(crate) fn parts(instructions: &str, config: &Config, texts: &Texts) -> Vec<(String, String)> {
+pub(crate) fn parts(config: &Config, instructions: &str, texts: &Texts) -> Vec<(String, String)> {
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();

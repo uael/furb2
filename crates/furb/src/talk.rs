@@ -66,17 +66,30 @@ pub(crate) fn stop(here: &Here) -> Result<()> {
 
 /// Say an event, and print what comes of it: the text that comes with the receipt, or the answer of a command.
 fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
-  let mut id = Value::Null;
+  let (mut id, mut end) = (Value::Null, Ok(None));
   talk(&here.site, daemon, Some(event), |line| {
     if line.get("kept").is_some() {
       id = format!("command{}", line.get("row").unwrap_or_default()).into();
-      return line.get("text").map_or(Ok(event.get("command").is_none()), |text| writeln!(io::stdout(), "{}", plain(text)).map(|()| true));
+      end = Ok(line.get("text").map(plain));
+      return Ok(line.get("text").is_some() || event.get("command").is_none());
     }
     let word = |at: &str| line.pointer(at).unwrap_or_default();
     // Each agent counts its own rows, so another one can have a command of the same name.
     let ours = word("/entry/agent") == MAIN && word("/entry/said/0") == "say" && *word("/entry/said/1") == id && *word("/entry/said/3") == id;
-    if ours { writeln!(io::stdout(), "{}", plain(word("/entry/said/4"))).map(|()| true) } else { Ok(false) }
-  })
+    // A daemon of an older build says no last line, so the entry counts too.
+    let (text, failed) = if ours {
+      (word("/entry/said/4"), *word("/entry/said/5") == true)
+    } else if line.get("answered").is_some() {
+      (word("/value"), false)
+    } else if line.get("ended").is_some() {
+      (word("/why"), true)
+    } else {
+      return Ok(false);
+    };
+    end = if failed { Err(Fault(plain(text))) } else { Ok(Some(plain(text))) };
+    Ok(true)
+  })?;
+  end?.map_or(Ok(()), |text| print(&text))
 }
 
 /// Print each entry as it comes.

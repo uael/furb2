@@ -43,7 +43,7 @@ calls! {
   "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
   "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
-  "say" Say { to: String, about: Value, text: Value }
+  "say" Say { to: String, about: Value, text: Value, #[serde(default)] _failed: Option<IgnoredAny> }
   "talk" Talk { to: String, line: Map<String, Value> }
   "back" Back { to: i64, model: Value, given: Value }
   "text" Change { text: String, kit: String }

@@ -43,6 +43,8 @@ Answer with your commit on main and what is left.""", owner)
 - One demand or one fault for each landing, 300 lines or so. The small ones stood in main six minutes after their first commit. Branches of a thousand lines and more stayed open through a night, and a third of their commits only took main in.
 - `cargo xtask land <branch>` waits for the build and for nothing else. The checks run on main after it, and a fault goes to the owner of the folder that broke. When each of 17 agents proved the whole before each landing, they waited seven hours in sum.
 - The owner of a crate or a kit tests it alone, at any time. One agent alone plays the checks of the whole.
+- Nothing starts those checks by itself. That agent runs `cargo xtask land --after` each time that main moves, and `--after --long` beside it in a loop of its own, since a long round takes many
+  minutes. Each fault comes with what changed since the check last held: send it to the owner of that, and look for the cause yourself when several owners share it.
 - When branches meet in the same files, name one agent who settles that merge, and tell the others. Land it the moment that it builds, and take nothing more into it before.
 - Before you hold or stop a job, name who waits for its end.
 

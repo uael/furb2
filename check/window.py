@@ -549,8 +549,8 @@ def side(w):
   """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
   w.until("● script")
-  w.type("go\r"); w.until("review asks"); w.until("tests +\\d+s"); w.until("docs +now")
-  rows = {name: w.find(rf"{name} {{8,}}(\d+s|now)") for name in ("main", "review", "tests", "docs")}
+  w.type("go\r"); w.until("review asks"); w.until("tests +script +\\d+s"); w.until("docs +script +now")
+  rows = {name: w.find(rf"{name} +script +(\d+s|now)") for name in ("main", "review", "tests", "docs")}
   assert [*rows] == sorted(rows, key=lambda name: rows[name][1]) and min(x for x, _ in rows.values()) > 95, rows
   w.until("waits for +tests, review")
   x, y = w.find("Three of them")
@@ -564,7 +564,7 @@ def side(w):
   w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
   w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
   w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for +tests")
-  w.press(60, w.find("docs {8,}(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
+  w.press(60, w.find("docs +script +(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
 
 def context(w):
   """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""
@@ -859,6 +859,7 @@ PLANTS = {
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "context": '@wrap("context")\ndef dead(node, wide): return box(column(*[text(*t[2]) for t in node[2][2]]), edge="none")\n',
   "side": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
+  "begun_by": '@wrap("card")\ndef dead(node, agent, how): return text(agent)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
   "order": '@widget("top")\ndef other(): return text("● script")\n',

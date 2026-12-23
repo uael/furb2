@@ -2,7 +2,7 @@
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
 use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::{Held, note}, home::Home, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
-use furb_config::{Config, Known, Run, Shipped, Texts, event, near};
+use furb_config::{Known, Run, Texts, event, near};
 use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome}, job::{self, Spec}};
 use furb_protocol::May;
@@ -13,6 +13,7 @@ use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, pat
 mod back;
 mod past;
 mod stream;
+use stream::LOST;
 
 /// After so many events the pages of a sandbox are saved, so a start plays at most so many again.
 const EVERY: u32 = 32;
@@ -252,22 +253,22 @@ impl Session {
     if self.life.is_none() {
       return Ok(());
     }
-    for (_, words) in self.home.config.changes(&mut self.known) {
-      self.queue.push_back((said(&words), 0));
-    }
-    self.renew()
-  }
-
-  /// Stop each reply whose kit goes off with these settings. The agent hears so, and asks the model that it has then.
-  pub(crate) fn cuts(&self, now: &Config) -> Result<()> {
-    for (call, said) in self.open.iter().filter(|(_, said)| kind(said) == "reply") {
-      let Ok(Call::Reply(one)) = Call::of(said) else { continue };
-      if self.home.config.running().find(|kit| kit.answers(&one.model)).is_some_and(|kit| !now.runs(&kit.name)) {
-        let folder = self.job(call);
-        job::stop(&folder).map_err(Fault::at(&folder))?;
+    let home = Rc::clone(&self.home);
+    let changes = home.config.changes(&mut self.known);
+    self.queue.extend(changes.iter().map(|(_, words)| (said(words), 0)));
+    for kit in changes.iter().filter_map(|(key, _)| key.strip_prefix("kits.")?.strip_suffix(".on")).filter(|kit| !home.config.runs(kit)) {
+      if self.life.as_ref().is_some_and(|life| life.next.of_kit(kit).is_some()) {
+        self.give(&json!(["kit", kit, null]))?;
       }
     }
-    Ok(())
+    if !changes.is_empty() {
+      // What was turned off writes no more, also when it was asked before.
+      let asked: Vec<(String, String)> = self.open.iter().filter_map(|(call, said)| if let Ok(Call::Reply(one)) = Call::of(said) { Some((call.clone(), home.config.takes(&one.model).err()?)) } else { None }).collect();
+      for (call, why) in asked {
+        self.cut(&call, why)?;
+      }
+    }
+    self.renew()
   }
 
   /// Look up what model the agent has, for those who look on, and whether that is another one than before.
@@ -409,7 +410,7 @@ impl Session {
     if one.value.is_null() || one.value == "" {
       return self.end(&call, home.config.told(&one.key).map(|told| json!(told)));
     }
-    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places: Arc::clone(&home.places), wish: one.into() }));
+    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), wish: one.into() }));
     Ok(())
   }
 
@@ -474,29 +475,46 @@ impl Session {
   fn known(&mut self, event: &Event) -> Result<bool> {
     let Some(key) = &event.key else { return Ok(false) };
     // By the command `/back` a person can take it back himself, and then its row says that it came back.
-    let got = self.log.place(key, |row, said| if said == named(&event.said, row) || kind(said) == "back" { Ok((row, kind(said) == "ask")) } else { Err(format!("this key stands for another event already: {said:.200}")) })?;
-    let Some(got) = got else { return Ok(false) };
-    if let (Some((client, key)), Ok((row, true))) = (&event.client, &got) {
-      self.asked.push((*client, key.clone(), format!("ask{row}")));
+    let got = self.log.place(key, |row, said| match kind(said) {
+      "back" => Ok((row, "back")),
+      _ if said != named(&event.said, row) => Err(format!("this key stands for another event already: {said:.200}")),
+      "ask" => Ok((row, "ask")),
+      // A command of an agent is answered by its call alone.
+      "command" if key.starts_with('@') => Ok((row, "command")),
+      _ => Ok((row, "")),
+    })?;
+    let (ends, got) = match got {
+      Some(Ok((row, word))) => (Some((row, word)), Ok(row)),
+      Some(Err(why)) => (None, Err(why)),
+      None => return Ok(false),
+    };
+    self.tell(event, got);
+    if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
+      match word {
+        "" => {}
+        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} came back", self.name)}).to_string())),
+        word => self.asked.push((*client, key.clone(), format!("{word}{row}"))),
+      }
     }
-    self.tell(event, got.map(|(row, _)| row));
     Ok(true)
   }
 
-  /// Tell each client the answer to its question, or that none comes. The log says so at any moment: a question that is open waits for
-  /// something, and an answer has its row.
+  /// Tell each client what came of its question or its command, or that nothing comes. The log says so at any moment: a question that is open
+  /// waits for something, a command goes on until it said how it ended, and what came has its row.
   fn answered(&mut self) -> Result<()> {
     if self.asked.is_empty() {
       return Ok(());
     }
     let waits: Value = serde_json::from_str(&self.waits.now)?;
     for (client, key, name) in mem::take(&mut self.asked) {
-      // A question that it came back to waits again, also when it had an answer before.
-      if waits.get(&name).is_some() && self.halted.is_none() {
+      let command = name.starts_with("command");
+      let got = if command { self.log.told(&name)? } else { self.log.answer(&name)? };
+      // A question that it came back to waits again, also when it had an answer before. A command has its answer although a part of it still runs.
+      if waits.get(&name).is_some() && self.halted.is_none() && !(command && got.is_some()) {
         self.asked.push((client, key, name));
         continue;
       }
-      let line = match self.log.answer(&name)? {
+      let line = match got {
         Some(Ok(value)) => json!({"answered": key, "value": value}),
         Some(Err(why)) => json!({"ended": key, "why": why}),
         None => {
@@ -504,6 +522,10 @@ impl Session {
             Some(why) => format!("cannot go on: {why}"),
             None if self.ended() => "has ended before it answered this".to_owned(),
             None if self.log.left(&name)? => "went back to before this task, so nobody works on it".to_owned(),
+            None if command => {
+              self.asked.push((client, key, name));
+              continue;
+            }
             None => "was told to stop this ask before it had an answer".to_owned(),
           };
           json!({"ended": key, "why": format!("{} {why}", self.name)})
@@ -695,9 +717,8 @@ impl Session {
       self.log.stop(call, &text(&("done", call, got.value)))?;
       self.know().map(drop)
     } else if self.open.contains_key(call) {
-      // With no program it was stopped, and not by the agent.
-      let cut = self.open.get(call).is_some_and(|said| kind(said) == "reply") && got.as_ref().is_ok_and(|got| got.value.get(0).is_some_and(Value::is_null));
-      self.bring(call, if cut { Err("the kit that answered it was turned off".to_owned()) } else { got }, None)
+      let got = if self.lost(call, true)? { Err(LOST.to_owned()) } else { got };
+      self.bring(call, got, None)
     } else {
       Ok(())
     }
@@ -981,7 +1002,7 @@ impl Session {
       Ok(Call::Change(one)) => Want::Change(call, one),
       Ok(Call::Trial(_)) if stopped => return self.settle(&call),
       Ok(Call::Trial(one)) => Want::Try(call, one),
-      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|()| json!(one.name))),
+      Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|_| json!(one.name))),
       Ok(Call::Cost(_)) => Want::Do(Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() }),
       Ok(Call::Reload(_)) => Want::Reload(call, state),
     };
@@ -1115,6 +1136,13 @@ impl Session {
     Ok(true)
   }
 
+  /// End a reply that still runs, and tell the agent why. What it ran stands.
+  fn cut(&mut self, call: &str, why: String) -> Result<()> {
+    let folder = self.job(call);
+    job::stop(&folder).map_err(Fault::at(&folder))?;
+    self.end(call, Err(why))
+  }
+
   /// End a call that the agent gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts. A question to
   /// another agent stays open until that one has given it up.
   fn leave(&mut self, call: &str) -> Result<()> {
@@ -1191,7 +1219,7 @@ impl Session {
         None => turns.push((name, *size)),
       }
     }
-    let system: Vec<_> = Shipped::parts(&home.instructions, &home.config, texts).into_iter().map(|(name, text)| (name, text.len())).collect();
+    let system: Vec<_> = home.config.parts(&home.instructions, texts).into_iter().map(|(name, text)| (name, text.len())).collect();
     Ok(json!({"agent": &*self.name, "system": system, "turns": turns, "cut": cut}))
   }
 
@@ -1211,8 +1239,9 @@ impl Session {
       self.wake(None)?;
     }
     let home = Rc::clone(&self.home);
-    let Some(kit) = home.config.running().find(|kit| kit.answers(&one.model)) else {
-      return self.end(&call, Err(format!("no kit that is on answers for the model {}", one.model)));
+    let kit = match home.config.takes(&one.model) {
+      Ok(kit) => kit,
+      Err(why) => return self.end(&call, Err(why)),
     };
     let Some(life) = &mut self.life else { return Ok(()) };
     life.sent.truncate(one.same);
@@ -1220,7 +1249,7 @@ impl Session {
     life.sent.extend(one.new);
     // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
     let system = if let Some(system) = self.log.system()? { system } else {
-      let system = Shipped::system(&home.instructions, &home.config, &life.texts);
+      let system: String = home.config.parts(&home.instructions, &life.texts).into_iter().map(|(_, text)| text).collect();
       self.log.keep_system(&system)?;
       system
     };

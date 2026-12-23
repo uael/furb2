@@ -4,7 +4,7 @@
 use super::{Home, Host, Job};
 use crate::{Fault, Result, build, call, session::Session, trial, work::{Made, Task, Work}};
 use furb_agent::{Interpreter, Stopped};
-use furb_config::{Config, KERNEL, Known, Shipped, Source, Stamp, Texts, brought, event, stamp};
+use furb_config::{Config, KERNEL, Known, Source, Stamp, Texts, brought, event, stamp};
 use furb_log::{Event, Step};
 use furb_machine::{files::{self, Outcome, digest}, job::Spec};
 use furb_protocol::MAIN;
@@ -106,7 +106,7 @@ fn title(kit: &str) -> String {
 
 impl Running {
   /// What runs in this folder. A new one runs what the files hold.
-  pub(super) fn new(folder: &Path, shipped: &Shipped, config: &Config) -> Result<Self> {
+  pub(super) fn new(folder: &Path, config: &Config) -> Result<Self> {
     let file = folder.join("texts.json");
     let held = match fs::read(&file) {
       Ok(text) => serde_json::from_slice(&text)?,
@@ -114,7 +114,7 @@ impl Running {
       Err(why) => return Err(Fault::at(&file)(why)),
     };
     let mut one = Self { file, held, ..Self::default() };
-    one.read(shipped, config)?;
+    one.read(config)?;
     if one.held.is_empty() {
       one.held = one.sources.iter().map(|(kit, source)| (kit.clone(), Held { now: Some(source.text.clone()), ..Held::default() })).collect();
       one.keep()?;
@@ -122,9 +122,9 @@ impl Running {
     Ok(one)
   }
 
-  fn read(&mut self, shipped: &Shipped, config: &Config) -> Result<()> {
+  fn read(&mut self, config: &Config) -> Result<()> {
     self.marks.clear();
-    let (instructions, sources, marks) = shipped.sources(config)?;
+    let (instructions, sources, marks) = config.sources()?;
     self.sources = sources.into_iter().map(|source| (source.kit.clone(), source)).collect();
     (self.instructions, self.marks) = (instructions, marks);
     Ok(())
@@ -185,18 +185,18 @@ impl Running {
 impl Host {
   /// See what the files hold now, try what is new, and answer who waited for this look.
   pub(super) fn texts(&mut self) -> Result<()> {
-    let Home { shipped, places, config, .. } = &*self.home;
+    let config = &self.home.config;
     let turned = config.stale();
     if turned || self.running.stale() {
       let mut config = Arc::clone(config);
       if turned {
         let none = Known::new();
         let known = self.agents.get(MAIN).map_or(&none, |main| &main.known);
-        config = Arc::new(config.again(shipped, places, known).kept(shipped, places));
+        config = Arc::new(config.again(known).kept());
         self.read += 1;
       }
       // While a file cannot be read, what runs goes on, and the next look reads them all again.
-      let why = self.running.read(shipped, &config).err().map_or_default(|why| why.to_string());
+      let why = self.running.read(&config).err().map_or_default(|why| why.to_string());
       if mem::replace(&mut self.running.warned, why.clone()) != why && !why.is_empty() {
         self.tell(MAIN, None, ["@people", &why])?;
       }
@@ -210,7 +210,6 @@ impl Host {
   fn bring(&mut self, config: Arc<Config>) -> Result<()> {
     self.home = Rc::new(Home { config, texts: self.running.texts(), instructions: self.running.instructions.clone(), ..(*self.home).clone() });
     for session in self.agents.values_mut() {
-      session.cuts(&self.home.config)?;
       session.home = Rc::clone(&self.home);
       session.turn()?;
     }
