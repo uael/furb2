@@ -122,14 +122,14 @@ async def _restored(to, undo):
   try: return await _restore(to, undo)
   except Refused as why: return f"Not each file is as it was then: {why}"
 
-async def _go(to, note, files, talk, copy):
+async def _go(to, note, files, past, copy):  # talk is a verb of the engine
   row, undo, own = re.search(r"\d+$", to), loop().row, program.get()
   if not row or not 0 < int(row[0]) <= undo: raise Refused(f"{to} names no moment of yours. rewind() lists those at which someone spoke to you")
   row = int(row[0])
   if copy: return await talk(copy, begin={"model": me.model, "given": {"by": me.name}, "source": me.name, "before": row})
-  if not (files or talk): raise Refused("nothing is left to take back: files and talk are both off")
+  if not (files or past): raise Refused("nothing is left to take back: files and talk are both off")
   await asyncio.gather(*[a for a in calls.values() if _own(a.what[0], *a.what[1])], return_exceptions=True)
-  if not talk: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
+  if not past: return f"{await _restored(row, undo)}\nrewind({undo}, talk=False) undoes it."
   marks = [m for m in me.rewind["marks"] if m[2][0]]
   await call("back", row, me.model, {"to": row, "undo": undo, "note": note, "files": files, "marks": marks, "who": asking.get().who, "about": own, "by": asking.get().id})
 
