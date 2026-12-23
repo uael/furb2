@@ -77,6 +77,13 @@ def usage():
   code, out = ran(sys.executable, "-B", "check/usage.py")
   return [out[-1500:]] if code else []
 
+def kits():
+  """Each kit that brings a try.py plays a person who uses it, with its planted faults."""
+  if faults := built(): return faults
+  tries = sorted(ROOT.glob("kits/*/try.py"))
+  got = [(path.parent.name, *ran(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", str(path))) for path in tries]
+  return [f"{name}: {out[-1500:]}" for name, code, out in got if code] if tries else ["no kit has a try.py, so nothing was played"]
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -85,7 +92,7 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("kits", kits), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs), ("usage", usage)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],

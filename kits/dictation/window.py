@@ -9,12 +9,12 @@ HELD = 0.25  # a space bar that is down for so long is held, and no space
 EARLY = 0.12  # the microphone opens before that is known, so the first word is whole. A space that is typed goes up sooner
 BARS, SPINS = "▁▂▃▄▅▆▇█", "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 kept, draft = state("dictation", takes={}, last=None), state("draft")
-its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", began=[], tells=False, down=0.0, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False)
+its = types.SimpleNamespace(ear=None, given=None, ready=False, why="", soon=False, began=[], tells=False, down=0.0, take=None, levels=[], guess="", waits={}, asked=set(), fix=None, until=0.0, shown=False, held=False, since=0.0, late=False)
 
 def given(key, default=None): return next((k["value"] for k in me.config["keys"] if k["key"] == key), default)
 
 def settings():
-  names = "live", "final", "translator", "language", "words", "microphone"
+  names = "local", "live", "final", "translator", "language", "words", "microphone"
   return {**{n: given("kits.dictation." + n) for n in names}, "key": given("kits.openrouter.key", {"env": "OPENROUTER_API_KEY"}), "url": given("kits.openrouter.url", "https://openrouter.ai/api/v1")}
 
 def talked(room=60000):
@@ -51,7 +51,7 @@ def heard(line):
     loop.call_later(0.5, begin)
     return
   if not isinstance(line, dict): return
-  if "ready" in line: its.ready, its.why = line["ready"], line["why"]
+  if "ready" in line: its.ready, its.why, its.soon = line["ready"], line["why"], line.get("soon", False)
   if "terms" in line: notice("glossary: " + (", ".join(line["terms"]) or "no terms yet"), stay=30)
   name = line.get("take")
   if name not in kept.takes: return
@@ -89,14 +89,15 @@ def put_text(name, said, why):
     for other, one in kept.takes.items():
       one["at"] += len(said) * (one["at"] > at or one["at"] == at and other > name)
       one["seen"] = draft.text
-    kept.last = {"name": name, "text": said}
+  if said or why: kept.last = {"name": name, "text": said}
   save()
   its.ear.say(spent=name)
 
 def start(held=False):
   """Hear from now on. Until the space bar is known to be held, nothing of it is shown."""
   if not its.ear or not its.ready:
-    begin()
+    if its.ear: its.ear.say(warm=settings())  # what was missing can stand now
+    else: begin()
     return notice(f"dictation: {its.why or 'its program is not ready yet'}", "warn", 12)
   its.take, its.levels, its.guess = f"{int(me.now * 1000):012x}", [], ""
   kept.takes[its.take] = {"at": draft.caret, "seen": draft.text}
@@ -159,6 +160,7 @@ def turn(): end() if its.take else start()
 @key("click")
 def clicked(name):
   if name == "dictate": return turn()
+  if name == "voice": return voice()
   if name == "always" and its.fix: return teach(*its.fix)
   return False
 
@@ -200,9 +202,11 @@ def words(box):
 
 @wrap("foot")
 def hint(foot):
-  """How to begin, where it can work. A click on it begins too."""
-  if not its.ready or its.take or me.width < 90: return foot
-  return row(column(foot, grow=True), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="dictate"))
+  """How to begin, where it can work. A click on its sign begins and ends, and one on its words opens the settings."""
+  if me.width < 90 or not its.ready and not its.soon: return foot
+  if its.take and its.shown: return row(column(foot, grow=True), text(("  ■ ", "bad"), ("ends  ", "faint"), on="dictate"))
+  if not its.ready: return row(column(foot, grow=True), text((f"  dictation: {its.why}  ", "faint"), on="voice"))
+  return row(column(foot, grow=True), text(("  ● ", "bad"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice"))
 
 # The words that he teaches.
 

@@ -2,6 +2,8 @@
 
   uv run --no-project --with pyte python -B kits/dictation/try.py             each case, and each planted fault, which must fail
   uv run --no-project --with pyte python -B kits/dictation/try.py hold kill   some of them, by name
+  uv run --no-project --with pyte python -B kits/dictation/try.py hear <folder> <language or ""> <file.wav>...
+                                                                             real speech, heard by this Mac alone. The folder keeps its model
 
 Each word of the file is a tone of its own, and the server hears which ones came, so a word that is lost or said twice shows."""
 import array, base64, http.server, importlib.util, io, json, math, os, pathlib, re, shutil, subprocess, sys, tempfile, threading, time, wave
@@ -125,11 +127,13 @@ def case_turn(w, fake):
   assert not w.said(), w.said()
 
 def case_click(w, fake):
-  """A click on the hint starts, and one that is lost to another window ends a hold."""
+  """A click on the sign of the hint starts and the next one ends, one on its words opens the settings, and a release that is lost to another window ends a hold."""
   ready(w)
-  row = next(at for at, line in enumerate(w.text().split("\n"), 1) if "dictates" in line)
-  at = w.text().split("\n")[row - 1].index("dictates") + 2
-  w.type(f"\x1b[<0;{at};{row}M\x1b[<0;{at};{row}m"); w.until("ctrl\\+space ends"); w.type("\x00"); done(w)
+  def click(sought):
+    row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
+    w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
+  click("● hold"); w.until("ctrl\\+space ends"); w.until("ALPHA"); click("■ ends"); done(w)
+  click("dictates"); w.until("Settings kits.dictation"); w.type("\x1b"); w.until("dictates")
   hold(w, 1.6); w.type(FOCUS); done(w)
   all_(input_(w).split("ALPHA", 1)[1].join(("ALPHA", "")) if input_(w).count("ALPHA") == 1 else input_(w)[input_(w).rindex("ALPHA"):], 2)
 
@@ -235,13 +239,42 @@ FAULTS = [
   ("teaches", "terms.py", "for term, forms in taught(words).items() for form in forms]", "for term, forms in taught(words).items() for form in []]"),
 ]
 
-def one(name):
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
-  fake = Fake()
+def script(base):
+  """A folder to work in, and a program in the place of the model."""
   (base / "room").mkdir()
   kit = base / "home/kits/script"; kit.mkdir(parents=True)
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(drive.SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('tell("heard")')
+
+def hear(place, language, *files):
+  """Speak each file into the window with the speech of this Mac in place of the server. place keeps its program and its model between two runs."""
+  place = pathlib.Path(place).resolve(); place.mkdir(parents=True, exist_ok=True)
+  for file in files:
+    base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
+    script(base); (base / "home/state").mkdir(); (base / "home/state/dictation").symlink_to(place)
+    (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.local = true\nkits.dictation.language = "{language}"\nkits.dictation.microphone = "{pathlib.Path(file).resolve()}"\n')
+    with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
+    w = drive.Window(base, 150)
+    try:
+      w.until("● script"); w.type("\x1b[97;1:3u")
+      began, told = time.monotonic(), ""
+      while "hold space dictates" not in w.text():
+        assert time.monotonic() - began < 1800, w.text()
+        now = re.search(r"dictation: (.*)", w.text())
+        if now and now[1] != told: told = now[1]; print(f"    {time.monotonic() - began:.1f} s: {told}", flush=True)
+        w.read(0.1)
+      hold(w, long + 0.3); guess = input_(w)
+      went = time.monotonic(); w.type(UP); done(w); took = time.monotonic() - went; w.rest(0.2)
+      why = re.search(r"dictation: (.*)", w.text())
+      print(f"{pathlib.Path(file).stem}: {long:.1f} s of speech, its text {took:.2f} s after the release\n    guessed: {guess}\n    written: {input_(w)}" + (f"\n    told: {why[1]}" if why else ""), flush=True)
+    finally:
+      w.kill(); subprocess.run(["pkill", "-KILL", "-f", f"furb serve {base}/room"]); time.sleep(0.2); shutil.rmtree(base, ignore_errors=True)
+  return 0
+
+def one(name):
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
+  fake = Fake()
+  script(base)
   speech(base / "speech.wav", pauses=(13,) if name != "alone" else (9,))
   (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.openrouter.url = "{fake.url}"\nkits.dictation.microphone = "{base}/speech.wav"\nkits.openrouter.key = {{ env = "DICTATION_KEY" }}\n')
   os.environ.pop("DICTATION_KEY", None)
@@ -258,6 +291,7 @@ def one(name):
 def main():
   names = sys.argv[1:]
   if len(names) == 1 and names[0] in CASES: return one(names[0])
+  if names[:1] == ["hear"]: return hear(*names[1:])
   def run(name, root=ROOT): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "FURB_ROOT": str(root)}).stdout
   import concurrent.futures as c
   bad, broke = 0, []

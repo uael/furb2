@@ -1,10 +1,16 @@
 about = "Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose."
-default = true  # its hint shows only where it can work: with a key of OpenRouter and a microphone
+default = true  # its hint shows only where it can work: with a microphone, and a key of OpenRouter or local
 
 [settings.language]
 type = "text"
 default = "English"
 about = "The language that your words are written in, whichever you speak. Empty keeps the one that you speak"
+
+[settings.local]
+type = "yes or no"
+default = false
+about = """Hear you on this Mac alone, with no key and no network: Whisper writes the words and macOS translates them. The first time it builds \
+its program and gets 632 MB. It keeps hesitations, which the models of OpenRouter take out"""
 
 [settings.words]
 type = "list of texts"
