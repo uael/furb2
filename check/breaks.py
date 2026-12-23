@@ -1314,7 +1314,8 @@ tell(done={{"used": 1000, "usd": 0.5, "plan": True}})
   lost = lambda: [said for said, in s.rows("select said from entry where kind = 'done' and said like '%this reply was lost in the middle%'")]
   s.send({"key": "same", "to": "main", "say": "hi"})
   s.until("the reply whose text came again", 60, lambda: heard("whole 0")); s.rest(60)
-  law(s.file("rest0") == "ran" and len(s.said("write")) == 2 and not lost(), "the same text again did not go on once", s.said("write"), lost())
+  ran = [said for said in s.said("write") if said[1] == "room"]
+  law(s.file("rest0") == "ran" and len(ran) == 2 and not lost(), "the same text again did not go on once", s.said("write"), lost())
   s.send({"key": "other", "to": "main", "say": "hi"})
   s.until("a reply after the one that was lost", 60, lambda: heard("goes on")); s.rest(60)
   law(s.file("first1") == "ran" and s.file("rest1") is None and len(lost()) == 1, "another text ran after the first one", s.said("write"), lost())
