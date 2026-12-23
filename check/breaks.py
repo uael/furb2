@@ -681,7 +681,7 @@ def far(s):
 @case
 def protocol(s):
   """A client of another version was refused whole, and lost its link."""
-  got = s.send({"key": "a", "to": "main", "say": "hello", "colour": "red"}, {"look": 7, "files": ["*"], "most": 1, "depth": 3}, {"key": "b", "to": "main", "say": "still here"})
+  got = s.send({"key": "a", "to": "main", "say": "hello", "colour": "red"}, {"look": "7", "files": ["*"], "most": 1, "depth": 3}, {"key": "b", "to": "main", "say": "still here"})
   law(sum("kept" in one for one in got) == 2 and any("seen" in one for one in got), "a message with an unknown field, a look with one and a message give", got)
 
 @case
@@ -691,15 +691,15 @@ def look(s):
   git("init", "-q"); (s.work / "seen.txt").write_text("text\n"); git("add", "seen.txt")
   state = lambda: {str(p.relative_to(s.work)): (p.stat().st_mtime_ns, p.stat().st_size) for p in s.work.rglob("*") if p.is_file()}
   was = state()
-  got = s.send({"look": 1, "files": ["*.txt"], "most": 10}, {"look": 2, "paths": "seen"})
+  got = s.send({"look": "1", "files": ["*.txt"], "most": 10}, {"look": "2", "paths": "seen"})
   law("text" in json.dumps(got) and state() == was and s.quiet(), "after two looks the folder is", state(), "and was", was, got)
 
 @case
 def pipe(s):
   """A command whose first part failed told that all went well."""
-  code = "got = []\nfor c in 'false | true', 'exit 3':\n  try: await bash(c); got.append('well')\n  except Refused as why: got.append(str(why)[:6])\nclose(got)"
+  code = "got = []\nfor c in 'false | true', 'exit 3', 'yes | head -1':\n  try: await bash(c); got.append('well')\n  except Refused as why: got.append(str(why)[:6])\nclose(got)"
   got = s.answer(s.ask("a", code))
-  law(got[0] != "well" and got[1] == "exit 3", "a pipe whose first part fails, and a plain failure, end as", got)
+  law(got == ["exit 1", "exit 3", "well"], "a pipe whose first part fails, a plain failure, and a pipe whose end has enough, end as", got)
 
 @case
 def records(s):

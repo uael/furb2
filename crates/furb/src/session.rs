@@ -833,7 +833,7 @@ impl Session {
         self.settle(&[act])?;
       }
       Ok(Act::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&act);
         if folder.exists() {
           return Ok(Some(Task::Job { act, folder, reply: false }));

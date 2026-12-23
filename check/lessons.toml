@@ -19,6 +19,7 @@ gap = [
   { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
   { law = "A folder that looks like a cache holds nothing that cannot be made again.", see = "empty ~/.furb/images: no session born on it opens", lane = "repair" },
   { law = "`kept` is said only of what stands in the file at its path.", see = "remove the folder of a session under its daemon, then speak", lane = "repair" },
+  { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
   { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
 ]
 
@@ -37,6 +38,7 @@ held = [
 gap = [
   { law = "A damaged image is made again, since it is only a cache.", see = "cut ~/.furb/images/<digest>.<guest> to half: main stands with a wasm trap", lane = "repair" },
   { law = "A last line of a reply that does not parse is told, and never dropped as prose.", see = "a program that ends with `awiat bash('deploy')`", lane = "chains" },
+  { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", lane = "window" },
   { law = "A reply with no program is a failure with its kind.", see = "a provider that says done with no text is asked 6 times in 0.5 s", lane = "limits" },
 ]
 
@@ -57,6 +59,7 @@ gap = [
   { law = "An act that ends is told although another program of its prompt still loops.", see = "`b = bash('false')` beside `while True: await asyncio.sleep(1)`", lane = "chains" },
   { law = "A message of a person in the room gets an answer or a sign.", see = "a first reply that only reads a file", lane = "chains" },
   { law = "A task in the background that raises is told.", see = "asyncio.create_task(watch()) that raises after its program ended", lane = "chains" },
+  { law = "The window says when the daemon does not answer.", see = "stop the daemon with SIGSTOP: a green dot stays", lane = "window" },
   { law = "`furb ask` ends when its question was stopped.", see = "furb ask hi, then stop that prompt from another client", lane = "people" },
 ]
 
@@ -151,6 +154,10 @@ held = [
   { law = "Each sign completes what it names, and a wrong command keeps what was typed.", case = "check/window.py signs" },
   { law = "A part changes in the open window, and the draft and the caret stay.", case = "check/window.py part" },
 ]
+gap = [
+  { law = "The view stays on the row that a person reads while work comes above and below it.", see = "scroll up beside a running program: rows are counted from the end", lane = "window" },
+  { law = "What a person types to a question never becomes an order when somebody else answered it first.", see = "Ada types no, Bob answers, Ada presses enter", lane = "window" },
+]
 
 [[mistake]]
 name = "blocked"
@@ -177,6 +184,7 @@ held = [
 ]
 gap = [
   { law = "No text of a program can end the daemon.", see = "print(chr(0xd83d)): the daemon panics at each start", lane = "repair" },
+  { law = "A faulty kit loses its part of the window and nothing else.", see = "while True at the top of its window.py: no window opens", lane = "window" },
   { law = "Only a fault of the log ends the daemon: one mind, kit or file fails alone.", see = "take text/engine.py away for a moment", lane = "repair" },
 ]
 
@@ -346,6 +354,7 @@ held = [
   { law = "A path that a socket cannot take still serves.", case = "check/breaks.py far" },
 ]
 gap = [
+  { law = "A signal gives the terminal back as it was.", see = "kill -TERM of a window: the mouse stays on", lane = "window" },
   { law = "One bad line of a provider is left out, and the reply goes on.", see = "a stand-in that writes half a line", lane = "limits" },
 ]
 
@@ -490,7 +499,7 @@ gap = [ { law = "Spending is told by chain, model, account and hour.", see = "co
 [[good]]
 name = "ceiling"
 what = "A person or a mind puts a ceiling on what a chain may spend, and can hold it and wake it."
-gap = [ { law = "A chain ends its asking at its ceiling and says so, and a person can pause and wake it.", see = "no verb of any branch does it", lane = "lessons" } ]
+held = [ { law = "A mind that spent its ceiling, or that is held, asks no model before a person answers.", case = "kits/ceiling/check.py a mind has a ceiling" } ]
 
 [[good]]
 name = "command-line"
