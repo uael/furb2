@@ -63,6 +63,7 @@ Do not read code for it. Cut the time at borders that something already wrote do
 
 Before you say that a lock or who waits slows the work, look twice, a minute apart, and at what uses the cores. Of three that stood idle at one look, two worked a minute later, and one check kept all 14 cores busy.
 Take the speed of ordinary code first: a simpler path, fewer copies, a better algorithm. That is nearly all of it, and everyone who reads the code pays for the rest.
+Work on speed begins with two numbers: the one of now for what people wait on, and the lower one that must come. A bound that only keeps it from getting slower is no such work.
 Then change one cause, and measure again as before. Take the change out when the number stays: it is code with no reason.
 For memory, on macOS `footprint <pid>` and never RSS, which misses the compressed pages: take the peak of the process and its growth over many repeats. For allocations, the skill `rust-memory` says how to take one away. When a merge raises a count, find its new line before you move the bound.
 

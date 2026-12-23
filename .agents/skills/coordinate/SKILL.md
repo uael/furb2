@@ -35,7 +35,7 @@ How experts work in one tree stands in the skill `team`, and who owns what in `.
 
 - `python3 check/stories.py` shows what a person can do and what is left, in its order. Only a run through what a person uses makes a line hold. An exit 0 proves nothing until you have read the output, and a check that fails can be wrong itself: of 31 that failed in one sweep, 18 asked for names that were gone.
 - Main holds a landing before people have it, since its judge can hold the build back. Say that something is in use only once `git merge-base --is-ancestor <commit> $(basename $(readlink target/ready))` ends with 0.
-- Answer a person first and with what is true now: what he asked, then what is in work, then what is left. Take a doubt of his for a fault, and look before you defend. What he wants now goes before all queued work.
+- Answer a person first and with what is true now: what he asked, then what is in work, then what is left. Each thing stands there in his own words for it, with who works on it, what it waits for or where its result is, so that he needs nothing else open. When much of what he uses is broken at once, say first what is broken and in which order you repair it. Take a doubt of his for a fault, and look before you defend. What he wants now goes before all queued work.
 
 ## What was tried
 

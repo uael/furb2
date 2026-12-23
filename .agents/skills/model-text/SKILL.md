@@ -89,7 +89,7 @@ Shouting, such as MUST in capitals, and a rule for one incident make a model do 
 A description is a trigger and no summary: "Use before you …", in the words that a task has. It must match before the first edit. Try it with ten real tasks, five of which it must not match.
 A brief for another agent holds what the best person of that craft would want in hand: what is wanted and why, what was said about it, what stands already and is liked, the skills by name, what it may change, what proves the end, and what form the answer has. It knows nothing of your past, so a name that you made up needs its meaning.
 
-A question to a person stands alone: the work, what is unclear, and what each answer leads to and costs. He saw nothing of the last hours, so it has no `ask9`, no word that you made up and no "as above". Who must ask what is meant answers late or wrongly. The kit `choose` gives it its form.
+A question to a person stands alone: the work, what is unclear, and what each answer leads to and costs. He saw nothing of the last hours, so it has no `ask9`, no word that you made up and no "as above". On a design it shows each way by the few lines that he would write or see. Who must ask what is meant answers late or wrongly. The kit `choose` gives it its form.
 
 ## 8. What it costs, and what may be cut
 
@@ -107,4 +107,4 @@ You cannot read your own text as new. So:
 4. Ask the one with the text which line made it hesitate, and which it did not need. Repair the first, and look twice at the second.
 5. Try the last form on a second model.
 
-`check/teach.py MODEL CASE` does this for the text of furb: a case is a task with a proof that fails before the work and holds after it, and it names each power that was used and each that was not. Add a case for a new power. `check/aware.py` asks 20 questions on what runs an agent. Both cost replies of a real model, so name the case that you need. `check/kit.py KIT --play` shows for nothing what an agent reads of a kit.
+`check/teach.py MODEL CASE` does this for the text of furb: a case is a task with a proof that fails before the work and holds after it, and it names each power that was used and each that was not. `--text OLD --text NEW --runs 3` plays two texts side by side. `--say "Hand this over with handover()"` names the power in the task itself: play that first, since no line of a text will do better than it. Add a case for a new power. `check/aware.py` asks 20 questions on what runs an agent. Both cost replies of a real model, so name the case that you need. `check/kit.py KIT --play` shows for nothing what an agent reads of a kit.
