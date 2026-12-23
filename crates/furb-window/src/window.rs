@@ -51,27 +51,21 @@ type Stamp = (PathBuf, Mark);
 /// What the widgets ask of the window: a kind and two words, of which some are null.
 type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
 
-/// What the widgets must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
+/// What the widgets must hear in one step, each as JSON behind a comma. It keeps its memory from one step to the next.
 #[derive(Default)]
 struct Events(Vec<u8>);
 
 impl Events {
   fn add(&mut self, event: &impl Serialize) -> Result<()> {
-    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    self.0.push(b',');
     Ok(serde_json::to_writer(&mut self.0, event)?)
   }
 
-  /// An event that is JSON already.
-  fn made(&mut self, event: &[&[u8]]) {
-    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
-    for part in event {
-      self.0.extend_from_slice(part);
-    }
-  }
-
+  /// The list of them all, whose bracket takes the place of the first comma.
   fn whole(&mut self) -> &[u8] {
-    if self.0.is_empty() {
-      self.0.push(b'[');
+    match self.0.first_mut() {
+      Some(first) => *first = b'[',
+      None => self.0.push(b'['),
     }
     self.0.push(b']');
     &self.0
@@ -156,15 +150,7 @@ fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
 /// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
 fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
-  let snapshot = match fs::read(&path) {
-    Ok(snapshot) => snapshot,
-    Err(_) => {
-      let snapshot = block_on(interpreter.boot(&texts.base))?;
-      files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
-      snapshot
-    }
-  };
-  Ok(block_on(interpreter.wake(&snapshot, 0))?.with_fuel(FUEL))
+  Ok(block_on(interpreter.load(&path, &texts.base, 0))?.with_fuel(FUEL))
 }
 
 /// What the widgets kept when they last ran, or nothing.
@@ -178,7 +164,8 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let (texts, stamps) = texts(here, &config)?;
   let term = Term::enter()?;
   let mut link = Link::Down { child: None, next: 0.0 };
-  let early = join(here, &mut link, now());
+  let mut next = Events::default();
+  join(here, &mut link, now(), &mut next)?;
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
   let sandbox = fresh(here, &interpreter, &texts)?;
   let kept = format!("window.{}.json", who());
@@ -188,11 +175,8 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
-    next: Events::default(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
+    next, faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
   };
-  if let Some(said) = early {
-    window.next.made(&[said.as_bytes()]);
-  }
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -218,35 +202,32 @@ fn again() -> Result<()> {
   Err(Fault::at(&program)(Command::new(&program).exec()))
 }
 
-/// Try to reach the daemon, and start one when none answers. It gives what the widgets must hear.
-fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
-  let Link::Down { child, next } = link else { return None };
+/// Try to reach the daemon, and start one when none answers. The widgets hear what came of it.
+fn join(here: &Here<'_>, link: &mut Link, now: f64, events: &mut Events) -> Result<()> {
+  let Link::Down { child, next } = link else { return Ok(()) };
   if *next > now {
-    return None;
+    return Ok(());
   }
   *next = now + 0.05;
   if let Ok(stream) = UnixStream::connect(here.site.socket()) && stream.set_nonblocking(true).is_ok() {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
-    return Some(json!(["linked"]).to_string());
+    return events.add(&["linked"]);
   }
-  let ended = match child {
-    None => None,
-    Some(child) => match child.try_wait() {
-      Ok(None) => return None,
-      Ok(Some(_)) | Err(_) => Some(()),
-    },
+  let ended = match child.as_mut().map(Child::try_wait) {
+    Some(Ok(None)) => return Ok(()),
+    before => before.is_some(),
   };
-  let started = here.site.start();
-  let why = match (&started, ended) {
-    (Err(why), _) => Some(why.to_string()),
-    (Ok(_), Some(())) => Some(last(here)),
-    (Ok(_), None) => None,
-  };
-  *child = started.ok();
-  if ended.is_some() {
+  if ended {
     *next = now + 1.0;
   }
-  why.map(|why| json!(["lost", why]).to_string())
+  match here.site.start() {
+    Ok(started) => *child = Some(started),
+    Err(why) => {
+      *child = None;
+      return events.add(&("lost", why.to_string()));
+    }
+  }
+  if ended { events.add(&("lost", last(here))) } else { Ok(()) }
 }
 
 /// What a daemon that ended wrote last.
@@ -268,21 +249,16 @@ impl Window<'_> {
     for (name, code) in self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)) {
       events.add(&("kit", name, code))?;
     }
-    let next = mem::take(&mut self.next);
-    if let Some(next) = next.0.get(1..) {
-      events.made(&[next]);
-    }
-    self.step(false, &mut events, Arena::of(&Bump::new()))
+    events.0.append(&mut self.next.0);
+    self.step(false, &mut events, Arena(&Bump::new()))
   }
 
   fn live(&mut self) -> Result<()> {
     let (mut bump, mut events, mut typed) = (Bump::new(), Events::default(), Events::default());
     while self.goes == Goes::On {
       bump.reset();
-      let (arena, now) = (Arena::of(&bump), now());
-      if let Some(said) = join(self.here, &mut self.link, now) {
-        self.next.made(&[said.as_bytes()]);
-      }
+      let (arena, now) = (Arena(&bump), now());
+      join(self.here, &mut self.link, now, &mut self.next)?;
       if now >= self.watch {
         self.look(now)?;
       }
@@ -396,7 +372,10 @@ impl Window<'_> {
     }
     let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
     for line in rest.get(..end).unwrap_or_default().split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
-      self.next.made(&[b"[\"line\",", line, b"]"]);
+      // A line is JSON already, so nothing reads it here.
+      for part in [b",[\"line\",", line, b"]"] {
+        self.next.0.extend_from_slice(part);
+      }
     }
     rest.drain(..end);
     if lost {
@@ -480,7 +459,8 @@ impl Window<'_> {
     let text = self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?;
     self.term.write(text.as_bytes())?;
     if let Some(news) = self.painter.news() {
-      self.next.made(&[news]);
+      self.next.0.push(b',');
+      self.next.0.extend_from_slice(news);
     }
     Ok(())
   }

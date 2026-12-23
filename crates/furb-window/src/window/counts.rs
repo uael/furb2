@@ -19,7 +19,7 @@ impl Parts {
   /// As `Window::step` does it.
   fn step(&mut self, typed: &str) -> usize {
     self.bump.reset();
-    let arena = Arena::of(&self.bump);
+    let arena = Arena(&self.bump);
     mem::swap(&mut self.next, &mut self.events);
     if !typed.is_empty() {
       self.events.add(&("type", typed)).unwrap();
@@ -35,7 +35,8 @@ impl Parts {
     }
     let size = self.painter.frame(Tree::of(arena.copy(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
     if let Some(news) = self.painter.news() {
-      self.next.made(&[news]);
+      self.next.0.push(b',');
+      self.next.0.extend_from_slice(news);
     }
     size
   }
@@ -48,7 +49,9 @@ fn a_key() {
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
   let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
+  let path = env::temp_dir().join(format!("furb-count-key-{}", process::id()));
+  let sandbox = block_on(interpreter.load(&path, &base, 0)).unwrap();
+  fs::remove_file(&path).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"who": "ada", "id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/widgets.py"))).unwrap();
@@ -61,14 +64,12 @@ fn a_key() {
   for _ in 0..32 {
     parts.step("x");
   }
-  count::trace();
-  let (before, mut size) = (count::now(), 0);
+  let (before, mut size) = (count::begin(true), 0);
   for _ in 0..32 {
     size += parts.step("y");
   }
-  let took = before.since();
-  count::told("key", 32);
-  println!("key: {} calls and {} bytes a round, with {} bytes for the terminal and {} in its arena", took.calls / 32, took.bytes / 32, size / 32, parts.bump.allocated_bytes());
+  let calls = before.told("key", 32);
+  println!("  key: {} bytes a round go to the terminal, and {} stand in its arena", size / 32, parts.bump.allocated_bytes());
   assert!(size > 0, "a key drew nothing");
-  count::held("key", took.calls / 32, KEY);
+  count::held("key", calls, KEY);
 }

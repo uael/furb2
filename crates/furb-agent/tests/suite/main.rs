@@ -4,7 +4,8 @@
 
 use compio::runtime::Runtime;
 use furb_agent::{Interpreter, Stopped};
-use std::{env, fs, path::Path};
+use furb_machine::files::replace;
+use std::{env, fs, path::Path, process};
 
 /// Enough for a step of this test, and soon used up by a loop.
 const FUEL: u64 = 1_000_000_000;
@@ -22,30 +23,33 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
   Runtime::new().unwrap().block_on(async {
     let home = Path::new(&env::var("HOME").unwrap()).join(".cache/furb-v2");
     let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
-    let created = interpreter.boot(&texts()).await.unwrap();
+    let place = env::temp_dir().join(format!("furb-agent-{}", process::id()));
+    fs::create_dir_all(&place).unwrap();
+    let (created, snapshot) = (place.join("created"), place.join("snapshot"));
 
-    let mut one = interpreter.wake(&created, 0).await.unwrap().with_fuel(FUEL);
+    let mut one = interpreter.load(&created, &texts(), 0).await.unwrap().with_fuel(FUEL);
     one.step(1.0, 1, r#"["created","agent1","script"]"#.as_bytes()).await.unwrap();
-    let snapshot = one.memory().to_vec();
+    replace(&snapshot, one.memory()).unwrap();
     let answer = r#"["done","reply3",["answer(1 + 1)",10],null]"#;
     one.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     assert!(one.said().unwrap().calls.get().starts_with(r#"[["reply", "ask2""#), "{:?}", one.said());
     one.step(3.0, 4, answer.as_bytes()).await.unwrap();
     assert!(one.said().unwrap().calls.get().contains(r#"["answer", "ask2", "ask2", 2]"#), "{:?}", one.said());
 
-    let mut two = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
+    let mut two = interpreter.load(&snapshot, "", 0).await.unwrap().with_fuel(FUEL);
     two.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     two.step(3.0, 4, answer.as_bytes()).await.unwrap();
     assert!(one.memory() == two.memory(), "the same events gave another memory");
 
-    let mut late = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
+    let mut late = interpreter.load(&snapshot, "", 0).await.unwrap().with_fuel(FUEL);
     late.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     late.step(3.5, 4, answer.as_bytes()).await.unwrap();
     assert!(one.memory() != late.memory(), "another time gave the same memory, so the comparison proves nothing");
 
-    let mut cut = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
+    let mut cut = interpreter.load(&snapshot, "", 0).await.unwrap().with_fuel(FUEL);
     cut.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
     let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#.as_bytes()).await.unwrap_err();
     assert!(matches!(&why, Stopped::Cut { program, .. } if program == "reply3"), "{why:?}");
+    fs::remove_dir_all(&place).unwrap();
   });
 }

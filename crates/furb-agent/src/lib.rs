@@ -7,9 +7,9 @@
 //! # From a snapshot to a step
 //!
 //! 1. [`Interpreter::new`] compiles the interpreter once for the whole process.
-//! 2. [`Interpreter::boot`] gives the memory of an agent that has heard nothing yet. Such a copy of a memory is a *snapshot*.
-//! 3. [`Interpreter::wake`] makes a [`Sandbox`] from a snapshot, and [`Interpreter::load`] from a snapshot in a file. [`Sandbox::step`] gives it one event after
-//!    the other, and [`Sandbox::said`] is what it answers.
+//! 2. [`Interpreter::load`] makes a [`Sandbox`] from a *snapshot*, a copy of the memory of an agent that stands in a file. The first one of
+//!    some texts is made there too: the memory of an agent that has heard nothing yet.
+//! 3. [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
 //! 4. [`Sandbox::memory`] is the whole state of the agent, so a copy of it is the next snapshot.
 //!
 //! # The same events give the same memory
@@ -84,20 +84,13 @@ impl Interpreter {
     self.0.name()
   }
 
-  /// The snapshot of an agent that has heard nothing yet. `texts` is the JSON `[kernel, engine, [[name, text], ...]]`, with one pair for each kit.
-  pub async fn boot(&self, texts: &str) -> Result<Vec<u8>, Fault> {
-    self.0.boot(texts).await
-  }
-
-  /// A sandbox that goes on from a snapshot. `chance` is the number of the agent from which its random numbers come.
-  pub async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox, Fault> {
-    self.0.wake(snapshot, chance).await.map(Sandbox)
-  }
-
-  /// A sandbox that goes on from the snapshot in a file, which is read straight into its memory. The memory has room for `size` bytes at least,
-  /// so that [`Sandbox::put`] can bring back what stood after the snapshot.
-  pub async fn load(&self, path: &Path, size: usize, chance: i64) -> Result<Sandbox, Fault> {
-    self.0.load(path, size, chance).await.map(Sandbox)
+  /// A sandbox that goes on from the snapshot in the file `path`, which is read straight into its memory. When no such file stands, the snapshot
+  /// of an agent that has heard nothing yet is made there first, from `texts`: the JSON `[kernel, engine, [[name, text], ...]]`, with one pair
+  /// for each kit.
+  ///
+  /// `chance` is the number of the agent from which its random numbers come.
+  pub async fn load(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox, Fault> {
+    self.0.load(path, texts, chance).await.map(Sandbox)
   }
 }
 
@@ -114,9 +107,9 @@ impl Sandbox {
     self.0.said()
   }
 
-  /// Puts saved bytes back at their place in the memory.
-  pub fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
-    self.0.put(at, bytes)
+  /// The part of the memory from byte `at` on, to bring saved bytes back there. A memory that is too small grows until it holds that part.
+  pub fn part(&mut self, at: usize, size: usize) -> Result<&mut [u8], Fault> {
+    self.0.part(at, size)
   }
 
   /// The whole memory of the agent.

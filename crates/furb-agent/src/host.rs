@@ -13,7 +13,6 @@ const FUEL: u64 = 40_000_000_000;
 const SLICE: u64 = 10_000_000;
 const STACK: usize = 64 << 20;
 const MOST: usize = 1 << 30;
-const WASM_PAGE: usize = 1 << 16;
 
 pub(crate) struct Interpreter {
   engine: Engine,
@@ -94,34 +93,19 @@ impl Interpreter {
     Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
-  /// The snapshot of an agent that has lived nothing yet: the kernel, the engine and the kits as `[kernel, engine, [[name, text]]]`.
-  pub(crate) async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
-    let mut sandbox = self.fresh().await?;
-    let export = sandbox.boot.clone();
-    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
-    Ok(sandbox.memory().to_vec())
-  }
-
-  /// A sandbox that goes on from a snapshot.
-  pub(crate) async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox> {
-    let mut sandbox = self.fresh().await?;
-    sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = snapshot.len().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    sandbox.exports.memory.write(&mut sandbox.store, 0, snapshot).map_err(interpreter)?;
-    Ok(sandbox)
-  }
-
-  /// A sandbox that goes on from the snapshot of a file, with room for at least so many bytes.
-  pub(crate) async fn load(&self, path: &Path, size: usize, chance: i64) -> Result<Sandbox> {
+  /// A sandbox that goes on from the snapshot of a file. Texts that have no snapshot get one there first.
+  pub(crate) async fn load(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox> {
+    if !path.is_file() {
+      let mut sandbox = self.fresh().await?;
+      let export = sandbox.boot.clone();
+      sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
+      replace(path, sandbox.memory()).map_err(at(path))?;
+    }
     let mut file = File::open(path).map_err(at(path))?;
-    let long = usize::try_from(file.metadata().map_err(at(path))?.len()).unwrap_or(usize::MAX);
+    let size = usize::try_from(file.metadata().map_err(at(path))?.len()).unwrap_or(usize::MAX);
     let mut sandbox = self.fresh().await?;
     sandbox.store.data_mut().own = chance.cast_unsigned();
-    let more = size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
-    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
-    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..long).ok_or_else(|| interpreter("the snapshot has no room"))?;
-    file.read_exact(memory).map_err(at(path))?;
+    file.read_exact(sandbox.part(0, size)?).map_err(at(path))?;
     Ok(sandbox)
   }
 }

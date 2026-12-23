@@ -55,7 +55,6 @@ pub(crate) struct Snapshot {
   texts: String,
   interpreter: Rc<Interpreter>,
   pages: Pages,
-  size: usize,
   /// When the next timer in these pages is due.
   clock: Option<f64>,
   chance: i64,
@@ -260,13 +259,10 @@ async fn run(task: Task) -> Done {
 
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
-  let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  if !base.is_file() {
-    files::replace(&base, &interpreter.boot(&texts).await?).map_err(Fault::at(&base))?;
-  }
-  let mut sandbox = Box::new(interpreter.load(&base, size, chance).await?);
+  let Snapshot { base, texts, interpreter, pages, mut clock, chance, past } = from;
+  let mut sandbox = Box::new(interpreter.load(&base, &texts, chance).await?);
   for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
-    sandbox.put(at * PAGE, page)?;
+    sandbox.part(at * PAGE, page.len())?.copy_from_slice(page);
   }
   drop(pages);
   let prints = prints(sandbox.memory());
@@ -394,7 +390,6 @@ impl Session {
       texts: said,
       interpreter: Rc::clone(&self.interpreter),
       pages: self.log.pages(name)?,
-      size: usize::try_from(agent.saved.size).unwrap_or(0),
       clock: agent.saved.clock,
       chance: agent.chance,
       past: self.log.past(name, agent.saved.row)?,

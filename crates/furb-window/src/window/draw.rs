@@ -706,7 +706,7 @@ mod tests {
 
   fn framed(painter: &mut Painter, tree: &Value, wide: usize, high: usize) -> String {
     let bump = Bump::new();
-    let arena = Arena::of(&bump);
+    let arena = Arena(&bump);
     painter.frame(Tree::of(&tree.to_string(), arena).unwrap(), (wide, high), arena).unwrap().to_owned()
   }
 

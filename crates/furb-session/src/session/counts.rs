@@ -86,17 +86,12 @@ fn measured(name: &str, (rounds, mark, entries, bound): (usize, &'static [u8], u
       room.client.write_all(line.as_bytes()).unwrap();
       room.until(entries).await;
     }
-    count::trace();
-    let (before, first) = (count::now(), room.entries);
+    let (before, first) = (count::begin(true), room.entries);
     for line in &lines[rounds..] {
       room.client.write_all(line.as_bytes()).unwrap();
       room.until(entries).await;
     }
-    let took = before.since();
-    let rounds = (room.entries - first) as u64 / entries as u64;
-    count::told(name, rounds);
-    println!("{name}: {} calls and {} bytes a round, over {rounds} rounds", took.calls / rounds, took.bytes / rounds);
-    count::held(name, took.calls / rounds, bound);
+    count::held(name, before.told(name, (room.entries - first) as u64 / entries as u64), bound);
   });
   fs::remove_dir_all(&folder).unwrap();
 }
@@ -123,16 +118,12 @@ fn an_open() {
     let interpreter = interpreter();
     let mut said = 0;
     for more in [0, 1, 15, 14, 24, 0] {
-      if said > 50 {
-        count::trace();
-      }
-      let before = count::now();
+      let before = count::begin(said > 50);
       let mut room = Room::open(&folder, Rc::clone(&interpreter), run).await;
       room.turn(|room| room.session.agents.values().all(|life| life.sandbox.is_some())).await;
-      let took = before.since();
+      before.told("open", 1);
       let since = room.session.log.past(MAIN, room.session.log.agent(MAIN).unwrap().saved.row).unwrap().len();
-      count::told("open", 1);
-      println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
+      println!("  open: that was after {said} messages, with {since} events since the pages");
       room.client.write_all(b"{\"who\":\"ada\",\"entries\":0}\n").unwrap();
       room.until(said + 1).await;
       for n in said..said + more {
