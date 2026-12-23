@@ -360,10 +360,13 @@ def beside(w):
   w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("│ a")
   w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}", 5)
   w.type("\x1b[17~"); w.until("{echo: busy}", 5)
+  (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
+  w.until("echo: busy} .*args: \\[one, 2\\]", 5)  # a new version ends the program of the old one, and not the one it starts itself
+  w.rest(0.5); w.type("\x1b[17~"); w.until("args: .*{echo: busy}", 5)
   w.type("\x1b[19~"); w.until("ear.py of uses ended: the wire is cut", 5); w.until("END the wire is cut")
   w.type("\x1b[15~"); w.rest(0.5)
   ended = w.base / "home/state/uses/ended"
-  assert not ended.exists()
+  ended.unlink()  # of the version before
   w.kill()
   late = time.monotonic() + 5
   while not ended.exists(): assert time.monotonic() < late, "the program outlived its window"; time.sleep(0.02)

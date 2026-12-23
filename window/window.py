@@ -124,7 +124,7 @@ def sorts(sort): return {name: found[-1][3] for (s, name), found in doors.items(
 def load(name, code):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
   global loading
-  before, loading = [*made], name
+  before, loading, old = [*made], name, [one for one in programs.values() if one.kit == name]
   made.clear()
   try: exec(compile(code, name, "exec"), {**{k: v for k, v in globals().items() if k[0] != "_"}, "__name__": name})
   except BaseException as why:
@@ -133,7 +133,7 @@ def load(name, code):
   finally: loading = "furb"
   at = next((i for i, m in enumerate(before) if m[0] == name), len(before))
   made[:] = before[:at] + made + [m for m in before[at:] if m[0] != name]
-  for one in [one for one in programs.values() if one.kit == name]: one.heard = lambda line: None; one.end()
+  for one in old: one.heard = lambda line: None; one.end()  # what the new version started as it was read stays
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)

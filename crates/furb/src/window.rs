@@ -200,7 +200,9 @@ impl Window<'_> {
     self.state = Some((old.clone(), f64::INFINITY));
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = vec![json!(["open", about, old]).to_string()];
-    events.extend(self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).map(|(name, code)| json!(["kit", name, code]).to_string()));
+    let mut kits: Vec<_> = self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).collect();
+    kits.sort_by_key(|(name, _)| *name != "furb"); // each kit builds on the parts of furb
+    events.extend(kits.into_iter().map(|(name, code)| json!(["kit", name, code]).to_string()));
     events.append(&mut self.next);
     self.step(false, &events)
   }
