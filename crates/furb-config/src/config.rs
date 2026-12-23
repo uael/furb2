@@ -643,7 +643,8 @@ impl Config {
       models.into_iter().map(move |name| {
         let said = |what: &str| asked.get(&name)?.get(what)?.as_str();
         let why = lacks.as_deref().or_else(|| said("why"));
-        json!({"name": name, "kit": kit.name, "efforts": efforts(kit, &name), "ready": why.is_none(), "why": why, "who": said("who")})
+        let has = asked.get(&name).and_then(|one| one.get("has"));
+        json!({"name": name, "kit": kit.name, "efforts": efforts(kit, &name), "ready": why.is_none(), "why": why, "who": said("who"), "has": has})
       })
     });
     models.collect()

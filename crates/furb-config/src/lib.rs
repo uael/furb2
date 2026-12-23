@@ -238,7 +238,7 @@ impl Config {
   pub fn given(&self, kit: &Kit, model: &str) -> Value { self.0.given(kit, model) }
 
   /// Each model that a kit answers for, who answers for it, and why it cannot be used now when it cannot. `ask` starts the program of a kit
-  /// with the word `who`, and gives what it says.
+  /// with the word `who`, and gives what it says. What stands there under `has` is passed on as it is, for a window that knows the kit.
   pub fn models(&self, ask: impl Fn(&Kit, &Value) -> Value) -> Value { self.0.models(ask) }
 }
 
