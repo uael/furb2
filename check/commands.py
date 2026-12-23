@@ -14,7 +14,7 @@ function with several words that has no such line is a fault."""
 # when = "change"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
-import functools, inspect, json, multiprocessing, os, re, sys, typing
+import functools, inspect, json, multiprocessing, os, pickle, re, sys, typing
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
@@ -95,13 +95,29 @@ def came(walk, own):
     if again: del got[again], got[at]
   return got
 
-def called(texts, name, words):
-  walk = begun(texts); own = reply(walk)
-  walk.give(own, [PROGRAM.format(name=name, words={k: v for k, (_, v) in words.items()}), 100]); settle(walk, walk.own.values())
-  return came(walk, own), walk.kernel.names.get("ended", ["never ends", ""])
+def apart(work, *words):
+  """What this gives, or raises, in a copy of this process. So each case has an agent that just began, and only the first one waits for that: it took nine tenths of the time."""
+  ear, mouth = os.pipe()
+  if not (pid := os.fork()):
+    try: said = True, work(*words)
+    except BaseException as why: said = False, why if isinstance(why, Broken) else Exception(repr(why))
+    with open(mouth, "wb") as to: pickle.dump(said, to)
+    os._exit(0)
+  os.close(mouth)
+  with open(ear, "rb") as at: said = at.read()
+  os.waitpid(pid, 0)
+  good, got = pickle.loads(said)
+  if not good: raise got
+  return got
 
-def given(texts, line):
-  walk = begun(texts); own = f"command{walk.rows + 1}"
+def called(walk, name, words):
+  own = reply(walk)
+  walk.give(own, [PROGRAM.format(name=name, words={k: v for k, (_, v) in words.items()}), 100]); settle(walk, walk.own.values())
+  how, end = walk.kernel.names.get("ended", ["never ends", ""])
+  return came(walk, own), (how, end[:])  # a cut of a Text is a plain str, which goes over a pipe as it is
+
+def given(walk, line):
+  own = f"command{walk.rows + 1}"
   walk.command(line); settle(walk, walk.own.values())
   return came(walk, own), walk.asks[own][1]
 
@@ -132,7 +148,7 @@ def faults(texts, seen, alone=None):
   walk = begun(texts)
   if not alone: yield from said(walk)
   for name, f in walk.furb._actions().items():
-    if alone in (None, name): yield from doors(texts, walk, seen, name, f)
+    if alone in (None, name): yield from doors(walk, seen, name, f)
 
 def said(walk):
   """What is wrong with what a person is offered, and with the lines that he types."""
@@ -141,11 +157,11 @@ def said(walk):
   several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
   yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - {line[1:].split()[0] for line in LINES})]
 
-def doors(texts, walk, seen, name, f):
+def doors(walk, seen, name, f):
   """What is wrong with one function, through both of its doors."""
   ends, end = [], ""
   for line, words in cases(walk, name, f):
-    try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
+    try: (sent, (how, end)), (came, answers) = apart(called, walk, name, words), apart(given, walk, line)
     except Broken as why: yield f"{line}: {why}"[:700]; continue
     seen[how] += 1; ends.append(how)
     if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
