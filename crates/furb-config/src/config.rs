@@ -72,12 +72,23 @@ pub(crate) struct Config {
   wrong: Vec<Wrong>,
   /// Each file and folder that was read, as it stood before.
   stamps: Vec<Stamp>,
+  machine: String,
 }
 
 /// A file as it was read, by the name that a person gives it.
 struct Source {
   file: String,
   doc: Document<String>,
+}
+
+/// A link into the folder that holds each time zone by its name.
+const ZONE: &str = "/etc/localtime";
+
+/// The system that furb runs on and the time zone of its person, which an agent in its sandbox cannot see.
+fn machine() -> String {
+  let zone = env::var("TZ").ok().filter(|zone| !zone.is_empty()).or_else(|| Some(fs::read_link(ZONE).ok()?.to_str()?.split_once("zoneinfo/")?.1.to_owned()));
+  let system = [env::consts::OS, env::consts::ARCH].join(" ");
+  if let Some(zone) = zone { format!("{system}, {zone}") } else { system }
 }
 
 pub(crate) fn stamp(path: &Path) -> Mark {
@@ -312,7 +323,7 @@ fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
 impl Config {
   /// Read all. `known` holds the last good values, which stay where a file says what cannot be, and `old` the kits, for the same.
   pub(crate) fn read(shipped: Shipped, places: Places, old: Option<&Self>, known: &Known) -> Self {
-    let mut all = Self { shipped, places, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), stamps: Vec::new() };
+    let mut all = Self { shipped, places, keys: Vec::new(), kits: Vec::new(), wrong: Vec::new(), stamps: vec![(PathBuf::from(ZONE), stamp(Path::new(ZONE)))], machine: machine() };
     all.find(old);
     let model = "The model that answers in a session, such as \"opus\" or \"opus/high\"".to_owned();
     let order = "The kits that come before the others, such as when two of them answer for one model".to_owned();
@@ -658,6 +669,11 @@ impl Config {
   /// Each setting that differs from what the log last said of it, as an event, with that value from now on.
   pub(crate) fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
     let mut changes = Vec::new();
+    let machine = Value::from(self.machine.as_str());
+    let was = known.insert("machine".to_owned(), (machine.clone(), None)).map_or(Value::Null, |(was, _)| was);
+    if was != machine {
+      changes.push(("machine".to_owned(), json!(["set", "machine", machine, was, null, null])));
+    }
     for Key { one, value, from, .. } in &self.keys {
       let was = known.insert(one.key.clone(), (value.clone(), from.clone())).map(|(was, _)| was);
       let was = was.unwrap_or_else(|| if modeled(&one.key).is_some() { Value::Null } else { one.default.clone() });
