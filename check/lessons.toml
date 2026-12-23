@@ -7,6 +7,7 @@ name = "loss"
 cause = "What matters stood where something else may delete it or write over it. Nobody had decided so, and nothing noticed."
 once = "Conversations in a temporary folder that a reboot emptied. A window that wrote 102 bytes of its own state over a record of 966 MB. A cleaner that removed the backup of an open fault. A draft that a reload dropped."
 held = [
+  { law = "`kept` is said only of what stands in the file at its path.", case = "check/breaks.py moved" },
   { law = "A folder that looks like a cache holds nothing that cannot be made again.", case = "check/breaks.py damaged" },
   { law = "An event and the calls that it made enter the log in one transaction, on the disk before anybody is told.", at = "crates/furb-log/src/tables.rs", line = "pragma synchronous = full;" },
   { law = "A file is replaced whole or not at all.", at = "crates/furb-machine/src/files/whole.rs", line = "fs::rename(&new, &path)?;" },
@@ -18,7 +19,6 @@ held = [
 ]
 gap = [
   { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
-  { law = "`kept` is said only of what stands in the file at its path.", see = "remove the folder of a session under its daemon, then speak", lane = "repair" },
   { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
   { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
 ]
@@ -129,6 +129,7 @@ name = "growth"
 cause = "Memory, disk, time or tokens grow with the whole past or with what one side sends, and nothing bounds them."
 once = "A daemon of 21 GB, 137 s to open a session, a log of gigabytes, a crash of the Mac for memory, a listing of 60,000 tokens told to a model."
 held = [
+  { law = "A command cannot fill the disk, and a full disk ends no daemon.", case = "check/breaks.py full" },
   { law = "A client that does not read cannot fill the memory.", case = "check/breaks.py deaf" },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent/src/host.rs", line = "config.consume_fuel(true)" },
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine/src/job/output.rs", line = "const MOST: u64 = 1 << 20;" },
@@ -139,7 +140,6 @@ held = [
 gap = [
   { law = "A session as large as the largest of furb-land opens with 500 MB at most.", see = "check/open.py of the branch accept: 4,850 MB", lane = "change" },
   { law = "A job leaves the disk once its end stands in the log.", see = "12 replies leave 12 folders, each with all turns again", lane = "repair" },
-  { law = "A command cannot fill the disk, and a full disk ends no daemon.", see = "bash('yes')", lane = "repair" },
   { law = "The memory of 600 folders costs one look, not one for each.", see = "read one file in each of 600 folders: 116 s", lane = "back" },
 ]
 
