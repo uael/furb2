@@ -492,7 +492,7 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 | What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
 | What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the agent (10): this is what made him repeat |
 | What takes it back | His words, or his own `/drop` | 90. A reason of the agent (20) |
-| A message that an agent passed over | It is told once, when the agent comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
+| A message that an agent passed over | It is told once, with the next turn that something else asks for | 88. A reply of its own when the agent comes to rest (30): 1.3 s and its tokens after each plain answer. A second model that sorts each message (25): it costs a reply each time |
 | An agent that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
 | A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
 | Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what an agent makes of a wish |
@@ -587,6 +587,23 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
 - A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
   arrive at once, so the count was 21 or 24 by chance.
+
+### 29. What furb-land teaches
+
+`check/lessons.toml` holds each mistake of furb-land by its cause, with what makes it impossible here or the gap and who repairs it, and each good part. `check/lessons.py` proves it at each landing.
+
+| Form | Weight | Why |
+|---|---|---|
+| A list in TOML that a check proves, asked by file or word | 85 | An agent reads the ten lines of its file. A dead reference, an empty law and a gap with no owner are faults |
+| One check with a proof for each old symptom | 70 | It proves as much, but a new fault of an old cause finds no place in it |
+| A tag at each test | 62 | The cause and the good parts have no home |
+| A skill | 40 | It is read whole, and nothing proves it |
+
+It is sorted by cause since one cause made many faults: the loss of 22 December is one case of "what matters stood where something else may delete it, and nobody had decided so". Four readers of 2,533 repairs gave seven causes that the owner had not named: a check that is right and late, a rule that guesses by a proxy, a failure made final, an interaction with one side alone, a name that is unique in too small a place, code that ends all on another type, and a window with no rule for its look.
+
+- **Learnings before a compaction**: the kit `learn` asks an agent what its past taught, while it is whole, through an event `shrink` of the kit `compact` (88). In the question of `compact` itself (55), it would pay each agent for it and know the texts of a project. After the compaction (10), the past is gone. It is off by default, since not each agent has something to teach.
+- **A ceiling and a hold**: the kit `ceiling` asks a person with a call that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
+- **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/interpreter.py` runs the hard proof on the one that was chosen.
 
 ## The ladder of proof
 

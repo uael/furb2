@@ -1,0 +1,100 @@
+"""lessons: what furb-land did wrong, sorted by cause, and what it did well, each with what holds it here. check/lessons.toml is the list.
+
+  python3 check/lessons.py                     does each law still stand on what the list names? The gaps are told, the heaviest first
+  python3 check/lessons.py <path or word>...   the causes and the laws of a file, a case or a subject: read them before you change it
+  python3 check/lessons.py --whole mistake|good  the same for one of the two lists, and a gap is a fault too: the criteria no-old-fault and good-parts
+  python3 check/lessons.py --plant [word]...   break each line that a law rests on, in a copy of this tree, and see that its case falls
+
+A law stands on one of three things:
+  case = "check/breaks.py stop"                a scenario or a planted fault of a check that runs before or after a landing, or the whole check when it names none
+  at = "<path>", line = "<exact text>"         a line, wherever it stands there, that makes the fault impossible. With `instead` and `case`, --plant proves that the case sees its loss
+  never = "<regex>", in = ["<path>"...]        code that must not exist. `sample` is a line that the regex must find, so a dead one is seen
+A law with none of them is refused, and so is a gap that names no lane."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.lessons]
+# when = "change"
+# ///
+import os, re, shutil, subprocess, sys, tomllib
+from kills import ROOT, TMP
+
+LIST = ROOT / "check/lessons.toml"
+
+def files(where):
+  return [p for one in where for p in ([ROOT / one] if (ROOT / one).is_file() else sorted((ROOT / one).rglob("*"))) if p.is_file() and p.suffix in (".rs", ".py", ".c", ".toml", ".sh", ".md")]
+
+def runs(path):
+  """Whether the head of a check says that it runs before or after a landing. One that runs only when it is asked holds nothing."""
+  head = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", path.read_text())
+  return bool(head) and any(isinstance(one, dict) and one["when"] in ("change", "after") for one in tomllib.loads(re.sub(r"(?m)^# ?", "", head[1])).get("tool", {}).get("furb", {}).values())
+
+def missing(law):
+  """Why a law stands on nothing, or nothing when it stands."""
+  told = []
+  if case := law.get("case"):
+    check, _, name = case.partition(" ")
+    text = (ROOT / check).read_text() if (ROOT / check).is_file() else ""
+    if not text: told.append(f"no check stands at {check}")
+    elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
+    elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
+  if at := law.get("at"):
+    if not (ROOT / at).is_file() or law["line"] not in (ROOT / at).read_text(): told.append(f"{at} holds no {law['line']!r}")
+    if ("instead" in law) != ("case" in law): told.append("a line with `instead` needs the case that falls, and a case beside a line needs `instead`")
+  if never := law.get("never"):
+    if not re.search(never, law.get("sample", "")): told.append(f"{never!r} does not find its sample")
+    where = files(law["in"])
+    if not where: told.append(f"no file stands in {law['in']}")
+    told += [f"{p.relative_to(ROOT)}:{n}: {row.strip()[:120]}" for p in where for n, row in enumerate(p.read_text().splitlines(), 1) if re.search(never, row)][:3]
+  return told if case or at or never else ["it names no case, no line and nothing that must not exist"]
+
+def planted(name, law, copy):
+  """Whether the case of a law falls once its line is broken, in a copy of this tree that keeps its build."""
+  path = copy / law["at"]
+  whole = path.read_text()
+  check, _, case = law["case"].partition(" ")
+  try:
+    path.write_text(whole.replace(law["line"], law["instead"]))
+    if path.suffix == ".rs":
+      got = subprocess.run(["lockf", "-k", str(TMP / "furb-v2-build.lock"), "nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=copy, capture_output=True, text=True, env={**os.environ, "RUSTFLAGS": "-Awarnings"})
+      if got.returncode: return f"{name}: the planted fault does not build: {got.stderr[-400:]}"
+    got = subprocess.run(["uv", "run", "-q", "--no-project", check, case], cwd=copy, capture_output=True, text=True, env={**os.environ, "GIT_DIR": str(gitdir())})
+    return "" if got.returncode and (case in got.stdout) else f"{name}: NOT SEEN by {law['case']}: {law['line']!r} became {law['instead']!r}. {(got.stdout + got.stderr)[-200:]}"
+  finally: path.write_text(whole)
+
+def gitdir(): return subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+
+def main():
+  whole, words = tomllib.loads(LIST.read_text()), [w for w in sys.argv[1:] if w not in ("--plant", "--whole")]
+  every = [(kind, one) for kind in ("mistake", "good") for one in whole[kind]]
+  only = words.pop() if "--whole" in sys.argv else ""
+  if only: every = [(kind, one) for kind, one in every if kind == only]
+  hit = lambda one, law: any(w in f"{one['name']} {one.get('cause', '')} {law}" for w in words)
+  if "--plant" in sys.argv:
+    laws = [(f"{one['name']}: {law['law']}", law) for _, one in every for law in one.get("held", []) if "instead" in law and (not words or hit(one, law))]
+    copy = TMP / "furb-v2-lessons-plant"
+    shutil.rmtree(copy, ignore_errors=True)
+    subprocess.run(["cp", "-Rc" if sys.platform == "darwin" else "-R", str(ROOT), str(copy)], check=True)
+    try: wrong = [why for name, law in laws if (why := planted(name, law, copy))]
+    finally: shutil.rmtree(copy, ignore_errors=True)
+    print("\n".join([*wrong, f"{len(laws)} lines were broken, {len(wrong)} of them unseen"]))
+    return bool(wrong or not laws)
+  if words:
+    for _, one in every:
+      if laws := [law for law in one.get("held", []) + one.get("gap", []) if hit(one, law)]:
+        print(f"{one['name']}: {one.get('cause') or one['what']}")
+        for law in laws: print(f"  {law['law']}  [{law.get('case') or law.get('at') or law.get('lane') or 'no ' + law['never']}]")
+    return False
+  wrong = [f"{one['name']}: {law.get('law')}: {why}" for _, one in every for law in one.get("held", []) for why in missing(law)]
+  gaps = [(one["name"], gap) for _, one in every for gap in one.get("gap", [])]
+  wrong += [f"{name}: a gap needs its law, how to see it and its lane: {gap}" for name, gap in gaps if not {"law", "see", "lane"} <= gap.keys()]
+  wrong += [f"{one['name']}: nothing holds it and no gap says so" for _, one in every if not one.get("held") and not one.get("gap")]
+  names = [one["name"] for _, one in every]
+  wrong += [f"{name} stands twice" for name in {n for n in names if names.count(n) > 1}]
+  if only: wrong += [f"{name}, lane {gap['lane']}: {gap['law']}" for name, gap in gaps]; gaps = []
+  if only and not every: wrong.append(f"no list is named {only}")
+  held = [law for _, one in every for law in one.get("held", [])]
+  for name, gap in gaps: print(f"gap of {name}, lane {gap['lane']}: {gap['law']}")
+  print(*wrong, f"{len(every)} entries: {len(held)} laws stand, {len(gaps)} gaps, {len(wrong)} faults", sep="\n")
+  return bool(wrong)
+
+if __name__ == "__main__": sys.exit(main())
