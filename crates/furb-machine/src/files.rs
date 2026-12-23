@@ -84,7 +84,7 @@ pub struct Change {
 
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
-/// It refuses a file over 4 MiB and a file that is not UTF-8.
+/// It refuses a file over 4 MiB, a file that is not UTF-8, and what is no file, such as a pipe.
 pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   texts::read(places, path, cwd)
 }

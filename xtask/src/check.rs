@@ -124,6 +124,9 @@ pub(crate) fn run(repo: &Repo, words: &[String], bench: bool) -> Result<bool> {
   if !held.is_empty() {
     println!("held before on the same files: {}", held.join(" "));
   }
+  if now.is_empty() && then.is_empty() && held.is_empty() {
+    return Err("no check here says when = \"bench\", so nothing is measured".to_owned());
+  }
   let run = Run { repo, built: OnceLock::new() };
   let good = run.all(&now, now.len());
   if !good && !then.is_empty() {
@@ -227,13 +230,20 @@ impl Run<'_> {
     let (began, name) = (Instant::now(), &due.check.name);
     let mut faults = self.faults(due).unwrap_or_else(|why| vec![why]);
     let took = began.elapsed().as_secs_f32();
-    // An edit while it ran leaves it unknown which text held.
-    if faults.is_empty() && due.cases.is_none() && Tree::read(self.repo, name).is_ok_and(|tree| tree.number(&due.check.places) == due.number) {
+    let mut verdict = if faults.is_empty() { "holds" } else { "fails" };
+    // An edit while it ran leaves it unknown which text this verdict is of.
+    if due.cases.is_none() && Tree::read(self.repo, name).is_ok_and(|tree| tree.number(&due.check.places) == due.number) {
       let proof = self.repo.proof(due);
-      let kept = proof.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(&proof, format!("{took:.1} s in {}\n", self.repo.root.display())));
-      faults.extend(kept.err().map(|why| format!("{}: {why}", proof.display())));
+      let fault = proof.with_extension("fault");
+      let (now, other) = if faults.is_empty() { (&proof, &fault) } else { (&fault, &proof) };
+      if other.exists() {
+        verdict = if faults.is_empty() { "holds, and failed before on the same files: chance or a busy machine breaks it" } else { "fails, and held before on the same files: chance or a busy machine breaks it" };
+      }
+      let kept = now.parent().map_or(Ok(()), fs::create_dir_all).and_then(|()| fs::write(now, format!("{took:.1} s in {}\n", self.repo.root.display())));
+      // A proof that a later run broke is none. A fault stays known, so the next verdict on these files says that they gave both.
+      let gone = if !faults.is_empty() && proof.exists() { fs::remove_file(&proof) } else { Ok(()) };
+      faults.extend(kept.and(gone).err().map(|why| format!("{}: {why}", proof.display())));
     }
-    let verdict = if faults.is_empty() { "holds".to_owned() } else { "fails".to_owned() };
     println!("{}", [format!("{name}: {verdict} ({took:.1} s)")].into_iter().chain(faults.iter().take(40).map(|fault| format!("  {fault}"))).collect::<Vec<_>>().join("\n"));
     faults.is_empty()
   }
