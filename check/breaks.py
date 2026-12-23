@@ -168,11 +168,12 @@ def stops(s):
   """A stop stood in the log and not yet in the folder of its job when the daemon was killed, and the next daemon ran the job."""
   met, known, jobs = 0, set(), s.jobs
   for n in range(6):
-    s.send({"key": f"stops{n}", "to": "main", "ask": "eight", "answer_type": "typing.Any", "first_programs": [f"for a in [bash('echo ran >> effects') for i in range(8)]: stop(a.id)\nanswer({n})"]})
+    s.send({"key": f"stops{n}", "to": "main", "ask": "eight", "answer_type": "typing.Any", "first_programs": [f"all_ = [bash('sleep 9; echo ran >> effects') for i in range(8)]\nawait bash('sleep 0.3')\nfor a in all_: stop(a.id)\nanswer({n})"]})
+    stopped = lambda: {name for name, in s.rows("select name from call where state = 'stop'")}
     end = time.monotonic() + 20
-    while time.monotonic() < end and not {p.name for p in jobs.iterdir() if p.suffix != ".new"} - known: pass
+    while time.monotonic() < end and not stopped() - known: pass
     s.end()
-    known |= {p.name for p in jobs.iterdir()}
+    known |= stopped()
     left = [name for name, in s.rows("select name from call where state = 'stop'") if (jobs / name).exists() and not (jobs / name / "stop").exists()]
     met += len(left)
     s.begin_again(); s.rest()
@@ -645,8 +646,9 @@ def early(s):
   s.end(); shutil.rmtree(s.place); shutil.rmtree(s.folder / "h/snapshots")  # so its first agent takes a while to begin
   s.start(); s.until("socket", 120, s.open)
   got = s.send({"key": "x", "to": "main", "command": "/run 40 + 2"}, {"key": "y", "to": "main", "command": "/none"}, most=60)
-  law(all("kept" in one for one in got), "the first commands are", got)
-  told = s.until("answers", 20, lambda: len(all_ := [said[4].strip() for said in s.said("say")]) == 2 and all_)
+  law("kept" in got[0], "the first commands are", got)
+  late = [got[1]["why"]] if "why" in got[1] else []  # an agent that told its commands in between refuses it at once
+  told = s.until("answers", 20, lambda: len(all_ := [said[4].strip() for said in s.said("say")] + late) == 2 and all_)
   law(told == ["42", "no command has the name /none"], "the answers are", told)
   law(s.rows("select 1 from log as a join log as b on b.kind = 'created' where a.kind = 'command' and a.row > b.row"), "a command came before the creation")
 
@@ -1185,8 +1187,8 @@ def shown(s):
 await bash('echo one; echo two', show='two')
 try: t.replace('mores', 'x')
 except Refused as why: got = str(why)
-answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
-  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+answer([str(await read('d')), chr(10).join(text for _, text in inbox), sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", "d/a.md, 1 of 4 lines\n@2\ntext\n$ echo one; echo two, 1 of 2 lines\n@2\ntwo", [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
   law(got == want, "the agent read", got)
 
 @case
@@ -1380,7 +1382,7 @@ def over(s):
   """End a session and each command that it left."""
   s.daemon.kill(); s.daemon.wait()
   for claim in s.place.glob("*/jobs/*/claim"):
-    if (claim.parent / "end").exists(): continue
+    if (claim.parent / "end").exists() or claim.stat().st_size < 8: continue  # a kill can come before its supervisor wrote it
     supervisor, group = struct.unpack("<II", claim.read_bytes())
     for end, which in (os.kill, supervisor), (os.killpg, group):
       with contextlib.suppress(ProcessLookupError, PermissionError): which and end(which, signal.SIGKILL)
