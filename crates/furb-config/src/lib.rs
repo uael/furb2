@@ -8,7 +8,7 @@
 //!
 //! 1. [`Shipped`] says where furb, its home and the settings of the person stand.
 //! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong, and all others hold.
-//! 3. [`Shipped::texts`] gives what a new agent runs on under these settings, and [`Shipped::system`] what its model reads first.
+//! 3. [`Shipped::sources`] gives each text that an agent can run, and [`Shipped::system`] what its model reads first.
 //! 4. [`Config::stale`] says when a file changed. [`Config::again`] then reads them anew, and [`Config::changes`] gives what is now another.
 //!
 //! # Which value holds
@@ -97,11 +97,14 @@ pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
 /// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
 pub type Mark = Option<(i64, i64, u64, u64)>;
 
+/// A file or a folder, as it stood when it was read.
+pub type Stamp = (PathBuf, Mark);
+
 /// The code of a kit for an agent: the name of the kit, the code, and the settings of the kit.
 pub type Run = (String, String, Value);
 
 /// What an agent runs on.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Texts {
   /// The code that steps the engine.
   pub kernel: String,
@@ -110,6 +113,20 @@ pub struct Texts {
   /// The code of each kit, in the order in which they run.
   pub kits: Vec<Run>,
 }
+
+/// A text that an agent can run, as the disk holds it.
+#[derive(Debug)]
+pub struct Source {
+  /// The name of its kit, [`KERNEL`], or nothing for the engine.
+  pub kit: String,
+  /// Its file.
+  pub path: PathBuf,
+  /// What stands there.
+  pub text: String,
+}
+
+/// The name of the kernel among the texts. No kit has it, since no folder can.
+pub const KERNEL: &str = "/kernel";
 
 /// What a wrong name may have meant, as the end of a sentence: `. Did you mean model?`, or nothing when no known name is near.
 pub fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
@@ -121,19 +138,19 @@ pub fn stamp(path: &Path) -> Mark {
   config::stamp(path)
 }
 
-/// The text that gives an agent that lives already another kernel. The agent hears it as it hears another engine.
-pub fn renewal(kernel: &str) -> String {
-  shipped::renewal(kernel)
+/// The event that gives an agent this text, with the settings of its kit. A kernel of any age takes the text of another one.
+pub fn event(kit: &str, text: &str, given: &Value) -> Value {
+  shipped::event(kit, text, given)
+}
+
+/// What such an event brings: the name of the text, the text itself unless its kit goes, and the settings. Any other event brings nothing.
+pub fn brought(said: &str) -> Result<Option<(String, Option<String>, Value)>> {
+  shipped::brought(said)
 }
 
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
 pub fn names(pattern: &str, model: &str) -> bool {
   config::names(pattern, model)
-}
-
-/// What a kit brings to an agent that works with a model, or nothing when it brings no code.
-pub fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
-  shipped::run(config, kit, model)
 }
 
 /// Reading the settings.
@@ -223,6 +240,11 @@ impl Config {
     self.0.wanted(name)
   }
 
+  /// A kit that an agent takes by itself, after all those that it needs.
+  pub fn needed(&self, name: &str) -> Outcome<Vec<&Kit>> {
+    self.0.needed(name)
+  }
+
   /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that came with a folder is
   /// not enough for that: the person must have turned it on for that folder himself.
   pub fn trusts(&self, shipped: &Shipped, home: &Path, name: &str) -> Outcome<&Kit> {
@@ -254,9 +276,10 @@ impl Kit {
 }
 
 impl Shipped {
-  /// What an agent that works with a model runs on under these settings.
-  pub fn texts(&self, config: &Config, model: &str) -> Result<Texts> {
-    shipped::texts(self, config, model)
+  /// The instructions, and each text that an agent can run: that of the engine, that of the kernel, and that of each kit which brings one, on or
+  /// off. It gives all of them or none. While each stamp still holds, reading them again gives the same.
+  pub fn sources(&self, config: &Config) -> Result<(String, Vec<Source>, Vec<Stamp>)> {
+    shipped::sources(self, config)
   }
 
   /// What each kit that is on brings to a window: its name and its code.
@@ -264,14 +287,18 @@ impl Shipped {
     shipped::windows(config)
   }
 
-  /// What the model of an agent reads before its turns: how to work here, and the code that runs under it. A kit that the agent took by itself
-  /// stands in its turns, so taking one leaves the start of each request as it was.
-  pub fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
-    shipped::system(self, config, texts)
+  /// What a model reads before its turns: how to work here, and the code that runs under it.
+  pub fn system(instructions: &str, texts: &Texts) -> String {
+    shipped::system(instructions, texts)
   }
 }
 
 impl Texts {
+  /// The text of this name.
+  pub fn of_kit(&self, kit: &str) -> Option<&String> {
+    shipped::of_kit(self, kit)
+  }
+
   /// The texts as JSON, which is how the interpreter takes them.
   pub fn said(&self) -> String {
     shipped::said(self)

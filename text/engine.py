@@ -50,7 +50,7 @@ def grep(pattern, around=0):
   return lambda rows: {m for n, row in enumerate(rows, 1) if re.search(pattern, row) for m in range(n - around, n + around + 1)}
 
 def differs(old):
-  """Show the lines that an older Text does not have."""
+  """Show the lines that an older Text lacks."""
   return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
 
 def defined(*names):
@@ -111,7 +111,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
 def read(path, show=None):
-  """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
+  """The Text of a file, or the names in a folder. Your program holds it whole, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
@@ -566,7 +566,9 @@ def _change(name, code, settings=None):
   elif getattr(old, "source", None) == code: old.settings = settings or {}
   else:
     try: (load if old else teach)(name, code, settings)
-    except Exception as why: to_inbox(f"kit {name}", f"this text does not run, so {'the one before stays' if old else 'it brings nothing'}: {why!r}")
+    except Exception as why:
+      if old: raise  # each agent then goes on with the text before
+      to_inbox(f"kit {name}", f"this text does not run, so it brings nothing: {why!r}")
 
 def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its calls. What it kept in me stays, for when it comes back."""

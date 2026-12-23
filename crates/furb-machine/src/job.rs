@@ -155,6 +155,13 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   folder::stop_all(jobs, supervisor)
 }
 
+/// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone.
+///
+/// A folder that is removed while its supervisor lives comes back with the end that the supervisor writes, so remove none by other means.
+pub fn clear(folder: &Path, supervisor: &Supervisor) -> io::Result<()> {
+  folder::clear(folder, supervisor)
+}
+
 /// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
 /// between them that says how much is left out and where all of it stands. A program reads [`Output::cut`] and never looks for that line.
 ///

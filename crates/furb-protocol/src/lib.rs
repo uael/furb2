@@ -84,7 +84,7 @@
 use compio::net::UnixStream;
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
-use std::{borrow::Cow, collections::BTreeMap, fs, io, path::PathBuf, process::Child, result};
+use std::{borrow::Cow, collections::BTreeMap, fs, io, path::{Path, PathBuf}, process::Child, result};
 
 mod socket;
 mod fault;
@@ -269,6 +269,11 @@ impl Site {
   pub fn start(&self) -> Result<Child> {
     site::start(self)
   }
+
+  /// Whether another build than `mine` stands by now where this program stands, and opened this session. One that cannot open it does not count.
+  pub fn newer(&self, mine: Option<&String>) -> bool {
+    site::newer(self, mine)
+  }
 }
 
 impl Daemon {
@@ -284,6 +289,11 @@ impl Daemon {
 /// A lost connection is made again. The event is then said again too, and its key lets the session know it, so it counts once.
 pub fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
   site::talk(site, daemon, event, each)
+}
+
+/// What names the build of furb in a file: when it was written, and its size.
+pub fn build(program: &Path) -> Option<String> {
+  site::build(program)
 }
 
 /// A key that no other event has.

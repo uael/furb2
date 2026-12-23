@@ -2,7 +2,7 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested};
 use rusqlite::{Connection, OpenFlags, params};
-use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}};
+use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -33,6 +33,7 @@ create table if not exists long(digest text primary key, said text not null) str
 create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
 create table if not exists page(k integer primary key, data blob not null) strict;
 create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
+create table if not exists system(one integer primary key check(one = 1), said text not null) strict;
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
@@ -133,4 +134,22 @@ fn whole(path: &Path, make: impl FnOnce(&Path) -> Result<Connection>) -> Result<
   ["", "-wal", "-shm"].into_iter().try_for_each(gone).map_err(fault)?;
   make(&new)?.close().map_err(|(_, why)| why)?;
   fs::rename(&new, path).map_err(fault)
+}
+
+/// A log for reading alone, whoever writes there meanwhile.
+fn beside(path: &Path) -> Result<Connection> {
+  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  db.busy_timeout(Duration::from_secs(5))?;
+  Ok(db)
+}
+
+pub(crate) fn look(path: &Path) -> Result<Log> {
+  let db = beside(path)?;
+  db.execute_batch("begin")?;
+  Ok(Log { db })
+}
+
+pub(crate) fn duplicate(from: &Path, to: &Path) -> Result<()> {
+  beside(from)?.execute("vacuum into ?", [to.to_string_lossy()])?;
+  Ok(())
 }

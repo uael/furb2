@@ -101,6 +101,16 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
   Ok(())
 }
 
+/// A folder that a kill left half removed gives no end. Nothing of its job runs then, since the removal began after the end.
+pub(crate) fn clear(folder: &Path, supervisor: &Supervisor) -> io::Result<()> {
+  if !folder.exists() {
+    return Ok(());
+  }
+  stop(folder)?;
+  watch(folder, start(folder, supervisor)?)?;
+  fs::remove_dir_all(folder)
+}
+
 /// Start a supervisor, unless one runs or the job has its end. It gets the lock as its stdin, so no moment exists at which nobody holds it.
 #[expect(clippy::disallowed_methods, reason = "the supervisor is waited for by a thread of the pool, after it gave back the lock")]
 fn start(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<process::Child>> {

@@ -284,7 +284,7 @@ class Walk:
     if event[0] == "stop":
       self.law(event[1] not in furb.running, "stop", event[1], "still runs")
       if self.answer_types.pop(event[1], None): self.move(event[1])
-    if event[0] == "furb": self.law(furb.source == event[1], "furb", "the old text stays")
+    if event[0] == "furb" and not event[1].startswith(RENEW): self.law(furb.source == event[1], "furb", "the old text stays")
     if event[0] == "kit" and event[2] is None: self.gone(event[1])
     if event[0] == "kit" and event[2] and was: self.law(furb.kits[event[1]].settings == event[3], "kit", event[1], "has other settings"); self.law(sum(map(len, furb.hooks.values())) == hears, "kit", event[1], "hears", hears, "events, then", sum(map(len, furb.hooks.values())))
     for kind, by, *words in got["calls"]:

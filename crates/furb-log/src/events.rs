@@ -39,6 +39,8 @@ pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<
       let name = format!("{}{place}", kind(said));
       to.prepare_cached("insert into call(name, row) values(?, ?)")?.execute(params![name, place])?;
       open.push(Open { name, said: said.to_owned(), state: None });
+    } else if kind(said) == "forget" {
+      to.execute("delete from system", [])?;
     }
   }
   to.prepare_cached("update life set waits = ?, clock = ?")?.execute(params![rest.waits, rest.clock])?;
@@ -98,7 +100,7 @@ fn spend(to: &Transaction, said: &str) -> Result<()> {
 }
 
 /// Whether a call asks something of the world. What an agent forgot, and what can be called in it, is done once it stands in the log.
-fn asks(kind: &str) -> bool {
+pub(crate) fn asks(kind: &str) -> bool {
   !matches!(kind, "forget" | "commands")
 }
 

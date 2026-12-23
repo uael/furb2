@@ -1,13 +1,13 @@
 //! session: one agent on its log. It takes one thing that ended at a time, keeps it in the log, and says what must follow. It opens no other
 //! log and knows no other agent: a word to one goes out as a line of a client, and what comes of it comes back to the call.
-use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, work::{Done, Made, Opened, Snapshot, Task, prints}};
+use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, home::Home, work::{Done, Made, Opened, Snapshot, Task, Work, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
-use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
+use furb_config::{Config, Known, Run, Shipped, Texts, event, near};
 use furb_log::{Event, Log, Open, PAGE, Pages, Rest, STOP, Step, kind};
-use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
+use furb_machine::{files::{Basis, Got, Outcome}, job::{self, Spec}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json, value::RawValue};
-use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::PathBuf, rc::Rc, sync::Arc};
+use std::{borrow::Cow, collections::{BTreeMap, VecDeque}, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 mod back;
 mod past;
@@ -19,14 +19,6 @@ const EVERY: u32 = 32;
 const SHORT: usize = 200;
 /// The key of the first event of an agent that nobody asked for.
 pub(crate) const BORN: &str = "created";
-
-/// What all agents of a folder run on. A change of a setting makes a new one.
-pub(crate) struct Home {
-  pub(crate) interpreter: Rc<Interpreter>,
-  pub(crate) shipped: Shipped,
-  pub(crate) places: Arc<Places>,
-  pub(crate) config: Arc<Config>,
-}
 
 /// What must follow from a step of the session.
 pub(crate) enum Want {
@@ -40,8 +32,16 @@ pub(crate) enum Want {
   TakeBack { call: String, to: String },
   /// Look at the files of the settings, then tell one or change it.
   Set(String, call::Setting),
-  /// The texts and the settings of all must be read again, for a call.
-  Reload(String),
+  /// The files must be looked at again, for a call, with the state that the log holds of it.
+  Reload(String, Option<String>),
+  /// A kit must come to the agent.
+  Take(String, String),
+  /// A text must come to all agents.
+  Change(String, call::Change),
+  /// A text must be tried on the past of an agent.
+  Try(String, call::Trial),
+  /// A step failed, and it must be found out whether a text of furb is to blame. The agent rests only after that.
+  Doubt(Step, Stopped),
 }
 
 /// The living Python of the agent, from its first event of a start until it ends. The sandbox is away while it opens and while it steps.
@@ -50,7 +50,9 @@ struct Life {
   prints: Vec<u64>,
   since: u32,
   sent: Vec<Box<RawValue>>,
+  /// What the agent runs on, and what it runs on once it heard all that waits in its queue.
   texts: Texts,
+  next: Texts,
 }
 
 /// Whether an agent goes on.
@@ -128,9 +130,31 @@ fn named(said: &str, row: i64) -> Cow<'_, str> {
   said.strip_prefix(r#"["ask",null"#).map_or(Cow::Borrowed(said), |rest| Cow::Owned(format!(r#"["ask","ask{row}"{rest}"#)))
 }
 
-/// The event that gives a kit to an agent.
-fn took((name, code, given): &Run) -> Value {
-  json!(["kit", name, code, given])
+/// What an agent runs on, or ran on before the event in a row.
+fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
+  let mut texts = Texts::of(&log.life()?.texts)?;
+  for change in log.changes(before)? {
+    texts.after(&change)?;
+  }
+  Ok(texts)
+}
+
+/// What brings an agent back from its log. With `before` it is as it was before the event in that row, which takes no saved page, since those
+/// are of a later moment.
+pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter>, before: Option<i64>) -> Result<(Snapshot, Texts)> {
+  let life = log.life()?;
+  let (pages, size, clock, saved) = if before.is_some() { (Pages::default(), 0, None, 0) } else { (log.pages()?, life.size, life.clock, life.saved) };
+  let from = Snapshot {
+    base: snapshots.join(format!("{}.{}", life.base, interpreter.name())),
+    texts: life.texts,
+    interpreter: Rc::clone(interpreter),
+    pages,
+    size: usize::try_from(size).unwrap_or(0),
+    clock,
+    chance: life.chance,
+    past: log.past(saved, before)?,
+  };
+  Ok((from, ran(log, before)?))
 }
 
 fn said(words: &impl Serialize) -> Event {
@@ -185,35 +209,20 @@ impl Session {
     Ok(session)
   }
 
-  /// Open the sandbox, for the first event since a start or after a step that was cut. With `before` it opens as it was before the event in
-  /// that row, which takes no saved page, since those are of a later moment.
+  /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let life = self.log.life()?;
-    let mut texts = Texts::of(&life.texts)?;
-    for change in self.log.changes(before)? {
-      texts.after(&change)?;
-    }
+    let (from, texts) = snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before)?;
+    let mut next = texts.clone();
     for (event, _) in self.queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
-      texts.after(&event.said)?;
+      next.after(&event.said)?;
     }
     // Nothing comes before it: a copy that hears another event first goes on as its source.
-    if self.born.is_none() && !self.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&life.made)) {
-      self.queue.push_front((Event { key: Some(life.made), said: life.first, ..Event::default() }, 0));
+    if self.born.is_none() && !self.queue.iter().any(|(event, _)| event.key.as_ref() == Some(&self.made)) {
+      self.queue.push_front((Event { key: Some(self.made.clone()), said: self.log.life()?.first, ..Event::default() }, 0));
     }
     (self.row, self.at) = self.log.last()?;
-    self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, sent: self.log.sent(before)?, texts });
+    self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, sent: self.log.sent(before)?, texts, next });
     self.turn()?;
-    let (pages, size, clock, saved) = if before.is_some() { (Pages::default(), 0, None, 0) } else { (self.log.pages()?, life.size, life.clock, life.saved) };
-    let from = Snapshot {
-      base: self.home.shipped.home.join("snapshots").join(format!("{}.{}", life.base, self.home.interpreter.name())),
-      texts: life.texts,
-      interpreter: Rc::clone(&self.home.interpreter),
-      pages,
-      size: usize::try_from(size).unwrap_or(0),
-      clock,
-      chance: life.chance,
-      past: self.log.past(saved, before)?,
-    };
     self.wants.push(Want::Do(Task::Open(Box::new(from))));
     Ok(())
   }
@@ -223,15 +232,22 @@ impl Session {
     if self.life.is_none() {
       return Ok(());
     }
-    let home = Rc::clone(&self.home);
-    for (key, words) in home.config.changes(&mut self.known) {
+    for (_, words) in self.home.config.changes(&mut self.known) {
       self.queue.push_back((said(&words), 0));
-      let kit = key.strip_prefix("kits.").and_then(|key| key.strip_suffix(".on")).filter(|kit| !home.config.runs(kit));
-      if let Some(kit) = kit && self.life.as_ref().is_some_and(|life| life.texts.kits.iter().any(|(name, ..)| name == kit)) {
-        self.give(&json!(["kit", kit, null]))?;
+    }
+    self.renew()
+  }
+
+  /// Stop each reply whose kit goes off with these settings. The agent hears so, and asks the model that it has then.
+  pub(crate) fn cuts(&self, now: &Config) -> Result<()> {
+    for (call, said) in self.open.iter().filter(|(_, said)| kind(said) == "reply") {
+      let Ok(Call::Reply(one)) = Call::of(said) else { continue };
+      if self.home.config.running().find(|kit| kit.answers(&one.model)).is_some_and(|kit| !now.runs(&kit.name)) {
+        let folder = self.job(call);
+        job::stop(&folder).map_err(Fault::at(&folder))?;
       }
     }
-    self.renew().map(drop)
+    Ok(())
   }
 
   /// Look up what model the agent has, for those who look on, and whether that is another one than before.
@@ -242,7 +258,7 @@ impl Session {
   }
 
   /// The model that the agent works with, by which its kits are set.
-  fn model(&self) -> Cow<'_, str> {
+  pub(crate) fn model(&self) -> Cow<'_, str> {
     #[derive(Deserialize)]
     struct Works<'a> {
       #[serde(borrow)]
@@ -251,38 +267,38 @@ impl Session {
     serde_json::from_str::<Works>(&self.works.now).ok().and_then(|works| works.model).unwrap_or_else(|| self.home.config.text("model").into())
   }
 
-  /// Give the agent each text of furb that changed since it last ran, and name them.
-  pub(crate) fn renew(&mut self) -> Result<Vec<String>> {
-    let (home, model) = (Rc::clone(&self.home), self.model().into_owned());
-    let new = home.shipped.texts(&home.config, &model)?;
-    let Some(Life { texts, .. }) = &self.life else { return Ok(Vec::new()) };
-    let mut events = Vec::new();
-    let kernel = texts.kernel != new.kernel;
-    if kernel {
-      events.push(json!(["furb", renewal(&new.kernel)]));
-    }
-    if kernel || texts.engine != new.engine {
-      events.push(json!(["furb", new.engine]));
-    }
-    events.extend(new.kits.iter().filter(|kit| !texts.kits.contains(kit)).map(took));
-    for old in texts.kits.iter().filter(|(kit, ..)| !home.config.runs(kit)) {
-      match home.config.kit(&old.0).map(|kit| furb_config::run(&home.config, kit, &model)).transpose()?.flatten() {
-        None => events.push(json!(["kit", old.0, null])),
-        Some(kit) if kit != *old => events.push(took(&kit)),
-        Some(_) => {}
+  /// Give the agent each text that it lacks for the model that it has.
+  fn renew(&mut self) -> Result<()> {
+    let home = Rc::clone(&self.home);
+    let events = self.life.as_ref().map_or_else(Vec::new, |life| home.lacks(&self.model(), &life.next));
+    events.iter().try_for_each(|(_, words)| self.give(words))
+  }
+
+  /// Give the agent these kits, but those that it has.
+  pub(crate) fn gives(&mut self, runs: &[Run]) -> Result<()> {
+    for run in runs {
+      if self.life.as_ref().is_some_and(|life| !life.next.kits.contains(run)) {
+        self.give(&event(&run.0, &run.1, &run.2))?;
       }
     }
-    for words in &events {
-      self.give(words)?;
-    }
-    Ok(events.iter().filter_map(|said| said.get(usize::from(said.get(2).is_some()))).filter_map(Value::as_str).map(str::to_owned).collect())
+    Ok(())
+  }
+
+  /// The texts that the agent runs on.
+  pub(crate) fn texts(&self) -> Result<Texts> {
+    self.life.as_ref().map_or_else(|| ran(&self.log, None), |life| Ok(life.texts.clone()))
+  }
+
+  /// Whether the agent is open and still has to hear the text of this name.
+  pub(crate) fn awaits(&self, kit: &str) -> bool {
+    self.life.as_ref().is_some_and(|life| self.home.lacks(&self.model(), &life.texts).iter().any(|(name, _)| name == kit))
   }
 
   /// Give the agent a text. What it runs on counts from here, so no text is given twice while it waits.
   fn give(&mut self, words: &Value) -> Result<()> {
     let event = said(words);
     if let Some(life) = &mut self.life {
-      life.texts.after(&event.said)?;
+      life.next.after(&event.said)?;
     }
     self.receive(event)
   }
@@ -525,6 +541,34 @@ impl Session {
     Ok(())
   }
 
+  /// Whether the sandbox is open, or opens.
+  pub(crate) fn wakes(&self) -> bool {
+    self.life.is_some()
+  }
+
+  /// Whether its sandbox is open while nothing is due.
+  pub(crate) fn idle(&self, now: f64) -> bool {
+    self.wakes() && self.rests() && self.queue.is_empty() && self.clock.is_none_or(|due| due > now)
+  }
+
+  /// Let the sandbox go. The next event opens it again.
+  pub(crate) fn sleep(&mut self) {
+    self.life = None;
+  }
+
+  /// Open the sandbox, unless it is open or cannot be.
+  pub(crate) fn rouse(&mut self) -> Result<()> {
+    if self.wakes() || self.ended() || self.halted.is_some() { Ok(()) } else { self.wake(None) }
+  }
+
+  /// Hear an event once more, right after the text of furb that comes.
+  pub(crate) fn retry(&mut self, event: Event) -> Result<()> {
+    self.rouse()?;
+    let at = self.queue.iter().position(|(event, _)| kind(&event.said) == "furb").map_or(0, |at| at + 1);
+    self.queue.insert(at, (event, 0));
+    Ok(())
+  }
+
   pub(crate) fn rests(&self) -> bool {
     self.life.as_ref().is_none_or(|life| life.sandbox.is_some())
   }
@@ -545,8 +589,8 @@ impl Session {
         Ok(())
       }
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
-      Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call)? => {
-        self.wants.push(Want::Do(Task::Job { folder: self.job(&call), call, reply }));
+      Done::Laid { call, got: Ok(()), work } if !self.log.stopped(&call)? => {
+        self.wants.push(Want::Do(Task::Job { folder: self.job(&call), call, work }));
         Ok(())
       }
       Done::Laid { call, got, .. } => self.finished(&call, got.map(|()| Got { value: Value::Null, seen: Vec::new() })),
@@ -575,7 +619,7 @@ impl Session {
   }
 
   /// The agent cannot go on. One whose creation failed leaves nothing, but the one that nobody asked for.
-  fn fails(&mut self, why: &str) -> Result<()> {
+  pub(crate) fn fails(&mut self, why: &str) -> Result<()> {
     if self.born.is_none() && self.made != BORN {
       self.stand = Stand::Gone;
     }
@@ -620,7 +664,12 @@ impl Session {
       Ok(said) => said,
       Err(why) => {
         drop(sandbox);
-        return self.undo(step, why);
+        // An answer that is no value of its type is the fault of who gave it, and a way back that fails leaves all as it was.
+        if matches!(kind(&step.event.said), "back" | "answered") {
+          return self.undo(step, why);
+        }
+        self.wants.push(Want::Doubt(step, why));
+        return Ok(());
       }
     };
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
@@ -645,6 +694,9 @@ impl Session {
     }
     if let Some(life) = &mut self.life {
       life.sandbox = Some(sandbox);
+      if matches!(kind(&event.said), "furb" | "kit") {
+        life.texts.after(&event.said)?;
+      }
       // After it went back no page stands in the log, so a start would play all of its past again.
       life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
       if life.since >= EVERY {
@@ -701,7 +753,11 @@ impl Session {
   /// that stands still.
   /// The window shows each cut, and the agent reads of it. An answer of a person that is no value of its type raises, so it ends here: he
   /// hears why, and the question stays open.
-  fn undo(&mut self, step: Step, why: Stopped) -> Result<()> {
+  pub(crate) fn undo(&mut self, step: Step, why: Stopped) -> Result<()> {
+    if self.life.is_none() {
+      self.tell(&step.event, Err(format!("{} has ended", self.name)));
+      return Ok(());
+    }
     let (program, why, told) = match why {
       Stopped::Cut { program, why } => {
         let told = format!("{} computed too long or grew too large, so its step was undone: {why}. A step computes for a few seconds at most: do more in a command, such as python3, or in parts with await asyncio.sleep(0.01) between them", if program.is_empty() { "furb" } else { &program });
@@ -788,7 +844,7 @@ impl Session {
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
     let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
-    let task = match asked {
+    let want = match asked {
       Err(why) => return self.end(&call, Err(why)),
       // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.
       Ok(Call::Bash(_) | Call::Reply(_)) if stopped => {
@@ -797,12 +853,12 @@ impl Session {
           return self.settle(&call);
         }
         job::stop(&folder).map_err(Fault::at(&folder))?;
-        Task::Job { call, folder, reply: false }
+        Want::Do(Task::Job { call, folder, work: Work::Command })
       }
       Ok(Call::Bash(one)) => {
         let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&call);
-        if folder.exists() { Task::Job { call, folder, reply: false } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())] }, reply: false } }
+        Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())] }, work: Work::Command } })
       }
       Ok(Call::Reply(one)) => return self.reply(call, one),
       Ok(Call::Read(one)) => match one.path.strip_prefix("agent:") {
@@ -811,14 +867,11 @@ impl Session {
           self.speak(call, self.name.clone(), json!({"look": "", "to": to, "past": row}));
           return Ok(());
         }
-        None => Task::Read { call, places, path: one.path, cwd: one.cwd },
+        None => Want::Do(Task::Read { call, places, path: one.path, cwd: one.cwd }),
       },
-      Ok(Call::Files(wanted)) => Task::Files { call, places, wanted: wanted.into() },
-      Ok(Call::Write(one)) => self.plan(call, one, state)?,
-      Ok(Call::Setting(one)) => {
-        self.wants.push(Want::Set(call, one));
-        return Ok(());
-      }
+      Ok(Call::Files(wanted)) => Want::Do(Task::Files { call, places, wanted: wanted.into() }),
+      Ok(Call::Write(one)) => Want::Do(self.plan(call, one, state)?),
+      Ok(Call::Setting(one)) => Want::Set(call, one),
       Ok(Call::FirstPrograms(one)) => return self.end(&call, Ok(json!([one.code, 0]))),
       Ok(Call::Ask(one)) => return self.ask(call, one, stopped),
       Ok(Call::Talk(call::Talk { to, mut line, .. })) => {
@@ -834,15 +887,15 @@ impl Session {
       }
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return if self.log.moment(one.to)?.is_some() { Ok(()) } else { self.end(&call, Err(self.nowhere(one.to))) },
-      Ok(Call::Take(one)) => return self.take(&call, &one.name),
+      Ok(Call::Take(one)) => Want::Take(call, one.name),
+      Ok(Call::Change(one)) => Want::Change(call, one),
+      Ok(Call::Trial(_)) if stopped => return self.settle(&call),
+      Ok(Call::Trial(one)) => Want::Try(call, one),
       Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|()| json!(one.name))),
-      Ok(Call::Cost(_)) => Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() },
-      Ok(Call::Reload(_)) => {
-        self.wants.push(Want::Reload(call));
-        return Ok(());
-      }
+      Ok(Call::Cost(_)) => Want::Do(Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() }),
+      Ok(Call::Reload(_)) => Want::Reload(call, state),
     };
-    self.wants.push(Want::Do(task));
+    self.wants.push(want);
     Ok(())
   }
 
@@ -976,7 +1029,7 @@ impl Session {
   fn reply(&mut self, call: String, one: call::Reply) -> Result<()> {
     let folder = self.job(&call);
     if folder.exists() {
-      self.wants.push(Want::Do(Task::Job { call, folder, reply: true }));
+      self.wants.push(Want::Do(Task::Job { call, folder, work: Work::Reply }));
       return Ok(());
     }
     if self.life.is_none() {
@@ -990,38 +1043,15 @@ impl Session {
     life.sent.truncate(one.same);
     let same = life.sent.len();
     life.sent.extend(one.new);
-    let system = home.shipped.system(&home.config, &life.texts)?;
+    // What it read first stays as it was sent until it forgets its past, so its provider finds all of that in its cache.
+    let system = if let Some(system) = self.log.system()? { system } else {
+      let system = Shipped::system(&home.instructions, &life.texts);
+      self.log.keep_system(&system)?;
+      system
+    };
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
-    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }));
+    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, work: Work::Reply }));
     Ok(())
-  }
-
-  /// Give the agent a kit that it asks for, with those that this one needs.
-  fn take(&mut self, call: &str, name: &str) -> Result<()> {
-    let home = Rc::clone(&self.home);
-    let (mut names, mut runs, mut at) = (vec![name.to_owned()], Vec::new(), 0);
-    while let Some(name) = names.get(at).cloned() {
-      let kit = match home.config.wanted(&name) {
-        Ok(kit) => kit,
-        Err(why) => return self.end(call, Err(why)),
-      };
-      runs.extend(furb_config::run(&home.config, kit, &self.model())?);
-      for need in &kit.needs {
-        if !names.contains(need) {
-          names.push(need.clone());
-        }
-      }
-      at += 1;
-    }
-    if runs.is_empty() {
-      return self.end(call, Err(format!("the kit {name} brings nothing for an agent")));
-    }
-    for run in runs.iter().rev() {
-      if self.life.as_ref().is_some_and(|life| !life.texts.kits.contains(run)) {
-        self.give(&took(run))?;
-      }
-    }
-    self.end(call, Ok(json!(true)))
   }
 }

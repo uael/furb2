@@ -1,6 +1,6 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
-use crate::{Kit, Known, Mark, Shipped, Wish};
+use crate::{Kit, Known, Mark, Shipped, Stamp, Wish};
 use furb_machine::files::{self, Outcome, Places};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
@@ -59,13 +59,11 @@ pub(crate) struct Wrong {
   why: String,
 }
 
-type Stamp = (PathBuf, Mark);
-
 #[derive(Clone, Debug)]
 pub(crate) struct Config {
   keys: Vec<Key>,
   /// Each kit once: that of the project before that of the person, and both before that of furb.
-  kits: Vec<Kit>,
+  pub(crate) kits: Vec<Kit>,
   pub(crate) wrong: Vec<Wrong>,
   /// Each file that gives less than it did, whole or in one key.
   lost: BTreeSet<(String, Option<String>)>,
@@ -602,6 +600,24 @@ impl Config {
       Some(Key { value: Value::Bool(false), why: Some(why), .. }) => Err(format!("the kit {name} is {why}")),
       _ => Ok(kit),
     }
+  }
+
+  /// A kit that an agent asks for, after all those that it needs.
+  pub(crate) fn needed(&self, name: &str) -> Outcome<Vec<&Kit>> {
+    let (mut kits, mut at) = (vec![self.wanted(name)?], 0);
+    while let Some(kit) = kits.get(at).copied() {
+      for need in &kit.needs {
+        // One that others need too goes further to the front.
+        let need = self.wanted(need)?;
+        if !kits.iter().take(at + 1).any(|kit| kit.name == need.name) {
+          kits.retain(|kit| kit.name != need.name);
+          kits.push(need);
+        }
+      }
+      at += 1;
+    }
+    kits.reverse();
+    Ok(kits)
   }
 
   /// Whether a program of a kit may run beside the window of a person. A kit that came with a folder is not enough for that: he must have

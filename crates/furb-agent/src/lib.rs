@@ -68,9 +68,10 @@ pub struct Said<'a> {
 }
 
 /// Why a step gave no answer. The sandbox is of no use after it: take the last snapshot again.
-#[derive(Debug)]
+#[derive(Clone, Debug, thiserror::Error)]
 pub enum Stopped {
   /// The step computed too long, or its memory or its stack was full.
+  #[error("its step was cut: {why}")]
   Cut {
     /// The call whose program ran, such as `reply3`.
     program: String,
@@ -78,6 +79,7 @@ pub enum Stopped {
     why: String,
   },
   /// The engine of the agent itself failed, with this traceback.
+  #[error("it raised: {0}")]
   Raised(String),
 }
 

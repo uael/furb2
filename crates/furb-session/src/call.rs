@@ -46,6 +46,8 @@ calls! {
   "say" Say { to: String, about: Value, text: Value }
   "talk" Talk { to: String, line: Map<String, Value> }
   "back" Back { to: i64, model: Value, given: Value }
+  "text" Change { text: String, kit: String }
+  "try" Trial { text: String, kit: String, agent: String }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }

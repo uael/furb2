@@ -1,10 +1,10 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
 use crate::{Here, fault::{Fault, Result}};
-use furb_machine::job::{self, Supervisor};
+use furb_machine::job;
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
+use std::{collections::BTreeMap, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
@@ -74,7 +74,7 @@ pub(crate) fn watch(here: &Here) -> Result<()> {
 pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut key = key();
   key.truncate(8);
-  let here = Here::new(Path::new("."), Some(&key), model)?;
+  let here = Here::new(Path::new("."), Some(&key), model, None)?;
   note(&format!("the session is {}", here.site.session.display()))?;
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
@@ -85,7 +85,7 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
 
 /// End each job that an agent of a session still has.
 pub(crate) fn stop_jobs(session: &Path) -> io::Result<()> {
-  let supervisor = Supervisor(env::current_exe()?);
+  let supervisor = furb_session::supervisor().map_err(io::Error::other)?;
   for agent in fs::read_dir(session)? {
     let jobs = agent?.path().join("jobs");
     if jobs.is_dir() {

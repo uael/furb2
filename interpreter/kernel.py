@@ -10,6 +10,8 @@ import abc, base64, bisect, collections, difflib, csv, copy, dataclasses, dateti
 LIBRARY = base64, bisect, collections, copy, csv, dataclasses, datetime, decimal, difflib, enum, fnmatch, fractions, functools, hashlib, heapq, html, inspect, io, itertools, json, math, operator, random, re, shlex, statistics, string, textwrap, time, tomllib, traceback, typing, uuid
 out, lines = [], []
 program = contextvars.ContextVar("program", default="")
+NEW = "# furb: another kernel\n"  # so begins what interpreter/renew.py brings
+REST = "\n# What follows is in no text"  # below it stands what no model reads at its start
 
 def send(kind, *words):
   """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one.
@@ -272,10 +274,14 @@ def step(data):
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
     event = "done", id, value, None
-  if event[0] == "furb": swap(event[1])
-  elif event[0] == "undone": undone(*event[1:])
-  elif event[0] == "back": back(*event[1:])
-  else: furb.receive(*event)
+  match event:
+    case ["begin", engine, kits]:  # other texts in a sandbox that lived nothing
+      sys.modules["__main__"] = types.ModuleType("__main__"); begin(engine, kits, vars(sys.modules["__main__"]))
+    case ["furb", code]: swap(code)
+    case ["kit", name, code, *given]: renew(name, code, *given)
+    case ["undone", *words]: undone(*words)
+    case ["back", *words]: back(*words)
+    case _: furb.receive(*event)
   rest()
   while furb.ask_model() or rested(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.asks.values() if p.id != "room"}
@@ -300,16 +306,13 @@ def taken(space, old, held=None):
         for c in getattr(g, "__closure__", None) or ():
           if c.cell_contents is v: c.cell_contents = was
         if isinstance(g, types.FunctionType) or m[0] != "_": setattr(was, m, f)
-    elif held: continue
+    elif held or isinstance(v, (str, int, float, tuple)): continue  # a constant takes its new value
     space[k] = was
 
 def swap(code):
-  """Another text of furb in an open sandbox. The state stays, and a program that runs ends on the body that it began with."""
+  """Another text of furb in an open sandbox. Each def and each class takes its new body in place, so every holder has it; the state stays; a word that runs ends on the body that it began with. A raise goes out: the host then takes the sandbox from before, and the text before."""
   space = vars(furb); old = dict(space)
-  try: exec(compile(code, "furb", "exec"), space)
-  except Exception as x:
-    space.clear(); space.update(old); furb.to_inbox("furb", f"this text of furb does not run, so the old one stays: {x!r}")
-    return
+  exec(compile(code, "furb", "exec"), space)
   fresh = space["hooks"]
   taken(space, old)
   for a in furb.calls.values():  # the end of a call that runs is read by the code that began it, which knows the classes of its time
@@ -318,7 +321,19 @@ def swap(code):
   for k, v in space.items():
     if k not in old and k[0] != "_": names.setdefault(k, v)
   for kind, fs in fresh.items(): space["hooks"][kind] += [f for f in fs if f.__name__ not in old]
+  if code.startswith(NEW): return  # interpreter/renew.py: the engine comes again after it
+  if not furb.source.startswith(NEW): changed("furb", furb.source, code)
   furb.source = code
+
+def renew(name, code, *given):
+  """A kit comes, changes, or goes when it has no code. A raise goes out: the host then takes the sandbox from before, and the text before."""
+  was = getattr(furb.kits.get(name), "source", None)
+  furb.receive("kit", name, code, *given)
+  if was and code: changed(f"kit {name}", was, code)
+
+def changed(what, *texts):
+  """Say what an agent has not read of a new text that it runs on."""
+  if told := "\n".join(difflib.unified_diff(*(text.partition(REST)[0].splitlines() for text in texts), lineterm="", n=1)): furb.to_inbox(f"{what} is changed", told)
 
 def renewed(old):
   """Another text of this kernel ran in its place, sent by interpreter/renew.py. What lives stays."""

@@ -3,14 +3,17 @@ mod fault;
 mod talk;
 
 use crate::fault::{Fault, Result};
-use compio::{net::UnixListener, runtime::Runtime};
+use compio::{net::UnixListener, runtime::Runtime, time::{sleep, timeout}};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job};
 use furb_protocol::Site;
-use furb_session::Session;
-use serde_json::Value;
-use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
+use furb_session::{Build, Session};
+use serde_json::{Value, json};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::{FileTypeExt as _, PermissionsExt as _}, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc, time::Duration};
+
+/// So long at most a daemon waits for the lock of the one before it.
+const HELD: Duration = Duration::from_secs(10);
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -29,13 +32,11 @@ fn own() -> Result<PathBuf> {
 }
 
 impl Here {
-  fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
+  /// `root` is the folder of the texts, when who starts this knows it.
+  fn new(folder: &Path, once: Option<&str>, model: Option<&str>, root: Option<&str>) -> Result<Self> {
     let home = PathBuf::from(env::var_os("HOME").ok_or_else(|| Fault::Refused("HOME names no folder".to_owned()))?);
     let place = env::var_os("FURB_HOME").map_or_else(|| home.join(".furb"), PathBuf::from);
-    let root = match env::var_os("FURB_ROOT") {
-      Some(root) => PathBuf::from(root),
-      None => own()?,
-    };
+    let root = root.map(PathBuf::from).or_else(|| env::var_os("FURB_ROOT").map(PathBuf::from)).map_or_else(own, Ok)?;
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
     let mut name = digest(folder.as_os_str().as_encoded_bytes());
     name.truncate(12);
@@ -79,13 +80,45 @@ impl Here {
   }
 }
 
-fn serve(here: &Here) -> Result<()> {
+/// How a build comes to a session: to serve it, to play a trial in a folder, as a newer one that opens a copy in a folder, or as the one
+/// before, with the program that a newer one stands in and the folder of its own texts.
+#[derive(Clone, Copy)]
+enum Comes<'a> {
+  Itself,
+  Trial(&'a str),
+  Take(&'a str),
+  Back(&'a str, &'a str),
+}
+
+fn serve(here: &Here, comes: Comes) -> Result<()> {
   let site = &here.site;
-  let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
   let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
-  runtime.block_on(async {
-    let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
-    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
+  let interpreter = || Interpreter::new(&here.interpreter(), &here.cache()).map(Rc::new);
+  let from = match comes {
+    Comes::Itself => None,
+    Comes::Back(program, _) => Some(Path::new(program)),
+    Comes::Trial(folder) => return Ok(runtime.block_on(furb_session::test_on_past(Path::new(folder), interpreter()?))?),
+    Comes::Take(folder) => {
+      let folder = Path::new(folder);
+      furb_session::copy(&site.session, folder)?;
+      let session = Session::new(folder.to_owned(), here.places(), here.shipped.clone(), interpreter()?)?;
+      return print(&json!(runtime.block_on(session.take())?).to_string());
+    }
+  };
+  // The lock stays taken for some milliseconds after a daemon became this one: 10 of 35 starts met it so.
+  let free = async {
+    loop {
+      if let Some(lock) = site.lock().transpose() {
+        return lock;
+      }
+      sleep(Duration::from_millis(10)).await;
+    }
+  };
+  let Ok(lock) = runtime.block_on(timeout(HELD, free)) else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
+  let _lock = lock?;
+  let build = Build::begin(&site.session, &here.shipped.root, from)?;
+  let served = runtime.block_on(async {
+    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter()?)?.on(build);
     let socket = site.socket();
     match fs::symlink_metadata(&socket) {
       Ok(found) if found.file_type().is_socket() => fs::remove_file(&socket).map_err(Fault::at(&socket))?,
@@ -96,7 +129,22 @@ fn serve(here: &Here) -> Result<()> {
     let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, site.once.is_some()).await?;
     talk::stop_jobs(&site.session).map_err(Fault::at(&site.session))
-  })
+  });
+  if let Err(why) = &served {
+    Build::failed(&why.to_string())?;
+  }
+  served
+}
+
+fn serves(words: &[&str], comes: Comes) -> Result<()> {
+  let (folder, once, model) = match words {
+    [folder] => (folder, None, None),
+    [folder, once] => (folder, Some(*once), None),
+    [folder, once, model] => (folder, Some(*once), Some(*model)),
+    _ => return Err(Fault::Words),
+  };
+  let root = if let Comes::Back(_, root) = comes { Some(root) } else { None };
+  serve(&Here::new(Path::new(folder), once, model, root)?, comes)
 }
 
 /// Open the window on the session of this folder.
@@ -186,12 +234,7 @@ const COMMANDS: &[Command] = &[
     takes: "<folder> [<run> [<model>]]",
     about: "Run the daemon of the session of a folder. furb starts it by itself.",
     example: "serve .",
-    call: |words| match words {
-      [folder] => serve(&Here::new(Path::new(folder), None, None)?),
-      [folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
-      [folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),
-      _ => Err(Fault::Words),
-    },
+    call: |words| serves(words, Comes::Itself),
   },
   Command {
     name: "keep",
@@ -223,7 +266,7 @@ impl Command {
 }
 
 fn here() -> Result<Here> {
-  Here::new(Path::new("."), None, None)
+  Here::new(Path::new("."), None, None, None)
 }
 
 /// The words of a person as one text. None at all is no text, and neither is an option, such as a mistyped one, which no model must read.
@@ -259,6 +302,10 @@ fn call() -> Result<()> {
       let list: Vec<String> = COMMANDS.iter().map(|one| format!("  furb {:<8} {}", one.name, one.about)).collect();
       return print(&format!("  furb          Open the window on the session of this folder.\n{}\nfurb <command> --help tells what a command takes, with an example.", list.join("\n")));
     }
+    // A daemon says these to a build of furb, and no person does.
+    ["try", folder, "serve", words @ ..] => return serves(words, Comes::Trial(folder)),
+    ["take", folder, "serve", words @ ..] => return serves(words, Comes::Take(folder)),
+    ["back", program, root, "serve", words @ ..] => return serves(words, Comes::Back(program, root)),
     [name, words @ ..] => (*name, words),
   };
   let Some(command) = COMMANDS.iter().find(|one| one.name == name) else {

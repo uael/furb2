@@ -78,6 +78,15 @@ pub(crate) fn sent(db: &Connection, before: Option<i64>) -> Result<Vec<Box<RawVa
   Ok(history)
 }
 
+pub(crate) fn system(db: &Connection) -> Result<Option<String>> {
+  Ok(db.query_row("select said from system", [], |r| r.get(0)).optional()?)
+}
+
+pub(crate) fn keep_system(db: &Connection, text: &str) -> Result<()> {
+  db.execute("insert or replace into system values(1, ?)", [text])?;
+  Ok(())
+}
+
 pub(crate) fn pages(db: &Connection) -> Result<Pages> {
   let many: i64 = db.query_row("select count(*) from page", [], |r| r.get(0))?;
   let many = usize::try_from(many).unwrap_or(0);

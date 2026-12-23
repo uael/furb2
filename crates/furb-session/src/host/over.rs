@@ -1,0 +1,126 @@
+//! over: how a newer build of furb gets an open session. That build opens a copy of each log first, in a process of its own, and takes there
+//! each step that waits. Then this process becomes the new one, so what runs outside goes on and no window waits for longer than a start.
+use super::{Host, Job, now, run};
+use crate::{Fault, Result, build::{self, Build}, session::Session, work::{Done, Made, Task, Work}};
+use furb_log::Log;
+use furb_machine::{files::Outcome, job::{self, Spec}};
+use furb_protocol::MAIN;
+use serde_json::Value;
+use std::{fs, path::{Path, PathBuf}};
+
+/// A build that opens the copy no sooner than this, in seconds, does not get the session.
+const MOST: f64 = 300.0;
+/// So many steps at most are taken on the copy, beside the opening of each agent.
+const STEPS: usize = 200;
+/// The folder in which a newer build opens a copy. The name of an agent holds no dot, so none has this one.
+const TAKE: &str = ".take";
+
+/// Give a folder a copy of a session: each log, and what stands beside them. It reads that session alone.
+pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
+  for one in fs::read_dir(from).map_err(Fault::at(from))? {
+    let one = one.map_err(Fault::at(from))?;
+    let (path, to) = (one.path(), folder.join(one.file_name()));
+    if path.join("log").is_file() {
+      fs::create_dir_all(&to).map_err(Fault::at(&to))?;
+      Log::duplicate(&path.join("log"), &to.join("log"))?;
+    } else if path.extension().is_some_and(|end| end == "json") {
+      fs::copy(&path, &to).map_err(Fault::at(&to))?;
+    }
+  }
+  Ok(())
+}
+
+/// Open each agent of a session that is a copy, and take its new texts and the steps that wait. Nothing that leaves the session is done. It
+/// gives each agent that cannot go on, with why.
+pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
+  let mut names: Vec<String> = host.agents.values().filter(|session| !session.ended()).map(|session| session.name.clone()).collect();
+  let mut jobs = Vec::new();
+  for _ in 0..STEPS + 2 * names.len() {
+    jobs.extend(host.due()?);
+    jobs.retain(|job| matches!(job, Job::Of(_, Task::Open(_) | Task::Step { .. }) | Job::Check(_)));
+    if let Some(job) = jobs.pop() {
+      host.came(run(job).await)?;
+      // The daemon has each sandbox open meanwhile, so the copy keeps only those that have a step to take.
+      host.agents.values_mut().filter(|session| session.idle(now())).for_each(Session::sleep);
+    } else if let Some(session) = names.pop().and_then(|name| host.agents.get_mut(&name)) {
+      session.rouse()?;
+    } else {
+      break;
+    }
+  }
+  match host.running.unkerneled() {
+    Some(why) => Err(Fault::Refused(format!("its kernel does not run here, and this build needs it: {why}"))),
+    None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.name.clone(), why))).collect()),
+  }
+}
+
+impl Host {
+  /// The session as this build serves it.
+  pub(crate) fn on(mut self, build: Build) -> Self {
+    self.build = Some(build);
+    self
+  }
+
+  /// Let a newer build open a copy of this session, when one stands there.
+  pub(super) fn newer(&mut self) -> Result<()> {
+    let folder = self.folder.join(TAKE);
+    let Some(program) = self.build.as_mut().and_then(|build| build.newer(&folder)) else { return Ok(()) };
+    // A kill can have left the one before.
+    if let Err(why) = build::supervisor().and_then(|supervisor| job::clear(&folder, &supervisor).map_err(|why| why.to_string())) {
+      return self.decline(&why);
+    }
+    let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), apart: true };
+    self.jobs.push(Job::Of(String::new(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new() }, work: Work::Trial }));
+    Ok(())
+  }
+
+  /// What came of the copy in the newer build.
+  pub(super) fn rehearsed(&mut self, done: Done) -> Result<()> {
+    let got: Outcome<Value> = match done {
+      Done::Laid { call, got: Ok(()), work } => {
+        self.jobs.push(Job::Of(String::new(), Task::Job { call, folder: self.folder.join(TAKE), work }));
+        return Ok(());
+      }
+      Done::Laid { got: Err(why), .. } => Err(why),
+      Done::Ended { got, .. } => got.map(|got| got.value),
+      Done::Opened(_) | Done::Stepped { .. } | Done::Planned { .. } => return Ok(()),
+    };
+    let halted = got.and_then(|got| serde_json::from_value::<Vec<(String, String)>>(got).map_err(|why| why.to_string()));
+    match halted.map(|halted| halted.into_iter().find(|(agent, _)| self.agents.get(agent).is_some_and(|session| session.halted.is_none()))) {
+      Err(why) => self.decline(&why),
+      Ok(Some((agent, why))) => self.decline(&format!("the agent {agent} does not open there: {why}")),
+      Ok(None) => {
+        if let Some(build) = &mut self.build {
+          build.passed();
+        }
+        Ok(())
+      }
+    }
+  }
+
+  fn decline(&mut self, why: &str) -> Result<()> {
+    match self.build.as_mut().map(|build| build.refuse(why)).transpose()?.flatten() {
+      Some((key, told)) => self.tell(MAIN, Some(key), ["@people", &told]),
+      None => Ok(()),
+    }
+  }
+
+  /// Whether no step begins now, since a newer build takes over, or since a kernel is tried that this build needs.
+  pub(super) fn holds(&self) -> bool {
+    self.full.is_some() || self.running.unfit() || self.build.as_ref().is_some_and(Build::comes)
+  }
+
+  /// Once no step runs, this process becomes the newer build that takes over. The new one plays the last events again from the log.
+  pub(super) fn yields(&mut self) -> Result<()> {
+    if !self.agents.values().all(Session::rests) {
+      return Ok(());
+    }
+    let Some(build) = &mut self.build else { return Ok(()) };
+    build.opened()?;
+    if !build.comes() {
+      return Ok(());
+    }
+    let why = build.over()?.to_string();
+    self.decline(&why)
+  }
+}

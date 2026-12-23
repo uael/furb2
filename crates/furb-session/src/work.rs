@@ -1,19 +1,19 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{Fault, Result, call, look};
+use crate::{Fault, Result, build, call, look};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Config, Shipped, Wish};
 use furb_log::{PAGE, Pages, Past, Step};
-use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Spec, Supervisor}};
+use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, End, How, Output, Spec}};
 use serde_json::{Value, json, value::RawValue};
-use std::{env, fs, hash::{DefaultHasher, Hasher as _}, path::PathBuf, rc::Rc, sync::Arc};
+use std::{fs, hash::{DefaultHasher, Hasher as _}, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 /// What an agent waits for.
 pub(crate) enum Task {
   Open(Box<Snapshot>),
   Step { sandbox: Box<Sandbox>, step: Step },
-  Lay { call: String, folder: PathBuf, made: Made, reply: bool },
-  Job { call: String, folder: PathBuf, reply: bool },
+  Lay { call: String, folder: PathBuf, made: Made, work: Work },
+  Job { call: String, folder: PathBuf, work: Work },
   Read { call: String, places: Arc<Places>, path: String, cwd: String },
   Files { call: String, places: Arc<Places>, wanted: Wanted },
   Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
@@ -22,11 +22,20 @@ pub(crate) enum Task {
   Cost { call: String, told: String, config: Arc<Config>, places: Arc<Places>, model: String },
 }
 
+/// What a job is for, which says how its end is read.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Work {
+  Command,
+  Reply,
+  /// A process of furb itself, which tells one line of JSON. Its folder goes with its end.
+  Trial,
+}
+
 /// What ended.
 pub(crate) enum Done {
   Opened(Result<Opened>),
   Stepped { sandbox: Box<Sandbox>, step: Step, said: Result<(), Stopped> },
-  Laid { call: String, got: Outcome<()>, reply: bool },
+  Laid { call: String, got: Outcome<()>, work: Work },
   Ended { call: String, got: Outcome<Got> },
   Planned { call: String, change: Change },
 }
@@ -82,14 +91,14 @@ pub(crate) async fn run(task: Task) -> Done {
       let said = sandbox.step(step.at, step.row, step.event.said.as_bytes()).await;
       Done::Stepped { sandbox, step, said }
     }
-    Task::Lay { call, folder, made, reply } => {
+    Task::Lay { call, folder, made, work } => {
       let got = apart(move || {
         let files: Vec<(&str, &[u8])> = made.files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
         job::make(&folder, &made.spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
       }).await;
-      Done::Laid { call, got, reply }
+      Done::Laid { call, got, work }
     }
-    Task::Job { call, folder, reply } => Done::Ended { got: worked(folder, reply).await, call },
+    Task::Job { call, folder, work } => Done::Ended { got: worked(folder, work).await, call },
     Task::Read { call, places, path, cwd } => Done::Ended { call, got: apart(move || files::read(&places, &path, &cwd)).await },
     Task::Files { call, places, wanted } => Done::Ended { call, got: apart(move || Ok(files::find(&places, &wanted))).await },
     Task::Plan { call, real, new, basis, was } => {
@@ -112,7 +121,7 @@ pub(crate) async fn run(task: Task) -> Done {
 }
 
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
-async fn opened(from: Snapshot) -> Result<Opened> {
+pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
   let mut sandbox = Box::new(interpreter.open(&Start { snapshot: &base, texts: &texts, size, chance }).await?);
   for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
@@ -134,14 +143,31 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   Ok(Opened { sandbox, prints, clock })
 }
 
-async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
-  let supervisor = Supervisor(env::current_exe().map_err(|why| why.to_string())?);
+/// What a program of furb or of a kit told, once it ended well. One whose supervisor was killed has no exit code, and its answer may still stand whole.
+fn answered(folder: &Path, work: Work, end: End) -> Outcome<Value> {
+  if end.how == How::Stopped {
+    return Err("it was stopped".to_owned());
+  }
+  if end.how != How::Lost && (end.how != How::Ended || end.code != 0) {
+    let what = if work == Work::Reply { "the program that asks the model" } else { "it" };
+    let why = Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("{what} ended with code {} and gave no reason", end.code));
+    return Err(if end.how == How::Late { format!("it ran longer than its limit and was ended. {why}") } else { why });
+  }
+  let out = fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?;
+  if work == Work::Reply { furb_protocol::replied(&out) } else { serde_json::from_str(&out).map_err(|why| why.to_string()) }
+}
+
+async fn worked(folder: PathBuf, work: Work) -> Outcome<Got> {
+  let supervisor = build::supervisor()?;
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
     let code = end.code;
-    if reply {
-      let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { furb_protocol::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err")).text).filter(|why| !why.trim().is_empty()).unwrap_or_else(|| format!("the program that asks the model ended with code {code} and gave no reason"))) };
+    if work != Work::Command {
+      let got = answered(&folder, work, end);
+      if work == Work::Trial {
+        job::clear(&folder, &supervisor).map_err(|why| format!("{}: {why}", folder.display()))?;
+      }
+      return got.map(ended);
     }
     let place = folder.join("out");
     let Output { text: out, cut } = job::output(&place);

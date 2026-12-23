@@ -5,10 +5,12 @@ use crate::{
   Fault, Result,
   client::{Client, One, To, refused, text},
   call::Call,
+  build::Build,
   disk::{self, Held},
+  home::Home,
   look,
   pool::Pool,
-  session::{BORN, Home, Session, Stand, Want, flows, known},
+  session::{BORN, Session, Stand, Want, flows, known},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
@@ -19,17 +21,24 @@ use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
+mod change;
 #[cfg(test)]
 mod counts;
+mod over;
+
+pub(crate) use over::{copy, take};
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.
 const LOOK: f64 = 0.5;
 
 /// What the loop waits for.
 enum Job {
+  /// Work for an agent, or for none when a newer build opens a copy.
   Of(String, Task),
+  /// Other texts are tried.
+  Check(Box<change::Try>),
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
@@ -39,6 +48,7 @@ enum Job {
 /// What came.
 enum Came {
   Of(String, Done),
+  Checked(Box<change::Try>, Option<String>),
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
@@ -48,6 +58,9 @@ enum Came {
 pub(crate) struct Host {
   folder: PathBuf,
   home: Rc<Home>,
+  running: change::Running,
+  /// Which build serves this. A copy has none, so nothing of it leaves the copy.
+  build: Option<Build>,
   agents: BTreeMap<String, Session>,
   clients: BTreeMap<u64, Client>,
   came: u64,
@@ -68,6 +81,10 @@ fn now() -> f64 {
 async fn run(job: Job) -> Came {
   match job {
     Job::Of(agent, task) => Came::Of(agent, work::run(task).await),
+    Job::Check(one) => {
+      let (one, broke) = change::check(one).await;
+      Came::Checked(one, broke)
+    }
     Job::Accept(socket) => {
       let stream = socket.accept().await.ok().map(|(stream, _)| stream);
       Came::Client { socket, stream }
@@ -98,8 +115,9 @@ impl Host {
     }
     let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
-    let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
-    let mut host = Self { lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
+    let running = change::Running::new(&folder, &shipped, &config)?;
+    let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
+    let mut host = Self { running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
     if !main.exists() {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -112,6 +130,7 @@ impl Host {
         host.agents.insert(name, session);
       }
     }
+    host.regret()?;
     Ok(host)
   }
 
@@ -125,28 +144,20 @@ impl Host {
     }
     let first: Vec<Value> = serde_json::from_str(birth.first)?;
     let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
-    let texts = self.home.shipped.texts(&self.home.config, model)?;
+    let texts = self.home.all(model);
     Ok(Log::begin(&path, birth, &texts.digest(), &texts.said())?)
   }
 
-  /// Read the settings again when a file of them changed, and bring each agent what is new.
+  /// See what the disk holds now: room, the settings, each text of furb, and a newer build.
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     self.lock.stands()?;
     self.full = disk::full(&self.folder)?;
-    let Home { interpreter, shipped, places, config } = &*self.home;
-    if config.stale() {
-      let none = Known::new();
-      let known = self.agents.get(MAIN).map_or(&none, |main| &main.known);
-      let config = Arc::new(config.again(shipped, places, known).kept(shipped, places));
-      self.home = Rc::new(Home { interpreter: Rc::clone(interpreter), shipped: shipped.clone(), places: Arc::clone(places), config });
-      self.read += 1;
-      for session in self.agents.values_mut() {
-        session.home = Rc::clone(&self.home);
-        session.turn()?;
-      }
+    if self.full.is_some() {
+      return Ok(());
     }
-    Ok(())
+    self.texts()?;
+    self.newer()
   }
 
   /// All that is due now, and what clients have not read yet.
@@ -161,6 +172,7 @@ impl Host {
       }
     }
     self.follow(now)?;
+    self.yields()?;
     self.sends()?;
     Ok(mem::take(&mut self.jobs))
   }
@@ -168,8 +180,10 @@ impl Host {
   /// A step of each agent that rests, and what follows from it, until none wants more. So a word of one to another is there before the loop
   /// waits, and never lies in a queue that nothing wakes.
   fn follow(&mut self, now: f64) -> Result<()> {
+    self.grant(false)?;
     loop {
-      for session in self.agents.values_mut().filter(|_| self.full.is_none()) {
+      let holds = self.holds();
+      for session in self.agents.values_mut().filter(|_| !holds) {
         session.due(now)?;
       }
       let wants: Vec<(String, Vec<Want>)> = self.agents.values_mut().filter(|session| !session.wants.is_empty()).map(|session| (session.name.clone(), mem::take(&mut session.wants))).collect();
@@ -212,17 +226,11 @@ impl Host {
           session.set(call, one)?;
         }
       }
-      Want::Reload(call) => {
-        self.look()?;
-        let mut changed = BTreeSet::new();
-        for session in self.agents.values_mut() {
-          changed.extend(session.renew()?);
-        }
-        let told = changed.into_iter().collect::<Vec<_>>().join(", ");
-        if let Some(session) = self.agents.get_mut(agent) {
-          session.end(&call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })))?;
-        }
-      }
+      Want::Reload(call, since) => self.reload((agent.to_owned(), call), since)?,
+      Want::Take(call, kit) => self.takes((agent.to_owned(), call), kit),
+      Want::Change(call, one) => self.change((agent.to_owned(), call), one)?,
+      Want::Try(call, one) => self.attempts((agent.to_owned(), call), one)?,
+      Want::Doubt(step, why) => self.doubt(agent, step, why)?,
     }
     Ok(())
   }
@@ -394,6 +402,8 @@ impl Host {
 
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
+      Came::Of(agent, done) if agent.is_empty() => self.rehearsed(done)?,
+      Came::Checked(one, broke) => self.checked(*one, broke.as_deref())?,
       Came::Of(agent, done) => {
         let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(&agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
         if set {
@@ -435,6 +445,9 @@ impl Host {
 
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
+    if self.looked <= 0.0 {
+      return Duration::ZERO;
+    }
     if self.full.is_some() {
       return Duration::from_secs_f64(LOOK);
     }

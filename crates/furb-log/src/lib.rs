@@ -190,8 +190,23 @@ pub fn kind(said: &str) -> &str {
   events::kind(said)
 }
 
+/// Whether a call of this kind asks something of the world outside, so it stays open until that is done.
+pub fn asks(kind: &str) -> bool {
+  events::asks(kind)
+}
+
 /// Files.
 impl Log {
+  /// Opens a log for reading alone, beside the daemon that writes it. It shows the log as it stands now, and nothing that comes later.
+  pub fn look(path: &Path) -> Result<Self> {
+    tables::look(path)
+  }
+
+  /// Makes a new file with all that a log holds at this moment, while its daemon goes on writing.
+  pub fn duplicate(from: &Path, to: &Path) -> Result<()> {
+    tables::duplicate(from, to)
+  }
+
   /// Opens the log in this file. One that a newer furb changed is refused and stays as it is, and so is one of a furb that is too old.
   pub fn open(path: &Path) -> Result<Self> {
     tables::open(path)
@@ -320,6 +335,16 @@ impl Log {
   /// `before` is as in [`Log::past`].
   pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
     life::sent(&self.db, before)
+  }
+
+  /// What the model of the agent reads before the turns, as it was last sent, or nothing since the agent forgot its past.
+  pub fn system(&self) -> Result<Option<String>> {
+    life::system(&self.db)
+  }
+
+  /// Keeps what the model of the agent reads before the turns. It goes in the step in which the agent forgets its past.
+  pub fn keep_system(&self, text: &str) -> Result<()> {
+    life::keep_system(&self.db, text)
   }
 
   /// The saved pages.

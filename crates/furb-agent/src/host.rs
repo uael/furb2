@@ -102,7 +102,7 @@ impl Interpreter {
   pub(crate) async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
     let mut sandbox = self.fresh().await?;
     let export = sandbox.boot.clone();
-    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
+    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(|why| Fault(why.to_string()))?;
     Ok(sandbox.memory().to_vec())
   }
 

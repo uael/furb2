@@ -1,0 +1,248 @@
+//! trial: another text of furb, or of a kit, on what an agent lived, in a process of its own that only reads the session. It plays the
+//! past of the agent twice side by side, on the text of now and on the other one, with the answers that the log holds, so no model and no
+//! command runs. Then it gives the other text to the agent as it stands, and plays on.
+use crate::{Fault, Result, call::Call, session::snapshot, work::opened};
+use furb_agent::{Interpreter, Sandbox, Start, Stopped};
+use furb_config::{Texts, event};
+use furb_log::{Log, Past, asks, kind};
+use furb_machine::files::digest;
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json, value::{RawValue, to_raw_value}};
+use std::{collections::{BTreeMap, HashMap}, fs, io::{self, Write as _}, path::{Path, PathBuf}, rc::Rc};
+
+/// So many calls that differ are shown, and the others are counted.
+const SHOWN: usize = 3;
+/// What a model says while a text is stirred, one after the other.
+const WORDS: [&str; 3] = ["print('seen')", "tell('noted')", "pass"];
+
+#[derive(Debug, Serialize, Deserialize)]
+pub(crate) struct Asked {
+  pub(crate) log: PathBuf,
+  pub(crate) snapshots: PathBuf,
+  /// The kit whose text it is, or nothing for furb itself.
+  pub(crate) kit: String,
+  pub(crate) text: String,
+  /// The settings of that kit.
+  pub(crate) given: Value,
+}
+
+/// What the agent that asked reads.
+#[derive(Debug, Default, Serialize)]
+struct Told {
+  /// How many events the past holds, and how many of them were played on both texts.
+  past: usize,
+  played: usize,
+  /// Those after which the calls differ, and the first of them as the event, the call of now and the call of the other text.
+  differ: usize,
+  first: Vec<[String; 3]>,
+  broke: Option<String>,
+}
+
+/// What a sandbox answered to one event, for who gives it the next one.
+#[derive(Default)]
+struct Heard {
+  calls: Vec<String>,
+  waits: BTreeMap<String, Value>,
+}
+
+async fn hear(sandbox: &mut Sandbox, (at, row): (f64, i64), said: &str) -> Result<Heard, Stopped> {
+  sandbox.step(at, row, said.as_bytes()).await?;
+  let said = sandbox.said()?;
+  let odd = |why: serde_json::Error| Stopped::Raised(why.to_string());
+  let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get()).map_err(odd)?;
+  Ok(Heard { calls: calls.iter().map(|call| call.get().to_owned()).collect(), waits: serde_json::from_str(said.waits.get()).map_err(odd)? })
+}
+
+/// One of the two sandboxes. A call of the log can stand at another row here, so its end is given under the name that it has here.
+struct Side {
+  sandbox: Sandbox,
+  names: HashMap<String, String>,
+  silent: Option<String>,
+}
+
+impl Side {
+  async fn step(&mut self, event: &Past, said: &str) -> Result<Vec<String>, Stopped> {
+    let said = self.named(said).unwrap_or_else(|| said.to_owned());
+    let got = hear(&mut self.sandbox, (event.at, event.row), &said).await?;
+    self.silent = silent(&got);
+    let calls = got.calls;
+    let mut free: Vec<(i64, &String)> = (event.row + 1..).zip(&calls).collect();
+    for (row, was) in (event.row + 1..).zip(&event.calls) {
+      let same = free.iter().position(|(_, call)| *call == was).or_else(|| free.iter().position(|(_, call)| kind(call) == kind(was)));
+      if let Some(at) = same {
+        let (here, _) = free.remove(at);
+        if here != row {
+          self.names.insert(format!("{}{row}", kind(was)), format!("{}{here}", kind(was)));
+        }
+      }
+    }
+    Ok(calls)
+  }
+
+  fn named(&self, said: &str) -> Option<String> {
+    let at = match kind(said) {
+      "done" | "stop" | "ask" if !self.names.is_empty() => 1,
+      "answered" if !self.names.is_empty() => 2,
+      _ => return None,
+    };
+    let mut words: Vec<Box<RawValue>> = serde_json::from_str(said).ok()?;
+    let name: String = serde_json::from_str(words.get(at)?.get()).ok()?;
+    *words.get_mut(at)? = to_raw_value(self.names.get(&name)?).ok()?;
+    serde_json::to_string(&words).ok()
+  }
+}
+
+/// The place where two texts part, with a little before it.
+fn parted(was: &[String], now: &[String]) -> [String; 2] {
+  let at = was.iter().zip(now).take_while(|(one, two)| one == two).count();
+  let (one, two) = (was.get(at).map_or("", String::as_str), now.get(at).map_or("", String::as_str));
+  let same = one.chars().zip(two.chars()).take_while(|(a, b)| a == b).count();
+  [one, two].map(|text| if text.is_empty() { "no call".to_owned() } else { text.chars().take(40).chain(" ... ".chars()).chain(text.chars().skip(same.saturating_sub(80).max(40)).take(400)).collect() })
+}
+
+/// An ask that is open while nothing that it names can wake it.
+fn silent(said: &Heard) -> Option<String> {
+  let (ask, _) = said.waits.iter().find(|(_, names)| names.as_array().is_none_or(Vec::is_empty))?;
+  Some(format!("{ask} is open and waits for nothing"))
+}
+
+/// Play on from the step that gave a sandbox another text: a person speaks, a model answers three times, and files are asked for. The sandbox is
+/// thrown away after it. A text passes when nothing raises, each call has the words that the world takes, no ask waits for nothing,
+/// and a model is asked.
+async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut open: Vec<String>) -> Result<(), String> {
+  let (mut row, mut asked) = (row, 0);
+  let mut take = |said: &Heard, row: &mut i64, open: &mut Vec<String>| -> Result<(), String> {
+    for call in &said.calls {
+      *row += 1;
+      let kind = kind(call);
+      if asks(kind) {
+        Call::of(call)?;
+        open.push(format!("{kind}{row}"));
+      }
+      asked += usize::from(kind == "reply");
+    }
+    silent(said).map_or(Ok(()), Err)
+  };
+  take(said, &mut row, &mut open)?;
+  let mut event = json!(["message", "@furb", "", "", "A message, to see whether this text still hears and answers."]);
+  let mut words = WORDS.iter();
+  loop {
+    row += 1;
+    let said = hear(sandbox, (at, row), &event.to_string()).await.map_err(|why| format!("after {event:.200} {why}"))?;
+    take(&said, &mut row, &mut open)?;
+    let Some(next) = open.iter().position(|name| ["reply", "first_programs", "files"].iter().any(|kind| name.starts_with(kind))) else { break };
+    let name = open.swap_remove(next);
+    let value = if name.starts_with("files") {
+      json!([])
+    } else {
+      let Some(word) = words.next() else { break };
+      json!([word, 10])
+    };
+    event = json!(["done", name, value, null]);
+  }
+  if asked == 0 { Err("a person spoke, and no model was asked".to_owned()) } else { Ok(()) }
+}
+
+/// A sandbox on these texts that has lived nothing, for who throws it away. Most of a boot is the start of Python and of its library, so
+/// that comes from a snapshot which other texts gave over the same kernel.
+async fn newborn(snapshots: &Path, texts: &Texts, interpreter: &Interpreter, chance: i64) -> Result<Sandbox, String> {
+  let raised = |why: furb_agent::Fault| why.to_string();
+  let said = texts.said();
+  if !texts.kernel.contains("case [\"begin\", ") {
+    return interpreter.wake(&interpreter.boot(&said).await.map_err(raised)?, chance).await.map_err(raised);
+  }
+  let path = snapshots.join(format!("{}.{}", digest(texts.kernel.as_bytes()), interpreter.name()));
+  let mut sandbox = interpreter.open(&Start { snapshot: &path, texts: &said, size: 0, chance }).await.map_err(raised)?;
+  sandbox.step(0.0, 0, json!(["begin", texts.engine, texts.kits]).to_string().as_bytes()).await.map_err(|why| why.to_string())?;
+  Ok(sandbox)
+}
+
+/// Whether a new agent can live on these texts.
+pub(crate) async fn created(snapshots: &Path, texts: &Texts, interpreter: &Interpreter) -> Result<(), String> {
+  let mut sandbox = newborn(snapshots, texts, interpreter, 1).await.map_err(|why| format!("it does not run: {why}"))?;
+  let went = match hear(&mut sandbox, (0.0, 1), &json!(["created", "new", "model"]).to_string()).await {
+    Ok(said) => stir(&mut sandbox, (1, 0.0), &said, Vec::new()).await,
+    Err(why) => Err(why.to_string()),
+  };
+  went.map_err(|why| format!("in a new agent: {why}"))
+}
+
+/// Give an agent new texts as it stands, in a copy that is thrown away, and stir it.
+pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[String]), interpreter: &Rc<Interpreter>) -> Result<(), String> {
+  let went = async {
+    let log = Log::look(log)?;
+    let (from, (mut row, at)) = (snapshot(&log, snapshots, interpreter, None)?.0, log.last()?);
+    let mut open: Vec<String> = log.open_calls()?.into_iter().map(|call| call.name).collect();
+    drop(log);
+    let mut sandbox = opened(from).await?.sandbox;
+    let mut last = Heard::default();
+    for said in said {
+      for call in &last.calls {
+        row += 1;
+        if asks(kind(call)) {
+          open.push(format!("{}{row}", kind(call)));
+        }
+      }
+      row += 1;
+      last = match hear(&mut sandbox, (at, row), said).await {
+        Ok(said) => said,
+        Err(why) => return Ok(Err(why.to_string())),
+      };
+    }
+    Ok::<_, Fault>(stir(&mut sandbox, (row, at), &last, open).await)
+  }.await;
+  went.unwrap_or_else(|why| Err(why.to_string())).map_err(|why| format!("in the agent {agent} as it stands: {why}"))
+}
+
+async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
+  let Asked { log, snapshots, kit, text, given } = asked;
+  let (texts, chance, past) = {
+    let log = Log::look(log)?;
+    let (from, texts) = snapshot(&log, snapshots, &interpreter, None)?;
+    (texts, from.chance, log.past(0, None)?)
+  };
+  let past: Vec<Past> = past.into_iter().filter(|event| !matches!(kind(&event.said), "furb" | "kit")).collect();
+  let mut told = Told { past: past.len(), ..Told::default() };
+  let mut other = texts.clone();
+  other.after(&event(kit, text, given).to_string())?;
+  let sandbox = match newborn(snapshots, &other, &interpreter, chance).await {
+    Ok(sandbox) => sandbox,
+    Err(why) => return Ok(Told { broke: Some(format!("it does not run: {why}")), ..told }),
+  };
+  let mut two = Side { sandbox, names: HashMap::new(), silent: None };
+  let mut one = Side { sandbox: newborn(snapshots, &texts, &interpreter, chance).await.map_err(Fault::Refused)?, names: HashMap::new(), silent: None };
+  for event in &past {
+    let Ok(was) = one.step(event, &event.said).await else { break };
+    match two.step(event, &event.said).await {
+      Ok(is) => {
+        told.played += 1;
+        if was != is {
+          told.differ += 1;
+          if told.first.len() < SHOWN {
+            let [was, is] = parted(&was, &is);
+            told.first.push([event.said.chars().take(200).collect(), was, is]);
+          }
+        }
+        if let (Some(why), None) = (two.silent.take(), &one.silent) {
+          told.broke = Some(format!("on the past, at row {}: {why}", event.row));
+          return Ok(told);
+        }
+      }
+      Err(why) => {
+        told.broke = Some(format!("on the past, at row {}, after {:.200} {why}", event.row, event.said));
+        return Ok(told);
+      }
+    }
+  }
+  drop((one, two));
+  told.broke = stand(log, snapshots, ("that lived this", &[event(kit, text, given).to_string()]), &interpreter).await.err();
+  Ok(told)
+}
+
+/// The whole life of the process that runs a trial: what it was asked stands in its folder, and what it tells goes out as one line.
+pub(crate) async fn run(folder: &Path, interpreter: Rc<Interpreter>) -> Result<()> {
+  let path = folder.join("ask.json");
+  let asked = serde_json::from_slice(&fs::read(&path).map_err(Fault::at(&path))?)?;
+  let told = tried(&asked, interpreter).await?;
+  writeln!(io::stdout(), "{}", json!(told)).map_err(Fault::at(folder))
+}

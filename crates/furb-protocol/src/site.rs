@@ -1,7 +1,7 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site};
 use serde_json::{Map, Value, json};
-use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process, thread, time::Duration};
+use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process, thread, time::{Duration, UNIX_EPOCH}};
 
 /// Each try for the socket comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -12,6 +12,18 @@ const STARTS: u32 = 20;
 
 pub(crate) fn socket(site: &Site) -> PathBuf {
   site.session.join("socket")
+}
+
+pub(crate) fn build(program: &Path) -> Option<String> {
+  let file = fs::metadata(program).ok()?;
+  Some(format!("{:x}-{:x}", file.modified().ok()?.duration_since(UNIX_EPOCH).ok()?.as_nanos(), file.len()))
+}
+
+/// The daemon notes in `build.json` which build opened the session last.
+pub(crate) fn newer(site: &Site, mine: Option<&String>) -> bool {
+  let now = env::current_exe().ok().and_then(|path| build(&path));
+  let note: Value = fs::read(site.session.join("build.json")).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
+  now.is_some() && now.as_ref() != mine && now.as_deref() == note.get("good").and_then(Value::as_str)
 }
 
 /// One holds it from before it compiles its interpreter until it ends.
