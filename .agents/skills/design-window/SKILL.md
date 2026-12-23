@@ -90,6 +90,7 @@ crate gives the command and the first line, so the window knows no machine and n
 and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
 
 An open window goes over to a newer build only once that build showed this very session, in a process of its own with a copy of what the widgets keep and no terminal (88).
+The same program in another folder, by the time and size of its file, is no newer build: the window takes the texts of that folder and begins nothing again (92). Most landings change no Rust: seven in a row had the same bytes, and each one started every window anew.
 One that fails, or that shows nothing in 60 s, never gets the window: it stays as it is, with the text in the input, and one line says why. It costs a second process for about 2 s at each newer build. Refused:
 
 - It becomes the new build and comes back when that fails (62): a program that ends at once brings nothing back, and the folder of the build before can be gone.

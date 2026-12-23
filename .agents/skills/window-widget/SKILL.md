@@ -95,6 +95,7 @@ key = len(calls), len(running())
 if key != cache.key: cache.key, cache.rows = key, sorted(...)
 ```
 
+- What many widgets ask in one frame, such as what runs, is worked out once in it: put `@once` on a function that takes no words. Multiply before you write a filter with `show()` in it: agents, times calls, times the kits that have a say. The list of the agents asked each kit whether to hide each open call, twice for each agent: 14,750 questions and 290 ms for one frame, and 11 ms with `@once`.
 - Draw only the rows that fit. Slice the list first, then make the nodes.
 - `again(1 - me.now % 1)` draws at the next second, for seconds that show, and only while something runs. `spin()` asks for the next turn itself. A widget that calls `again()` with nothing to show keeps a core busy all night.
 - Work on a long text, such as a diff, once for each text, by `functools.lru_cache` or a dict under the name of its call.
@@ -102,6 +103,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 ## A wrap meets other kits
 
 - `below` can be `None`, and another kit can have made it something else. Look at `below[0]` before you go into it, and give it back untouched when it is not what you know.
+- The foot is a `row` of keys, and one `text` only while the pointer tells something. What you add at its right is a `text(..., w=...)` of its own after a `text("", grow=True)`, since `right` of a cell in a row gets only what that cell has. A kit that asked for a `text` there showed nothing for days, and no check saw it: seek its words in the real window.
 - To change a node inside, search it by its kind and its value, as the node `"e"` whose value is the draft, and never by its place: a new frame around the input hid the words of a kit that counted places.
 - What you add to a row takes room from it. At 60 columns, leave it out.
 - A fault in a widget shows as a line and the part below stands in. It says the line of your file: read it in the images, since the window goes on.
@@ -121,5 +123,6 @@ WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done
 ```
 
 A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
+A scenario that needs files of a person gives them as a third part, `{"path below home": text}`, and gets a `HOME` of its own, `w.base / "person"`.
 Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. See the check fail once, with the act that it holds taken out.
 A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.
