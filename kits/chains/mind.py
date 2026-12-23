@@ -12,7 +12,7 @@ async def consult(shape, message, source="", model="", keep=None, craft=()):
   try: return await prompt(shape, message, name)
   finally: retire(name).heard = True
 
-async def aside(label="work", keep=None):
+async def handover(label="work", keep=None):
   """Hand each prompt that you still owe to a copy of you, so that you are free to talk. Its answers are yours."""
   name = await chain(label, me.name, keep=keep)
   for p in [*prompts.values()]:
@@ -28,7 +28,7 @@ def _begin(label, source, model, keep, craft):
   if keep is not None:
     if source != me.name: raise Refused("keep picks from your own past. A copy of another chain cuts its own: craft=[\"forget(lambda turns: turns[:40], '')\"]")
     own = {id(t) for t in _picked(keep)}
-    given["cut"] = f"{len(turns)}.{len(_cuts)}"
+    given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in turns if id(t) not in own]
   return mind(label, source, model or ("" if source else me.model), given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
 

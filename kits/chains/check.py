@@ -1,12 +1,12 @@
 """A copy reads of the past exactly what its source picked for it, one moment gives each copy its own cut, and what is handed on or asked once comes home."""
 PROGRAMS = [
   "await chain('reader')", "a = chain('me', me.name)", "chain('cut', me.name, keep=lambda turns: turns[-3:])", "await chain('ready', craft=['print(1)', 'await bash(\"timed\")'])", "await chain('x', me.name, keep=['none'])",
-  "await consult(int, 'myself')", "await consult(int, 'both', me.name, keep=lambda turns: turns[:4])", "await aside()", "chain('x', 'other', keep=len)",
+  "await consult(int, 'myself')", "await consult(int, 'both', me.name, keep=lambda turns: turns[:4])", "await handover()", "chain('x', 'other', keep=len)",
 ]
-WORDS = {("consult", "shape"): ("int", "int"), ("chain", "keep"): ("[]", []), ("consult", "keep"): ("[]", []), ("aside", "keep"): ("[]", []), ("chain", "source"): ("mind1", "mind1"), ("consult", "source"): ("mind1", "mind1"), ("chain", "craft"): ("['pass']", ["pass"]), ("consult", "craft"): ("['pass']", ["pass"])}
+WORDS = {("consult", "shape"): ("int", "int"), ("chain", "keep"): ("[]", []), ("consult", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("chain", "source"): ("mind1", "mind1"), ("consult", "source"): ("mind1", "mind1"), ("chain", "craft"): ("['pass']", ["pass"]), ("consult", "craft"): ("['pass']", ["pass"])}
 PLANTS = [
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
-  ("two copies of one moment get one cut", '{len(turns)}.{len(_cuts)}"', '{len(turns)}"'),
+  ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a chain that was asked once stays", "  finally: retire(name).heard = True", "  finally: pass"),
   ("a prompt that is handed on is answered by nobody", "    if p.id in prompts: close(got, p.id)\n", "    pass\n"),
@@ -57,7 +57,7 @@ def once(texts, Walk):
 def hands(texts, Walk):
   """What the copy answers is the answer of its source. When the copy gives none, the source is asked again and reads why."""
   for value, error in (7, None), (None, "it was retired"):
-    w, give = begun(texts, Walk); w.step("prompt", "prompt99", "int", "the work", []); give("await aside()")
+    w, give = begun(texts, Walk); w.step("prompt", "prompt99", "int", "the work", []); give("await handover()")
     [(name, _)] = waiting(w, "mind"); w.give(name, "work")
     [(name, words)] = waiting(w, "prompt")
     if words[:2] != ["work", "int"] or "prompt99" not in words[2]: return f"the copy is asked {words}"
