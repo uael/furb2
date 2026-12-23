@@ -98,7 +98,7 @@ mod tests {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     assert_eq!(paths(root, "LOOK"), ["src/look.rs"]);
     let found = paths(root, "s");
-    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/session/back.rs"), "{found:?}");
+    assert!(found.iter().position(|path| path == "src/session.rs") < found.iter().position(|path| path == "src/lib.rs"), "{found:?}");
     assert_eq!(paths(root, "target"), [""; 0]);
   }
 }

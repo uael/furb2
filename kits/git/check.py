@@ -1,12 +1,13 @@
 """The changes that a person reads are those of the folder, new files too, and to look changes nothing of git. A commit takes the paths that it names alone."""
 PROGRAMS = ["d = await changes()", "await commit('x', ['a.py'])", "await pull_request('t', 'words')"]
 COMMANDS = ["/changes", "/commit all of it"]
+LINES = {"/pull_request The door is red": {"title": "The door is red"}}
 WORDS = {("commit", "paths"): ("['a']", ["a"])}
 PLANTS = [
   ("a new file is no change", "git add -A -N . && ", ""),
   ("to look changes the index of a person", 'export GIT_INDEX_FILE="$own"; ', ""),
   ("a commit takes what nobody named", "git commit -q -F - -- {those}", "git commit -q -a -F -"),
-  ("an agent pays for a diff that a person reads", "if not asking.get() or not asking.get().who: return got", "if True: return got"),
+  ("an agent pays for a diff that a person reads", "  return f\"{len(re", "  return got; f\"{len(re"),
 ]
 
 def _shell(command, stdin, room):
@@ -29,8 +30,9 @@ def looks(texts, Walk):
         name, (kind, _, words) = found
         w.give(name, _shell(words[0], words[1], room) if kind == "bash" else w.good(kind, words))
     reply = lambda code: (w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100]), settle())
-    reply("d = await changes()\nprint(d)")
-    read = "\n".join(t[1] for t in w.furb.history + w.furb.inbox)
+    reply("print(await changes())")
+    read = w.disk.get(".furb/git/changes.diff", "")
+    if "+fresh" in "\n".join(t[1] for t in w.furb.history + w.furb.inbox): return "the agent reads a diff that people read"
     if missing := [one for one in ("+++ b/a.py", "-two", "+2", "-gone", "b/new é.py", "+fresh", "+s") if one not in read]: return f"the diff lacks {missing}: {read[-1500:]}"
     w.command("/changes"); settle()
     shown = w.disk.get(".furb/git/changes.diff", "")

@@ -1,6 +1,8 @@
 # The kernel of a window. It stands after interpreter/kernel.py, whose loop, library and seal serve here too. A window hears the events of
 # one moment in one step, and gives back what the person does and the tree of widgets that he sees. It names no widget.
 
+def close(): pass  # what an agent must not call is refused in its own names, and a window has none
+
 def begin(engine, kits, space):
   global furb
   furb = sys.modules["window"] = types.ModuleType("window")

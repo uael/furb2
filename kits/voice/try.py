@@ -27,7 +27,7 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # builds = true
 # args = ["real"]
 # ///
-import getpass, array, asyncio, contextlib, json, math, os, pathlib, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, contextlib, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -188,6 +188,21 @@ class Yard:
     with contextlib.closing(sqlite3.connect(f"file:{self.session / agent / 'log'}?mode=ro", uri=True)) as db:
       rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
+
+
+  def waits(self):
+    """For each thing that he said: its text, the seconds until a model was asked, and from there those until the voice spoke, or None where that never came."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
+      rows = db.execute("select at, kind, said from entry where kind in ('message', 'reply', 'say') and undone is null order by row").fetchall()
+    found = []
+    for at, kind, said in rows:
+      if kind == "message" and json.loads(said)[3].startswith("voice"):
+        found.append([json.loads(said)[4], at, None, None])
+      elif found and kind == "reply" and found[-1][2] is None:
+        found[-1][2] = at
+      elif found and kind == "say" and found[-1][2] and found[-1][3] is None:
+        found[-1][3] = at
+    return [(text, asked and asked - at, spoke and spoke - asked) for text, at, asked, spoke in found]
 
 
 class Phone:
@@ -645,6 +660,10 @@ async def real():
       first, late = await tells("Salut, tu peux me dire combien il y a de fichiers dans ce dossier ?", "a first answer", 90)
       faults += [f"it answers late: {first} after {late:.1f} s"] * (late > 20)
       await until("the count", lambda: any("3" in one or "trois" in one.lower() for one in phone.texts("furb")), 60)
+      known = len(phone.texts("furb"))
+      await tells("Attends, je cherche un truc, dis rien.", None, 0)
+      await asyncio.sleep(12)
+      faults += [f"it speaks while he looks for something: {phone.texts('furb')[known:]}"] * (len(phone.texts("furb")) > known)
       first, late = await tells("Écris-moi un module Python qui lit ces fichiers et calcule l'âge moyen, avec des tests complets, et lance-les.", "what begins", 90)
       await until("the work in other hands", lambda: yard.log("ask", True), 30)
       faults += [f"what begins comes late: {late:.1f} s"] * (late > 20)
@@ -670,8 +689,12 @@ async def real():
     for at, event in phone.events:
       if event["is_"] in ("sent", "furb"):
         print(f"{at - start:6.1f} s  {'he   ' if event['is_'] == 'sent' else 'voice'}  {event['text']}")
+    for text, asked, spoke in yard.waits():
+      print(f"  {asked or 0:5.1f} s until the model was asked, {f'then {spoke:.1f} s until the voice spoke' if spoke else 'and the voice stayed quiet'}: {text[:60]}")
+      faults += [f"something held his words for {asked:.1f} s before a model was asked: {text}"] * bool(asked and asked > 3)
     faults += [f"he says tu, and it says vous: {text}" for text in phone.texts("furb") if "vous" in text.lower()]
     for text in phone.texts("furb"):
+      faults += [f"it begins with a word that says nothing: {text}"] * bool(re.match(r"(d'accord|ok|okay|très bien|ça marche|compris|noté|parfait)\b", text.lower().replace("’", "'")))
       faults += [f"not made to be heard: {text}"] * (len(text) > 350 or any(mark in text for mark in ("`", "http", "/", "**", "\n-", "main")))
     faults += [f"it raises: {text[-600:]}" for text in {words[-1] for words in yard.log("say", True) if "Traceback" in str(words[-1])}]
   print("\n".join(faults) or "real: holds")

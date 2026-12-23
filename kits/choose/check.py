@@ -132,7 +132,19 @@ def plain(w):
   w.until("▎ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
   w.until("▎ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
+def fields(w):
+  """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
+  w.until("● script"); w.type("Go\r")
+  w.until("▎ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter goes on"); w.type("2\r")
+  w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
+  w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
+  w.kill(); w.daemon(); w.open()
+  w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("enter answers"); w.type("all\r")
+  w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash, why: it is small")
+
 WINDOWS = {
+  "fields": ("""got = await ask({"ok": bool, "how": typing.Literal["squash", "merge"], "why": str}, "May it land?", to="@people")
+say(f"got {[got[k] for k in ('why', 'how', 'ok')]}")""", fields),
   "plain": ("""one = await ask(bool, "Shall I?", to="@people")
 two = await ask(int, "How many?", to="@people")
 three = await ask(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
