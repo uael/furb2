@@ -68,4 +68,13 @@ def late(texts, Walk):
   told = [text for name, text in w.furb.turns + w.furb.news if name.removeprefix("from ") == "./AGENTS.md"]
   if not told or "rule 0" in told[-1]: return f"the model reads of ./AGENTS.md at last {told[-1:]}"
 
-SCENES = {"an older look answers last": late}
+def forgets(texts, Walk):
+  """A mind that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
+  w = Walk(texts, ["memory"])
+  def settle():
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
+  w.say(""); settle()
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
+  judge(w, w.rule)
+
+SCENES = {"an older look answers last": late, "rules outlive a compaction": forgets}

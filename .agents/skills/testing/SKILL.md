@@ -33,6 +33,8 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - A random kill seldom meets a short window. Name each place between a store and its effect, and stop the process there.
 - A run of random faults counts what each kind of fault met, and fails when it never met one. That rule must act at the size that the check really runs.
 - Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
+- A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the mind read.
+- Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
 - A fault that needs one order of events gets a scene in the `check.py` of its kit: random walks meet that order less often with each kit that comes.
