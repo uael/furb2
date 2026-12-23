@@ -199,7 +199,7 @@ KERNEL_PLANTS = [
   ("a program is undone and its agent stands still", "    t.cancel(text)\n    furb.hearer(t.by).unread = True\n", "    t.cancel(text)\n"),
   ("what is let go takes its results along", "        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)\n", "        pass\n"),
   ("the code of furb is read as it was before its change", '  furb.source = code\n  source("furb", code)\n', "  furb.source = code\n"),
-  ("another kernel loses what runs", '("out", "lines", "program", "loop", "lost")', '("out", "lines", "program", "lost")'),
+  ("another kernel loses what runs", '"program", "loop", "lost"', '"program", "lost"'),
   ("a call that nobody awaits is silent", "  warnings.showwarning = warned\n", "  warnings.showwarning = lambda *a, **k: None\n"),
   ("a copy lets the collector run the cleanup of its source", "  lost.append((tasks, ", "  lost.append((set(), "),
   ("what wakes in a copy goes on in it", "is t] if on is not None else ()", "is t] if False else ()"),

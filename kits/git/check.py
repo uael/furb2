@@ -13,8 +13,9 @@ PLANTS = [
 ]
 
 def _shell(command, stdin, room):
-  import subprocess
-  got = subprocess.run(["bash", "-o", "pipefail", "-c", command], input=stdin, cwd=room, capture_output=True, text=True)
+  import os, subprocess
+  env = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # below a hook, GIT_DIR names the repository that is judged
+  got = subprocess.run(["bash", "-o", "pipefail", "-c", command], input=stdin, cwd=room, capture_output=True, text=True, env=env)
   return [got.returncode, got.stdout + got.stderr]
 
 def looks(texts, Walk):
@@ -84,12 +85,23 @@ def reviews(texts, Walk):
     (at / "threads").write_text((at / "threads").read_text() + line("T1", "a.py:2", "uael", "🤖 so it is"))
     if "bob: news" not in run("print(await threads(wait=True))"): return "what a person said next did not end the wait"
 
-SCENES = {"the changes of a repository": looks, "the threads of a review": reviews}
+def outside(texts, Walk):
+  """Below a hook git names the repository that is judged, and the one that a scene makes writes nothing there."""
+  import os, pathlib, tempfile
+  with tempfile.TemporaryDirectory() as room:
+    _shell("git init -q .", "", room)
+    held = lambda: [(one.name, one.read_bytes()) for one in sorted(pathlib.Path(room, ".git").iterdir()) if one.is_file()]
+    before, was = held(), os.environ.get("GIT_DIR")
+    os.environ["GIT_DIR"] = f"{room}/.git"
+    try: found = looks(texts, Walk)
+    finally: os.environ.pop("GIT_DIR") if was is None else os.environ.update(GIT_DIR=was)
+    return found or ("a scene writes into the repository from outside" if held() != before else None)
+
+SCENES = {"a repository from outside": outside, "the changes of a repository": looks, "the threads of a review": reviews}
 
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
-  import subprocess
-  subprocess.run("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py && echo fresh > b.py", shell=True, cwd=w.room, check=True)
+  assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py && echo fresh > b.py", "", w.room)[0] == 0
   w.until("● script"); w.type("Go\r"); w.until("ready")
   w.type("/changes\r"); w.until("Changes  2 files|Changes  3 files"); w.until("− two"); w.until(r"\+ 2"); w.until("b.py")
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("say two\r"); w.until("say two"); w.until("1 comment")
@@ -100,12 +112,13 @@ def reads(w):
 
 def shows_threads(w):
   """What reviewers said stands at its line, also at one that did not change. A comment that GitHub does not take stays."""
-  import json, subprocess
-  subprocess.run("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", shell=True, cwd=w.room, check=True)
+  import json
+  assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py", "", w.room)[0] == 0
   (w.room / ".furb/git").mkdir(parents=True)
+  (w.room / ".furb/git/.gitignore").write_text("*\n")
   (w.room / ".furb/git/threads.jsonl").write_text("\n".join(json.dumps(one) for one in [{"id": "T1", "at": "a.py:2", "who": "ada", "said": "why **two**"}, {"id": "T2", "at": "far.py:9", "who": "bob", "said": "and here"}]))
   w.until("● script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here")
-  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub")
+  x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
   w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
 
 WINDOWS = {"shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}

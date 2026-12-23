@@ -47,6 +47,7 @@ RESULTS = {'results': [{'url': 'https://x.y', 'title': 'X', 'publish_date': '202
 CASES = {
   'html': (['page', '{at}/html'], 0, WANT, None, ("SKIPPED = {'script', ", "SKIPPED = {")),
   'link': (['page', '{at}/moved'], 0, '({at}/deep/next?x=1)', None, ("return answer.geturl(),", "return url,")),
+  'for good': (['page', '{at}/kept'], 0, '({at}/deep/next?x=1)', None, ("return self.http_error_302(", "return None and self.http_error_302(")),
   'table': (['page', '{at}/html'], 0, '| --- | --- |\n| a | 1 |', None, ("if self.rows == 1:", "if self.rows == 9:")),
   'item': (['page', '{at}/html'], 0, '\n1. first\n2. second\n', None, ("if not (self.out and MARK.fullmatch(self.out[-1])):", "if True:")),
   'code': (['page', '{at}/html'], 0, '\n    return "a  b"\n', None, ("self.put(data if self.pre else", "self.put(data if False else")),
@@ -76,8 +77,8 @@ class Web(http.server.BaseHTTPRequestHandler):
       pass  # it read enough
 
   def do_GET(self):
-    if self.path == '/moved':
-      return self.give(b'', 'text/plain', 302, Location='/deep/html')
+    if self.path in ('/moved', '/kept'):
+      return self.give(b'', 'text/plain', 302 if self.path == '/moved' else 308, Location='/deep/html')
     pages = {'html': (HTML.encode(), 'text/html; charset=utf-8'), 'text': (b'a  <b>\n', 'text/plain'), 'latin': ('caf\u00e9'.encode('latin-1'), 'text/plain; charset=latin-1'),
       'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<div id=root></div><script>go()</script>', 'text/html')}
     name = self.path.split('/')[-1]

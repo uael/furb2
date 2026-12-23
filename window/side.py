@@ -1,6 +1,6 @@
 """side: who works in this session, one card for each agent, and a press on a card opens its work in the room."""
 
-aside = state("side", shut=False)
+aside = state("agents", show=None)  # whether a person wants the list. While he said nothing it stands once a second agent works
 over = types.SimpleNamespace(open=False, first=0)  # whether the list stands over a narrow window, and the first card of it
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
@@ -35,7 +35,7 @@ def card(agent, how):
 def side():
   """The list at the right of the room. It scrolls, and says what stands below. In a narrow window it stands over the room when a person asks for it."""
   narrow = me.wide < 110
-  if not over.open if narrow else aside.shut: return None
+  if not (over.open if narrow else len(living()) > 1 if aside.show is None else aside.show): return None
   wide, blank = min(38 if me.wide >= 140 else 32, me.wide - 4), text(rest=(" ", ""))
   cards = ordered()
   tall, high = [2 + bool(how[3]) for _, how in cards], me.height - 3
@@ -56,7 +56,7 @@ def _(rows): over.first += 1 if rows > 0 else -1
 @key("ctrl+b")
 def _():
   if me.wide < 110: over.open = not over.open
-  else: aside.shut = not aside.shut
+  else: aside.show = not me.beside
 @key("esc")
 def _():
   if not over.open: return False
