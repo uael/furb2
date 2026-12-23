@@ -68,7 +68,7 @@ A person reads this code, not only an agent. He opens a crate at its `lib.rs`, a
 
 mod keeper;
 
-/// Asks the job in `folder` to stop. It stays open until [`end`] gives its end.
+/// Asks the job in `folder` to stop. It stays open until [`run`] gives its end.
 pub fn stop(folder: &Path) -> io::Result<()> {
     keeper::stop(folder)
 }
