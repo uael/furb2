@@ -180,7 +180,7 @@ def undone(text, which=None):
 
 def back(to, model, stands, given):
   """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
-  over = {id for id in furb.calls if id not in stands} | {id for id, p in furb.asks.items() if p.asker[:1] not in "@" and p.asker != furb.me.name and id not in stands}
+  over = {id for id in furb.calls if id not in stands} | {id for id in furb.asks if "." in id and id not in stands}
   left = [x for x in (furb.running | furb.calls).values() if x.by and (x.id in furb.running or x.id in over)]
   detach(lambda context: context.get(program, ""))
   for x in left:
@@ -189,7 +189,7 @@ def back(to, model, stands, given):
     a = furb.calls.pop(id, None)
     if id in furb.asks: furb.end(furb.asks[id])
     if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
-      if a.what[0] in ("files", "read"): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
+      if a.what[0] in ("files", "read") or a.what[0] == "config" and not any(a.what[1][1:]): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
       else: a.cancel()
   for a in furb.calls.values():
     if a.by:  # who awaited it is gone, so its end is told
@@ -281,6 +281,7 @@ def step(data):
   if event[0] == "answered":  # of a person. answer() asks the same of an agent. A value that does not fit raises here, and the host undoes the step
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
+    if a := furb.calls.get(id): furb.to_inbox(f"{who} about {id}: {' '.join(a.what[1][2].split())[:100]}", str(value), row=loop.row)  # his words alone stand under his name, also when a program takes the value
     event = "done", id, value, None
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])

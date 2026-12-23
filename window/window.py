@@ -19,7 +19,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, beside=False)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, beside=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -273,12 +273,14 @@ def press(name, *x):
 
 def words(f, rest):
   """The words after a command, each in the type that the signature gives. The last text takes the rest of the line."""
-  takes = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
+  every = [p for p in inspect.signature(f).parameters.values() if p.kind is not p.VAR_KEYWORD]
+  takes, only = [p for p in every if p.kind is not p.KEYWORD_ONLY], "|".join(p.name for p in every if p.kind is p.KEYWORD_ONLY)
   got, named = [], {}
+  while only and (m := re.search(rf"(?:^|\s)({only})=(\S+)\s*$", rest)): named[m[1]] = m[2]; rest = rest[:m.start()]
   for i, p in enumerate(takes):
     rest = rest.strip()
     if not rest: break
-    while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in takes]: named[m[1]] = m[2]; rest = rest[m.end():]
+    while (m := re.match(r"(\w+)=(\S+)\s*", rest)) and m[1] in [q.name for q in every]: named[m[1]] = m[2]; rest = rest[m.end():]
     if not rest or p.name in named: continue
     one, rest = (rest, "") if i == len(takes) - 1 or p.kind is p.VAR_POSITIONAL else (rest.split(None, 1) + [""])[:2]
     got.append(p.annotation(one) if p.annotation in (int, float) else one)
@@ -426,6 +428,19 @@ def over(agent, id, at, value=None, error=None):
   elif a.end is None: a.end, a.value, a.error = at, value, error
   live.pop((agent, id), None)
 
+def person(said): return next((p for p in me.people if p["name"] == "@" + said.lstrip("@")), None)
+def others(): return [p for p in me.people if p["name"] != "@" + me.who]
+
+def gathered(who, may, all_):
+  """Who this person is, and who else is there. What changed of the others shows as a line, but not what stood when the window came."""
+  was, me.who, me.may, me.people = {p["name"]: p for p in me.people}, who[1:], may, all_
+  if not was: return
+  for name in was.keys() | {p["name"]: p for p in all_}.keys() if who in was else ():
+    old, new = was.get(name), person(name)
+    if name == who or old == new: continue
+    told = f"the invitation of {name} ended" if not new else f"{name} may {new['may']} now" if not old or old["may"] != new["may"] else f"{name} {'is here' if new['here'] else 'left'}" if old["here"] != new["here"] else ""
+    if told: put("note", me.now, text=told, style="faint")
+
 def asks(agent, id):
   """Who asked an agent this, when it was a person. What agents ask each other shows at the one that asks, and in the view of the one that is asked."""
   who = (asked.get((agent, id)) or {}).get("who") or ""
@@ -544,12 +559,14 @@ def line(said):
   """One line of the socket."""
   match said:
     case {"entry": f}: entry(**f)
+    case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
     case {"open": entries}:
       for f in entries: calls.setdefault((f["agent"], f"{f['said'][0]}{f['row']}"), Call(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
     case {"older": entries, "agent": agent}: older(entries, agent)
-    case {"kept": key}:
+    case {"kept": key, **more}:
+      if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
       if one := state("sent").get(key):
-        if one["text"]: one["got"] = True
+        if one["text"] and not more.get("text"): one["got"] = True
         else: del state("sent")[key]
         me.dirty = True
     case {"refused": key, "why": why}:
@@ -620,7 +637,7 @@ def receive(kind, *x):
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
       for name in agents: ends(name)
-      do("send", {"who": me.who, "entries": {**me.last}, **({} if me.last else {"last": 400})})
+      do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now

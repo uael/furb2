@@ -65,27 +65,19 @@ class Large(Play):
     return took, self.most
 
   def grow(self, agents):
-    """Give the store so many agents like the main one. What stands before its saved pages is not played again, so there each gets bytes of its own."""
-    db = sqlite3.connect(self.place / "log")
-    db.execute("pragma synchronous = off")
-    [(saved,)] = db.execute("select saved from agent where name = 'main'").fetchall()
-    rows = db.execute("select log.row, log.cause, log.at, log.kind, log.key, entry.said from log join entry on entry.n = log.n where log.agent = 'main' order by log.row").fetchall()
+    """Give the session so many agents like the main one, each with a file of its own. What stands before the saved pages is not played again, so there each gets bytes of its own."""
+    rows, size = 0, 0
     for n in range(1, agents):
-      name, lines, longs = f"agent{n}", [], []
-      for row, cause, at, kind, key, said in rows:
-        if row <= saved and len(said) > 4096: said = said[:-1] + f',"{name} {row}"]' if kind == "done" else said
-        long = hashlib.sha256(said.encode()).hexdigest() if len(said) > 4096 else None
-        if long: longs.append((long, said))
-        lines.append((name, row, cause, at, kind, key, None if long else said, long))
-      db.executemany("insert or ignore into long values(?, ?)", longs)
-      db.executemany("insert into log(agent, row, cause, at, kind, key, said, long) values(?, ?, ?, ?, ?, ?, ?, ?)", lines)
-      db.execute("insert into agent(name, base, saved, size) select ?, base, saved, size from agent where name = 'main'", [name])
-      db.execute("insert into page(agent, k, data) select ?, k, data from page where agent = 'main'", [name])
-      db.execute("insert into waits values(?, '{}')", [name])
-      db.commit()
-    count = db.execute("select count(*) from log").fetchall()[0][0]
-    db.execute("pragma wal_checkpoint(truncate)"); db.close()
-    return count, (self.place / "log").stat().st_size >> 20
+      log = self.place / f"agent{n}/log"; log.parent.mkdir(); shutil.copy(self.place / "main/log", log)
+      db = sqlite3.connect(log); db.execute("pragma synchronous = off")
+      for row, digest, said in db.execute("select row, long, long.said from log join long on digest = long where kind = 'done' and row <= (select saved from life)").fetchall():
+        said = said[:-1] + f',"agent{n} {row}"]'
+        new = hashlib.sha256(said.encode()).hexdigest()
+        db.execute("insert or ignore into long values(?, ?)", [new, said]); db.execute("update log set long = ? where row = ?", [new, row]); db.execute("delete from long where digest = ?", [digest])
+      db.execute("update life set first = replace(first, '\"main\"', ?)", [f'"agent{n}"'])
+      db.commit(); rows += db.execute("select count(*) from log").fetchone()[0]
+      db.execute("pragma wal_checkpoint(truncate)"); db.close(); size += log.stat().st_size
+    return rows, size >> 20
 
 def main():
   agents = int(sys.argv[1]) if len(sys.argv) > 1 else AGENTS

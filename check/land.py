@@ -5,7 +5,7 @@ The program that it built is then target/ready/furb of the main folder: the newe
 --after plays every check on main of now, in another tree. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
 
---look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
+--look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others: three of them, or each one when you name branches."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb]  # no check: a person or a program calls it
@@ -36,12 +36,12 @@ def clash(one, other):
 def look(names):
   """What waits to land. It moves nothing."""
   heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:lstrip=2)", "refs/heads", at=ROOT).split()
-  names = names or [name for name in heads if name != "land"]
+  names, most = names or [name for name in heads if name != "land"], 1000 if names else 3
   for n, name in enumerate(names):
     ahead, behind = must("git", "rev-list", "--left-right", "--count", f"refs/heads/{name}...main", at=ROOT).split()
     print(f"{name}: {ahead} commits, {behind} behind main, last {must('git', 'log', '-1', '--format=%h %ad %s', '--date=format:%H:%M', f'refs/heads/{name}', at=ROOT)[:120]}")
     for other in ["main", *names[n + 1:]]:
-      if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files)}")
+      if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files[:most])}{f' and {len(files) - most} more' * (len(files) > most)}")
 
 def tree(path):
   """A working copy that only this file moves, on main of now, with what the main folder has built."""
