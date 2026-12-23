@@ -34,7 +34,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - All work in one tree, and each part has an expert: `.furb/furb.toml` names them. The skill `team` says how they work, and `coordinate` what is so here: load it before you land, build beside others or open a worktree.
 - What a person says of the product becomes a line of `docs/stories.toml` or a rule in its place, in the same hour. No list keeps his words: `docs/AGENTS.md` says how.
 - Everyone waits for `cargo xtask check` at each step, so make it faster before you add to it.
-- The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first.
+- The first check in a clone puts two hooks in place: one refuses a commit by hand on `main`, the other pushes each commit to `origin` and tells what it broke. In a clone for a try take the remote away first and work on a branch, since the hook refuses a commit on `main` there too.
 - What a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit.
 - **Where a lesson or a rule of this repository goes**: to the first of these that can hold it, and there once. A type or a check. A comment beside the code. The `AGENTS.md` of the folder, for what only the work in that folder needs: here such a file does load where it applies, since furb names it at the first look there and brings it with the first change. A skill, for what several folders need. This file, for what each task needs. Any other Markdown comes back to nobody after a compaction.
 - This repository is written for strangers: no name, path, account or word of a person.

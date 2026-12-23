@@ -30,7 +30,7 @@ A reply that began before an account was full proves nothing of its limit when i
 In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
 `try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone in 0.3 s, and the whole takes 45 s.
-To see it by `check/eye.py`, give that a `HOME` with `.cache/furb-v2` linked, the files of the accounts, and a stand-in named `claude` first on the `PATH`, with `UV_CACHE_DIR` and `UV_PYTHON_INSTALL_DIR` at the real ones and `ANTHROPIC_BASE_URL` at a closed port.
+To see a state by an image, import `check/eye.py` in a script: `window = eye.windows()`, `base = window.stage("signs_in")`, `w = window.Window(base, 120, 40)`, then `eye.Hand(w).play([STEP, ..])`. The stage of a scenario has the `HOME`, the files of the accounts and the stand-in already.
 Each build that runs shares these files, the half written one of this tree too. So a new form gets a file of a new name, as `payer.json` beside `who.json`.
 
 When an open conversation leaves the account that has it in its cache:
