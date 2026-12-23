@@ -1,0 +1,2 @@
+about = "By ctrl+t or /plan the agent that you talk to thinks and answers alone: no file changes and no command runs until you take it back."
+default = true  # whether each agent runs it from its start

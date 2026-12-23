@@ -1,0 +1,18 @@
+goal = "He wants to talk before anything is done: one key, the input says so, the agent only answers, and the same key lets it work."
+model = '''
+try:
+  await bash("echo 'the door is open' > door.txt")
+  say("The door is open.")
+except Refused:
+  say("I would put one line into `door.txt`, and nothing else. Shall I?")
+'''
+steps = [
+  "keys=<ctrl+t>",
+  "until=script.* plan",
+  "keys=How would you open the door?<enter>",
+  "until=nothing else\\. Shall I",
+  "keys=<ctrl+t>",
+  "until=script(?!.* plan)",
+  "keys=Yes, do it<enter>",
+  "until=The door is open\\.",
+]

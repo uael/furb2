@@ -30,6 +30,8 @@ OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAsse
   ("window/widgets.py", "wake"): "the field of a state that says which command ends it", ("window/widgets.py", "/wake"): "the command for a state that names none",
   ("text/engine.py", "git"): "the program git, whose searches in a command it knows", ("check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
+  ("text/instructions.md", "plan"): "a plan that a drawing shows", ("crates/furb-log/src/entries.rs", "'plan'"): "a field: a subscription covers some of the cost",
+  ("crates/furb-log/src/lib.rs", "`plan`"): "the same field", ("crates/furb-protocol/src/lib.rs", "`plan`"): "the same field",
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
