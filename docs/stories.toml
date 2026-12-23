@@ -91,11 +91,28 @@ lines = [
   { says = "A stop ends what he meant and nothing else, also when a kill comes in between.", run = "breaks:stop,alone,cancel,shared", at = "crates/furb-session" },
   { says = "A stop takes the question of that work with it, and nothing of the program goes on.", run = "flows:halts", at = "kits/choose" },
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
-  { says = "He leaves the next task in sight for when this one is done.", at = "window" },
   { says = "He pauses all agents, or all but one, and none of them goes on by itself.", run = "walks:a pause", at = "kits/agents" },
   { says = "What he says to a paused agent wakes that one at once, with a short notice and no command more, and the others stay paused.", run = "flows:pauses", at = "kits/agents" },
   { says = "With an empty input the key up takes back the last message that still waits, and he can change it.", at = "window" },
   { says = "He lets an agent that is paused take a single step.", at = "kits/agents", run = "walks:a pause" },
+]
+
+[[story]]
+name = "work-in-sight"
+when = "now"
+ruled = 2026-12-23
+wants = "I ask for much at once and look away, and one glance tells me how far each thing is and what needs me."
+way = [
+  "He asks for several things and turns to other work.",
+  "He looks up in the middle and sees what is done, what is in work and what is left.",
+  "He takes first what waits for his look.",
+]
+lines = [
+  { says = "While long work that he asked for goes on, the window shows without a question which of its parts are done, which one is in work and which are left.", at = "window" },
+  { says = "A small list in sight holds each thing that he asked for, small ones too, as in work, ready for his look or done: those that wait for his look stand first, and past five rows it scrolls.", at = "window" },
+  { says = "When no agent works, one row says why: all is done, or what is open and who must act.", at = "window" },
+  { says = "A command that runs longer than its agent expected says so in its row, with the time that it may take.", at = "window" },
+  { says = "He leaves the next task in sight for when this one is done.", at = "window" },
 ]
 
 [[story]]
@@ -215,6 +232,44 @@ lines = [
 # ---- next: it is a joy to use
 
 [[story]]
+name = "feels-finished"
+when = "now"
+ruled = 2026-12-23
+wants = "Each detail of the window is meant, quick and calm, so I like to live in it."
+way = [
+  "He moves the pointer over the screen, and what can be pressed lights.",
+  "He scrolls, types and resizes while text streams, and nothing jumps.",
+  "He opens each view and finds the same edges, keys and way back.",
+]
+lines = [
+  { says = "He accepts how it looks, on images of a real session.", run = "looks-right", at = "window" },
+  { says = "Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too.", run = "window:mouse", at = "window" },
+  { says = "Each word can be read on dark and on light paper, and one setting changes the colors.", run = "window:colors", at = "window" },
+  { says = "Each view looks and works as the main one, with back, forward and close.", at = "window" },
+  { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "window" },
+  { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "window" },
+  { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "window" },
+  { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "window" },
+  { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
+]
+
+[[story]]
+name = "dictates"
+when = "now"
+ruled = 2026-12-23
+wants = "I speak my messages into the window all day, and they stand there right, so I hardly type."
+way = [
+  "He holds the key and speaks.",
+  "His words stand in the input, those of his trade right.",
+  "He sends them, and speaks the next message.",
+]
+lines = [
+  { says = "He dictates into the window, with the words of his trade written right, and can leave it on.", run = "dictation", at = "kits/dictation" },
+  { says = "Dictation works at the first hold of the key after each new furb, each restart and each sign-in.", at = "kits/dictation" },
+  { says = "On twenty recordings of real use dictation gets no more words wrong than Claude Code.", at = "kits/dictation" },
+]
+
+[[story]]
 name = "first-minutes"
 when = "next"
 ruled = 2026-12-23
@@ -232,30 +287,24 @@ lines = [
   { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "window" },
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "window" },
+  { says = "Before his first words he chooses the machine, the project and the session in the row of the input.", at = "window" },
 ]
 
 [[story]]
-name = "feels-finished"
+name = "never-lags"
 when = "next"
 ruled = 2026-12-23
-wants = "Each detail of the window is meant, quick and calm, so I like to live in it."
+wants = "The window answers my hand at once, however much there is, so I never wait for it."
 way = [
-  "He moves the pointer over the screen, and what can be pressed lights.",
-  "He scrolls, types and resizes while text streams, and nothing jumps.",
-  "He opens each view and finds the same edges, keys and way back.",
+  "He types in a long draft and opens a list in a huge folder.",
+  "He scrolls through a long session while text streams.",
+  "Each act shows at once, and nothing else moves.",
 ]
 lines = [
-  { says = "He accepts how it looks, on images of a real session.", run = "looks-right", at = "window" },
-  { says = "Each part that takes a press lights under the pointer, says what it does, and answers to a key and a command too.", run = "window:mouse", at = "window" },
   { says = "A key shows in the next frame and each turn of the wheel counts, in a session of any length.", run = "window:keys,scrolls", at = "crates/furb-window" },
   { says = "Nothing flickers or jumps while text streams or the size changes.", run = "window:sizes", at = "crates/furb-window" },
-  { says = "Each word can be read on dark and on light paper, and one setting changes the colors.", run = "window:colors", at = "window" },
-  { says = "Each view looks and works as the main one, with back, forward and close.", at = "window" },
-  { says = "The list beside the room is quiet, in a clear order, and shows only what lives.", run = "window:side", at = "window" },
-  { says = "Markdown, thoughts and changes are drawn as well as the best others draw them.", run = "window:draws", at = "window" },
-  { says = "The context stands beside the input as a colored bar, a press opens what fills it, and a press on a part shows that part.", run = "window:context", at = "window" },
-  { says = "A press on a part of the context opens all of it, drawn as the talk draws it, and one key leads back to where he was.", run = "flows:fills", at = "window" },
-  { says = "Each command has a press and a key too, so he reaches it in the way that he likes.", at = "window" },
+  { says = "In a folder of 100,000 files each key shows in the next frame while a list is open.", at = "window" },
+  { says = "A key in a draft of 5,000 words shows as fast as the first one.", at = "window" },
 ]
 
 [[story]]
@@ -286,19 +335,37 @@ when = "next"
 ruled = 2026-12-23
 wants = "I write to it as in the best editor, with what I mean at hand, so my words never cost me effort."
 way = [
-  "He begins a line, and the rest of an earlier one stands there in grey.",
-  "He names a file, a skill and a command by their first letters.",
-  "He pastes an image and a long text, and puts the draft away for a short word first.",
+  "He pastes an image and a long text between his words.",
+  "He puts the draft away for a short word first, and takes it back.",
+  "He sends it, and the model gets all of it in his order.",
 ]
 lines = [
-  { says = "A slash opens the commands, $ the skills and @ the files and agents, and each completes what it names.", run = "window:signs", at = "window" },
-  { says = "A line that he wrote in this project comes back in grey as he begins it, and one key takes it.", at = "window" },
-  { says = "Each part of a command completes, and so do a path outside of the folder and an emoji.", at = "window" },
   { says = "A long paste stands as a few rows and slows no key.", run = "window:pasted", at = "window" },
   { says = "He pastes or drops an image: the model sees it, and the window shows it.", at = "kits/sight" },
   { says = "He puts a draft away and brings it back, or writes it in his own editor.", at = "window" },
   { says = "The input has two ways, words and Python: he changes it by a press or a key, and Python runs at once with its result below.", run = "flows:runs-python", at = "window" },
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
+  { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", at = "window" },
+  { says = "The model gets words and images in the order in which he put them.", at = "window" },
+]
+
+[[story]]
+name = "finds-words"
+when = "next"
+ruled = 2026-12-23
+wants = "What I wrote before and what I mean to name is a few letters away, so I type nothing twice."
+way = [
+  "He begins a line, and the rest of an earlier one stands there in grey.",
+  "He names a file, a skill and a command by a few letters, and takes the best with one key.",
+  "He looks for what he wrote last week by a word of it, and goes back to his draft.",
+]
+lines = [
+  { says = "A slash opens the commands, $ the skills and @ the files and agents, and each completes what it names.", run = "window:signs", at = "window" },
+  { says = "A line that he wrote in this project comes back in grey as he begins it, and one key takes it.", at = "window" },
+  { says = "Each part of a command completes, and so do a path outside of the folder and an emoji.", at = "window" },
+  { says = "With words in the input, the key up goes only through earlier messages that hold these words, the newest first and the words marked, and the key down leads back to the draft.", at = "window" },
+  { says = "After @ the letters that he types need not touch in the name: hidden files and those outside of the folder are found too, the best first, with the letters marked.", at = "window" },
+  { says = "Python in the input has a history and grey rests of its own, apart from those of his messages.", at = "window" },
 ]
 
 [[story]]
@@ -422,6 +489,7 @@ lines = [
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "window" },
   { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone", at = "kits" },
+  { says = "The context has a second view, which shows how much of the last answer came from the cache.", at = "window" },
 ]
 
 [[story]]
@@ -498,7 +566,6 @@ way = [
 lines = [
   { says = "He talks with a session from a phone, is answered at once, and can cut in.", run = "voice", at = "kits/voice" },
   { says = "It works on a real phone in a car, after a call, and while it is locked.", at = "kits/voice" },
-  { says = "He dictates into the window, with the words of his trade written right, and can leave it on.", run = "dictation", at = "kits/dictation" },
   { says = "By voice he has something said to another session in his own words, and hears its answer by itself.", at = "kits/voice" },
   { says = "While an answer that he waits for is late, the voice says by itself who works on it and since when.", at = "kits/voice" },
   { says = "A question for its own view is answered at once by the one he talks with, and goes to nobody else.", at = "kits/voice" },
@@ -588,6 +655,7 @@ lines = [
   { says = "He gives a session to others as one file for a browser with nothing secret in it, and they can prove that it is true.", at = "crates/furb-log" },
   { says = "A kit of the first release goes on working in later ones.", at = "kits" },
   { says = "What is called ready has a proof for each criterion that costs nothing.", at = "check" },
+  { says = "The README says that furb asks for no approval, by design, and that a container is the way to be safe.", at = "docs" },
 ]
 
 [[story]]
