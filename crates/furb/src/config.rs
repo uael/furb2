@@ -1,6 +1,7 @@
 //! config: each setting of furb and of its kits, its value, and the line that gives it. One function reads the files and gives a value, and
 //! nothing else looks for a setting. A kit names its settings in its `kit.toml` in the form in which `CORE` names those of furb.
-use crate::{act, files::{self, Answer, Places}, shipped::Shipped};
+use crate::{act, shipped::Shipped};
+use furb_files::{self as files, Answer, Places};
 use serde_json::{Map, Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, env, fmt::Write as _, fs, io, os::unix::fs::MetadataExt as _, path::{Path, PathBuf}};
 use toml_edit::{Array, Document, DocumentMut, InlineTable, Item, Table, TableLike, Value as Toml};

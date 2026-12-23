@@ -3,17 +3,16 @@ mod act;
 mod config;
 mod door;
 mod fault;
-mod files;
-mod guest;
-mod log;
 mod look;
 mod session;
 mod shipped;
 mod talk;
 mod window;
 
-use crate::{config::{Config, Known}, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
+use crate::{config::{Config, Known}, fault::{Fault, Result}, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
+use furb_files::{Places, digest};
+use furb_guest::Guest;
 use furb_job::{self as job, Keeper};
 use serde_json::json;
 use std::{env, fs, io::{self, Write as _}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
@@ -46,7 +45,7 @@ impl Here {
       None => own()?,
     };
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
-    let mut name = log::digest(folder.as_os_str().as_encoded_bytes());
+    let mut name = digest(folder.as_os_str().as_encoded_bytes());
     name.truncate(12);
     if let Some(once) = once {
       name = format!("{name}-{once}");
@@ -73,7 +72,7 @@ impl Here {
       let own = self.shipped.root.join("guest");
       if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
     }, PathBuf::from);
-    Guest::new(&folder, &self.home.join(".cache/furb-v2"))
+    Ok(Guest::new(&folder, &self.home.join(".cache/furb-v2"))?)
   }
 
   pub(crate) fn door(&self) -> PathBuf {
@@ -132,7 +131,7 @@ fn act() -> Result<()> {
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
     }
-    ["compile", folder, target] => guest::compile(Path::new(folder), target),
+    ["compile", folder, target] => Ok(furb_guest::compile(Path::new(folder), target)?),
     ["serve", folder] => serve(&Here::new(Path::new(folder), None, None)?),
     ["serve", folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
     ["serve", folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),

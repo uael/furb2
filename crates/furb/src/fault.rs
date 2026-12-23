@@ -5,12 +5,12 @@ use std::{io, path::Path, result};
 pub(crate) enum Fault {
   #[error("{0}: {1}")]
   File(String, io::Error),
-  #[error("the log: {0}")]
-  Store(#[from] rusqlite::Error),
+  #[error(transparent)]
+  Log(#[from] furb_log::Fault),
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
-  #[error("the guest: {0}")]
-  Guest(String),
+  #[error(transparent)]
+  Guest(#[from] furb_guest::Fault),
   #[error("{0}")]
   Refused(String),
 }

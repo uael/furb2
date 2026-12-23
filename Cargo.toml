@@ -8,12 +8,15 @@ rust-version = "1.100"
 
 [workspace.dependencies]
 furb-files = { path = "crates/furb-files" }
+furb-guest = { path = "crates/furb-guest" }
 furb-job = { path = "crates/furb-job" }
+furb-log = { path = "crates/furb-log" }
 puns = "0.3.0-beta.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 rustix = { version = "1", features = ["process"] }
+sha2 = "0.11"
 thiserror = { version = "2", default-features = false }
 # Polling alone, on Linux too: Docker refuses io_uring by default, and macOS has none, so one driver is all that runs.
 compio = { version = "0.19", default-features = false, features = ["macros","process","time","signal","net","runtime","io","polling"] }

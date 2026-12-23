@@ -34,8 +34,8 @@ def lint():
   return told or ([out[-1500:]] if code else [])
 
 def docs():
-  """Each link of a contract leads somewhere, and each example of one compiles."""
-  with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-j", "4", "--doc", "--workspace")]
+  """Each link of a contract leads somewhere, each example of one compiles, and the tests of each crate pass."""
+  with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-q", "-j", "4", "--workspace")]
   return [out[-1500:] for code, out in got if code]
 
 

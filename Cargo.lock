@@ -712,23 +712,38 @@ version = "0.1.0"
 dependencies = [
  "compio",
  "furb-files",
+ "furb-guest",
  "furb-job",
+ "furb-log",
  "futures-util",
- "rusqlite",
  "rustix",
  "serde",
  "serde_json",
- "sha2 0.11.3",
  "thiserror",
  "toml_edit",
  "unicode-segmentation",
  "unicode-width",
- "wasmtime",
 ]
 
 [[package]]
 name = "furb-files"
 version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "sha2 0.11.3",
+]
+
+[[package]]
+name = "furb-guest"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-files",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "wasmtime",
+]
 
 [[package]]
 name = "furb-job"
@@ -741,6 +756,17 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "furb-log"
+version = "0.1.0"
+dependencies = [
+ "furb-files",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "thiserror",
 ]
 
 [[package]]
