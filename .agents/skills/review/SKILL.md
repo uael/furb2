@@ -128,5 +128,5 @@ A design is a list of claims. Give each one the event that would break it, from 
 - The repository is public: no name, no private path, no words of a person.
 
 ## Your own change
-You read what you meant and not what stands there. So give the request and the diff to an agent that knows nothing else, without your reasons: they would lead it past the fault as they led you.
-Before that, take your own list of cases and ask of each: did I see this one fail before the change? The skill `testing` says how.
+You read what you meant and not what stands there. So take your own list of cases and ask of each: did I see this one fail before the change? The skill `testing` says how. For most changes this is enough: a second reader at each landing costs more time than it saves.
+When a person will see the change, when others build on it, such as a contract, or when no check can judge it, such as a design or a text that a model reads, let an agent that knows nothing else judge it too. Give it the request and the diff without your reasons: they would lead it past the fault as they led you.

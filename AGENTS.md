@@ -27,7 +27,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 | know what a session did, and what it waits for | `python3 check/log.py <its folder>` | 1 s |
 | know what broke here before, and what holds it now | `uv run -q --no-project -p 3.14 python -B check/lessons.py <file or word>` | 1 s |
 | look at the window | `check/eye.py`, whose head gives its words | 5 s |
-| prove your change | `cargo xtask check`, or by name, as `check kits window:mouse`. It skips what held on the same files | 1 to 15 s |
+| prove your change | the checks of your part, as the skill `testing` names them, such as `cargo xtask check walks window:mouse`. With no name it plays all that differs from main, the open edits of others too | 1 to 15 s |
 | bring it into main | `cargo xtask land '<title>' <path>..`. It commits these paths alone, waits for their build and for nothing else, and the checks run on main after it | 10 to 60 s |
 | begin a kit | `cargo xtask new kit NAME` | none |
 

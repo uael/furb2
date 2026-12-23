@@ -49,7 +49,8 @@ Each step costs far more than the one above it and says less of where the fault 
 ## 3. Which command answers your question?
 | You ask | Run |
 | --- | --- |
-| May this land? | `cargo xtask check`. It plays what your change touches, and skips what held on the same files |
+| May this land? | It may once the checks of your part hold: `check/kit.py NAME` for a kit, as the skill `kits` says, `cargo test -p <crate>` for a crate, or a case by its name, as in the next rows. The landing builds the whole, and all other checks play on main after it |
+| What does the tree break as it stands? | `cargo xtask check`. It plays what differs from main, the open edits of the others too, and skips what held on the same files |
 | Does this one hold? | `cargo xtask check lint window:mouse,rewinds! breaks:slow`, all in one call. It builds first, and plays nothing when the build fails |
 | The same, when I changed only `text/`, `interpreter/kernel.py` or a kit | No build: `uv run --no-project check/orders.py <words of the scene>`, or `FURB=<main>/target/ready/furb FURB_BIN=$FURB FURB_ROOT=$PWD python3 check/breaks.py back` |
 | Does my case fail without my repair? | `trial.py --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
