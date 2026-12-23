@@ -122,7 +122,7 @@ def wishes(w):
   assert "Lima" in told and "Peru" not in str(first), (told, first)
   for part, state in ("hello", "done"), ("Furb", "done"), ("simply", "rule"), ("NOTES", "done"): assert any(part in r["words"] and r["state"] == state for r in first), (part, state, first)
   sent(BACK); after = listed()
-  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in r["words"] and r["state"] == "done" for r in after), after
+  assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in " ".join([r["words"], *r.get("also", [])]) and r["state"] == "done" for r in after), after
   assert not (w.room / "NOTES.txt").exists(), "what was taken back stands there still"
   w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
   told = sent(ASKED); print(f"  a new session says: {told}")
