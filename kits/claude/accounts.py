@@ -221,9 +221,14 @@ class Accounts:
     return '; '.join(full + windows) or 'nothing is known of its limits yet'
 
   def first(self, name, say):
+    """Wait for the start that this ask shares with others: the text of the system, and all of a first ask, since agents that begin at once often get the same one."""
+    begun = [self.start(name, key, say) for key in [self.system] + self.marks * (len(self.marks) == 1)]
+    return lambda came=True: [one(came) for one in begun]
+
+  def start(self, name, key, say):
     """Wait while another ask writes the same start into the cache of this account, since each that begins beside it would pay to write it too.
     Give what to call once the first words came, or with nothing when none will."""
-    mark, until, told = os.path.join(STATE, 'held', hashlib.sha256(json.dumps([name, self.asked, self.system, 'start']).encode()).hexdigest()[:32]), time.time() + 30, False
+    mark, until, told = os.path.join(STATE, 'held', hashlib.sha256(json.dumps([name, self.asked, key, 'start']).encode()).hexdigest()[:32]), time.time() + 30, False
     try:
       os.makedirs(os.path.dirname(mark), mode=0o700, exist_ok=True)
       file = open(mark, 'a')

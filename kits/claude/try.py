@@ -57,7 +57,7 @@ def play(case):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
     tell(type='result', is_error=False, total_cost_usd=0.25, modelUsage={'m': {'contextWindow': 200000}})
 
-  if case == 'the same start':
+  if case in ('the same start', 'the same ask'):
     with open('times', 'a') as file:
       file.write('%f\n' % time.time())
     time.sleep(1)
@@ -188,6 +188,7 @@ CASES = {
   'a keychain that asks': ({'accounts': [dict(A, token={'keychain': 'x'})]}, ['keychain of this machine asks'] + REPLY, None, ("(1, 60) if say", "(9, 60) if say")),
   'one signed out': ({'accounts': [A, B], 'fallback': 'openrouter/x'}, ['b goes on in place of a'], r'\Alimit: .*\[\d+\]', ("resets and min(resets) > time", "until > time")),
   'the same start': ({}, REPLY, None, ("fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)", "pass")),
+  'the same ask': ({}, REPLY, None, ("self.marks * (len(self.marks) == 1)", "[]")),
   'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
   'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
@@ -553,8 +554,9 @@ def wrong(folder, program, case):
   if case == 'heads':
     text = json.loads(read(folder, 'last.jsonl'))['message']['content'][0]['text']
     return '\n #@ada\n# two' not in text and 'a line of a file reads as what a person says'
-  if case == 'the same start':  # two at once: the second begins once the first has its first words, and then nobody waits
-    shutil.rmtree(os.path.join(folder, 'state'))
+  if case in ('the same start', 'the same ask'):  # two at once: the second begins once the first has its first words, and then nobody waits
+    if case == 'the same start':  # and else the text of the system stands in the cache already
+      shutil.rmtree(os.path.join(folder, 'state'))
     os.remove(os.path.join(folder, 'times'))
     for child in [ask(folder, program, case, GROWN[:1]) for _ in range(2)]:
       child.communicate(timeout=12)
