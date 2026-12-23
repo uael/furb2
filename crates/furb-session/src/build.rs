@@ -98,11 +98,16 @@ pub(crate) fn program() -> io::Result<PathBuf> {
   Ok(if id(&now).as_ref() == Some(&own.id) || !copy.exists() { now } else { copy })
 }
 
-/// Become the build before this one. It gives why that cannot be.
+/// Become the build before this one. It gives why that cannot be. As in [`go`], the lock is free for a moment then, and the note says who comes.
 #[expect(clippy::disallowed_methods, reason = "it takes the place of this process, so nothing waits")]
-fn back(own: &Own, note: &Note) -> Fault {
+fn back(own: &Own, note: &mut Note) -> Result<Fault> {
   let copy = own.place.join(COPY);
-  Fault::at(&copy)(Command::new(&copy).arg("back").arg(&own.program).arg(&note.root).args(words()).exec())
+  note.comes = true;
+  keep(&own.place, note)?;
+  let why = Fault::at(&copy)(Command::new(&copy).arg("back").arg(&own.program).arg(&note.root).args(words()).exec());
+  note.comes = false;
+  keep(&own.place, note)?;
+  Ok(why)
 }
 
 /// Become the build that stands where newer ones appear. It gives why that cannot be.
@@ -123,8 +128,7 @@ pub(crate) fn failed(why: &str) -> Result<()> {
   let now = id(&own.program).unwrap_or_default();
   if note.bad == own.id {
     why.clone_into(&mut note.why);
-    keep(&own.place, &note)?;
-    return Err(back(own, &note));
+    return Err(back(own, &mut note)?);
   }
   if now != own.id && (note.bad != now || note.why.is_empty()) {
     return Err(go(own, &mut note, now)?);
@@ -139,12 +143,13 @@ impl Build {
     let program = from.map_or_else(|| env::current_exe().map_err(Fault::at(place)), |from| Ok(from.to_owned()))?;
     let id = if from.is_some() { note.good.clone() } else { id(&program) }.unwrap_or_default();
     let own = OWN.get_or_init(|| Own { program, id, place: place.to_owned() });
-    if note.good.as_ref().is_some_and(|good| *good != own.id) {
-      let comes = mem::take(&mut note.comes) && note.bad == own.id;
+    // It holds the lock by now, so nobody waits for it any more.
+    let comes = mem::take(&mut note.comes);
+    if comes {
       keep(place, &note)?;
-      if !comes {
-        writeln!(io::stderr(), "furb: {}", back(own, &note)).map_err(Fault::at(place))?;
-      }
+    }
+    if note.good.as_ref().is_some_and(|good| *good != own.id) && !(comes && note.bad == own.id) {
+      writeln!(io::stderr(), "furb: {}", back(own, &mut note)?).map_err(Fault::at(place))?;
     }
     let stands = fs::canonicalize(&own.program).map_err(Fault::at(&own.program))?;
     let mut build = Self { root: PathBuf::new(), stands, texts: place.join(TEXTS), note, tried: String::new(), next: Next::Stays };
