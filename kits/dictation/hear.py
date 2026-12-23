@@ -54,7 +54,7 @@ def secret(place):
     found = subprocess.run(words, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL).stdout.decode()
   if not found.strip():
     other = ". With kits.dictation.local this Mac hears you and needs none" if sys.platform == "darwin" else ""
-    raise Fault("no key of OpenRouter in %s: /config kits.openrouter.key says where it stands%s" % (json.dumps(place), other))
+    raise Fault("no key of OpenRouter in %s: /config kits.openai.services says where it stands, as the one named openrouter%s" % (json.dumps(place), other))
   return found.strip()
 
 
@@ -389,7 +389,7 @@ class Take:
         if self.gone:
           raise
         self.waits = True
-        self.wait("%s: your words are kept, and it tries again" % why)
+        self.wait("your words are kept, and it tries again: %s" % why)
         busy()
         time.sleep(WAITS[min(turn, len(WAITS) - 1)])
 
@@ -454,7 +454,7 @@ class Take:
           self.wait("")
     except Fault as why:
       if self.hears:
-        self.wait("%s: your words are kept" % why)
+        self.wait("your words are kept: %s" % why)
         time.sleep(1.5)
     finally:
       self.guessing = False

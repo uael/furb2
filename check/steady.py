@@ -50,7 +50,7 @@ def guarded():
 def names():
   """The checks that each change must pass."""
   told = subprocess.run(["cargo", "xtask", "check", "--list"], cwd=ROOT, stdout=subprocess.PIPE, text=True, check=True).stdout
-  return [line.split()[0] for line in told.splitlines() if line.split()[1] == "change"]
+  return [line.split()[0] for line in told.splitlines() if line.split()[1] in ("commit", "change")]
 
 def once(names):
   """One run: its seconds, and the checks that failed."""

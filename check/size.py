@@ -10,7 +10,7 @@ uv run --no-project --with tiktoken python check/size.py [--since REVISION]"""
 # requires-python = "==3.14.*"
 # dependencies = ["tiktoken"]
 # [tool.furb.size]
-# when = "change"
+# when = "commit"
 # reads = ["text", "kits", "crates"]
 # ///
 import ast, difflib, pathlib, subprocess, sys, tiktoken, tomllib
@@ -69,7 +69,7 @@ def unseen():
   cases = {
     "a line too many": (beyond({"a.rs": full + "//\n"}), True), "a full wall with tests": (beyond({"a.rs": full + test, "tests/b.rs": full}), False),
     "code after tests": (beyond({"a.rs": test + full + "//\n"}), True), "long lines": (beyond({"a.rs": ("/" * (WIDE + 1) + "\n") * (RUST // 2 + 1)}), True),
-    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * (RUST)}), False), "no file": (beyond({}), True)}
+    "lines of 140": (beyond({"a.rs": ("/" * WIDE + "\n") * RUST}), False), "no file": (beyond({}), True)}
   return [name for name, (got, want) in cases.items() if got != want]
 
 past, since = 0, sys.argv[sys.argv.index("--since") + 1] if "--since" in sys.argv else "main"

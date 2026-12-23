@@ -55,6 +55,8 @@ pub(crate) struct Opened {
 pub(crate) struct Made {
   pub(crate) spec: Spec,
   pub(crate) files: Vec<(&'static str, Vec<u8>)>,
+  /// The folder for what is temporary, which a command of the agent gets as TMPDIR.
+  pub(crate) scratch: Option<PathBuf>,
 }
 
 /// A mark of each page, by which a save finds those that changed.
@@ -84,8 +86,13 @@ pub(crate) async fn run(task: Task) -> Done {
     }
     Task::Lay { call, folder, made, reply } => {
       let got = apart(move || {
-        let files: Vec<(&str, &[u8])> = made.files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
-        job::make(&folder, &made.spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
+        let Made { mut spec, files, scratch } = made;
+        if let Some(scratch) = scratch {
+          fs::create_dir_all(&scratch).map_err(|why| format!("{}: {why}", scratch.display()))?;
+          spec.env.push(("TMPDIR".to_owned(), scratch.display().to_string()));
+        }
+        let files: Vec<(&str, &[u8])> = files.iter().map(|(name, text)| (*name, text.as_slice())).collect();
+        job::make(&folder, &spec, &files).map_err(|why| format!("{}: {why}", folder.display()))
       }).await;
       Done::Laid { call, got, reply }
     }
