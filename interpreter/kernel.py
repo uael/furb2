@@ -334,7 +334,7 @@ def swap(code):
 
 def renewed(old, code):
   """Another text of this kernel ran in its place, sent by interpreter/renew.py. What lives stays."""
-  taken(globals(), old, ("out", "lines", "program", "loop", "lost"))
+  taken(globals(), old, ("out", "lines", "program", "loop", "lost", "caught"))
   lend()
   names.update({m.__name__: m for m in LIBRARY if m.__name__ not in names})
   sources(code)
@@ -353,8 +353,22 @@ def sources(code):
   first = type(json.__spec__.loader)  # it brought what the snapshot holds, and interpreter.c gives it no such door
   if not hasattr(first, "get_source"): first.get_source = Library.get_source
 
+caught = set()
+def catches(code, at, x):
+  """A program caught a fault that rose inside the text of furb or of a kit. Its agent reads it once, whatever the program made of it, so it stands in the log, where check/repair.py finds it."""
+  if not re.fullmatch(r"(reply|first_programs|command)\d+", code.co_filename) or not isinstance(x, Exception) or isinstance(x, furb.Refused): return
+  t = x.__traceback__
+  while t and t.tb_next: t = t.tb_next
+  place = t and (t.tb_frame.f_code.co_filename, t.tb_lineno)
+  if not t or place in caught or place[0] not in ("furb", "kernel", *furb.kits): return
+  caught.add(place)
+  furb.to_inbox("furb", "Your program caught this. It is a fault inside the text of furb or of a kit, and it is told once:\n" + "".join(traceback.format_exception(x)))
+
 def lend():
-  """What furb takes from here."""
+  """What furb takes from here, and what the interpreter tells."""
+  see = sys.monitoring
+  if not see.get_tool(3): see.use_tool_id(3, "furb")
+  see.register_callback(3, see.events.EXCEPTION_HANDLED, catches); see.set_events(3, see.events.EXCEPTION_HANDLED)
   vars(furb).update(send=send, typed=typed, fits=fits, detach=detach, pieces=pieces)
 
 def typed(s):
