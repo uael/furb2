@@ -425,7 +425,7 @@ def _stuck(p, idle):
   """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of who gave the task: another mind, or the people."""
   if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
     asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
-    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", asker)
+    prompt(str, f"{p.id} cannot go on: {p.why.strip() or 'six replies brought nothing new'}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: say("idle", "Three replies brought nothing new. Try another way, wait in one program, or close(Refused(why)).")

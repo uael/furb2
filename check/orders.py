@@ -93,7 +93,7 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*acts.values()]: a.by", "in acts.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why or 'six replies brought nothing new'}", "it is stuck"),
+  ("a person is asked what now and reads no cause", "{p.why.strip() or 'six replies brought nothing new'}", "it is stuck"),
   ("a missing login is asked of the model", ' or p.why.startswith("needs a person")', ""),
   ("a mind that is stuck is not told", "  if idle == 4: say(", "  if False: say("),
   ("a prompt can starve", "  prompts[p.id] = prompts.pop(p.id)\n", ""),
