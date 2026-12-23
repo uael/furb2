@@ -62,6 +62,10 @@ A provider says what a reply read as soon as the model tells it, so a reply that
 ends it (88). What it had put out by then stays at what the provider last said: Claude tells it at the end alone. Refused: to guess it from the
 length of the text (45), since the thinking stands in no text.
 
+- A reply that its provider lost after a statement ran ends there, and the model hears that what stands above did run (92), unless the new text begins
+  with the same statements. To run the new text too (0) made one program of two. To hold back each statement until the reply is whole (35)
+  gives up streaming for a rare fault.
+
 ## What proved false
 
 Each was believed, and a run or a question showed it false.

@@ -1,15 +1,19 @@
 //! What a model writes comes to its agent while it writes on. The interpreter alone says what a statement is: here only whole lines are waited for.
 use super::{Event, Result, Session, job, kind, said};
-use serde::Deserialize;
+use serde::{Deserialize, de::IgnoredAny};
 use std::path::Path;
 
-/// How far a reply was read, and how much of it its agent heard.
+/// Why a reply ends whose provider asked again and got another text, once statements of the first one ran. Nothing takes these back, so the
+/// model goes on from what they did.
+pub(super) const LOST: &str = "cut: this reply was lost in the middle. What stands of it above did run, so go on from there";
+
+/// How far a reply was read, and what of it its agent heard.
 #[derive(Default)]
 pub(super) struct Stream {
   from: u64,
   raw: String,
   text: String,
-  heard: usize,
+  heard: String,
   parts: u32,
 }
 
@@ -17,6 +21,8 @@ pub(super) struct Stream {
 struct Line {
   #[serde(default)]
   text: String,
+  /// The provider asks again, so what came until here counts no more.
+  again: Option<IgnoredAny>,
 }
 
 impl Stream {
@@ -27,15 +33,26 @@ impl Stream {
     }
     let Some(end) = self.raw.rfind('\n') else { return };
     let rest = self.raw.split_off(end + 1);
-    self.text.extend(self.raw.lines().filter_map(|line| serde_json::from_str::<Line>(line).ok()).map(|line| line.text));
+    for line in self.raw.lines().filter_map(|line| serde_json::from_str::<Line>(line).ok()) {
+      if line.again.is_some() {
+        self.text.clear();
+      }
+      self.text += &line.text;
+    }
     self.raw = rest;
+  }
+
+  /// Whether the reply goes on in another way than its agent heard. One that is not whole yet may still come to what was heard.
+  fn lost(&self, whole: bool) -> bool {
+    !self.text.starts_with(&self.heard) && (whole || !self.heard.starts_with(&self.text))
   }
 
   /// The lines that can end a statement, with the place of the first one in characters. A statement ends with a line at the left edge, or
   /// before one, and in no long string. What this holds back too long costs time alone, since the end of a reply brings all of it.
   fn next(&mut self) -> Option<(usize, String)> {
-    let (mut at, mut upto, mut open) = (self.heard, self.heard, [false; 2]);
-    for line in self.text.get(self.heard..)?.split_inclusive('\n').filter(|line| line.ends_with('\n')) {
+    let from = self.heard.len();
+    let (mut at, mut upto, mut open) = (from, from, [false; 2]);
+    for line in self.text.get(from..)?.split_inclusive('\n').filter(|line| line.ends_with('\n')) {
       at += line.len();
       for (open, quote) in open.iter_mut().zip([r#"""""#, "'''"]) {
         *open ^= line.matches(quote).count() % 2 == 1;
@@ -44,15 +61,37 @@ impl Stream {
         upto = at;
       }
     }
-    let (before, new) = (self.text.get(..self.heard)?, self.text.get(self.heard..upto)?);
-    let next = (!new.is_empty()).then(|| (before.chars().count(), new.to_owned()));
-    self.heard = upto;
-    next
+    let new = self.text.get(from..upto).filter(|new| !new.is_empty())?;
+    let next = (self.heard.chars().count(), new.to_owned());
+    self.heard += new;
+    Some(next)
   }
 }
 
 impl Session {
-  /// The agent hears what its model wrote since, once its queue is empty. A start goes on after the last part that the log holds.
+  /// How far a reply was heard. A start goes on after the last part that the log holds.
+  fn heard(&mut self, call: &str) -> Result<Stream> {
+    let mut one = self.streams.remove(call).unwrap_or_default();
+    while one.from == 0 && let Some(heard) = self.log.place(&format!("wrote {call} {}", one.parts), |_, said| serde_json::from_str::<(String, String, usize, String)>(said).map_or_else(|_| String::new(), |(.., text)| text))? {
+      one.parts += 1;
+      one.heard += &heard;
+    }
+    one.read(&self.job(call).join("out"));
+    Ok(one)
+  }
+
+  /// Whether a call is a reply that is another one than its agent heard.
+  pub(super) fn lost(&mut self, call: &str, whole: bool) -> Result<bool> {
+    if self.open.get(call).is_none_or(|said| kind(said) != "reply") {
+      return Ok(false);
+    }
+    let one = self.heard(call)?;
+    let lost = one.lost(whole);
+    self.streams.insert(call.to_owned(), one);
+    Ok(lost)
+  }
+
+  /// The agent hears what its model wrote since, once its queue is empty.
   pub(crate) fn stream(&mut self) -> Result<()> {
     self.streams.retain(|call, _| self.open.contains_key(call));
     if self.ended() || self.halted.is_some() || !self.queue.is_empty() {
@@ -60,13 +99,11 @@ impl Session {
     }
     let replies: Vec<String> = self.open.iter().filter(|(_, said)| kind(said) == "reply").map(|(call, _)| call.clone()).collect();
     for call in replies {
-      let mut one = self.streams.remove(&call).unwrap_or_default();
-      while one.from == 0 && let Some(heard) = self.log.place(&format!("wrote {call} {}", one.parts), |_, said| serde_json::from_str::<(String, String, usize, String)>(said).map_or(0, |(.., text)| text.len()))? {
-        one.parts += 1;
-        one.heard += heard;
-      }
-      one.read(&self.job(&call).join("out"));
-      if let Some((at, text)) = one.next() && !self.log.stopped(&call)? {
+      let mut one = self.heard(&call)?;
+      if self.log.stopped(&call)? {
+      } else if one.lost(false) {
+        self.cut(&call, LOST.to_owned())?;
+      } else if let Some((at, text)) = one.next() {
         let key = Some(format!("wrote {call} {}", one.parts));
         one.parts += 1;
         self.receive(Event { key, ..said(&("wrote", &call, at, text)) })?;
