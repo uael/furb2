@@ -6,7 +6,7 @@ use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 3;
+const VERSION: i64 = 4;
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
@@ -26,7 +26,7 @@ create table if not exists life(
   one integer primary key check(one = 1), base text not null, saved integer not null default 0, size integer not null default 0, clock real, waits text not null default '{}',
   chance integer not null, source text not null default '', made text not null, first text not null, ended integer not null default 0) strict;
 create table if not exists log(
-  row integer primary key, cause integer not null, at real not null, kind text not null, key text unique, said text, long text, undone text) strict;
+  row integer primary key, cause integer not null, at real not null, kind text not null, key text unique, said text, long text, undone text, line text) strict;
 create index if not exists kinds on log(kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
 create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
@@ -35,9 +35,9 @@ create table if not exists seen(path text primary key, digest text not null) str
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null) strict, without rowid;
 create view if not exists entry as
-  select row, cause, at, kind, key, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+  select row, cause, at, kind, key, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
-  select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"said":%s}', row, cause, at, json_quote(undone), coalesce(said, 'null')) as entry from entry;
+  select row, format('"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,"said":%s}', row, cause, at, json_quote(undone), json_quote(line), coalesce(said, 'null')) as entry from entry;
 "#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
@@ -85,8 +85,7 @@ fn known(path: &Path) -> Result<()> {
 }
 
 fn refused(path: &Path, what: &str) -> Fault {
-  let folder = path.parent().unwrap_or(path);
-  Fault(format!("{} {what}. furb changed nothing. Put the log of this session back there, or move {} away to begin a new session", path.display(), folder.display()))
+  Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
 }
 
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {

@@ -599,7 +599,9 @@ impl Session {
     };
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
     self.held.stands()?;
-    let calls = self.log.record(&step, &says, Rest { waits, clock })?;
+    let lines: Vec<Option<Word>> = said.lines.map_or_else(|| Ok(Vec::new()), |lines| serde_json::from_str(lines.get()))?;
+    let asked = says.iter().enumerate().map(|(at, call)| furb_log::Call { said: call.get(), line: lines.get(at).and_then(Option::as_ref).map(|Word(line)| &**line) });
+    let calls = self.log.record(&step, asked, Rest { waits, clock })?;
     if self.waits.now != waits {
       self.waits.note(waits.to_owned(), &mut self.news);
     }
@@ -754,8 +756,7 @@ impl Session {
     let asked = Call::of(&said);
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
-    let home = Rc::clone(&self.home);
-    let places = Arc::clone(&home.places);
+    let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
     let task = match asked {
       Err(why) => return self.end(&call, Err(why)),
       // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.

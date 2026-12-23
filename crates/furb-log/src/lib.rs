@@ -93,6 +93,15 @@ pub struct Rest<'a> {
   pub clock: Option<f64>,
 }
 
+/// A call on its way into the log.
+#[derive(Clone, Copy, Debug)]
+pub struct Call<'a> {
+  /// The call itself, a JSON array that begins with its kind.
+  pub said: &'a str,
+  /// The program and its line that asked for it, such as `reply3:12`, when a program did.
+  pub line: Option<&'a str>,
+}
+
 /// A call that something outside must still do.
 #[derive(Clone, Debug)]
 pub struct Open {
@@ -200,7 +209,7 @@ impl Log {
   /// with its kind. The calls that the event settles end with it, and the agent knows the files that it brings.
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
-  pub fn record(&mut self, step: &Step, calls: &[&RawValue], rest: Rest) -> Result<Vec<Open>> {
+  pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
     events::record(&mut self.db, step, calls, rest)
   }
 

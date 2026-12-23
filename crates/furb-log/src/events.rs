@@ -1,9 +1,8 @@
 //! How an event and its calls come into the log.
 
-use crate::{Open, Rest, Result, Step, calls::settle};
+use crate::{Call, Open, Rest, Result, Step, calls::settle};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
-use serde_json::value::RawValue;
 
 /// A text longer than this stands once, by its digest.
 const LONG: usize = 4096;
@@ -15,12 +14,13 @@ struct Line<'a> {
   key: Option<&'a str>,
   said: &'a str,
   undone: Option<&'a str>,
+  asked_at: Option<&'a str>,
 }
 
-pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], rest: Rest) -> Result<Vec<Open>> {
+pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<Item = Call<'a>>, rest: Rest) -> Result<Vec<Open>> {
   let (event, row, at) = (&step.event, step.row, step.at);
   let to = db.transaction()?;
-  put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None })?;
+  put(&to, &Line { row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, asked_at: None })?;
   spend(&to, &event.said)?;
   for name in &event.settles {
     settle(&to, name)?;
@@ -29,9 +29,8 @@ pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], rest
     to.prepare_cached("insert into seen values(?1, ?2) on conflict(path) do update set digest = ?2")?.execute([path, digest])?;
   }
   let mut open = Vec::new();
-  for (call, place) in calls.iter().zip(row + 1..) {
-    let said = call.get();
-    put(&to, &Line { row: place, cause: row, at, key: None, said, undone: None })?;
+  for (Call { said, line }, place) in calls.zip(row + 1..) {
+    put(&to, &Line { row: place, cause: row, at, key: None, said, undone: None, asked_at: line })?;
     if asks(kind(said)) {
       let name = format!("{}{place}", kind(said));
       to.prepare_cached("insert into call(name, row) values(?, ?)")?.execute(params![name, place])?;
@@ -45,7 +44,7 @@ pub(crate) fn record(db: &mut Connection, step: &Step, calls: &[&RawValue], rest
 
 pub(crate) fn record_undone(db: &mut Connection, step: &Step, why: &str) -> Result<()> {
   let to = db.transaction()?;
-  put(&to, &Line { row: step.row, cause: 0, at: step.at, key: None, said: &step.event.said, undone: Some(why) })?;
+  put(&to, &Line { row: step.row, cause: 0, at: step.at, key: None, said: &step.event.said, undone: Some(why), asked_at: None })?;
   to.commit()?;
   Ok(())
 }
@@ -74,8 +73,8 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
     digested(to, digest, line.said)?;
   }
   let said = long.is_none().then_some(line.said);
-  to.prepare_cached("insert into log(row, cause, at, kind, key, said, long, undone) values(?, ?, ?, ?, ?, ?, ?, ?)")?
-    .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone])?;
+  to.prepare_cached("insert into log(row, cause, at, kind, key, said, long, undone, line) values(?, ?, ?, ?, ?, ?, ?, ?, ?)")?
+    .execute(params![line.row, line.cause, line.at, kind(line.said), line.key, said, long, line.undone, line.asked_at])?;
   Ok(())
 }
 
