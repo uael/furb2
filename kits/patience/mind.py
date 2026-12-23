@@ -16,8 +16,8 @@ async def _watch(*_):
   """One timer, for the wait that comes first. Each reply that brings nothing new doubles the time to the next question."""
   for a in acts.values():
     if a.id.startswith("reply") and a.by: a.by.asked = a.since
-  if old := getattr(me, "watch", None): old.cancel(); await asyncio.sleep(0)
-  me.watch = asyncio.current_task()
+  old, me.watch = getattr(me, "watch", None), asyncio.current_task()  # before it waits, so of two that begin at once one stays
+  if old: old.cancel(); await asyncio.sleep(0)
   while due := _next():
     if due[0] > loop().time(): await asyncio.sleep(due[0] - loop().time()); continue
     p, now = prompts[due[1]], loop().time()

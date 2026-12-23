@@ -33,6 +33,12 @@ def lint():
     told.append(f"{path}:{line}: {why}\n    {lines[int(line) - 1].strip()[:200] if int(line) <= len(lines) else ''}")
   return told or ([out[-1500:]] if code else [])
 
+def docs():
+  """Each link of a contract leads somewhere, each example of one compiles, and the tests of each crate pass."""
+  with alone(): got = [ran(*CARGO, "doc", "-j", "4", "--no-deps", "--workspace"), ran(*CARGO, "test", "-q", "-j", "4", "--workspace")]
+  return [out[-1500:] for code, out in got if code]
+
+
 @functools.cache
 def build():
   with alone(): return ["furb does not build: read lint"] if ran(*CARGO, "build", "-j", "4", "-p", "furb")[0] else []
@@ -71,15 +77,17 @@ def usage():
   code, out = ran(sys.executable, "-B", "check/usage.py")
   return [out[-1500:]] if code else []
 
-def plain(*command):
+def plain(*command, runs=False):
+  """A check that is one command, after a build when it runs furb."""
   def check():
+    if faults := runs and built(): return faults
     code, out = ran(*command)
     return [out[-1500:]] if code else []
   return check
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("kills", kills), ("settings", plain(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py", runs=True)), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py", runs=True)), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs), ("usage", usage)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],
@@ -87,6 +95,7 @@ LANES = [
   [("apart", plain(sys.executable, "-B", "check/apart.py"))],
   # The program of a kit answers for itself, with the Python that a machine has, since it runs outside of furb.
   *[[(path.parent.name, plain(sys.executable, "-B", str(path)))] for path in sorted(ROOT.glob("kits/*/try.py"))],
+  [("contracts", plain(*UV, "--with", "tree-sitter", "--with", "tree-sitter-rust", "python", "-B", "check/contracts.py")), ("docs", docs)],
 ]
 
 def lane(checks):

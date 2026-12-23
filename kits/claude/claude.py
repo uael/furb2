@@ -188,7 +188,7 @@ def main():
       with open('last.jsonl') as last, open('claude.err', 'w') as err:
         child = subprocess.Popen(words, stdin=last, stdout=subprocess.PIPE, stderr=err, env=accounts.environment(account))
       done, thought = listen(child, reply, settings, lambda info: accounts.told(name, info))
-      say(done=dict(done, plan=not accounts.billed))
+      say(done=dict(done, plan=name not in accounts.billed))
       return accounts.held(name, thought if thought['blocks'] else None)
     except OSError as no:
       problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))

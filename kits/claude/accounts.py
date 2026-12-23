@@ -59,7 +59,7 @@ class Accounts:
   def __init__(self, model, settings, system, said):
     self.model, self.settings, self.all = model, settings, settings['accounts'] or [{'name': 'login'}]
     self.out = {}  # which account is signed out here, as [times, until, why]. Another ask can read the login that this one cannot
-    self.billed = False  # whether the last account answered with credits that the person pays beside his subscription
+    self.billed = set()  # the accounts that answer with credits, which the person pays beside his subscription
     self.marks, sofar = [], hashlib.sha256(json.dumps([model, system]).encode())
     for role, text in said:
       sofar.update(json.dumps([role, text]).encode())
@@ -121,7 +121,7 @@ class Accounts:
 
   def told(self, name, info):
     """Keep what Claude tells of the limits, and park the account when they stop it. Say whether they do."""
-    self.billed = bool(info.get('isUsingOverage'))
+    (self.billed.add if info.get('isUsingOverage') else self.billed.discard)(name)
     windows, known = list((info.get('unifiedWindows') or {}).values()), self.limits(name)
     known['resets'] = max([one.get('resetsAt') or 0 for one in windows] or [known['resets']])
     known['windows'] = {kind: [one.get('utilization') or 0, one.get('resetsAt') or 0] for kind, one in (info.get('unifiedWindows') or {}).items()}
