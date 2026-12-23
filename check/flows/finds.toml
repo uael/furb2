@@ -1,14 +1,28 @@
 goal = "He looks for something that was said long ago, reads around it, and comes back to the end."
 model = '''
-say("\n\n".join(f"Part {n} tells of the {'harbor' if n == 7 else 'meadow'} and of number {n * n}." for n in range(1, 80)))
+await bash("seq 1 60 | sed 's/^/row /'; echo the walrus treaty stands in a file; seq 61 90 | sed 's/^/row /'")
+say("I read all of it.")
+---
+say("\n\n".join(f"Part {n} tells of the {'harbor' if n == 7 else 'meadow'}, and of what it had to do with all those who came by on their way to the old town, at number {n * n}." for n in range(1, 80)))
 '''
 steps = [
+  "keys=read it<enter>",
+  "until=I read all of it",
   "keys=tell me all<enter>",
   "until=Part 79",
   "keys=<ctrl+f>",
   "type=harbor",
-  "keys=<enter>",
   "until=Part 7 tells",
+  "keys=<enter>",
+  "until=nothing older",
+  "until=Part 7 tells",
+  "keys=<esc><ctrl+f>",
+  "keys=all those who came by on their way to the old town",
+  "until=Part 79",
+  "keys=<enter><enter>",
+  "keys=<esc><ctrl+f>",
+  "keys=walrus treaty",
+  "until=(?s)row 6\\d.*the walrus treaty stands.*row 6\\d",
   "keys=<esc>",
   "keys=<ctrl+end>",
   "until=Part 79",

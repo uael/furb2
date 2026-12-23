@@ -9,7 +9,7 @@ A flow is a file of check/flows/: its goal in one sentence, what answers in plac
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
 # [tool.furb.flows]
-# when = "asked"  # until the window holds in finds and stops: then after
+# when = "asked"  # until its walks have run: then after
 # builds = true
 # [tool.furb.laws]
 # when = "after"

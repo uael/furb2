@@ -19,7 +19,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, beside=False)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -639,7 +639,7 @@ def receive(kind, *x):
         state("sent").update(one.get("sent", {}))
       if any(one.get("sent") for one in others): save()
     case ["size", wide, high]: me.wide, me.height = wide, high
-    case ["laid", tall, skip, rows]: me.skip, me.rows = skip, rows; me.laid.update(tall)
+    case ["laid", tall, skip, rows, hits]: me.skip, me.rows, me.hits = skip, rows, hits; me.laid.update(tall)
     case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
     case ["linked"]:

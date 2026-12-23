@@ -39,7 +39,7 @@ def main():
 
   new = out.with_name(out.name + ".new")
   if new.exists(): shutil.rmtree(new)
-  files = {name: ROOT / name for name in ran("git", "ls-files", "text", "kits", "interpreter/kernel.py").splitlines()}
+  files = {name: ROOT / name for name in ran("git", "ls-files", "text", "window", "kits", "interpreter/kernel.py").splitlines()}
   files |= {"furb": ROOT / "target" / TARGET / "release/furb", "interpreter/interpreter.wasm": interpreter / "interpreter.wasm", "interpreter/library.json": interpreter / "library.json"}
   for name, source in files.items():
     (new / name).parent.mkdir(parents=True, exist_ok=True)

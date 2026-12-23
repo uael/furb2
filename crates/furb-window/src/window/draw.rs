@@ -107,6 +107,8 @@ struct Frame<'p, 'a> {
   /// How tall each item of the feed is, by its name.
   laid: List<'a, (&'a str, usize)>,
   skip: usize,
+  /// How often the item that was sought holds what is sought.
+  hits: usize,
   rows: &'a [usize],
   ids: List<'a, Id>,
   top: usize,
@@ -206,12 +208,23 @@ fn breaks<'a>(arena: &'a Bump, cells: &[Cell], (first, rest): (usize, usize), (a
   found
 }
 
-/// Give a style to each place of a line where a text stands, whatever its case.
-fn light(arena: &Bump, line: &mut [Cell], sought: &[char], style: Style) {
-  let signs = List::from_iter_in(line.iter().map(|cell| char::from_u32(cell.glyph).and_then(|sign| sign.to_lowercase().next()).unwrap_or(' ')), arena);
-  for (at, _) in signs.windows(sought.len()).enumerate().filter(|(_, part)| *part == sought) {
-    line.iter_mut().skip(at).take(sought.len()).for_each(|cell| cell.style = cell.style.with(style));
+/// The signs of a text in small letters, each with its row and its place there. The rows of one line are one line here, and what stands beside it is no part of it.
+fn signs<'a>(arena: &'a Bump, lines: &[Line<'_>]) -> List<'a, (char, usize, usize)> {
+  let (mut signs, mut goes_on) = (List::new_in(arena), false);
+  for (y, line) in lines.iter().enumerate() {
+    let from = if goes_on { line.iter().take_while(|cell| cell.glyph == SPACE || cell.style.marks & ASIDE != 0).count() } else { 0 };
+    let end = line.iter().position(|cell| cell.style.marks & (ON | SPACED) != 0);
+    let words = line.iter().enumerate().take(end.map_or(line.len(), |end| end + 1)).skip(from);
+    signs.extend(words.map(|(x, cell)| (char::from_u32(cell.glyph).and_then(|sign| sign.to_lowercase().next()).unwrap_or(' '), y, x)));
+    goes_on = end.is_some();
+    // the space between two rows stands at the end of the first one, or on none
+    match end.and_then(|end| line.get(end)) {
+      None => signs.push(('\n', y, line.len())),
+      Some(last) if last.style.marks & SPACED != 0 && last.glyph != SPACE => signs.push((' ', y, line.len())),
+      Some(_) => {}
+    }
   }
+  signs
 }
 
 /// Whether a name takes no press: there is none, a text to type in, or a thing that only tells or takes the wheel.
@@ -427,11 +440,11 @@ impl Painter {
       self.rest = Rest::default();
       self.before.clear();
     }
-    let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, rows: &[], ids: List::new_in(arena), top: 0, bar: &[], floats: List::new_in(arena) };
+    let mut frame = Frame { painter: self, arena, laid: List::new_in(arena), skip: 0, hits: 0, rows: &[], ids: List::new_in(arena), top: 0, bar: &[], floats: List::new_in(arena) };
     let lines = frame.block(tree, wide, Some(high));
-    let Frame { laid, skip, rows, ids, top, bar, floats, .. } = frame;
+    let Frame { laid, skip, hits, rows, ids, top, bar, floats, .. } = frame;
     self.news.clear();
-    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows))?;
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits))?;
     if self.wide != wide {
       self.forget();
     }
@@ -762,11 +775,13 @@ impl<'a> Frame<'_, 'a> {
   fn feed(&mut self, node: Tree<'a>, wide: usize, high: Option<usize>) -> Rows<'a> {
     let opts = node.at(1);
     let (skip, high) = (opts.get("skip").size(), high.unwrap_or(usize::MAX / 4));
-    let (mut parts, mut tall) = (self.list(), 0);
+    let (hit, to) = (opts.get("hit"), opts.get("to").yes());
+    let (mut parts, mut tall, mut met) = (self.list(), 0, false);
     for one in node.at(2).list().iter().rev() {
       let (key, lines) = (one.at(0).text(), self.block(one.at(1), wide, None));
       self.laid.push((key, lines.len()));
-      let shown = tall < high + skip;
+      let shown = tall < high + skip || to && !met;
+      met |= key == hit.at(0).text();
       tall += lines.len();
       if shown {
         parts.push((item(key), lines));
@@ -781,6 +796,7 @@ impl<'a> Frame<'_, 'a> {
     }
     let high = high.min(lines.len().max(if high < usize::MAX / 4 { high } else { 0 }));
     let (last, held) = (node.at(2).list().last().map_or(0, |one| item(one.at(0).text())), opts.get("hold").text());
+    let sought = self.sought(&mut lines, opts.get("seek").text(), hit).filter(|_| to).map(usize::cast_signed);
     let (ids, Painter { before, rest, .. }) = (&self.ids, &mut *self.painter);
     // The first row that both frames have, or the first one of the item that a person pressed: how far it stood above its place in the list.
     let mut same = before.iter().enumerate().filter(|(_, id)| if held.is_empty() { id.0 != 0 } else { id.0 == item(held) });
@@ -791,12 +807,15 @@ impl<'a> Frame<'_, 'a> {
     let whole = ids.iter().rposition(own).map_or(0, |end| ids.len() - end - 1).cast_signed().max(most - ids.iter().position(own).unwrap_or(0).cast_signed());
     // How many rows stand below the screen. Under zero it is how many are empty.
     let below = match up {
+      // What a person seeks stands in the middle, or where it is in sight already.
+      Some(up) if sought.is_some_and(|row| (up..up + high.cast_signed()).contains(&row)) => most - up,
+      _ if let Some(row) = sought => (most - row + high.cast_signed() / 2).max(0),
       Some(up) if !held.is_empty() => (most - up).min(whole),
       Some(up) if skip == 0 && rest.end => (most - up).min(0),
       _ if skip > 0 || !rest.end && rest.last == last => hidden - free,
       _ => 0,
     }.min(most);
-    if skip == 0 || !held.is_empty() {
+    if skip == 0 || !held.is_empty() || sought.is_some() {
       self.skip = usize::try_from(below).unwrap_or(0);
       *rest = Rest { last, free: usize::try_from(-below).unwrap_or(0), end: self.skip == 0 };
     } else {
@@ -810,12 +829,30 @@ impl<'a> Frame<'_, 'a> {
     self.ids.drain(..over);
     lines.resize(high, self.list());
     self.ids.resize(high, (0, 0));
-    let sought = self.all(opts.get("seek").text().chars().flat_map(char::to_lowercase));
-    if !sought.is_empty() {
-      let found = self.painter.look("found");
-      lines.iter_mut().for_each(|line| light(self.arena, line, &sought, found));
-    }
     lines
+  }
+
+  /// Light each place where a text stands, and one of an item more than the others: the so many-th from its end. It gives the row where that one begins.
+  fn sought(&mut self, lines: &mut [Line<'a>], text: &str, hit: Tree<'a>) -> Option<usize> {
+    let sought = self.all(text.chars().flat_map(char::to_lowercase));
+    if sought.is_empty() {
+      return None;
+    }
+    let (signs, own) = (signs(self.arena, lines), item(hit.at(0).text()));
+    let places = self.all(signs.windows(sought.len()).enumerate().filter(|(_, part)| part.iter().map(|(sign, ..)| sign).eq(&sought)).map(|(at, _)| at));
+    let row = |at: usize| signs.get(at).map_or(0, |(_, y, _)| *y);
+    let hits = self.all(places.iter().copied().filter(|at| self.ids.get(row(*at)).is_some_and(|id| id.0 == own)));
+    self.hits = hits.len();
+    let one = hits.iter().rev().nth(hit.at(1).size().min(hits.len().saturating_sub(1))).copied();
+    let (found, mark) = (self.painter.look("found"), self.painter.look("mark"));
+    for at in places {
+      for (_, y, x) in signs.iter().skip(at).take(sought.len()) {
+        if let Some(cell) = lines.get_mut(*y).and_then(|line| line.get_mut(*x)) {
+          cell.style = cell.style.with(if one == Some(at) { found } else { mark });
+        }
+      }
+    }
+    one.map(row)
   }
 
   fn edit(&mut self, node: Tree<'a>, opts: Tree<'a>, wide: usize) -> Rows<'a> {
@@ -934,6 +971,23 @@ mod tests {
     let news: Value = serde_json::from_str(painter.news().unwrap()).unwrap();
     assert_eq!((&news[1][0], news[1].as_array().unwrap().len()), (&json!(["i49", 2]), 5));
     assert_eq!(painter.news(), None);
+  }
+
+  /// Each place of a tall item in turn, from its end back and one step more, then one that is in sight already.
+  #[test]
+  fn what_is_sought_comes_into_sight_also_where_its_words_stand_on_two_rows() {
+    let said = (0..60).map(|n| if n % 20 == 7 { format!("{n} the Old\nHarbor") } else { n.to_string() }).collect::<Vec<_>>().join("\n").replace("Old\n", "Old ");
+    let seek = |painter: &mut Painter, nth: usize| {
+      framed(painter, &json!(["f", {"seek": "old harbor", "hit": ["one", nth], "to": true}, [["one", ["t", {}, [[said, ""]]]], ["two", ["t", {}, [["end", ""]]]]]]), 12, 9);
+      let (rows, news) = (shown(painter), serde_json::from_str::<Value>(str::from_utf8(&painter.news).unwrap()).unwrap());
+      (rows.iter().position(|row| row.ends_with("the Old")).map(|at| (at, rows[at + 1].clone())), rows[8].clone(), news[4].clone())
+    };
+    let mut painter = Painter::default();
+    let found = |last: &str| (Some((4, "Harbor".to_owned())), last.to_owned(), json!(3));
+    assert_eq!(seek(&mut painter, 0), found("50"));
+    assert_eq!(seek(&mut painter, 1), found("30"));
+    assert_eq!(seek(&mut painter, 2), found("10"));
+    assert_eq!(seek(&mut painter, 9), found("10"), "past the first one it stays there");
   }
 
   #[test]

@@ -78,7 +78,8 @@ def ends_at():
   (key, last), where.drew = where.drew or ("", False), None
   if not key or where.at is None and not now.hold: return
   at = where.at if where.at is not None else next((n for n in reversed(range(len(items))) if items[n].key == key), len(items) - 1)
-  skip, now.hold = me.skip if now.hold else min(where.skip, me.skip), ""
+  skip, now.hold, now.to = me.skip if now.hold else min(where.skip, me.skip), "", 0
+  if now.hit: now.hit = now.hit[0], min(now.hit[1], max(me.hits - 1, 0))
   where.at, where.skip = (None, 0) if last and not skip else (at, skip)
 
 def stand(at, skip):
@@ -107,7 +108,7 @@ def room():
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + [[key, node] for key, node in drawn if node], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
+  return feed(old + [[key, node] for key, node in drawn if node], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, left=edge(), inset=edge(), **bar)
 
 places = {}  # where each view was left, as the item that was the last on the screen and how many of its rows were below
 @on("leaves")
@@ -128,7 +129,12 @@ def hold(which):
   """Keep the first row of an item where it stands while it grows or shrinks."""
   if not (item := next((i for i in items if i.key == which), None)): return
   ends_at()
-  now.hold, me.dirty, room = which, True, 0
+  now.hold, me.dirty = which, True
+  below()
+
+def below():
+  """Give the room a screen of what follows too, since what it shows moves now and only the next frame says where to."""
+  room = 0
   while where.at is not None and where.at < len(items) - 1 and room < me.height: where.at += 1; room += me.laid.get(items[where.at].key, 4); where.skip += me.laid.get(items[where.at].key, 4)
 
 def usual(): return max(1, round(sum(me.laid.values()) / len(me.laid))) if me.laid else 4  # how tall an item is that was never drawn, by those that were
@@ -140,7 +146,10 @@ def scroll(rows):
   if items: stand(*(where.at, where.skip + rows) if where.at is not None else (len(items) - 1, rows))
 
 @on("laid")
-def _(*_): ends_at()
+def _(*_):
+  step = now.to
+  ends_at()
+  if step and not me.hits: find(step)  # the words stand in the item, and not in what is drawn of it
 
 @key("pageup")
 def _(): scroll(me.height // 2)
@@ -669,7 +678,7 @@ def status():
 
 draft = state("draft", text="", caret=0)
 past = state("past", said=[])
-now = types.SimpleNamespace(back=0, held="", pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=None, menu=None, start=None, hold="", offered=False)
+now = types.SimpleNamespace(back=0, held="", pick=0, shut="", quit=0.0, halt=0.0, answers=None, seek=None, looks=False, form=None, menu=None, start=None, hold="", offered=False, hit=None, to=0, past="", none="", fold=None)
 
 def joined(c): return c in "\u200d\ufe0f\u20e3" or "\u0300" <= c <= "\u036f" or "\U0001f3fb" <= c <= "\U0001f3ff"
 def beside(text, at, step):
@@ -794,7 +803,7 @@ def foot():
   if me.tip: return text(me.tip, lead="  ", cut=True)
   if now.quit > me.now: again(now.quit - me.now); return text(("ctrl+c again closes the window. What runs goes on.", "warn"), lead="  ")
   if now.halt > me.now: again(now.halt - me.now); return text(("esc again stops all that runs", "warn"), lead="  ")
-  if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=("looks further back " + spin() if now.looks else "", "warn"))
+  if now.seek is not None: return hints(("enter", "older", "enter"), ("↓", "newer", "down"), ("esc", "ends", "esc"), right=("looks further back " + spin() if now.looks else now.none, "warn"))
   if now.form: return hints(("enter", "changes", "enter"), ("delete", "takes it back", "delete"), ("esc", "ends", "esc")) if now.form.edit is None else hints(("enter", "keeps it", "enter"), ("esc", "leaves it", "esc"))
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
   back = [("esc", "back to main", "esc")] * (view.agent != "main")
@@ -923,32 +932,44 @@ def words_of(i):
   return i.call.words[2] if i.sort == "ask" else i.text
 
 def find(step):
-  """Go to the next item that holds what is sought, back in time when step is 1. Where none is left, older entries are asked for."""
-  sought = (now.seek or "").lower()
-  at = where.at if where.at is not None else len(items)
+  """Go to the next place that holds what is sought, back in time when step is 1. Where none is left, older entries are asked for."""
+  sought, key, n = now.seek.lower(), *(now.hit or ("", 0))
+  now.none, now.looks = "", False
   if not sought: return
+  if key and not now.to and 0 <= n + step < me.hits: return meets(key, n + step, step)
+  at = next((n for n, i in enumerate(items) if i.key == (now.past or key)), len(items))
   while 0 <= (at := at - step) < len(items):
-    if sought in words_of(items[at]).lower():
-      now.looks = False
-      stand(at, 0)
-      if items[at].sort == "program": folds[items[at].key] = "whole"
-      return
+    i = items[at]
+    if sought not in words_of(i).lower(): continue
+    was = folds.get(i.key)
+    if i.sort == "program": folds[i.key] = "whole"
+    if show(i.sort, i): return meets(i.key, 0 if step > 0 else 1 << 30, step, was)
+    folds[i.key] = was
   now.looks = step > 0 and bool(behind())
-  if now.looks: more()
-  else: notice(f"nothing {'older' if step > 0 else 'newer'} holds {now.seek}", "warn", 3)
+  if now.looks: now.past = items[0].key if items else ""; more()
+  else: now.none = f"nothing {'older' if step > 0 else 'newer'}" if now.hit else "nothing holds it"
+
+def meets(key, n, step, was=None):
+  """Bring a place that holds what is sought into sight: the so many-th from the end of an item. A program opens for it, and folds again once he goes on."""
+  if now.hit and now.hit[0] != key: folds[now.hit[0]] = now.fold
+  if not now.hit or now.hit[0] != key: now.fold = was
+  now.hit, now.hold, now.to, now.past, me.dirty = (key, n), key, step, "", True
+  where.at, where.skip, where.drew = next(n for n, i in enumerate(items) if i.key == key), 0, None
+  below()
 
 @key("ctrl+f")
 def search():
-  now.seek = ""
+  def anew(said): now.seek, now.hit, now.past, now.none = said, None, "", ""; find(1)
   def dialog(name, *x):
     match name:
-      case "type" | "paste": now.seek += x[0]; where.at, where.skip = None, 0; find(1)
-      case "backspace": now.seek = now.seek[:-1]
+      case "type" | "paste": anew(now.seek + x[0])
+      case "backspace": anew(now.seek[:-1])
       case "enter" | "up" | "ctrl+f": find(1)
       case "down" | "shift+enter": find(-1)
-      case "esc" | "ctrl+c": now.seek, now.looks = None, False; dialogs.remove(dialog)
+      case "esc" | "ctrl+c": now.seek, now.hit, now.looks = None, None, False; dialogs.remove(dialog)
       case "wheelup" | "pageup": scroll(3)
       case "wheeldown" | "pagedown": scroll(-3)
+  anew("")
   dialogs.append(dialog)
 
 @on("marked")
