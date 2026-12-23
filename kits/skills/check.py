@@ -27,6 +27,10 @@ PLANTS = [
   ("the skills of a far place take the room of those of this repository", "  for rank in 4, 3, 2, 1, 0:", "  for rank in 0, 1, 2, 3, 4:"),
   ("a skill for this repository stands among all others", "sorted(found, key=ranks.get)", "sorted(found)"),
   ("the skills of the repository are gone below its top", "UP = range(12, 0, -1)", "UP = range(0)"),
+  ("the commands of Claude Code are not offered", "ALONE + [f\"{top}/skills", "[f\"{top}/skills"),
+  ("a command says nothing of itself", 'about = front["description"] or next(', 'about = front["description"] or "" and next('),
+  ("a line of a command is taken for its head", ' if text[:3] == "---" else ""', ""),
+  ("the skills of Codex are not offered", '"~/.codex", "~/.claude", "~/.agents", "*/.codex", ', '"~/.claude", "~/.agents", '),
   ("the skill of a plugin is not found", "most=1)] if tops else []", "most=1)] if False else []"),
   ("the skills of the folders above the repository come along", "path.startswith((top,", "path.startswith(('~/',"),
   ("a compaction does not ask which skills go", '@on("compact")\n', ""),
@@ -200,6 +204,21 @@ def copies(texts, Walk):
     w.copy({"by": "agent1", "cut": "0"} if cut else None); w.settle(); w.say(""); w.settle(); w.do("print(await skills())")
     if ("On: b" in str(w.furb.history + w.furb.inbox)) == cut: return f"a copy that {'leaves it out' if cut else 'reads all'} has {[t for t in w.furb.history + w.furb.inbox if 'On:' in t[1] or 'None is on' in t[1]]}"
 
+def beside(texts, Walk):
+  """What a person has in Claude Code and Codex: their skills, their commands with what the first line says, and the plugins that are on. A skill goes before a command of its name."""
+  import json, os, pathlib, subprocess, sys, tempfile
+  has = {"~/.codex/skills/cs/SKILL.md": place("cs", "Use when cs."), "~/.codex/prompts/ask.md": "Ask for the week.\n", "~/.claude/commands/week.md": "# Week\n\nWrite the week.\ndescription: none of it\n", ".claude/commands/here.md": "---\ndescription: Use here.\nargument-hint: [day]\n---\nDo $ARGUMENTS", ".claude/commands/cs.md": "hidden", "/plug/commands/go.md": "Go on."}
+  w = stood(texts, Walk, has, about='{"plugins": {"shop": "/plug"}, "here": ""}')
+  if (got := sorted(w.reads("skills")[0].split("\n"))) != ["ask: Ask for the week.", "cs: Use when cs.", "here: Use here.", "shop:go: Go on.", "week: Write the week."]: return f"the list is {got}"
+  if "Write the week." not in str(w.do("await skill('week')")): return "a command is turned on, and its text does not come"
+  with tempfile.TemporaryDirectory() as home:
+    home = pathlib.Path(home).resolve(); cache = home / ".codex/plugins/cache"
+    for name in "shop/on/1", "shop/off/1", "openai-bundled/own/1", "shop/two/1": (cache / name / "skills").mkdir(parents=True)
+    (home / ".claude/plugins").mkdir(parents=True); (home / ".claude/settings.json").write_text('{"enabledPlugins": {"two@x": true}}'); (home / ".claude/plugins/installed_plugins.json").write_text(json.dumps({"plugins": {"two@x": [{"installPath": str(home)}]}}))
+    (home / ".codex/config.toml").write_text('model = "x"\n[plugins."on@shop"]\nmore = 1\nenabled = true\n[plugins."off@shop"]\nenabled = false\n[plugins."own@openai-bundled"]\nenabled = true\n[plugins."two@shop"]\nenabled = true\n[mcp_servers.a.env]\nKEY = "hidden"\n')
+    said = subprocess.run([sys.executable, "-B", str(pathlib.Path("kits/skills/about.py").resolve())], cwd=home, env={**os.environ, "HOME": str(home)}, capture_output=True, text=True).stdout
+    if json.loads(said)["plugins"] != {"on": f"{cache}/shop/on/1", "two": str(home)}: return f"the plugins are {said}"
+
 def listed(texts, Walk):
   """The list has what each kit that is on brings, with all that is said of a skill in whatever form of YAML. The code of a skill comes anew with a reload and goes with its kit, and of two looks the later one counts."""
   code = "def more(): return {}"
@@ -225,4 +244,4 @@ def once(texts, Walk):
   w.about = '{"plugins": {"plug": "/plug"}, "here": ""}'; w.has["/plug/skills/p/SKILL.md"] = place("p", "Use when plug."); w.settle()
   if "plug:p" not in w.furb.me.skills: return f"the list misses what the machine told: {[*w.furb.me.skills]}"
 
-SCENES = {"one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}
+SCENES = {"what a person has in Claude Code and Codex": beside, "one skill of many changes": heads, "what the list says": listed, "kits go on as an agent begins": once, "a skill goes on and off": turns, "back while a skill comes": again, "more skills than fit": bounded, "where skills stand": found, "a compaction asks for the skills": chosen, "a copy of an agent with skills": copies}

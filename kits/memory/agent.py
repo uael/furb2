@@ -49,7 +49,7 @@ def _unread(path):
 
 def _ours_here():
   """The files of this project that this agent read, and those of the folders below that it knows of."""
-  return [path for path in dict.fromkeys([*(path for path, text in _seen.items() if text), *_homes]) if not path.startswith(("~/.agents/", "~/.claude/"))]
+  return [path for path in dict.fromkeys([*(path for path, text in _seen.items() if text), *_homes]) if not path.startswith(("~/.agents/", "~/.claude/", "~/.codex/"))]
 
 def _files(top): return _named([top]) + [path for path, by in _brought.items() if by == top]
 
@@ -111,7 +111,7 @@ async def _forgot(*_):
 async def look_above(*_):
   """The folders above are looked for by their real names, and those below by a look that holds the first reply."""
   if _bare(): return
-  _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up"}) | dict.fromkeys(await _works_in(), "own"))
+  _tops.update(({} if me.given.get("bare") else {"~/.agents": "up", "~/.claude": "up", "~/.codex": "up"}) | dict.fromkeys(await _works_in(), "own"))
   below = _below(True)
   await _tell([top for top, why in _tops.items() if why or any(map(_holds, _files(top)))], up=12)
   await _homed(await below, True)

@@ -12,9 +12,12 @@ def skills(find=""):
 import hashlib as _hashlib, json as _json, os as _os, shlex as _shlex
 MOST = 10500  # characters of the list, which is about 2,600 tokens
 HEAD = 1500  # so much of each file holds what is said of it
-FAR = "furb:kits/*", "$FURB_HOME/kits/*", "~/.claude", "~/.agents", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
+FAR = "furb:kits/*", "$FURB_HOME/kits/*", "~/.codex", "~/.claude", "~/.agents", "*/.codex", "*/.claude", "*/.agents"  # the farthest place first, since the last one that holds a name wins
 UP = range(12, 0, -1)
-NEAR = [f"{'../' * n}{place}" for n in UP for place in (".claude", ".agents")] + [".furb/kits/*", ".claude", ".agents"]
+NEAR = [f"{'../' * n}{place}" for n in UP for place in (".codex", ".claude", ".agents")] + [".furb/kits/*", ".codex", ".claude", ".agents"]
+# A command of Claude Code or a prompt of Codex is one file, whose name is its own. A skill of that name goes before it.
+ALONE = ["~/.codex/prompts/*.md", "~/.claude/commands/*.md", *(f"{'../' * n}.claude/commands/*.md" for n in (*UP, 0))]
+HOMES = "~/.agents/", "~/.claude/", "~/.codex/"
 TOPS = [f"{'../' * n}.git{head}" for n in (*UP, 0) for head in ("", "/HEAD")]  # a worktree has a file there
 
 def _files(paths, known=None, most=0): return call("files", paths, known or {}, most, ".", before_reply=True)
@@ -22,10 +25,14 @@ def _ours(paths):
   """Those of the repository of this folder, and none of the folders above it. All that is not found by going up has its place by itself."""
   tops = [path.partition(".git")[0] for path in paths if re.search(r"(^|/)\.git(/HEAD)?$", path)]
   top = "-" if "" in tops else max(tops, key=len, default="-")
-  return [path for path in paths if path.endswith("/SKILL.md") and (path[0] not in "~/" or path.startswith((top, "~/.claude/", "~/.agents/")))]
+  return [path for path in paths if re.search(r"/(SKILL|(commands|prompts)/[^/]+)\.md$", path) and (path[0] not in "~/" or path.startswith((top, *HOMES)))]
+def _called(path):
+  """The name of a skill by its path."""
+  *_, folder, file = path.split("/")
+  return folder if file == "SKILL.md" else file[:-3]
 def _ours_here():
   """The files of the skills of this project."""
-  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith(("~/.agents/", "~/.claude/", "furb:", "$"))]
+  return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith((*HOMES, "furb:", "$"))]
 def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
 def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.1  # as the kit of compaction counts prose
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
@@ -66,11 +73,11 @@ async def listed(*event):
   me.looks = mine = getattr(me, "looks", 0) + 1
   me.listed = me.cwd
   here = lambda path: path if path[0] in "/~$" or path[:5] == "furb:" else _os.path.normpath(f"{me.cwd}/{path}")
-  there = call("files", [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
+  there = call("files", ALONE + [f"{top}/skills/*/SKILL.md" for top in (*FAR, *NEAR)] + TOPS, {}, 1, me.cwd, before_reply=True)
   if not hasattr(me, "about"): me.about = await _told_by(f"python3 -B {_shlex.quote(settings['folder'] + '/about.py')}")
   tops = {top: name for name, top in me.about.get("plugins", {}).items()}
-  more = [path for path, _ in await _files([f"{top}/skills/*/SKILL.md" for top in tops], most=1)] if tops else []
-  paths = {f"{tops[path.rsplit('/skills/', 1)[0]]}:{path.split('/')[-2]}": path for path in more} | {path.split("/")[-2]: here(path) for path in _ours([path for path, _ in await there])}
+  more = [path for path, _ in await _files([f"{top}/{one}.md" for one in ("commands/*", "skills/*/SKILL") for top in tops], most=1)] if tops else []
+  paths = {f"{tops[re.sub(r'/(skills/[^/]+|commands)/[^/]+$', '', path)]}:{_called(path)}": path for path in more} | {_called(path): here(path) for path in _ours([path for path, _ in await there])}
   found, ranks, those = {}, {}, {path: name for name, path in paths.items()}
   order, had = [*those], getattr(me, "heads", {})
   is_on = await kit_on
@@ -79,12 +86,13 @@ async def listed(*event):
   me.heads = heads = {path: now.get(path, had.get(path)) for path in order if path in now or path in known}  # what did not change is left out of the answer
   for path, text in heads.items():
     front = defaultdict(str)  # a value goes on over the lines that stand deeper than its name
-    for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0]): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
-    kit, name = path.split("/")[-4], those[path]
+    for _, key, value in re.findall(r"(?m)^( *)([\w-]+):[ \t]*(?:[>|]\S*|(?=\S))(.*(?:\n\1[ \t]+.*|\n(?=\n))*)", text.split("\n---")[0] if text[:3] == "---" else ""): front[key] = re.sub(r"""^(["'])(.*)\1$""", r"\2", " ".join(value.split()))
+    kit, name = path.split("/")[-4:][0], those[path]
     if f"kits.{kit}.on = false" in is_on: continue
-    found[name] = front["description"], path, path[:-8] + front["furb"]
+    about = front["description"] or next((row.strip() for row in re.sub(r"(?s)^---.*?\n---", "", text).split("\n") if row.strip() and row[0] != "#"), "")  # a command may say nothing of itself
+    found[name] = about, path, path.rpartition("/")[0] + "/" + front["furb"]
     own = any(f"{me.about.get('here', '')}/".startswith(one.rstrip("/") + "/") for one in front["github"].split())
-    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(("~/.agents/", "~/.claude/")) else 1
+    ranks[name] = 0 if own else 4 if ":" in name else 3 if "/kits/" in path else 2 if path.startswith(HOMES) else 1
   if mine < me.looks: return found  # a look that began later knows more
   me.skills = found
   if not me.given.get("bare"): stand("skills", _list(found, ranks))  # one that answers from what it is sent alone gets a skill by its name

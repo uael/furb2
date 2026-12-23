@@ -7,6 +7,7 @@ PLANTS = [
   ("a folder above is looked at once alone", '  _tops.update(dict.fromkeys(above, "up"))\n', ""),
   ("CLAUDE.md is not read", '"CLAUDE", ', ""),
   ("a name in another case counts", 'path + "*"', "path"),
+  ("the rules of a person for Codex are lost", ', "~/.codex": "up"', ""),
   ("the rules of a person for each folder are lost", ', "~/.claude": "up"', ""),
   ("a compaction tells a text again that stands under another name", "    else: stays.pop(path, None)  # a copy", "    else: pass  # a copy"),
   ("one text is told under two names", "text and not twin and", "text and"),
@@ -60,7 +61,7 @@ def stands(at):
   text = lambda of, rule=at: f"rule {rule} of {of}\nand one that stays"
   return {
     "~/.agents/agents.md": "rule in another case", "~/.agents/CLAUDE.md": text("a twin", (at + 1) // 2), "~/.claude/CLAUDE.md": text("a twin", at // 2),
-    "~/.claude/CLAUDE.local.md": text("one that waits"), "./AGENTS.md": text("."), "~/up/AGENTS.md": text("above"), "./CLAUDE.md": "rule beside AGENTS.md", "./AGENTS.md.old": "rule of a copy", "./CLAUDE.local.md": text("this machine"),
+    "~/.codex/AGENTS.md": text("of Codex"), "~/.claude/CLAUDE.local.md": text("one that waits"), "./AGENTS.md": text("."), "~/up/AGENTS.md": text("above"), "./CLAUDE.md": "rule beside AGENTS.md", "./AGENTS.md.old": "rule of a copy", "./CLAUDE.local.md": text("this machine"),
     "src/AGENTS.md": text("src"), "src/deep/AGENTS.md": text("src", 0),
   } | ({"~/.agents/AGENTS.local.md": text("this machine")} if at else {"~/.claude/AGENTS.local.md": text("one that goes")})
 
@@ -87,7 +88,7 @@ def judge(walk, at):
       lines = text.split("\n")
       new = "\n".join([x[1:] for x in lines if x[:1] == "+" and x[:3] != "+++"] + [x for x in knows[path].split("\n") if f"-{x}" not in lines])
       law(new != knows[path], "twice", path, "is told with no change"); knows[path] = new
-  must = ["~/up/AGENTS.md", "./CLAUDE.md", "~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md"] + ["~/.claude/AGENTS.local.md"] * (not at)
+  must = ["~/.codex/AGENTS.md", "~/up/AGENTS.md", "./CLAUDE.md", "~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md"] + ["~/.claude/AGENTS.local.md"] * (not at)
   must += ["~/.agents/AGENTS.local.md"] * (at > 0) + [f"{top}/AGENTS.md" for top in ("src", "src/deep") if top in tops]
   law(getattr(walk, "mixed", False) or {"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
   law(all(name != "look" for name, _ in walk.furb.history), "fault", [t for t in walk.furb.history if t[0] == "look"])

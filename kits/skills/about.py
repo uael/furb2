@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """about.py: what the list of skills needs of this machine, as {"plugins": {name: folder}, "here": "https://github.com/owner/name/tree/branch"}.
 
-It runs outside of the agent since the settings of Claude Code can hold a key and the address of a repository a token: what an agent reads stands in its log."""
+It runs outside of the agent since the settings of Claude Code and Codex can hold a key and the address of a repository a token: what an agent reads stands in its log."""
+import glob
 import json
 import os
 import re
@@ -25,7 +26,22 @@ def plugins():
     places = [one['installPath'] for one in held.get(plugin) or [] if os.path.isdir(one.get('installPath', ''))]
     if on[plugin] and places:
       found[plugin.split('@')[0]] = places[0]
+  for plugin, folder in codex():
+    found.setdefault(plugin, folder)
   return found
+
+
+def codex():
+  """The plugins that are on in Codex. Those that it brings itself work with its own runtime alone. Its settings are TOML, which Python 3.9 cannot read, so the two lines that count are sought."""
+  try:
+    with open(os.path.expanduser('~/.codex/config.toml')) as file:
+      text = file.read()
+  except (OSError, ValueError):
+    return
+  for name, shop in re.findall(r'(?m)^\[plugins\."([^"@]+)@([^"]+)"\] *\n(?:(?!\[).*\n)*?enabled *= *true', text):
+    places = glob.glob(os.path.expanduser('~/.codex/plugins/cache/%s/%s/*/' % (shop, name)))
+    if places and shop not in ('openai-bundled', 'openai-primary-runtime'):
+      yield name, max(places, key=os.path.getmtime).rstrip('/')
 
 
 def git(*words):
