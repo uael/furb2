@@ -29,4 +29,5 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 - A wish that is over is told with each text that was added to it, cut to its first words. Without them a new session left out half of what he had asked.
 - A file that a person broke by hand is never written over, and the agent and the window say what is wrong in it.
 - A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
+- How to do the task that comes with it, such as `Do it alone.`, is no rule. With `such as how to work` alone in what an agent reads, opus at high made one of it that held always in 2 of 4 runs of one real message, and in none of 10 with the words that stand there now. The same words behind a small task showed nothing: 0 of 6.
 - `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
