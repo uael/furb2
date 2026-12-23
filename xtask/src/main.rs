@@ -47,8 +47,8 @@ fn release(repo: &Repo, words: &[String]) -> Result<bool> {
 type Task = (&'static str, &'static str, &'static str, fn(&Repo, &[String]) -> Result<bool>);
 
 const TASKS: [Task; 6] = [
-  ("check", "[NAME[:CASE,..].. | --all | --list]", "prove what you changed. A check that held on the same files is not run again. --all adds the long ones, and a name runs that one alone", |repo, words| repo.script("check/all.py", words)),
-  ("land", "BRANCH.. | --after | --look", "the one way into main: merge, build, move main. --after plays each check on main and says what broke, --look what waits", |repo, words| repo.script("check/land.py", words)),
+  ("check", "[NAME[:CASE,..].. | --quick | --all | --long | --list]", "prove what you changed. A check that held on the same files is not run again. --quick is what each commit runs, --all adds the long ones, --long takes these alone, and a name runs that one alone, as tests:log::", |repo, words| repo.script("check/all.py", words)),
+  ("land", "BRANCH.. | --after [--long] | --look", "the one way into main: merge, build, move main. --after plays the checks of a change on main and says what broke, or the long ones, --look what waits", |repo, words| repo.script("check/land.py", words)),
   ("run", "[WORDS..]", "build furb of this tree and run it here", run),
   ("bench", "[NAME..]", "measure what must be fast, each against its bound", |repo, words| repo.script("check/all.py", &[&["--bench".to_owned()], words].concat())),
   ("new", "kit NAME", "begin a kit that holds each check from its first line", kit::new),

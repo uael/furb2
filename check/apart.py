@@ -9,7 +9,7 @@ The control plants each name and each verb in each form, and each form of a seco
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.apart]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "crates", "window", "kits", "check/orders.py"]
 # ///
 import ast, pathlib, re, sys
@@ -25,7 +25,8 @@ FIELDS = {"agents"}  # a field of the protocol has the name of this verb, so Rus
 verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
 open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
-OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module"}
+OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("text/engine.py", "guard"): "a word of Swift, which begins no definition",
+  ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 names = [k for k in kits if k != OURS]

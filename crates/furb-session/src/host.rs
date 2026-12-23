@@ -20,7 +20,7 @@ use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}, vec::Drain};
 
 mod counts;
 
@@ -31,7 +31,7 @@ const SILENT: f64 = 35.0;
 
 /// What the loop waits for.
 enum Job {
-  Of(String, Task),
+  Of(Rc<str>, Task),
   Accept(Rc<UnixListener>),
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8>, last: bool },
@@ -40,7 +40,7 @@ enum Job {
 
 /// What came.
 enum Came {
-  Of(String, Done),
+  Of(Rc<str>, Done),
   Client { socket: Rc<UnixListener>, stream: Option<UnixStream> },
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
@@ -58,6 +58,8 @@ pub(crate) struct Host {
   read: u64,
   looked: f64,
   jobs: Vec<Job>,
+  /// The room of a list of wants, which the next agent that wants something takes over.
+  spare: Vec<Want>,
   lock: Held,
   /// Why no event is taken now.
   full: Option<String>,
@@ -118,7 +120,7 @@ impl Host {
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
     let people = People::new(folder.join("people.json"), account()?, now())?;
-    let mut host = Self { lock: Held::new(folder.join("lock")), full: None, people, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new() };
+    let mut host = Self { lock: Held::new(folder.join("lock")), full: None, people, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !main.exists() {
       let first = json!([BORN, MAIN, host.home.config.text("model")]).to_string();
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -176,7 +178,7 @@ impl Host {
   }
 
   /// All that is due now, and what clients have not read yet.
-  fn due(&mut self) -> Result<Vec<Job>> {
+  fn due(&mut self) -> Result<Drain<'_, Job>> {
     let now = now();
     if now >= self.looked + LOOK {
       self.look()?;
@@ -189,7 +191,7 @@ impl Host {
     self.follow(now)?;
     self.presence(now)?;
     self.sends()?;
-    Ok(mem::take(&mut self.jobs))
+    Ok(self.jobs.drain(..))
   }
 
   /// A step of each agent that rests, and what follows from it, until none wants more. So a word of one to another is there before the loop
@@ -199,14 +201,16 @@ impl Host {
       for session in self.agents.values_mut().filter(|_| self.full.is_none()) {
         session.due(now)?;
       }
-      let wants: Vec<(String, Vec<Want>)> = self.agents.values_mut().filter(|session| !session.wants.is_empty()).map(|session| (session.name.clone(), mem::take(&mut session.wants))).collect();
-      if wants.is_empty() {
-        break;
-      }
-      for (agent, wants) in wants {
-        for want in wants {
+      let mut rests = true;
+      while let Some(session) = self.agents.values_mut().find(|session| !session.wants.is_empty()) {
+        let (agent, mut wants) = (Rc::clone(&session.name), mem::replace(&mut session.wants, mem::take(&mut self.spare)));
+        for want in wants.drain(..) {
           self.want(&agent, want)?;
         }
+        (self.spare, rests) = (wants, false);
+      }
+      if rests {
+        break;
       }
     }
     for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
@@ -226,9 +230,9 @@ impl Host {
     Ok(())
   }
 
-  fn want(&mut self, agent: &str, want: Want) -> Result<()> {
+  fn want(&mut self, agent: &Rc<str>, want: Want) -> Result<()> {
     match want {
-      Want::Do(task) => self.jobs.push(Job::Of(agent.to_owned(), task)),
+      Want::Do(task) => self.jobs.push(Job::Of(Rc::clone(agent), task)),
       Want::Tell(client, line) => self.put(client, &line)?,
       Want::Say { call, who, line } => {
         let client = self.speaker(agent, call, who);
@@ -236,21 +240,21 @@ impl Host {
       }
       Want::TakeBack { call, to } => {
         let key = format!("{agent} {agent}.{call}");
-        let client = self.speaker(agent, call, agent.to_owned());
+        let client = self.speaker(agent, call, agent.to_string());
         match self.agents.get_mut(&to) {
           Some(session) => session.take_back(client, &key)?,
           None => self.put(client, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
         }
       }
       Want::Known { call, to } => {
-        if let (Err(why), Some(session)) = (self.people.known(&to), self.agents.get_mut(agent)) {
+        if let (Err(why), Some(session)) = (self.people.known(&to), self.agents.get_mut(&**agent)) {
           session.end(&call, Err(why))?;
         }
       }
       Want::Set(call, one) => {
         // A kit or a file that a command made just now counts already.
         self.look()?;
-        if let Some(session) = self.agents.get_mut(agent) {
+        if let Some(session) = self.agents.get_mut(&**agent) {
           session.set(call, one)?;
         }
       }
@@ -261,7 +265,7 @@ impl Host {
           changed.extend(session.renew()?);
         }
         let told = changed.into_iter().collect::<Vec<_>>().join(", ");
-        if let Some(session) = self.agents.get_mut(agent) {
+        if let Some(session) = self.agents.get_mut(&**agent) {
           session.end(&call, Ok(json!(if told.is_empty() { "nothing changed".to_owned() } else { format!("now anew: {told}") })))?;
         }
       }
@@ -435,7 +439,7 @@ impl Host {
 
   /// Begin an agent, once for each key. Who asks hears its name when its creation stands in its log.
   fn begin(&mut self, (made, client): (String, (u64, String)), label: &str, begin: &Begin) -> Result<()> {
-    let known = self.agents.values().find(|session| session.made == made).map(|session| session.name.clone());
+    let known = self.agents.values().find(|session| session.made == made).map(|session| session.name.to_string());
     let name = if let Some(name) = known { name } else {
       let source = (!begin.source.is_empty()).then(|| self.agents.get(&begin.source).filter(|source| !source.ended()).ok_or(&begin.source)).transpose();
       let source = match source {
@@ -493,11 +497,11 @@ impl Host {
   fn came(&mut self, came: Came) -> Result<()> {
     match came {
       Came::Of(agent, done) => {
-        let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(&agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
+        let set = matches!(&done, Done::Ended { call, .. } if self.agents.get(&*agent).and_then(|session| session.open.get(call)).is_some_and(|said| kind(said) == "config"));
         if set {
           self.look()?;
         }
-        if let Some(session) = self.agents.get_mut(&agent) {
+        if let Some(session) = self.agents.get_mut(&*agent) {
           session.took(done)?;
         }
       }
@@ -544,7 +548,7 @@ impl Host {
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
-    let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| Some((session.name.clone(), self.full.as_ref().or(session.halted.as_ref())?.clone()))).collect();
+    let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
     for (id, client) in &mut self.clients {
       let To::Stream(stream) = &client.to else { continue };
       let stream = Rc::clone(stream);
@@ -556,8 +560,8 @@ impl Host {
         if let Some(last) = client.caller.last.take() {
           bytes.extend_from_slice(br#"{"open":["#);
           for session in self.agents.values().filter(|session| session.born.is_some()) {
-            let works = session.name == MAIN || !session.open.is_empty() || session.waits.now != "{}";
-            from.entry(session.name.clone()).or_insert(if works { session.row.saturating_sub(last) } else { session.row });
+            let works = *session.name == *MAIN || !session.open.is_empty() || session.waits.now != "{}";
+            from.entry(session.name.to_string()).or_insert(if works { session.row.saturating_sub(last) } else { session.row });
             let before = bytes.len();
             session.log.open_entries(Out { also: &session.also, to: &mut bytes })?;
             if bytes.len() > before {
@@ -572,7 +576,7 @@ impl Host {
         for session in self.agents.values() {
           // A copy holds the rows of its source, which are read there.
           let Some(born) = session.born else { continue };
-          let place = if let Some(place) = from.get_mut(&session.name) { place } else { from.entry(session.name.clone()).or_default() };
+          let place = if let Some(place) = from.get_mut(&*session.name) { place } else { from.entry(session.name.to_string()).or_default() };
           *place = (*place).max(born - 1);
           if *place < session.row {
             *place = session.log.entries(*place, 500, Out { also: &session.also, to: &mut bytes })?;
@@ -603,7 +607,7 @@ impl Host {
 fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Config, read: u64) -> Result<()> {
   let live = |session: &Session| !session.ended() && session.born.is_some();
   for session in agents.values().filter(|session| live(session)) {
-    let agent = &session.name;
+    let agent = &*session.name;
     let heard = client.heard.get(agent).copied().unwrap_or(0);
     if session.news > heard {
       if session.waits.n > heard {
@@ -615,10 +619,10 @@ fn changes(client: &mut Client, agents: &BTreeMap<String, Session>, config: &Con
       if session.works.n > heard {
         client.put(&One("agents", One(agent, serde_json::from_str::<&RawValue>(&session.works.now)?)));
       }
-      client.heard.insert(agent.clone(), session.news);
+      client.heard.insert(agent.to_owned(), session.news);
     }
     for (call, _) in session.open.iter().filter(|(_, said)| flows(said)) {
-      let from = client.flows.entry((agent.clone(), call.clone())).or_default();
+      let from = client.flows.entry((agent.to_owned(), call.clone())).or_default();
       if let Some((text, upto)) = job::more(&session.job(call).join("out"), *from) {
         *from = upto;
         client.put(&One("flow", (agent, call, text)));

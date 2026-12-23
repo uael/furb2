@@ -18,7 +18,7 @@ async def consult(answer_type, message, who=""):
   finally: created.add_done_callback(_ended)
 
 async def handover(label="work", keep=None):
-  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours. Do so when the room gives you work of more than a few replies."""
+  """Hand each ask that you owe to a fork, so that you are free to talk, as when the room gives you long work. Its answers are yours."""
   name = await fork(label, keep)
   for p in [*asks.values()]:
     if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
@@ -28,7 +28,9 @@ def pause(name=""):
   """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on."""
   return _pause(name, "/pause")
 
-def wake(name=""): return _pause(name, "/wake")
+def wake(name=""):
+  """End a pause."""
+  return _pause(name, "/wake")
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
 async def agents(ended=False):
@@ -73,6 +75,7 @@ def _begun(*_):
   me.paused = None
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
+  if (own := settings["first_programs"]) and "by" not in me.given: receive("ask", "setup", "None", "Your setup, by the settings.", [*own, "answer()"], me.name)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
 
 def _ended(created):

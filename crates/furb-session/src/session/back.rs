@@ -75,7 +75,7 @@ impl Session {
     let later: Vec<String> = self.open.keys().filter(|call| !but.contains(call) && row(call) > since).cloned().collect();
     for call in &later {
       let asked = self.open.get(call).map(|said| Call::of(said));
-      if self.ends(call) || matches!(&asked, Some(Ok(Call::Ask(one))) if one.to == self.name) {
+      if self.ends(call) || matches!(&asked, Some(Ok(Call::Ask(one))) if *one.to == *self.name) {
         // It forgets a question to itself, so it must not hear of it later either.
         let heard = format!("ask {call}");
         self.queue.retain(|(event, _)| event.key.as_ref() != Some(&heard));
