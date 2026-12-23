@@ -1,4 +1,4 @@
-"""store: kits from repositories, by /install owner/repo, /upgrade and /uninstall, and make_kit(), a kit of yours for this session, the project or the person."""
+"""store: kits from repositories, by /install owner/repo, /upgrade and /uninstall, and yours, by make_kit()."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/store/agent.py", span()) shows it.
 import json, shlex
