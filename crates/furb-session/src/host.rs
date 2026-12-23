@@ -19,7 +19,7 @@ use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::PathBuf, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 #[cfg(test)]
 mod counts;
@@ -81,6 +81,11 @@ async fn run(job: Job) -> Came {
   }
 }
 
+/// Whether the log of an agent was lost: its jobs or its last commits stand there without it. A new log would give their names again.
+fn lost(folder: &Path) -> bool {
+  !folder.join("log").exists() && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
+}
+
 impl Host {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
@@ -88,6 +93,9 @@ impl Host {
       return Err(Fault::Refused(format!("{}: this session is from before each agent had a file of its own, so this furb cannot go on with it. Move that folder away to begin a new one, or start the furb that made it", folder.display())));
     }
     let main = folder.join(MAIN).join("log");
+    if lost(&folder.join(MAIN)) {
+      return Err(Fault::Refused(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
+    }
     let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config });
@@ -193,6 +201,13 @@ impl Host {
         match self.agents.get_mut(&to) {
           Some(session) => session.take_back(client, &key)?,
           None => self.put(client, &json!({"ended": key, "why": format!("no agent is named {to}")}).to_string())?,
+        }
+      }
+      Want::Set(call, one) => {
+        // A kit or a file that a command made just now counts already.
+        self.look()?;
+        if let Some(session) = self.agents.get_mut(agent) {
+          session.set(call, one)?;
         }
       }
       Want::Reload(call) => {
@@ -332,7 +347,7 @@ impl Host {
       };
       let plain: String = label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
       let (mut name, mut n) = (plain.clone(), 1);
-      while self.agents.contains_key(&name) {
+      while self.agents.contains_key(&name) || lost(&self.folder.join(&name)) {
         n += 1;
         name = format!("{plain}{n}");
       }

@@ -37,6 +37,8 @@ pub(crate) enum Want {
   Say { call: String, who: String, line: Value },
   /// A question of a call that must be taken back from whom it went to.
   TakeBack { call: String, to: String },
+  /// Look at the files of the settings, then tell one or change it.
+  Set(String, call::Setting),
   /// The texts and the settings of all must be read again, for a call.
   Reload(String),
 }
@@ -342,6 +344,16 @@ impl Session {
       }
       None => self.receive(event),
     }
+  }
+
+  /// Tell a setting, or lay the task that changes it.
+  pub(crate) fn set(&mut self, call: String, one: call::Setting) -> Result<()> {
+    let home = Rc::clone(&self.home);
+    if one.value.is_null() || one.value == "" {
+      return self.end(&call, home.config.told(&one.key).map(|told| json!(told)));
+    }
+    self.wants.push(Want::Do(Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places: Arc::clone(&home.places), wish: one.into() }));
+    Ok(())
   }
 
   /// Why a command cannot be. It is looked at before the log holds it, so a secret that stands in it is never kept.
@@ -771,8 +783,10 @@ impl Session {
       },
       Ok(Call::Files(wanted)) => Task::Files { call, places, wanted: wanted.into() },
       Ok(Call::Write(one)) => self.plan(call, one, state)?,
-      Ok(Call::Setting(one)) if !one.value.is_null() && one.value != "" => Task::Set { call, config: Arc::clone(&home.config), shipped: home.shipped.clone(), places, wish: one.into() },
-      Ok(Call::Setting(one)) => return self.end(&call, home.config.told(&one.key).map(|told| json!(told))),
+      Ok(Call::Setting(one)) => {
+        self.wants.push(Want::Set(call, one));
+        return Ok(());
+      }
       Ok(Call::FirstPrograms(one)) => return self.end(&call, Ok(json!([one.code, 0]))),
       Ok(Call::Ask(one)) => return self.ask(call, one, stopped),
       Ok(Call::Talk(call::Talk { to, mut line, .. })) => {
@@ -938,7 +952,7 @@ impl Session {
     let same = life.sent.len();
     life.sent.extend(one.new);
     let system = home.shipped.system(&home.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": self.name, "settings": home.config.given(kit)}).to_string();
+    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": self.name, "folder": home.places.folder, "settings": home.config.given(kit)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, reply: true }));
     Ok(())
