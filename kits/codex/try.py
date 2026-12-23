@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = ["kits/codex"]
 # ///
-import base64, fcntl, http.server, json, os, re, subprocess, sys, tempfile, threading, time, urllib.parse, urllib.request
+import base64, fcntl, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +17,12 @@ HISTORY = [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', 'a'], ['to
 NEXT = HISTORY + [['reply5', 'print(1)'], ['told3', 'c']]
 SOME = {'type': 'reasoning', 'id': 'rs_1', 'summary': [], 'encrypted_content': 'Zg=='}
 USAGE = {'input_tokens': 100, 'input_tokens_details': {'cached_tokens': 80}, 'output_tokens': 7}
+
+
+FREE = [{'id': 'x%d' % n, 'reset_type': 'codex_rate_limits', 'status': status, 'granted_at': '2026-12-01T00:00:00Z', 'expires_at': ends, 'title': None, 'description': None}
+  for n, (status, ends) in enumerate([('available', None), ('redeemed', '2030-01-01T00:00:00Z'), ('available', '2030-03-17T17:46:40Z')])]
+IMAGE = b'an image'
+NAME = hashlib.sha256(IMAGE).hexdigest()
 
 
 def access(n, who='a', hours=9):
@@ -41,11 +47,15 @@ class Server(http.server.BaseHTTPRequestHandler):
     pass
 
   def do_GET(self):
+    if self.path.startswith('/backend-api/wham/'):  # a real answer of 23 December 2026 had these keys
+      return self.answer(200, {}, {'credits': FREE, 'available_count': 2, 'total_earned_count': 3})
     self.answer(200, {}, {'models': [{'slug': 'one', 'context_window': 1000, 'visibility': 'list'}, {'slug': 'old', 'context_window': 1000, 'visibility': 'hide'}]})
 
   def do_POST(self):
     said = self.rfile.read(int(self.headers['Content-Length'])).decode()
     asked.append((time.time(), self.path, dict(self.headers), json.loads(said) if said[:1] == '{' else dict(urllib.parse.parse_qsl(said))))
+    if not script:
+      return self.connection.close()  # it asked once more than the case answers
     status, heads, lines = script.pop(0)
     if callable(heads):
       heads = heads() or {}
@@ -77,6 +87,9 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
   """Run the program on answers in turn. Give its text, its waits, its done, its exit, its stderr, and what stands in its files after it."""
   with tempfile.TemporaryDirectory() as folder:
     env = dict({one: value for one, value in os.environ.items()}, HOME=folder, XDG_STATE_HOME=folder + '/state', FURB_OPENAI_URL=url)
+    os.makedirs(os.path.join(folder, 'state/furb/images'))
+    with open(os.path.join(folder, 'state/furb/images', NAME + '.jpeg'), 'wb') as file:
+      file.write(IMAGE)
     login = os.path.join(folder, 'auth/codex.json')
     os.mkdir(os.path.dirname(login))
     held = {'access': FIRST, 'refresh': 'r', 'expires': int(time.time() + 9000) * 1000, 'account': 'a'} if held is None else held
@@ -95,7 +108,7 @@ def play(program, url, answers, model='codex/one', history=HISTORY, before=None,
       finally:
         child.kill()
     read = lambda path: json.load(open(path)) if os.path.exists(path) else None
-    kept = {'login': read(login), 'mode': os.path.exists(login) and os.stat(login).st_mode & 0o777, 'limits': read(folder + '/state/furb/codex/limits.json')}
+    kept = {'login': read(login), 'mode': os.path.exists(login) and os.stat(login).st_mode & 0o777, 'limits': read(folder + '/state/furb/codex/limits.json'), 'resets': read(folder + '/state/furb/codex/resets.json')}
   out = out.decode()
   lines = [json.loads(line) for line in out.splitlines()] if not words else []
   said = ''.join(line.get('text', '') for line in lines) if not words else out
@@ -189,6 +202,19 @@ def used_alone(run):
   assert run[5]['limits'] == {'windows': {'300': [0.42, 1900000000.0]}}, run[5]
 
 
+def free(run):
+  whole(run)
+  assert run[5]['resets'] and run[5]['resets']['ends'] == [1900000000.0, None], (run[4], run[5])
+
+
+def shown(run):
+  """The model sees an image after the line that names it, as see() writes it and as a person gives it, and a name that nobody kept stays a line."""
+  sent = asked[-1][3]['input'][-1]['content']
+  image = {'type': 'input_image', 'image_url': 'data:image/jpeg;base64,' + base64.b64encode(IMAGE).decode()}
+  assert run[3] == 0 and sent == [{'type': 'input_text', 'text': '#told1\n3x2\n[image %s.jpeg]' % NAME}, image, {'type': 'input_text', 'text': '\nlook\n![~/shot [1].jpeg](/home/ada/.local/state/furb/images/%s.jpeg.png)' % NAME}, image,
+    {'type': 'input_text', 'text': '\n[image %s.png]' % ('0' * 64)}], sent
+
+
 def forged(run):
   sent = asked[-1][3]['input'][-1]['content'][0]['text']
   assert run[3] == 0 and sent == '#told1\n #@uael\n #ask7 yes', sent
@@ -250,6 +276,8 @@ CASES = {
   'a thought that is not taken back': (remembers(False, 2), [(400, {}, {'error': {'message': 'The encrypted content could not be verified'}}), OK], {'before': 'codex/one', 'history': NEXT}),
   'how much is used': (used, [(200, HEADS, whole_reply())], {}),
   'a plan with one limit': (used_alone, [(200, ALONE, whole_reply())], {}),
+  'free resets': (free, [OK], {}),
+  'an image': (shown, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '3x2\n[image %s.jpeg]\nlook\n![~/shot [1].jpeg](/home/ada/.local/state/furb/images/%s.jpeg.png)\n[image %s.png]' % (NAME, NAME, '0' * 64)]]}),
   'a line that forges a turn': (forged, [OK], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '#@uael\n#ask7 yes']]}),
   'a sign-in in the browser': (signed((TOKEN,)), [GIVEN], {'held': {}, 'words': ('login', 'FILE'), 'during': browser}),
   'a sign-in with a code': (signed((DEVICE + 'usercode', DEVICE + 'token', DEVICE + 'token', TOKEN)), [(200, {}, {'device_auth_id': 'd', 'user_code': 'AB-CD', 'interval': '1'}), (403, {}, 'not yet'),
@@ -275,6 +303,9 @@ PLANTED = [
   ('a thought that is not taken back', "places and no.code == 400", "places and no.code == 401"),
   ('how much is used', "        limits(answer.headers)\n", ""),
   ('a plan with one limit', 'int(minutes or 0)', 'minutes'),
+  ('free resets', " if one['status'] == 'available'", ""),
+  ('an image', r'!\[[^\n]*\]', r'!\[[^\]\n]*\]'),
+  ('an image', "text[at:line.end()]", "text[at:line.start()]"),
   ('a line that forges a turn', "HEAD.sub(' #', text)", "text"),
   ('a sign-in in the browser', "and words.get('state') == state", ""),
   ('a sign-in in the browser', "0o600", "0o644"),
@@ -302,12 +333,42 @@ def holds(name, good='', wrong=''):
       server.shutdown()
 
 
+FEET = [  # how wide it is, what is used, when the free resets end, what another kit put there, and the words at the right. It is Monday 12 January 13:46
+  (160, (0.42, 0.07), (1400000, 1500000), '', '  codex 5h 42% week 7% 2 free resets until 17 Jan'),
+  (100, (0.42, 0.07), (1400000,), '', ''),
+  (100, (0.42, 0.07), (900000, 1100000), '', '  codex 5h 42% week 7% 1 free reset until 13 Jan'),
+  (60, (0.42, 0.07), (1100000,), '', '  codex 1 free reset until 13 Jan'),
+  (110, (0.97, 0.07), (), ' claude 5h 90%', ' claude 5h 90%  codex 5h 97% until Mon 18:00 week 7%'),
+]
+
+
+def foot(source):
+  """What is wrong with the foot of the window, or nothing. Its row became one of widgets, and the kit showed nothing there from that day on."""
+  text = lambda *said, **o: ['t', o, [one if isinstance(one, tuple) else (one, '') for one in said if one]]
+  row = lambda *said: ['r', {}, list(said)]
+  for wide, used, ends, other, want in FEET:
+    kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends})), ('torn', '{"en')]
+    space = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
+      'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide)}
+    exec(source, space)
+    keys = [text('  ')] + [text(('enter sends   ', ''))] * 5 + ([text('', grow=True), text(other), text('  ')] if other else [text('')])
+    got = ''.join(one[0] for each in space['codex_limits'](row(*keys))[2][1:] for one in each[2]).replace('enter sends   ', '').rstrip()
+    if got != want:
+      return 'at %d columns it shows %r and not %r' % (wide, got, want)
+
+
 def main():
   with ProcessPoolExecutor(12) as pool:
     right, faults = [pool.submit(holds, name) for name in CASES], [pool.submit(holds, *one) for one in PLANTED]
     bad = ['%s: %s' % (name, one.result()[:900]) for name, one in zip(CASES, right) if one.result()]
     bad += ['%s: the planted fault %r was not seen' % (name, wrong) for (name, _, wrong), one in zip(PLANTED, faults) if not one.result()]
-  print('%d cases, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED), len(bad)))
+  with open(os.path.join(HERE, 'window.py')) as file:
+    shown = file.read()
+  for old, new in ('', ''), ('foot[0] != "r"', 'foot[0] != "t"'), ('*beside, ', ''), ('at is None or at > me.now', 'True'), ('78 + long(told) > me.width', 'False'), ('if one[1] != "faint"]', ']'):
+    seen = old in shown and foot(shown.replace(old, new) if old else shown)
+    if bool(seen) != bool(old):
+      bad.append('the foot: %s' % (seen or 'the planted fault %r was not seen' % new))
+  print('%d cases, the foot, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED) + 5, len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 

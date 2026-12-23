@@ -1,0 +1,8 @@
+# The kit codex: a subscription of ChatGPT answers
+
+What holds for each provider of models stands in the skill `design-providers`.
+
+- The source of truth for each address, header and field is the program codex, which is open: https://github.com/openai/codex, `codex-rs/backend-client` for limits and resets and `codex-rs/protocol/src/models.rs` for the parts of a message.
+- `/backend-api/wham/rate-limit-reset-credits` gives each free reset with `status` and `expires_at`, and `available` is the status of one that he can still use. Only the count stands in `/wham/usage`. codex.py asks it once an hour, after a reply said `done`. `.../consume` uses one up: furb never asks that, since the person presses each reset himself.
+- To ask the real server something, import `codex.py` in a script and take `credential(FILE)` and `heads(held)`. Print the keys of an answer with each id and mail left out.
+- An image that a line names goes in as `input_image`. `IMAGE` stands in the programs of claude, openai and codex alike, since each runs alone, so change all three together.

@@ -13,13 +13,16 @@ that came before, so a past that a compaction changed finds none.
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time. The others end the ask, and stderr says why: `too long`, `cut` in the middle of the reply, `refused`, and `needs a person`."""
-import base64, contextlib, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, datetime, fcntl, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 STAND_IN = os.environ.get('FURB_OPENAI_URL')
 API, AUTH = (STAND_IN or 'https://chatgpt.com') + '/backend-api/codex', STAND_IN or 'https://auth.openai.com'
 CLIENT, VERSION, PORT = 'app_EMoamEEZ73f0CkXaXp7hrann', '0.179.0', 1455  # those that OpenAI gave to the program codex
 AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
-STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'codex')
+FURB = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb')
+STATE = os.path.join(FURB, 'codex')
+# A line that names an image which the kit sight kept, or one that a person gave with his message. The image goes to the model after its line.
+IMAGE = re.compile(r'^(?:\[image |!\[[^\n]*\]\([^)\n]*/furb/images/)([0-9a-f]{64}\.(?:png|jpeg|gif|webp))(?:\.png)?[\])]$', re.M)
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = 'Sign in with the command /codex'
 CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
@@ -222,6 +225,17 @@ def limits(headers):
     save(os.path.join(STATE, 'limits.json'), {'windows': windows})
 
 
+def resets(held):
+  """Keep until when each free reset stands that he has not used, for the window. It is asked once an hour, after a reply."""
+  path = os.path.join(STATE, 'resets.json')
+  if time.time() - load(path).get('at', 0) < 3600:
+    return
+  with urllib.request.urlopen(urllib.request.Request((STAND_IN or 'https://chatgpt.com') + '/backend-api/wham/rate-limit-reset-credits', headers=heads(held)), timeout=20) as answer:
+    credits = [one for one in json.load(answer)['credits'] if one['status'] == 'available']
+  ends = [datetime.datetime.fromisoformat(one['expires_at'].replace('Z', '+00:00')).timestamp() if one.get('expires_at') else None for one in credits]
+  save(path, {'at': time.time(), 'ends': sorted(ends, key=lambda at: at or 1e12)})
+
+
 def refusal(status, said):
   """What an error of the API means."""
   try:
@@ -247,15 +261,41 @@ def thoughts(name, ask):
   return made
 
 
+def images(texts):
+  """The images that lines of texts name, by name, as the address that holds them. Past 20 MB the oldest 10 MB stay as their lines alone, and what was cached changes only then."""
+  found = {}
+  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
+    try:
+      with open(os.path.join(FURB, 'images', name), 'rb') as file:
+        found[name] = 'data:image/%s;base64,%s' % (name.split('.')[1], base64.b64encode(file.read()).decode())
+    except OSError:
+      continue  # it was removed after its days, or stands on another machine
+  while sum(map(len, found.values())) > 20 << 20:
+    gone = 0
+    while gone < 10 << 20:
+      gone += len(found.pop(next(iter(found))))
+  return found
+
+
+def parts(text, seen):
+  """A text of a user as the content of a message: each image stands after the line that names it."""
+  made, at = [], 0
+  for line in IMAGE.finditer(text):
+    if line[1] in seen:
+      made += [{'type': 'input_text', 'text': text[at:line.end()]}, {'type': 'input_image', 'image_url': seen[line[1]]}]
+      at = line.end()
+  return made + [{'type': 'input_text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
+
+
 def items(ask, places):
   """The turns, with what stands together in one message, and what the model thought before each reply of its own."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
-  made, at = [], 0
+  made, at, seen = [], 0, images(text for name, text in ask['history'] if whose([name]) == 'user')
   for role, history in itertools.groupby(ask['history'] + [['go on', '']] * (whose(ask['history'][-1]) == 'assistant'), whose):
     history, mine = [*history], role == 'assistant'
     text = '\n\n'.join((text.strip() and text or 'pass') if mine else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
     made += (load(places[at]) if places and mine else None) or []
-    made.append({'type': 'message', 'role': role, 'content': [{'type': 'output_text' if mine else 'input_text', 'text': text}]})
+    made.append({'type': 'message', 'role': role, 'content': [{'type': 'output_text', 'text': text}] if mine else parts(text, seen)})
     at += len(history)
   return made
 
@@ -344,7 +384,7 @@ def attempt(ask, settings):
       used, thought = listen(urllib.request.Request(API + '/responses', json.dumps(body).encode(), dict(heads(held), **more)), settings['quiet'], settings['stall'])
       if thought:
         save(mine, thought)
-      return dict(used, window=window(name, held), keeps=None)
+      return dict(used, window=window(name, held), keeps=None), held
     except urllib.error.HTTPError as no:
       said = no.read().decode(errors='replace')
       limits(no.headers)
@@ -365,7 +405,12 @@ def main():
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
   for tries in itertools.count(1):
     try:
-      return say(done=attempt(ask, settings))
+      done, held = attempt(ask, settings)
+      say(done=done)
+      try:
+        return resets(held)
+      except Exception as no:  # the reply stands without it
+        return print('note: the free resets are not known: %s: %s' % (type(no).__name__, no), file=sys.stderr)
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     except (OSError, http.client.HTTPException) as no:
