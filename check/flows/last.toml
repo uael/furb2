@@ -1,0 +1,11 @@
+goal = "After a long answer a command runs and a question waits: both stand last, where he looks, and he turns no wheel for them."
+model = """
+say("\\n\\n".join(f"Part {n} tells of the meadow." for n in range(1, 60)))
+long = bash("echo begun; sleep 90")
+got = await ask(typing.Literal["red", "blue"], "Which color shall the button have?", to="@people")
+say(f"The button is {got}.")
+"""
+steps = [
+  "keys=tell me all, then begin<enter>",
+  "until=(?s)Part 59 .*sleep 90.*Which color.*red.*blue",
+]

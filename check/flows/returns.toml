@@ -1,0 +1,15 @@
+goal = "The terminal dies while he writes: the window comes back on the same session, with his draft and all that was said."
+model = """
+say("The first part stands.")
+await bash("sleep 3")
+say("The second part stands.")
+"""
+steps = [
+  "keys=begin<enter>",
+  "until=The first part stands",
+  "type=and then the th",
+  "wait=1",
+  "restart=window",
+  "until=The second part stands",
+  "until=and then the th",
+]

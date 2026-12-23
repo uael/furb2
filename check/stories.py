@@ -3,12 +3,13 @@
   python3 check/stories.py                     each story with its state
   python3 check/stories.py NAME                one of them whole: its way, its lines, what each run said
   python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, of all or of who works in that folder
-  python3 check/stories.py --play [NAME|now|next|later]... [--paid]    play the runs of these stories, one after the other, on the newest furb that landed
+  python3 check/stories.py --play [NAME|now|next|later]... [--paid]    play the runs of these stories, three at once, on the newest furb that landed
   python3 check/stories.py --watch [SECONDS]   play what is now after each landing, and end as soon as a line changes its state. It asks no model
   python3 check/stories.py --judge             is the list right in itself? It runs with each commit
 
 A line of a story holds only while its run ends well on the furb of now, so nobody writes a state down. A line with no run is one that nobody has shown.
 A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the name of a criterion of AGENTS.md, whose proof is that of check/accept.py.
+`walks:SCENE,SCENE` plays scenes of what an agent reads and asks, by their whole names. `ONE + OTHER` is two runs, and the line holds when both do.
 `paid: ` stands before a run that asks a real model. It is played with --paid alone."""
 # /// script
 # requires-python = "==3.14.*"
@@ -19,7 +20,7 @@ A run is `CHECK`, `CHECK:CASE,CASE` as `cargo xtask check` takes them, or the na
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
-import collections, json, pathlib, re, subprocess, time, tomllib
+import collections, concurrent.futures, json, pathlib, re, subprocess, threading, time, tomllib
 import accept
 import all as checks
 
@@ -79,8 +80,8 @@ def short(stories, got):
     if those := [story for story in stories if story["when"] == when]: print(f"\n{when.upper()}")
     for story in those:
       count = collections.Counter(got[story["name"], n][0] for n in range(len(story["lines"])))
-      more = ", ".join(f"{count[mark]} {word}" for mark, word in (("fails", "fail"), ("older", "held before")) if count[mark])
-      print(f"  {story['name']:<20}{count['holds']:>2} of {len(story['lines']):<4}{more:<24}{story['wants']}")
+      more = ", ".join(f"{count[mark]} {word}" for mark, word in (("fails", "fail"), ("older", "of them on an older build")) if count[mark])
+      print(f"  {story['name']:<20}{count['holds'] + count['older']:>2} of {len(story['lines']):<4}{more:<38}{story['wants']}")
 
 def whole(story, got):
   print(f"{story['name']}, {story['when']}, as it stands since {story['ruled']}\n{story['wants']}\n")
@@ -101,19 +102,27 @@ def play(stories, paid=False):
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
   runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows)]
-  furb, root = map(str, landed())
+  furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
+  at = now()
   env = {**os.environ, "FURB": furb, "FURB_BIN": furb, "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
-  for run in runs:
-    if run.startswith("paid: ") and not paid: print(f"left out, since it asks a real model: {run}"); continue
+  lock = threading.Lock()
+  def each(run):
+    if run.startswith("paid: ") and not paid: return print(f"left out, since it asks a real model: {run}")
     name, _, cases = bare(run).partition(":")
     began, one = time.monotonic(), known[name]
-    good, said = once(one["file"], cases.split(",") if cases else one["args"], env)
-    if not good and (again := once(one["file"], cases.split(",") if cases else one["args"], env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
-    seen = kept()  # another player can have written since
-    seen[run] = {"good": good, "at": now(), "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
-    (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
-    new.replace(folder() / "furb-stories.json")
+    # A try.py that needs nothing of check/ is the one that landed beside its kit, so what its expert has half written counts for nothing.
+    beside = pathlib.Path(root, one["file"])
+    file = str(beside) if beside.exists() and not any(checks.within(place, "check") for place in one["places"]) else one["file"]
+    args = cases.split(",") if cases else one["args"]
+    good, said = once(file, args, env)
+    if not good and (again := once(file, args, env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
+    with lock:
+      seen = kept()  # another player can have written since
+      seen[run] = {"good": good, "at": at, "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
+      (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
+      new.replace(folder() / "furb-stories.json")
     print(f"{'holds' if good else 'FAILS'} {run} ({time.monotonic() - began:.0f} s)" + (f": {said[:300]}" if not good or said.startswith("NOT STEADY") else ""), flush=True)
+  with concurrent.futures.ThreadPoolExecutor(3) as pool: [*pool.map(each, runs)]
 
 def watch(every):
   was = {key: mark for key, (mark, _) in states(read(LIST.read_text())).items()}

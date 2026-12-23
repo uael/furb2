@@ -1,0 +1,30 @@
+goal = "The past gets long: he sees that it was made shorter and what was kept, and still reads what stood before."
+model = """
+await bash("echo the walrus treaty; seq 1 40")
+say("The harbor is done.")
+---
+p = asking.get()
+if p.id == "room": say("It goes on.")
+else: answer({k: [] if "list" in str(v) else "The harbor is done, and the meadow is next." for k, v in p.answer_type.items()} if isinstance(p.answer_type, dict) else [])
+---
+p = asking.get()
+if p.id == "room": say("It goes on.")
+else: answer({k: [] if "list" in str(v) else "The harbor is done, and the meadow is next." for k, v in p.answer_type.items()} if isinstance(p.answer_type, dict) else [])
+---
+p = asking.get()
+if p.id == "room": say("It goes on.")
+else: answer({k: [] if "list" in str(v) else "The harbor is done, and the meadow is next." for k, v in p.answer_type.items()} if isinstance(p.answer_type, dict) else [])
+---
+say("It goes on.")
+"""
+steps = [
+  "keys=begin with the harbor<enter>",
+  "until=The harbor is done",
+  "keys=/compact<enter>",
+  "until=the meadow is next",
+  "until=(?m)Say what comes next",
+  "gone=What did your past teach|Your past must shrink|\"know\"",
+  "until=The harbor is done, and the meadow is next",
+  "wheel=9",
+  "until=The harbor is done\\.",
+]

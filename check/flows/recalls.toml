@@ -1,0 +1,18 @@
+goal = "He sent a message that he regrets: he goes back to before it, changes a word and sends it again, and only the new one counts."
+model = """
+said = [text for who, text in history if who[0] == "@"]
+say("It is red, and I know of nothing blue." if any("red" in text for text in said) and not any("blue" in text for text in said) else "It is blue.")
+"""
+steps = [
+  "keys=make it blue<enter>",
+  "until=It is blue",
+  "wait=1",
+  "keys=<esc><esc>",
+  "until=(?s)Go back to before.*make it blue",
+  "keys=<enter>",
+  "until=the talk and the files",
+  "keys=<enter>",
+  "gone=It is blue|Take back, from",
+  "keys=<ctrl+a><ctrl+k>make it red<enter>",
+  "until=It is red, and I know of nothing blue",
+]

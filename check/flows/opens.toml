@@ -1,0 +1,16 @@
+goal = "He sees what each command gave beside it, opens one to read all of it, and closes it again."
+model = """
+await bash("seq 101 160")
+await bash("echo the sum is wrong; echo look at line four; exit 3", ok=(0, 3))
+long = bash("echo 3 of 9; sleep 60")
+await long
+"""
+steps = [
+  "keys=go<enter>",
+  "until=(?s)seq 101 160[^\\n]*160\\b.*exit 3\\W.*sleep 60",
+  "gone=119|\\bline four *$",
+  "press=seq 101 160",
+  "until=(?s)119.*120",
+  "press=seq 101 160",
+  "gone=119",
+]
