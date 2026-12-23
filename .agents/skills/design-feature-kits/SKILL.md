@@ -81,6 +81,8 @@ The files, by git, in a store of its own beside that of the project (83). A comm
   and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
   two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
 - A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
+- A folder in which git tracks nothing keeps no files, even below a repository (90). A home that is a repository of its own, as for dotfiles, else has each folder
+  in it read and stored as its work. The top itself always counts, so a repository with no commit yet keeps its files.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
 - Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
