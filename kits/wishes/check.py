@@ -24,6 +24,7 @@ PLANTS = [
   ("what is asked again stays done", 'r["state"] = "rule" if always or r["state"] == "rule" else "open"', 'r["state"] = "rule" if always else r["state"]'),
   ("a wish ends and its agent never read what was said of it", "if not _person() and r[\"id\"] not in", "if False and r[\"id\"] not in"),
   ("a message of a person is kept nowhere", "  await _look()\n  await _keep(who, text)\n", "  await _look()\n"),
+  ("a wish that comes while it is proved is done with no proof", '  r = _named(_all(), id)\n', '  r = next((r for r in _all() if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
@@ -230,4 +231,12 @@ def shares(texts, Walk):
   if PATH in w.disk or 'id = "wish3"' not in w.disk[top] or 'tree = "side"' not in w.disk[top]: return f"a wish of a worktree stands in {w.disk}"
   if "wish2" in str([t for t in w.furb.history + w.furb.inbox if "You rest" in t[1]]): return "it is asked to go on with what was asked elsewhere"
 
-SCENES = {"a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+def raced(texts, Walk):
+  """A person proves a wish before the list holds it. It is refused, and never done with nothing that shows it."""
+  w = _begun(texts, Walk)
+  w.command("/prove wish1"); [name] = [n for n, a in w.open.items() if a[0] == "files" and str(a[1]).startswith("command")]; got = w.good("files", w.open[name][2])
+  w.disk[PATH] = '[[wish]]\nid = "wish1"\nwords = "by hand"\n'; w.told.append(("message", "@ada", "", "", "by hand"))
+  w.give(name, got); w.settle()
+  if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
+
+SCENES = {"a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

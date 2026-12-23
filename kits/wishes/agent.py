@@ -88,18 +88,17 @@ def _line(r):
 
 def _mine(r): return r["agent"] == me.name and r.get("tree", "") == _own.get("tree", "")
 
-def _found(rows, id):
-  r = next((r for r in rows if r["id"] == _id(id)), None)
-  if not r: raise Refused(f"no wish is named {id}. Open: {', '.join(r['id'] for r in rows if r['state'] == 'open') or 'none'}")
-  return r
-
 def _open():
   try: return {r["id"] for r in _rows(_own["text"]) if r["state"] == "open" and _mine(r)}
   except Refused: return set()
 
+def _named(rows, id):
+  if r := next((r for r in rows if r["id"] == _id(id)), None): return r
+  raise Refused(f"no wish is named {id}. Open: {', '.join(r['id'] for r in rows if r['state'] == 'open') or 'none'}")
+
 async def _set(id, state, **more):
   def put(rows):
-    r = _found(rows, id)
+    r = _named(rows, id)
     r.pop("why", None)
     r.update({"state": "rule" if r["state"] == "rule" and state == "done" else state, **{k: v for k, v in more.items() if v}, "changed": int(loop().time())})
     return r["id"], _line(r)
@@ -119,7 +118,7 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
       if part in one["left"]: one.update(left=one["left"].replace(part, " … "), sorted=True)
   kind, always = "rule" if everywhere else _id(of)[:4], rule or everywhere
   def put(rows):
-    r = _found(rows, of) if of else next((r for r in rows if _flat(words) in map(_flat, _quotes(r)) and r["state"] in ("open", "rule")), None)
+    r = _named(rows, of) if of else next((r for r in rows if _flat(words) in map(_flat, _quotes(r)) and r["state"] in ("open", "rule")), None)
     if r:
       if _flat(words) not in map(_flat, _quotes(r)): r["also"] = [*r.get("also", []), words.strip()]
       if r["state"] in ("done", "dropped"): r.pop("why", None)
@@ -139,7 +138,7 @@ async def prove(id="", command=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
   if not id: return await _again()
   await _load()
-  r = _found(_all(), id)
+  r = _named(_all(), id)
   if not _person() and r["id"] not in _own["read"] and not r.get("source") and not all(any(p in _flat(t[1]) for t in history if t[0][0] == "@") for q in _quotes(r) for p in _parts(q)) and (said := await messages(r["id"])) != _NONE:
     raise Refused(f"You have not heard this yourself. Read what was said of {r['id']}, do what it still lacks, and then prove it again:\n{said}")
   who, cwd = _person() or r["who"], me.cwd
@@ -183,7 +182,7 @@ async def _keep(who, text):
 async def messages(about=""):
   """Each message of a person that holds these words, whole, the oldest first, also from sessions that are gone. | stands between words for the same thing. wish3 gives all that was said of that wish."""
   await _load()
-  r = _found(_all(), about) if re.fullmatch(r"(wish|rule)\d+", about.strip()) else None
+  r = _named(_all(), about) if re.fullmatch(r"(wish|rule)\d+", about.strip()) else None
   plain = lambda words: "[[:space:]]+".join(re.sub(r"[.*+?(){}|\[$]", r"[\g<0>]", w.replace("\\", "\\\\")).replace("^", "\\^") for w in words.split())
   sought = [plain(p) for q in _quotes(r) for p in _parts(q)] + [r["id"] + "([^0-9]|$)"] if r else [plain(p) for p in about.split("|")]
   folder = _path().rpartition("/")[0] + "/said"
@@ -229,7 +228,7 @@ async def _later(*_): await _look()
 
 @on("message")
 async def _heard(who, to, about, text):
-  if who[0] != "@" or to == "@people": return
+  if who[0] != "@" or to[:1] == "@": return
   _own["said"].append({"text": shorten(text), "left": _flat(shorten(text)), "sorted": False})
   await _look()
   await _keep(who, text)
