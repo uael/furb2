@@ -3,9 +3,7 @@
 //! It proves a change, lands it, runs it, measures it, begins a kit and builds a release. What a command does in Python stands in `check/`.
 #![expect(clippy::print_stdout, clippy::print_stderr, reason = "it speaks to the terminal of who called it")]
 
-mod check;
 mod kit;
-mod tree;
 
 use std::{env, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{Command, ExitCode}, result};
 
@@ -16,23 +14,12 @@ type Result<T, E = String> = result::Result<T, E>;
 struct Repo {
   /// Its top folder.
   root: PathBuf,
-  /// The git folder that it shares with each other working copy.
-  shared: PathBuf,
 }
 
 impl Repo {
   fn here() -> Result<Self> {
     let own = env::var_os("CARGO_MANIFEST_DIR").ok_or("call it as `cargo xtask`")?;
-    let root = Path::new(&own).parent().ok_or("xtask stands in no folder")?.to_owned();
-    let shared = said(Command::new("git").args(["rev-parse", "--path-format=absolute", "--git-common-dir"]).current_dir(&root))?;
-    Ok(Self { root, shared: shared.trim().into() })
-  }
-
-  /// A command of cargo that leaves the machine to a person.
-  fn cargo(&self, words: &[&str]) -> Command {
-    let mut command = Command::new("nice");
-    command.args(["-n", "19", "cargo"]).args(words).current_dir(&self.root);
-    command
+    Ok(Self { root: Path::new(&own).parent().ok_or("xtask stands in no folder")?.to_owned() })
   }
 
   /// Runs a program of this repository in Python, which names in its head what it needs. It says whether it held.
@@ -42,15 +29,10 @@ impl Repo {
   }
 }
 
-/// What a command printed, or its error as the fault.
-fn said(command: &mut Command) -> Result<String> {
-  let got = command.output().map_err(|why| format!("{}: {why}", command.get_program().display()))?;
-  if got.status.success() { Ok(String::from_utf8_lossy(&got.stdout).into_owned()) } else { Err(String::from_utf8_lossy(&got.stderr).into_owned()) }
-}
-
 /// Builds furb of this tree and becomes it, in the folder of the caller.
 fn run(repo: &Repo, words: &[String]) -> Result<bool> {
-  let built = repo.cargo(&["build", "-q", "-j", "4", "-p", "furb"]).status().map_err(|why| format!("cargo: {why}"))?;
+  let mut cargo = Command::new("nice");
+  let built = cargo.args(["-n", "19", "cargo", "build", "-q", "-j", "4", "-p", "furb"]).current_dir(&repo.root).status().map_err(|why| format!("cargo: {why}"))?;
   if !built.success() {
     return Ok(false);
   }
@@ -65,10 +47,10 @@ fn release(repo: &Repo, words: &[String]) -> Result<bool> {
 type Task = (&'static str, &'static str, &'static str, fn(&Repo, &[String]) -> Result<bool>);
 
 const TASKS: [Task; 6] = [
-  ("check", "[NAME[:CASE,..].. | --all | --list]", "prove what you changed. A check that held on the same files is not run again. --all adds the long ones, and a name runs that one alone", |repo, words| check::run(repo, words, false)),
+  ("check", "[NAME[:CASE,..].. | --all | --list]", "prove what you changed. A check that held on the same files is not run again. --all adds the long ones, and a name runs that one alone", |repo, words| repo.script("check/all.py", words)),
   ("land", "BRANCH.. | --after | --look", "the one way into main: merge, build, move main. --after plays each check on main and says what broke, --look what waits", |repo, words| repo.script("check/land.py", words)),
   ("run", "[WORDS..]", "build furb of this tree and run it here", run),
-  ("bench", "[NAME..]", "measure what must be fast, each against its bound", |repo, words| check::run(repo, words, true)),
+  ("bench", "[NAME..]", "measure what must be fast, each against its bound", |repo, words| repo.script("check/all.py", &[&["--bench".to_owned()], words].concat())),
   ("new", "kit NAME", "begin a kit that holds each check from its first line", kit::new),
   ("release", "[OUT]", "build the folder of furb that runs on Linux with nothing beside it", release),
 ];
