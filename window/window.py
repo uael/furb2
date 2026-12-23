@@ -224,7 +224,7 @@ me.dirty = me.acting = False
 def title(text): do("title", text)
 def do(kind, *x): out.append([kind, *x])
 def save():
-  """Keep the state on the disk now, and not at the next pause."""
+  """Keep the state on the disk now, and not with the next change."""
   me.dirty = False
   do("keep", kept, True)
 def again(wait):
