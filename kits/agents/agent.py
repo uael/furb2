@@ -41,6 +41,10 @@ def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
   return talk(name, end="delete" if delete else "keep")
 
+async def models():
+  """The models that can answer now, each with its efforts. One of another maker sees what you overlook: await consult(str, question, start_agent("critic", "codex/gpt-6.3-astra/high")), with a name of this list."""
+  return {one["name"]: one["efforts"] for one in await talk("", look="", models=True) if one["ready"]}
+
 async def cost():
   """What each agent of the session spent on each model, in tokens."""
   return {one["name"]: one["spent"] for one in await agents(ended=True)}

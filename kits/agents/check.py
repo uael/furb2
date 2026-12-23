@@ -21,6 +21,7 @@ PLANTS = [
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
   ("an agent that has ended is told as one that works", ' if ended or not one.get("ended")]', "]"),
+  ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
   ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
   ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
   ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
@@ -37,7 +38,7 @@ def begun(texts, Walk):
 
 def waiting(w, kind):
   """The open asks, or the lines to other agents that begin or end one, each as its call and its words."""
-  if kind not in ("begin", "end", "agents"): return [(n, a[2]) for n, a in w.open.items() if a[0] == kind]
+  if kind not in ("begin", "end", "agents", "models"): return [(n, a[2]) for n, a in w.open.items() if a[0] == kind]
   return [(n, [to, line[kind]]) for n, (verb, _, words) in w.open.items() if verb == "talk" for to, line in [words] if kind in line]
 
 def told_alone(texts, Walk):
@@ -158,6 +159,8 @@ def together(texts, Walk):
   if not any("{'main': {'a': 1}, 'judge': {'b': 2}}" in t[1] for t in w.furb.history + w.furb.inbox): return "the cost is not of both"
   give("print([one['name'] for one in await agents()])"); [(name, _)] = waiting(w, "agents"); w.give(name, all)
   if not any("['main']" in t[1] for t in w.furb.history + w.furb.inbox): return "one that has ended stands in the list"
+  give("print(await models())"); [(name, _)] = waiting(w, "models"); w.give(name, [{"name": "one/x", "efforts": ["low"], "ready": True}, {"name": "two", "efforts": [], "ready": False}])
+  if not any("{'one/x': ['low']}" in t[1] for t in w.furb.history + w.furb.inbox): return "the models that can answer are not told"
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
