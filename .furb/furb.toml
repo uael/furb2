@@ -35,8 +35,13 @@ skills = ["team", "rust", "kits", "design-providers"]
 
 [[kits.team.experts]]
 name = "window"
-owns = ["window", "crates/furb-window", "check/window.py", "check/motion.py", "check/shows.py", "check/eye.py"]
-skills = ["team", "window", "window-feel", "window-judge", "window-widget", "design-window", "rust"]
+owns = ["window/window.py", "window/kernel.py", "crates/furb-window", "check/window.py", "check/motion.py", "check/smooth.py", "check/frame.py", "check/shows.py", "check/eye.py"]
+skills = ["team", "window-judge", "window-widget", "design-window", "rust"]
+
+[[kits.team.experts]]
+name = "look"
+owns = ["window"]
+skills = ["team", "window", "window-feel", "window-judge", "window-widget"]
 
 [[kits.team.experts]]
 name = "kits"
