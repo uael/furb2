@@ -514,14 +514,28 @@ answer(1)"""))
 @case
 def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
-  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
-  whole = snapshot.read_bytes()
-  snapshot.write_bytes(b"no snapshot" * 9999)
+  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if "window" not in p.name]
+  snapshot.unlink(); snapshot.mkdir()  # so none can be kept there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
-  snapshot.write_bytes(whole)
+  snapshot.rmdir()
   law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
+
+@case
+def damaged(s):
+  """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
+  s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
+  at = s.folder / "h/snapshots"
+  def one():
+    [path] = [p for p in at.iterdir() if "window" not in p.name]
+    return path
+  whole = one().read_bytes()
+  harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
+  for how, harm in harms.items():
+    s.end(); harm(); s.begin_again()
+    law(s.answer(s.ask(how, "answer(x + 1)"), most=40) == 42, "with a snapshot that is", how, "the agent says", s.said("answer"))
+    law(one().read_bytes() == whole, "a snapshot that was", how, "is made as another one")
 
 @case
 def history(s):

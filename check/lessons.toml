@@ -7,6 +7,7 @@ name = "loss"
 cause = "What matters stood where something else may delete it or write over it. Nobody had decided so, and nothing noticed."
 once = "Conversations in a temporary folder that a reboot emptied. A window that wrote 102 bytes of its own state over a record of 966 MB. A cleaner that removed the backup of an open fault. A draft that a reload dropped."
 held = [
+  { law = "A folder that looks like a cache holds nothing that cannot be made again.", case = "check/breaks.py damaged" },
   { law = "An event and the calls that it made enter the log in one transaction, on the disk before anybody is told.", at = "crates/furb-log/src/tables.rs", line = "pragma synchronous = full;" },
   { law = "A file is replaced whole or not at all.", at = "crates/furb-machine/src/files/whole.rs", line = "fs::rename(&new, &path)?;" },
   { law = "A write replaces only what its Text was made from.", case = "check/breaks.py older" },
@@ -17,7 +18,6 @@ held = [
 ]
 gap = [
   { law = "A session never runs on a log that is empty, older or not its own beside the jobs of another one.", see = "delete `log*` under a session and start: a new command gives the output of an old one, and never runs", lane = "repair" },
-  { law = "A folder that looks like a cache holds nothing that cannot be made again.", see = "empty ~/.furb/snapshots: no session created on it opens", lane = "repair" },
   { law = "`kept` is said only of what stands in the file at its path.", see = "remove the folder of a session under its daemon, then speak", lane = "repair" },
   { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", lane = "window" },
   { law = "A project that gets another name keeps its talk.", see = "mv w w2; furb say hi", lane = "people" },
@@ -28,6 +28,7 @@ name = "blank"
 cause = "What could not be read was taken for nothing: an error, a torn file, an unknown kind or an empty answer went on as a normal empty value."
 once = "A host took the record that it could not read for an empty life, and deleted its snapshot and its log. A command that a kill of macOS ended looked like one with no output. A reply with no text passed for an answer."
 held = [
+  { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged" },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor" },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol/src/socket.rs", line = "the provider ended before its reply did" },
@@ -36,7 +37,6 @@ held = [
   { law = "An agent that never began is told of and gives its name back.", case = "check/breaks.py stillborn" },
 ]
 gap = [
-  { law = "A damaged snapshot is made again, since it is only a cache.", see = "cut ~/.furb/snapshots/<digest>.<interpreter> to half: main stands with a wasm trap", lane = "repair" },
   { law = "A last line of a reply that does not parse is told, and never dropped as prose.", see = "a program that ends with `awiat bash('deploy')`", lane = "chains" },
   { law = "A torn state file of a window is set aside and told.", see = "cut window.<person>.json to half: the next key writes over it", lane = "window" },
   { law = "A reply with no program is a failure with its kind.", see = "a provider that says done with no text is asked 6 times in 0.5 s", lane = "limits" },
