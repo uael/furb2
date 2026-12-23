@@ -53,7 +53,9 @@ def payer(agent):
 def top():
   agent = agents.get("main", {})
   before, _, last = me.folder.rstrip("/").rpartition("/")
+  here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [("● ", "good"), (agent.get("model") or "no model", "dim", "model"), (f" as {payer(agent)}" if payer(agent) and me.width >= 100 else "", "faint", "model")] if me.linked else [(spin() + " ", "warn"), (me.why or "starting", "warn"), (f" {int(me.now - me.since)}s" if me.since and me.now - me.since >= 1 else "", "dim")]
+  if here: right = [("● ", "good"), (short(", ".join(here), 40) + "  ", "you"), *right]
   if me.linked and agent.get("used"): right.append((f"  {agent['used'] / 1000:.0f}k", "faint", "model"))
   spent = [m for m in agents.values() if m.get("usd") is not None]  # of all agents, over each compaction, at list price
   if me.linked and spent: right.append((f"  ${sum(m['usd'] for m in spent):.2f}{' subscription' * all(m.get('plan') for m in spent)}", "faint"))
@@ -509,7 +511,7 @@ def picks(a):
   """What a question lets choose from, as [text, value]."""
   answer_type = a.words[1]
   if answer_type == "bool": return [["yes", True], ["no", False]]
-  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\]", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
+  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\](?: \| str)?", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
   return []
 
 def chosen(a, value): return next((t for t, v in picks(a) if v == value), short(value))
@@ -519,6 +521,7 @@ def meant(a, said):
   answer_type, said, those = a.words[1], said.strip(), picks(a)
   if those:
     near = [v for i, (t, v) in enumerate(those) if said == str(i + 1) or t.lower() == said.lower()] or [v for t, v in those if said and t.lower().startswith(said.lower())]
+    if not near and answer_type.endswith("| str"): return said
     if len(near) != 1: raise ValueError("choose " + ", ".join(t for t, _ in those))
     return near[0]
   if answer_type == "str": return said
@@ -628,12 +631,12 @@ def usage():
 @complete("/")
 def commands(_): return [[n, about] for n, (_, about) in usage().items()]
 
-def people(): return sorted({i.who[1:] for i in items if i.sort == "talk" and i.who[:1] == "@"} - {me.who})
+def people(): return sorted({p["name"][1:] for p in others()})
 
 @complete("@")
 def names(so):
   """Whom a message can go to, then the files that it can speak of."""
-  return [["people", "everyone here, and no agent"], *([p, "a person"] for p in people()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in agents.items()), *([p, ""] for p in look(paths=so))]
+  return [["people", "everyone here, and no agent"], *([p["name"][1:], "is here" if p["here"] else "is away"] for p in others()), *([m, f"an agent, {s.get('model') or 'no model'}"] for m, s in agents.items()), *([p, ""] for p in look(paths=so))]
 
 @complete("/model")
 def models(_):
@@ -678,7 +681,7 @@ def typed():
   to = aimed(draft.text)[0]
   goes = to.get("for") or to["to"]
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
-  hint = "Say what comes next" if items else "Say what you want done"
+  hint = "You read along here" if me.may == "read" else "Say what comes next" if items else "Say what you want done"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
   head = text(soon or (f"to {goes}", "accent")) if soon or goes else None
   return plate(column(head, edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": now.start} if picked() else {}))), "fill", edge="bar", style="accent" if me.focused else "line")
@@ -1093,6 +1096,20 @@ def help():
   """Say what each command does."""
   put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- `/{n}` {about}" for n, (_, about) in usage().items()))
 
+
+RIGHTS = {"read": "reads along", "speak": "speaks to people and agents", "command": "gives commands too"}
+
+@command
+def people_():
+  """Say who takes widget, who is here, since when each other one is gone, and what each may do."""
+  gone = lambda p: "is here" if p["here"] else f"is gone for {seconds(me.now - p['gone'])}" if p["gone"] else "never came"
+  put("talk", me.now, who="furb", mine=False, to="", about="", text="\n".join(f"- **{p['name']}** {gone(p)}, {RIGHTS[p['may']]}" + ", owns this machine" * p["owner"] for p in me.people))
+
+@complete("/allow")
+def rights(so):
+  name, space, _ = so.partition(" ")
+  if space: return [[f"{name} {r}", about] for r, about in {**RIGHTS, "nothing": "ends his invitation and closes his windows"}.items()]
+  return [[p["name"][1:], RIGHTS[p["may"]]] for p in others() if not p["owner"]]
 
 # The settings: every key with its value, where it comes from, and a change of it in its place.
 

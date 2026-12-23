@@ -281,6 +281,7 @@ def step(data):
   if event[0] == "answered":  # of a person. answer() asks the same of an agent. A value that does not fit raises here, and the host undoes the step
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
+    if a := furb.calls.get(id): furb.to_inbox(f"{who} about {id}: {' '.join(a.what[1][2].split())[:100]}", str(value), row=loop.row)  # his words alone stand under his name, also when a program takes the value
     event = "done", id, value, None
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
