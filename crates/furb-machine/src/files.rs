@@ -23,7 +23,7 @@
 //! Each function here waits for the disk. A caller that must not wait runs it on another thread.
 
 use serde_json::Value;
-use std::{collections::HashMap, io, path::{Path, PathBuf}};
+use std::{collections::HashMap, fs::File, io, path::{Path, PathBuf}};
 
 mod kept;
 mod place;
@@ -99,15 +99,15 @@ pub struct Kind {
 /// What stood at the place of a file of furb.
 #[derive(Debug)]
 pub enum Kept {
-  /// The text that [`keep`] put there.
-  Whole(Vec<u8>),
+  /// The text that [`keep`] put there: a file that stands at its first byte, and how many there are.
+  Whole(File, usize),
   /// No file.
   Nothing,
   /// Something else, or a part of a text. It has this name now, and its place is free.
   Aside(PathBuf),
 }
 
-/// Reads a file that furb keeps for itself.
+/// Opens a file that furb keeps for itself.
 pub fn kept(path: &Path, kind: Kind) -> io::Result<Kept> {
   kept::kept(path, kind)
 }
@@ -119,7 +119,7 @@ pub fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> {
 
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
-/// It refuses a file over 4 MiB and a file that is not UTF-8.
+/// It refuses a file over 4 MiB, a file that is not UTF-8, and what is no file, such as a pipe.
 pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   texts::read(places, path, cwd)
 }

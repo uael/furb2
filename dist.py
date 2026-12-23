@@ -1,13 +1,11 @@
 """dist: the folder of furb for Linux on arm64, which stands anywhere: a static program with the interpreter, the texts and the kits beside it.
 
-  python3 dist.py [OUT]    OUT is target/linux when none is named
+  cargo xtask release [OUT]    OUT is target/linux when none is named
 
 It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies."""
 import os, pathlib, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT / "check"))
-from all import CARGO, alone
 
 TARGET = "aarch64-unknown-linux-musl"
 # The compiler of C. The build of a crate names the target in the way of Rust, which zig does not read.
@@ -35,10 +33,9 @@ def main():
   under = TARGET.replace("-", "_")
   env = {f"CC_{under}": tool("zig-cc", CC), f"AR_{under}": tool("zig-ar", '#!/bin/sh\nexec zig ar "$@"\n'),
     f"CARGO_TARGET_{under.upper()}_LINKER": "rust-lld", "CARGO_PROFILE_RELEASE_STRIP": "true"}
-  build = ["nice", "-n", "19", *CARGO, "build", "-j", "4", "-p", "furb"]
-  with alone():
-    ran(*build, "--release", "--target", TARGET, **env)
-    ran(*build)  # the one for this machine, which compiles the interpreter for the target
+  build = ["nice", "-n", "19", "cargo", "build", "-j", "4", "-p", "furb"]
+  ran(*build, "--release", "--target", TARGET, **env)
+  ran(*build)  # the one for this machine, which compiles the interpreter for the target
 
   new = out.with_name(out.name + ".new")
   if new.exists(): shutil.rmtree(new)

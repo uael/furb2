@@ -21,7 +21,7 @@ pragma synchronous = full;
 pragma fullfsync = on;
 ";
 
-const TABLES: &str = "
+const TABLES: &str = r#"
 create table if not exists agent(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, created integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, agent text not null, row integer not null, cause integer not null, at real not null, kind text not null,
@@ -37,7 +37,9 @@ create table if not exists spent(
   primary key(agent, model)) strict, without rowid;
 create view if not exists entry as
   select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
-";
+create temp view if not exists shown as
+  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"said":%s}', n, json_quote(agent), row, cause, at, json_quote(undone), coalesce(said, 'null')) as entry from entry;
+"#;
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   if !path.exists() {
@@ -45,8 +47,9 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
   }
   known(path)?;
   let mut db = Connection::open(path)?;
+  checked(&db, path)?;
   db.execute_batch(COMMITS)?;
-  tables(&mut db, path)?;
+  tables(&mut db)?;
   Ok(Log { db })
 }
 
@@ -62,7 +65,7 @@ fn begun(path: &Path) -> Result<()> {
     known(&new)?;
   }
   let mut db = Connection::open(&new)?;
-  tables(&mut db, &new)?;
+  tables(&mut db)?;
   db.close().map_err(|(_, why)| why)?;
   fs::rename(&new, path).map_err(|why| Fault(format!("{}: {why}", path.display())))
 }
@@ -91,10 +94,9 @@ fn refused(path: &Path, what: &str) -> Fault {
   Fault(format!("{} {what}. furb changed nothing. Put the log of this session back there, or move {} away to begin a new session", path.display(), folder.display()))
 }
 
-/// Makes the tables that are missing, in one transaction.
-fn tables(db: &mut Connection, path: &Path) -> Result<()> {
-  let to = db.transaction()?;
-  let version: i64 = to.query_row("pragma user_version", [], |r| r.get(0))?;
+/// Refuses a log of a newer furb, and one that this furb cannot play again. It stays as it is.
+fn checked(db: &Connection, path: &Path) -> Result<()> {
+  let version: i64 = db.query_row("pragma user_version", [], |r| r.get(0))?;
   if version > VERSION {
     return Err(Fault(format!(
       "{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one",
@@ -102,12 +104,18 @@ fn tables(db: &mut Connection, path: &Path) -> Result<()> {
     )));
   }
   // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
-  if version < 2 && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+  if version < 2 && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
     return Err(Fault(format!(
       "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
       path.display()
     )));
   }
+  Ok(())
+}
+
+/// Makes the tables that are missing, in one transaction.
+fn tables(db: &mut Connection) -> Result<()> {
+  let to = db.transaction()?;
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;

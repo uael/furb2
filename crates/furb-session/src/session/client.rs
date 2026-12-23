@@ -1,8 +1,13 @@
 //! client: what a session keeps of one connection. What is told once is told again only when it changed.
 use compio::net::UnixStream;
-use furb_protocol::Caller;
-use serde_json::{Value, json};
-use std::{collections::BTreeMap, rc::Rc};
+use furb_protocol::{Caller, KEPT};
+use serde::{Serialize, Serializer};
+use serde_json::json;
+use std::{collections::BTreeMap, io::Write as _, rc::Rc};
+
+/// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
+const UNREAD: usize = 1 << 20;
+const LOOKS: usize = 8;
 
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
@@ -10,25 +15,74 @@ pub(crate) struct Client {
   pub(crate) said: Vec<u8>,
   pub(crate) caller: Caller,
   pub(crate) halted: Vec<(String, String)>,
-  /// What it was last told of each agent.
-  pub(crate) agents: BTreeMap<String, Value>,
-  /// What it was last told that each agent waits for.
-  pub(crate) waiting: BTreeMap<String, String>,
-  /// What it was last told that each agent can be told as a command, and at which change of the settings.
-  pub(crate) commands: BTreeMap<String, Value>,
+  /// How much it was told of what no row holds: each `News` with a higher number is new to it.
+  pub(crate) heard: u64,
   pub(crate) config: u64,
   /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
+  /// How many looks of it run.
+  pub(crate) looks: usize,
+  /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
+  pub(crate) held: Option<(usize, Vec<u8>)>,
+}
+
+/// What a session last said of something, with a number that grows at each change of anything.
+pub(crate) struct News<T> {
+  pub(crate) n: u64,
+  pub(crate) now: T,
+}
+
+/// A table of one name.
+pub(crate) struct One<'a, T>(pub(crate) &'a str, pub(crate) T);
+
+impl<T: Serialize> Serialize for One<'_, T> {
+  fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_map([(self.0, &self.1)])
+  }
+}
+
+/// The JSON of an event, in one text of its own, since the log and the agent take it later.
+pub(crate) fn said(words: &impl Serialize) -> String {
+  serde_json::to_string(words).unwrap_or_default()
+}
+
+/// Write a value as a line.
+pub(crate) fn line(to: &mut Vec<u8>, value: &impl Serialize) {
+  // A value that is no JSON would leave a torn line, and none that is given here is one: each has texts as keys.
+  let _whole = serde_json::to_writer(&mut *to, value);
+  to.push(b'\n');
 }
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(), halted: Vec::new(), agents: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new() }
+    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), looks: 0, held: None }
   }
 
-  pub(crate) fn put(&mut self, value: &Value) {
-    self.said.extend_from_slice(value.to_string().as_bytes());
-    self.said.push(b'\n');
+  /// Whether it was told so much that it must read before it is heard again.
+  pub(crate) fn full(&self) -> bool {
+    self.said.len() > UNREAD || self.looks >= LOOKS
+  }
+
+  pub(crate) fn put(&mut self, value: &impl Serialize) {
+    line(&mut self.said, value);
+  }
+
+  /// What was sent leaves its room to what is said next.
+  pub(crate) fn sent(&mut self, mut bytes: Vec<u8>) {
+    self.sending = false;
+    if self.said.is_empty() {
+      bytes.clear();
+      bytes.shrink_to(KEPT);
+      self.said = bytes;
+    }
+  }
+
+  /// Say that the log holds what it sent.
+  pub(crate) fn keep(&mut self, key: &str, n: i64, row: i64) {
+    // Memory takes each write, and a text is always JSON.
+    self.said.extend_from_slice(br#"{"kept":"#);
+    let _key = serde_json::to_writer(&mut self.said, key);
+    let _rest = writeln!(self.said, r#","n":{n},"row":{row}}}"#);
   }
 
   pub(crate) fn refuse(&mut self, key: &str, why: &str) {

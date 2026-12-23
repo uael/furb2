@@ -2,7 +2,7 @@
 
 use crate::{Fault, exports::{Exports, Host, linker}, fault::{at, interpreter, json}, sandbox::Sandbox};
 use furb_machine::files::{digest, replace};
-use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
+use std::{collections::HashMap, fs, io::Read, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 
 type Result<T> = result::Result<T, Fault>;
@@ -91,14 +91,14 @@ impl Interpreter {
     let boot = made.get_typed_func(&mut store, "boot").map_err(interpreter)?;
     let exports = Exports { memory, room, said };
     store.data_mut().exports = Some(exports.clone());
-    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot })
+    Ok(Sandbox { fuel: self.fuel, store, exports, step, boot, said: 0..0 })
   }
 
   /// The snapshot of an agent that has lived nothing yet: the kernel, the engine and the kits as `[kernel, engine, [[name, text]]]`.
   pub(crate) async fn boot(&self, texts: &str) -> Result<Vec<u8>> {
     let mut sandbox = self.fresh().await?;
     let export = sandbox.boot.clone();
-    sandbox.call(&export, texts.as_bytes()).await.map_err(interpreter)?;
+    sandbox.call(&export, &[texts.as_bytes()]).await.map_err(interpreter)?;
     Ok(sandbox.memory().to_vec())
   }
 
@@ -109,6 +109,17 @@ impl Interpreter {
     let more = snapshot.len().saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
     sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
     sandbox.exports.memory.write(&mut sandbox.store, 0, snapshot).map_err(interpreter)?;
+    Ok(sandbox)
+  }
+
+  /// A sandbox that goes on from a snapshot of `long` bytes, with room for at least `size`.
+  pub(crate) async fn load(&self, mut snapshot: impl Read, long: usize, size: usize, chance: i64) -> Result<Sandbox> {
+    let mut sandbox = self.fresh().await?;
+    sandbox.store.data_mut().own = chance.cast_unsigned();
+    let more = size.max(long).saturating_sub(sandbox.memory().len()).div_ceil(WASM_PAGE);
+    sandbox.exports.memory.grow(&mut sandbox.store, more as u64).map_err(interpreter)?;
+    let memory = sandbox.exports.memory.data_mut(&mut sandbox.store).get_mut(..long).ok_or_else(|| interpreter("the snapshot has no room"))?;
+    snapshot.read_exact(memory).map_err(|why| interpreter(format!("the snapshot: {why}")))?;
     Ok(sandbox)
   }
 }
