@@ -1,5 +1,5 @@
 //! What a model writes comes to its agent while it writes on. The interpreter alone says what a statement is: here only whole lines are waited for.
-use super::{Event, Name, Result, Session, job, json, kind};
+use super::{Event, Result, Session, job, kind, said};
 use serde::Deserialize;
 use std::path::Path;
 
@@ -52,23 +52,24 @@ impl Stream {
 }
 
 impl Session {
-  /// Each agent with an empty queue hears what its model wrote since. A start goes on after the last part that the log holds.
-  pub(super) fn stream(&mut self) -> Result<()> {
+  /// The agent hears what its model wrote since, once its queue is empty. A start goes on after the last part that the log holds.
+  pub(crate) fn stream(&mut self) -> Result<()> {
     self.streams.retain(|call, _| self.open.contains_key(call));
-    let rests = |agent| self.agents.get(agent).is_some_and(|life| life.halted.is_none() && life.queue.is_empty());
-    let replies: Vec<Name> = self.open.iter().filter(|((agent, _), said)| kind(said) == "reply" && rests(agent)).map(|(call, _)| call.clone()).collect();
+    if self.ended() || self.halted.is_some() || !self.queue.is_empty() {
+      return Ok(());
+    }
+    let replies: Vec<String> = self.open.iter().filter(|(_, said)| kind(said) == "reply").map(|(call, _)| call.clone()).collect();
     for call in replies {
-      let (agent, name) = &call;
       let mut one = self.streams.remove(&call).unwrap_or_default();
-      while one.from == 0 && let Some(heard) = self.log.place(agent, &format!("wrote {name} {}", one.parts), |_, _, said| serde_json::from_str::<(String, String, usize, String)>(said).map_or(0, |(.., text)| text.len()))? {
+      while one.from == 0 && let Some(heard) = self.log.place(&format!("wrote {call} {}", one.parts), |_, said| serde_json::from_str::<(String, String, usize, String)>(said).map_or(0, |(.., text)| text.len()))? {
         one.parts += 1;
         one.heard += heard;
       }
       one.read(&self.job(&call).join("out"));
-      if let Some((at, text)) = one.next() && !self.log.stopped(agent, name)? {
-        let key = Some(format!("wrote {name} {}", one.parts));
+      if let Some((at, text)) = one.next() && !self.log.stopped(&call)? {
+        let key = Some(format!("wrote {call} {}", one.parts));
         one.parts += 1;
-        self.receive(agent, Event { agent: agent.clone(), key, said: json!(["wrote", name, at, text]).to_string(), ..Event::default() });
+        self.receive(Event { key, ..said(&("wrote", &call, at, text)) })?;
       }
       self.streams.insert(call, one);
     }

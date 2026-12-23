@@ -21,7 +21,7 @@ OURS = {  # what is written, and what the function takes: a text stands for the 
   ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("say", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
 }
 for check in CHECKS.values(): OURS |= getattr(check, "WORDS", {})
-NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
+NOT = {"show"}  # it is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("answer", "id")}  # write(text) takes a Text that a program holds, and answer(value) the ask of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
 PROGRAM = """
@@ -52,21 +52,24 @@ def begun(texts):
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
 def settle(walk, keep):
-  """End each call but a reply, and let the clock run."""
+  """End each call but a reply, and let the clock run once none is open, since a kit may set it for what lasts."""
   for _ in range(40):
-    for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
+    ends = [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]
+    for name, (kind, _, words) in ends:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
       elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
+    if ends: continue
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return
   raise Exception(f"these never end: {walk.open}")
 
 def came(walk, own):
   """What was sent, with no name of the program, of its ask, or of a row, and without what replies and commands alone bring.
-  A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors."""
-  one = lambda e: re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it"))
+  A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors. Nor is the
+  size of the program itself, which stands in the past while a command does not."""
+  one = lambda e: re.sub(r"\bit [\d,]+, ", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
   return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["say", "@ada", own]]
 
 def called(texts, name, words):
@@ -84,7 +87,7 @@ def cases(walk, name, f):
   def value(p, kind):
     ours = OURS.get((name, p.name), ANY.get(kind, ("7", 7)))
     return (walk.own[ours],) * 2 if isinstance(ours, str) else ours
-  every = {p.name: (p, value(p, kind)) for p, kind in walk.furb._words(f) if (name, p.name) not in NOT}
+  every = {p.name: (p, value(p, kind)) for p, kind in walk.furb._words(f) if p.name not in NOT}
   must = {k: v for k, (p, v) in every.items() if p.default is p.empty or (name, k) in ALWAYS}
   tight = lambda k, said: f"{k}={said}" if " " not in said else f"{k}=[{', '.join(map(repr, said.split()))}]".replace(", ", ",")
   for words in (must, {k: v for k, (_, v) in every.items()}) if len(every) > len(must) else (must,):

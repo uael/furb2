@@ -51,18 +51,18 @@ def git(*words, cwd=ROOT):
   return out
 
 def met(log, since=0):
-  """Each fault that rose inside the text of furb, as (row of the log, its key, its text, the program)."""
+  """Each fault that rose inside the text of furb for one agent, as (row of its log, its key, its text, the program)."""
   ours = {"furb", "kernel", "window", *(kit.name for kit in (ROOT / "kits").iterdir())}
   db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
-  try: rows = db.execute("select n, said, undone from entry where n > ? and (kind = 'reply' or undone is not null) order by n", (since,)).fetchall()
+  try: rows = db.execute("select row, said, undone from entry where row > ? and (kind = 'reply' or undone is not null) order by row", (since,)).fetchall()
   finally: db.close()
-  for n, said, undone in rows:
+  for row, said, undone in rows:
     turns = json.loads(said)[4] if json.loads(said)[0] == "reply" else []
     for text in [*(turn for _, turn in turns), *([undone] if undone else [])]:
       frames = re.findall(r'(?m)^\s*File "([^"]+)", line \d+(?:, in (\S+))?', str(text)) if "Traceback (most recent call last)" in str(text) else []
       last = next((line for line in reversed(str(text).strip().splitlines()) if re.match(r"[\w.]+(:|$)", line)), "")
       if frames and frames[-1][0] in ours and "Refused" not in last.split(":")[0] and "Cancelled" not in last.split(":")[0]:
-        yield n, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
+        yield row, (*frames[-1], last.split(":")[0]), str(text)[-4000:], "\n".join(str(turn) for name, turn in turns if name.startswith("reply"))[-4000:]
 
 def judged(tree, base, name):
   """Why a repair is refused, or its commit."""
@@ -176,19 +176,20 @@ def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
   words.add_argument("folder"); words.add_argument("--met", action="store_true"); words.add_argument("--once", action="store_true")
   words = words.parse_args()
-  folder = pathlib.Path(words.folder).resolve(); log = place(folder) / "log"
-  if not log.exists(): sys.exit(f"no session stands for {folder}")
-  since, known = 0, set()
+  folder = pathlib.Path(words.folder).resolve(); session = place(folder)
+  if not (session / "main/log").exists(): sys.exit(f"no session stands for {folder}")
+  since, known = {}, set()
   while True:
-    for since, key, fault, program in met(log, since):
+    for log, row, key, fault, program in [(log, *one) for log in sorted(session.glob("*/log")) for one in met(log, since.get(log, 0))]:
+      since[log] = row
       if key in known: continue
       known.add(key)
-      print(f"row {since}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
+      print(f"{log.parent.name}, row {row}: {key[-1]} in {key[1] or 'the top'} of {key[0]}", flush=True)
       if words.met: continue
       good, said = repaired(folder, key, fault, program)
       print(said, flush=True)
       if good: ran(FURB, "say", said, cwd=folder)
-      else: tell_people(log.parent, said)
+      else: tell_people(session, said)
       if words.once: return
     if words.met: return
     time.sleep(1)

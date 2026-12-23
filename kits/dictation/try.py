@@ -76,7 +76,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
 
 # What a person does.
 
-def ready(w): w.until("● script", 60); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
+def ready(w): w.until("● script"); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
 def hold(w, seconds):
   """The bar is down for so long, and a terminal repeats it."""
   w.type(" "); end = time.monotonic() + seconds; w.rest(min(0.24, seconds))
@@ -123,7 +123,7 @@ def case_types(w, fake):
 
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
-  w.until("● script", 60); w.until("ctrl\\+space dictates")
+  w.until("● script"); w.until("ctrl\\+space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
   assert "●  0" not in w.text() and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ctrl\\+space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
@@ -205,7 +205,7 @@ def case_deaf(w, fake):
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
-  w.until("● script", 60); w.type("\x1b[97;1:3u"); w.rest(1.2)
+  w.until("● script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.rest(0.2)
   assert re.search(r"a {5,}b", w.text()), w.text()
@@ -304,7 +304,7 @@ def hear(place, language, *files):
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
     w = drive.Window(base, 150)
     try:
-      w.until("● script", 60); w.type("\x1b[97;1:3u")
+      w.until("● script"); w.type("\x1b[97;1:3u")
       began, told = time.monotonic(), ""
       while "hold space dictates" not in w.text():
         now = re.search(r"dictation: (.*)", w.text())

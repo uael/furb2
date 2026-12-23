@@ -1,39 +1,49 @@
 //! The calls that something outside must do.
 
-use crate::{Open, Result, STOP, events::settled};
-use rusqlite::{Connection, OptionalExtension as _, params};
+use crate::{Open, Result, STOP};
+use rusqlite::{Connection, OptionalExtension as _};
+use serde_json::Value;
+use std::result;
 
 pub(crate) fn open_calls(db: &Connection) -> Result<Vec<Open>> {
-  let mut ask = db.prepare("select call.agent, call.name, entry.said, call.state from call join entry on entry.agent = call.agent and entry.row = call.row order by entry.n")?;
-  let got = ask.query_map([], |r| Ok(Open { agent: r.get(0)?, name: r.get(1)?, said: r.get(2)?, state: r.get(3)? }))?;
-  Ok(got.collect::<rusqlite::Result<_>>()?)
+  let mut ask = db.prepare("select name, said, state from call join entry using(row) order by row")?;
+  Ok(ask.query_map([], |r| Ok(Open { name: r.get(0)?, said: r.get(1)?, state: r.get(2)? }))?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn state(db: &Connection, agent: &str, name: &str, state: &str) -> Result<()> {
-  db.prepare_cached("update call set state = ? where agent = ? and name = ?")?.execute(params![state, agent, name])?;
+pub(crate) fn state(db: &Connection, name: &str, state: &str) -> Result<()> {
+  db.prepare_cached("update call set state = ? where name = ?")?.execute([state, name])?;
   Ok(())
 }
 
-pub(crate) fn stopped(db: &Connection, agent: &str, name: &str) -> Result<bool> {
-  Ok(db.prepare_cached("select 1 from call where agent = ? and name = ? and state = ?")?.exists(params![agent, name, STOP])?)
+pub(crate) fn stopped(db: &Connection, name: &str) -> Result<bool> {
+  Ok(db.prepare_cached("select 1 from call where name = ? and state = ?")?.exists([name, STOP])?)
 }
 
-pub(crate) fn settle(db: &mut Connection, settles: &[(String, String)]) -> Result<()> {
-  let to = db.transaction()?;
-  settled(&to, settles)?;
-  to.commit()?;
+pub(crate) fn settle(db: &Connection, name: &str) -> Result<()> {
+  db.prepare_cached("delete from call where name = ?")?.execute([name])?;
   Ok(())
 }
 
-pub(crate) fn question(db: &Connection, agent: &str, name: &str) -> Result<Option<String>> {
-  let Some(row) = name.strip_prefix("ask").and_then(|row| row.parse::<i64>().ok()) else { return Ok(None) };
-  Ok(db.prepare_cached("select said from entry where agent = ? and row = ? and kind = 'ask' and cause > 0")?.query_row(params![agent, row], |r| r.get(0)).optional()?)
+/// The row that the name of an ask holds.
+pub(crate) fn row(name: &str) -> Option<i64> {
+  name.strip_prefix("ask")?.parse().ok()
 }
 
-pub(crate) fn maker(db: &Connection, name: &str) -> Result<Option<(String, String)>> {
-  Ok(db.prepare_cached("select agent, name from call where state = ? and name glob 'agent[0-9]*'")?.query_row([name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+pub(crate) fn question(db: &Connection, name: &str) -> Result<Option<String>> {
+  Ok(db.prepare_cached("select said from entry where row = ? and kind = 'ask' and cause > 0")?.query_row([row(name)], |r| r.get(0)).optional()?)
 }
 
-pub(crate) fn author(db: &Connection, agent: &str, row: i64) -> Result<Option<String>> {
-  Ok(db.prepare_cached("select json_extract(said, '$[1]') from entry where agent = ? and row = ? and kind = 'command'")?.query_row(params![agent, row], |r| r.get(0)).optional()?)
+pub(crate) fn answer(db: &Connection, name: &str) -> Result<Option<result::Result<Value, String>>> {
+  let mut ask = db.prepare_cached("select said from entry where kind = 'answer' and cause > 0 and row > ?1 and json_extract(said, '$[2]') = ?2 order by row desc limit 1")?;
+  let said: Option<String> = ask.query_row(rusqlite::params![row(name), name], |r| r.get(0)).optional()?;
+  let words = said.map(|said| serde_json::from_str::<Vec<Value>>(&said)).transpose()?;
+  Ok(words.map(|mut words| words.get(4).and_then(Value::as_str).map(str::to_owned).map_or_else(|| Ok(words.get_mut(3).map_or_default(Value::take)), Err)))
+}
+
+pub(crate) fn left(db: &Connection, name: &str) -> Result<bool> {
+  Ok(db.prepare_cached("select 1 from entry where kind = 'back' and cause = 0 and undone is null and row > ?1 and json_extract(said, '$[1]') <= ?1")?.exists([row(name)])?)
+}
+
+pub(crate) fn author(db: &Connection, row: i64) -> Result<Option<String>> {
+  Ok(db.prepare_cached("select json_extract(said, '$[1]') from entry where row = ? and kind = 'command'")?.query_row([row], |r| r.get(0)).optional()?)
 }

@@ -1,6 +1,6 @@
 //! site: how a process that serves one person reaches a session. It blocks, since it has nothing else to do while it waits.
 use crate::{Daemon, Fault, MAIN, Result, Site};
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process, thread, time::Duration};
 
 /// Each try for the socket comes so long after the last one.
@@ -83,14 +83,14 @@ fn join(site: &Site, daemon: &mut Daemon) -> Result<UnixStream> {
 }
 
 /// Say one event, and give each entry from its own row on to `each` until that one is content. With no event it gives all entries. A lost
-/// connection is made again, and the key of the event lets the socket know it again.
+/// connection is made again, from the last row that came of each agent, and the key of the event lets the socket know it again.
 pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut each: impl FnMut(&Value) -> io::Result<bool>) -> Result<()> {
   let who = env::var("USER").unwrap_or_else(|_| "somebody".to_owned());
-  let mut from = 0;
+  let mut from = Map::new();
   loop {
     let mut stream = join(site, daemon)?;
     // An event asks for entries from the end, so an agent that cannot go on is told also before the log keeps the event.
-    let said = event.map_or_else(|| format!("{}\n", json!({"who": who, "entries": from})), |event| format!("{}\n{event}\n", json!({"who": who, "entries": 0, "last": 0})));
+    let said = event.map_or_else(|| format!("{}\n", json!({"who": who, "entries": from})), |event| format!("{}\n{event}\n", json!({"who": who, "entries": {}, "last": 0})));
     let Ok(lines) = stream.try_clone() else { continue };
     if stream.write_all(said.as_bytes()).is_err() {
       continue;
@@ -102,10 +102,12 @@ pub(crate) fn talk(site: &Site, daemon: &mut Daemon, event: Option<&Value>, mut 
       if let Some(why) = line.get("why").or_else(|| halted?.get(1)).and_then(Value::as_str) {
         return Err(Fault(why.to_owned()));
       }
-      if let Some(n) = line.get("n").and_then(Value::as_i64) && writeln!(stream, "{}", json!({"entries": n - 1})).is_err() {
+      if let (Some(agent), Some(row)) = (line.get("agent").and_then(Value::as_str), line.get("row").and_then(Value::as_i64)) && writeln!(stream, "{}", json!({"entries": {agent: row - 1}, "last": 0})).is_err() {
         break;
       }
-      from = line.pointer("/entry/n").and_then(Value::as_i64).unwrap_or(from);
+      if let (Some(agent), Some(row)) = (line.pointer("/entry/agent").and_then(Value::as_str), line.pointer("/entry/row")) {
+        from.insert(agent.to_owned(), row.clone());
+      }
       for one in line.pointer("/config/wrong").and_then(Value::as_array).into_iter().flatten() {
         let word = |name: &str| one.get(name).map_or_else(String::new, |word| word.as_str().map_or_else(|| word.to_string(), str::to_owned));
         writeln!(io::stderr(), "furb: {}:{}: {} {}", word("file"), word("line"), word("key"), word("why")).map_err(Fault::at(Path::new("the terminal")))?;
