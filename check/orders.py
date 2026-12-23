@@ -414,7 +414,7 @@ class Walk:
 
   def put(self, path, text, cwd, base):
     """Write a file of furb itself, as the host does: only over the text that it was made from. Any other write changes nothing here."""
-    if path.startswith(".furb/"):
+    if ".furb/" in path or path.startswith("$FURB_HOME/"):
       if path in self.disk and hashlib.sha256(self.disk[path].encode()).hexdigest() != base: return f"{path} holds another text"
       self.disk[path] = text
 
@@ -446,7 +446,7 @@ class Walk:
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
-        return [[path, text[:words[2] or None]] for where in words[0] for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
+        return [[path, text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
       case _: return 1
 
   def moves(self, rnd):

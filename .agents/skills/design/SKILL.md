@@ -145,8 +145,14 @@ that state after each event. Its result is recorded, and each client shows that 
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A supervisor
-that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. The command
+writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
+that looks for it by the session that the killed one led needs `ps` and a guess (55).
+
+Each agent has a scratch folder of its own, `tmp` beside its log, and its commands get it as `TMPDIR` (90). Agents name a folder there by
+their ask, such as `ask8`, so two of them met in the one of the machine, and `write()` refused the file of the other. A folder for each
+session leaves its agents to meet, since each counts its asks from 1 (55), and a rule in the text leaves it to the model (25). It stays over
+a restart and goes with the agent. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
@@ -656,6 +662,7 @@ the first right answer are those of each ask.
 | What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
 | When an answer goes out | One by one, so the agent goes on with the first at once | 85. All at the end (60) |
 | Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| An answer with several parts, such as `{"ok": bool, "why": str}` | One part after another in the same card, with those already given above it. Backspace goes back | 88. All parts at once (70): more keys to learn, and a second form of the card |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
 ### 26. The words
@@ -909,7 +916,7 @@ His words ask for a harness that a person can trust with his machine and that wa
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. The agent gets one line | 86. In a message (40): the model pays for each line that only a person reads |
+| How a diff reaches a person | A file, `.furb/git/changes.diff`, that the window reads. Whoever calls `changes()` gets one line with its place, person or agent | 86. In a message (40): the model pays for each line that only a person reads |
 | New files | An index of its own, so they show and nothing of his index changes | 90. `git add -N` in his (20): it changes what he staged |
 | What he writes at lines | One message with all of it, when he sends it | 84. One message for each (55): each wakes the model |
 | What a commit takes | The paths that the agent names, else all that changed | 85. Always all (30): several work in one folder |

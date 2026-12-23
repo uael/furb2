@@ -2,7 +2,9 @@
 CLAUDE.md, by their exact names, and no text that it holds already under another name."""
 PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')", "forget(['./AGENTS.md'], 'in short')"]
 PLANTS = [
-  ("a compaction loses the rules", '"message", "forget", "back")', '"message", "back")'),
+  ("a compaction loses the rules", '"kit", "forget", "back")', '"kit", "back")'),
+  ("the folders above are not looked for", "await look(up=12)", "await look()"),
+  ("a folder above is looked at once alone", "  tops.update(dict.fromkeys(above))\n", ""),
   ("a copy trusts what it never read", "    while any(all(t is not part for t in history + inbox) for part, _ in told): told.pop()\n", "    pass\n"),
   ("a copy trusts a change that its source alone had news of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
   ("a change whose text is gone stands for it", "any(all(t is not part for t in history + inbox) for part, _ in told)", "told and all(t is not told[-1][0] for t in history + inbox)"),
@@ -25,7 +27,7 @@ def stands(at):
   text = lambda of, rule=at: f"rule {rule} of {of}\nand one that stays"
   return {
     "~/.agents/agents.md": "rule in another case", "~/.agents/CLAUDE.md": text("a twin", (at + 1) // 2), "~/.claude/CLAUDE.md": text("a twin", at // 2),
-    "~/.claude/CLAUDE.local.md": text("one that waits"), "./AGENTS.md": text("."), "./CLAUDE.md": "rule beside AGENTS.md", "./AGENTS.md.old": "rule of a copy", "./CLAUDE.local.md": text("this machine"),
+    "~/.claude/CLAUDE.local.md": text("one that waits"), "./AGENTS.md": text("."), "~/up/AGENTS.md": text("above"), "./CLAUDE.md": "rule beside AGENTS.md", "./AGENTS.md.old": "rule of a copy", "./CLAUDE.local.md": text("this machine"),
     "src/AGENTS.md": text("src"), "src/deep/AGENTS.md": text("src", 0),
   } | ({"~/.agents/AGENTS.local.md": text("this machine")} if at else {"~/.claude/AGENTS.local.md": text("one that goes")})
 
@@ -50,7 +52,7 @@ def judge(walk, at):
       lines = text.split("\n")
       new = "\n".join([x[1:] for x in lines if x[:1] == "+" and x[:3] != "+++"] + [x for x in knows[path].split("\n") if f"-{x}" not in lines])
       law(new != knows[path], "twice", path, "is told with no change"); knows[path] = new
-  must = ["~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md" if at else "~/.claude/AGENTS.local.md"]
+  must = ["~/up/AGENTS.md", "~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md" if at else "~/.claude/AGENTS.local.md"]
   must += ["~/.agents/AGENTS.local.md"] * (at > 0) + [f"{top}/AGENTS.md" for top in ("src", "src/deep") if top in tops]
   law(getattr(walk, "mixed", False) or {"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
   law(all(name != "look" for name, _ in walk.furb.history), "fault", [t for t in walk.furb.history if t[0] == "look"])
@@ -121,6 +123,13 @@ def goes(texts, Walk):
   w.away = (); w.say(""); w.rest()
   if said(w, "./AGENTS.md")[-1] != first["./AGENTS.md"] or "It is gone" not in said(w, "./CLAUDE.md")[-1]: return f"AGENTS.md is back, and the model reads {said(w, './AGENTS.md')} and {said(w, './CLAUDE.md')}"
 
+def upward(texts, Walk):
+  """A folder above the working folder holds rules, under its real name, and they change before a person speaks again."""
+  w = Walk(texts, ["memory"]); w.say(""); w.rest()
+  for rule in 0, 1:
+    w.rule = rule; w.say(""); w.rest()
+    if f"rule {rule} of above" not in "".join(said(w, "~/up/AGENTS.md")[-1:]): return f"at rule {rule} the model reads of the folder above {said(w, '~/up/AGENTS.md')}"
+
 def many(texts, Walk):
   """A program reads a file in each of 40 folders. The files that are asked for grow with the folders, and not with their square."""
   w = Walk(texts, ["memory"]); w.say(""); w.rest(); w.say(""); names = 0
@@ -131,5 +140,5 @@ def many(texts, Walk):
     w.give(found[0], w.good(found[1][0], found[1][2]))
   if not 40 <= names <= 200: return f"for 40 folders {names} files are asked for"
 
-SCENES = {"a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
+SCENES = {"rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}
