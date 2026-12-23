@@ -233,3 +233,24 @@ async def _newest(paths):
 def _imports(at, text):
   """The files that a text names as @path, but not in code, each by its path from the folder of the session."""
   return [name if name[0] in "~/" else (f"{_top(at)}/{name}" if at[0] in "~/" else _os.path.normpath(f"{_top(at)}/{name}")) for name in _AT.findall(re.sub(r"(?s)```.*?```|`[^`\n]*`", "", text))]
+
+_AWAY = 1800  # seconds without a turn, from where on others can have changed what the agent holds for true
+
+@on("ask", "message")
+async def _returned(id, to="", *_):
+  """Who comes back reads, once for each absence, which files are no more as it last read or wrote them, of those that its past still names."""
+  was = getattr(me, "turned", None)
+  if was is None or loop().time() - was < _AWAY or getattr(me, "files_since", None) == was or str(to)[:1] == "@" or _bare(): return
+  me.files_since = was
+  knew = {path: sha for path, sha in _bases.items() if not re.match(r"\w+:", path) and path not in _seen and any(path in text for _, text in history)}
+  if not knew: return
+  changed, there = await asyncio.gather(files([*knew], knew, 1, True), files([*knew], {}, 1, True))
+  gone = {*knew} - {path for path, _ in there}
+  if gone: gone -= {_top(path) for path, _ in await files([f"{path}/*" for path in gone], {}, 1, True)}  # a folder is none
+  told = [f"{path} (gone)" if path in gone else path for path in knew if path in gone or any(path == one for one, _ in changed)]
+  if told: to_inbox("files", f"While you were away these changed since you last read or wrote them, so read one again before you build on it: {', '.join(told[:20])}{f' and {len(told) - 20} more' * (len(told) > 20)}.")
+
+@on("done")
+async def _ended(id, *_):
+  """The end of a command brings one back too."""
+  if id in names: await _returned(id)

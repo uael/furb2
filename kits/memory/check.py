@@ -44,6 +44,10 @@ PLANTS = [
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
   ("one that begins bare works with no rules", "  if _bare(): me.worked = True; return look_above()\n", ""),
   ("a copy that was read as another project stays one", "_copy_in(_folders(at), known | heads)", "_copy_in(tops, heads)"),
+  ("who comes back reads nothing of the files that changed", "  if told: to_inbox(\"files\"", "  if 0: to_inbox(\"files\""),
+  ("each message tells what changed", "loop().time() - was < _AWAY", "False"),
+  ("who comes back is asked before its files are looked at", "files([*knew], knew, 1, True), files([*knew], {}, 1, True)", "files([*knew], knew, 1), files([*knew], {}, 1)"),
+  ("a folder that was looked at counts as gone", "  if gone: gone -=", "  if 0: gone -="),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),
   ("a file that is for this agent no more reads as deleted", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", "  gone += [path for path in _seen if _left_out(path) and _holds(path)]\n"),
@@ -336,6 +340,26 @@ def whole(texts, Walk):
   w = tree(texts, Walk, {"long/AGENTS.md": "a rule that holds\n" * 5000}); got = w.do("await read('long/AGENTS.md')").get("long/AGENTS.md", "")
   if len(got) != 90_000: return f"of 90,000 characters the model reads {len(got)}"
 
-SCENES = {"a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+def away(texts, Walk):
+  """An agent read and wrote files, and an hour goes by. It reads before its next reply which of them are no more as it knew them, once, and nothing of those that it never read, of a folder, or after a minute."""
+  w = tree(texts, Walk, {"same": "1", "other": "1", "left": "1", "own": "1", "new": "1", "dir/one": "1"})
+  w.do("await asyncio.gather(*map(read, ['same', 'other', 'left', 'dir'])); await write('own', '2')")
+  told = lambda: said(w, "files")
+  def comes(after):
+    w.now += after; w.say("")
+    mine = lambda a: a[0] == "files" and a[2][0][:1] == ["same"]
+    while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply" and not mine(a)), None): w.give(found[0], w.good(found[1][0], found[1][2]))  # what else holds the reply ends first
+    if any(map(mine, w.open.values())) and any(a[0] == "reply" for a in w.open.values()): return "the model is asked before the files were looked at"
+    w.settle()
+  w.disk.update({"own": "2", "other": "2", "new": "2", "dir/one": "2"}); del w.disk["left"]
+  if why := comes(60): return why
+  if told(): return f"after a minute it reads {told()}"
+  w.do("say('so far')")
+  if why := comes(3600): return why
+  if len(told()) != 1 or not told()[0].endswith("build on it: other, left (gone)."): return f"after an hour it reads {told()}"
+  w.do("say('so far')"); comes(60)
+  if len(told()) != 1: return f"it is told again: {told()}"
+
+SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}
