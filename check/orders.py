@@ -306,7 +306,7 @@ class Walk:
     left = [t for t in asyncio.all_tasks(self.kernel.loop) if getattr(t, "kit", "") == name and not t.cancelling()]; self.law(not left, "gone", name, "still has the programs", left)
     told = [t[1] for t in furb.history + furb.inbox if t[0] == f"kit {name}" and "turned off" in t[1]]; self.law(told, "gone", name, "goes and nobody is told")
     verbs = [d.name for d in ast.parse(self.kits[name][1]).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not any(ast.unparse(by).startswith("on(") for by in d.decorator_list)]
-    self.law(told[-1].endswith(f"these are gone: {', '.join(verbs) or 'its hooks'}"), "gone", name, "has the verbs", verbs, "and the turn says", told[-1])
+    self.law({*told[-1].rpartition("these are gone: ")[2].split(", ")} == {*(verbs or ["its hooks"])}, "gone", name, "has the verbs", verbs, "and the turn says", told[-1])
 
   def turned(self, name):
     """A person turns a kit off, or on again, or changes its text or its settings."""
