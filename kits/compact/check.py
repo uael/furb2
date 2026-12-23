@@ -8,7 +8,7 @@ PLANTS = [
   ("an agent that works is told to rest", "if me.asked == asked and", "if"),
   ("a past that is still too long keeps as much", "6 // me.over ** 2", "6"),
   ("a second compaction leaves two lists of names", 'if t[0] != "names"]', "if True]"),
-  ("a fault of another kit keeps the past from shrinking", "except Exception as e: say", "except ZeroDivisionError as e: say"),
+  ("a fault of another kit keeps the past from shrinking", "except Exception as e: to_inbox", "except ZeroDivisionError as e: to_inbox"),
   ("a list of names has no end", "+ 2 * len(kept) > 4000", "< 0"),
 ]
 
