@@ -7,6 +7,7 @@
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
+import rename
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -189,7 +190,7 @@ def who(s):
   asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, text=True)
   s.until("question", 20, lambda: last()[0] > main)
   id = s.ask("b", "answer('of kid')", to="kid")
-  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id[6:]}"), "the two asks have other names, so this proves nothing")
+  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id.removeprefix('ask')}"), "the two asks have other names, so this proves nothing")
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
@@ -210,9 +211,11 @@ def build(s):
   """In a session that an older build began, the answer of a person reached nobody and no copy of an agent started."""
   root = s.folder / "older"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  for path in "interpreter/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/agent.py")):
-    if (old := subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True)).returncode: continue  # a kit that came later
-    (root / path).write_text(old.stdout.replace("for name, code in kits:", "for name, code, *_ in kits:"))  # the host of today gives the settings too
+  for path in subprocess.run(["git", "ls-tree", "-r", "--name-only", "8840644", "guest/kernel.py", "text/engine.py", "kits"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split():
+    if path.endswith(("kernel.py", "engine.py", "/mind.py")) and (root / rename.moved(path)).exists():
+      old = subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+      # It gets the words of today, since the host speaks no others, and takes the settings of a kit, which came later.
+      (root / rename.moved(path)).write_text(rename.changed(path, old)[0].replace("for name, code in kits:", "for name, code, *_ in kits:"))
   new = s.env; s.end(); shutil.rmtree(s.place)
   s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
   asks = s.ask("a", "x = 41\nanswer([await ask(int, 'Q', '@people'), x])")
