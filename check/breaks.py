@@ -294,14 +294,14 @@ def cancel(s):
 
 @case
 def wrong(s):
-  """A client answered for a mind, and with a value of another shape."""
+  """A client answered for a mind, and with a value of another shape. No mind read who had answered."""
   s.answer(s.ask("a", "close(await chain('kid'))"))
   id = s.ask("b", "close(await prompt(str, 'Q', 'kid', craft=[\"await asyncio.sleep(1); close('kid')\"]))")
   got = s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "ada"})
   law("refused" in got[0] and s.answer(id) == "kid", "a person answered for a mind:", got, s.said("close"))
   s.allow("ada"); s.allow("bob")
-  id = s.ask("c", "close([await prompt(int, 'P', '@people'), await prompt(str, 'R', '@ada')])")
-  name = s.question("P")
+  id = s.ask("c", "close([await prompt(int, 'P', '@people'), await prompt(str, 'R', '@ada'), *[t[0] for t in news if t[0][0] == '@']])")
+  first = name = s.question("P")
   got = s.send({"key": "y", "to": "main", "answer": name, "value": "nine"})
   law("refused" in got[0] and "'nine' is no int" in got[0]["why"], "a value of another shape:", got)
   got = s.send({"key": "y", "to": "main", "answer": name, "value": 9})
@@ -310,7 +310,7 @@ def wrong(s):
   got = s.send({"key": "z", "to": "main", "answer": name, "value": "bob"}, who="bob")
   law("refused" in got[0], "bob answered for ada:", got)
   s.send({"key": "z", "to": "main", "answer": name, "value": "mine"}, who="ada")
-  law(s.answer(id) == [9, "mine"], "the answers are", s.said("close"))
+  law(s.answer(id) == [9, "mine", f"@{ME} about {first}: P", f"@ada about {name}: R"], "the answers are", s.said("close"))
 
 @case
 def twice(s):

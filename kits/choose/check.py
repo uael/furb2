@@ -1,0 +1,131 @@
+"""A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the mind recommends holds, once."""
+import getpass
+WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
+PROGRAMS = [
+  "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
+  "got = await choose('some', ['a', 'b'], many=True); chose = [*globals().get('chose', []), got]",
+  "left = choose('left', ['a', 'b'], best='b')",
+  "got = await choose('timed', ['a', 'b'], best='b', within=5); times = [*globals().get('times', []), got]",
+  "await asyncio.gather(choose('p', ['a']), choose('q', ['b'], to='@ada'))",
+  "choose('timed', ['a', 'b'], best='b', within=5); close(6)",
+  "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='mind1')",
+]
+PLANTS = [
+  ("a time that ran out is told to nobody", "  done(a, value)\n", ""),
+  ("a question that is over stays open for people", '  send("stop", a.id)\n', ""),
+  ("one choice for several takes one text", 'f"list[{shape}]" if many else shape', "shape"),
+  ("nobody may answer in his own words", "}] | str\"\n", "}]\"\n"),
+  ("a clock goes on after the answer", "    if late: late.cancel()\n", ""),
+]
+
+def laws(walk):
+  names = walk.kernel.names
+  for got in names.get("chose", []): walk.law(got in ("a", "b", 1) or isinstance(got, (str, list)), "choose", "an answer is", got)
+  timers = [h for _, _, h in walk.kernel.loop.timers if not h.cancelled() and "_choose" in getattr(h._callback, "__qualname__", "")]
+  open_ = [n for n, (kind, _, words) in walk.open.items() if kind == "prompt" and "looks" in str(words[3:])]
+  walk.law(len(timers) <= len(open_), "choose", len(timers), "clocks run for the open questions", open_)
+
+def _asks(texts, Walk, code, person=None, wait=0):
+  """What a mind reads after a program that asks, once a person answered or the time ran out."""
+  w = Walk(texts, ["choose"]); w.step("prompt", "prompt9", "int", "work", [])
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(reply(), [code, 100])
+  [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "prompt"]
+  if person is not None: w.answer(name, words[1], person)
+  else:
+    while w.clock is not None and name in w.open: w.tick()
+  return w, name, words, wait
+
+def answers(texts, Walk):
+  """Each answer that a person can give comes as it was given, and one of another shape leaves the question open."""
+  one, some = "print('GOT', repr(await choose('which', {'a]': 'one', \"b's\": ['two', '# b']}, best='a]')))", "print('GOT', repr(await choose('which', ['a', 'b'], best=['a'], many=True)))"
+  for code, person, want in (one, "a]", "'a]'"), (one, "b's", '"b\'s"'), (one, "neither, but c", "'neither, but c'"), (one, ["a]"], None), (some, ["a", "b"], "['a', 'b']"), (some, ["b", "and c"], "['b', 'and c']"), (some, "a", None):
+    w, name, words, _ = _asks(texts, Walk, code, person)
+    read = [t[1] for t in w.furb.turns + w.furb.news if "GOT" in t[1] and t[0].startswith("from ")]
+    if (want is None) != (name in w.open): return f"{person!r} leaves {[*w.open]} open"
+    if want and read != [f"GOT {want}"]: return f"{person!r} is read as {read}, and not as {want}"
+
+def left(texts, Walk):
+  """An answer that no program awaits is told with what was asked, and what a client can offer stands in the act."""
+  w, name, words, _ = _asks(texts, Walk, "q = choose('Which store?', {'a': 'one'}, best='a', to='@ada')", "a")
+  if [t[1] for t in w.furb.turns if t[0] == name] != ["Which store?\na"]: return f"the mind reads {[t for t in w.furb.turns if t[0] == name]}"
+  if words != ["@ada", "typing.Literal['a'] | str", "Which store?", [{"looks": {"a": ["one", ""]}, "best": ["a"], "until": 0}]]: return f"the act is {words}"
+
+def late(texts, Walk):
+  """When the time runs out what the mind recommends holds, at that moment, and people are asked no more."""
+  for many, want in (False, "'b'"), (True, "['b']"):
+    w, name, _, _ = _asks(texts, Walk, f"print('GOT', repr(await choose('which', ['a', 'b'], best='b', within=50, many={many})))")
+    if name in w.open: return "the question is still open"
+    if w.now != 50: return f"it ended after {w.now} seconds"
+    read = [t[1] for t in w.furb.turns if t[0] in (name, w.furb.turns[-2][0]) or "GOT" in t[1]]
+    if not any(t == f"GOT {want}" for t in read) or not any("Nobody answered in time" in t for t in read): return f"the mind reads {read}"
+
+SCENES = {"a person chooses": answers, "a choice that nobody awaits": left, "a choice that nobody makes": late}
+
+def quiet(w):
+  """A card that comes takes no key."""
+  w.until("● script"); w.type("Go\r")
+  w.until("meanwhile"); w.until("Which store")
+  w.type("a draft"); w.until("a draft"); w.rest(0.3)
+  assert "enter answers" not in w.text(), w.text()
+
+def grabs(w):
+  """The control: a card that takes the keys by itself is seen."""
+  kit = w.base / "home/kits/zz"; kit.mkdir()
+  (kit / "window.py").write_text('@wrap("questions")\ndef _(card):\n  for d in dialogs: d.on = True\n  return card\n')
+  (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
+  w.rest(1.5)
+  try: quiet(w)
+  except AssertionError: return
+  raise AssertionError("NOT SEEN: a card that takes the keys")
+
+def picks(w):
+  """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
+  quiet(w)
+  w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
+  w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
+  w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
+  w.kill(); w.daemon(); w.open()
+  w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
+  bob = w.guest("bob")
+  try:
+    bob.until("Which store"); bob.type("\t"); bob.until("enter answers"); bob.type("2\r"); bob.until("answered main: Postgres")
+    w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
+    assert "rds" not in w.text(), w.text()
+    w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
+    bob.type("\x1b"); bob.until("enter send")
+  finally: bob.kill()
+  w.type("3"); w.until(r"\[✓\] window"); w.rest(0.2)
+  y = next(n for n, line in enumerate(w.text().split("\n"), 1) if "] door" in line)
+  w.type(f"\x1b[<0;12;{y}M\x1b[<0;12;{y}m"); w.until(r"\[✓\] door")
+  w.type("and tests\r")
+  w.until(r"got \['Postgres', \['log', 'door', 'window', 'and tests'\]\]")
+  w.until(f"{getpass.getuser()}: log, door, window, and tests")
+  w.until("a draft"); w.type("!"); w.until("a draft!")
+
+def runs_out(w):
+  """The card says what holds when nobody answers, and then the room does."""
+  w.until("● script"); w.type("Go\r")
+  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes")
+  assert "tab or a click" not in w.text(), w.text()
+
+TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
+  choose("Which parts should I build first?", {"log": "what happened", "door": "how clients come in", "window": "what a person sees"}, best=["log"], many=True)]
+tell("meanwhile I work")
+await bash("sleep 1")
+tell(f"got {await asyncio.gather(*those)}")"""
+def plain(w):
+  """Each other question to people stands in the same card, and its answer has the shape that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
+  w.until("● script"); w.type("Go\r")
+  w.until("▎ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
+  w.until("▎ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
+  w.until("▎ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
+
+WINDOWS = {
+  "plain": ("""one = await prompt(bool, "Shall I?", to="@people")
+two = await prompt(int, "How many?", to="@people")
+three = await prompt(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
+tell(f"got {one} {two} {three}")""", plain),
+  "picks": (TWO, picks), "grabs": (TWO, grabs),
+  "runs_out": ("""tell(f"got {await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)}")""", runs_out),
+}

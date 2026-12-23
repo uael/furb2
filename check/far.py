@@ -111,9 +111,10 @@ def judge(m):
     ada.type("/allow bob nothing\r")
     print(f"    the window of bob is told after {bob.until('invitation to this session ended|nobody invited bob', 10) * 1000:.0f} ms", flush=True)
     for _ in range(20):
-      if "Permission denied" in m.ssh("bob", "box", "true")[1]: break
+      code, told = m.ssh("bob", "box", say='{"open": "room"}\n')
+      if "nobody invited bob" in told: break
       time.sleep(0.25)
-    else: raise AssertionError("sshd still takes the key of bob")
+    else: raise AssertionError(f"the key of bob still opens the session: {told}")
     assert m.ssh("ada", "box", "echo a shell") == (0, "a shell\n"), "the end of an invitation took the key of the owner"
   except AssertionError as why:
     raise AssertionError(f"{why}\n\nbob sees:\n{bob.rest()}\n\nada sees:\n{ada.rest()}") from None

@@ -183,6 +183,7 @@ def step(data):
   if event[0] == "answer":  # of a person. close() asks the same of a mind. A value that does not fit raises here, and the host undoes the step
     _, who, id, value, shape = event
     if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
+    if a := furb.acts.get(id): furb.say(f"{who} about {id}: {' '.join(a.what[1][2].split())[:100]}", str(value))  # his words alone stand under his name, also when a program takes the value
     event = "done", id, value, None
   if event[0] == "done" and event[1].startswith("reply") and event[2]:
     a = furb.acts.get(event[1])

@@ -438,7 +438,7 @@ of its own.
 | `furb-log` | The one truth of a session, on the disk | Stands |
 | `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
-| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, keys.rs, the connection of talk.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, the connection of talk.rs |
 | `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
 | `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
 | `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
@@ -459,7 +459,47 @@ How each ring opens:
   each crate and tells no reader what can fail.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
-### 24. People
+### 24. What a person wants
+
+His words: "because I asked for a lot of stuff that I feel like I need to repeat and I would rather not repeat please". The kit `wishes`
+keeps each thing that a person asked for, in his words, until a proof ends it. The core knows nothing of it.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The heap of one mind (70): it goes with its session, and no other mind or window reads it |
+| Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
+| What may stand there | Only words that a person said, which the kit finds in what the mind read. A person is free | 90. What the mind makes of them (35): his meaning goes with his words |
+| What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
+| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the mind (10): this is what made him repeat |
+| What takes it back | His words, or his own `/drop` | 90. A reason of the mind (20) |
+| A message that a mind passed over | It is told once, when the mind comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
+| A mind that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
+| A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
+| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what a mind makes of a wish |
+
+- `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
+- A file that a person broke by hand is never written over, and the mind and the window say what is wrong in it.
+- A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
+- `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
+
+### 25. A choice put to people
+
+The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
+the first right answer are those of each prompt.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Where the answers stand | In the shape, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
+| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the shape, in the place of the first replies | 85. A new kind of act (30), which Rust would have to know |
+| Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
+| The name | `choose` | 84. `question` (60), a word that the core needs for other things |
+| When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
+| What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
+| When an answer goes out | One by one, so the mind goes on with the first at once | 85. All at the end (60) |
+| Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
+
+### 26. People
 
 | Decision | Weight | Why, and what lost |
 |---|---|---|
@@ -471,6 +511,11 @@ How each ring opens:
 | **A lost right ends at once what rests on it** | 89 | His windows, his commands, his prompts and the questions that wait for him. To let them run out (40) leaves a guest at work who is out |
 | **Who closes his window counts as gone after 10 seconds** | 80 | A link that breaks and comes back says nothing to the room. With no such time (45) each break is two lines |
 | **The row of a prompt names who asked, and the host writes him into the text that the mind hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each mind that an older build began |
+| **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
+| **The session itself takes `/allow <name> <may>`** | 90 | It acts also while a mind computes for a minute. Through the heap of a mind (40) a lost right waits for the end of its step |
+| **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb door` asks the log each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
+| **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
+| **An answer stands in the turn of the mind under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the shape. A note with his name alone (70) loses his words at the next compaction |
 
 A right to speak is worth the account of the owner, since a mind does what it is asked with his files and commands. The invitation says so.
 
