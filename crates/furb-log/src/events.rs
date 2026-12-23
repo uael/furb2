@@ -1,6 +1,6 @@
 //! How an event and its calls come into the log.
 
-use crate::{Call, Open, Result, Step};
+use crate::{Call, Open, Result, Step, agents::saw};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 
@@ -25,6 +25,9 @@ pub(crate) fn record<'a>(db: &mut Connection, step: &Step, calls: impl Iterator<
   put(&to, &Line { agent, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, undone: None, line: None })?;
   spend(&to, agent, &event.said)?;
   settled(&to, &event.settles)?;
+  for (path, digest) in &event.saw {
+    saw(&to, agent, path, digest)?;
+  }
   let mut open = Vec::new();
   for (Call { said, line }, place) in calls.zip(row + 1..) {
     put(&to, &Line { agent, row: place, cause: row, at, key: None, said, undone: None, line })?;

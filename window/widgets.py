@@ -140,8 +140,11 @@ def talked(i):
   named = to or about or (crowd() if person else i.who != "main")
   head = text((me.who if mine else i.who, "bold you" if mine else "bold good" if person else "bold accent"), *to, *about, right=mark, cut=True) if named else None
   if not person: return column("", box(column(head, markdown(i.text)), edge="none", left=2, inset=2))
-  body = text(*([(i.text, "bold")] if getattr(i, "plain", False) else inline(i.text)), right=None if head else mark) if getattr(i, "plain", False) or "\n" not in i.text else column(None if head else text("", right=mark), markdown(i.text))
-  return column("" if not items or i is not items[0] else None, plate(column(head, body), "fill", edge="bar", style="you" if mine else "good"))
+  said, rest, wide = i.text, i.text.count("\n") - 11, folds.get(i.key)
+  more = text(("show less" if wide else f"… {rest:,} more lines", "dim"), on=f"more {i.key}", cut=True) if rest >= 30 else None
+  if more and not wide: said = "\n".join(said.split("\n", 12)[:12])
+  body = text(*([(said, "bold")] if getattr(i, "plain", False) else inline(said)), right=None if head else mark) if getattr(i, "plain", False) or "\n" not in said else column(None if head else text("", right=mark), markdown(said))
+  return column("" if not items or i is not items[0] else None, plate(column(head, body, more), "fill", edge="bar", style="you" if mine else "good"))
 
 folds = state("folds")
 
@@ -714,7 +717,7 @@ def enter():
   said = draft.text.strip()
   if not said: return
   if draft.text[:draft.caret].endswith("\\"): return change(draft.caret - 1, draft.caret, "\n")
-  if said[0] == "/" and re.match(r"/\w*( |$)", said):
+  if said[0] == "/" and re.match(r"/\w*(\s|$)", said):
     if not order(said): return
   else:
     where.at, where.skip = None, 0
@@ -869,6 +872,8 @@ def item_of(which):
   return next((i.key for i in items if i.sort == "program" and i.call.agent == agent and (i.call.name == name or any(b.name == name for b in programs.get((agent, i.call.name), [])))), "")
 @click("open", "line")
 def _(which): folds[which] = not folds.get(which); hold(item_of(which))
+@click("more")
+def _(key): folds[key] = not folds.get(key); hold(key)
 @click("whole")
 def _(which): folds[which] = "whole"; hold(which)
 @click("key")

@@ -36,7 +36,7 @@ impl Sent {
     if key(line).is_empty() || self.lines.contains(line) {
       return Ok(true);
     }
-    if !acting && self.promise.take_if(|(answer_type, until)| now <= *until && fits(answer_type, line)).is_none() {
+    if !acting && self.promise.take_if(|(event, until)| now <= *until && fits(event, line)).is_none() {
       return Ok(false);
     }
     self.lines.push(line.clone());
@@ -47,9 +47,9 @@ impl Sent {
   }
 
   /// Let one event go later with no key, since its last words are still on their way. All but the words is fixed now.
-  pub(super) fn promises(&mut self, acting: bool, answer_type: &Value, now: f64) {
-    if acting && !key(answer_type).is_empty() {
-      self.promise = Some((answer_type.clone(), now + LATER));
+  pub(super) fn promises(&mut self, acting: bool, event: &Value, now: f64) {
+    if acting && !key(event).is_empty() {
+      self.promise = Some((event.clone(), now + LATER));
     }
   }
 
@@ -65,10 +65,10 @@ impl Sent {
 }
 
 /// Whether a line is the promised event with its words, and nothing else.
-fn fits(answer_type: &Value, line: &Value) -> bool {
+fn fits(event: &Value, line: &Value) -> bool {
   let mut bare = line.clone();
-  let words = bare.as_object_mut().and_then(|bare| bare.remove("message"));
-  words.is_some_and(|words| words.is_string()) && bare == *answer_type
+  let words = bare.as_object_mut().and_then(|bare| bare.remove("say"));
+  words.is_some_and(|words| words.is_string()) && bare == *event
 }
 
 fn key(line: &Value) -> &str {
@@ -101,17 +101,17 @@ mod tests {
   #[test]
   fn a_promise_lets_one_event_go_to_the_reader_of_that_key_and_only_soon() {
     let path = env::temp_dir().join(format!("furb-promise-{}.json", process::id()));
-    let (answer_type, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
+    let (event, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
     let mut sent = Sent::open(path.clone(), "ada".to_owned());
-    sent.promises(false, &answer_type, 0.0);
+    sent.promises(false, &event, 0.0);
     assert!(!sent.takes(false, &line, 1.0).unwrap(), "no key promised it");
-    sent.promises(true, &answer_type, 0.0);
+    sent.promises(true, &event, 0.0);
     assert!(!sent.takes(false, &other, 1.0).unwrap(), "it goes to another reader");
     assert!(!sent.takes(false, &line, 11.0).unwrap(), "it comes too late");
-    sent.promises(true, &answer_type, 20.0);
+    sent.promises(true, &event, 20.0);
     assert!(sent.takes(false, &line, 21.0).unwrap());
     assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "more"}), 21.0).unwrap(), "it goes once");
-    sent.promises(true, &answer_type, 30.0);
+    sent.promises(true, &event, 30.0);
     sent.moves();
     assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "late"}), 31.0).unwrap(), "he did something else since");
     fs::remove_file(path).unwrap();
