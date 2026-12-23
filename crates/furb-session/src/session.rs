@@ -23,6 +23,7 @@ const LOOK: f64 = 0.5;
 
 mod client;
 mod minds;
+mod stream;
 
 use client::Client;
 
@@ -122,6 +123,8 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// What each open reply wrote so far.
+  streams: BTreeMap<Name, stream::Stream>,
 }
 
 /// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
@@ -299,7 +302,7 @@ impl Session {
     let config = Config::read(&shipped, &places, &known).kept(&shipped, &places);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
+      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0, streams: BTreeMap::new(),
     })
   }
 
@@ -514,6 +517,7 @@ impl Session {
     if now >= self.looked + LOOK {
       self.look()?;
     }
+    self.stream()?;
     let mut tasks = Vec::new();
     let rest: Vec<String> = self.minds.iter().filter(|(_, life)| life.heap.is_some() && life.halted.is_none()).map(|(name, _)| name.clone()).collect();
     for name in rest {
@@ -539,7 +543,8 @@ impl Session {
   fn rest(&self) -> Duration {
     let due = self.minds.values().filter(|life| life.heap.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    let writes = self.open.values().any(|said| kind(said) == "reply");
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {

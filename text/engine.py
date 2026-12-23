@@ -78,12 +78,13 @@ class Out(Text):
 
 class Act(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it."""
-  heard, show, kit, what = False, None, None, None
+  heard, show, kit, what, got, rest, parts, said = False, None, None, None, "", "", None, None
   def __await__(self):
     self.heard = True
     return (yield from super().__await__())
   def cancel(self, msg=None):
     if acts.pop(self.id, None): send("stop", self.id)
+    if own := running.get(self.id): own.cancel(msg)
     return super().cancel(msg)
 
 class Prompt:
@@ -235,6 +236,7 @@ def hear(kind, *words):
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in prompts: halt(prompts[id])
     case ["stop", id] if id in acts | running: stop(id)
+    case ["wrote", id, at, text] if id in acts and at == len(acts[id].got): grow(acts[id], text)
     case ["done", id, value, error] if id in acts: done(acts.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
@@ -247,6 +249,7 @@ def done(a, value, error=None):
     if a.show: a.space.run(value.show, a.show)
     a.set_result(value)
   except Exception as why: a.set_exception(why)
+  if a.parts: a.parts.put_nowait(None)
   if a.by and a.first: a.by.why = "" if a.by.called else error or ""
   else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.first) and a.by:
@@ -317,25 +320,45 @@ def turn():
   return True
 
 def answer(a, code, used, *_):
-  p, name = a.by, a.id
   me.used = used or me.used
-  turns.append([name, code])
-  running[name] = task = loop().create_task(run(p, name, code))
-  task.id, task.by, task.since = name, p, loop().time()
+  grow(a, code[len(a.got):], True)
 
-async def run(p, name, code):
-  """One program of yours. A raise ends it alone."""
+def grow(a, text, last=False):
+  """You wrote more. Each statement runs once it is whole, while you write the next."""
+  a.got += text
+  found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
+  if found and not a.parts:
+    turns.append(said := [a.id, ""])
+    a.said, a.parts = said, begin(a.by, a.id)
+  for one in found:
+    a.said[1] += one
+    a.parts.put_nowait(one)
+
+def begin(p, name):
+  parts = asyncio.Queue()
+  running[name] = task = loop().create_task(run(p, name, parts))
+  task.id, task.by, task.since = name, p, loop().time()
+  return parts
+
+async def run(p, name, parts):
+  """One program of yours, statement by statement. A raise ends it alone. When you still write, it stops you, and your turn holds what ran."""
   mine.set(p)
   word.set(name)
-  linecache.cache[name] = len(code), None, code.splitlines(True), name
+  code = ""
   try:
-    got = eval(compile(code, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
-    if got: await got
+    while (part := await parts.get()) is not None:
+      line, code = code.count("\n"), code + part
+      linecache.cache[name] = len(code), None, code.splitlines(True), name
+      got = eval(compile("\n" * line + part, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
+      if got: await got
   except asyncio.CancelledError as x: say(f"from {name}", f"stopped {x}")
   except BaseException as x:
     heir(p).news = True
     say(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
+  if a := acts.get(name):
+    a.said[1] = code
+    a.cancel()
   if p.loud: p.news, p.loud = True, False
   wake(p)
 
@@ -408,7 +431,7 @@ def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
-    for a in [a for a in acts.values() if a.id.startswith("reply")]:
+    for a in [a for a in acts.values() if a.id.startswith("reply") and not a.parts]:
       if a.by: a.by.news = True
       a.cancel()
   return name
@@ -505,8 +528,9 @@ def _order(who, line, why=""):
   name = f"command{loop().row}"
   p = Prompt(name, None)
   say(name, f"{who} gave {line}")
-  running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since, task.who = name, p, loop().time(), who
+  parts = begin(p, name)
+  running[name].who = who
+  for one in f"await furb._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""

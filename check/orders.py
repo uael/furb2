@@ -111,7 +111,10 @@ PLANTS = [
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
   ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
-  ("a reply waits at the limit of a model that the mind left", "    for a in [a for a in acts.values() if a.id.startswith(\"reply\")]:\n", "    for a in []:\n"),
+  ("what ran while the model wrote runs again at the end", "  a.got += text\n", ""),
+  ("what never ran stays in the turn of a stopped reply", "    a.said[1] = code\n", ""),
+  ("a program that ends leaves its model writing", "    a.said[1] = code\n    a.cancel()\n", "    a.said[1] = code\n"),
+  ("a reply waits at the limit of a model that the mind left", "    for a in [a for a in acts.values() if a.id.startswith(\"reply\") and not a.parts]:\n", "    for a in []:\n"),
   ("a reply of the model before is stopped and nobody is asked again", "      if a.by: a.by.news = True\n", ""),
   ("a command has no answer", "  send(\"tell\", who, own, cut(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
   ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
@@ -120,6 +123,9 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a clause that comes later is a fault", "(?!(else|elif|except|finally)\\b)", ""),
+  ("a body ends with the piece that brought it", '{"body", "cases"} & {*tree[-1]._fields}', "False"),
+  ("a fault of form lets the model write on", "and broken(rest)", "and False"),
   ("the collector runs in the middle of a step", "  gc.disable()  # it runs", "  # it runs"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
@@ -150,7 +156,7 @@ class Walk:
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
-  def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
+  def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called, self.wrote = {}, {}, {}, {}, set(), set(), set(), {}
 
   @property
   def checks(self): return [c for n, c in self.known.items() if n in self.on]
@@ -188,7 +194,7 @@ class Walk:
           line, answers = self.asks[by]; answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
         case "tell" | "forget" | "commands": pass
         case "stop":
-          self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
+          self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.shapes: ends.append(["stop", words[0]])
@@ -226,7 +232,7 @@ class Walk:
     self.law(set(furb.acts) == set(self.open), "acts", [*furb.acts], "against", [*self.open])
     runs = [n for n, (kind, *_) in self.open.items() if kind in ("reply", "craft")]
     self.law(len(runs) < 2, "one", runs)
-    for n in runs: self.law(self.open[n][0] != "reply" or self.open[n][2][0] == furb.me.model, "model", n, "is asked of", self.open[n][2][:1], "and the mind has", furb.me.model)
+    for n in runs: self.law(self.open[n][0] != "reply" or self.open[n][2][0] == furb.me.model or n in self.wrote, "model", n, "is asked of", self.open[n][2][:1], "and the mind has", furb.me.model)
     self.law(not asks or any(a.first for a in furb.acts.values()), "due", asks)
     grown = furb.turns[:len(self.read)] == self.read
     self.law(grown or any(kind == "forget" for kind, *_ in got["acts"]), "grow", "turn", next((i for i, (x, y) in enumerate(zip(furb.turns, self.read)) if x != y), len(self.read)))
@@ -238,7 +244,7 @@ class Walk:
     self.law(not any("quiet text" in said or said.strip() == "shown text" for _, said in new), "shown", "a read is told whole")
     if any(kind == "forget" and words[1] == [] for kind, *words in got["acts"]):
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.turns)]; self.law(not left, "free", "after forget there stands", left)
-    self.read = [[*t] for t in furb.turns]
+    self.read = [[*t] for t in furb.turns if t[0] not in furb.acts or t[0][:5] != "reply"]  # while a model writes, its turn grows, or shrinks to what ran
     for id in self.shapes: self.law(any(t[0] == id and "[close with" in t[1] for t in furb.turns + furb.news), "kept", id, "is open and its text is gone")
 
   def gone(self, name):
@@ -291,6 +297,7 @@ class Walk:
     if self.open[name][0] == "write" and error is None and (error := self.put(*self.open[name][2])): value = None
     if self.open[name][0] == "read" and self.open[name][2][0] == "shown" and error is None: self.looks["asked"] += 1
     if self.open[name][0] == "bash": self.ran[name] = self.open[name][2][0]
+    if name in self.wrote and value: value[0] = self.wrote[name][0]  # what it began it writes to the end
     if self.open[name][0] == "reply" and value and value[0] in OWED: self.owed[OWED[value[0]]] += 1
     self.done(["done", name, value, error])
 
@@ -322,7 +329,7 @@ class Walk:
     """Each event that can come now, as a function."""
     can = []
     for name, (kind, by, words) in self.open.items():
-      if kind == "reply": can += [lambda n=name: self.give(n, [rnd.choice(self.programs), rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
+      if kind == "reply": can += [lambda n=name: self.writes(n, rnd)] * 3 + [lambda n=name: self.give(n, [self.wrote.get(n, [rnd.choice(self.programs)])[0], rnd.choice([100] * 8 + [180_000, 300_000]), {"window": rnd.choice([None, 200_000, 1_000_000]), "keeps": rnd.choice([None, 300])}])] * 3 + [lambda n=name: self.give(n, None, rnd.choice(["refused: by the provider", "too long: by 7 tokens", "needs a person: nobody is signed in"]))]
       elif kind == "prompt" and words[0][0] != "@":
         if name not in self.given: can.append(lambda n=name, w=words: (self.given.add(n), self.step("prompt", n, *w[1:])))
       elif kind == "kit": can.append(lambda n=name, w=words: self.takes(n, w[0]))
@@ -344,6 +351,12 @@ class Walk:
     if rnd.random() < 0.1: can.append(lambda: self.undone(rnd.choice(["", None, None, *sorted(self.furb.running)])))
     if self.shapes and rnd.random() < 0.2: can.append(lambda: self.halt(rnd.choice(sorted(self.shapes))))
     return can
+
+  def writes(self, name, rnd):
+    """The model writes some lines more of a program."""
+    text, at = self.wrote.setdefault(name, [rnd.choice(self.programs), 0])
+    more = "".join(text[at:].splitlines(True)[:rnd.randrange(1, 4)])
+    if more and more[-1] == "\n": self.wrote[name][1] += len(more); self.step("wrote", name, at, more)
 
   def renew(self):
     """Another kernel, as the host sends it. All that lives goes on."""
@@ -497,6 +510,71 @@ def swept(texts, Walk):
     me.left = None
   finally: gc.set_threshold(*was)
 
+STREAM = '''# first
+a = 1; b = """
+if a:
+x = 1
+"""
+if a == 2:
+  bash("no")
+
+# still of the if
+elif a == 1:
+  bash("elif")
+else:
+  bash("no")
+@functools.cache
+def f(n):
+  return n
+
+  # of f
+one = await bash(
+"await"
+)
+try: bash(f("try"))
+except ValueError:
+  pass
+finally:
+  bash("finally")
+for x in "ab": bash(x)
+s = \\
+ "end"; bash(s)
+print(len(b), one)
+close(7)'''
+RUNS = ["elif", "await", "try", "finally", "a", "b", "end"]
+def streamed(texts, Walk, program=STREAM, runs=RUNS):
+  """What a model writes comes in two or three pieces, cut after any lines. Each statement runs once and in its order, one that waits holds those after it, and the turn is what was written."""
+  rows = program.splitlines(True); n = len(rows)
+  for cuts in [(i, j) for i in range(n + 1) for j in range(i, n + 1)]:
+    w = Walk(texts, []); w.step("prompt", "prompt9", "int", "work", [])
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]; ran, at = [], 0
+    def settle():
+      while found := next(((n, a[2][0]) for n, a in w.open.items() if a[0] == "bash"), None): ran.append(found[1]); w.give(found[0], [0, "ok"])
+    for cut in cuts:
+      text = "".join(rows[:cut])[at:]
+      if text: w.step("wrote", name, at, text); at += len(text)
+      if {"await", "try"} <= {a[2][0] for a in w.open.values() if a[0] == "bash"}: return f"cut at {cuts}, a statement ran past one that waits"
+      settle()
+    w.give(name, [program, 100]); settle()
+    if ran != runs: return f"cut at {cuts} there ran {ran}"
+    if w.shapes: return f"cut at {cuts} the prompt is still open"
+    if [t[1] for t in w.furb.turns if t[0] == name] != [program]: return f"cut at {cuts} the turn is {[t for t in w.furb.turns if t[0] == name]}"
+
+def broken(texts, Walk):
+  """A statement that raises, or that can be no program, stops the model that writes on. Its turn holds what ran and no more, and the mind reads the fault."""
+  for text, holds, reads in (("bash('one')\nraise ValueError('mine')\nbash('two')\n", "bash('one')\nraise ValueError('mine')\n", 'line 2, in <module>'), ("bash('one')\nx = = 1\nbash('two')\n", "bash('one')\nx = = 1\nbash('two')\n", "line 2"), ("bash('one')\nx = [\n", None, None), ("bash('one')\nNow I look at it.\n", None, None)):
+    w = Walk(texts, []); w.step("prompt", "prompt9", "int", "work", [])
+    [name] = [n for n, a in w.open.items() if a[0] == "reply"]
+    w.step("wrote", name, 0, text)
+    if [a[2][0] for a in w.open.values() if a[0] == "bash"] != ["one"]: return f"of {text!r} there runs {w.open}"
+    if holds is None:
+      if name not in w.open: return f"{text!r} stops the model, and it can still become a program"
+      continue
+    if name in w.open: return f"{text!r} does not stop the model"
+    turn = [t[1] for t in w.furb.turns if t[0] == name]
+    if turn != [holds]: return f"of {text!r} the turn holds {turn}"
+    if not any(reads in t[1] for t in w.furb.turns if t[0] == f"from {name}"): return f"of {text!r} the mind reads no fault"
+
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
@@ -518,7 +596,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a program that is let go": loosened, "the collector runs at each line": swept}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a program that is let go": loosened, "the collector runs at each line": swept, "a reply that comes in pieces": streamed, "a fault while the model writes": broken}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last mind of each one read."""

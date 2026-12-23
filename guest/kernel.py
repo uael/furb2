@@ -102,6 +102,7 @@ def leave(text, own=lambda context: context.get(program, "")):
   furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
   for t in left:
     furb.heir(t.by).news = True
+    if t.id in furb.acts: furb.acts[t.id].cancel()  # nothing runs what its model still writes
     if who := getattr(t, "who", ""):
       back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
 
@@ -173,7 +174,7 @@ def speech(rows):
   plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
   return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
 
-def mended(text, room=False):
+def mended(text, room=False, ran=False):
   """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other prompt they stay a fault, since they answer nothing."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
@@ -184,8 +185,28 @@ def mended(text, room=False):
     at = fault(body)
     tail = len(body) if at is None else at - 1
     held = body[:tail]
-    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
+    if (ran or any(row.strip() and row.lstrip()[0] != "#" for row in held)) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
   return f"tell({text.strip()!r})" if room and speech(rows) else text
+
+def pieces(text, last=False, room=False, ran=False):
+  """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
+  rows = re.findall(r".*\n|.+$", mended(text, room, ran) if last else text)
+  bare, end = [row.removesuffix("\n") for row in rows], len(rows)
+  while end and (at := fault(bare[:end])): end = next((n for n in range(min(end, at) - 1, 0, -1) if re.match(r"(?!(else|elif|except|finally)\b)[^\s#)\]}]", bare[n])), 0)
+  cuts, tree = [0], ast.parse("".join(rows[:end])).body
+  if tree and end == len(rows) and not last and {"body", "cases"} & {*tree[-1]._fields}: tree.pop()
+  for one in tree:
+    if min(d.lineno for d in [one, *getattr(one, "decorator_list", ())]) <= cuts[-1]: cuts.pop()
+    cuts.append(one.end_lineno)
+  found, rest = ["".join(rows[a:b]) for a, b in itertools.pairwise(cuts)], "".join(rows[cuts[-1]:])
+  if last or end < len(rows) and not speech(bare[end:end + 1]) and broken(rest): return found + [rest] * bool(rest or not found), ""
+  return found, rest
+
+def broken(text):
+  """Whether no line that still comes can make a program of this text."""
+  try: compile(text, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT | 0x4000)  # it tells a text that only lacks its end by a fault of its own, as codeop asks for it
+  except _IncompleteInputError: return False
+  except (SyntaxError, ValueError): return True
 
 def step(data):
   """One event in, its effects out. Nothing else enters or leaves a heap."""
@@ -196,9 +217,7 @@ def step(data):
     _, who, id, value, shape = event
     if not fits(value, eval(shape, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {shape}")
     event = "done", id, value, None
-  if event[0] == "done" and event[1].startswith("reply") and event[2]:
-    a = furb.acts.get(event[1])
-    event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
+
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
   else: furb.hear(*event)
@@ -253,7 +272,7 @@ def renewed(old):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, fits=fits, detach=detach)
+  vars(furb).update(send=send, fits=fits, detach=detach, pieces=pieces)
 
 def fits(v, s):
   """Whether a value has the shape that a prompt asks for."""
