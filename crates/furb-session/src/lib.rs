@@ -21,7 +21,6 @@
 //!   told so, and all other agents go on.
 //! - A call that cannot be done ends with the reason, which its agent reads.
 //! - With no room on the disk no event is taken, each client is told so, and all goes on by itself once there is room.
-//! - A log that is damaged ends the loop, and the next start goes on from its last spare, as [`furb_log`] says.
 //! - When the folder of the session is moved or deleted the loop ends, since nobody would find there what it keeps.
 //! - Beside that only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!

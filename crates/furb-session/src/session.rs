@@ -7,7 +7,7 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use furb_agent::{Interpreter, Said, Sandbox, Start, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
-use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Spare, Step, kind};
+use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
 use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
 use furb_protocol::{Asked, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
@@ -50,7 +50,6 @@ pub(crate) enum Task {
   Receive { client: u64, stream: Rc<UnixStream>, rest: Vec<u8> },
   Send { client: u64, stream: Rc<UnixStream>, bytes: Vec<u8> },
   Look { client: u64, key: String, places: Arc<Places>, config: Arc<Config>, look: Look },
-  Spare(Spare),
 }
 
 /// What a sandbox opens from: its saved pages over the snapshot that its texts gave, and the events since.
@@ -90,7 +89,6 @@ pub(crate) enum Done {
   Heard { client: u64, lines: Option<(usize, Vec<u8>)> },
   Sent { client: u64, well: bool, bytes: Vec<u8> },
   Looked { client: u64, key: String, got: Outcome<(&'static str, Value)> },
-  Spared(Outcome<()>),
 }
 
 /// An agent in memory. Its sandbox is away while it opens and while it steps.
@@ -263,7 +261,6 @@ async fn run(task: Task) -> Done {
       Done::Sent { client, well, bytes }
     }
     Task::Look { client, key, places, config, look } => Done::Looked { client, key, got: apart(move || Ok(look::look(&places, &config, look))).await },
-    Task::Spare(spare) => Done::Spared(apart(move || spare.prove().map_err(|why| why.to_string())).await),
   }
 }
 
@@ -313,9 +310,13 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
 
 impl Session {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    let jobs = folder.join("jobs");
+    let (path, jobs) = (folder.join("log"), folder.join("jobs"));
+    // A session makes its log first, so jobs with no log are those of a log that was lost. A new one would give their names again.
+    if !path.exists() && fs::read_dir(&jobs).is_ok_and(|mut all| all.next().is_some()) {
+      return Err(Fault::Refused(format!("{} is gone, and the jobs of its session still stand beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", path.display(), folder.display())));
+    }
     fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
-    let log = Log::open(&folder.join("log"))?;
+    let log = Log::open(&path)?;
     fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
     let disk = Disk::new(&folder);
@@ -348,10 +349,6 @@ impl Session {
       tasks.push(self.wake(&agent.name)?);
     }
     self.receive(MAIN, Event { agent: MAIN.to_owned(), key: Some("created".to_owned()), said: json!(["created", MAIN, self.config.text("model")]).to_string(), ..Event::default() });
-    if let Some(text) = self.log.back()? {
-      let said = said(&("message", "@furb", "", "", &text));
-      self.receive(MAIN, Event { agent: MAIN.to_owned(), key: Some(format!("back {}", files::digest(text.as_bytes()))), said, ..Event::default() });
-    }
     self.turn()?;
     for call in self.log.open_calls()? {
       tasks.extend(self.start(call)?);
@@ -553,14 +550,11 @@ impl Session {
 
   /// Each agent that rests and has something to hear takes one step.
   fn due(&mut self) -> Result<Vec<Task>> {
-    let (now, mut tasks) = (now(), Vec::new());
+    let now = now();
     if now >= self.looked + LOOK {
       self.look()?;
-      if self.disk.full.is_none() {
-        tasks.extend(self.log.spare(now)?.map(Task::Spare));
-      }
     }
-    let full = self.disk.full.is_some();
+    let (mut tasks, full) = (Vec::new(), self.disk.full.is_some());
     if !full {
       self.stream()?;
     }
@@ -630,7 +624,6 @@ impl Session {
         Ok(tasks)
       }
       Done::Heard { client, lines } => self.heard(client, lines),
-      Done::Spared(got) => got.map(|()| Vec::new()).map_err(Fault::Refused),
       Done::Looked { client, key, got } => {
         let Some(one) = self.clients.get_mut(&client) else { return Ok(Vec::new()) };
         one.looks -= 1;
@@ -1331,16 +1324,7 @@ async fn left(once: bool) -> Result<()> {
 
 /// Live until the store fails, or, for the daemon of one run, until the process that started it is gone. A kill at any moment ends it as
 /// well as anything else does.
-pub(crate) async fn live(session: Session, socket: UnixListener, once: bool) -> Result<()> {
-  let log = session.folder.join("log");
-  let end = turns(session, socket, once).await;
-  if matches!(end, Err(Fault::Log(_))) {
-    Log::doubt(&log);
-  }
-  end
-}
-
-async fn turns(mut session: Session, socket: UnixListener, once: bool) -> Result<()> {
+pub(crate) async fn live(mut session: Session, socket: UnixListener, once: bool) -> Result<()> {
   let mut work = Pool::new();
   work.push(run(Task::Accept(Rc::new(socket))));
   for task in session.begin()? {

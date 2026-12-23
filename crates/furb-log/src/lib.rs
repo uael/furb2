@@ -21,26 +21,18 @@
 //! The file also holds the memory of each agent, in pages. Without them a start would play every event again from the first one. With them
 //! it plays only those after the last [`Log::save`]. They say nothing that the rows do not say.
 //!
-//! # When the log is lost
-//!
-//! Beside the log stand two *spares*, whole copies of it that were read to the end, the newest at most ten minutes old while rows come. When
-//! the log is gone, damaged or written over by another program, [`Log::open`] sets aside what stands there and goes on from the newest spare,
-//! and [`Log::back`] says so. With no spare it refuses, and changes nothing. What people said stands a second time in `words.jsonl`.
-//!
 //! One process at a time may write a log. The daemon of a session holds a lock for that, and this crate does not check it.
 
 use rusqlite::Connection;
 use serde_json::value::RawValue;
-use std::{path::{Path, PathBuf}, result};
+use std::{path::Path, result};
 
 mod calls;
 mod events;
 mod entries;
 mod fault;
 mod agents;
-mod spares;
 mod tables;
-mod words;
 
 /// The size of a page of the memory of an agent, in bytes.
 pub const PAGE: usize = 4096;
@@ -51,17 +43,6 @@ pub const STOP: &str = "stop";
 /// The log of one session, open for reading and writing.
 pub struct Log {
   db: Connection,
-  path: PathBuf,
-  /// When the last spare was taken, and the last row that it holds.
-  spared: f64,
-  head: i64,
-}
-
-/// A copy of a log that nobody has read yet.
-#[derive(Debug)]
-pub struct Spare {
-  log: PathBuf,
-  at: i64,
 }
 
 /// Why the log cannot be read or written, in words for a person. No session goes on without its log.
@@ -175,34 +156,7 @@ impl Log {
   /// Opens the log in this file, and makes it when there is none. A log of an older furb gets what it lacks. One that a newer furb
   /// changed is refused and stays as it is.
   pub fn open(path: &Path) -> Result<Self> {
-    match tables::open(path) {
-      Err(_) if spares::doubt(path) => tables::open(path),
-      log => log,
-    }
-  }
-
-  /// Copies the log as it stands, when its last spare is older than ten minutes and rows came since. [`Spare::prove`] must follow.
-  pub fn spare(&mut self, now: f64) -> Result<Option<Spare>> {
-    spares::take(self, now)
-  }
-
-  /// What this log lost when it came back from a spare, in words for an agent.
-  pub fn back(&self) -> Result<Option<String>> {
-    self.texts("back")
-  }
-
-  /// Says that the log failed, so the next [`Log::open`] reads it whole and takes a spare when it is damaged.
-  pub fn doubt(path: &Path) {
-    spares::doubt(path);
-  }
-}
-
-impl Spare {
-  /// Reads the spare to its end, which can take seconds: do it on another thread. From then on it counts as one.
-  ///
-  /// It fails when the log itself was damaged, and the session must end then: its next start goes on from an older spare.
-  pub fn prove(&self) -> Result<()> {
-    spares::prove(self)
+    tables::open(path)
   }
 }
 
@@ -216,9 +170,6 @@ impl Log {
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
   pub fn record(&mut self, step: &Step, calls: &[&RawValue], waits: &str) -> Result<Vec<Open>> {
-    if step.event.client.is_some() {
-      words::keep(self, step)?;
-    }
     events::record(&mut self.db, step, calls, waits)
   }
 

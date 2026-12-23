@@ -117,11 +117,6 @@ pub fn keep(path: &Path, kind: Kind, text: &[u8]) -> io::Result<()> {
   kept::keep(path, kind, text)
 }
 
-/// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
-pub fn aside(path: &Path) -> io::Result<PathBuf> {
-  whole::aside(path)
-}
-
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
 /// It refuses a file over 4 MiB, a file that is not UTF-8, and what is no file, such as a pipe.
