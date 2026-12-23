@@ -27,7 +27,7 @@ def _ours_here():
   """The files of the skills of this project."""
   return [path for name, (_, path, _) in getattr(me, "skills", {}).items() if ":" not in name and not path.startswith(("~/.agents/", "~/.claude/", "furb:", "$"))]
 def _on(): return [name[6:] for name in stays if name[:6] == "skill "]
-def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 3.3  # as the kit of compaction counts
+def _size(name): return len(_stood[f"skill {name}"][-1][1]) / 2.2  # as the kit of compaction counts
 def _sizes(): return f"On: {', '.join(f'{name} {_size(name):,.0f} tokens' for name in sorted(_on(), key=_size, reverse=True))}." if _on() else "None is on."
 
 async def _turn_on(name):

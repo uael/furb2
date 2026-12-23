@@ -10,7 +10,7 @@ def remember(name, about="", on=True):
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/agent.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
-DENSE = 3.3  # characters in a token of code and prose together, rather too few than too many
+DENSE = 2.2  # characters in a token of what an agent reads, as measured: AGENTS.md beside this says how
 SAID = 8000  # tokens of what people said that stay word for word, the newest first. All of it stands in the log
 
 def _remember(name, about="", on=True):

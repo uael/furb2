@@ -9,7 +9,7 @@ about = "How many tokens an agent reads before it lets go of a part, or 0.6 of w
 [settings.keep]
 type = "number"
 default = 50000
-about = "How many tokens the first request after that may read, with what each request begins with"
+about = "How many tokens may stay after that, with what each request begins with. When the skills and agent files that stay by themselves pass it alone, 20,000 more may stay word for word"
 
 [settings.start]
 type = "number"

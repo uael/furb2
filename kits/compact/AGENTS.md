@@ -17,3 +17,14 @@ Each answer of a model says how long its past is. One that was asked before a cu
 | The names that programs bound | `remember(name)` keeps one with its signature and its use, or the choice names it. Of the others the newest stand in one line of 600 characters | 90. The newest 200 with their types (50): a long life binds thousands, and the def of the first day falls out |
 | A start that is too large | Past `kits.compact.start`, 80,000 tokens, the agent, or for the first agent the people, read the size and the six heaviest texts, once for each set of texts | 84. Only the bar of the window (55): an agent sees none |
 | The limit | 250,000 tokens, since what is learned and chosen comes on top and must end below 300,000. For some models `models."opus*".kits.compact.limit`, for one session `place="session"` | 80. 300,000 (70) |
+
+## What the values cost
+
+Measured on 23 December 2026 on the logs of ten agents at work here, all on one model of a million tokens. Read a row of `done` for a reply: its size, then what was read from the cache, written and answered.
+
+- A past grew by 6,000 tokens a reply. A compaction took four replies and some 0.5 dollars at list price, and the first request after it 0.35, since it writes 60,000 to 75,000 tokens anew.
+- **`limit`.** Over a whole life a reply then costs 0.09 dollars with a limit of 150,000, 0.068 with 200,000, 0.062 with 250,000, 0.060 with 300,000 and 0.063 with 400,000. So 250,000 is within 3 % of the cheapest, and ends below 300,000 with what is learned and chosen.
+- **`rest`.** From some 150,000 tokens on, to write the past again after its cache ended costs as much as to shrink it before.
+- **`keep`** does not decide here: three of four choices named next to no part, and what stays by itself, the skills and the agent files, was 40,000 to 60,000 tokens. So less stays when a skill is turned off, and not by a lower value.
+- **The size of a token.** 2.2 characters of what an agent reads here, from 1.9 to 2.4 over ten agents, by the line through all their requests. `DENSE` was 3.3, so each size that a choice read was a third too small. A fresh Haiku or Sonnet reads 2.8, so a size is too large for these rather than too small.
+- In these four compactions `know` held each open ask with its next step, the rules and the paths, and in the five replies after each, which were read, one agent played one check again and no other did work twice. What went was read again from files, 5,000 to 20,000 tokens in the five replies after it.

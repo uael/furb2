@@ -131,7 +131,7 @@ def large(texts, Walk):
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   told = lambda: sum("its bound is" in t[1] for t in w.furb.history + w.furb.inbox)
-  w.give(reply(), ["stand('skill big', 'x' * 330_000)", 20_000, {"window": 1_000_000, "keeps": 300}])
+  w.give(reply(), ["stand('skill big', 'x' * 220_000)", 20_000, {"window": 1_000_000, "keeps": 300}])
   for n in range(3): w.give(reply(), [f"print({'abc'[n]!r})", 120_000, {"window": 1_000_000, "keeps": 300}])
   if told() != 1 or not any("skill big 100,000" in t[1] for t in w.furb.history + w.furb.inbox): return f"it is told {told()} times"
 
@@ -209,12 +209,12 @@ def fits(texts, Walk):
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
   w.give(reply(), ["pass", 20_000])
-  for n in range(9): w.give(reply(), [f"print('{chr(97 + n)}' * 30_000)", 30_000])
+  for n in range(9): w.give(reply(), [f"print('{chr(97 + n)}' * 20_000)", 30_000])
   w.give(reply(), ["await compact()", 100_000])
   [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
   if "30,0" not in w.furb.history[-2][1] and "9,09" not in w.furb.history[-2][1]: return f"the question tells no sizes: {w.furb.history[-2]}"
   w.give(reply(), ["answer({'keep': [t[0] for t in history], 'know': 'in short'})", 100_000])
-  stands = w.furb.history + w.furb.inbox; size = 20_000 + sum(len(text) for _, text in stands) / 3.3
+  stands = w.furb.history + w.furb.inbox; size = 20_000 + sum(len(text) for _, text in stands) / 2.2
   held = [name for name, text in stands if name.startswith("from ") and len(text) > 9000]
   if size > 50_000 or len(held) != 3: return f"after it {size:.0f} tokens stand there, and of the long parts {held}"
   if not any(name == "past" and "too long to stay" in text for name, text in stands) or not any(name == "ask9" for name, _ in stands): return "what went is told to nobody, or what is open went"
@@ -223,8 +223,8 @@ def heavy(texts, Walk):
   """An owner whose skills and files alone pass the bound still keeps the newest of its work word for word."""
   w = Walk(texts, ["compact"]); w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
-  w.give(reply(), ["stand('skill big', 'x' * 230_000)", 20_000])
-  for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 30_000)", 120_000])
+  w.give(reply(), ["stand('skill big', 'x' * 153_000)", 20_000])
+  for n in range(2): w.give(reply(), [f"print('{'ab'[n]}' * 20_000)", 120_000])
   w.give(reply(), ["await compact()", 130_000])
   [asked] = [n for n, a in w.open.items() if a[0] == "ask"]; w.step("ask", asked, *w.open[asked][2][1:])
   w.give(reply(), ["answer({'keep': [t[0] for t in history], 'know': 'in short'})", 130_000])

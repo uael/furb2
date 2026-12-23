@@ -174,7 +174,7 @@ def chosen(texts, Walk):
   w = stood(texts, Walk, two(), "compact"); w.do("await skill('a')"); w.do("await skill('b')")
   w.do("await bash('x')", used=400_000, stop=lambda a: a[0] == "ask")
   [(name, (_, _, words))] = [(n, a) for n, a in w.open.items() if a[0] == "ask"]
-  if "skills_off" not in words[1] or "a 19," not in words[2]: return f"the compaction asks {words[1:3]}"
+  if "skills_off" not in words[1] or "a 29," not in words[2]: return f"the compaction asks {words[1:3]}"
   w.give(name, {"keep": [], "know": "in short", "skills_off": ["a", "none"]}); w.settle()
   if w.reads("skill a") or w.reads("skill b") != [w.has[B]]: return f"it lets a go, and there stand {[t[0] for t in w.furb.history + w.furb.inbox]}"
 
