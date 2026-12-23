@@ -75,8 +75,8 @@ fn what_it_started_elsewhere_counts_and_ends_with_it() {
   let folder = place("memory");
   let holds = "import os, time; all = bytearray(os.urandom(1 << 20) * 300); open('new', 'w').write(f'{os.getpid()}\\n'); os.rename('new', 'holds'); time.sleep(600)";
   fs::write(folder.join("holds.py"), holds).unwrap();
-  // The holder is born in the other group, so no look ever finds it in that of the command.
-  let leaves = "import os, subprocess; os.setsid(); subprocess.run(['python3', 'holds.py'])";
+  // The holder is born in the other group, so no look ever finds it in that of the command. The first look finds it under another name.
+  let leaves = "import os, subprocess; os.setsid(); subprocess.run(['bash', '-c', 'sleep 1.5; exec python3 holds.py'])";
   let job = made(&folder, &format!("python3 -c \"{leaves}\" & sleep 600"), |spec| spec.memory = Some(0.002));
   let end = ran(&job);
   let said = job::output(&job.join("out")).text;

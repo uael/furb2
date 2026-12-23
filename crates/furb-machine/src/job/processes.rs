@@ -38,9 +38,9 @@ pub(crate) struct Kin(Vec<Process>);
 
 impl Kin {
   fn look(&mut self, leader: Leader) {
-    let mut others = all();
-    self.0.retain(|one| others.iter().any(|now| (now.id, now.born) == (one.id, one.born)));
-    others.retain(|one| !self.0.iter().any(|known| known.id == one.id));
+    // Each look takes the name anew, since a process that begins another program keeps its number and its birth.
+    let (known, mut others): (Vec<_>, Vec<_>) = all().into_iter().partition(|now| self.0.iter().any(|one| (now.id, now.born) == (one.id, one.born)));
+    self.0 = known;
     loop {
       let ours = |one: &mut Process| one.group == leader.id.as_raw_pid() || self.0.iter().any(|known| known.id.as_raw_pid() == one.parent);
       let more: Vec<Process> = others.extract_if(.., ours).collect();
