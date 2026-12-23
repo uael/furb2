@@ -9,7 +9,7 @@
 //! It waits for a key, for a line of the session or for the next moment at which something is due. The widgets then make one step and give the
 //! whole picture, and only what changed goes to the terminal.
 //!
-//! - The window starts the daemon of its session when none runs, and connects again when that one ends.
+//! - The program that carries the link starts the daemon of the session when none runs, and the link is made again when it ends.
 //! - What a person began to write goes to the disk, so it outlives the window.
 //! - Widgets that fail or compute too long are left out and begin again, and the window says so.
 //! - Once a newer build of furb stands in the place of this one, the window goes on as that build.
@@ -19,11 +19,12 @@
 use furb_config::Shipped;
 use furb_machine::files::Places;
 use furb_protocol::Site;
-use std::{io, path::Path, result};
+use std::{io, path::Path, process::Command, result};
 
 mod arena;
 #[path = "../../count.rs"]
 mod count;
+mod far;
 mod fault;
 mod tree;
 mod window;
@@ -63,6 +64,13 @@ pub struct Here<'a> {
   pub interpreter: &'a Path,
   /// The folder that keeps the compiled interpreter.
   pub cache: &'a Path,
+  /// The program that carries the link to its session through its stdin and its stdout. With true it may ask the person, such as for a
+  /// passphrase.
+  pub link: &'a dyn Fn(bool) -> Command,
+  /// The first line that goes there, as JSON. It names the session, and `{"opened": folder}` or `{"refused": "", "why": text}` comes back.
+  pub open: &'a str,
+  /// What the person calls the session when it stands on another machine. The folder of `site` then holds what the window keeps and no log.
+  pub far: Option<&'a str>,
 }
 
 /// Opens the window of a session, and returns once the person closes it. The terminal then stands as it stood before.

@@ -2,7 +2,7 @@
 
 use crate::{Birth, Fault, Log, Result, events::digested};
 use rusqlite::{Connection, OpenFlags, params};
-use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}};
+use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
@@ -88,6 +88,13 @@ fn known(path: &Path) -> Result<()> {
 
 fn refused(path: &Path, what: &str) -> Fault {
   Fault(format!("{} {what}. furb changed nothing. Put the log of this agent back there, or move the folder of its session away to begin a new one", path.display()))
+}
+
+/// The log of an agent that another process may write now, for reading alone.
+pub(crate) fn beside(path: &Path) -> Result<Connection> {
+  let db = Connection::open_with_flags(path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
+  db.busy_timeout(Duration::from_secs(5))?;
+  Ok(db)
 }
 
 pub(crate) fn begin(path: &Path, birth: Birth, base: &str, texts: &str) -> Result<()> {
