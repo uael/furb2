@@ -725,6 +725,21 @@ def unread(s):
   law(s.file("x") == "v2", "the file holds", s.file("x"))
   s.answer(s.ask("d", "await read('x')\nawait write('x', 'mine')\nanswer(1)"))
   law(s.file("x") == "mine", "after a read a write leaves", s.file("x"))
+  (s.work / "y").write_text("theirs")
+  got = s.answer(s.ask("e", "try: await write('y', 'stale'); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("never read it" in got and s.file("y") == "theirs", "a write over a file that nobody read is", got, "and leaves", s.file("y"))
+
+@case
+def shown(s):
+  """A pattern as a show raised a TypeError, and a change of a text that is not there did not say where it may be meant."""
+  (s.work / "d/sub").mkdir(parents=True); (s.work / "d/a.md").write_text("# One\ntext\n## Two\nmore\n")
+  got = s.answer(s.ask("a", """t = await read('d/a.md', 'te.t')
+await bash('echo one; echo two', show='two')
+try: t.replace('mores', 'x')
+except Refused as why: got = str(why)
+answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+  law(got == want, "the agent read", got)
 
 @case
 def gone(s):

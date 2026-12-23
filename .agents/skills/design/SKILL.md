@@ -425,6 +425,14 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   miss each other. The check before a write takes no lock, so a write that hangs keeps no other from the file.
 - An editor of a person takes no lock. So the new file and the old one change places in one step, and a text that nobody expected there goes
   back. Of two writes of one text that nobody awaited, one holds and the other is told.
+- `write(path, text)` makes a file, and it is refused over one that the agent never read. Over one that it read it shows nothing, since the
+  program holds the whole text.
+- A show can be a pattern alone, as in furb-land, so `show="error"` is `show=grep("error")` (90). A wrong type at the call (40) teaches the
+  same thing for one more reply.
+- A change of a text that is not there names the nearest line, so the next program can be right with no second read.
+- `defined` takes a name, its parameters and a brace for a method, and the headings of a file whose path ends as Markdown does. The lines of a
+  `Text` keep its path for that (85). Refused: to guess Markdown from its lines (30), since `# word` is a comment in Python, and wrapped prose
+  can begin with `class`. The patterns stand below the line that a model does not read at its start.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a

@@ -26,7 +26,8 @@ number that is no line, as edit does. Add its cases to check/shows.py, with a pl
 {{ ! {UV} check/shows.py; seen=$?; mv text/engine.py.bak text/engine.py; exit $seen; }}"""),
 }
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
-  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
+  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
+  "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
