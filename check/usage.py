@@ -4,6 +4,13 @@
 
 A script stands in place of the model, so a word that goes there by mistake costs nothing. Each planted fault is a program in front of furb
 that brings the fault back, and the same judge must see it. At the end a text that only speaks of --help must still reach the session."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.usage]
+# when = "after"
+# builds = true
+# reads = ["check/scripted"]
+# ///
 import os, shutil, sqlite3, subprocess, sys
 from kills import FURB, TMP, Session
 

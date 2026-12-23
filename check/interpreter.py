@@ -10,6 +10,13 @@ It makes both files with interpreter/build.sh when they are missing. The proofs,
   depth    what nests too deep is an error of Python that a word can read; on a small stack of the host it ends the interpreter
 The three builds take minutes, so their result stays until an output changes: an edit that gives the same bytes costs one build. fresh makes
 them again. WALKS is 50, and more of them find more. It exits 1 on a fault."""
+# /// script
+# requires-python = "==3.15.*"
+# dependencies = ["wasmtime"]
+# [tool.furb.interpreter]
+# when = "asked"
+# reads = ["interpreter", "text", "kits"]
+# ///
 import hashlib, json, os, pathlib, re, shutil, statistics, subprocess, sys, threading, time
 import wasmtime, wasmtime._ffi as ffi
 here = pathlib.Path(__file__).resolve().parent.parent
