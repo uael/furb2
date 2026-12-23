@@ -12,7 +12,7 @@ class Refused(Exception):
   """What you asked cannot be, and why."""
 
 class Text(str):
-  """A file as you hold it: a str with its path. Each change gives a new Text, and write() puts it in place."""
+  """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
   def __new__(cls, path, text="", before=None):
     self = super().__new__(cls, text)
     self.path, self.before = path, before
@@ -127,7 +127,7 @@ def files(paths: list, known=None, most=0, before_reply=False):
 
 def ask(answer_type, message, to="", first_programs=()):
   """Ask an agent for a plain value of answer_type: str, bool, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
-  first_programs run first, by you, so it starts with the work under way."""
+  first_programs run first, so it starts with the work under way."""
   return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
@@ -147,7 +147,7 @@ def end(p):
   if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""
 
 def stop(name):
-  """End one program, one call, or an ask with all that runs for it, by its name. All else goes on."""
+  """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
   if one := (running | calls).get(name): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
@@ -269,7 +269,7 @@ def kit(name):
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set, which acts at once. Each function here is a command too: a person says /config model opus."""
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once. Each function here is a command too: a person says /config model opus."""
   return call("config", key, value, place)
 
 def model(name):
@@ -532,7 +532,7 @@ def load(name, code, settings=None):
     hooks.clear()
     hooks.update(old)
     raise
-  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v]
+  new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
   _drop(name)
   kits[name] = new
   names.update({k: space[k] for k in new.__all__})

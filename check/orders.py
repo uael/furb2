@@ -108,6 +108,7 @@ PLANTS = [
   ("an ask with no call rests", 'return "rests" if self.id == "room" else "asks"', 'return "rests"'),
   ("two replies at once", "if not p or any(a.before_reply for a in calls.values()): return", "if not p: return"),
   ("a close ends what was left to run", "  for a in [*calls.values()]: a.by = hearer(a.by)", "  for a in [a for a in calls.values() if a.by is p]: a.cancel()"),
+  ("a kit takes a module of the agent along", " and not isinstance(v, types.ModuleType)]", "]"),
   ("a print before an answer asks for another reply", ': p.loud.discard(program.get())', ': pass'),
   ("an answer hides what another program printed", ': p.loud.discard(program.get())', ': p.loud.clear()'),
   ("a print that was read wakes the agent again", "p.unread, p.called, p.loud = asking.set(p), p.idle + 1, False, False, set()", "p.unread, p.called = asking.set(p), p.idle + 1, False, False"),
@@ -734,9 +735,16 @@ def spoken(texts, Walk):
   w.step("stop", first)
   if asked(): return "the stop of a program whose print was read asks for a reply"
 
+def imported(texts, Walk):
+  """A kit imports a module that the agent has too, and is turned off: the agent keeps its own."""
+  w = Walk(texts, []); w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["import pathlib", 100])
+  w.kits["lent"] = ["lent", "import pathlib\ndef lent(): return pathlib", {}]
+  w.step("kit", *w.kits["lent"]); w.step("kit", "lent", None)
+  if "pathlib" not in w.kernel.names: return "a module that the agent imported went with the kit"
+
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "an answer ends the turns of a message": spoken, "an ask takes each type that JSON holds": shaped, "a reply that comes in pieces": streamed, "a fault while the model writes": broken}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "an answer ends the turns of a message": spoken, "an ask takes each type that JSON holds": shaped, "a reply that comes in pieces": streamed, "a fault while the model writes": broken, "a kit that imports a module goes": imported}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""
