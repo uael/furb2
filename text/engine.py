@@ -78,7 +78,8 @@ class Out(Text):
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
-  heard, show, kit, what, got, rest, parts, said = False, None, None, None, "", "", None, None
+  heard, got, rest = False, "", ""
+  show = kit = what = parts = said = None
   _asyncio_future_blocking = None  # so gather and wait_for cannot cancel it
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
@@ -232,7 +233,7 @@ def receive(kind, *words):
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
-    case ["wrote", id, at, text] if id in calls and at == len(calls[id].got): _write(calls[id], text)
+    case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
@@ -339,10 +340,11 @@ async def run(p, name, parts):
 
 def _run_reply(a, code, used, *_):
   me.used = used or me.used
-  _write(a, code[len(a.got):], True)
+  _write(a, len(a.got), code[len(a.got):], True)
 
-def _write(a, text, last=False):
-  """You wrote more. Each statement runs once it is whole, while you write the next."""
+def _write(a, at, text, last=False):
+  """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
+  if at != len(a.got): return
   a.got += text
   found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
   if found and not a.parts:

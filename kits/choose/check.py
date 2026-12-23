@@ -6,7 +6,7 @@ PROGRAMS = [
   "left = choose('left', ['a', 'b'], best='b')",
   "got = await choose('timed', ['a', 'b'], best='b', within=5); times = [*globals().get('times', []), got]",
   "await asyncio.gather(choose('p', ['a']), choose('q', ['b'], to='@ada'))",
-  "choose('timed', ['a', 'b'], best='b', within=5); answer(6)",
+  "choose('timed', ['a', 'b'], best='b', within=5); answer(6)", "choose('gone', ['a', 'b'], best='b', within=5).cancel()",
   "choose('which', ['a'], best='b')", "choose('which', [])", "choose('which', ['a'], within=5)", "choose('which', ['a', 'b'], best=['a', 'b'])", "choose('which', ['a'], to='agent1')",
 ]
 PLANTS = [
@@ -14,7 +14,8 @@ PLANTS = [
   ("a question that is over stays open for people", '  send("stop", a.id)\n', ""),
   ("one choice for several takes one text", 'f"list[{answer_type}]" if many else answer_type', "answer_type"),
   ("nobody may answer in his own words", "}] | str\"\n", "}]\"\n"),
-  ("a clock goes on after the answer", "    if late: late.cancel()\n", ""),
+  ("a clock goes on after the answer", "late.cancel() or got", "got"),
+  ("a clock goes on after its question was stopped", "late.cancel() or Call.cancel(a, msg)", "Call.cancel(a, msg)"),
 ]
 
 def laws(walk):
