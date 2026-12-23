@@ -26,7 +26,7 @@ async def _given(file):
   tried.before_reply = True
   return f'Servers for you alone. await mcp("name") shows what the tools of one take.\n{await tried}'
 
-async def mcp(server="", show=None):
-  """Connect to a server and read what its tools take, for its Server. With no name: which servers there are."""
-  got = await _ask(["tools", server] if server else ["servers"], {}, show or span())
+async def mcp(server="", show=None, sign_in=False):
+  """Connect to a server and read what its tools take, for its Server. With no name: which servers there are. sign_in opens the browser of a person."""
+  got = await _ask(["sign-in" if sign_in else "tools", server] if server else ["servers"], {}, show or span())
   return Server(server, re.findall(r"(?m)^([\w./-]+)\(", got)) if server else got

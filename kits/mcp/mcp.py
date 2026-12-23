@@ -1,22 +1,28 @@
 #!/usr/bin/env python3
-"""mcp.py servers | given | tools SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
+"""mcp.py servers | given | tools SERVER | sign-in SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
 
 Each server is held by a process of its own, `mcp.py hold`, so a browser or a login that it keeps outlives one call. That process ends
 after ten minutes with no call. Its door stands in a folder that this person alone can open. A token goes through a pipe, never through
 a word of a command, and no line that this program prints holds one."""
-import base64, fcntl, hashlib, json, os, re, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.request
+import base64, contextlib, fcntl, hashlib, http.server, json, os, re, secrets, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 IDLE = float(os.environ.get('FURB_MCP_IDLE') or 600)
 LATE = float(os.environ.get('FURB_MCP_LATE') or 30)  # how long the servers of one agent may take before its first reply
 ALONE = 'for you alone'
 VERSION = '2025-06-18'  # what this program speaks. A server answers with the one that it takes
 FOLDER = '/tmp/furb-mcp-%d' % os.getuid()  # a path for a door may not be long
-SIGN_IN = ' It wants a sign-in. Give its token in the setting kits.mcp.servers, or give it the command: npx -y mcp-remote <its url>'
+AUTH = '~/.config/furb/auth'  # where each sign-in stands, in a file that this person alone can read
+SIGN_IN = ' It wants a sign-in: mcp(its name, sign_in=True) opens the browser for a person. Or its token goes into the setting kits.mcp.servers'
+PERSON = 500  # so many seconds a person has to sign in
 TYPES = {'string': 'str', 'integer': 'int', 'number': 'float', 'boolean': 'bool', 'null': 'None', 'object': 'dict', 'array': 'list'}
 
 
 class Fault(Exception):
   """Why a request has no result, in words for the one who asked."""
+
+
+class Denied(Fault):
+  """A server said no, so the same request gets no other answer."""
 
 
 def filled(value):
@@ -70,7 +76,147 @@ def known(ours, file):
     folder = os.path.dirname(folder)
   for name, one in (claude.get('mcpServers') or {}).items():
     found.setdefault(name, (one, '~/.claude.json'))
+  for plugin, root in plugins():
+    more = load(os.path.join(root, '.claude-plugin/plugin.json')).get('mcpServers') or {}
+    for held in load(os.path.join(root, '.mcp.json')), load(os.path.join(root, more)) if isinstance(more, str) else more:
+      for name, one in held.get('mcpServers', held).items():
+        found.setdefault(name, (json.loads(json.dumps(one).replace('${CLAUDE_PLUGIN_ROOT}', json.dumps(root)[1:-1])), 'the plugin ' + plugin))
   return found
+
+
+def plugins():
+  """The plugins of Claude Code that are on here, each with its folder. A project can turn one on or off for itself."""
+  on, held = {}, load('~/.claude/plugins/installed_plugins.json').get('plugins') or {}
+  for path in '~/.claude/settings.json', '.claude/settings.json', '.claude/settings.local.json':
+    on.update(load(path).get('enabledPlugins') or {})
+  for plugin in on:
+    places = [one['installPath'] for one in held.get(plugin) or [] if os.path.isdir(one['installPath'])]
+    if on[plugin] and places:
+      yield plugin, places[0]
+
+
+# A sign-in, as the protocol says it: the server names who signs people in, furb registers there, and a person says yes in a browser.
+
+
+def fetched(url, fields=None, form=True):
+  """The JSON of an address, which gets the fields as a form, or as JSON."""
+  body = None if fields is None else (urllib.parse.urlencode(fields) if form else json.dumps(fields)).encode()
+  heads = {'Accept': 'application/json', 'User-Agent': 'furb', **({} if form else {'Content-Type': 'application/json'})}
+  try:
+    with urllib.request.urlopen(urllib.request.Request(url, body, heads), timeout=20) as answer:
+      return json.loads(answer.read())
+  except urllib.error.HTTPError as why:
+    raise Denied('%s answers %s: %s' % (url, why.code, why.read(500).decode(errors='replace').strip()))
+  except (OSError, ValueError) as why:
+    raise Fault('no answer from %s: %s' % (url, getattr(why, 'reason', why)))
+
+
+def first(urls):
+  """What the first of some addresses says that has something to say."""
+  for url in urls:
+    with contextlib.suppress(Denied):
+      return fetched(url)
+  return {}
+
+
+def kept(url):
+  return os.path.join(os.path.expanduser(AUTH), 'mcp-%s.json' % hashlib.sha256(url.encode()).hexdigest()[:16])
+
+
+def save(path, held):
+  with open(os.open(path + '.new', os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), 'w') as file:
+    json.dump(held, file)
+  os.replace(path + '.new', path)
+  return held['access']
+
+
+def granted(held, **fields):
+  """A sign-in with the token that these fields bring it."""
+  got = fetched(held['tokens'], dict(fields, client_id=held['client'], resource=held['resource'], **({'client_secret': held['secret']} if held['secret'] else {})))
+  if not got.get('access_token'):
+    raise Denied('%s gave no token: %s' % (held['tokens'], got.get('error')))
+  return dict(held, access=got['access_token'], refresh=got.get('refresh_token') or held.get('refresh'), until=got.get('expires_in') and time.time() + float(got['expires_in']))
+
+
+def bearer(url, refused=None):
+  """The token of a sign-in, made new when it ends or when the server refused it. Nothing when a person must sign in."""
+  path = kept(url)
+  if not os.path.exists(path):
+    return None
+  with open(path + '.lock', 'a') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)  # a second one would use up what makes the next token
+    held = load(path)
+    if held['access'] != refused and not (held['until'] and held['until'] < time.time() + 60):
+      return held['access']
+    if held['refresh']:
+      with contextlib.suppress(Denied):
+        return save(path, granted(held, grant_type='refresh_token', refresh_token=held['refresh']))
+
+
+def sign_in(one):
+  """Bring a person to the page where he signs in, and keep what it gives."""
+  url = one.get('url')
+  if not url:
+    raise Fault('a command starts it, so it signs in by itself')
+  said = ''
+  try:
+    urllib.request.urlopen(urllib.request.Request(url, b'{}', {'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'User-Agent': 'furb'}), timeout=20).close()
+  except urllib.error.HTTPError as why:
+    said = why.headers.get('WWW-Authenticate') or ''
+  except OSError as why:
+    raise Fault('no answer from %s: %s' % (url, getattr(why, 'reason', why)))
+  well = lambda url, name: '{0.scheme}://{0.netloc}/.well-known/{1}{2}'.format(urllib.parse.urlsplit(url), name, urllib.parse.urlsplit(url).path.rstrip('/'))
+  named, origin = re.search(r'resource_metadata="?([^",\s]+)', said), urllib.parse.urljoin(url, '/')
+  about = first([named[1]] if named else [well(at, 'oauth-protected-resource') for at in (url, origin)])
+  issuer = (about.get('authorization_servers') or [origin])[0]
+  door = first([well(issuer, 'oauth-authorization-server'), well(issuer, 'openid-configuration'), issuer.rstrip('/') + '/.well-known/openid-configuration'])
+  if not door.get('authorization_endpoint'):
+    raise Fault('it does not say where a person signs in. Give its token in the setting kits.mcp.servers')
+  asks, own = re.search(r'\bscope="([^"]*)"', said), one.get('oauth') or {}
+  scopes = asks[1].split() if asks else about.get('scopes_supported') or []
+  scopes += ['offline_access'] * ('offline_access' in (door.get('scopes_supported') or []) and 'offline_access' not in scopes)
+  state, proof, came, heard = secrets.token_urlsafe(24), secrets.token_urlsafe(48), {}, threading.Event()
+
+  class Back(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+      pass
+
+    def do_GET(self):
+      got = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+      mine = secrets.compare_digest(got.get('state', '').encode(), state.encode())  # another page of the browser can call this address too
+      self.send_response(200 if mine else 404)
+      self.send_header('Content-Type', 'text/plain; charset=utf-8')
+      self.end_headers()
+      self.wfile.write(b'You can close this page and go back to furb.' if mine else b'This is no sign-in of furb.')
+      if mine:
+        came.update(got)
+        heard.set()
+
+  try:
+    server = http.server.ThreadingHTTPServer(('127.0.0.1', own.get('callbackPort') or 0), Back)
+  except OSError as why:
+    raise Fault('port %s is taken, so another sign-in may still wait there: %s' % (own.get('callbackPort'), why.strerror))
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  back = 'http://localhost:%d/callback' % server.server_port
+  if own.get('clientId'):
+    client = {'client_id': own['clientId']}
+  elif door.get('registration_endpoint'):
+    way = 'none' if 'none' in (door.get('token_endpoint_auth_methods_supported') or ['none']) else 'client_secret_post'
+    client = fetched(door['registration_endpoint'], {'client_name': 'furb', 'redirect_uris': [back], 'grant_types': ['authorization_code', 'refresh_token'], 'response_types': ['code'], 'token_endpoint_auth_method': way}, form=False)
+  else:
+    raise Fault('it takes only programs that it knows. Give its token in the setting kits.mcp.servers')
+  held = {'url': url, 'tokens': door['token_endpoint'], 'client': client['client_id'], 'secret': client.get('client_secret'), 'resource': about.get('resource') or url}
+  words = {'response_type': 'code', 'client_id': held['client'], 'redirect_uri': back, 'state': state, 'resource': held['resource'], 'code_challenge_method': 'S256',
+    'code_challenge': base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode(), **({'scope': ' '.join(scopes)} if scopes else {})}
+  page = door['authorization_endpoint'] + '?&'['?' in door['authorization_endpoint']] + urllib.parse.urlencode(words)
+  print('Sign in in the browser. When it does not open, take this address:\n' + page, flush=True)
+  webbrowser.open(page)
+  if not heard.wait(PERSON):
+    raise Fault('nobody signed in within %d s' % PERSON)
+  if not came.get('code'):
+    raise Fault('the sign-in was refused: %s' % (came.get('error_description') or came.get('error')))
+  os.makedirs(os.path.expanduser(AUTH), 0o700, exist_ok=True)
+  save(kept(url), granted(held, grant_type='authorization_code', code=came['code'], redirect_uri=back, code_verifier=proof))
 
 
 # The process that holds a server.
@@ -143,9 +289,11 @@ class Web:
     self.url, self.heads = one['url'], {str(key): str(value) for key, value in (one.get('headers') or {}).items()}
     if one.get('token'):
       self.heads['Authorization'] = 'Bearer ' + secret(one['token'])
+    self.signs = 'authorization' not in map(str.lower, self.heads)
 
-  def ask(self, said):
-    heads = dict({'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'User-Agent': 'furb'}, **self.heads)
+  def ask(self, said, refused=None):
+    token = bearer(self.url, refused) if self.signs else None
+    heads = dict({'Content-Type': 'application/json', 'Accept': 'application/json, text/event-stream', 'User-Agent': 'furb'}, **self.heads, **({'Authorization': 'Bearer ' + token} if token else {}))
     try:
       with urllib.request.urlopen(urllib.request.Request(self.url, json.dumps(dict(said, jsonrpc='2.0')).encode(), heads), timeout=600) as answer:
         if answer.headers.get('Mcp-Session-Id'):
@@ -162,6 +310,8 @@ class Web:
             if got.get('id') == said.get('id') and 'method' not in got:
               return got
     except urllib.error.HTTPError as why:
+      if why.code == 401 and token and not refused:
+        return self.ask(said, token)
       if why.code == 404 and self.heads.pop('Mcp-Session-Id', None):
         self.ended = 'the server forgot this session'  # the next call begins another one
       raise Fault('the server answers %s: %s%s' % (why.code, why.read(500).decode(errors='replace').strip(), SIGN_IN * (why.code in (401, 403))))
@@ -366,7 +516,9 @@ def main():
     raise Fault('no server is named %s. There %s' % (words[0], 'are ' + ', '.join(servers) if servers else 'is none: name one in the setting kits.mcp.servers'))
   one, where = servers[words[0]]
   one = one if where == ALONE else filled(one)  # a program that names a server has filled it
-  if what == 'tools':
+  if what == 'sign-in':
+    sign_in(one)
+  if what in ('tools', 'sign-in'):
     print('\n'.join(map(signature, listed(one))) or 'It has no tool')
   elif what == 'ask':
     print(json.dumps(asked(one, words[1], given['given']), ensure_ascii=False, indent=1))
