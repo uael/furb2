@@ -1,0 +1,21 @@
+goal = "He begins anew in the same agent with one command, sees how what was before comes back, and brings it back."
+model = """
+said = [text for who, text in history if who[0] == "@"]
+say("I know the walrus." if any("walrus" in text for text in said[:-1]) else "I know of no animal." if any("what do you" in text for text in said) else "Noted.")
+"""
+steps = [
+  "keys=remember the walrus<enter>",
+  "until=Noted",
+  "wait=1",
+  "keys=/clea",
+  "until=/clear",
+  "keys=r<enter>",
+  "until=(?i)began .*anew",
+  "keys=what do you know of ?<enter>",
+  "until=I know of no animal",
+  "wait=1",
+  "keys=/clear back<enter>",
+  "until=(?s)remember the walrus.*back",
+  "keys=what do you know of ?<enter>",
+  "until=I know the walrus",
+]

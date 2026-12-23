@@ -184,7 +184,7 @@ lines = [
   { says = "When the window starts again its page never leaves the screen, and after a kill it stands there again within a second.", at = "crates/furb-window", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon" },
   { says = "After it starts again his draft, the caret, his place in the text, the open view and each fold stand as before, and no message is lost or sent twice.", at = "crates/furb-window", run = "reload + reload_places + reload_texts + reload_kills + reload_daemon + reload_sees + reload_sees_more" },
   { says = "He sees which build runs and whether a newer one waits.", run = "window:newer", at = "window" },
-  { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "window" },
+  { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "window", run = "reload" },
   { says = "A session that an agent brings back for him opens in a pane with its name, where he can see it.", at = "kits/rex" },
 ]
 
@@ -315,7 +315,7 @@ lines = [
   { says = "Before he goes back, he reads how many commands ran since, for what they did elsewhere stays.", at = "kits/rewind", run = "walks:the files go back too + window:rewinds" },
   { says = "He reads the changes in the window, leaves a word at a line, and the agent has it with its place.", at = "kits/git", run = "flows:reads + window:reads_changes" },
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
-  { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session" },
+  { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
 ]
 
 [[story]]
