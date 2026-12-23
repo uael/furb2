@@ -381,10 +381,11 @@ class Session:
       self.tell("tool_call_update", toolCallId=name, status="in_progress", **self.shown(self.texts[name]))
 
   def late(self, why, until):
-    """The model cannot answer yet. The person reads each reason once, since a provider says it again at each try."""
+    """What the reply waits for. The person reads each reason once, since a provider says it again at each try. One with no next try is the model at work, and no message."""
     if why == self.why: return
     self.why = why
-    self.chunk("agent_message", f"No model answers yet. {why}" + (f"\nThe next try is at {time.strftime('%H:%M', time.localtime(until))}." if isinstance(until, (int, float)) else ""))
+    if isinstance(until, (int, float)): self.chunk("agent_message", f"No model answers yet. {why}\nThe next try is at {time.strftime('%H:%M', time.localtime(until))}.")
+    else: self.chunk("agent_thought", f"{why}\n")
 
   # What the editor says, and what it is asked.
 

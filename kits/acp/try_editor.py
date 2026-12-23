@@ -31,6 +31,7 @@ if text[0] == '!':
   for _ in range(2):
     print(json.dumps({'waits': 'The limit is reached.', 'until': time.time() + 60}), flush=True)
   time.sleep(1)
+  print(json.dumps({'waits': 'It thinks', 'until': None}), flush=True)
   text = text[1:]
 for part in text.splitlines(True):
   print(json.dumps({'text': part}), flush=True)
@@ -282,8 +283,9 @@ def late(place):
   one.opens()
   turn = one.says('Come late')
   one.wait(lambda got: 'The limit is reached.' in json.dumps(got), 'reason of the wait')
+  one.wait(lambda got: 'It thinks' in json.dumps(got), 'thought of the model')
   one.answer(turn)
-  assert one.text().count('The limit is reached.') == 1 and 'The next try is at ' in one.text() and one.text().endswith('came late'), one.text()
+  assert 'It thinks' not in one.text() and one.text().count('The limit is reached.') == 1 and 'The next try is at ' in one.text() and one.text().endswith('came late'), one.text()
 
 
 def elsewhere(place):
@@ -482,7 +484,7 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (form, 'if (got or {}).get("action") == "accept" else None', 'if False else None'), (form, 'else lost()\n      self.asked[name] = self.editor.ask("elic', 'else None\n      self.asked[name] = self.editor.ask("elic'),
   (choice, 'offers[at.index(', 'offers[0 * at.index('), (choice, '"reject_once" if one is False else', ''),
   (message, 'one.rpc = turn.rpc if', 'one.rpc = None if'), (message, 'self.chunk("agent_message", f"{why}\\nIt still', 'str(f"{why}\\nIt still'), (message, 'if self.pending: return self.reply(turn)', ''),
-  (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'),
+  (late, 'if why == self.why: return', ''), (late, 'if said.get("waits"):', 'if False:'), (late, 'else: self.chunk("agent_thought", f"{why}', 'else: self.chunk("agent_message", f"{why}'),
   (elsewhere, 'elif kind == "answered": self.settled(words[1])', ''), (elsewhere, '"method": "$/cancel_request"', '"method": "$/cancel"'),
   (cancel, 'if turn.id: self.stop(turn)', 'pass'), (cancel, 'if turn.cancelled: self.stop(turn)\n    self.event({"ask"', 'self.event({"ask"'), (cancel, 'self.done(own, words[1], None, "it was stopped")', 'None'),
   (again, 'agent, method == "session/load")', 'agent, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),

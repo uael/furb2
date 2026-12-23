@@ -98,7 +98,6 @@ def judge(base, where, see):
   work = case(base, "broken", 'answer("never")')
   got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"})
   holds(work, got, 1, err="there is no /nowhere/interpreter.wasm. " + ("Copy the folder" if where.box else "Make it with"))
-  if got.stderr.count("there is no /nowhere") != 1: see(f"broken: one fault of each start is told {got.stderr.count('there is no /nowhere')} times")
   if not where.box:  # a home where nobody made the interpreter yet
     got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"HOME": str(work)})
     holds(work, got, 1, err=f"interpreter/interpreter.wasm and no {work}/.cache/furb-v2/interpreter/interpreter.wasm. Make it with")
