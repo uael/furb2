@@ -104,6 +104,10 @@ class Proxy:
     way(behind, client, False)
     client.close(); behind.close()
 
+def crash(w):
+  """Kill the daemon as a crash does, or nothing while none stands: a cut comes at any moment here."""
+  subprocess.run(["pkill", "-KILL", "-f", f"furb serve {w.room}"])
+
 def scene(number, many, seed, plant):
   """One session with one window and one command line, which say so many things together. It gives what is wrong, the times and what was met."""
   chance, met, took, wrong = random.Random(f"{seed}-{number}"), collections.Counter(), [], []
@@ -122,12 +126,12 @@ def scene(number, many, seed, plant):
       if n % 5 == 4:
         one = subprocess.Popen([FURB, "say", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         said.append((n, one))
-        if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies while furb say talks"] += 1
+        if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); crash(w); met["the daemon dies while furb say talks"] += 1
         continue
-      if n % 4 == 1: w.daemon(must=False); met["the daemon dies before a message"] += 1
+      if n % 4 == 1: crash(w); met["the daemon dies before a message"] += 1
       began = time.time()
       w.type(f"@people typed {n} end\\r".replace("\\r", "\r"))
-      if n % 4 == 2: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies after a message"] += 1
+      if n % 4 == 2: time.sleep(chance.uniform(0, 0.02)); crash(w); met["the daemon dies after a message"] += 1
       typed.append(n)
       if n % 16 == 3:
         w.until(f"typed {n} end", 10); w.kill(); w.open(); met["the window dies after it shows a message"] += 1
@@ -143,8 +147,8 @@ def scene(number, many, seed, plant):
     w.rest(1)
     proxy.over = True
     met["the link is cut"] = proxy.cuts
-    db = sqlite3.connect(f"file:{w.session() / 'log'}?mode=ro", uri=True)
-    texts = [json.loads(line)[4] for line, in db.execute("select said from entry where kind = 'message' and cause = 0 and undone is null order by n")]; db.close()
+    db = sqlite3.connect(f"file:{w.session() / 'main/log'}?mode=ro", uri=True)
+    texts = [json.loads(line)[4] for line, in db.execute("select said from entry where kind = 'message' and cause = 0 and undone is null order by row")]; db.close()
     count = collections.Counter(texts)
     want = [f"typed {n} end" for n in typed] + [f"told {n} end" for n, _ in said]
     if lost := [text for text in want if not count[text]]: wrong.append(f"{len(lost)} of {len(want)} are lost, such as {lost[:3]}")
@@ -162,7 +166,7 @@ def scene(number, many, seed, plant):
 def answers():
   """What is wrong when two commands of one number run at once, one in each of two agents."""
   s = Play("answers")
-  last = lambda agent: s.rows(f"select coalesce(max(row), 0) from log where agent = '{agent}'")[0][0]
+  last = lambda agent: s.rows("select coalesce(max(row), 0) from log", agent)[0][0]
   try:
     s.send({"key": "kid", "to": "", "command": "/start_agent kid"})
     s.until("creation of the kid", 60, lambda: s.said("created", "kid", calls=False) and s.quiet())
@@ -172,7 +176,7 @@ def answers():
     row = last("main") + 1
     slow = subprocess.Popen([FURB, "say", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
-      s.until("the command of main", 30, lambda: s.rows(f"select 1 from entry where kind = 'command' and agent = 'main' and row = {row}"))
+      s.until("the command of main", 30, lambda: s.rows(f"select 1 from entry where kind = 'command' and row = {row}"))
       [got] = s.send({"key": "quick", "to": "kid", "command": '/run "-".join(["of", "kid"])'})
       if got.get("row") != row: return [f"the two commands have the rows {row} and {got}, so this proves nothing"]
       out = slow.communicate(timeout=60)[0]

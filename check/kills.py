@@ -65,7 +65,7 @@ class Session:
   def __init__(self, folder, seed):
     sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
-    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
+    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True)
     (folder / "h").mkdir()
@@ -141,14 +141,22 @@ class Session:
     self.during["a shut socket"] += not link
 
   def plant(self):
-    """Take away what says that a command ran, once it ended and before the daemon heard of it."""
+    """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
+    one that runs twice changes no line of out.txt."""
     time.sleep(0.15)
     for name, said in self.rows("select call.name, entry.said from call join entry on entry.row = call.row where entry.kind = 'bash'"):
       job = self.place / f"main/jobs/{name}"
-      if not self.planted and "echo" in said and (job / "end").exists():
+      if not self.planted and ">> out.txt" in said and (job / "end").exists():
         (job / "end").unlink()
         (job / "claim").unlink()
-        self.planted = True
+        self.planted = name
+
+  def fate(self):
+    """Which command the plant took, and what furb did with it after that."""
+    if not self.planted: return "no command, since none of the task had ended unheard at a kill"
+    job = self.place / f"main/jobs/{self.planted}"
+    [(said,)] = self.rows(f"select said from entry where row = {self.planted.removeprefix('bash')}")
+    return f"{self.planted}, {json.loads(said)[2]!r:.80}, which {'began again' if (job / 'claim').exists() else 'never began again'} and has {'an' if (job / 'end').exists() else 'no'} end"
 
   def finish(self):
     (self.work / "stop").touch()
@@ -189,6 +197,7 @@ def run(folder, kills, seed, plant):
   finally:
     s.daemon.kill()
     s.daemon.wait()
+  if plant: s.planted = s.fate()  # before its folder goes
   if not s.wrong: shutil.rmtree(folder)
   return s
 
@@ -218,7 +227,8 @@ def main():
   again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:
     seen = any("done twice" in w for w in wrong)
-    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
+    took = f"the plant took {'; '.join(s.planted for s in all_)}"
+    print(f"the control is seen: {took}" if seen else f"THE CONTROL IS NOT SEEN: {took}. {wrong[:3]}\n{again}")
     if not (clean := swept()): print("WHAT AN OLD RUN LEFT STAYS, or what a run needs goes")
     return not (seen and clean)
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
