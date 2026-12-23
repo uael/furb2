@@ -907,5 +907,5 @@ lines = [
   { says = "When he says that something on his screen is wrong, the agent looks with one call at an image of that very screen, and he sends no picture.", at = "window" },
   { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", at = "kits/improve" },
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", at = "kits/team" },
-  { says = "When the small benchmark fails a task that an earlier furb solved, it names that task, the last furb that solved it and what changed in furb since.", at = "bench" },
+  { says = "When the small benchmark fails a task that an earlier furb solved, it plays the builds since the last good one, and names the task, that furb and the change that did it.", at = "bench" },
 ]
