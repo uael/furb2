@@ -39,6 +39,8 @@ def missing(law):
   if case := law.get("case"):
     check, _, name = case.partition(" ")
     text = (ROOT / check).read_text() if (ROOT / check).is_file() else ""
+    own = ROOT / "check/cases" / f"{name}.py"
+    if check == "check/breaks.py" and own.is_file(): text += "\n" + own.read_text()
     if not text: told.append(f"no check stands at {check}")
     elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
     elif not check.startswith("kits/") and not runs(ROOT / check): told.append(f"no landing runs {check}")
