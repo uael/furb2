@@ -1,4 +1,5 @@
 //! counts: what one key takes from the global allocator, from its bytes to the bytes of the frame.
+#![cfg(test)]
 use super::*;
 use crate::count;
 

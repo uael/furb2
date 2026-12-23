@@ -1,4 +1,5 @@
 //! counts: what one step of an agent takes from the global allocator, through the real loop, the real interpreter and a real client.
+#![cfg(test)]
 use super::*;
 use crate::count;
 use compio::runtime::Runtime;

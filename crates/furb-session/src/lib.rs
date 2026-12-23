@@ -33,7 +33,6 @@ use furb_machine::files::Places;
 use std::{io, path::PathBuf, rc::Rc, result};
 
 mod call;
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;

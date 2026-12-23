@@ -1,4 +1,5 @@
 //! count: what reaches the global allocator, so that a test can bound it. It counts for each thread, since the tests share a process.
+#![cfg(test)]
 #![expect(clippy::disallowed_types, reason = "an allocator is reached through a shared reference, and each value here is that of one thread")]
 use std::{alloc::{GlobalAlloc, Layout, System}, backtrace::Backtrace, cell::{Cell, RefCell}, env};
 

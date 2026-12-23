@@ -110,7 +110,7 @@ mod tests {
     assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
     assert!(sent.takes(false, &json!({"entries": 0}), 0.0).unwrap());
     assert!(!sent.takes(true, &json!({"login": "bob"}), 0.0).unwrap());
-    sent.keeps(r#"{"sent":{}}"#, Arena::of(&Bump::new())).unwrap();
+    sent.keeps(r#"{"sent":{}}"#, Arena(&Bump::new())).unwrap();
     assert!(!sent.takes(false, &one, 0.0).unwrap());
     fs::remove_file(path).unwrap();
   }

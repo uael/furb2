@@ -25,7 +25,6 @@ const GONE: &str = "null";
 
 mod back;
 mod client;
-#[cfg(test)]
 mod counts;
 mod agents;
 mod people;

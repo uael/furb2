@@ -897,7 +897,7 @@ impl<'a> Frame<'_, 'a> {
       line.extend(cells.get(row.clone()).unwrap_or_default().iter().filter(|cell| cell.glyph != NEWLINE).copied());
       line
     }));
-    let picked = if let from @ Tree::Number(_) = opts.get("from") { from.size().min(caret)..from.size().max(caret) } else { 0..0 };
+    let picked = if let from @ Tree::Size(_) = opts.get("from") { from.size().min(caret)..from.size().max(caret) } else { 0..0 };
     let mark = self.painter.look("mark");
     // a press sets the caret where it falls, and past the end of a row at that end
     for (line, row) in lines.iter_mut().zip(rows.iter().skip(top)) {
