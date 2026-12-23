@@ -14,7 +14,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 
 ## How to work here
 
-- What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb gives it to you at your first `read()` or `write()` there, with those of the folders above. After a look by `bash` or in another harness, read it yourself.
+- What one folder needs stands in its `AGENTS.md`: its invariants, its traps, how it is tested, its decisions. furb gives it to you at your first step there, also by `bash`, with those of the folders above. In another harness, read it yourself. What is private or under way there stands in `AGENTS.local.md` beside it, which git ignores and its owner alone writes.
 - A craft or a procedure stands in a skill. Load the one whose description fits before the first edit, and `design` when you decide something. `$name` in a message loads one in furb, and `.claude/skills` holds them for Claude Code.
 
 | You want to | Do | It takes |

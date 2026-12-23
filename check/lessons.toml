@@ -481,7 +481,7 @@ held = [ { law = "Each call of the past comes out again.", at = "crates/furb-ses
 name = "memory-and-skills"
 what = "The rules of a folder and the skills that a task needs come by themselves, once, and stay after a compaction."
 held = [
-  { law = "The rules stay after a compaction.", case = "kits/memory/check.py a compaction loses the rules" },
+  { law = "The rules stay after a compaction.", case = "kits/memory/check.py a compaction loses a folder where the agent works" },
   { law = "A skill comes when a message names it.", case = "kits/skills/check.py a skill that a message names does not come" },
   { law = "The code of a skill runs.", case = "kits/skills/check.py the code of a skill does not run" },
 ]
