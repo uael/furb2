@@ -2,10 +2,10 @@
 CLAUDE.md, by their exact names, and no text that it holds already under another name."""
 PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).append('x'))", "write('c.rs', 'c')", "forget(['./AGENTS.md'], 'in short')"]
 PLANTS = [
-  ("a compaction loses the rules", '"say", "forget")', '"say")'),
-  ("a copy trusts what it never read", "    while any(all(t is not part for t in turns + news) for part, _ in told): told.pop()\n", "    pass\n"),
-  ("a copy trusts a change that its source alone had news of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
-  ("a change whose text is gone stands for it", "any(all(t is not part for t in turns + news) for part, _ in told)", "told and all(t is not told[-1][0] for t in turns + news)"),
+  ("a compaction loses the rules", '"message", "forget")', '"message")'),
+  ("a copy trusts what it never read", "    while any(all(t is not part for t in history + inbox) for part, _ in told): told.pop()\n", "    pass\n"),
+  ("a copy trusts a change that its source alone had inbox of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
+  ("a change whose text is gone stands for it", "any(all(t is not part for t in history + inbox) for part, _ in told)", "told and all(t is not told[-1][0] for t in history + inbox)"),
   ("a compaction keeps a text and loses its change", '"from " * bool(old)', '"new " * bool(old)'),
   ("the rules are told twice", "if new != old and (old or", "if (old or"),
   ("CLAUDE.md is not read", '"CLAUDE", ', ""),
@@ -39,7 +39,7 @@ def files(walk):
 def judge(walk, at):
   """What the model knows is worked out from its turns alone. Two looks at once, while files change, may tell a twin twice, which costs a little and misleads nobody."""
   texts, knows, law, tops = stands(at), {}, walk.law, [*map(str, walk.furb.me.rules[2])]
-  for name, text in walk.furb.turns + walk.furb.news:
+  for name, text in walk.furb.history + walk.furb.inbox:
     path = name.removeprefix("from ")
     if path not in texts and path not in stands(0) and path not in stands(1) and "AGENTS.md" not in path: continue
     if text.startswith("rule"): law(path not in knows, "rules", path, "stands whole twice"); knows[path] = text
@@ -50,7 +50,7 @@ def judge(walk, at):
   must = ["~/.agents/CLAUDE.md", "~/.claude/CLAUDE.md", "./AGENTS.md", "./CLAUDE.local.md", "~/.claude/CLAUDE.local.md" if at else "~/.claude/AGENTS.local.md"]
   must += ["~/.agents/AGENTS.local.md"] * (at > 0) + [f"{top}/AGENTS.md" for top in ("src", "src/deep") if top in tops]
   law(getattr(walk, "mixed", False) or {"./CLAUDE.local.md", "~/.agents/AGENTS.local.md"} - {*knows}, "once", "one text is told under both names", [*knows])
-  law(all(name != "look" for name, _ in walk.furb.turns), "fault", [t for t in walk.furb.turns if t[0] == "look"])
+  law(all(name != "look" for name, _ in walk.furb.history), "fault", [t for t in walk.furb.history if t[0] == "look"])
   for path in must: law(texts[path] in knows.values(), "newest", path, "is not known at", at, knows)
   for path in ["./CLAUDE.md", "./AGENTS.md.old", "~/.agents/agents.md", "~/.agents/AGENTS.md"] + ["~/.claude/CLAUDE.md", "~/.claude/CLAUDE.local.md", "src/deep/AGENTS.md"] * (walk.rule == 0): law(path not in knows, "never", path, "is told")
 
@@ -65,7 +65,7 @@ def finish(walk):
 
 
 def waits(texts, Walk):
-  """A mind whose room rests, with the news of a file that changed since."""
+  """An agent whose room rests, with the news of a file that changed since."""
   w = Walk(texts, ["memory"]); w.say(""); w.rest()
   w.rule += 1; w.command("/read src/a.rs"); w.rest()
   return w
@@ -74,7 +74,7 @@ def copied(texts, Walk): w = waits(texts, Walk); w.copy(); w.finish()
 def forgot(texts, Walk): w = waits(texts, Walk); w.command("/forget keep=[] in short"); w.finish()
 
 def forgets(texts, Walk):
-  """A mind that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
+  """An agent that forgets its past and goes on in the same step reads the rules again, though nobody spoke since."""
   w = Walk(texts, ["memory"])
   def settle():
     while found := next(((n, a) for n, a in w.open.items() if a[0] != "reply"), None): w.give(found[0], w.good(found[1][0], found[1][2]))
@@ -82,5 +82,5 @@ def forgets(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
   judge(w, w.rule)
 
-SCENES = {"a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
+SCENES = {"a copy before the inbox of a change was read": copied, "a compaction before the inbox of a change was read": forgot,
   "rules outlive a compaction": forgets}

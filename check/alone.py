@@ -7,7 +7,7 @@ that stands for a model is there. In `strangers` that folder holds none as well,
   uv run --no-project -p 3.14 --with pyte --with taplo python -B check/alone.py [none] [strangers] [kills]
   ... check/alone.py --plant    the control: a core that needs a kit, and a copy that is broken: each world must fail
 
-Without kits these are left out: the cases that call chain(), and the scenarios `signs` and `settings`, which use a skill and a key of a kit."""
+Without kits these are left out: the cases that call start_agent(), and the scenarios `signs` and `settings`, which use a skill and a key of a kit."""
 import inspect, os, pathlib, shutil, subprocess, sys
 import breaks, kills, window
 
@@ -19,27 +19,27 @@ def world(base, name, plant=False):
   """The folder of furb with no kit in it, and the program that stands in front of furb. It gives the paths of both."""
   root, copies, front = base / name / "root", base / name / "copies", base / name / "furb"
   (root / "kits").mkdir(parents=True)
-  for part in "text", "guest", "window": shutil.copytree(ROOT / part, root / part, symlinks=True)
+  for part in "text", "interpreter", "window": shutil.copytree(ROOT / part, root / part, symlinks=True)
   if plant and name == "none":
     engine = root / "text/engine.py"
     text = engine.read_text()
     assert text.count("def bash(") == 1
-    engine.write_text(text.replace("def bash(", "def bash(command, *more, **words):\n  kits['chains']\n  return bash_(command, *more, **words)\n\ndef bash_("))
+    engine.write_text(text.replace("def bash(", "def bash(command, *more, **words):\n  kits['agents']\n  return bash_(command, *more, **words)\n\ndef bash_("))
   lines = ["#!/bin/sh"]
   if name == "strangers":
     shutil.copytree(ROOT / "kits", copies, ignore=shutil.ignore_patterns("__pycache__"))
-    for mind in copies.glob("*/mind.py"): mind.write_text(mind.read_text() + MARK)
+    for agent in copies.glob("*/agent.py"): agent.write_text(agent.read_text() + MARK)
     if plant:
-      mind = copies / "chains/mind.py"
-      mind.write_text(mind.read_text() + "\nasync def chain(*_, **__): raise Refused('this copy is broken')\n")
+      agent = copies / "agents/agent.py"
+      agent.write_text(agent.read_text() + "\nasync def start_agent(*_, **__): raise Refused('this copy is broken')\n")
     lines += [f'home="${{FURB_HOME:-$HOME/.furb}}/kits"', f"""for kit in '{copies}'/*; do test -e "$home/${{kit##*/}}" || {{ mkdir -p "$home"; cp -R "$kit" "$home/"; }}; done"""]
   front.write_text("\n".join([*lines, f"exec '{ROOT / 'target/debug/furb'}' \"$@\"", ""]))
   front.chmod(0o755)
   return root, front
 
 def checks(name, many):
-  chains = [n for n, f in breaks.CASES.items() if "chain(" in inspect.getsource(f)]
-  if name == "none": yield "breaks", [n for n in breaks.CASES if n not in chains]
+  agents = [n for n, f in breaks.CASES.items() if "start_agent(" in inspect.getsource(f)]
+  if name == "none": yield "breaks", [n for n in breaks.CASES if n not in agents]
   else: yield "breaks", []
   yield "kills", [str(many), "3", "4"]
   yield "run", []

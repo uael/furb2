@@ -1,7 +1,7 @@
 """settings: does each setting and each command reach an open session, by each way in, with its source named and no secret told?
 
 One real daemon serves a folder of its own, with a script in place of the model. The check speaks through what a person has: the command
-`furb`, the files and the door. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
+`furb`, the files and the socket. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
 judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
 
   uv run --no-project -p 3.14 --with taplo python -B check/settings.py [--each]    --each changes every key that there is, by both commands"""
@@ -12,38 +12,38 @@ SECRET = "sk-never-tell-this"
 WITHIN = 1.0  # the most seconds from a change to its effect
 
 class Open(Session):
-  """A session with one client that reads all that the door says."""
+  """A session with one client that reads all that the socket says."""
   def __init__(self):
     super().__init__(TMP / f"furb-settings/{os.getpid()}", 1)
     kit = self.folder / "h/kits/greets"
     kit.mkdir()
     (kit / "kit.toml").write_text('about = "Says hello."\ndefault = true\n[settings.word]\ntype = "text"\ndefault = "hello"\nabout = "What it says"\n[settings.key]\ntype = "secret"\nabout = "A key"\n')
-    (kit / "mind.py").write_text('def greet(who: str, times=1):\n  """Say hello to somebody."""\n  return " ".join([settings["word"], who] * times)\n')
+    (kit / "agent.py").write_text('def greet(who: str, times=1):\n  """Say hello to somebody."""\n  return " ".join([settings["word"], who] * times)\n')
     more = self.folder / "h/kits/more"
     more.mkdir()
     (more / "kit.toml").write_text('about = "Needs the other."\ndefault = true\nneeds = ["greets"]\n')
-    (more / "mind.py").write_text('def twice(who: str):\n  """Say it twice."""\n  return kits["greets"].greet(who, 2) if "greets" in kits else "nobody greets"\n')
-    (self.folder / "h/kits/scripted/words").write_text("tell('seen')")
+    (more / "agent.py").write_text('def twice(who: str):\n  """Say it twice."""\n  return kits["greets"].greet(who, 2) if "greets" in kits else "nobody greets"\n')
+    (self.folder / "h/kits/scripted/words").write_text("say('seen')")
     self.mine, self.seen, self.config, self.can, self.keys = self.folder / "h/furb.toml", [], {}, [], 0
 
   def open(self):
     self.start()
-    self.door = self.until("door", 120, self.say)
-    self.door.settimeout(0.05)
+    self.link = self.until("socket", 120, self.say)
+    self.link.settimeout(0.05)
     self.rest = b""
-    self.send({"who": "ada", "facts": 0})
+    self.send({"who": "ada", "entries": 0})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
-    door = socket.socket(socket.AF_UNIX)
-    try: door.connect(str(self.place / "door"))
-    except OSError: return door.close()
-    return door
+    link = socket.socket(socket.AF_UNIX)
+    try: link.connect(str(self.place / "socket"))
+    except OSError: return link.close()
+    return link
 
-  def send(self, line): self.door.sendall(json.dumps(line).encode() + b"\n")
+  def send(self, line): self.link.sendall(json.dumps(line).encode() + b"\n")
 
   def hear(self):
-    try: got = self.door.recv(1 << 20)
+    try: got = self.link.recv(1 << 20)
     except socket.timeout: return
     *lines, self.rest = (self.rest + got).split(b"\n")
     for line in map(json.loads, lines):
@@ -66,7 +66,7 @@ class Open(Session):
     got = self.wait(f"answer to {line}", 10, lambda: next((x for x in self.seen if key in (x.get("kept"), x.get("refused"))), None))
     if "why" in got: return "refused: " + got["why"]
     name = f"command{got['row']}"
-    return self.wait(f"answer to {line}", 10, lambda: next((x["fact"]["said"][4] for x in self.seen if "fact" in x and x["fact"]["said"][:2] == ["tell", name] and x["fact"]["said"][3] == name), None))
+    return self.wait(f"answer to {line}", 10, lambda: next((x["entry"]["said"][4] for x in self.seen if "entry" in x and x["entry"]["said"][:2] == ["say", name] and x["entry"]["said"][3] == name), None))
 
   def furb(self, *words):
     got = subprocess.run([FURB, *words], cwd=self.work, env=self.env, capture_output=True, text=True)
@@ -135,7 +135,7 @@ def other(one):
   if " or " in kind: return next(word for word in kind.split(" or ") if word != value)
 
 def every(s, law):
-  """Each key that there is, changed by the command furb and by /config, acts within a second, and goes back."""
+  """Each key that there is, changed by the command furb and by /config, calls within a second, and goes back."""
   done, left = 0, []
   for key, one in [*s.config.items()]:
     want = other(one)
@@ -173,15 +173,15 @@ def check(s):
   if "--each" in sys.argv: every(s, law)
   law("hi there" in (got := s.command("/config kits.greets.word yo")) and "furb.toml:" in got, "/config names the old value and the line", got)
   law(s.value("kits.greets.word") == "yo" and s.command("/greet ada") == "yo ada", "a change by /config acts before its answer", s.value("kits.greets.word"))
-  law((got := s.command("/run (await config('kits.greets.word', 'by a mind')).splitlines()[0]")).startswith("kits.greets.word was"), "config() of a mind", got)
+  law((got := s.command("/run (await config('kits.greets.word', 'by an agent')).splitlines()[0]")).startswith("kits.greets.word was"), "config() of an agent", got)
 
   kept = s.mine.read_text()
-  s.mine.write_text(kept.replace('"by a mind"', "7") + '\n[kits.gretes]\nword = "x"\n')
+  s.mine.write_text(kept.replace('"by an agent"', "7") + '\n[kits.gretes]\nword = "x"\n')
   s.wait("wrong value", WITHIN, lambda: len(s.wrong_) == 2)
-  law(s.value("kits.greets.word") == "by a mind", "a wrong value leaves the last good one", s.config["kits.greets.word"])
+  law(s.value("kits.greets.word") == "by an agent", "a wrong value leaves the last good one", s.config["kits.greets.word"])
   law(any("takes text" in x["why"] for x in s.wrong_) and any("greets" in x["why"] and x["line"] for x in s.wrong_), "what is wrong is named", s.wrong_)
   s.end(); s.open()
-  law(s.value("kits.greets.word") == "by a mind", "the last good value survives a kill", s.config["kits.greets.word"])
+  law(s.value("kits.greets.word") == "by an agent", "the last good value survives a kill", s.config["kits.greets.word"])
   s.mine.write_text("model = = 1")
   s.wait("broken file", WITHIN, lambda: len(s.wrong_) == 1)
   law(s.value("model") == "scripted" and s.value("kits.scripted.on") is True, "a broken file leaves all", s.config["model"])
@@ -195,20 +195,20 @@ def check(s):
   s.mine.write_text(kept)
   s.wait("mended file", WITHIN, lambda: not s.wrong_)
 
-  replies = lambda: sum(x["fact"]["said"][0] == "reply" for x in s.seen if "fact" in x)
+  replies = lambda: sum(x["entry"]["said"][0] == "reply" for x in s.seen if "entry" in x)
   before = replies()
   law("is false" in (got := s.command("/config kits.greets.on no")), "a kit goes off", got)
   law(s.value("kits.more.on") is False and "needs greets" in s.config["kits.more.on"].get("why", ""), "who needs it goes too", s.config["kits.more.on"])
   s.wait("commands without the kit", WITHIN, lambda: "greet" not in s.can and "twice" not in s.can)
   law((got := s.command("/greet ada")).startswith("refused: no command has the name /greet"), "its verb is gone", got)
-  law("turned off in" in (got := s.command("/kit greets")), "a mind cannot take what a person turned off", got)
-  law((got := s.command("/run [greet]")).startswith("NameError"), "its name is gone from the mind", got)
+  law("turned off in" in (got := s.command("/kit greets")), "an agent cannot take what a person turned off", got)
+  law((got := s.command("/run [greet]")).startswith("NameError"), "its name is gone from the agent", got)
   law((got := s.command("/run 'greets' in kits")) == "False", "kits says that it is gone", got)
   s.end(); s.open()
   law((got := s.command("/run 'greets' in kits")) == "False", "it stays off after a kill", got)
   s.command("/config kits.greets.on default")
   s.wait("the kit again", WITHIN, lambda: "greet" in s.can and "twice" in s.can)
-  law((got := s.command("/twice ada")) == "by a mind ada by a mind ada", "it comes back with its settings", got)
+  law((got := s.command("/twice ada")) == "by an agent ada by an agent ada", "it comes back with its settings", got)
 
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)
@@ -218,12 +218,12 @@ def check(s):
   law(replies() == before, "no command woke the model", replies() - before)
   s.send({"key": "talk", "to": "", "say": "hello"})
   s.wait("reply", 20, lambda: replies() > before)
-  turns = next(x["fact"]["said"][4] for x in reversed(s.seen) if "fact" in x and x["fact"]["said"][0] == "reply")
-  law(any("@ada gave /twice ada" in text for _, text in turns) and any("greet" in text and "turned off" in text for _, text in turns), "the model reads what was done", turns)
+  history = next(x["entry"]["said"][4] for x in reversed(s.seen) if "entry" in x and x["entry"]["said"][0] == "reply")
+  law(any("@ada gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
   s.end()
 
   db = sqlite3.connect(s.place / "log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
-  law(SECRET not in told and not any(SECRET in json.dumps(x) for x in s.seen), "a secret stands in the log or was told at the door")
+  law(SECRET not in told and not any(SECRET in json.dumps(x) for x in s.seen), "a secret stands in the log or was told at the socket")
   law(not any(SECRET.encode() in path.read_bytes() for path in s.place.rglob("*") if path.is_file()), "a secret stands in a file of the session")
   law("\"set\"" in told, "a change of a setting stands in the log")
   return faults

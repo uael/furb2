@@ -1,21 +1,21 @@
 """apart.py: the core names no kit. It exits 1 on a hit.
 
-What a mind runs, the doctrine, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds. In Rust and in the
-window a word such as `chain` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
-setting of a kit. An act such as `mind` is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
+What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds. In Rust and in the
+window a word such as `start_agent` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
+setting of a kit. A call such as `agent` is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
 The control plants each name and each verb in both forms: each one must be seen."""
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent
 kits = sorted(p.parent.name for p in (root / "kits").glob("*/kit.toml"))
-minds = sorted((root / "kits").glob("*/mind.py"))
-words = [root / name for name in ("text/engine.py", "text/doctrine.md", "guest/kernel.py", "check/orders.py")]
+agents = sorted((root / "kits").glob("*/agent.py"))
+words = [root / name for name in ("text/engine.py", "text/instructions.md", "interpreter/kernel.py", "check/orders.py")]
 values = sorted([*root.glob("crates/**/*.rs"), *root.glob("window/*.py")])
-verbs = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_"]
-open_ = [d.name for p in minds for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
-OURS = "minds"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
+verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_"]
+open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
+OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module"}
-if len(minds) < 2 or len(values) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
+if len(agents) < 2 or len(values) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 names = [k for k in kits if k != OURS]
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)

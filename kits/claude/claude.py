@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into a reply of Claude, through Claude Code and the subscription of the person.
+"""Turns an ask of an agent into a reply of Claude, through Claude Code and the subscription of the person.
 
 It reads ask.json in its folder and writes JSON lines: text, waits, and done at the end. Each ask is a new process of Claude Code, which
 resumes a conversation that stands in this folder. The same turns always give the same bytes, so Claude reads them from its cache.
@@ -24,7 +24,7 @@ CLASSES = [(kind, re.compile(words, re.I | re.S)) for kind, words in (
   ('busy', 'timed? ?out|overloaded|internal server error|unavailable'))]
 STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too long', **dict.fromkeys((408, 429, 500, 502, 503, 504, 529), 'busy')}
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
-HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 
 
 def say(**line):
@@ -38,11 +38,11 @@ def wait(why, until, sooner=lambda: None):
     time.sleep(min(5, max(0.05, until - time.time())))
 
 
-def messages(turns):
+def messages(history):
   """The turns as [role, text], neighbours joined. A message stays one block: Claude looks back only 20 blocks for what it cached."""
-  made = [['user', '#start']] if not turns or turns[0][0].startswith(('reply', 'craft')) else []
-  for name, text in turns:
-    role = 'assistant' if name.startswith(('reply', 'craft')) else 'user'
+  made = [['user', '#start']] if not history or history[0][0].startswith(('reply', 'first_programs')) else []
+  for name, text in history:
+    role = 'assistant' if name.startswith(('reply', 'first_programs')) else 'user'
     text = '#%s\n%s' % (name, HEAD.sub(' #', text)) if role == 'user' else text if text.strip() else 'pass'
     if made and made[-1][0] == role:
       made[-1][1] += '\n\n' + text
@@ -70,7 +70,7 @@ def hand_over(model, system, said, session, context=None, thought=lambda at: {})
 
 
 # Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
-MADE_UP = re.compile(r'^(?:(#(?:reply|craft)\d+)|#(?:(?:from )?(?:bash|read|write|files|prompt|reply|craft|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
+MADE_UP = re.compile(r'^(?:(#(?:reply|first_programs)\d+)|#(?:(?:from )?(?:bash|read|write|files|ask|reply|first_programs|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
 # A comment, or a text of a program. The second group of a long one is empty when it is still open.
 TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
 
@@ -191,7 +191,7 @@ def listen(child, reply, settings, told):
 
 def main():
   ask = load('ask.json')
-  settings, said, (model, _, effort) = ask['settings'], messages(ask['turns']), ask['model'].partition('/')
+  settings, said, (model, _, effort) = ask['settings'], messages(ask['history']), ask['model'].partition('/')
   accounts, reply, tries, before = Accounts(model, settings, ask['system'], said), Reply(), 0, None
   while True:
     account = accounts.pick()
@@ -202,7 +202,7 @@ def main():
         sys.exit('needs a person: ' + why)
       kind, until = SIGNED_OUT if all(one.startswith(SIGNED_OUT) for one in states.values()) else 'limit', min(map(accounts.until, states))
       if settings.get('fallback') and kind == 'limit' and until > time.time() + 60:
-        sys.exit('limit: %s [%d]' % (why, until))  # mind.py takes the other model until then
+        sys.exit('limit: %s [%d]' % (why, until))  # agent.py takes the other model until then
       wait('%s: %s. It is asked again then' % (kind, why), until, accounts.pick)
       continue
     name, session, child = account['name'], str(uuid.uuid4()), None

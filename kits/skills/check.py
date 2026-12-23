@@ -3,7 +3,7 @@
 PROGRAMS = ["await skill('x')", "await skill('c')", "await skill('none')", "await skill('y'); print(more())", "await asyncio.gather(skill('y'), skill('x'))"]
 SAYS = ["use $y here", "$HOME and $none"]
 PLANTS = [
-  ("a skill that a message names does not come", '@on("say", "prompt")\nasync def named', "async def named"),
+  ("a skill that a message names does not come", '@on("message", "ask")\nasync def named', "async def named"),
   ("a compaction loses the list", '"set", "forget")\nasync def listed', '"set")\nasync def listed'),
   ("the code of a skill does not run", "  for one in code: ", "  for one in (): "),
   ("a kit of furb brings no skill", '"furb:kits/*", ', ""),
@@ -13,7 +13,7 @@ PLANTS = [
   ("a look that began first tells its old list last", "if found is me.skills:", "if True:"),
   ("a reload keeps the old code of a skill", 'if kind == "reload":', "if False:"),
 ]
-# compact can be turned off, none is off, and plain is on and has no code for a mind.
+# compact can be turned off, none is off, and plain is on and has no code for an agent.
 KITS = {"$FURB_HOME/kits/skills": "h", "furb:kits/compact": "c", "furb:kits/none": "n", "furb:kits/plain": "p", "furb:kits/skills": "z"}
 
 def files(walk):
@@ -40,17 +40,17 @@ def world(walk):
 
 def asked(walk):
   furb = walk.furb
-  heard = [t[1] for t in furb.turns if t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0]]
+  heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0]]
   if any(text not in getattr(walk, "unheard", ()) for text in heard): walk.law("more" in walk.kernel.names, "skills", "a message names y, and its code does not run when the model is asked")
-  lists, names = [t[1] for t in furb.turns if t[0] == "skills"], "c" * ("compact" in walk.on) + "hpxyz"
+  lists, names = [t[1] for t in furb.history if t[0] == "skills"], "c" * ("compact" in walk.on) + "hpxyz"
   walk.law([sorted(text.split("\n")) for text in lists[-1:]] == [[f"{n}{' (runs code)' * (n in 'cy')}: Use when {n}." for n in names]], "found", "the kits that are on bring", names, "and the last list is", lists[-1:])
   walk.law(all(a != b for a, b in zip(lists, lists[1:])), "found", "the same list stands twice")
 
 def laws(walk):
   if not hasattr(walk, "home"): world(walk)
-  if walk.told[-1][:2] == ("kit", "skills"): walk.unheard = [t[1] for t in walk.furb.turns + walk.furb.news]  # what came before the kit did, or while it was off, brings no skill
+  if walk.told[-1][:2] == ("kit", "skills"): walk.unheard = [t[1] for t in walk.furb.history + walk.furb.inbox]  # what came before the kit did, or while it was off, brings no skill
   runs = "more" in walk.kernel.names
-  if any(t[0] == "skill y" for t in walk.furb.turns + walk.furb.news): walk.law(runs, "skills", "y is read and its code does not run")
+  if any(t[0] == "skill y" for t in walk.furb.history + walk.furb.inbox): walk.law(runs, "skills", "y is read and its code does not run")
   walk.law(runs == ("more" in walk.can), "offered", "y brings the command /more, and a person can call", walk.can)
   walk.law(not any("none.py" in k or k == "x of the skill" for k in walk.furb.kits), "skills", "a line under the frontmatter ran as code")
 

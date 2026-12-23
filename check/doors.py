@@ -1,26 +1,26 @@
-"""doors: can a mind do all that a person does, and a person all that a mind does?
+"""doors: can an agent do all that a person does, and a person all that an agent does?
 
-check/commands.py runs each function of a mind once in a program and once as a command. This check runs it, and then gives each command that
-only a window has in three ways: typed in the window, by tell(line, about="/") in a program, and by `furb say`. Each way must show the same in that window.
+check/commands.py runs each function of an agent once in a program and once as a command. This check runs it, and then gives each command that
+only a window has in three ways: typed in the window, by say(line, about="/") in a program, and by `furb say`. Each way must show the same in that window.
 A command of a window that has no case here is a fault. Keys that move the view or the caret are no action, and are left out.
-The walks play no daemon, so the real one is asked too: it must answer each kind of act that furb and its kits send, and a command whose work
+The walks play no daemon, so the real one is asked too: it must answer each kind of call that furb and its kits send, and a command whose work
 goes on behind it must wake no model.
 
   uv run --no-project -p 3.15 --with pyte python -B check/doors.py
 
-The controls: without the place where a window hears a mind the ways of a mind must fail, and the daemon must refuse an act that nobody knows."""
+The controls: without the place where a window hears an agent the ways of an agent must fail, and the daemon must refuse a call that nobody knows."""
 import concurrent.futures, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
 from window import FURB, ROOT, SCRIPT, Window
 
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
 OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
-HEARS = '      case "tell", [to, "/", line]'
+HEARS = '      case "say", [to, "/", line]'
 # What is given, and what the window then shows. Bytes are for the terminal, and None is the end of the window.
 CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", b"]52;c;aGVhcmQ="), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one")}
-DOORS = {"typed": lambda line: None, "function": lambda line: f"/run tell({line!r}, about='/')", "command": lambda line: f"/tell about=/ {line}"}
+DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
-def given(name, door, root):
+def given(name, link, root):
   """One command through one door in a session of its own: nothing, or what is wrong."""
   line, sought = CASES[name]
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve()
@@ -28,9 +28,9 @@ def given(name, door, root):
   kit.mkdir(parents=True); (base / "room").mkdir()
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
-  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('tell("heard")')
+  (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   env, side = {**os.environ, "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
-  furb = lambda text: side.append(subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+  furb = lambda text: side.append(subprocess.Popen([FURB, "message", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
   w = Window(base, env=env)
   feed, wrote = w.stream.feed, bytearray()
   w.stream.feed = lambda got: (wrote.extend(got), feed(got))
@@ -38,7 +38,7 @@ def given(name, door, root):
     w.until("● script", 60)
     if name == "copy": w.type("go\r"); w.until("Worked for[^$]*heard", 20); w.rest(0.5)  # a window shows what a program tells before the log holds it
     if name == "stop": furb("/bash sleep 60"); w.until("sleep 60", 20); w.rest(0.5)
-    said = DOORS[door](line)
+    said = DOORS[link](line)
     if said: furb(said)
     else: w.type(line + "\r")
     if sought is None: ended(w)
@@ -66,16 +66,16 @@ def played(root, names, doors=DOORS):
   with concurrent.futures.ThreadPoolExecutor(6) as pool: return [f for f in pool.map(lambda one: given(*one, root), [(n, d) for n in names for d in doors]) if f]
 
 def real():
-  """What the daemon does otherwise than the walks: how many kinds of act were asked, and what is wrong."""
+  """What the daemon does otherwise than the walks: how many kinds of call were asked, and what is wrong."""
   root, bad, s = pathlib.Path(os.environ.get("FURB_ROOT", ROOT)), [], Play("doors")
-  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/mind.py")] for kind in re.findall(r'\bact\("(\w+)"', path.read_text())})
+  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bact\("(\w+)"', path.read_text())})
   try:
     told = s.answer(s.ask("kinds", f"""told = {{}}
 for kind in {[*kinds, "nonesuch"]}:
-  try: await furb.act(kind); told[kind] = ""
+  try: await furb.call(kind); told[kind] = ""
   except Exception as why: told[kind] = str(why)
-close(told)"""), most=60)
-    if "nothing here answers" not in told.pop("nonesuch"): bad.append("the control is not seen: an act that nobody knows is answered")
+answer(told)"""), most=60)
+    if "nothing here answers" not in told.pop("nonesuch"): bad.append("the control is not seen: a call that nobody knows is answered")
     for kind, why in told.items():
       if "nothing here answers" in why: bad.append(f"a program can send {kind}, and the daemon says: {why}")
       elif why and "takes other words" not in why: bad.append(f"{kind} with no words says {why[:200]!r}, so nobody knows whether the daemon answers it")
@@ -95,7 +95,7 @@ def main():
   if got.returncode: bad.append(f"commands: {(got.stdout + got.stderr)[-900:]}")
   bad += played(ROOT, [n for n in CASES if n in OWN])
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve()
-  for part in "text", "guest", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code = (base / "window/window.py").read_text()
   if HEARS not in code: bad.append("the place of the control is gone")
   (base / "window/window.py").write_text(code.replace(HEARS, HEARS + " if False"))
@@ -104,7 +104,7 @@ def main():
   kinds, wrong = real()
   bad += wrong
   print(*(f"FAULT {one}" for one in bad), sep="\n", end="\n" * bool(bad))
-  print(got.stdout.splitlines()[0] if got.stdout else "", f"{len(CASES)} commands of a window through {len(DOORS)} doors, {kinds} kinds of act, {len(bad)} faults", sep="\n")
+  print(got.stdout.splitlines()[0] if got.stdout else "", f"{len(CASES)} commands of a window through {len(DOORS)} doors, {kinds} kinds of call, {len(bad)} faults", sep="\n")
   sys.stdout.flush()
   os._exit(bool(bad))
 

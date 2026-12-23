@@ -1,7 +1,7 @@
 """breaks: each order of events that once made a session lose work, do it twice or stand still, played on the real program.
 
   python3 check/breaks.py                each case
-  python3 check/breaks.py stop keeper    some of them, by name
+  python3 check/breaks.py stop supervisor    some of them, by name
   python3 check/breaks.py --broke 79e82ee stop    the same on the build of that revision, where each case must break, or it proves no repair
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
@@ -25,7 +25,7 @@ def hung(side):
   except OSError: return None
 
 class Play(Session):
-  """A session whose model never has anything to say: each prompt brings its own first programs."""
+  """A session whose model never has anything to say: each ask brings its own first programs."""
   words = "pass"
   def __init__(self, name):
     super().__init__(TMP / f"furb-breaks/{os.getpid()}/{name}", 1)
@@ -34,61 +34,61 @@ class Play(Session):
 
   def begin(self):
     self.start()
-    self.until("door", 120, self.open)
-    self.until("birth", 60, lambda: self.rows("select 1 from log where key = 'born'") and self.quiet())
+    self.until("socket", 120, self.open)
+    self.until("creation", 60, lambda: self.rows("select 1 from log where key = 'created'") and self.quiet())
 
   def again(self):
     self.end(); self.begin_again()
 
   def begin_again(self):
-    self.start(); self.until("door", 60, self.open)
+    self.start(); self.until("socket", 60, self.open)
 
   def open(self):
-    door = socket.socket(socket.AF_UNIX)
-    try: door.connect(str(self.place / "door"))
-    except OSError: return door.close()
-    door.close()
+    link = socket.socket(socket.AF_UNIX)
+    try: link.connect(str(self.place / "socket"))
+    except OSError: return link.close()
+    link.close()
     return True
 
   def send(self, *lines, who="check", most=20):
-    """Say lines, and give what the door says to each key, in the order in which it answers."""
-    door, got, rest = socket.socket(socket.AF_UNIX), [], b""
-    door.connect(str(self.place / "door")); door.settimeout(most)
-    door.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
+    """Say lines, and give what the socket says to each key, in the order in which it answers."""
+    link, got, rest = socket.socket(socket.AF_UNIX), [], b""
+    link.connect(str(self.place / "socket")); link.settimeout(most)
+    link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
     while len(got) < len(lines):
-      try: more = door.recv(65536)
+      try: more = link.recv(65536)
       except socket.timeout: break  # TimeoutError has this name only since Python 3.10
       if not more: break
       rest += more
       *whole, rest = rest.split(b"\n")
       got += [json.loads(line) for line in whole]
-    door.close()
-    law(len(got) == len(lines), "the door answers", got, "to", lines)
+    link.close()
+    law(len(got) == len(lines), "the socket answers", got, "to", lines)
     return got
 
-  def ask(self, key, *craft, to="main", shape="typing.Any"):
-    """Ask a mind with its programs, and give the name of the prompt."""
-    [got] = self.send({"key": key, "to": to, "prompt": key, "shape": shape, "craft": [*craft]})
+  def ask(self, key, *first_programs, to="main", answer_type="typing.Any"):
+    """Ask an agent with its programs, and give the name of the ask."""
+    [got] = self.send({"key": key, "to": to, "ask": key, "answer_type": answer_type, "first_programs": [*first_programs]})
     law("kept" in got, got)
-    return f"prompt{got['row']}"
+    return f"ask{got['row']}"
 
-  def said(self, kind, mind="main", acts=True):
-    return [json.loads(said) for said, in self.rows(f"select said from fact where kind = '{kind}' and mind = '{mind}' and cut is null and cause {'>' if acts else '='} 0 order by n")]
+  def said(self, kind, agent="main", calls=True):
+    return [json.loads(said) for said, in self.rows(f"select said from entry where kind = '{kind}' and agent = '{agent}' and undone is null and cause {'>' if calls else '='} 0 order by n")]
 
-  def answer(self, id, mind="main", most=20):
-    """The value with which a mind closed a prompt."""
-    return self.until(f"answer of {id}", most, lambda: [said[3:] for said in self.said("close", mind) if said[2] == id])[0][0]
+  def answer(self, id, agent="main", most=20):
+    """The value with which an agent closed an ask."""
+    return self.until(f"answer of {id}", most, lambda: [said[3:] for said in self.said("answer", agent) if said[2] == id])[0][0]
 
-  def acts(self): return self.rows("select mind, name from act")
-  def quiet(self): return not self.acts()
+  def calls(self): return self.rows("select agent, name from call")
+  def quiet(self): return not self.calls()
   def rest(self, most=20): self.until("rest", most, self.quiet)
   def file(self, name):
     path = self.work / name
     return path.read_text() if path.exists() else None
 
   def question(self, text):
-    """The name of the act that asks people this."""
-    return self.until(f"question {text}", 20, lambda: [f"prompt{row}" for row, said in self.rows("select row, said from fact where kind = 'prompt' and cause > 0") if json.loads(said)[4] == text])[0]
+    """The name of the call that asks people this."""
+    return self.until(f"question {text}", 20, lambda: [f"ask{row}" for row, said in self.rows("select row, said from entry where kind = 'ask' and cause > 0") if json.loads(said)[4] == text])[0]
 
 @case
 def copy(s):
@@ -102,7 +102,7 @@ try: child = await fork("twin")
 finally: await bash(f"echo {me.name} word >> effect")
 q.put_nowait(1)
 await t
-close(child)""")
+answer(child)""")
   law(s.answer(id) == "twin", "the copy has another name")
   got = s.ask("b", """import gc
 q.put_nowait(2)
@@ -111,7 +111,7 @@ await asyncio.sleep(0)
 del t, q
 gc.collect()
 await bash("echo twin own >> effect")
-close("done")""", to="twin")
+answer("done")""", to="twin")
   s.answer(got, "twin"); s.rest()
   law(sorted(s.file("effect").splitlines()) == ["main task", "main word", "twin own"], "the effects are", s.file("effect").splitlines())
 
@@ -120,30 +120,30 @@ def stops(s):
   """A stop stood in the log and not yet in the folder of its job when the daemon was killed, and the next daemon ran the job."""
   met, known, jobs = 0, set(), s.place / "jobs"
   for n in range(6):
-    s.send({"key": f"stops{n}", "to": "main", "prompt": "eight", "shape": "typing.Any", "craft": [f"for a in [bash('echo ran >> effects') for i in range(8)]: stop(a.id)\nclose({n})"]})
+    s.send({"key": f"stops{n}", "to": "main", "ask": "eight", "answer_type": "typing.Any", "first_programs": [f"for a in [bash('echo ran >> effects') for i in range(8)]: stop(a.id)\nanswer({n})"]})
     end = time.monotonic() + 20
     while time.monotonic() < end and not {p.name for p in jobs.iterdir() if p.suffix != ".new"} - known: pass
     s.end()
     known |= {p.name for p in jobs.iterdir()}
-    left = [name for name, in s.rows("select name from act where state = 'stop'") if (s.place / f"jobs/main.{name}").exists() and not (s.place / f"jobs/main.{name}/stop").exists()]
+    left = [name for name, in s.rows("select name from call where state = 'stop'") if (s.place / f"jobs/main.{name}").exists() and not (s.place / f"jobs/main.{name}/stop").exists()]
     met += len(left)
     s.begin_again(); s.rest()
     law(s.file("effects") is None, "of the jobs", left, "that were stopped, there ran", s.file("effects"))
   law(met, "no kill came between the folder and its mark, so this proves nothing")
 
 @case
-def unborn(s):
-  """A kill after a copy was named and before its birth left a mind that took itself for its source."""
-  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nclose(await fork('kid'))")
-  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+def take_back(s):
+  """A kill after a copy was named and before its creation left an agent that took itself for its source."""
+  id = s.ask("a", "n = 0\nfor i in range(1_500_000): n += i\nanswer(await fork('kid'))")
+  s.until("copy", 40, lambda: s.rows("select 1 from agent where name = 'kid'"))
   time.sleep(0.3)
   s.end()
-  law(not s.said("born", "kid", acts=False), "the copy was born before the kill, so this proves nothing")
+  law(not s.said("created", "kid", calls=False), "the copy was created before the kill, so this proves nothing")
   s.begin_again()
   law(s.answer(id, most=60) == "kid", "the copy has another name")
-  s.until("birth of the copy", 30, lambda: s.said("born", "kid", acts=False))
-  law(s.answer(s.ask("b", "close(me.name)", to="kid"), "kid", 30) == "kid", "the copy takes itself for", s.said("close", "kid"))
-  law(s.rows("select said from waits where mind = 'kid'") == [("{}",)], "the copy waits for", s.rows("select * from waits"))
+  s.until("creation of the copy", 30, lambda: s.said("created", "kid", calls=False))
+  law(s.answer(s.ask("b", "answer(me.name)", to="kid"), "kid", 30) == "kid", "the copy takes itself for", s.said("answer", "kid"))
+  law(s.rows("select said from waits where agent = 'kid'") == [("{}",)], "the copy waits for", s.rows("select * from waits"))
 
 @case
 def writes(s):
@@ -152,7 +152,7 @@ def writes(s):
   for n in range(6):
     got = s.answer(s.ask(f"w{n}", f"""t = await read("f")
 got = await asyncio.gather(write(t.replace("A", "A{n}")), write(t.replace("B", "B{n}")), *[write("new{n}", str(i)) for i in range(4)], return_exceptions=True)
-close([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
+answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got[:2]) == 1, "of two writes of one text there held", got[:2])
     law(s.file("f") == next(x for x in got[:2] if isinstance(x, str)), "the file holds", s.file("f"), "and the writes gave", got[:2])
     law(got[2] == "0" and s.file(f"new{n}") == "0" and all(isinstance(x, list) for x in got[3:]), "a new file of four writers holds", s.file(f"new{n}"), got[2:])
@@ -161,96 +161,96 @@ close([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
 def older(s):
   """A Text that was older than a write erased it, and so did one after a look at the first letters of a file."""
   (s.work / "f").write_text("AB")
-  word = "try: await write({what}); got = 'written'\nexcept Refused: got = 'refused'\nclose(got)"
+  word = "try: await write({what}); got = 'written'\nexcept Refused: got = 'refused'\nanswer(got)"
   got = s.answer(s.ask("a", "t = await read('f')\nu = await write(t.replace('A', 'first'))\n" + word.format(what="t.replace('B', 'last')")))
   law((got, s.file("f")) == ("refused", "firstB"), "an older Text is", got, "and the file holds", s.file("f"))
   got = s.answer(s.ask("b", word.format(what="u.replace('B', 'last')")))
   law((got, s.file("f")) == ("written", "firstlast"), "the Text that a write gave is", got, "and the file holds", s.file("f"))
-  s.answer(s.ask("e", "await act('write', 'f', 'of an older engine', me.cwd)\nclose(1)"))
+  s.answer(s.ask("e", "await call('write', 'f', 'of an older engine', me.cwd)\nanswer(1)"))
   law(s.file("f") == "of an older engine", "a write of an older engine leaves", s.file("f"))
   (s.work / "item").write_text("visible OLD")
-  s.answer(s.ask("c", "old = str(await read('item'))\nclose(old)"))
+  s.answer(s.ask("c", "old = str(await read('item'))\nanswer(old)"))
   (s.work / "item").write_text("visible NEW")
   got = s.answer(s.ask("d", "await files(['item'], most=7)\n" + word.format(what="'item', old + '!'")))
   law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
 
 @case
 def who(s):
-  """`furb ask` printed the answer that another mind gave to a prompt of the same name."""
-  s.answer(s.ask("a", "close(await chain('kid'))"))
-  s.until("birth of kid", 20, lambda: s.said("born", "kid", acts=False)); s.rest()
-  last = lambda: [s.rows(f"select max(row) from log where mind = '{mind}'")[0][0] for mind in ("main", "kid")]
+  """`furb ask` printed the answer that another agent gave to an ask of the same name."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  s.until("creation of kid", 20, lambda: s.said("created", "kid", calls=False)); s.rest()
+  last = lambda: [s.rows(f"select max(row) from log where agent = '{agent}'")[0][0] for agent in ("main", "kid")]
   for n in range(200):
     main, kid = last()
     if main == kid: break
     s.send({"key": f"n{n}", "to": "main" if main < kid else "kid", "stop": "none"})
-  law(main == kid, "the rows of the two minds do not meet", main, kid)
-  (s.folder / "h/kits/scripted/words").write_text("await asyncio.sleep(1.5)\nclose('of main')")
+  law(main == kid, "the rows of the two agents do not meet", main, kid)
+  (s.folder / "h/kits/scripted/words").write_text("await asyncio.sleep(1.5)\nanswer('of main')")
   asked = subprocess.Popen([FURB, "ask", "who"], cwd=s.work, env=s.env, stdout=subprocess.PIPE, text=True)
   s.until("question", 20, lambda: last()[0] > main)
-  id = s.ask("b", "close('of kid')", to="kid")
-  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from fact where mind = 'main' and kind = 'prompt' and row = {id[6:]}"), "the two prompts have other names, so this proves nothing")
+  id = s.ask("b", "answer('of kid')", to="kid")
+  law(s.answer(id, "kid") == "of kid" and s.rows(f"select 1 from entry where agent = 'main' and kind = 'ask' and row = {id[6:]}"), "the two asks have other names, so this proves nothing")
   got = asked.communicate(timeout=30)[0].strip()
   law(got == "of main", "furb ask prints the answer", got)
 
 @case
 def ticks(s):
   """After a checkpoint with no event since, a hook of the clock ran with no timer due."""
-  s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nclose(1)")); s.rest()
+  s.answer(s.ask("a", "@on('tick')\ndef ticked(*_): bash('echo tick >> ticked')\nanswer(1)")); s.rest()
   for n in range(80):
-    if n and not s.rows("select 1 from mind where saved < (select max(row) from log)")[0:]: break
+    if n and not s.rows("select 1 from agent where saved < (select max(row) from log)")[0:]: break
     s.send({"key": f"n{n}", "to": "main", "stop": "none"})
-  law(not s.rows("select 1 from mind where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
+  law(not s.rows("select 1 from agent where saved < (select max(row) from log)"), "no checkpoint came, so this proves nothing")
   s.again()
-  s.answer(s.ask("b", "close(2)")); s.rest()
-  law(not s.said("tick", acts=False) and s.file("ticked") is None, "the clock came", s.said("tick", acts=False), "and the hook wrote", s.file("ticked"))
+  s.answer(s.ask("b", "answer(2)")); s.rest()
+  law(not s.said("tick", calls=False) and s.file("ticked") is None, "the clock came", s.said("tick", calls=False), "and the hook wrote", s.file("ticked"))
 
 @case
 def build(s):
-  """In a session that an older build began, the answer of a person reached nobody and no copy of a mind started."""
+  """In a session that an older build began, the answer of a person reached nobody and no copy of an agent started."""
   root = s.folder / "older"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  for path in "guest/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/mind.py")):
+  for path in "interpreter/kernel.py", "text/engine.py", *(str(p.relative_to(root)) for p in root.glob("kits/*/agent.py")):
     if (old := subprocess.run(["git", "show", f"8840644:{path}"], cwd=ROOT, capture_output=True, text=True)).returncode: continue  # a kit that came later
     (root / path).write_text(old.stdout.replace("for name, code in kits:", "for name, code, *_ in kits:"))  # the host of today gives the settings too
   new = s.env; s.end(); shutil.rmtree(s.place)
   s.env = {**new, "FURB_ROOT": str(root)}; s.begin()
-  asks = s.ask("a", "x = 41\nclose([await prompt(int, 'Q', '@people'), x])")
-  runs = s.ask("b", "close((await bash('while ! test -f go; do sleep 0.01; done; echo ran')).strip())")
-  sleeps = s.ask("c", "await asyncio.sleep(2); close('awake')")
+  asks = s.ask("a", "x = 41\nanswer([await ask(int, 'Q', '@people'), x])")
+  runs = s.ask("b", "answer((await bash('while ! test -f go; do sleep 0.01; done; echo ran')).strip())")
+  sleeps = s.ask("c", "await asyncio.sleep(2); answer('awake')")
   s.question("Q")
   s.end(); s.env = new; s.begin_again()
   (s.work / "go").touch()
-  law(s.answer(runs) == "ran", "a command of the older build gave", s.said("close"))
-  copied = s.ask("d", "try: child = await fork('twin')\nfinally: await bash(f'echo {me.name} >> effect')\nclose(child)")
-  law(s.answer(copied) == "twin" and s.answer(s.ask("e", "close([me.name, x])", to="twin"), "twin") == ["twin", 41], "the copy says", s.said("close", "twin"))
-  law("refused" in s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "nine"})[0], "a value of another shape is taken")
+  law(s.answer(runs) == "ran", "a command of the older build gave", s.said("answer"))
+  copied = s.ask("d", "try: child = await fork('twin')\nfinally: await bash(f'echo {me.name} >> effect')\nanswer(child)")
+  law(s.answer(copied) == "twin" and s.answer(s.ask("e", "answer([me.name, x])", to="twin"), "twin") == ["twin", 41], "the copy says", s.said("answer", "twin"))
+  law("refused" in s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "nine"})[0], "a value of another type is taken")
   s.send({"key": "y", "to": "main", "answer": s.question("Q"), "value": 9})
-  law(s.answer(asks) == [9, 41], "the answer gave", s.said("close"))
-  law(s.answer(sleeps) == "awake", "the timer gave", s.said("close"))
+  law(s.answer(asks) == [9, 41], "the answer gave", s.said("answer"))
+  law(s.answer(sleeps) == "awake", "the timer gave", s.said("answer"))
   (s.work / "f").write_text("AB")
-  law(s.answer(s.ask("f", "t = await read('f')\nclose(str(await write(t.replace('A', 'C'))))")) == "CB", "a write gave", s.said("close"))
+  law(s.answer(s.ask("f", "t = await read('f')\nanswer(str(await write(t.replace('A', 'C'))))")) == "CB", "a write gave", s.said("answer"))
   s.again(); s.rest()
-  law(s.file("effect").split() == ["main"] and s.answer(s.ask("g", "close(x)")) == 41, "after one more start", s.file("effect"), s.said("close"))
-  law(not s.rows("select 1 from log where cut is not null and kind != 'answer'"), "steps were cut", s.rows("select kind, cut from log where cut is not null"))
+  law(s.file("effect").split() == ["main"] and s.answer(s.ask("g", "answer(x)")) == 41, "after one more start", s.file("effect"), s.said("answer"))
+  law(not s.rows("select 1 from log where undone is not null and kind != 'answered'"), "steps were cut", s.rows("select kind, undone from log where undone is not null"))
 
 @case
 def young(s):
-  """A copy of a mind that computes at that moment was that mind as it had been long before."""
-  s.answer(s.ask("a", "close(await chain('kid'))"))
-  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nclose(await fork('late', source='main'))", to="kid")
-  main = s.ask("c", "x = 41\nawait bash('touch go')\nn = 0\nfor i in range(12_000_000): n += i\nclose(n)")
+  """A copy of an agent that computes at that moment was that agent as it had been long before."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  kid = s.ask("b", "await bash('while ! test -f go; do sleep 0.01; done')\nanswer(await fork('late', source='main'))", to="kid")
+  main = s.ask("c", "x = 41\nawait bash('touch go')\nn = 0\nfor i in range(12_000_000): n += i\nanswer(n)")
   law(s.answer(kid, "kid", 60) == "late", "the copy has another name")
-  law(not [1 for said in s.said("close") if said[2] == main], "main was not computing any more, so this proves nothing")
-  law(s.answer(s.ask("d", "close(globals().get('x', 'x is not there'))", to="late"), "late", 60) == 41, "the copy lacks what its source did:", s.said("close", "late"))
+  law(not [1 for said in s.said("answer") if said[2] == main], "main was not computing any more, so this proves nothing")
+  law(s.answer(s.ask("d", "answer(globals().get('x', 'x is not there'))", to="late"), "late", 60) == 41, "the copy lacks what its source did:", s.said("answer", "late"))
 
 @case
 def stop(s):
   """A command that was stopped before its job had a folder still ran, and one that is stopped ends although the daemon is killed."""
-  s.answer(s.ask("a", "a = bash('echo ran > early'); stop(a.id); close(1)")); s.rest()
+  s.answer(s.ask("a", "a = bash('echo ran > early'); stop(a.id); answer(1)")); s.rest()
   time.sleep(0.5)
   law(s.file("early") is None, "the command ran after its stop had settled")
-  s.ask("b", "a = bash('echo begun > begun; sleep 1; echo ran > late')\nawait bash('while ! test -f begun; do sleep 0.01; done')\nstop(a.id)\nclose(2)")
+  s.ask("b", "a = bash('echo begun > begun; sleep 1; echo ran > late')\nawait bash('while ! test -f begun; do sleep 0.01; done')\nstop(a.id)\nanswer(2)")
   s.until("stop", 20, lambda: len(s.said("stop")) == 2)
   s.again(); s.rest()
   time.sleep(1.2)
@@ -262,66 +262,66 @@ def alarm(s):
   count = lambda: s.rows("select count(*) from log where cause = 0")[0][0]
   while count() < 29: s.send({"key": f"n{count()}", "to": "main", "stop": "none"})
   for wait in 1.5, 5, 15, 45:  # a busy machine can take longer to its checkpoint than a short timer lasts
-    id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); close('awake')")
-    while s.rows("select saved < (select max(row) from log) from mind")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
-    if not [1 for said in s.said("close") if said[2] == id]: break
+    id = s.ask(f"a{wait}", f"await asyncio.sleep({wait}); answer('awake')")
+    while s.rows("select saved < (select max(row) from log) from agent")[0][0]: s.send({"key": f"m{count()}", "to": "main", "stop": "none"})
+    if not [1 for said in s.said("answer") if said[2] == id]: break
   else: law(False, "each timer was due before its checkpoint, so this proves nothing")
   s.end(); time.sleep(wait + 0.1); s.begin_again()
   law(s.answer(id, most=10) == "awake", "another answer")
 
 @case
 def cancel(s):
-  """Who stopped a prompt that another mind asked left the asker waiting for ever."""
-  word = "try: got = await prompt(str, 'Q', {to}, craft=[\"await asyncio.sleep(60); close('A')\"])\nexcept Refused as why: got = f'refused: {{why}}'\nclose(got)"
-  for key, to, mind, kill in ("a", "await chain('kid')", "kid", True), ("b", "''", "main", False):
+  """Who stopped an ask that another agent asked left the asker waiting for ever."""
+  word = "try: got = await ask(str, 'Q', {to}, first_programs=[\"await asyncio.sleep(60); answer('A')\"])\nexcept Refused as why: got = f'refused: {{why}}'\nanswer(got)"
+  for key, to, agent, kill in ("a", "await start_agent('kid')", "kid", True), ("b", "''", "main", False):
     id = s.ask(key, word.format(to=to))
-    name = s.until("sleep", 20, lambda: [name for said, in s.rows(f"select said from waits where mind = '{mind}'") for name, names in json.loads(said).items() if names == ["clock"] and name != id])[0]
-    s.send({"key": f"stop {key}", "to": mind, "stop": name})
+    name = s.until("sleep", 20, lambda: [name for said, in s.rows(f"select said from waits where agent = '{agent}'") for name, names in json.loads(said).items() if names == ["clock"] and name != id])[0]
+    s.send({"key": f"stop {key}", "to": agent, "stop": name})
     if kill: s.again()
-    law(str(s.answer(id, most=10)).startswith("refused: "), "the asker got", s.said("close"))
+    law(str(s.answer(id, most=10)).startswith("refused: "), "the asker got", s.said("answer"))
 
 @case
 def wrong(s):
-  """A client answered for a mind, and with a value of another shape."""
-  s.answer(s.ask("a", "close(await chain('kid'))"))
-  id = s.ask("b", "close(await prompt(str, 'Q', 'kid', craft=[\"await asyncio.sleep(1); close('kid')\"]))")
+  """A client answered for an agent, and with a value of another type."""
+  s.answer(s.ask("a", "answer(await start_agent('kid'))"))
+  id = s.ask("b", "answer(await ask(str, 'Q', 'kid', first_programs=[\"await asyncio.sleep(1); answer('kid')\"]))")
   got = s.send({"key": "x", "to": "main", "answer": s.question("Q"), "value": "ada"})
-  law("refused" in got[0] and s.answer(id) == "kid", "a person answered for a mind:", got, s.said("close"))
-  id = s.ask("c", "close([await prompt(int, 'P', '@people'), await prompt(str, 'R', '@ada')])")
+  law("refused" in got[0] and s.answer(id) == "kid", "a person answered for an agent:", got, s.said("answer"))
+  id = s.ask("c", "answer([await ask(int, 'P', '@people'), await ask(str, 'R', '@ada')])")
   name = s.question("P")
   got = s.send({"key": "y", "to": "main", "answer": name, "value": "nine"})
-  law("refused" in got[0] and "'nine' is no int" in got[0]["why"], "a value of another shape:", got)
+  law("refused" in got[0] and "'nine' is no int" in got[0]["why"], "a value of another type:", got)
   got = s.send({"key": "y", "to": "main", "answer": name, "value": 9})
   law("kept" in got[0], "the right value after the wrong one:", got)
   name = s.question("R")
   got = s.send({"key": "z", "to": "main", "answer": name, "value": "bob"}, who="bob")
   law("refused" in got[0], "bob answered for ada:", got)
   s.send({"key": "z", "to": "main", "answer": name, "value": "mine"}, who="ada")
-  law(s.answer(id) == [9, "mine"], "the answers are", s.said("close"))
+  law(s.answer(id) == [9, "mine"], "the answers are", s.said("answer"))
 
 @case
 def twice(s):
   """Of two answers at once both read that they were kept."""
-  id = s.ask("a", "close(await prompt(str, 'Q', '@people'))"); name = s.question("Q")
+  id = s.ask("a", "answer(await ask(str, 'Q', '@people'))"); name = s.question("Q")
   got = s.send(*({"key": k, "to": "main", "answer": name, "value": k} for k in "xy"))
   law([[*one][0] for one in got] == ["kept", "refused"] or [[*one][0] for one in got] == ["refused", "kept"], "two answers at once:", got)
-  law(s.answer(id) == next(one["kept"] for one in got if "kept" in one), "the kept answer is another one:", got, s.said("close"))
+  law(s.answer(id) == next(one["kept"] for one in got if "kept" in one), "the kept answer is another one:", got, s.said("answer"))
 
 @case
-def keeper(s):
-  """When the keeper of a job was killed, its command went on past its limit, and the log said that it had ended."""
-  word = "try: got = str(await bash('echo ready > {n}; sleep {long}; echo late > {n}.late'{more}))\nexcept Refused as why: got = str(why)\nclose([got, (await bash('cat {n}.late', ok=(0, 1))).code])"
+def supervisor(s):
+  """When the supervisor of a job was killed, its command went on past its limit, and the log said that it had ended."""
+  word = "try: got = str(await bash('echo ready > {n}; sleep {long}; echo late > {n}.late'{more}))\nexcept Refused as why: got = str(why)\nanswer([got, (await bash('cat {n}.late', ok=(0, 1))).code])"
   def killed(key, long, more):
     id = s.ask(key, word.format(n=key, long=long, more=more))
     s.until("command", 20, lambda: s.file(key))
     job = next(p for p in (s.place / "jobs").iterdir() if f"> {key};" in (p / "job.json").read_text())
-    keeper, group = struct.unpack("<II", (job / "claim").read_bytes())
+    supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
     law(group, "the claim names no group")
-    os.kill(keeper, signal.SIGKILL)
+    os.kill(supervisor, signal.SIGKILL)
     return id, group
   id, group = killed("a", 3, ", timeout=1")
   why, code = s.answer(id)
-  law("longer than its limit" in why and code == 1, "past its limit the mind reads", why)
+  law("longer than its limit" in why and code == 1, "past its limit the agent reads", why)
   time.sleep(2.5)
   law(s.file("a.late") is None, "the command went on past its limit")
   id, group = killed("b", 1, "")
@@ -330,20 +330,20 @@ def keeper(s):
 
 @case
 def orphan(s):
-  """The keeper of a job was killed after its command had begun and before it wrote that down, and no stop and no limit ended the command."""
+  """The supervisor of a job was killed after its command had begun and before it wrote that down, and no stop and no limit ended the command."""
   def left(key, more):
-    id = s.ask(key, f"try: got = str(await bash('echo ready > {key}; sleep 6; echo late > {key}.late'{more}))\nexcept (Refused, asyncio.CancelledError) as why: got = str(why)\nclose(got)")
+    id = s.ask(key, f"try: got = str(await bash('echo ready > {key}; sleep 6; echo late > {key}.late'{more}))\nexcept (Refused, asyncio.CancelledError) as why: got = str(why)\nanswer(got)")
     s.until("command", 20, lambda: s.file(key))
     job = next(p for p in (s.place / "jobs").iterdir() if f"> {key};" in (p / "job.json").read_text())
-    keeper, group = struct.unpack("<II", (job / "claim").read_bytes())
-    s.end(); os.kill(keeper, signal.SIGKILL)
-    (job / "claim").write_bytes(struct.pack("<II", keeper, 0))  # as that moment leaves it
+    supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
+    s.end(); os.kill(supervisor, signal.SIGKILL)
+    (job / "claim").write_bytes(struct.pack("<II", supervisor, 0))  # as that moment leaves it
     s.begin_again()
     return id, group
   id, group = left("a", ", timeout=1")
-  law("longer than its limit" in s.answer(id, most=5), "past its limit the mind reads", s.said("close"))
+  law("longer than its limit" in s.answer(id, most=5), "past its limit the agent reads", s.said("answer"))
   id, group = left("b", "")
-  s.send({"key": "stop", "to": "main", "stop": s.until("act", 5, lambda: [name for _, name in s.acts() if name.startswith("bash")])[0]})
+  s.send({"key": "stop", "to": "main", "stop": s.until("call", 5, lambda: [name for _, name in s.calls() if name.startswith("bash")])[0]})
   s.until("end of the command", 5, lambda: subprocess.run(["ps", "-p", str(group)], capture_output=True).returncode)
   s.rest()
   law(s.file("a.late") is None and s.file("b.late") is None, "a command went on past its end")
@@ -351,125 +351,125 @@ def orphan(s):
 @case
 def message(s):
   """A placeholder was replaced in the text of any message."""
-  for n, text in enumerate(["prompt?", '["prompt",null,"int"]']):
+  for n, text in enumerate(["ask?", '["ask",null,"int"]']):
     [got] = s.send({"key": f"s{n}", "to": "main", "say": text})
     law(got.get("row"), "the place is", got)
-    law(s.said("say", acts=False)[-1][4] == text, "the message is", s.said("say", acts=False)[-1])
+    law(s.said("message", calls=False)[-1][4] == text, "the message is", s.said("message", calls=False)[-1])
 
 @case
 def people(s):
   """One key answered two questions, and an answer that came again after a kill was refused."""
-  one = s.ask("a", "close(await prompt(str, 'Q', '@people'))")
+  one = s.ask("a", "answer(await ask(str, 'Q', '@people'))")
   said = {"key": "ans", "to": "main", "answer": s.question("Q"), "value": "alpha"}
   first = s.send(said)
-  law(s.answer(one) == "alpha", s.said("close"))
+  law(s.answer(one) == "alpha", s.said("answer"))
   s.again()
   law(s.send(said) == first, "the same answer again:", s.send(said), "and first", first)
-  two = s.ask("b", "close(await prompt(str, 'Q2', '@people'))")
+  two = s.ask("b", "answer(await ask(str, 'Q2', '@people'))")
   got = s.send({**said, "answer": s.question("Q2")})
   law("refused" in got[0], "the same key answers another question:", got)
   s.send({**said, "answer": s.question("Q2"), "key": "other", "value": "beta"})
-  law(s.answer(two) == "beta", s.said("close"))
+  law(s.answer(two) == "beta", s.said("answer"))
   got = s.send({"key": "same", "to": "main", "say": "one"}, {"key": "same", "to": "main", "say": "two"}, {"key": "same", "to": "main", "say": "one"})
   law(sorted([*one][0] for one in got) == ["kept", "kept", "refused"], "one key for two messages:", got)
-  law("kept" in s.send({"key": "born", "to": "main", "say": "mine"})[0], "a key of furb stands in the way of a person")
+  law("kept" in s.send({"key": "created", "to": "main", "say": "mine"})[0], "a key of furb stands in the way of a person")
 
 @case
 def bad(s):
-  """An act with words of another type ended the session for ever, or emptied a file."""
+  """A call with words of another type ended the session for ever, or emptied a file."""
   (s.work / "kept").write_text("keep")
   id = s.ask("a", """got = []
 await read("kept")
-for one in files("some.txt"), act("write", "kept", None, ".", None), act("bash", 1), act("nothing"):
+for one in files("some.txt"), call("write", "kept", None, ".", None), call("bash", 1), call("nothing"):
   try: got.append(await one)
   except Refused as why: got.append("refused")
-close(got)""")
+answer(got)""")
   got = s.answer(id)
-  law(got == ["refused"] * 4 and s.file("kept") == "keep", "the mind reads", got, "and the file holds", repr(s.file("kept")))
+  law(got == ["refused"] * 4 and s.file("kept") == "keep", "the agent reads", got, "and the file holds", repr(s.file("kept")))
 
 @case
 def again(s):
   """A question from the command line printed the answer to the same question before it."""
-  (s.folder / "h/kits/scripted/words").write_text("import re\nn = len([t for t in turns if t[0].startswith('prompt') and 'repeat' in t[1]])\nclose(f'answer {n}')")
+  (s.folder / "h/kits/scripted/words").write_text("import re\nn = len([t for t in history if t[0].startswith('ask') and 'repeat' in t[1]])\nanswer(f'answer {n}')")
   got = [subprocess.run([FURB, "ask", "repeat"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=30).stdout.strip() for _ in range(2)]
   law(got == ["answer 1", "answer 2"], "the answers are", got)
 
 @case
 def itself(s):
   """A program that waited for itself, or two that waited for each other, made each later step fail, and nobody heard of it."""
-  one = s.ask("a", "got = (await bash('while ! test -f go; do sleep 0.01; done; echo packed')).strip()\nclose(got)")
-  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.acts()))
-  two = s.ask("b", "try: await asyncio.gather(*running.values(), return_exceptions=True)\nexcept Refused as why: close(str(why))\nelse: close('it waited')")
-  law("wait for itself for ever" in s.answer(two, most=10), "who waits for itself reads", s.said("close"))
-  first = s.ask("c", "first = asyncio.current_task()\nwhile 'second' not in globals(): await asyncio.sleep(0.05)\ntry: await asyncio.gather(second)\nexcept Refused as why: close(str(why))\nelse: close('went on')")
-  second = s.ask("d", "second = asyncio.current_task()\nwhile 'first' not in globals(): await asyncio.sleep(0.05)\ntry: await asyncio.gather(first)\nexcept Refused as why: close(str(why))\nelse: close('went on')")
+  one = s.ask("a", "got = (await bash('while ! test -f go; do sleep 0.01; done; echo packed')).strip()\nanswer(got)")
+  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
+  two = s.ask("b", "try: await asyncio.gather(*running.values(), return_exceptions=True)\nexcept Refused as why: answer(str(why))\nelse: answer('it waited')")
+  law("wait for itself for ever" in s.answer(two, most=10), "who waits for itself reads", s.said("answer"))
+  first = s.ask("c", "first = asyncio.current_task()\nwhile 'second' not in globals(): await asyncio.sleep(0.05)\ntry: await asyncio.gather(second)\nexcept Refused as why: answer(str(why))\nelse: answer('went on')")
+  second = s.ask("d", "second = asyncio.current_task()\nwhile 'first' not in globals(): await asyncio.sleep(0.05)\ntry: await asyncio.gather(first)\nexcept Refused as why: answer(str(why))\nelse: answer('went on')")
   got = sorted([s.answer(first, most=10), s.answer(second, most=10)], key=len)
   law(got[0] == "went on" and "wait for each other for ever" in got[1], "two that wait for each other read", got)
   (s.work / "go").touch()
-  law(s.answer(one, most=10) == "packed", "the program beside them gave", s.said("close"))
+  law(s.answer(one, most=10) == "packed", "the program beside them gave", s.said("answer"))
   s.rest()
-  law(not s.rows("select 1 from log where cut is not null"), "steps were cut", s.rows("select kind, cut from log where cut is not null"))
+  law(not s.rows("select 1 from log where undone is not null"), "steps were cut", s.rows("select kind, undone from log where undone is not null"))
 
 @case
 def alone(s):
   """A stop of a program that waited for others stopped all of them, and the program itself went on."""
-  one = s.ask("a", "got = (await bash('while ! test -f go; do sleep 0.01; done; echo packed')).strip()\nclose(got)")
-  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.acts()))
+  one = s.ask("a", "got = (await bash('while ! test -f go; do sleep 0.01; done; echo packed')).strip()\nanswer(got)")
+  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
   for n, wait in enumerate(("for t in others: await t", "await asyncio.gather(*others)", "await asyncio.gather(*others, bash('sleep 30'))", "async with asyncio.timeout(0.2): await asyncio.gather(*others)")):
-    two = s.ask(f"b{n}", f"others = [t for name, t in running.items() if name != word.get()]\nown{n} = word.get()\ntry:\n  {wait}\nexcept BaseException as why: close(type(why).__name__)\nelse: close('it waited')")
-    if n < 3: s.send({"key": f"stop{n}", "to": "main", "stop": s.answer(s.ask(f"n{n}", f"while 'own{n}' not in globals(): await asyncio.sleep(0.02)\nclose(own{n})"))})
-    law(s.answer(two, most=10) == ("CancelledError" if n < 3 else "TimeoutError"), "the program that is stopped gives", s.said("close"))
+    two = s.ask(f"b{n}", f"others = [t for name, t in running.items() if name != program.get()]\nown{n} = program.get()\ntry:\n  {wait}\nexcept BaseException as why: answer(type(why).__name__)\nelse: answer('it waited')")
+    if n < 3: s.send({"key": f"stop{n}", "to": "main", "stop": s.answer(s.ask(f"n{n}", f"while 'own{n}' not in globals(): await asyncio.sleep(0.02)\nanswer(own{n})"))})
+    law(s.answer(two, most=10) == ("CancelledError" if n < 3 else "TimeoutError"), "the program that is stopped gives", s.said("answer"))
   (s.work / "go").touch()
-  law(s.answer(one, most=10) == "packed", "the program that it waited for gave", s.said("close"))
+  law(s.answer(one, most=10) == "packed", "the program that it waited for gave", s.said("answer"))
 
 @case
 def undone(s):
-  """When each step of a mind failed, whatever its event was, the mind stood still for ever and read nothing of it."""
-  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "close([x, [t[1].strip() for t in turns if t[0].startswith('bash')], [t[1] for t in turns if t[0] == 'furb']])")
-  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.acts()))
+  """When each step of an agent failed, whatever its event was, the agent stood still for ever and read nothing of it."""
+  told = s.ask("b", "x = 41\nawait bash('while ! test -f go; do sleep 0.01; done; echo hi')", "answer([x, [t[1].strip() for t in history if t[0].startswith('bash')], [t[1] for t in history if t[0] == 'furb']])")
+  s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls()))
   deep = s.ask("a", """class Stuck(asyncio.Future):
   def cancel(self, msg=None): raise ValueError("it holds on")
-await Stuck()""", "close([t[1][-300:] for t in turns if t[0].startswith('from')])")
+await Stuck()""", "answer([t[1][-300:] for t in history if t[0].startswith('from')])")
   s.until("programs that wait", 20, lambda: len([1 for said, in s.rows("select said from waits") for _ in json.loads(said)]) == 2)
   (s.work / "go").touch()
   x, ends, why = s.answer(told, most=30)
-  law(s.rows("select 1 from log where cut is not null"), "no step failed, so this proves nothing")
+  law(s.rows("select 1 from log where undone is not null"), "no step failed, so this proves nothing")
   law(x == 41 and ends == ["hi"], "of the command and the names there is left", x, ends)
-  law(len(why) == 1 and "it holds on" in why[0] and "were let go: reply" in why[0].replace("craft", "reply"), "the mind reads", why)
-  law(s.answer(deep, most=20) == [], "a program that was let go ran on:", s.said("close"))
+  law(len(why) == 1 and "it holds on" in why[0] and "were let go: reply" in why[0].replace("first_programs", "reply"), "the agent reads", why)
+  law(s.answer(deep, most=20) == [], "a program that was let go ran on:", s.said("answer"))
   s.again()
-  law(s.answer(s.ask("c", "close(x + 1)")) == 42, "after that the mind gives", s.said("close"))
+  law(s.answer(s.ask("c", "answer(x + 1)")) == 42, "after that the agent gives", s.said("answer"))
 
 @case
 def chance(s):
-  """Each new session drew the same numbers, and so did a copy of a mind."""
-  draw = "close([random.random(), uuid.uuid4().hex, os.urandom(4).hex()])"
+  """Each new session drew the same numbers, and so did a copy of an agent."""
+  draw = "answer([random.random(), uuid.uuid4().hex, os.urandom(4).hex()])"
   word = "import os\nawait bash(f'echo {uuid.uuid4().hex} {random.random()}')\n" + draw
   mine, other = s.answer(s.ask("a", word)), Play("chance2")
   try: its = other.answer(other.ask("a", word))
   finally: other.daemon.kill(); other.daemon.wait(); shutil.rmtree(other.folder, ignore_errors=True)
   law(not {*mine} & {*its}, "two sessions draw", mine, its)
-  law(s.answer(s.ask("b", "close(await fork('kid'))")) == "kid", "the copy has another name")
+  law(s.answer(s.ask("b", "answer(await fork('kid'))")) == "kid", "the copy has another name")
   s.rest()
-  got = [s.answer(s.ask(f"c{mind}", draw, to=mind), mind) for mind in ("main", "kid")]
-  law(not {*got[0]} & {*got[1]}, "a mind and its copy draw", got)
+  got = [s.answer(s.ask(f"c{agent}", draw, to=agent), agent) for agent in ("main", "kid")]
+  law(not {*got[0]} & {*got[1]}, "an agent and its copy draw", got)
   s.again()
-  law(s.answer(s.ask("d", "close('played')")) == "played", "the session does not play again")
+  law(s.answer(s.ask("d", "answer('played')")) == "played", "the session does not play again")
 
 @case
 def early(s):
-  """The first command of a new session was refused, since its mind had not told its commands yet."""
-  s.end(); shutil.rmtree(s.place); shutil.rmtree(s.folder / "h/images")  # so its first mind takes a while to begin
-  s.start(); s.until("door", 120, s.open)
+  """The first command of a new session was refused, since its agent had not told its commands yet."""
+  s.end(); shutil.rmtree(s.place); shutil.rmtree(s.folder / "h/snapshots")  # so its first agent takes a while to begin
+  s.start(); s.until("socket", 120, s.open)
   got = s.send({"key": "x", "to": "main", "command": "/run 40 + 2"}, {"key": "y", "to": "main", "command": "/none"}, most=60)
   law(all("kept" in one for one in got), "the first commands are", got)
-  told = s.until("answers", 20, lambda: len(all_ := [said[4].strip() for said in s.said("tell")]) == 2 and all_)
+  told = s.until("answers", 20, lambda: len(all_ := [said[4].strip() for said in s.said("say")]) == 2 and all_)
   law(told == ["42", "no command has the name /none"], "the answers are", told)
-  law(s.rows("select 1 from log as a join log as b on b.key = 'born' where a.kind = 'command' and a.row > b.row"), "a command came before the birth")
+  law(s.rows("select 1 from log as a join log as b on b.key = 'created' where a.kind = 'command' and a.row > b.row"), "a command came before the creation")
 
 @case
 def newer(s):
-  """A copy that a kill and a new build kept from its birth went on as its source, and a stop of its birth left a mind that never began."""
+  """A copy that a kill and a new build kept from its creation went on as its source, and a stop of its creation left an agent that never began."""
   s.answer(s.ask("a", """n = 0
 for i in range(1_500_000): n += i
 async def later():
@@ -478,47 +478,47 @@ async def later():
 task = asyncio.create_task(later())
 a = fork('kid')
 stop(a.id)
-close(1)"""))
-  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+answer(1)"""))
+  s.until("copy", 40, lambda: s.rows("select 1 from agent where name = 'kid'"))
   s.end()
-  law(not s.said("born", "kid", acts=False), "the copy was born before the kill, so this proves nothing")
+  law(not s.said("created", "kid", calls=False), "the copy was created before the kill, so this proves nothing")
   law(s.file("effect") is None, "the timer of the source was over, so this proves nothing")
   time.sleep(1)
   root = s.folder / "newer"
   shutil.copytree(os.environ.get("FURB_ROOT", ROOT), root, ignore=shutil.ignore_patterns("target", ".git", "tmp"), symlinks=True)
-  with open(root / "guest/kernel.py", "a") as text: text.write("\n# newer\n")
+  with open(root / "interpreter/kernel.py", "a") as text: text.write("\n# newer\n")
   s.env = {**s.env, "FURB_ROOT": str(root)}
   s.begin_again()
-  law(s.answer(s.ask("b", "close(me.name)", to="kid"), "kid", 60) == "kid", "the copy takes itself for", s.said("close", "kid"))
+  law(s.answer(s.ask("b", "answer(me.name)", to="kid"), "kid", 60) == "kid", "the copy takes itself for", s.said("answer", "kid"))
   s.until("effect", 20, lambda: s.file("effect")); s.rest()
   law(s.file("effect").split() == ["main"], "the program of the source ran in", s.file("effect").split())
-  law(s.answer(s.ask("c", "close(furb.source[:8])")) == '"""furb:', "after another kernel the engine says that it is", s.said("close"))
+  law(s.answer(s.ask("c", "answer(furb.source[:8])")) == '"""furb:', "after another kernel the engine says that it is", s.said("answer"))
   texts = lambda: s.rows("select count(*) from log where kind = 'furb'")[0][0]
   was = texts()
-  s.again(); s.answer(s.ask("d", "close(1)"))
+  s.again(); s.answer(s.ask("d", "answer(1)"))
   law(was and texts() == was, "one more start gives the same texts again:", was, texts())
 
 @case
 def stillborn(s):
-  """A mind that could not begin kept its name and stood there for ever."""
-  [image] = [p for p in (s.folder / "h/images").iterdir() if p.suffix != ".json" and "window" not in p.name]
-  whole = image.read_bytes()
-  image.write_bytes(b"no image" * 9999)
-  word = "try: got = await chain('kid')\nexcept Refused as why: got = f'refused: {why}'\nclose(got)"
-  law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "a mind that cannot begin gives", s.said("close"))
-  image.write_bytes(whole)
-  law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("close"))
-  law(s.answer(s.ask("c", "close(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("close", "kid"))
+  """An agent that could not begin kept its name and stood there for ever."""
+  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
+  whole = snapshot.read_bytes()
+  snapshot.write_bytes(b"no snapshot" * 9999)
+  word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
+  law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
+  snapshot.write_bytes(whole)
+  law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
+  law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
 
 @case
-def turns(s):
+def history(s):
   """A write that was stopped kept the next one of its file from its turn, and two names of one file had a turn each."""
-  law(s.answer(s.ask("a", "a = write('g', '1'); stop(a.id)\nawait write('g', '2')\nclose('written')")) == "written" and s.file("g") == "2", "after a stopped write the file holds", s.file("g"))
+  law(s.answer(s.ask("a", "a = write('g', '1'); stop(a.id)\nawait write('g', '2')\nanswer('written')")) == "written" and s.file("g") == "2", "after a stopped write the file holds", s.file("g"))
   (s.work / "f").write_text("AB"); (s.work / "l").symlink_to("f")
   for n in range(6):
     got = s.answer(s.ask(f"l{n}", f"""t, u = await asyncio.gather(read("f"), read("l"))
 got = await asyncio.gather(write(t.replace("A", "A{n}")), write(u.replace("B", "B{n}")), return_exceptions=True)
-close([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
+answer([x if isinstance(x, str) else ["refused", str(x)] for x in got])"""))
     law(sum(isinstance(x, str) for x in got) == 1, "of two writes by two names there held", got)
   pipe, side = s.work / "p", s.work / "side"
   os.mkfifo(pipe); os.link(pipe, side); (s.work / "q").symlink_to("p")
@@ -527,36 +527,36 @@ await bash('while ! test -f swapped; do sleep 0.01; done')
 b = write((await read('q')).replace('theirs', 'yours'))
 await bash('sleep 0.5; echo > known')
 await asyncio.gather(a, b, return_exceptions=True)
-close([a.id, b.id])""")
+answer([a.id, b.id])""")
   fd = s.until("reader of the pipe", 20, lambda: hung(side))
   pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
   s.until("second write", 20, lambda: s.file("known"))
   os.write(fd, b"A"); os.close(fd)
   first, second = s.answer(id)
-  ended = [said[1] for said in s.said("done", acts=False) if said[1] in (first, second)]
+  ended = [said[1] for said in s.said("done", calls=False) if said[1] in (first, second)]
   law(ended == [first, second], "a write by a link did not wait for the one before it:", ended)
   law(s.file("p") == "yours", "after both the file holds", s.file("p"))
 
 @case
 def tables(s):
   """A log of an older build was changed with no version, and one of a newer build was opened as if it were known."""
-  law(s.answer(s.ask("a", "x = 41\nclose(x)")) == 41, "the first answer is", s.said("close")); s.rest()
+  law(s.answer(s.ask("a", "x = 41\nanswer(x)")) == 41, "the first answer is", s.said("answer")); s.rest()
   def change(*asks):
     db = sqlite3.connect(s.place / "log", isolation_level=None)
     try: return [db.execute(ask).fetchall() for ask in asks]
     finally: db.close()
-  shape = lambda: (s.rows("pragma user_version")[0][0], {name for name, in s.rows("select name from pragma_table_info('mind')")} >= {"clock", "chance"})
-  now, _ = shape()
+  tables_of = lambda: (s.rows("pragma user_version")[0][0], {name for name, in s.rows("select name from pragma_table_info('agent')")} >= {"clock", "chance"})
+  now, _ = tables_of()
   law(now > 0, "the log has no version")
   for n, gone in enumerate((["clock", "chance"], ["chance"], [])):  # the three logs that builds made before the first version
-    s.end(); change(*(f"alter table mind drop column {name}" for name in gone), "pragma user_version = 0"); s.begin_again()
-    law(s.answer(s.ask(f"b{n}", "close(x)")) == 41 and shape() == (now, True), "a log without", gone, "is now", shape(), s.said("close")); s.rest()
+    s.end(); change(*(f"alter table agent drop column {name}" for name in gone), "pragma user_version = 0"); s.begin_again()
+    law(s.answer(s.ask(f"b{n}", "answer(x)")) == 41 and tables_of() == (now, True), "a log without", gone, "is now", tables_of(), s.said("answer")); s.rest()
   s.end(); change(f"pragma user_version = {now + 1}")
   asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
   law(asked.returncode and "a newer furb" in asked.stderr, "of a log of a newer build furb says", asked)
   law(change("pragma user_version") == [[(now + 1,)]], "a log of a newer build has another version now")
   change(f"pragma user_version = {now}"); s.begin_again()
-  law(s.answer(s.ask("c", "close(x)")) == 41, "after all of them", s.said("close"))
+  law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
 
 @case
 def between(s):
@@ -567,109 +567,109 @@ def between(s):
     fd = s.until("reader of the pipe", 20, lambda: hung(side))
     os.write(fd, text); os.close(fd)
   os.mkfifo(pipe); os.link(pipe, side)
-  id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nclose(got)")
-  acts = lambda: [state for name, state in s.rows("select name, state from act") if name.startswith("write")]
-  for text, after in (b"A", acts), (b"A", lambda: any("[" in (state or "") for state in acts())), (b"theirs", lambda: True):
+  id = s.ask("a", "t = await read('p')\ntry: await write(t.replace('A', 'mine')); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)")
+  calls = lambda: [state for name, state in s.rows("select name, state from call") if name.startswith("write")]
+  for text, after in (b"A", calls), (b"A", lambda: any("[" in (state or "") for state in calls())), (b"theirs", lambda: True):
     give(text)
     s.until("next look at the pipe", 20, after)  # the look before it can still hold the pipe
-  law("changed while it was written" in s.answer(id), "a text that came between the plan and the write:", s.said("close"))
+  law("changed while it was written" in s.answer(id), "a text that came between the plan and the write:", s.said("answer"))
   pipe.unlink(); side.unlink()
   os.mkfifo(pipe); os.link(pipe, side)
-  id = s.ask("b", "a = write('p', 'mine')\nawait bash('while ! test -f swapped; do sleep 0.01; done')\nseen = str(await read('p'))\nawait bash('echo > known')\ntry: await a; got = 'written'\nexcept Refused as why: got = str(why)\nclose([seen, got])")
-  s.until("write", 20, lambda: any(name.startswith("write") and state for name, state in s.rows("select name, state from act")))
+  id = s.ask("b", "a = write('p', 'mine')\nawait bash('while ! test -f swapped; do sleep 0.01; done')\nseen = str(await read('p'))\nawait bash('echo > known')\ntry: await a; got = 'written'\nexcept Refused as why: got = str(why)\nanswer([seen, got])")
+  s.until("write", 20, lambda: any(name.startswith("write") and state for name, state in s.rows("select name, state from call")))
   pipe.unlink(); pipe.write_text("theirs"); (s.work / "swapped").touch()
   s.until("look at the new text", 20, lambda: s.file("known"))
   s.again()
   seen, got = s.answer(id)
-  law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
+  law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its agent saw the text of another:", seen, got, "and the file holds", s.file("p"))
 @case
 def retired(s):
-  """A chain that was ended went on with its command, left its asker waiting for ever, or gave its name to the next one."""
-  id = s.ask("a", """kid = await chain('kid')
-asked = prompt(str, 'work', kid, craft=["bash('echo begun > begun; sleep 2; echo ran > late')\\nawait prompt(str, 'Q', '@people')"])
+  """An agent that was ended went on with its command, left its asker waiting for ever, or gave its name to the next one."""
+  id = s.ask("a", """kid = await start_agent('kid')
+asked = ask(str, 'work', kid, first_programs=["bash('echo begun > begun; sleep 2; echo ran > late')\\nawait ask(str, 'Q', '@people')"])
 await bash('while ! test -f begun; do sleep 0.01; done')
-before = [m['name'] for m in await minds()]
+before = [m['name'] for m in await agents()]
 await retire(kid)
 try: got = await asked
 except Refused as why: got = str(why)
-close([before, got, [m['name'] for m in await minds()], 'work' in await read('mind:kid'), await chain('kid')])""")
-  law(s.answer(id, most=40) == [["kid", "main"], "kid was retired before it answered this", ["main"], True, "kid2"], "the asker got", s.said("close"))
-  got = s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
-  law("refused" in got[0], "a chain that has ended was asked:", got)
+answer([before, got, [m['name'] for m in await agents()], 'work' in await read('agent:kid'), await start_agent('kid')])""")
+  law(s.answer(id, most=40) == [["kid", "main"], "kid was retired before it answered this", ["main"], True, "kid2"], "the asker got", s.said("answer"))
+  got = s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
+  law("refused" in got[0], "an agent that has ended was asked:", got)
   s.rest(); s.again(); s.rest()
   time.sleep(2.2)
   law(s.file("late") is None, "its command went on")
-  law(s.answer(s.ask("b", "close([m['name'] for m in await minds()])")) == ["kid2", "main"], "after a start there live", s.said("close"))
+  law(s.answer(s.ask("b", "answer([m['name'] for m in await agents()])")) == ["kid2", "main"], "after a start there live", s.said("answer"))
 
 @case
 def leaves(s):
-  """A chain that ends itself has nobody left who hears that it did, so its act stayed open."""
-  id = s.ask("a", "try: got = await prompt(str, 'end', await chain('kid'), craft=['await retire(me.name)'])\nexcept Refused as why: got = str(why)\nclose(got)")
-  law(s.answer(id, most=40) == "kid was retired before it answered this", "the asker got", s.said("close"))
+  """An agent that ends itself has nobody left who hears that it did, so its call stayed open."""
+  id = s.ask("a", "try: got = await ask(str, 'end', await start_agent('kid'), first_programs=['await retire(me.name)'])\nexcept Refused as why: got = str(why)\nanswer(got)")
+  law(s.answer(id, most=40) == "kid was retired before it answered this", "the asker got", s.said("answer"))
   s.rest(); s.again(); s.rest()
 
 @case
 def halfway(s):
-  """A kill in the middle of the end of a chain left some of its acts open."""
+  """A kill in the middle of the end of an agent left some of its calls open."""
   met = 0
   for n in range(12):
-    id = s.ask(f"r{n}", f"""kid = await chain('kid')
-asked = prompt(str, 'work', kid, craft=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
+    id = s.ask(f"r{n}", f"""kid = await start_agent('kid')
+asked = ask(str, 'work', kid, first_programs=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
 await bash('while ! test -f up{n}; do sleep 0.01; done')
 await retire(kid)
 try: await asked
-except Refused: close({n})""")
-    s.until("work of the chain", 40, lambda: s.file(f"up{n}") is not None)
+except Refused: answer({n})""")
+    s.until("work of the agent", 40, lambda: s.file(f"up{n}") is not None)
     s.until("retire", 20, lambda: s.said("retire")[n:])
     time.sleep(0.002 * n)
     s.end()
-    met += any(name.startswith("retire") for _, name in s.acts())
+    met += any(name.startswith("retire") for _, name in s.calls())
     s.begin_again()
-    law(s.answer(id, most=40) == n, "the asker got", s.said("close"))
+    law(s.answer(id, most=40) == n, "the asker got", s.said("answer"))
     s.rest()
-    law(s.rows("select name from mind where base != ''") == [("main",)], "there live", s.rows("select name, base from mind"))
+    law(s.rows("select name from agent where base != ''") == [("main",)], "there live", s.rows("select name, base from agent"))
   law(met, "no kill met an end under way, so this proves nothing")
 
 @case
 def filtered(s):
-  """A copy that was killed between its making and its birth read what its filter had left out, or a filter that fails left a chain behind."""
-  s.answer(s.ask("old", "close(1)"))
+  """A copy that was killed between its making and its creation read what its filter had left out, or a filter that fails left an agent behind."""
+  s.answer(s.ask("old", "answer(1)"))
   id = s.ask("a", """n = 0
 for i in range(1_500_000): n += i
 other = asyncio.create_task(asyncio.sleep(0.5))
-close(await fork('kid', keep=[]))""")
-  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+answer(await fork('kid', keep=[]))""")
+  s.until("copy", 40, lambda: s.rows("select 1 from agent where name = 'kid'"))
   s.end()
-  law(not s.rows("select 1 from log where mind = 'kid' and key = 'born'"), "the copy was born before the kill, so this proves nothing")
+  law(not s.rows("select 1 from log where agent = 'kid' and key = 'created'"), "the copy was created before the kill, so this proves nothing")
   s.begin_again()
-  law(s.answer(id, most=60) == "kid", "the copy is named", s.said("close"))
-  seen = "close([me.name, any(t[0] == 'past' for t in turns), any('[close with' in t[1] and t[1].startswith('old') for t in turns)])"
-  law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("close", "kid"))
-  law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("close"))
-  law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda turns: 1 / 0)\nexcept ZeroDivisionError: close('raised')")) == "raised", "the fault of a filter", s.said("close"))
-  law(not s.rows("select 1 from mind where name = 'bad'"), "a filter that fails left a chain")
+  law(s.answer(id, most=60) == "kid", "the copy is named", s.said("answer"))
+  seen = "answer([me.name, any(t[0] == 'past' for t in history), any('[answer with' in t[1] and t[1].startswith('old') for t in history)])"
+  law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("answer", "kid"))
+  law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("answer"))
+  law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda history: 1 / 0)\nexcept ZeroDivisionError: answer('raised')")) == "raised", "the fault of a filter", s.said("answer"))
+  law(not s.rows("select 1 from agent where name = 'bad'"), "a filter that fails left an agent")
 
 @case
 def setup(s):
-  """A chain was asked before the programs of its setup had ended, and a copy of another chain took the model of who made it."""
-  got = s.answer(s.ask("a", """kid = await chain('kid', model='scripted/kid', craft=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
-got = await prompt(int, 'ready', kid, craft=['close(ready)'])
+  """An agent was asked before the programs of its setup had ended, and a copy of another agent took the model of who made it."""
+  got = s.answer(s.ask("a", """kid = await start_agent('kid', model='scripted/kid', first_programs=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
+got = await ask(int, 'ready', kid, first_programs=['answer(ready)'])
 twin = await fork('twin', source=kid)
-close([got, await prompt(str, 'model', twin, craft=['close(me.model)'])])"""), most=60)
-  law(got == [7, "scripted/kid"], "the chains gave", got)
+answer([got, await ask(str, 'model', twin, first_programs=['answer(me.model)'])])"""), most=60)
+  law(got == [7, "scripted/kid"], "the agents gave", got)
 @case
 def halts(s):
-  """A chain that could not go on left who asked it waiting, with no word of it."""
-  id = s.ask("a", "kid = await chain('kid')\nawait prompt(str, 'work', kid, craft=[\"await bash('touch up; sleep 60')\"])")
-  s.until("work of the chain", 40, lambda: s.file("up") is not None)
+  """An agent that could not go on left who asked it waiting, with no word of it."""
+  id = s.ask("a", "kid = await start_agent('kid')\nawait ask(str, 'work', kid, first_programs=[\"await bash('touch up; sleep 60')\"])")
+  s.until("work of the agent", 40, lambda: s.file("up") is not None)
   s.end()
   db = sqlite3.connect(s.place / "log")
-  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where mind = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
+  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where agent = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
   db.close()
   s.begin_again()
-  s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
-  s.until("word of it", 30, lambda: [1 for said in s.said("say", acts=False) if said[1] == "kid" and "cannot go on" in said[4]])
-  law([m["halted"] is not None for m in s.answer(s.ask("b", "close(await minds())")) if m["name"] == "kid"] == [True], "minds() shows", s.said("close"))
+  s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
+  s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
+  law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
 
 @case
 def far(s):

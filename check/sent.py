@@ -5,7 +5,7 @@ the link after a random number of bytes, also in the middle of a line. The daemo
 once it shows the message. At the end the log holds each message once, those of one window in the order in which they were typed, and each
 one showed as received within a second. A probe starts a program and syncs a file all the while: a message that is late while the probe too
 takes ten times as long as it mostly does says nothing about furb, so it is told apart, and more than one in fifty of them is a fault.
-Then two people each give a command at one time, to two minds that number it alike, and each must read the answer to his own.
+Then two people each give a command at one time, to two agents that number it alike, and each must read the answer to his own.
 
   uv run --no-project --with pyte python -B check/sent.py [messages] [seed]
   uv run --no-project --with pyte python -B check/sent.py --plant    the control: a proxy that loses a line and answers for the door must be seen"""
@@ -42,15 +42,15 @@ class Proxy:
 
   def stand(self):
     """Take the place of each new door of a daemon in one step, and leave it when that daemon is gone, so a client sees that nobody answers."""
-    door, real, new = (self.session / name for name in ("door", "real", "new"))
+    link, real, new = (self.session / name for name in ("door", "real", "new"))
     while not self.over:
       try:
-        now = door.stat().st_ino
+        now = link.stat().st_ino
         if now != self.mine:
-          real.unlink(missing_ok=True); os.link(door, real)
+          real.unlink(missing_ok=True); os.link(link, real)
           new.unlink(missing_ok=True)
           server = socket.socket(socket.AF_UNIX); server.bind(str(new)); server.listen(16)
-          self.mine = new.stat().st_ino; os.rename(new, door); self.note("stands at a new door")
+          self.mine = new.stat().st_ino; os.rename(new, link); self.note("stands at a new door")
           threading.Thread(target=self.serve, args=(server, real, self.mine), daemon=True).start()
       except FileNotFoundError: pass
       time.sleep(0.002)
@@ -86,8 +86,8 @@ class Proxy:
         while got := a.recv(1 << 16):
           if bound and len(got) >= left[0]: b.sendall(got[:left[0]]); self.cuts += 1; self.note("a cut"); break
           if bound: left[0] -= len(got)
-          if self.plant and bound and b'"say"' in got and self.chance.random() < 0.05:
-            client.sendall(b"".join(json.dumps({"kept": json.loads(line)["key"], "n": 1, "row": 1}).encode() + b"\n" for line in got.splitlines() if b'"say"' in line)); continue
+          if self.plant and bound and b'"message"' in got and self.chance.random() < 0.05:
+            client.sendall(b"".join(json.dumps({"kept": json.loads(line)["key"], "n": 1, "row": 1}).encode() + b"\n" for line in got.splitlines() if b'"message"' in line)); continue
           b.sendall(got)
       except (OSError, ValueError): pass
       for one in (client, behind):
@@ -113,7 +113,7 @@ def scene(number, many, seed, plant):
     env = {**os.environ, "FURB_HOME": str(base / "home"), "USER": "bob"}
     for n in range(many):
       if n % 5 == 4:
-        one = subprocess.Popen([FURB, "say", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        one = subprocess.Popen([FURB, "message", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         said.append((n, one))
         if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies while furb say talks"] += 1
         continue
@@ -137,7 +137,7 @@ def scene(number, many, seed, plant):
     proxy.over = True
     met["the link is cut"] = proxy.cuts
     db = sqlite3.connect(f"file:{w.session() / 'log'}?mode=ro", uri=True)
-    texts = [json.loads(line)[4] for line, in db.execute("select said from fact where kind = 'say' and cause = 0 and cut is null order by n")]; db.close()
+    texts = [json.loads(line)[4] for line, in db.execute("select said from entry where kind = 'message' and cause = 0 and undone is null order by n")]; db.close()
     count = collections.Counter(texts)
     want = [f"typed {n} end" for n in typed] + [f"told {n} end" for n, _ in said]
     if lost := [text for text in want if not count[text]]: wrong.append(f"{len(lost)} of {len(want)} are lost, such as {lost[:3]}")
@@ -153,19 +153,19 @@ def scene(number, many, seed, plant):
   return {"wrong": [f"{one} (in {base})" for one in wrong], "took": took, "met": met, "count": len(typed) + len(said)}
 
 def answers():
-  """What is wrong when two commands of one number run at once, one in each of two minds."""
+  """What is wrong when two commands of one number run at once, one in each of two agents."""
   s = Play("answers")
-  last = lambda mind: s.rows(f"select coalesce(max(row), 0) from log where mind = '{mind}'")[0][0]
+  last = lambda agent: s.rows(f"select coalesce(max(row), 0) from log where agent = '{agent}'")[0][0]
   try:
-    s.send({"key": "kid", "to": "", "command": "/chain kid"})
-    s.until("birth of the kid", 60, lambda: s.said("born", "kid", acts=False) and s.quiet())
+    s.send({"key": "kid", "to": "", "command": "/start_agent kid"})
+    s.until("creation of the kid", 60, lambda: s.said("created", "kid", calls=False) and s.quiet())
     for n in range(2000):
       if last("main") == last("kid"): break
       s.send({"key": f"even{n}", "to": min(("main", "kid"), key=last), "stop": "nothing"})
     row = last("main") + 1
-    slow = subprocess.Popen([FURB, "say", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    slow = subprocess.Popen([FURB, "message", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
-      s.until("the command of main", 30, lambda: s.rows(f"select 1 from fact where kind = 'command' and mind = 'main' and row = {row}"))
+      s.until("the command of main", 30, lambda: s.rows(f"select 1 from entry where kind = 'command' and agent = 'main' and row = {row}"))
       [got] = s.send({"key": "quick", "to": "kid", "command": '/run "-".join(["of", "kid"])'})
       if got.get("row") != row: return [f"the two commands have the rows {row} and {got}, so this proves nothing"]
       out = slow.communicate(timeout=60)[0]
