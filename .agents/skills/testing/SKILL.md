@@ -13,9 +13,10 @@ To hold a program at a read, let the file be a named pipe with a second hard lin
 While you change Rust, the window or a case, run `python3 check/all.py lint window:<scenario>,<scenario>! breaks:<case>`, all in one: it builds first and runs no case when the build fails. After a build joined to its checks by `;` had failed, eight scenarios ran on the program before the change, and each held.
 `python3 check/breaks.py --broke <revision> <case>` plays a case on an older build, and fails when the case holds there. A case that breaks prints the last rows of its log.
 `python3 check/accept.py --broke <revision> <criterion>` does the same with the check of a criterion.
-After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls.
+After a change of the engine, the kernel or a kit, run `check/orders.py 3000 <four new seeds>` once, which plays them at the same time. `cargo xtask check` plays the same 600 walks each time: on a main that it had passed, each of four other seeds broke a law. `check/orders.py --walk <number> <seed>` tells the walk that broke, each event with its calls, and `'--see=me.used'` what that is after each. A seed gives the same walk again only with the hash seed of the interpreter, which `orders.py` sets: in each process of Python a set of texts has another order.
 To prove a repair on the session that broke, copy its home and its room into the folders of a `Session` of `check/kills.py` and start the daemon there: a script stands in place of the model, and the log says whether the session goes on.
 See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets a fault that also warns reach the test. A test of a fix fails on the code before the fix.
+A check of a judge plays the good case first and ends when it is refused: a setup that is broken refuses each bad case too, so those refusals prove nothing.
 
 ## The pure core: try them all
 
@@ -41,6 +42,7 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Let two hold one thing in the random orders, then stop one: where each call has one that awaits it, no order shows what a stop takes from others.
 - A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the agent read.
 - Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
+- The planted faults of `check/orders.py` cost far more than its walks, so they play once on main after each landing, as the check `plants`. When you change that file or add a planted fault, play yours before it lands: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.

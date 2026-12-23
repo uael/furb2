@@ -16,8 +16,17 @@ def send(kind, *words):
   A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
-  out.append([kind, p and p.id, *words]); lines.append(line())
+  out.append(plain([kind, p and p.id, *words])); lines.append(line())
   return f"{kind}{loop.row + len(out)}"
+
+def plain(said):
+  """An effect as JSON holds it, taken at the line that says it. What JSON cannot hold is refused there, so it breaks no step, and what the program changes later is not in it."""
+  try:
+    text = json.dumps(said, allow_nan=False); got = json.loads(text)
+    if "\\ud" in text: json.dumps(got, ensure_ascii=False).encode()  # half of a pair is no character, and nothing outside reads it
+    return got
+  except (TypeError, ValueError, RecursionError) as why:
+    raise furb.Refused(f"{', '.join([str(why), *getattr(why, '__notes__', ())[:-1]])}. What a program gives travels as JSON: give str, int, float, bool, None, and lists and dicts of them, such as str(value)") from None
 
 def line():
   """The line of the program that says an effect, so a window can show the effect there. No log compares it, and none needs it."""
@@ -114,7 +123,7 @@ def leave(text, own=lambda context: context.get(program, "")):
     if t.id in furb.calls: furb.calls[t.id].cancel()  # nothing runs what its model still writes
     if who := t.by.who:
       back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
-    furb.wake(t.by)
+    furb._wake(t.by)
 
 def rest():
   """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
@@ -167,7 +176,7 @@ def undone(text, which=None):
       if a.by:
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
     furb.asks["room"].unread = True
-    for p in [*furb.asks.values()]: furb.wake(p)
+    for p in [*furb.asks.values()]: furb._wake(p)
 
 def back(to, model, stands, given):
   """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
@@ -180,7 +189,7 @@ def back(to, model, stands, given):
     a = furb.calls.pop(id, None)
     if id in furb.asks: furb.end(furb.asks[id])
     if a and not a.by:  # of a kit, whose work goes on: what it looked at is looked at again, and all else could happen twice
-      if a.what[0] in ("files", "read"): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
+      if a.what[0] in ("files", "read") or a.what[0] == "config" and not any(a.what[1][1:]): a.id = send(a.what[0], *a.what[1]); furb.calls[a.id] = a
       else: a.cancel()
   for a in furb.calls.values():
     if a.by:  # who awaited it is gone, so its end is told

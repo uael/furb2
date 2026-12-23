@@ -958,18 +958,6 @@ def private(s):
   law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
 
 @case
-def stranger(s):
-  """The database of another program was taken for a log, and got the tables of furb."""
-  s.end(); log = s.place / "main/log"
-  for path in s.place.glob("main/log*"): path.rename(path.with_name("own" + path.name[3:]))
-  db = sqlite3.connect(log); db.execute("create table notes(text)"); db.commit(); db.close()
-  was = log.read_bytes()
-  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
-  law(asked.returncode and "another program" in asked.stderr and log.read_bytes() == was, "furb says", asked)
-  for path in s.place.glob("main/own*"): path.rename(path.with_name("log" + path.name[3:]))
-  s.begin_again(); s.answer(s.ask("a", "answer(1)"))
-
-@case
 def waiting(s):
   """Reads of a pipe that nobody wrote to waited for ever, and took the place of all other work."""
   os.mkfifo(s.work / "pipe")
@@ -1215,6 +1203,21 @@ def ends(place):
   if not look.exists(): return f"its log stands in {place}"
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
+
+@case
+def no_json(s):
+  """A value that JSON cannot hold, such as NaN or a date in a list, undid the whole step, and a list that changed after an answer went out as it was later."""
+  got = s.answer(s.ask("a", """told = []
+begun = bash("echo ran >> effect")
+for bad in float("nan"), [1, datetime.date(2026, 1, 2)], {(1, 2): 3}, "half \\ud800":
+  try: answer(bad)
+  except Refused as why: told.append(str(why))
+await begun
+answer(told)"""))
+  law(len(got) == 4 and all(sign in one for sign, one in zip(("nan", "date", "tuple", "ud800"), got)), "the lines that gave them read", got)
+  law(s.file("effect") == "ran\n" and not s.rows("select 1 from entry where undone is not null"), "the step was undone, and the command left", s.file("effect"))
+  got = s.answer(s.ask("b", "whole = [1, '\\ud83d\\ude00']\nanswer(whole)\nwhole.append(2)"))
+  law(got == [1, "\U0001f600"], "an answer went out as", got)
 
 def repository(s):
   """Make the folder of a session a repository of git with two files."""

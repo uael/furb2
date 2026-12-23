@@ -1,4 +1,4 @@
-"""orders.py WALKS SEED [-v] [WORD ...], or orders.py SCENE: play events in random orders on the text that an agent runs, and check its laws after each one.
+"""orders.py WALKS SEED [--plants] [-v] [WORD ...], or orders.py SCENE: play events in random orders on the text that an agent runs, and check its laws after each one.
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
@@ -40,9 +40,12 @@ Each planted fault, of the core and of each kit, must break a law, or this check
 It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault. A planted fault whose place is gone is
 told before all.
 
-  orders.py WALKS SEED WORD...     plays the scenes and the planted faults whose name holds one of the words, and no walk of the right text
+  orders.py WALKS SEED             plays the walks and the scenes, and tells each planted fault whose place is gone. Each landing plays this
+  orders.py WALKS SEED --plants    plays the scenes and each planted fault, and no walk of the right text. It runs once on main after a landing
+  orders.py WALKS SEED WORD...     plays the same for the planted faults whose name holds one of the words: play yours before it lands
   orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
-  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its calls, up to the law that broke
+  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its calls, up to the law that broke. '--see=me.used' adds after each event
+                                   what that is by then, with walk, furb and me at hand, so nobody writes a script to look
   orders.py WORDS                  plays the scenes whose name holds these words, and tells all that the agent of a broken one read"""
 # /// script
 # requires-python = "==3.15.*"
@@ -50,6 +53,10 @@ told before all.
 # when = "change"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1"]
+# [tool.furb.plants]
+# when = "after"
+# reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
+# args = ["600", "1", "--plants"]
 # ///
 import ast, asyncio, fnmatch, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
@@ -894,9 +901,11 @@ def only(words):
 def say(seed, number):
   """One walk, event by event, for who looks for the cause of a law that broke."""
   short = lambda what, most: text if len(text := json.dumps(what)) <= most else f"{text[:most]} ..."
+  see = [word[6:] for word in sys.argv if word[:6] == "--see="]
   class Told(Walk):
     def holds(self, got):
       print(self.rows - len(got["calls"]), f"rule {self.rule}", short(self.told[-1], 240), *(f"\n    {short(call, 160)}" for call in got["calls"] if call[0] != "commands"), sep="  ")
+      for one in see: print(f"    {one} = {eval(one, {'walk': self, 'furb': self.furb, 'me': self.furb.me})!r:.600}")
       super().holds(got)
   fault, seen = walk(TEXTS, seed, number, Walk=Told)
   print(f"{fault}\nits last event: {short(seen[-1], 400)}" if fault else "no fault")
@@ -929,15 +938,18 @@ def one(given):
   wrong = {**TEXTS, owner: TEXTS.get(owner, KERNEL).replace(old, new)}
   try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
   except Exception as x: caught = f"a scene: {x!r}"
-  caught = caught or next((f for again in ("", " b", " c", " d") for n in range(walks) if (f := walk(wrong, f"{seed}{again}", n)[0])), None)  # a new kit or event changes each walk, so one seed misses by chance
+  if not caught:  # a new kit or event changes each walk, so one seed misses by chance
+    caught, name_, n = next(((f, s, n) for s in (f"{seed}{again}" for again in ("", " b", " c", " d")) for n in range(walks) if (f := walk(wrong, s, n)[0])), (None, "", 0))
+    if caught and (right := walk(TEXTS, name_, n)[0]): return False, f"planted in {owner}: {name}: NOT SEEN, since the right text breaks there too, as orders.py --walk {n} '{name_}' tells: {right[:300]}"
   return bool(caught), f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"
 
 def main(walks, seed):
   gc.collect(); gc.freeze()
-  bare, rows, named, planting = "--bare" in sys.argv, 0, any(word[0] != "-" for word in sys.argv[3:]), plants()
+  bare, rows, planting = "--bare" in sys.argv, 0, plants()
+  plays = "--plants" in sys.argv or any(word[0] != "-" for word in sys.argv[3:])
   if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in planting if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
   if not planting: print("no planted fault has these words in its name"); return 1
-  many = {"walk": 0 if named else walks, "scene": len(scenes_()), "plant": len(planting)}
+  many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
   with multiprocessing.get_context("fork").Pool(2 if bare else None) as pool:
     walked, scened, planted = (pool.imap(one, [(kind, seed, n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
     for fault, seen in walked:
@@ -947,6 +959,7 @@ def main(walks, seed):
     if bare: return 0
     if faults := [fault for fault in scened if fault]: print(*faults, sep="\n"); return 1
     print(f"{many['scene']} scenes, no fault")
+    if not plays: print(f"{len(planting)} planted faults have their place, and --plants plays them"); return 0
     told = [*planted]
   for caught, line in told:
     if not caught or "-v" in sys.argv: print(line)
@@ -955,6 +968,7 @@ def main(walks, seed):
   return missed > 0
 
 if __name__ == "__main__":
+  if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # as interpreter.c sets it, so a walk comes again as it was
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
   words = [word for word in sys.argv[1:] if word[0] != "-"]
   code = only(" ".join(words)) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])

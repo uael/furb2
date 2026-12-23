@@ -22,7 +22,6 @@ use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, BTreeSet}, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
-#[cfg(test)]
 mod counts;
 
 /// How often the files of the settings are looked at while somebody looks on or work runs, in seconds.

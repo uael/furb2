@@ -138,7 +138,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
   let supervisor = Supervisor(env::current_exe().map_err(|why| why.to_string())?);
   let end = job::run(&folder, &supervisor).await?;
   apart(move || {
-    let code = end.code;
+    let code = end.code.get();
     if reply {
       if end.how == How::Stopped {
         return furb_protocol::spent(&fs::read_to_string(folder.join("out")).unwrap_or_default()).map(ended).ok_or_else(|| "it was stopped".to_owned());
