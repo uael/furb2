@@ -323,10 +323,10 @@ held = [
   { law = "A `furb run` that ends or is cut ends its commands.", at = "crates/furb/src/main.rs", line = "job::stop_all(" },
   { law = "An agent that was asked once ends with its answer.", case = "kits/agents/check.py an agent that was asked once stays" },
   { law = "An agent that ends stops what ran for it.", case = "check/breaks.py leaves" },
+  { law = "A check removes what a run before it left.", at = "check/kills.py", line = "shutil.rmtree(old, ignore_errors=True)" },
 ]
 gap = [
   { law = "A write that was killed leaves no hidden copy in the folder of the person.", see = "kill the daemon around a large write: .<name>.<pid>.new stays", lane = "repair" },
-  { law = "A check removes what its last run left.", see = "du -sh ~/src/github.com/uael/tmp/furb-breaks: 7 GB", lane = "accept" },
 ]
 
 [[mistake]]
