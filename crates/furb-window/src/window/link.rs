@@ -9,7 +9,7 @@ use std::mem;
 /// How often a window says that it still stands, in seconds.
 const PING: f64 = 10.0;
 /// How long it waits before it starts the link again, by how many ended since one stood for long.
-const AGAIN: [f64; 5] = [0.0, 1.0, 2.0, 4.0, 8.0];
+const AGAIN: [f64; 6] = [0.0, 0.25, 1.0, 2.0, 4.0, 8.0];
 const LAST: f64 = 15.0;
 
 #[derive(Default)]
@@ -95,6 +95,10 @@ impl Link {
       match line {
         Some(line) if opened => {
           self.heard.get_or_insert(now);
+          // A session that kept what the person said does its work, so its next end is the first one again.
+          if line.starts_with("{\"kept\"") {
+            self.missed = 0;
+          }
           events.made(&["[\"line\",", line, "]"]);
         }
         Some(line) => {

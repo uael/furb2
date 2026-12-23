@@ -817,7 +817,8 @@ def receive(kind, *x):
       for shot in shots.values(): shot.asked = 0
       do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       me.told = False
-      for one in state("sent").values(): do("send", one["line"])
+      # In the order in which they were said: a window that began anew read them sorted by their keys, where 10 comes before 2.
+      for one in sorted(state("sent").values(), key=lambda one: (one["at"], len(one["line"]["key"]), one["line"]["key"])): do("send", one["line"])
     case ["lost", why]:
       if me.linked or not me.since: me.since = me.now
       me.linked, me.why, me.asking = False, why, False
