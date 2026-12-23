@@ -42,8 +42,8 @@ PLANTS = [
   ("a decorator is left out", "(@|#\\[|///)", "(#!)"), ("a definition ends at its bracket", 'not in ")]}"', 'not in "!"'), ("a definition runs into its outer end", "if depth(rows[m]) < depth(row) +", "if depth(rows[m]) + 1 == depth(row) +"),
   ("a method with no word such as def is not found", '[^()=;?]*\\{{"', '[^()=;?]*!"'), ("parameters on lines of their own hide a method", 'if head.endswith("("):', "if 0:"), ("a call that opens a block is a definition", "(?!(pub|if|for", "(?!(pub|for"),
   ("Markdown has no headings", "and _sections(rows, names) or", "and"), ("a comment in a fence is a heading", "elif head and not fence:", "elif head:"), ("a section runs into the next", "if len(head[1]) <= inner:", "if len(head[1]) < inner:"),
-  ("no line is near", "'' if seen else _nearest(self, old)", "''"), ("a pattern is no show", "grep(how) if isinstance(how, str) else how", "how"),
-  ("a gap has no number", "(n - 1 not in picked)", "0"), ("a line that moved differs", 'if op != "equal"', "if True"),
+  ("no line is near", "'' if seen else _nearest(self, old)", "''"), ("a pattern is no show", "picked = sorted({*(grep(how) if isinstance(how, str) else how)(rows)}", "picked = sorted({*how(rows)}"),
+  ("a gap has no number", "(n > 1 and n - 1 not in here)", "0"), ("a line that moved differs", 'if op != "equal"', "if True"),
 ]
 
 def faults(engine):

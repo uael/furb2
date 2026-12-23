@@ -114,6 +114,10 @@ def waits(texts, Walk):
   if "got 0" not in _all(w): return "what it gave is lost"
   w.say(""); _does(w, "say('it runs'); c = bash('cargo test')"); w.say(""); _does(w, "c.cancel()")
   if _open(w, "bash"): return "a stop leaves the one that waits"
+  w.say(""); _does(w, "say('once more'); c = bash('cargo test')"); w.say(""); _does(w, "stop(c.id)")
+  if _open(w, "bash") or "nothing named" in _all(w): return "a stop by its name leaves the one that waits"
+  w.say(""); _does(w, "stop(c.id)")
+  if "nothing named" not in _all(w): return "a stop of one that is over says nothing"
 
 def tells(texts, Walk):
   """An expert reads what is his and who else there is, once, and again after a compaction. The owner of the tools is told what costs all the most."""

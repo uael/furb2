@@ -52,7 +52,7 @@ PLANTS = [
   ("a copy that was read as another project stays one", "_copy_in(_folders(at), known | heads)", "_copy_in(tops, heads)"),
   ("who comes back reads nothing of the files that changed", "  if told: to_inbox(\"files\"", "  if 0: to_inbox(\"files\""),
   ("each message tells what changed", "loop().time() - was < _AWAY", "False"),
-  ("who comes back is asked before its files are looked at", "files([*knew], knew, 1, True), files([*knew], {}, 1, True)", "files([*knew], knew, 1), files([*knew], {}, 1)"),
+  ("who comes back is asked before its files are looked at", "_find([*knew], knew, 1), _find([*knew], most=1)", "_find([*knew], knew, 1, False), _find([*knew], most=1, first=False)"),
   ("a folder that was looked at counts as gone", "  if gone: gone -=", "  if 0: gone -="),
   ("a file for somebody else is read", 'for name in _FILES if not _left_out(path := f"{top}/{name}.md")]', 'for name in _FILES if (path := f"{top}/{name}.md")]'),
   ("a file for somebody else that was read binds on", "  _let_go([path for path in _seen if _left_out(path) and _holds(path)])\n", ""),

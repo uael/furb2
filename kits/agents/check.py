@@ -3,26 +3,49 @@ PROGRAMS = [
   "await start_agent('reader')", "a = fork('me')", "fork('cut', keep=lambda history: history[-3:])", "await start_agent('ready', first_programs=['print(1)', 'await bash(\"timed\")'])", "await fork('x', keep=['none'])",
   "await agents()", "await retire('kid')", "await cost()", "await consult(int, 'myself')", "await consult(int, 'both', fork(keep=lambda history: history[:4]))", "await handover()", "fork('x', keep=len, source='other')",
 ]
+WHO = ', "kept": true'  # an agent that a person begins stays, and one of an agent goes once it has answered: who did it, and no difference of the two doors
 WORDS = {("pause", "name"): ("agent1", "agent1"), ("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
 LINES = {
   "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
+  ("each agent thinks as long as who began it", 're.sub(r"/max$", "/high", me.model)', "me.model"),
+  ("an error pauses its agent", "def _pause(name, what,", "@on('done')\ndef _erred(id, value, error): error and _pause('', 'pause', error)\n\ndef _pause(name, what,"),
+  ("an agent that nobody uses stays in memory", 'await talk(me.name, end="rest")', "pass"),
+  ("the first agent goes to rest", 'return "by" in me.given and not', "return not"),
+  ("an agent of a person goes to rest", 'not me.given.get("kept") and ', ""),
+  ("an agent with which a person talks goes to rest", 'not getattr(me, "kept", False) and ', ""),
+  ("an older daemon is told a word that ends the agent", 'if any("rests" in one for one in await talk("", look="", agents=True)): ', ""),
+  ("a hundred judges work at once", 'while 0 < settings["most"] <= len(_judges)', "while False"),
+  ("a judge that ended wakes none that waits", "\n    over.set_result(None)", ""),
+  ("an agent begins as many as it likes", "  if not once and not person: _crowded()\n", ""),
+  ("one that answered counts as one that works", "to in me.begun: me.begun[to] = False", "to in me.begun: pass"),
+  ("one that is asked again counts as one that answered", "if fresh or name in asked]", "if fresh]"),
+  ("an agent goes to rest over a clock of its own", " and not any(h._context.get(asking) for _, _, h in loop().timers if not h.cancelled())", ""),
+  ("an agent at rest is let go again and again", "  me.idle = me.idle[0], None", "  me.idle = None"),
+  ("each event begins the time without work again", "since = loop().time() if since is None else since", "since = loop().time()"),
   ("a pause is told as a question", '. /wake goes on", [how], before_reply=True)', '. /wake goes on", [], before_reply=True)'),
   ("a reason is taken for the name of an agent", "if known else _pause(\"\", what, f\"{name} {why}\", minutes)", "if True else None"),
   ("a pause has no end", "loop().call_later(max(0, until", "loop().call_later(1e9 + max(0, until"),
+  ("a paused agent keeps what a person says to itself", '    _pause("", "wake")\n', ""),
+  ("the word of another agent ends a pause", '  if who[0] != "@" or to[:1] == "@": return\n', ""),
   ("a step wakes the agent for good", 'if kind == "reply" and getattr(me, "step", None): _held', 'if False: _held'),
   ("a copy reads what was left out", "  if cut: _leave(", "  if False: _leave("),
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a copy is taken from its source at another moment", "loop().row if source == me.name else 0", "0"),
+  ("work that is handed on loses its words", "await fork(label, _with(owed, keep))", "await fork(label, keep)"),
+  ("what an agent left stays for good", "if gone: await bash(", "if False: await bash("),
+  ("what was used yesterday goes", ' and now - one["at"] > old]', "]"),
+  ("the log of an agent goes with its files", " {at}/spares\"", " {at}\""),
+  ("the disk is looked through at each word", "  me.cleaned = now\n", ""),
   ("one that judges begins as any other", ' | ({"bare": True} if bare else {})', ""),
   ("nobody knows who made an agent", '{"by": me.name} | ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
   ("an agent that has ended is told as one that works", ' if ended or not one.get("ended")]', "]"),
   ("a model that nobody can ask is told as ready", ' if one["ready"]}', "}"),
-  ("an agent that was asked once stays", "  finally: created.add_done_callback(_ended)", "  finally: pass"),
+  ("an agent that was asked once stays", "    created.add_done_callback(_ended)\n", ""),
   ("an agent stays when who asked it was stopped before its creation", "  else: created.program = None", "  else: pass"),
   ("an agent that is not created is told as noise of Python", "await created)", "await asyncio.shield(created))"),
   ("an ask that is handed on is answered by nobody", "    if p.id in asks: answer(got, p.id)\n", "    pass\n"),
@@ -106,6 +129,24 @@ def hands(texts, Walk):
     give("pass"); w.give(name, value, error)
     if ("ask99" in w.answer_types) != bool(error): return f"after {value or error} the open asks are {[*w.answer_types]}"
     if error and not any(error in t[1] for t in w.furb.history + w.furb.inbox): return "it does not read why"
+  w, give = begun(texts, Walk); w.step("ask", "ask98", "int", "build the bridge", []); give("pass"); give("await handover(keep=[])")
+  [(_, (_, begin))] = waiting(w, "begin"); cut = w.furb.kits["agents"]._cuts[begin["given"]["cut"]]
+  if not cut or any(t[0] == "ask98" for t in cut): return f"the copy is told to go on with ask98 and does not read it: {[t[0] for t in cut]}"
+
+def lighter(texts, Walk):
+  """An agent that is begun for work never takes the effort max only since who began it has it. One that is told so gets it, and a copy keeps the model of its source, whose cache it reads."""
+  w, give = begun(texts, Walk); w.furb.me.model = "opus/max"; give("start_agent('hand'); start_agent('head', 'opus/max'); fork('copy')")
+  made = {words[0]: words[1]["model"] for _, words in waiting(w, "begin")}
+  if made != {"hand": "opus/high", "head": "opus/max", "copy": ""}: return f"from opus/max these begin: {made}"
+
+def erred(texts, Walk):
+  """No error pauses an agent. A file that is missing, a call that is refused and one that is cancelled each stand in its next turn, and it is asked again."""
+  for code, kind, said in ("await read('gone')", "read", "gone is not there"), ("stop('nobody')", "", "nothing named nobody runs"), ("c = bash('make')\nc.cancel()\nawait c", "", "stopped"):
+    w, give = begun(texts, Walk); give(code)
+    if kind: [(name, _)] = waiting(w, kind); w.give(name, None, said)
+    if held := [words for _, words in waiting(w, "ask") if words[0] == "@people"]: return f"after {code!r} it waits for people: {held}"
+    if not waiting(w, "reply"): return f"after {code!r} nobody is asked again"
+    if not any(said in t[1] for t in w.furb.history): return f"after {code!r} its next turn does not say {said!r}"
 
 def paused(texts, Walk):
   """A pause asks no model until somebody wakes the agent, and what runs goes on. A second one changes nothing. It carries what each window shows of it as a state: who, why and until when."""
@@ -114,8 +155,8 @@ def paused(texts, Walk):
   how = {"state": "paused", "who": w.furb.me.name, "why": "the tests are red", "until": 0, "wake": "/wake"}
   if [words[3] for _, words in held()] != [[how]]: return f"how it is paused is told as {held()} and not {how}"
   if "/wake" not in held()[0][1][2]: return f"a client that knows no state reads {held()[0][1][2]!r}"
-  [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.say("")
-  if waiting(w, "reply"): return "a model is asked while it is paused"
+  [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.step("message", "other", "", "", "how far are you")
+  if waiting(w, "reply") or not held(): return "a model is asked while it is paused, by the word of another agent"
   w.step("command", "@ada", "/step")
   if len(held()) != 1 or len(waiting(w, "reply")) != 1: return f"for a step there runs {w.open}"
   give("a = bash('more')"); [(more, _)] = waiting(w, "bash"); w.give(more, [0, "more"])
@@ -124,7 +165,7 @@ def paused(texts, Walk):
   if held() or not waiting(w, "reply"): return "it does not go on once a person wakes it"
   give("pass"); w.step("command", "@ada", "/pause minutes=30")
   if [words[3][0]["who"] for _, words in held()] != ["@ada"] or held()[0][1][3][0]["until"] != 2800.0: return f"a person who pauses it for a time is told as {held()}"
-  w.say(""); w.now = 2799.0; w.step("tick")
+  w.step("message", "other", "", "", "and now"); w.now = 2799.0; w.step("tick")
   if waiting(w, "reply"): return "it goes on before its time"
   w.now = 2801.0; w.step("tick")
   if held() or not waiting(w, "reply"): return f"its time is over, and there runs {w.open}"
@@ -139,11 +180,19 @@ def paused(texts, Walk):
     if held(): w.step("command", "@ada", "/wake")
   w.step("command", "@ada", "/step")
   if held() or waiting(w, "reply"): return f"a step of one that is not paused leaves {w.open}"
+  for before in "", "/step":
+    w.step("command", "@ada", "/pause"); w.step("message", "other", "", "", f"news {before}")
+    if before: w.step("command", "@ada", before)
+    if not held(): return f"it is not paused after {before}"
+    w.say("")
+    if held() or len(waiting(w, "reply")) != 1: return f"a person speaks to it after {before or '/pause'}, and there runs {w.open}"
+    if not any("The pause is over" in t[1] for t in w.furb.history[-6:] + w.furb.inbox): return "nobody is told that the pause is over"
+    give("say('here')")
 
 def crafted(texts, Walk):
   """The main agent runs the programs of the settings as its own first replies, before it hears anybody, and an agent that another one made runs none of them."""
   for given in {}, {"by": "main"}:
-    w = Walk(texts, ["agents"]); w.furb.kits["agents"].settings = {"first_programs": ["tool = 6", "print(tool * 7)"]}
+    w = Walk(texts, ["agents"]); w.furb.kits["agents"].settings = {"rest": -1, "most": 6, "clean": 7, "first_programs": ["tool = 6", "print(tool * 7)"]}
     w.step("created", "main", "haiku", given)
     ran = []
     while found := waiting(w, "first_programs"): [(name, words)] = found; ran += words[:1]; w.give(name, [words[0], 0])
@@ -164,7 +213,92 @@ def together(texts, Walk):
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
-SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
+def unused(texts, Walk):
+  """An agent that another one began rests once its last ask is answered, at once or after the time that is set, and nothing that a kit does begins that time again. The first agent, one that a person began or talks with, one that a kit keeps and one with work of its own stay. A daemon that does not know the word is not told it, since it would end the agent."""
+  def begins(given, **more):
+    w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "rest": 60, **more}; w.step("kit", *w.kits["agents"]); w.step("created", "judge", "haiku", given)
+    def give(code): w.give(waiting(w, "reply")[0][0], [code, 100])
+    return w, give
+  def asked(w): w.step("ask", f"ask{900 + w.rows}", "int", "from main", [])
+  def looks(w, one={"name": "judge", "rests": None}):
+    for name, _ in waiting(w, "agents"): w.give(name, [one])
+  made = {"by": "main"}
+  for given, more in ({}, {}), (made, {"rest": -1}), ({"by": "main", "kept": True}, {}):
+    w, give = begins(given, **more); asked(w); give("answer(1)")
+    if w.clock is not None: return f"with {given} and {more} a clock runs to {w.clock}"
+  w, give = begins(made); w.say(""); give("pass"); asked(w); give("answer(1)")
+  if w.clock is not None: return f"after a word of a person the clock runs to {w.clock}"
+  w, give = begins(made); asked(w); give("me.kept = True\nanswer(1)")
+  if w.clock is not None: return f"one that a kit keeps rests at {w.clock}"
+  w, give = begins(made, rest=0); asked(w); give("answer(1)")
+  if w.clock != 5: return f"with no time set the clock runs to {w.clock}"
+  w.tick(); looks(w)
+  if [words for _, words in waiting(w, "end")] != [["judge", "rest"]]: return f"with no time set it ends by {waiting(w, 'end')}"
+  w, give = begins(made, rest=0); asked(w); give("answer(1)"); w.tick(); looks(w, {"name": "judge"})
+  if waiting(w, "end"): return f"a daemon that knows no rest is told {waiting(w, 'end')}"
+  w, give = begins(made); asked(w); w.now = 500.0; give("await bash('make')")
+  if w.clock is not None: return f"while it works a clock runs to {w.clock}"
+  [(job, _)] = waiting(w, "bash"); w.give(job, [0, "made"]); w.now = 1000.0; give("answer(1)")
+  if w.clock != 4600.0: return f"after its answer the clock runs to {w.clock}"
+  w.now = 2000.0; w.step("kit", *w.kits["agents"])
+  if w.clock != 4600.0: return f"after a new text of a kit the clock runs to {w.clock}"
+  w.now = 3000.0; asked(w); give("answer(2)")
+  if w.clock != 6600.0 or waiting(w, "end"): return f"after another ask the clock runs to {w.clock}, and {waiting(w, 'end')}"
+  w.tick(); looks(w)
+  if [words for _, words in waiting(w, "end")] != [["judge", "rest"]] or w.clock is not None: return f"after its time {waiting(w, 'end')}, and the clock runs to {w.clock}"
+  w.give(waiting(w, "end")[0][0], True); w.step("kit", *w.kits["agents"])
+  if w.clock is not None or waiting(w, "end"): return f"while it rests the clock runs to {w.clock}"
+  w.now = 9000.0; asked(w); give("answer(3)")
+  if w.clock != 12600.0: return f"after an ask that woke it the clock runs to {w.clock}"
+  w, give = begins(made); asked(w); give("asyncio.get_running_loop().call_later(9000, print)\nanswer(1)")
+  if w.clock != 9000: return f"beside a clock of its own program its time runs to {w.clock}"
+  w, give = begins(made); asked(w); give("bash('serve')\nanswer(1)")
+  if w.clock is not None: return f"beside a command that it left to run the clock runs to {w.clock}"
+
+def crowd(texts, Walk):
+  """One agent began 43 readers for one list, and nobody ended those that had answered. Six may owe an answer at once: one more is refused with their names, one that answered is free again, consult() waits for a place, and a person begins as many as he likes."""
+  w, give = begun(texts, Walk); give("got = asyncio.create_task(asyncio.wait([asyncio.create_task(consult(int, f'is it {n}')) for n in range(14)]))")
+  answered = 0
+  while found := waiting(w, "begin") + waiting(w, "ask"):
+    if len(found) > 6: return f"{len(found)} judges work at once"
+    name, words = found[0]
+    if words[0] == "consult": w.give(name, f"consult{answered}")
+    else: w.give(name, 1); answered += 1
+  if answered != 14: return f"of 14 judges {answered} answered"
+  w, one = begun(texts, Walk)
+  def give(code): w.say(""); one(code)  # a person speaks, else replies that bring nothing new end in a question to him
+  give("[start_agent(f'a{n}') for n in range(6)]\nstart_agent('more')")
+  if len(waiting(w, "begin")) != 6 or not any("6 agents that you began have not answered yet: a0, a1" in t[1] for t in w.furb.history + w.furb.inbox): return f"these begin: {waiting(w, 'begin')}, and it reads {w.furb.history[-2:]}"
+  for name, words in waiting(w, "begin"): w.give(name, words[0])
+  give("one = ask(int, 'how many', 'a0')"); w.give(waiting(w, "ask")[0][0], 1); give("start_agent('more')")
+  if [words[0] for _, words in waiting(w, "begin")] != ["more"]: return f"after an answer these begin: {waiting(w, 'begin')}"
+  w.give(waiting(w, "begin")[0][0], None, "that name is taken"); give("start_agent('next')")
+  if [words[0] for _, words in waiting(w, "begin")] != ["next"]: return "one that could not begin keeps a place"
+  w.give(waiting(w, "begin")[0][0], None, "that name is taken")
+  give("two = ask(int, 'and now', 'a0')\nstart_agent('last')")
+  if "last" in str(waiting(w, "begin")): return "one that is asked again takes no place"
+  w.step("command", "@ada", "/start_agent mine")
+  if [words[1]["given"].get("kept") for _, words in waiting(w, "begin") if words[0] == "mine"] != [True]: return f"a person begins {waiting(w, 'begin')}"
+
+def cleaned(texts, Walk):
+  """What agents that nobody uses any more left on the disk goes by itself after the days that are set, once a day at the word of somebody to the first agent, and the log of each stays."""
+  w, day = Walk(texts, ["agents"]), 86400
+  w.step("created", "main", "haiku", {}); w.say("")
+  if waiting(w, "agents"): return "a new session looks for what is old"
+  w.now = 30.0 * day; w.say("")
+  [(name, _)] = waiting(w, "agents")
+  w.give(name, [{"name": n, "at": at * day, "ended": ended, "rests": rests} for n, at, ended, rests in (("main", 1.0, False, None), ("old", 1.0, True, None), ("idle", 2.0, False, 2.0), ("new", 29.0, True, None), ("busy", 1.0, False, None), ("a b", 1.0, True, None))])
+  if [words for _, words in waiting(w, "end")] != [["idle", "keep"]]: return f"these end: {waiting(w, 'end')}"
+  w.give(waiting(w, "end")[0][0], True)
+  [(_, words)] = waiting(w, "bash"); went = [row.partition("rm -rf ")[2] for row in words[0].split("\n")[1:]]
+  if went != [f"{at}/tmp {at}/jobs {at}/spares" for at in ("./old", "./idle", "'./a b'")]: return f"these go: {went}"
+  w.now += 3600; w.say("")
+  if waiting(w, "agents"): return "it looks again within the day"
+  for given, days in ({"by": "main"}, 7), ({}, -1):
+    w = Walk(texts, ["agents"]); w.kits["agents"][2] = {**w.kits["agents"][2], "clean": days, "rest": -1}; w.step("kit", *w.kits["agents"]); w.step("created", "main", "haiku", given); w.now = 30.0 * day; w.say("")
+    if waiting(w, "agents"): return f"with {given} and {days} days it looks for what is old"
+
+SCENES = {"what is left on the disk": cleaned, "an agent that nobody uses": unused, "many agents for one list": crowd, "first programs by the settings": crafted, "an effort that nobody named": lighter, "an error is no pause": erred, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The pointer on an agent of the list tells its model, and who began it when that is not main."""

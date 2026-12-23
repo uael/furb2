@@ -28,6 +28,7 @@ OURS = "agents"  # the core says this word of what it runs itself, so a kit of t
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module", ("text/engine.py", "guard"): "a word of Swift, which begins no definition",
   ("crates/furb-agent/src/host.rs", '"step"'): "the function of the kernel that takes an event", ("crates/furb-log/src/lib.rs", "`step`"): "a function there, which keeps an event",
   ("window/widgets.py", "wake"): "the field of a state that says which command ends it", ("window/widgets.py", "/wake"): "the command for a state that names none",
+  ("text/engine.py", "git"): "the program git, whose searches in a command it knows", ("check/orders.py", "git"): "the same program, in the commands of a scene",
   ("crates/furb-session/src/look.rs", '"git"'): "the program git, which lists the files of a folder",
   ("crates/furb-log/src/spares.rs", "`prove`"): "a function there, which reads a spare whole"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")

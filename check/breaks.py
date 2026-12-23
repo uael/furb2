@@ -1525,7 +1525,8 @@ tell(done={{"used": 1000, "usd": 0.5, "plan": True}})
   lost = lambda: [said for said, in s.rows("select said from entry where kind = 'done' and said like '%this reply was lost in the middle%'")]
   s.send({"key": "same", "to": "main", "say": "hi"})
   s.until("the reply whose text came again", 60, lambda: heard("whole 0")); s.rest(60)
-  ran = [said for said in s.said("write") if said[1] == "room"]
+  halted = {said[2] for said in s.said("stop")}  # a first write into a folder waits for its notes: a kit stops it and puts its own in its place
+  ran = [row for row, said in s.rows("select row, said from entry where kind = 'write' and undone is null and cause > 0") if json.loads(said)[1] == "room" and f"write{row}" not in halted]
   law(s.file("rest0") == "ran" and len(ran) == 2 and not lost(), "the same text again did not go on once", s.said("write"), lost())
   s.send({"key": "other", "to": "main", "say": "hi"})
   s.until("a reply after the one that was lost", 60, lambda: heard("goes on")); s.rest(60)
@@ -1667,6 +1668,8 @@ def main():
   for name, fault in broken: print(f"{name}: {inspect.getdoc(CASES[name])}\n  {fault}\n  what it did: python3 check/log.py {TMP / f'furb-breaks/{os.getpid()}/{name}'}")
   slow = sorted(told, key=lambda one: -one[2])[:5]
   print(f"{len(names)} cases, {len(broken)} break, and these took longest: {', '.join(f'{name} {took:.1f} s' for name, _, took in slow)}")
+  # The rows of the log above fill what a tail keeps, so the reason stands once more at the end.
+  for name, fault in broken: print(f"  {name}: {str(fault).splitlines()[0][:400]}")
   return bool(broken)
 
 if __name__ == "__main__": sys.exit(main())

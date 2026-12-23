@@ -46,7 +46,7 @@ What the model must see of this, beside the code itself:
 
 - The last line of each turn names what still runs for that ask and since when, so it never has to guess or to ask.
 - A path that starts with `furb:` reads any file that furb ships, the kernel too, so an agent can look up each thing that its text leaves out.
-- A path that starts with `$FURB_HOME/` is in the folder that furb keeps for the person, set or not. 92. Before, each agent started a process at its creation to ask where that folder is (45).
+- A path that starts with `$FURB_HOME/` is in the folder that furb keeps for the person, set or not. 92.
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
 Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
@@ -54,7 +54,7 @@ Each of these rules stands in the code. `check/orders.py` says which ones the ra
 **The code of what an agent calls: `inspect.getsource` (92).** It is what a model types unasked, it needs no path, and it gives what runs now, also after a kit or furb changed.
 `read("furb:kits/x/agent.py", defined("f"))` has 60: the agent must know the file, and reads the file and not what runs. It stays for whole files. The texts of furb, of the
 kernel, of each kit and of the library stand where Python looks for them, so a traceback has source lines too. To keep faults short, the agent reads the lines of its own
-programs and of kits, and the place itself only when furb did not refuse (85). Before, the last three frames stood there, so a fault inside `json` hid the line of the agent.
+programs and of kits, and the place itself only when furb did not refuse (85).
 
 **What Python cannot do in a sandbox is refused with the form that works (88).** `os`, `glob`, `pathlib`, `urllib` and `sys` are bound from the start, for their paths. Bound alone (55),
 `glob.glob("*")` gave `[]` and `os.path.exists(path)` gave False for a file that stands: a wrong fact that nobody told. Left out (30), a model imports them and meets the same.
@@ -106,8 +106,7 @@ for it anew each time and wrote the same care four times. A flag in the kit that
 
 ## Files in the hands of an agent
 
-A wall never takes a power that models use: an engine of 6,000 tokens that empowers wins over a small one. In 16,333 programs of models in furb-land from 19 to 22 December, `span` stands in 5,875, `read` in 5,842, `write` in
-3,332, `Text` in 2,281, `grep` in 886, `defined` in 418 and `differs` in 59.
+A wall never takes a power that models use: an engine of 6,000 tokens that empowers wins over a small one.
 
 | Option | Weight | Why |
 |---|---|---|
@@ -128,13 +127,17 @@ A wall never takes a power that models use: an engine of 6,000 tokens that empow
   program holds the whole text.
 - A show can be a pattern alone, as in furb-land, so `show="error"` is `show=grep("error")` (90). A wrong type at the call (40) teaches the
   same thing for one more reply.
+- **Exit 1 says that a search found nothing only when the last step is a search and nothing else in the line can have failed (88).** The command is read for that. To forgive none, with a word that a search found nothing (64), stopped 34 good programs of a day at an empty search. A word of a search anywhere in the line (0) let a failed build pass, and the next step ran.
+- A `Text` knows the folder in which it was read, and what it was made from, also through `+` (90). By its path alone (0) a program that changed `me.cwd` wrote into another file of that name. A text made by hand replaces what this program knew of the file, and none that another program brought while it ran.
+- A change of a text that stays, such as an `AGENTS.md`, is told by its words where a long line kept half of them, and else by its lines (86). A line of prose is a paragraph, so by lines alone (45) one new word told it twice: played again over a day, 723,000 letters became 417,000. Who changes such a line reads it from the file.
+- Two kits that give one verb: the later one answers, all are told once with the setting that turns one off, and the verb goes back to the other one when that goes (87). Refuse the second kit (50): all else that it brings is lost for one name.
 - A change of a text that is not there names the nearest line, so the next program can be right with no second read.
 - `defined` takes a name, its parameters and a brace for a method, and the headings of a file whose path ends as Markdown does. The lines of a
   `Text` keep its path for that (85). Refused: to guess Markdown from its lines (30), since `# word` is a comment in Python, and wrapped prose
   can begin with `class`. The patterns stand below the line that a model does not read at its start.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
-- One output holds 40,000 characters, and more is cut in its middle with a word that says so (88). Counted over 2,068 replies of a day of ten agents, with what later programs said of the part that a cut would take: a bound of 12,000 saves 2.0 % of all that was read and costs 4.5 %, since the middle was used in two of three outputs and each new look is one more request over the whole past, and one of 20,000 saves 0.7 % and costs 1.2 %. Text that stood there already is 0.9 %. Of 977 files shown after a write 42 were looked at again, so the changed lines are enough. The agents bound 62 % of their commands themselves.
+- One output holds 40,000 characters (88). A file that is longer comes in parts of whole lines: the head says `A PART of`, how many of the lines that were picked are not there, and the call for the next part. A command shows both ends, since its verdict stands last. Counted over 2,068 replies: a bound of 12,000 saves 2.0 % of what was read and costs 4.5 %, since two of three such middles were used later and each new look is one more request over the whole past. One of 20,000 saves 0.7 % and costs 1.2 %. Of 977 files shown after a write 42 were looked at again, so the changed lines are enough.
 - A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   it runs only when it is named.
@@ -154,12 +157,6 @@ and the one that both read right stayed. A close call went to the more common wo
 | history, inbox, unread | was `turns, news` | 90. Every model knows them |
 | `first_programs` | was `craft` | 90. `setup` (60) and `first_replies` (55) hide that programs run |
 | `hearer()`, asking, `to_inbox()` | was `heir(), mine, say()` | 80. Helpers that a model reads but never calls |
-| `cancel_deadlocked()`, `in_history()`, `shorten()` | was `free(), holds(), cut()` | 88. Each says its whole effect |
-| `test_on_past()`, `compact()` | was `trial(), shrink()` | 85. `replay()` (70) does not say that nothing changes |
-| entry, record, undone | was `fact, took, cut` | 85. As every log says it |
-| sandbox, snapshot, interpreter | was `heap, image, guest` | 90. The first two are what others call the same things |
-| supervisor, socket, instructions, widget | was `keeper, door, doctrine, part` | 90. One known word for each |
-| the kit agents | was `chains` | 88. `team` (72) says less of what it starts |
 | kit | the same | A ruling, so it stays |
 
 A session from before cannot be played, since its programs
@@ -169,6 +166,8 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 
 Each was believed, and a run or a question showed it false.
 
+- **A mark in the middle tells that a text was cut.** An agent went past it in a file of 409,590 letters, and noted that the file was read. The head says it now, and such a file is not written over by a text made by hand.
+- **A search in a command can be found by its word.** `npm test -w app > /dev/null` holds `test -w`, and `src/diff/main.c` holds `diff`: a failure passed for an empty search.
 - **A reply can run once it is whole.** This broke a ruling that the design had missed. Each statement now runs as soon as it is complete.
 - **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `interpreter/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `say()`. `check/replies.py` holds it.
 - **A reply that is no program raises.** A call of a tool written as JSON is a dict to Python: it ran, did nothing, and its agent read no word. A value alone and an `<invoke>` tag are now a fault that says what to write, and each other reply that Python cannot read is told what a reply is.

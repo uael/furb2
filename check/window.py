@@ -433,13 +433,13 @@ def effort(w):
   w.type("\x15/effort default\r"); w.until(r"to main +script(?! +high)")
 
 def paused(w):
-  """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says meanwhile waits and says so."""
+  """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says to it ends the pause."""
   w.until("to main +script"); w.type("/pause name= the tests are red\r")
   w.until("‖ paused  go on  by .*: the tests are red"); w.rest(0.3)
   assert "/wake goes on" not in w.text(), "the pause stands as a question:\n" + w.text()
-  w.type("are you there ?\r"); w.until("are you there .*waits"); w.rest(0.5)
-  assert "I am here" not in w.text(), w.text()
-  w.press(*w.find("go on")); w.until("I am here"); w.until("to main +script"); w.rest(0.5)
+  w.press(*w.find("go on")); w.until(r"(?s)\A(?!.*‖ paused)"); w.type("/pause name= once more\r")
+  w.until("‖ paused  go on  by .*: once more"); w.type("are you there ?\r")
+  w.until("The pause is over, since"); w.until("I am here"); w.until("to main +script"); w.rest(0.5)
   assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
 
 def asks(w):

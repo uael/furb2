@@ -270,11 +270,11 @@ async def _returned(id, to="", *_):
   was = getattr(me, "turned", None)
   if was is None or loop().time() - was < _AWAY or getattr(me, "files_since", None) == was or str(to)[:1] == "@" or _bare(): return
   me.files_since = was
-  knew = {path: sha for path, sha in _bases.items() if not re.match(r"\w+:", path) and path not in _seen and any(path in text for _, text in history)}
+  knew = {path: sha for path, sha in _bases.items() if not re.match(r"\w+:", path) and path not in _seen and any(path.removeprefix(f"{me.cwd}/") in text for _, text in history)}
   if not knew: return
-  changed, there = await asyncio.gather(files([*knew], knew, 1, True), files([*knew], {}, 1, True))
+  changed, there = await asyncio.gather(_find([*knew], knew, 1), _find([*knew], most=1))
   gone = {*knew} - {path for path, _ in there}
-  if gone: gone -= {_top(path) for path, _ in await files([f"{path}/*" for path in gone], {}, 1, True)}  # a folder is none
+  if gone: gone -= {_top(path) for path, _ in await _find([f"{path}/*" for path in gone], most=1)}  # a folder is none
   told = [f"{path} (gone)" if path in gone else path for path in knew if path in gone or any(path == one for one, _ in changed)]
   if told: to_inbox("files", f"While you were away these changed since you last read or wrote them, so read one again before you build on it: {', '.join(told[:20])}{f' and {len(told) - 20} more' * (len(told) > 20)}.")
 

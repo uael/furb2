@@ -14,10 +14,10 @@ class Refused(Exception):
 
 class Text(str):
   """A file as you hold it: a str with its path. Each change gives a new Text for write()."""
-  base = ""
+  base, at = "", "."
   def __new__(cls, path, text="", before=None):
     self = super().__new__(cls, text)
-    self.path, self.before = path, before
+    self.path, self.before, self.at = path, before, getattr(before, "at", me.cwd)
     return self
   @property
   def lines(self): return _Lines(self)
@@ -31,18 +31,15 @@ class Text(str):
     rows = self.lines
     if not 1 <= lo <= hi + 1 <= len(rows) + 1: raise Refused(f"{self.path} has {len(rows)} lines, and not {lo} to {hi}")
     rows[lo - 1:hi] = Text("", text).lines
-    return Text(self.path, "\n".join([*rows, ""]), self)
+    return Text(self.path, _ended(self, "\n".join([*rows, ""])), self)
   def insert(self, line, text): return self.edit(line, line - 1, text)
   def delete(self, lo, hi): return self.edit(lo, hi, "")
   def append(self, text): return self.insert(len(self.lines) + 1, text)
   def __str__(self): return self  # so print knows what you read already
   def undo(self): return self if self.before is None else self.before
   def show(self, how):
-    """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12."""
-    rows = self.lines
-    picked = {0, *(grep(how) if isinstance(how, str) else how)(rows)}
-    out = [f"@{n}\n" * (n - 1 not in picked) + row for n, row in enumerate(rows, 1) if n in picked]
-    print(f"{self.path}, {len(out)} of {len(rows)} lines\n" + shorten("\n".join(out)))
+    """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12. One output holds 40,000 characters: a longer one begins with A PART and the call for the rest."""
+    print(_shown(self, how))
 
 def span(lo=1, hi=-1):
   """Show the lines lo to hi. A number below 0 counts from the end."""
@@ -112,7 +109,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
     if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
-    if out.code not in (*ok, 141) and not (out.code == 1 and not out and re.search(r"\b(grep|rg|diff|cmp|test -\w)\b", command)):
+    if out.code not in (*ok, 141) and not (out.code == 1 and _unfound(command, out)):
       why = Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
       why.out = out
       raise why
@@ -121,16 +118,17 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
 
 def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds it whole, and you read the lines that show picks: none without one."""
-  return call("read", path, me.cwd, made=lambda got: _held(path, got), show=show)
+  return call("read", path, me.cwd, made=_held(path, me.cwd), show=show)
 def write(path, text: str = None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what you read or wrote there."""
-  if text is None: path, text = path.path, path
-  old, base = _origin(path, text)
-  return call("write", path, text, me.cwd, base, made=lambda _: _held(path, text), show=None if old is text else differs(old))
+  at = me.cwd
+  if text is None: path, text, at = path.path, path, path.at
+  old, base = _origin(path, text, at)
+  return call("write", path, text, at, base, made=_held(path, at, text), show=None if old is text else differs(old))
 
 def files(paths: list, known=None, most=0, before_reply=False):
   """The files at these paths, where * fits any name, as [path, text]. known maps a path to the sha256 of what you have, left out. most cuts each text."""
-  return call("files", paths, known or {}, most, me.cwd, before_reply=before_reply)
+  return call("files", paths, known or {}, most, me.cwd, made=_none(paths, known), before_reply=before_reply)
 
 def ask(answer_type, message, to="", first_programs=()):
   """Ask an agent for a plain value of answer_type: str, bool, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
@@ -155,11 +153,10 @@ def end(p):
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
-  if (name := getattr(name, "id", name)) in running | calls: _force(name)
-  elif p := asks.get(name):
+  if (name := getattr(name, "id", name)) in asks and name not in calls:
     send("stop", name)
-    _halt(p)
-  else: raise Refused(f"nothing named {name} runs")
+    _halt(asks[name])
+  elif not _force(name): raise Refused(f"nothing named {name} runs")
 
 def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place like "src/log.rs:12". Nobody reads what you print.
@@ -168,6 +165,7 @@ def say(text, to="", about=""):
   if p and to[:1] in "@": p.loud.discard(program.get())
   if p and to[:1] in "@": p.owed = False
   send("say", to, about, text)
+  for f in hooks["say"]: start(f, to, about, text)
   if not any(t[0] == program.get() and str(text) in t[1] for t in history): to_inbox("told", str(text))
 
 def forget(keep: list, text):
@@ -177,7 +175,7 @@ def forget(keep: list, text):
 
 def shorten(text, most=40000, row=0):
   half = most // 2
-  return text if len(text) <= most else f"{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent:{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
+  return text if len(text) <= most else f"[A PART: the first and last {half} of {len(text)} characters]\n{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at agent:{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
 
 def to_inbox(who, text, most=40000, row=0):
   """Put a text in your next turn."""
@@ -192,11 +190,11 @@ def print(*x, sep=" ", end=""):
   if p := asking.get(): p.loud.add(program.get())
   _new(p, re.sub(r"\d+", "", text))
   who = f"from {program.get() or me.name}"
-  if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000: text = inbox.pop()[1] + "\n" + text
+  if inbox and inbox[-1][0] == who and len(inbox[-1][1]) < 9000 > len(text): text = inbox.pop()[1] + "\n" + text
   to_inbox(who, text)
 
 def on(*kinds):
-  """Run a function after each event of these kinds, or at each "call", as a kit does."""
+  """Run a function after each event of these kinds, or at each "call" or "say" of yours, as a kit does."""
   def put(f):
     for k in kinds: hooks[k].append(f)
     return f
@@ -236,7 +234,7 @@ def _wake(p):
     if not a.heard:
       hearer(p).unread = True
       got = a.exception() or a.result()
-      told = (shorten(a.what[1][2], 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
+      told = (shorten(str(*a.what[1][2:3]), 400) + "\n" if a.what[0] == "ask" else "") + (f"{got.path} is done" if type(got) is Text else str(got))
       if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)
       if p.who: a.space.run(send, "say", p.who, p.id, shorten(f"{a.id}: {told}".strip()))
   p.ended.clear()
@@ -300,20 +298,70 @@ async def run(p, name, parts):
   if a := calls.get(name):
     a.said[1] = code
     a.cancel()
-  if p.loud or p.owed and "(" in code and not p.live(calls): p.unread = True
+  if p.loud or p.owed and ("(" in code or not code) and not p.live(calls): p.unread = True
   _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
-import time as _time
+import posixpath as _paths, time as _time
+
+_unread = {}  # by path the lines that a show had to leave out and that none has shown since
+
+def _shown(text, how, most=38000):
+  """The lines that how picks. When they are too long for one output, whole lines of them from the first on, and of a command from both ends, since its verdict stands last. The head says so, for a mark in the middle was read over, and a file of which a tenth was read passed for read."""
+  rows = text.lines
+  picked = sorted({*(grep(how) if isinstance(how, str) else how)(rows)} & {*range(1, len(rows) + 1)})
+  size, here, ends = 0, set(picked), type(text) is Out
+  if sum(len(rows[n - 1]) + 9 for n in picked) > most:
+    here = set()
+    for n in ([n for pair in zip(picked, picked[::-1]) for n in pair] if ends else picked):
+      if n not in here and (size := size + len(rows[n - 1]) + 9) > most: break
+      here.add(n)
+  left = [n for n in picked if n not in here]
+  key = _place(text.path, text.at)
+  if key in _unread or left and not ends: _unread[key] = _unread.get(key, set()) - here | {*left}
+  head = f"{text.path}, {len(here)} of {len(rows)} lines"
+  out = "\n".join(f"@{n}\n" * (n > 1 and n - 1 not in here) + rows[n - 1] for n in sorted(here))
+  if not left: return f"{head}\n{out}"
+  lo, hi = left[0], left[-1]
+  get = f"await read({text.path!r}, span({lo}, {hi}))" if key in _bases else f"(await {text.call}).show(span({lo}, {hi}))" if getattr(text, "call", "") else f"show(span({lo}, {hi})) of it"
+  if not here or len(rows[lo - 1]) > most: get = f"print((await read({text.path!r})).lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters" if key in _bases else f"print(it.lines[{lo - 1}][:{most}]), since line {lo} alone has {len(rows[lo - 1])} characters"
+  return f"A PART of {head}. {len(left)} that you picked are not here, from line {lo} to {hi}. You have not read them. The next part: {get}\n{out}"
+
+def _none(paths, known):
+  """A program reads which of its patterns no file fits, since an empty list looks like a folder with nothing in it. A kit looks for what may not be there."""
+  def made(got):
+    names = [path for path, _ in got] + [*(known or ())]
+    for p in paths if not kit else ():
+      if not any(re.fullmatch(re.escape(p).replace(r"\*", "[^/]*"), n) for n in names) and not (names and ".." in p): to_inbox("files", f"no file that is a text stands at {p}")
+    return got
+  kit = _maker() in kits
+  return made
+
+def _ended(old, text):
+  """A text with the line ends of the file that takes it: a program writes each as \\n, and a file of Windows has \\r\\n."""
+  return re.sub(r"(?<!\r)\n", "\r\n", text) if 0 < old.count("\n") == old.count("\r\n") else text
 
 _exact = Text.replace  # it holds no super(): a new text in an open agent gives this body a class of which no older Text is one
 
 def _replace(self, old, new, *count, **named):
   """The library takes a Text for any str, so there it replaces as a str does. What a program or a kit names must stand in it."""
   own = inspect.currentframe().f_back.f_globals
-  return (_exact if own is names or own.get("__name__") in kits else str.replace)(self, old, new, *count, **named)
+  if own is not names and own.get("__name__") not in kits: return str.replace(self, old, new, *count, **named)
+  if "\r" not in old: old, new = _ended(self, old), _ended(self, new)  # one that names a \r changes the line ends themselves
+  return _exact(self, old, new, *count, **named)
 
 _replace.__wrapped__, _replace.__doc__, Text.replace = _exact, _exact.__doc__, _replace
+
+def _unfound(command, out):
+  """Whether exit 1 says only that a search found nothing. The last step of a command alone gives its code, so that one must be a search, and nothing in it can have failed instead: a file that is read into it, or a step before &&, would say so in what it wrote."""
+  bare = re.sub(r"\\(.|\n)|'[^']*'|\"(\\.|[^\"\\])*\"", "x", command)
+  if "cd: " not in out: bare = re.sub(r"\bcd \S+ *(&&|\|\| *exit\b( \d+)?)", "\n", bare)
+  *_, step = ["", *[s for s in re.split(r"[;\n]|(?<![&>|])&(?![&>\d])", re.sub(r"([;\s]+(done|\})|[\s;)])+$", "", bare)) if s.strip()]]
+  if "||" in step or re.search(r"\b(exit|return|set -\w*e)\b", bare): return False
+  runs = [run.split("|") for run in re.sub(r"^\s*((do|!|time|\{|\w+=\S*)\s+|\(\s*)*", "", step).split("&&")]
+  finds, asks = r"\s*(git (-C \S+ |-\S+ )*)?([efz]?grep|rg)\b", r"\s*((git (-C \S+ |-\S+ )*)?(diff|cmp)\b|(test|\[) |xargs (-\S+ )*([efz]?grep|rg)\b)"
+  reads = r"\s*((git (-C \S+ |-\S+ )*(log|show|ls-files|ls-tree|status|branch)|cat|ls|find|echo|printf|head|tail|cut|sort|uniq|wc|sed|awk|tr|jq|ps)\b|$)"
+  return any(re.match(f"{finds}|{asks}", c) for run in runs for c in run) and all(re.match(finds if out and not i else f"{finds}|{asks}|{reads}", c) for run in runs for i, c in enumerate(run))
 
 def start(f, *x):
   """Run a hook: its calls belong to no ask, and its fault stops nothing. It gets as many words as it takes, so an event that gets one more breaks no kit that was written before."""
@@ -341,11 +389,11 @@ async def _statement(text, name):
     if late: raise late[0]
   match tree.body:
     case [ast.Assign(value=ast.Await() as one) as whole]:
-      one.value = ast.Call(ast.Name("_kept", ast.Load()), [one.value], [])
-      tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("_fails", ast.Load()), [], [])), whole))
+      one.value = ast.Call(ast.Name("kept by furb", ast.Load()), [one.value], [])
+      tree.body.append(ast.copy_location(ast.Expr(ast.Call(ast.Name("fails by furb", ast.Load()), [], [])), whole))
       ast.fix_missing_locations(tree)
   try:
-    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"_kept": _kept, "_fails": _fails})): await got
+    if got := eval(compile(tree, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names, ChainMap(names, {"kept by furb": _kept, "fails by furb": _fails})): await got
   except Exception:
     _fails()  # also when what came does not fit the names
     raise
@@ -369,10 +417,11 @@ def finish(a, value, error=None):
   try:
     if error: raise Refused(error)
     seen = value = a.made(value) if a.made else value
-    if isinstance(value, Text): value.told = a.what[0] == "write"
+    if isinstance(value, Text): value.told, value.call = a.what[0] == "write", a.id
     a.set_result(value)
   except Exception as why:
     seen = getattr(why, "out", None)
+    if seen: seen.how, seen.call = a.show, a.id  # and its fault tells the rest alone
     a.set_exception(why)
   if a.show and seen is not None:
     try: seen.told = a.space.run(seen.show, a.show) is None  # so a print of it adds nothing
@@ -427,20 +476,37 @@ def _begin(p, name):
   task.id, task.by, task.since = name, p, loop().time()
   return parts
 
-_bases = {}
+_bases, _news = {}, {}  # by file the digest of the text that you hold, and which program brought it, and when
 
-def _held(path, text):
-  """The Text of a file as it stands now. A text that a program makes for this path, in any way, replaces this one alone."""
-  own, text = text, Text(path, text)
-  text.base = _bases[path] = hashlib.sha256(text.encode()).hexdigest()
-  if getattr(own, "path", None) == path: own.base = text.base  # a program goes on from what it wrote, with or without what write() gave
-  return text
+Text.__add__ = lambda self, more: Text(self.path, str.__add__(self, more), self)  # a draft made with + still knows what it was made from
+Text.__radd__ = lambda self, more: Text(self.path, str.__add__(more, self), self)
 
-def _origin(path, text):
+def _place(path, at):
+  """The one name of a file, from whichever folder it was read."""
+  return path if at in ("", ".") or re.match(r"[/~$]|\w+:", path) else _paths.normpath(f"{at}/{path}")
+
+def _held(path, at, wrote=None):
+  """What makes the Text of a file as it stands after a read or a write. A text that a program makes for this path, in any way, replaces this one alone."""
+  who = program.get()
+  def made(got):
+    own, text, key = wrote, Text(path, got if wrote is None else wrote), _place(path, at)
+    text.at, text.base = at, hashlib.sha256(text.encode()).hexdigest()
+    if _bases.get(key) != text.base: _unread.pop(key, None); _news[key] = who, loop().time()
+    _bases[key] = text.base
+    if getattr(own, "path", None) == path and own.at == at: own.base = text.base  # a program goes on from what it wrote, with or without what write() gave
+    return text
+  return made
+
+def _origin(path, text, at):
   """The text that this one was made from, as a file last held it, with its digest."""
   old = text
   while not getattr(old, "base", "") and getattr(old, "before", None) is not None: old = old.before
-  return old, getattr(old, "path", "") == path and old.base or _bases.get(path)
+  key = _place(path, at)
+  own = isinstance(old, Text) and _place(old.path, old.at) == key and old.base
+  if not own and key in _bases and (left := _unread.get(key)): raise Refused(f"{path}: you read a part of it alone, and {len(left)} lines from {min(left)} to {max(left)} never, so this text would drop what you do not know. Read them: await read({path!r}, span({min(left)}, {max(left)})). Or change what read() gave, or write(Text({path!r}, text, that))")
+  who, since = _news.get(key, ("", 0))
+  if not own and program.get() in running and who != program.get() and since > running[program.get()].since: raise Refused(f"{path}: {who or 'another program'} brought a newer text of it while this program ran, which yours may not hold. Read it again: await read({path!r})")
+  return old, own or _bases.get(key)
 
 class _Lines(list):
   """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
@@ -521,14 +587,16 @@ def _awaits(a):
 
 def _force(name):
   """Stop by name. A program that went on after a stop is let go at the next one, also when that names its ask, which is over by then."""
-  if name in calls: return calls[name].cancel()
-  for t in [t for t in running.values() if name in (t.id, t.by.id)]:
+  a = calls.get(name) or names.get(name)  # a kit can let another call run in the place of one, which then stands in names alone
+  if isinstance(a, Call) and a.id == name and not a.done(): return a.cancel() or True
+  for t in (those := [t for t in running.values() if name in (t.id, t.by.id)]):
     if t.cancelling() and t is not asyncio.current_task(): leave(f"{t.id} went on after it was stopped", lambda context, id=t.id: context.get(program) == id)
     else: t.cancel()
+  return those
 
 def _halt(p):
   """Stop all that runs for an ask, but no call that another one awaits."""
-  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  for one in [x for x in (running | calls).values() if hearer(x.by) is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
   p.owed = p.unread = False  # in the room a person speaks next
   p.loud.clear()
   if p.id != "room": end(p)
@@ -558,6 +626,29 @@ def _picked(keep):
   if any(id(t) not in known for t in stay): raise Refused("a filter picks parts of the history that it is given, and makes none")
   return stay
 
+def _changed(old, text):
+  """What changed of a text, by its lines. A line of prose is a paragraph, so a long one that kept half of its words is told once and by its words, as `git diff --word-diff` does. What stayed shows only where that is."""
+  a, b, out = old.splitlines(), text.splitlines(), []
+  for group in difflib.SequenceMatcher(None, a, b).get_grouped_opcodes(1):
+    out.append(f"@@ line {group[0][3] + 1} @@")
+    for op, i, j, k, l in group:
+      if op == "equal": out += [f" {row[:80]}{'…' * (len(row) > 80)}" for row in a[i:j]]
+      else: out += _by_words("\n".join(a[i:j]), "\n".join(b[k:l])) or [f"-{row}" for row in a[i:j]] + [f"+{row}" for row in b[k:l]]
+  return "\n".join(out)
+
+def _by_words(old, new):
+  """The time grows with the square of what is compared, so a very long part is told by its lines."""
+  if not (old and new and 300 < len(old + new) < 40000): return
+  x, y = (re.findall(r"\S+\s*|\s+", t) for t in (old, new))
+  same = difflib.SequenceMatcher(None, x, y, False)
+  if same.ratio() < .5: return
+  out = ""
+  for op, i, j, k, l in same.get_opcodes():
+    gone, come = "".join(x[i:j]), "".join(y[k:l])
+    if op == "equal": out += gone if len(gone) < 150 else f"{gone[:60]}…{gone[-60:]}"
+    else: out += f"[-{gone}-]" * bool(gone) + f"{{+{come}+}}" * bool(come)
+  return [f"~{out}"]
+
 _stood = {}  # of each text that stays, the parts that gave it, each with the whole text as it was then
 
 def stand(name, text):
@@ -568,7 +659,7 @@ def stand(name, text):
     inbox[:] = [t for t in inbox if t is not part]  # a change that nobody read, of a text that is gone
   old = told[-1][1] if told else ""
   if text != old:
-    new = "\n".join(difflib.unified_diff(old.splitlines(), text.splitlines(), lineterm="", n=1)) if old and text else ""
+    new = _changed(old, text) if old and text else ""
     if text and not 0 < len(new) < len(text) + 300: told.clear(); new = text  # nearly all of it is new
     to_inbox("from " * bool(told) + name, new or "It is gone, so what it said holds no more.", 1 << 30)
     told.append((inbox[-1], text))
@@ -604,6 +695,7 @@ def _created(name, model, given=None, at=()):
   if was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
   asks["room"] = Ask("room", None)
+  _shared()
   if first_programs := me.given.get("first_programs"): receive("ask", "setup", "None", "Your setup, by who made you.", [*first_programs, "answer()"], name)
 
 _offered = []
@@ -644,7 +736,7 @@ def _nothing(p):
 def _task(p):
   """What cannot go on when this ask cannot, or None when only the people can help. An agent that cannot go on with a part asks so by a number of his own. No answer to it is here either, so it is the task for which he was asked."""
   if not re.match(r"\w+ cannot go on: ", next((text for name, text in [*history, *inbox] if name == p.id), "")): return p
-  return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][0] == p.asker and (task := hearer(a.by)) is not p), None)
+  return next((task for a in calls.values() if a.by and a.what[0] == "ask" and a.what[1][:1] == (p.asker,) and (task := hearer(a.by)) is not p), None)
 
 def _stuck(p, idle):
   """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
@@ -701,7 +793,11 @@ def _fault(x):
     if one.stack and one.stack[-1] not in own and (not own or one.exc_type_str != f"{__name__}.Refused"): own.append(one.stack[-1])
     one.stack = traceback.StackSummary.from_list([_brief(f) for f in own])
     told += [y for y in (one.__cause__, one.__context__, *(one.exceptions or ())) if y]
-  return "".join(told[0].format())
+  text, out = "".join(told[0].format()), getattr(x, "out", "")
+  if out and getattr(out, "told", 0) and (how := out.how):
+    seen = {*(grep(how) if isinstance(how, str) else how)(out.lines)}
+    text = text.replace(shorten(out, 8000), shorten("\n".join(row for n, row in enumerate(out.lines, 1) if n not in seen), 8000))
+  return text
 
 def _brief(f):
   """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark under a long line is paid."""
@@ -729,19 +825,38 @@ def load(name, code, settings=None):
     hooks.update(old)
     raise
   new.__all__ = [k for k, v in space.items() if k[0] != "_" and had.get(k) is not v and not isinstance(v, types.ModuleType)]
-  _drop(name)
-  kits[name] = new
+  _swap(name, new)
   _source(name, code)
-  names.update({k: space[k] for k in new.__all__})
+  if me.name: _shared()
   _offer()
   return {k: space[k] for k in new.__all__}
 
-def _drop(name):
-  """Take back the names that a kit gave, but not one that has another value by now."""
-  old = kits.pop(name, None)
-  for k in getattr(old, "__all__", ()):
-    if names.get(k) is getattr(old, k): del names[k]
-    if k in globals(): names.setdefault(k, globals()[k])
+def _swap(name, new=None):
+  """A kit takes the place of its version before, or goes. A name that two kits give is that of the later one, and the other has it again when that one goes. What you bound to a name yourself stays when a kit goes."""
+  old = kits.get(name)
+  if new: kits[name] = new
+  else: kits.pop(name, None)
+  for k in dict.fromkeys([*getattr(old, "__all__", ()), *getattr(new, "__all__", ())]):
+    was, now = (k in getattr(one, "__all__", ()) for one in (old, new))
+    if not (now or was and names.get(k) is getattr(old, k)): continue
+    names.pop(k, None)
+    if given := [getattr(one, k) for one in kits.values() if k in one.__all__]: names[k] = given[-1]
+    elif k in globals(): names[k] = globals()[k]
+
+_both = set()  # each verb that two kits give, as told
+
+def _shared():
+  """One of two kits with a verb of the same name hides the other, so that is told once: by the first agent to the people, and to each other agent."""
+  now, by = set(), {}
+  for name, one in kits.items():
+    for k in _verbs(one):
+      if k in by: now.add((*sorted((by[k], name)), k))
+      by[k] = name
+  for a, b, k in sorted(now - _both):
+    text = f"The kits {a} and {b} both give {k}(), and that of {by[k]} answers. /config kits.{a if by[k] == b else b}.on false turns the other one off"
+    if getattr(me, "given", None): to_inbox("kits", text)
+    else: say(text)
+  _both.clear(), _both.update(now)
 
 def teach(name, code, settings=None):
   """Load a kit and say what each of its verbs does."""
@@ -763,7 +878,8 @@ def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its calls. What it kept in me stays, for when it comes back."""
   old, gone = kits[name], [*_verbs(kits[name])]
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
-  _drop(name)
+  _swap(name)
+  _shared()
   for t in _tasks():
     if name in (getattr(t, "kit", None), getattr(t.get_coro().cr_frame, "f_globals", {}).get("__name__")): t.cancel()
   vars(old)["__name__"] = ""  # what its programs still do as they stop, such as the end of an agent, is not taken from them
@@ -771,7 +887,7 @@ def _off(name):
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
   stays.pop(f"kit {name}", None), _stood.pop(f"kit {name}", None)
-  to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(k for k in gone if not any(k in one.__all__ for one in kits.values())) or 'its hooks'}")
   _offer()
 
 def _verbs(kit):

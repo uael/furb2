@@ -27,6 +27,7 @@ CASES = [
   ('{"tool": "bash", "command": "ls"}', '# {"tool": "bash", "command": "ls"}\n' + VALUE), ('<tool_call>\n{"name": "bash",\n "wait": true}\n</tool_call>', '\n# {"name": "bash",\n#  "wait": true}\n' + VALUE + "\n"), ("-42", "# -42\n" + VALUE), ("[print(1)]", SAME), ("x", SAME),
 ]
 SPOKEN = [  # in the room
+  ("<parameter_check_placeholder>\n</parameter_check_placeholder>", SAME), ("\U0001f44d", "say('\U0001f44d')"),
   ("Done.", "say('Done.')"), ("The word is fb3ff816.\n\nOutput:\nfb3ff816\n", "say('The word is fb3ff816.\\n\\nOutput:\\nfb3ff816')"), ("- Fixed `total()` in cart.py (line 3).\n- It holds.", "say('- Fixed `total()` in cart.py (line 3).\\n- It holds.')"),
   ("y = foo bar", SAME), ('I look.\nawait bash("cd x"', SAME), ("if a\n  print(1)", SAME), ("I look.\nx = = 1", SAME), ("done", SAME), ("I look.\nx = 1", "# I look.\nx = 1"), ("", SAME),
 ]
@@ -36,7 +37,7 @@ ANSWERED = [  # of an ask that takes a str
   ("bash(ls -la)", False), ("import os,\nprint 1", False), ("for x in y print(x)", False), ("\n<parameter_placeholder>", False), ("<b>Fixed.</b>", True),
 ]
 PLANTS = [
-  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("a tag alone is the answer", "not ran and said and", "not ran and text.strip() and"), ("words are the answer once a program ran", " and not p.last", ""),
+  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("a tag alone is the answer, or a word to the person", "if said and (", "if text.strip() and ("), ("words are the answer once a program ran", " and not p.last", ""),
   ("words alone in the room raise", 'to == "say" and speech(rows) or', "False or"), ("a broken program is said in the room", '"=" not in row and ', ""),
   ("a broken statement is taken for words", "fault([row]) and not misspelled(row) and not keyword.iskeyword(row.split()[0]) ", "fault([row]) "), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows, ran))\n", ""),

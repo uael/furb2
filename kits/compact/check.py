@@ -142,7 +142,7 @@ def long(texts, Walk):
   for n in range(2):
     w.give(reply(), ["await compact()", 100]); w.give(next(n for n, a in w.open.items() if a[0] == "ask"), {"keep": [], "know": "in short"})
     said = [text for name, text in w.furb.history if name == "@ada"]
-    if len(said) != 1 or not said[0].startswith("Build the bridge.") or "Paint it red." not in said[0] or not 20_000 < len(said[0]) < 8000 * 3.1: return f"after compaction {n + 1} there stand of 40,000 letters {[len(text) for text in said]}"
+    if len(said) != 1 or "\nBuild the bridge." not in said[0][:200] or "Paint it red." not in said[0] or not 20_000 < len(said[0]) < 8000 * 3.1: return f"after compaction {n + 1} there stand of 40,000 letters {[len(text) for text in said]}"
     if not n and not re.search(r"read\('agent:\w+@\d+'", str([t for t in w.furb.history if t[0] == "past"])): return "nothing says where the whole message stands"
 
 def twice(texts, Walk):

@@ -1,8 +1,8 @@
-"""agents: others beside you, which work while you do. A fresh one judges well, since it knows only what you tell it. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values."""
+"""agents: others beside you. Do the work of your own part yourself, and take one for a judgment, a large reading, or work that would hold you up. A fresh one knows only what you tell it, so it judges well. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values. A long list goes to a few, each with a share."""
 
 def start_agent(label, model="", first_programs=(), bare=False):
-  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"] makes the owner of a folder. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
-  await agents() lists all and who began each, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
+  """Begin a fresh agent that you ask more than once, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"]. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
+  One that answered rests out of sight until you ask again. await agents() lists all, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
   return _begin(label, "", model, None, first_programs, bare)
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
@@ -11,17 +11,13 @@ def fork(label="fork", keep=None, source="", model="", first_programs=()):
 
 async def consult(answer_type, message, who=""):
   """Ask an agent for one answer, which ends it: a fresh bare one, or who, such as start_agent("judge", "haiku"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
-  created = who or start_agent("consult", bare=True)
-  if isinstance(created, str): (created := loop().create_future()).set_result(who)
-  else: created.program = None  # a stop of this still ends it
-  try: return await ask(answer_type, message, await created)
-  finally: created.add_done_callback(_ended)
+  return await _consult(answer_type, message, who)
 
 async def handover(label="work", keep=None):
   """Hand each ask that you owe to a fork, so that you are free to talk, as for long work. Its answers are yours."""
-  name = await fork(label, keep)
-  for p in [*asks.values()]:
-    if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
+  owed = [p for p in asks.values() if p.id not in ("room", "setup")]
+  name = await fork(label, _with(owed, keep))
+  for p in owed: loop().create_task(_hand(p, name))
   return name
 
 def pause(name="", why="", minutes=0):
@@ -33,12 +29,15 @@ def wake(name=""):
   return _pause(name, "wake")
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
+import shlex as _shlex
+
 async def agents(ended=False):
   """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
   return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
 
 def retire(name, delete=False):
   """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
+  me.begun.pop(name, None)
   return talk(name, end="delete" if delete else "keep")
 
 async def models():
@@ -85,23 +84,70 @@ def _stepped(kind, *_):
   """The one reply of a step is asked, so the next one waits again."""
   if kind == "reply" and getattr(me, "step", None): _held(me.step)
 
-def _begin(label, source, model, keep, first_programs, bare=False):
+_judges = set()  # one future for each consult() that has a place
+vars(me).setdefault("begun", {})  # each agent that this one began, and whether it was never asked
+
+async def _consult(answer_type, message, who):
+  await _place()
+  _judges.add(over := loop().create_future())
+  created = who or _begin("consult", "", "", None, (), True, once=True)
+  if isinstance(created, str): (created := loop().create_future()).set_result(who)
+  else: created.program = None  # a stop of this still ends it
+  try: return await ask(answer_type, message, await created)
+  finally:
+    created.add_done_callback(_ended)
+    _judges.discard(over)
+    over.set_result(None)
+
+async def _place():
+  """consult() waits here while as many work as the settings allow, so a program may ask a hundred at once. Who waits has no agent yet, and who works needs none of those that wait."""
+  while 0 < settings["most"] <= len(_judges): await asyncio.wait({*_judges}, return_when=asyncio.FIRST_COMPLETED)
+
+def _crowded():
+  """Who begins too many reads so at the line that begins the first of them: 43 readers of one list stood in a session at once, and 27 had answered long ago. It is refused and does not wait, since what it waits for could be the very program that begins them all and asks them after."""
+  asked = [to for a in calls.values() if a.what[0] == "ask" for to in a.what[1][:1]]
+  owe = [name for name, fresh in me.begun.items() if fresh or name in asked]
+  if 0 < settings["most"] <= len(owe): raise Refused(f"{len(owe)} agents that you began have not answered yet: {', '.join(owe)}. Do this one yourself, give one of them a longer list, or take consult(), which waits for a place. /config kits.agents.most says how many may work for you at once")
+
+@on("call")
+def _asked(kind, to="", *_):
+  """An agent that this one began owes an answer from its beginning on. Once it is asked, the open ask itself says so."""
+  if kind == "ask" and to in me.begun: me.begun[to] = False
+
+@on("message")
+def _spoken(who, to, *_):
+  """An agent with which a person talks is his, so it stays where he sees it. What he says ends its pause too: he never has to say /wake. The word of another agent ends none."""
+  if who[0] != "@" or to[:1] == "@": return
+  me.talked = True
+  if (a := getattr(me, "paused", None)) and not a.done():
+    _pause("", "wake")
+    say(f"The pause is over, since {who[1:]} spoke to me.")
+
+def _begin(label, source, model, keep, first_programs, bare=False, once=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
+  person = (getattr(asking.get(), "who", "") or "")[:1] == "@"
+  if not once and not person: _crowded()
   if keep is not None and source != me.name:
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
-  given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {})
+  given = {"by": me.name} | ({"kept": True} if person else {}) | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {})
   if keep is not None:
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in history if id(t) not in own]
-  begin = {"model": model or ("" if source else me.model), "given": given, "source": source, "row": loop().row if source == me.name else 0}  # a copy of you is you at the end of this step, and of another one as it stands
-  return talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  begin = {"model": model or ("" if source else re.sub(r"/max$", "/high", me.model)), "given": given, "source": source, "row": loop().row if source == me.name else 0}  # a copy of you is you at the end of this step, and of another one as it stands
+  a = talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  if once or person: return a
+  me.begun[label] = True
+  a.add_done_callback(lambda _: (a.cancelled() or a.exception()) and me.begun.pop(label, None))
+  return a
 
 @on("created")
 def _begun(*_):
   """A copy lets go of what its source left out for it, before anybody asks it."""
-  me.paused = me.step = None
+  me.paused = me.step = me.idle = None
+  me.kept, me.talked, me.begun, me.cleaned = False, False, {}, loop().time()
+  _judges.clear()
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
   if (own := settings["first_programs"]) and "by" not in me.given: receive("ask", "setup", "None", "Your setup, by the settings.", [*own, "answer()"], me.name)
@@ -109,11 +155,48 @@ def _begun(*_):
     if any(id(part) in cut for part, _ in told): stays.pop(name, None)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
 
+def _idle():
+  """Nobody waits for this agent and nothing of its own runs, no clock of a program either. The first agent, one that a person began or talks with, and one that a kit keeps by me.kept, such as an expert, are there to stay."""
+  return "by" in me.given and not me.given.get("kept") and not getattr(me, "kept", False) and not getattr(me, "talked", False) and [*asks] == ["room"] and asks["room"].state == "rests" and not running and not any(h._context.get(asking) for _, _, h in loop().timers if not h.cancelled())
+
+@on("created", "kit", "set", "call", "done", "stop", "rest")
+def _quiet(*_):
+  """One clock, from the moment since which nobody used this agent. What a kit does for itself or a new text of furb does not begin it again. At once is five seconds, so a second ask, or the first one of a new agent, finds it awake."""
+  since, clock = getattr(me, "idle", None) or (None, None)
+  if clock: clock.cancel()
+  if settings["rest"] < 0 or not _idle(): me.idle = None; return
+  if since is not None and not clock: return  # it is at rest until somebody uses it
+  since = loop().time() if since is None else since
+  me.idle = since, loop().call_later(max(0, since + (60 * settings["rest"] or 5) - loop().time()), lambda: start(_rests))
+
+async def _rests():
+  """The daemon lets the sandbox go and keeps all else, so a word, an ask, the end of a call or a copy finds this agent as it was."""
+  asking.set(None)  # what comes of it wakes nobody
+  me.idle = me.idle[0], None
+  if any("rests" in one for one in await talk("", look="", agents=True)): await talk(me.name, end="rest")  # an older daemon takes each word for an end
+
+@on("message")
+async def _cleans(*_):
+  """Once a day, when somebody speaks to the first agent. What an agent leaves is mostly its scratch folder, the output of its commands and the spare copies of its log, 95 MB in 135 for each of 144: its log alone holds its words."""
+  now, old = loop().time(), 86400 * settings["clean"]
+  if old < 0 or "by" in me.given or now - getattr(me, "cleaned", 0) < 86400: return
+  me.cleaned = now
+  gone = [one for one in await agents(ended=True) if (one.get("ended") or one.get("rests")) and now - one["at"] > old]
+  await asyncio.gather(*[retire(one["name"]) for one in gone if not one.get("ended")])
+  if gone: await bash('cd "$TMPDIR/../.." || exit\n' + "\n".join(f"[ ! -f {at}/log ] || rm -rf {at}/tmp {at}/jobs {at}/spares" for at in [_shlex.quote(f"./{one['name']}") for one in gone]))
+
 def _ended(created):
   if not created.cancelled() and not created.exception(): retire(created.result()).heard = True
 
+def _with(owed, keep):
+  """What a copy keeps that takes over these asks: the words of each stand in its past, whatever else was left out."""
+  if keep is None: return
+  own = {id(t) for t in _picked(keep)}
+  return lambda history: [t for t in history if id(t) in own or t[0] in {p.id for p in owed}]
+
 async def _hand(p, name):
   """An open ask waits for the copy as for any call, so a stop of it reaches the copy."""
+  if asks.get(p.id) is not p: return  # it was answered or stopped before the copy stood
   asking.set(p)
   try: got = await ask(p.answer_type, f"{p.id}, which you read above, is yours from here on. What already ran for it ends in {me.name}, so look at what stands before you start it again.", name)
   except Refused as why:

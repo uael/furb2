@@ -33,6 +33,7 @@ LINES = {
   "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/allow bob read": {"who": "bob", "may": "read"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
 }
 for one in CHECKS.values(): LINES |= getattr(one, "LINES", {})
+WHO = "|".join([r"@?\bada\b", r"\bagent\b", *(one.WHO for one in CHECKS.values() if hasattr(one, "WHO"))])
 PROGRAM = """
 import inspect
 try:
@@ -86,7 +87,7 @@ def came(walk, own):
   A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors. Nor is the
   size of the program itself, which stands in the past while a command does not. Who did it is the person by one door and the agent by the other.
   A call that a kit holds until the agent read what it needs, and sends again as it was, counts as sent once: a person has nothing to read first."""
-  one = lambda e: re.sub(r"\bit [\d,]+, |[\d,]+(?= tokens)|@?\bada\b|\bagent\b", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
+  one = lambda e: re.sub(r"\bit [\d,]+, |[\d,]+(?= tokens)|" + WHO, "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
   got = [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["say", "@ada", own]]
   for at in [n for n, said in enumerate(got) if said.startswith('["stop"')][::-1]:
     kind = json.loads(got[at])[2]

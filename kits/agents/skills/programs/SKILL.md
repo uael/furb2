@@ -27,8 +27,8 @@ await bash("make test", show=grep("FAIL|error", 3))
 | Always the same: a search, an edit, a build, a comparison | code |
 | A judgment on a text that you give whole: which of these, is this right, in one word | `consult(bool, question, start_agent("judge", "haiku"))`. It knows only what you wrote, so it judges the text and not your hopes |
 | A judgment that needs what you know | `ask(bool, question)` asks yourself, `consult(bool, question, fork())` asks a copy of you, and your own past stays as it is |
-| Work that needs what you know now, and whose steps nobody needs afterwards | a fork that ends with a value |
-| Work on a subject of its own, more than once | an agent that stays: `start_agent("tests", first_programs=[...])`. Ask it again next time, since what it has read is paid |
+| Work that needs what you know now | you. When it would hold you up and nobody needs its steps afterwards, a copy that ends with its answer: `consult(type, task, fork())` |
+| Work on a subject of its own, more than once | `start_agent("tests", first_programs=[...])`. It rests after each answer, so ask it again next time: what it has read is paid |
 
 Ask for a type, never for prose that you then read: `bool`, `typing.Literal["keep", "drop"]`, `{"ok": bool, "why": str}`. A program can go on from a value. Name each field by what the program then does: a yes to `ok` whose `why` asked for one change first was landed as a yes, so ask for `{"as_it_is": bool, "change": str}`.
 
@@ -104,6 +104,9 @@ await bash("gh pr checks --watch", timeout=1800, ok=range(256))
 
 A sleep of ten minutes costs ten minutes when the thing took one. Give `timeout` two or three times what it took before, and say what happens then: an hour for safety hides a hang.
 While it runs, do what needs none of it. An end wakes you by itself.
+What `bash12` wrote so far stands in `$TMPDIR/../jobs/bash12/out`: `await bash("tail -c 4000 $TMPDIR/../jobs/bash12/out")`.
+A command that asks something takes its answers from a pipe: `job = bash("mkfifo $TMPDIR/in; exec 3<>$TMPDIR/in; ./setup <&3")`, and `await bash("echo yes > $TMPDIR/in")` once its output asks.
+A server that must outlive your task begins with `&`: `bash("./server > $TMPDIR/server.log 2>&1 & echo $!")` ends at once with its number, and the server goes on until `kill` ends it.
 When several asks of yours rest on one thing, such as a landing, each of them is asked again until a program of its own waits. Bind `landed = asyncio.Event()`, let one program for each ask `await landed.wait()` and answer, and `landed.set()` where it is done.
 
 ## Habits from elsewhere that cost you here
@@ -111,9 +114,11 @@ When several asks of yours rest on one thing, such as a landing, each of them is
 | Habit | Here |
 |---|---|
 | One command in each reply | All that needs no judgment between, in one program |
-| A new worker for each item, with a long brief | A fork, which knows it, or `first_programs` that give the thing itself |
+| A new worker for each item, with a long brief | You, item by item. For a long list a few, each with a share: 43 readers of one list once stood side by side, and each read the same beginning. A fork knows the matter, and `first_programs` give the thing itself |
+| Several asks that one piece of work answers, each looked at in turn | Do the work under one of them, and let each other wait: `await landed.wait()` on one `asyncio.Event`, set when it stands. Else each is asked again whenever nothing of it runs: 47 replies in 15 minutes that only waited |
 | A list in prose that you tick | A list in a name, and a loop over it |
 | "Tell me how it goes" to an agent | `await` its answer. `read("agent:tests", span(-40))` shows what it does |
 | `long command \| tail` | `bash(command, show=span(-40))`: you see it fail by its own code, and your program keeps all of it |
+| A rename over thirty folders by `write()` or `>` in each | One script that `bash` runs once. A first change in a folder brings its agent files into your past: 25 of them were some 60,000 tokens |
 | To write file after file as you go | Make each new text first and write them together at the end, so a refusal leaves nothing half changed |
 | To read a file whole, for one line of it | `read(path, grep("word", 3))`. Your program holds all of it |
