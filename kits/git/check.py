@@ -152,11 +152,11 @@ SCENES = {"who comes back": back, "a repository from outside": outside, "a commi
 def reads(w):
   """A person opens the changes, writes at a line, and the agent gets the place, the line and his words. A restart keeps a comment that was not sent."""
   assert _shell("git init -q . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && printf 'one\\n2\\n' > a.py && echo fresh > b.py", "", w.room)[0] == 0
-  w.until("● script"); w.type("Go\r"); w.until("ready")
+  w.until("to main +script"); w.type("Go\r"); w.until("ready")
   w.type("/changes\r"); w.until("Changes  2 files|Changes  3 files"); w.until("− two"); w.until(r"\+ 2"); w.until("b.py")
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("say two\r"); w.until("say two"); w.until("1 comment")
   w.rest(0.8); w.kill(); w.daemon(); w.open()
-  w.until("● script"); w.type("/changes\r"); w.until("say two"); w.type("s"); w.until("sent 1 comment")
+  w.until("to main +script"); w.type("/changes\r"); w.until("say two"); w.type("s"); w.until("sent 1 comment")
   w.rest(0.5)
   assert any("a.py:2\n> 2\nsay two" in one for one in w.said()), w.said()
 
@@ -167,7 +167,7 @@ def shows_threads(w):
   (w.room / ".furb/git").mkdir(parents=True)
   (w.room / ".furb/git/.gitignore").write_text("*\n")
   (w.room / ".furb/git/threads.jsonl").write_text("\n".join(json.dumps(one) for one in [{"id": "T1", "at": "a.py:2", "who": "ada", "said": "why **two**"}, {"id": "T2", "at": "far.py:9", "who": "bob", "said": "and here"}]))
-  w.until("● script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here")
+  w.until("to main +script"); w.type("/changes\r"); w.until("why two"); w.until("far.py"); w.until("and here")
   x, y = w.find(r"\+ 2"); w.press(x + 2, y); w.rest(0.2); w.type("\r"); w.until("About a.py:2"); w.type("so it is\r"); w.until("g to GitHub"); w.until("p pull request"); w.until("esc closes")
   w.type("g"); w.until("GitHub did not take it"); w.until("so it is")
 
@@ -181,7 +181,7 @@ def shows_branch(w):
   for one in tools.iterdir(): one.chmod(0o755)
   got = _shell(f"git init -q -b door . && git config user.email a@b && git config user.name a && printf 'one\\ntwo\\n' > a.py && git add a.py && git commit -qm first && git init -q --bare {w.base}/far.git && git remote add origin {w.base}/far.git && git push -qu origin door && git worktree add -q -b side {w.base}/side && printf 'one\\n2\\n3\\n' > a.py", "", w.room)
   assert got[0] == 0, got
-  w.until("● script"); w.kill(); w.daemon()
+  w.until("to main +script"); w.kill(); w.daemon()
   w.size, w.env = (120, 30), {"PATH": f"{tools}:{os.environ['PATH']}"}; w.open()
   w.until(r"door  \+2  −1 "); assert "#128" not in w.text(), "the branch waited for GitHub"
   w.until(r"door  \+2  −1  #128 draft")
@@ -191,8 +191,8 @@ def shows_branch(w):
     w.read(0.05)
   assert opened.read_text() == "https://github.com/a/b/pull/128\n", "a press opened no pull request"
   w.press(*w.find(r"door  \+2")); w.until("Changes  1 file "); w.type("\x1b"); w.until(r"\A(?![\s\S]*Changes  1 file)")
-  w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"side +● script|side +.*● script"); assert "+2" not in w.text().split("\n")[0], w.text()
-  w.resize(60, 24); w.until("● script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
+  w.type(f"go {w.base}/side\r"); w.until("in the side"); w.until(r"\A[^\n]*\bside\b"); assert "+2" not in w.text().split("\n")[0], w.text()
+  w.resize(60, 24); w.until("to main +script"); assert "side" not in w.text().split("\n")[0], "a narrow top holds the branch"
 
 WINDOWS = {"shows_branch": ("me.cwd = history[-2][1].split()[1] if 'go ' in history[-2][1] else next(t[1] for t in history if t[1][:3] == 'go ').split()[1]\nawait bash('echo x > new')\nawait bash('rm new')\nsay('in the ' + 'side')", shows_branch), "shows_threads": ("say('ready')", shows_threads), "reads_changes": ("say('ready')", reads)}
 WINDOW_PLANTS = {"shows_branch": ('{"cwd": own.folders.get(state("view").agent, ".")}', '{"cwd": "."}')}

@@ -284,7 +284,7 @@ SCENES = {"one question at a time": once, "a past of a large model": large_model
 
 def shortens(w):
   """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
-  w.until("● script"); w.type("begin\r"); w.until("The harbor is done")
+  w.until("to main +script"); w.type("begin\r"); w.until("The harbor is done")
   w.type("/compact\r"); w.until("Chooses what stays of its past.*■ stop"); w.until("Made its past shorter")
   if "must shrink" in w.text() or "'know'" in w.text(): raise AssertionError("the question of the kit stands there as talk")
   w.type("go on\r"); w.until("The meadow is done"); w.until("Made its past shorter +1.0k to 1.0k tokens")

@@ -54,7 +54,7 @@ text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6
 - `row(text(..., w=20), text(..., grow=True))` puts widgets side by side. Give a column of a table its `w`, or each row has other columns.
 - `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu, `box(x, title=...)` a frame, `paged(x)` a view, `middle(x)` the center.
 - `edit(value, caret, hint=..., most=...)` goes to Rust as it is: its `lead` must be `pieces(("› ", "warn"))`, since a bare pair shows nothing.
-- `markdown(said)`, `python(code)`, `inline(line)` and `table(rows)` stand ready. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
+- `markdown(said)`, `python(code)`, `inline(line)` and `table(rows)` stand ready. What they give is kept for the next frame, so make a changed copy of such a node: a time that was put into one in place stood there twice. Text from a command goes through `plain()`, which takes out the signs that steer a terminal.
 - Give `python()` the whole statement and cut the pieces after it: a text that was cut first colors all that follows it wrong.
 - A sign can take two columns, so `len()` is no width. Let `w`, `cut` and `right` do it.
 - `column` gives what is left of the height to its one `feed` or `middle`. With too little room it cuts its tallest part. So a view counts its rows itself, and ends with `middle("")`:
@@ -121,7 +121,7 @@ A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a n
 ```python
 def ran(w):
   """A command stands in /ran with how it ended, and a press shows what it wrote."""
-  w.until("● script"); w.type("go\r"); w.until("It is done")
+  w.until("to main +script"); w.type("go\r"); w.until("It is done")
   w.type("/ran\r"); w.until("✗ echo wrong.*exit 3")
   w.press(*w.find("echo wrong")); w.until("(?m)^ +wrong$")
   w.type("\x1b\x1b"); w.until("It is done")
@@ -131,5 +131,5 @@ WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done
 A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
 A scenario that needs files of a person gives them as a third part, `{"path below home": text}`, and gets a `HOME` of its own, `w.base / "person"`.
 After `w.type("\x1b")` wait until the view is gone before you type on: an `esc` with a letter right behind it is `alt` and that letter, so the view stays and takes all that follows. `until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.
-Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. See the check fail once, with the act that it holds taken out.
+Seek what only the wanted state draws, since a program shows its words while it is still written. `find()` takes the first row that fits, so `writer +\d` finds the message `/start_agent writer` with its hour before the row of the agent. In a wide window the list stands beside the room, and the top no longer says `2 agents`. `to main +script` in the input says that the window is ready. See the check fail once, with the act that it holds taken out.
 A kit also has a `kit.toml` with `about` and `default`. The skill `kits` says the rest.

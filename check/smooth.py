@@ -64,7 +64,7 @@ def opened(turns, size, planted="", crowd=False):
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(planted); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
   w = window.Window(base, *size)
-  w.until("● script"); w.type("go\r"); w.until("ALL IS SAID"); w.rest(1.5)
+  w.until("to main +script"); w.type("go\r"); w.until("ALL IS SAID"); w.rest(1.5)
   return w
 
 def freed(w):

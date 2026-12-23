@@ -92,8 +92,8 @@ def judge(m):
   print("  two people from two logins, one of them the owner", flush=True)
   bob, ada = m.window("bob"), m.window("ada")
   try:
-    bob.until("● script", 30); ada.until("● script", 30)
-    ada.until("@bob is here"); bob.until("● @?ada")
+    bob.until("to main +script", 30); ada.until("to main +script", 30)
+    ada.until("@bob is here"); bob.until("ada here")
     # Each reads its own screen first, since a window waits for a terminal that takes nothing.
     bob.type("hello from afar\r"); bob.until("hello from afar"); ada.until("hello from afar"); bob.rest()
     ada.type("@bob lunch?\r"); ada.until("lunch\\?"); bob.until("lunch\\?")
@@ -103,7 +103,7 @@ def judge(m):
     print("  the link breaks and comes again, with the draft and what was said meanwhile", flush=True)
     for pid in links(m.base, "bob"): os.kill(pid, signal.SIGKILL)
     m.furb("say", "@people said while you were away")
-    took = bob.until("said while you were away", 20); bob.until("half a thought"); bob.until("● script")
+    took = bob.until("said while you were away", 20); bob.until("half a thought"); bob.until("to main +script")
     print(f"    after {took:.1f} s", flush=True)
 
     print("  the machine of bob falls asleep, and the others learn that he is gone", flush=True)
@@ -113,7 +113,7 @@ def judge(m):
     print(f"    after {m.until('@bob is gone', 90, ada):.1f} s", flush=True)
     for pid in asleep: os.kill(pid, signal.SIGCONT)
     ada.rest(0.5)
-    bob.until("● script", 40); ada.until("@bob is here", 40)
+    bob.until("to main +script", 40); ada.until("@bob is here", 40)
 
     print("  a right is taken away", flush=True)
     ada.type("/allow bob nothing\r")

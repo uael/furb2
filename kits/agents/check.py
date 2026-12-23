@@ -164,9 +164,11 @@ def together(texts, Walk):
 SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
-  """The list of agents names the model of each, and who began one that main did not begin."""
-  w.resize(160, 34); w.until("● script"); w.type("go\r")
-  w.until(r"fixture +script by tests"); w.until(r"main +script +\d")
+  """The pointer on an agent of the list tells its model, and who began it when that is not main."""
+  w.resize(160, 34); w.until("to main +script"); w.type("go\r")
+  w.until(r"fixture +sleep .*\ds"); w.rest(0.5)
+  w.point(*w.find(r"fixture +sleep .*\ds")); w.until("script  begun by tests")
+  w.point(*w.find(r"tests +waits for .*\ds")); w.until("script .*press shows its work")
   assert "by main" not in w.text(), w.text()
 
 WINDOWS = {"begun_by": ("""if me.name == "main": await ask(str, "Prove it", await start_agent("tests"))

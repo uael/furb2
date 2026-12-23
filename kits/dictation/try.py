@@ -77,7 +77,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
 
 # What a person does.
 
-def ready(w): w.until("● script"); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
+def ready(w): w.until("to main +script"); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
 def hold(w, seconds):
   """The bar is down for so long, and a terminal repeats it."""
   w.type(" "); end = time.monotonic() + seconds; w.rest(min(0.24, seconds))
@@ -91,8 +91,8 @@ def done(w):
     w.read(0.02)
 def input_(w):
   """The text of the input, without what the window says of the context at its right."""
-  rows = re.findall(r"(?:^ *▎.*\n?)+", w.text(), re.M)  # his messages in the room have the same bar, and the input is the last of them
-  return " ".join(re.sub(r" {2,}(no answer yet|(≈ )?[\d.,]+[kM]? read|(≈ )?[\d.]+% used) *$", "", rows[-1].replace("▎", " "), flags=re.M).split()) if rows else ""
+  rows = re.findall(r"(?:^ *┃.*\n?)+", w.text(), re.M)  # his messages in the room have the same bar, and the input is the last of them
+  return " ".join(re.sub(r" {2,}(Context ▸.*|━+|\$[\d.,]+.*|no answer yet|(≈ )?[\d.,]+[kM]? read|(≈ )?[\d.]+% used) *$", "", re.sub(r"(?m)^ *┃ (to|answers) .*", "", rows[-1]).replace("┃", " "), flags=re.M).split()) if rows else ""
 def all_(text, least):
   """Each word from the first on stands once, up to the last that was said."""
   got = re.findall("|".join(WORDS), text.lower())
@@ -124,10 +124,10 @@ def case_types(w, fake):
 
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
-  w.until("● script"); w.until("ctrl\\+space dictates")
+  w.until("to main +script"); w.until("⌃space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
   assert not re.search(r"● \d", w.text()) and not fake.asked, w.text()
-  w.type("a \x00"); w.until("enter or ctrl\\+space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
+  w.type("a \x00"); w.until("↵ or ⌃space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
   w.type("\r"); done(w)
   text = input_(w)
   assert re.fullmatch(r"a [A-Z ]+ and b", text), text
@@ -140,7 +140,7 @@ def case_click(w, fake):
   def click(sought):
     row, line = next((at, line) for at, line in enumerate(w.text().split("\n"), 1) if sought in line)
     w.type("\x1b[<0;{0};{1}M\x1b[<0;{0};{1}m".format(line.index(sought) + 1, row))
-  click("● hold"); w.until("ctrl\\+space ends"); w.until("ALPHA"); click("ctrl+space ends"); done(w)
+  click("● hold"); w.until("⌃space ends"); w.until("ALPHA"); click("⌃space ends"); done(w)
   click("dictates"); w.until("Settings +kits.dictation"); w.type("\x1b"); w.until("ALPHA")
   hold(w, 2.4); w.type(FOCUS); done(w)
   twice = re.split(" (?=ALPHA)", input_(w))
@@ -206,7 +206,7 @@ def case_deaf(w, fake):
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
-  w.until("● script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
+  w.until("to main +script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.until(r"a {5,}b")
   w.type("\x15\x00"); w.until("no key of OpenRouter in")
@@ -309,7 +309,7 @@ def hear(place, language, *files):
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
     w = drive.Window(base, 150)
     try:
-      w.until("● script"); w.type("\x1b[97;1:3u")
+      w.until("to main +script"); w.type("\x1b[97;1:3u")
       began, told = time.monotonic(), ""
       while "hold space dictates" not in w.text():
         now = re.search(r"dictation: (.*)", w.text())

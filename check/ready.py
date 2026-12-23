@@ -77,7 +77,7 @@ def work(w):
   def right(): return not subprocess.run([sys.executable, "-B", "test_cart.py"], cwd=w.room, capture_output=True).returncode
   def starts(): return (w.room / "starts").read_text().count("start") if (w.room / "starts").exists() else 0
   assert not right(), "the test holds before the work, so it proves nothing"
-  w.until("● ", 30)
+  w.until("to main ", 30)
   began = time.monotonic()
   def note(what): print(f"  {time.monotonic() - began:5.1f} s  {what}", flush=True)
   task = send(w, TASK)
@@ -96,7 +96,7 @@ def work(w):
   assert sum(TASK in said for _, said in entries(w, "message")) == 1, "the message does not stand once in the log"
   w.until(word)
   w.daemon(); w.kill(); w.open(); note("the window and the daemon are killed, and a new window opens")
-  w.until("● ", 30)
+  w.until("to main ", 30)
   got = answer(w, send(w, AGAIN)); note(f"the answer: {got[:200]}")
   assert starts() == 1, "the question ran the slow command again"
   w.rest(1)
@@ -117,14 +117,14 @@ def wishes(w):
       w.rest(0.5); quiet = 0 if flying(w, "reply", "bash", "files", "write", "read") else quiet + 1
     return "\n".join(str(said[4]) for at, said in entries(w, "say") if at > n)
   def listed(): return tomllib.loads((w.room / ".furb/wishes/list.toml").read_text())["wish"]
-  w.until("● ", 30)
+  w.until("to main ", 30)
   told, first = sent(WISHES), listed()
   assert "Lima" in told and "Peru" not in str(first), (told, first)
   for part, state in ("hello", "done"), ("Furb", "done"), ("simply", "rule"), ("NOTES", "done"): assert any(part in r["words"] and r["state"] == state for r in first), (part, state, first)
   sent(BACK); after = listed()
   assert any("NOTES" in r["words"] and r["state"] == "dropped" for r in after) and any("bigger" in " ".join([r["words"], *r.get("also", [])]) and r["state"] == "done" for r in after), after
   assert not (w.room / "NOTES.txt").exists(), "what was taken back stands there still"
-  w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("● ", 30)
+  w.daemon(); w.kill(); shutil.rmtree(w.session()); w.open(); w.until("to main ", 30)
   told = sent(ASKED); print(f"  a new session says: {told}")
   assert all(word in told.lower() for word in ("index.html", "bigger", "notes")), told
   told = sent(WHOLE)

@@ -15,5 +15,5 @@ steps = [
   "type=@lint @docs look at both",
   "keys=<enter>",
   "until=names two readers, lint and docs",
-  "until=▎ @lint @docs look at both",
+  "until=┃ @lint @docs look at both",
 ]

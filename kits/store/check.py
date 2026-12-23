@@ -52,7 +52,7 @@ SCENES = {"an agent makes a kit": makes}
 
 def marks(w):
   """An agent adds a widget to the window of this session, changes it and takes it back, with no restart and with the draft in its place."""
-  w.until("● script"); w.type("Mark it\r"); w.type("a draft"); w.until("MARK one"); w.until("it is there"); w.until("a draft"); w.shown("made")
+  w.until("to main +script"); w.type("Mark it\r"); w.type("a draft"); w.until("MARK one"); w.until("it is there"); w.until("a draft"); w.shown("made")
   w.type("\x15" + "/run await make_kit('mark', window=mark.replace('one', 'two'))\r"); w.until("MARK two")
   w.type("\x15" + "/make_kit mark on=no\r"); w.rest(2)
   assert "MARK" not in w.text(), w.text()

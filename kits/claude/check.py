@@ -109,7 +109,7 @@ def lists(w):
   """/account in the window shows each account by the name that its person gave, with a bar for each limit, and a press puts one first."""
   toml = w.base / "home/furb.toml"
   toml.write_text(toml.read_text() + 'kits.claude.order = "list"\nkits.claude.accounts = [{ name = "work", token = { file = "~/work" } }, { name = "spare", token = { file = "~/spare" } }]\n')
-  w.until("● script"); w.until("work 5h 100%"); w.type("/account\r")
+  w.until("to main +script"); w.until("work 5h 100%"); w.type("/account\r")
   w.until(r"1  work  Acme .*full until"); w.until("━ 100% used"); w.until(r"2  spare .*answers next"); w.until("━  12% used")
   w.press(*w.find("2  spare")); w.until(r"1  spare .*answers next"); w.until(r"2  work ")
   assert 'order = "list"' in (said := toml.read_text()) and said.index('"spare"') < said.index('"work"'), said

@@ -157,7 +157,7 @@ def whole(room):
   high = max(3, me.height - 9)
   lo = max(0, min(view.pick - high // 2, len(rows) - high))
   files_, more, less = (sum(r[0] == s for r in own.rows) for s in "f+-")
-  head = text(("Changes  ", "bold accent"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=((spin_() if own.waits else f"{view.pick + 1} of {len(rows)}") + "  ", "faint"), lead="  ", cut=True)
+  head = text(("Changes  ", "bold"), (many(files_, "file"), "dim"), (f"  +{more}", "good"), (f"  −{less}", "bad"), (f"  since {since()}", "faint"), right=((spin_() if own.waits else f"{view.pick + 1} of {len(rows)}") + "  ", "faint"), lead="  ", cut=True)
   return column(paged(column(head, "", *[drawn(n, r, me.width) for n, r in enumerate(rows[lo:lo + high], lo)])), middle(""))
 
 def spin_(): again(0.12); return "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"[int(me.now * 8) % 10]

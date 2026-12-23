@@ -18,7 +18,7 @@ def ink(kind): return (me.theme or {}).get(KINDS[kind][0], KINDS[kind][0]).remov
 
 def breadth():
   """How wide the list of agents and the context are, which stand in one column."""
-  return min(38 if me.wide >= 140 else 32, me.wide - 4)
+  return min(40 if me.wide >= 140 else 34, me.wide - 4)
 
 def kind_of(name):
   """The kind of a turn, by its name."""
@@ -66,7 +66,7 @@ def bar(wide, used, window, holds):
 
 @widget("context")
 def context(wide):
-  """The context of the agent of this view: its share, its counts and its bar, three rows as the input has, which never move. What fills it stands above them while it is open."""
+  """The context of the agent of this view: its share, its bar and what it cost, on the three rows of the input, which never move. What fills it stands above them while it is open."""
   used, about, window, holds = filled(view.agent)
   mark, share, rows = "≈ " * about, used / (window or 1), []
   one = lambda name, n, color, **o: text((name, "bold" if fills.kind == name else ""), lead=("■ ", color), right=[(thousands(n), "dim"), (f"{n / window:>7.1%}" if window else "", "faint")], cut=True, **o)
@@ -76,10 +76,11 @@ def context(wide):
     rows += [text((name.rpartition("/")[2] or name, "dim"), lead="    ", right=(thousands(n), "faint"), cut=True) for name, n in each[:6]]
     if len(each) > 6: rows.append(text((f"{len(each) - 6} more", "faint"), lead="    "))
   if rows: rows = [text(""), *rows, *[one("Free", max((window or 0) - used, 0), "line")] * bool(window), text("")]
-  says = [("no answer yet", "dim")] if not used else [(f"{mark}{share:.0%}", full(share) or "bold"), (" used", "dim")] if window else [(f"{mark}{thousands(used)}", "bold"), (" read", "dim")]
-  sums = [text(("Context", "bold"), (" ▾" if fills.open else " ▸", "faint"), cut=True, on="context"),
-    text(*says, right=(f"{thousands(used)} / {thousands(window)}" if window and used else "", "dim"), cut=True, on="context"), text(*bar(wide - 2, used, window, holds), cut=True, on="context")]
-  return box(column(*rows, *sums), edge="none", pad=1)  # its rows are counted by tall()
+  says = ("empty", "dim") if not used else (f"{mark}{share:.0%}", full(share)) if window else (f"{mark}{thousands(used)}", "")
+  counts = f"{thousands(used)} of {thousands(window)}" if window and used else ""
+  sums = [text(("Context", "dim"), (" ▾" if fills.open else " ▸", "faint"), right=says, cut=True, on="context"), text(*bar(wide, used, window, holds), cut=True, on="context"),
+    text((spent(view.agent), "dim"), (f" of {spent()} for all" if spent() != spent(view.agent) and not fills.open else "", "faint"), right=("  " + counts if fills.open or not spent() else "", "faint"), cut=True, on="context")]
+  return box(column(*rows, *sums), edge="none")  # its rows are counted by tall()
 
 def tall(node): return len(node[2][2])
 
@@ -87,18 +88,17 @@ def brief(agent):
   """The same in a few columns of the top row, for a window that has no room beside the input."""
   used, about, window, holds = filled(agent)
   if not used: return []
-  if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context")]
-  return [("  ", ""), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context")]
+  cost = [(f"  {spent(agent)}", "faint")] * bool(spent(agent))
+  if not window: return [(f"  {'≈ ' * about}{thousands(used)}", "faint", "context"), *cost]
+  return [("   ", ""), *[(*piece, "context") for piece in bar(8, used, window, holds)], (f" {'≈' * about}{used / window:.0%}", full(used / window) or "dim", "context"), *cost]
 
 @wrap("input")
 def context_beside(below):
-  """The context at the right of the input, on the last rows whatever the height of the input. Under the list of agents it stands in that column, and in a narrow window it comes down from the top row."""
-  slim, wide = me.wide < 110, breadth()
-  if me.beside or below is None or slim and not fills.open: return below
-  node = show("context", wide)
-  if node is None: return below
-  over_ = above(me.wide - wide, 1 if slim else me.height - 1 - tall(node), box(node, edge="none", fill="float") if fills.open else node, wide)
-  return column(below, over_) if slim else column(row([below[0], {**below[1], "grow": True}, *below[2:]], text("", w=wide)), over_)
+  """What fills the context, down from the top row, in a window without the side."""
+  wide = breadth()
+  if me.beside or below is None or not fills.open: return below
+  node = show("context", wide - 4)
+  return node and column(below, above(me.wide - wide, 1, plate(node, "float"), wide)) or below
 
 @click("context")
 def _(_): fills.open = not fills.open

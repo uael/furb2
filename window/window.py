@@ -53,19 +53,22 @@ def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
   """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
+BARS = "╻┃╹"  # the bar of a plate at its air above, beside its rows and at its air below. It stands on the paper of the page, and the plate begins beside it
+def barred(style): return f"{style} on:{me.paper} aside"
 def box(x, title=None, foot=None, edge="round", style="", pad=0, **o):
   """A frame around a widget: edge is round, bar or none, and pad is the air inside of the last two."""
   beside = lambda sign: [[sign, style + " aside"]]
-  if edge != "round": return ["b", {**o, "before": beside("▎ " if edge == "bar" else " " * pad), "after": beside(" " * pad)}, *nodes([x])]
+  if edge == "bar": return ["b", {**o, "before": [[BARS[1], barred(style)], [" ", "aside"]], "after": beside(" " * pad)}, *nodes([x])]
+  if edge != "round": return ["b", {**o, "before": beside(" " * pad), "after": beside(" " * pad)}, *nodes([x])]
   rule = lambda start, said, end: text(*pieces(said), lead=(start, style), right=(end, style), rest=("─", style), cut=True)
   return column(rule("╭─", title, "╮"), ["b", {"before": beside("│ "), "after": beside(" │")}, *nodes([x])], rule("╰─", foot, "╯"), **o)
 def aired(x, fill, **o):
   """A box on a paper of its own, with half a row of that paper above and below."""
-  air = lambda sign: text(rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
-  return column(air("▄"), box(x, fill=fill, **o), air("▀"))
+  air = lambda sign, bar: text(lead=(bar, barred(o.get("style", ""))) if o.get("edge") == "bar" else None, rest=(sign, (fill[3:] if fill[:3] == "on:" else fill + "-air") + " aside"))
+  return column(air("▄", BARS[0]), box(x, fill=fill, **o), air("▀", BARS[2]))
 def edge():
-  """How far the page stands from each side: two columns, and more where the window is wider than a page."""
-  return max(2 if me.width >= 50 else 0, (me.width - 116) // 2)
+  """How far the page stands from each side: two columns, and more where the window is wider than any page."""
+  return max(2 if me.width >= 50 else 0, (me.width - 160) // 2)
 def paged(x, **o):
   """A widget between the two sides of the page. The room brings its own sides, and any other place of the screen has them."""
   return x and box(x, edge="none", left=edge(), inset=edge(), **o)
@@ -82,6 +85,20 @@ def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
   """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
+def keyed(name):
+  """A key as it stands on the keys."""
+  if "+" not in name: return {"enter": "↵", "pageup": "pgup"}.get(name, name)
+  *held, last = name.split("+")
+  return "".join({"ctrl": "⌃", "shift": "⇧", "alt": "⌥"}.get(k, k + "+") for k in held) + (last.upper() if len(last) == 1 else keyed(last))
+
+def hints(*those, right=None, last=(), on="key"):
+  """The keys that do something now, as many of them as the row holds, with room for the last ones. Each is a button too."""
+  size = lambda one: len(keyed(one[0])) + len(one[1]) + 4
+  shown, used = [], sum(len(s) for s, _ in pieces(right or [])) + 2 + 2 * edge() + sum(map(size, last))
+  fit = [one for one in those if (used := used + size(one)) <= me.width]
+  for key_, what, does in (*fit, *last):
+    shown.append(text((keyed(key_), ""), (f" {what}" + "   ", "dim"), on=f"{on} {does}" if does else ""))
+  return row(text("  "), *shown, text("", right=right, grow=True) if right else text(""))
 def above(x, y, node, w=40):
   """A widget that stands over the others, at a column and a row."""
   return ["o", {"x": x, "y": y, "w": w}, node]
@@ -89,7 +106,8 @@ def edit(value, caret, **o): return ["e", o, value, caret]
 
 def seconds(s):
   s = max(0, s)
-  if s < 10: return f"{s:.1f}s" if s % 1 >= 0.05 else f"{s:.0f}s"
+  if s < 0.95: return f"{s:.1f}s"
+  s = round(s)  # before it is parted, or a minute ends with 60 seconds
   if s < 60: return f"{s:.0f}s"
   return f"{s // 60:.0f}m {s % 60:02.0f}s" if s < 3600 else f"{s // 3600:.0f}h {s % 3600 // 60:02.0f}m"
 
@@ -298,7 +316,7 @@ def again(wait):
 def copy(text):
   """Put a text on the clipboard of this person, also over ssh."""
   do("copy", base64.b64encode(text.encode()).decode())
-  notice(f"copied {many(text.count(chr(10)) + 1, 'line')}", "good", 3)
+  notice(f"copied {many(text.count(chr(10)) + 1, 'line')}", "", 3)
 
 def notice(said, style="dim", stay=8):
   """Say something to this person alone, for some seconds."""
@@ -516,6 +534,22 @@ def put(sort, at, key="", agent=None, **o):
     if place < len(items) - 1: emit("grown", 1, place)
   return one
 
+def moved(agent, name, at):
+  """Put a program behind what it said before its first act, so that its words stand above what they announce."""
+  row, one = f"{agent}.{name[5:]}", None
+  for those in every, items:
+    n = next((n for n in range(len(those) - 1, max(-1, len(those) - 400), -1) if those[n].key == row), None)
+    if n is None: continue
+    one = those.pop(n)
+    if those is items: old, high = n, heights.pop(n)
+  if not one: return
+  one.at = at
+  every.insert(bisect.bisect(every, at, key=lambda i: i.at), one)
+  if shows(one):
+    items.insert(new := bisect.bisect(items, at, key=lambda i: i.at), one)
+    heights.insert(new, high)
+    if new != old: emit("grown", -1, old); emit("grown", 1, new)
+
 def made_by(a, line, row):
   """Put a call under the program that made it, at its line. A log from before furb kept the line names none, and the last program of the agent takes it."""
   name, _, at = (line or "").partition(":")
@@ -574,6 +608,9 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
       case "say", [to, about, text, *_]:
         put("talk", at, key, agent, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
         if (agent, about) in orders: emit("told", orders[agent, about], text)
+        by = (line or "").partition(":")[0] or own.get("last", "")
+        if by[:5] == "reply" and not programs.get((agent, by)): moved(agent, by, at)
+        if by := calls.get((agent, by)): by.told = [*getattr(by, "told", []), me.now]
       case "answer", [id, value, *why]:
         by = (asked.get((agent, id)) or {}).get("who") or ""
         if by: put("talk", at, key, agent, who=agent, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="" if by[:1] == "@" else by, about="")
@@ -807,7 +844,7 @@ def receive(kind, *x):
     case ["wheel", name, on]:
       what, rows = on.removeprefix("tell ").split(" ")[0], -3 if name == "wheelup" else 3
       if f := sorts("wheel").get(what): call(f"wheel over {what}", f, rows)
-      else: call(name, brought["key", name][-1][3])
+      else: press(name)  # a dialog has the keys, and the wheel too
   emit(kind, *x)
 
 def laid(those):

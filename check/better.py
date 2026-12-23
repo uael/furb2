@@ -64,7 +64,7 @@ def main(words):
   print(f"{said.cache_info().currsize - 1} commands ran, {len(faults)} aspects are lost or not measured")
   return bool(faults)
 
-def feel(program="", ready="● script", *env):
+def feel(program="", ready="to main +script", *env):
   """Measure a program in a terminal. The load of the machine stands beside the times, since they grow with it."""
   import window
   base = window.stage("better") if not program else pathlib.Path(tempfile.mkdtemp(prefix="better-", dir="/tmp")).resolve()

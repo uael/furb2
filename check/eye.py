@@ -225,7 +225,7 @@ class Hand:
   def do_restart(self, what):
     """The window ends as by a kill and opens again, or its daemon does."""
     if what == "daemon": self.w.daemon()
-    else: self.w.kill(); self.w.open(); self.w.until("● ", 60)
+    else: self.w.kill(); self.w.open(); self.w.until("to main ", 60)
     self.w.rest(0.5)
   def do_wait(self, what): self.w.rest(float(what))
   def do_zoom(self, what): self.zoom = int(what)
@@ -245,11 +245,11 @@ class Hand:
     def contrast(a, b): return (max(light(a), light(b)) + 0.05) / (min(light(a), light(b)) + 0.05)
     edges, ends, plates, short = {}, {}, {}, []
     for y, (line, row) in enumerate(zip(lines, rows), 1):
-      if m := re.search(r"[^\s▎▄▀▐│]", line): edges[m.start() + 1] = edges.get(m.start() + 1, 0) + 1; at = len(line.rstrip(" ▐▄▀")); ends[at] = ends.get(at, 0) + 1
+      if m := re.search(r"[^\s╻┃╹▄▀▐│]", line): edges[m.start() + 1] = edges.get(m.start() + 1, 0) + 1; at = len(line.rstrip(" ▐▄▀")); ends[at] = ends.get(at, 0) + 1
       grounds = [x for x, cell in enumerate(row, 1) if cell[2] != "default" or cell[0] in "▄▀" and cell[0]]
       if grounds: side = grounds[0], grounds[-1]; plates[side] = plates.get(side, 0) + 1
-      if (x := line.find("▎")) >= 0 and rows[y - 2][x][0] != "▎":  # a bar begins here
-        end = next((n for n in range(y, high) if rows[n][x][0] != "▎"), high)
+      if (x := line.find("┃")) >= 0 and rows[y - 2][x][0] not in "┃╻":  # a bar begins here
+        end = next((n for n in range(y, high) if rows[n][x][0] not in "┃╹"), high)
         over, under = rows[y - 2][x + 1][0] == "▄", end < high and rows[end][x + 1][0] == "▀"
         if over or under: short.append((x + 1, y, end, over, under))
     listed = lambda of, name: f"{name} as column (rows): " + ", ".join(f"{x if isinstance(x, int) else f'{x[0]}-{x[1]}'} ({n})" for x, n in sorted(of.items(), key=lambda one: -one[1])[:8]) + (f" and {len(of) - 8} more" if len(of) > 8 else "")
@@ -419,7 +419,7 @@ def staged(program, size=(120, 40), plant="", outside=True):
     own = lambda kit: [p for p in kit.glob("*.py") if p.stem not in ("agent", "check", "window", "look") and not p.stem.startswith("try")]
     with open(base / "home/furb.toml", "a") as to: to.write("".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml") if own(p.parent)))
   w = window.Window(base, *size)
-  w.until("● script", 60)
+  w.until("to main +script", 60)
   return w
 
 def opened():
@@ -447,7 +447,7 @@ def make(bed, session, room):
   (bed / "home/furb.toml").write_text('model = "sonnet"\n'); (bed / "home/snapshots").symlink_to(os.environ["SNAPSHOTS"])
   hold(bed)
   w = window.Window(bed, 120, 40)
-  w.until("enter send")
+  w.until("/ commands")
   own = w.session(); w.kill(); ends(bed); time.sleep(0.3)
   for part in [p for p in session.iterdir() if (p / "log").exists()]:
     shutil.rmtree(own / part.name, ignore_errors=True); (own / part.name).mkdir()
@@ -462,7 +462,7 @@ def serve(name, size):
   window, bed, door, os.environ["FURB_OPENED"] = windows(), BEDS / name, BEDS / f"{name}.sock", f"{BEDS}/bin/opened.{os.getpid()}"
   w, ear = window.Window(bed, *map(int, size.split("x"))), socket.socket(socket.AF_UNIX)
   hand = Hand(w)
-  w.until("enter send", 60)
+  w.until("/ commands", 60)
   ear.bind(str(door)); ear.listen(); ear.settimeout(0)
   signal.signal(signal.SIGTERM, lambda *_: sys.exit())
   parent = pathlib.Path(bed)

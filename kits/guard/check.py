@@ -123,8 +123,8 @@ SCENES = {"one who changes no file": reads, "a command waits for a yes": asks, "
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""
-  w.until("● script"); w.type("Go\r")
-  w.until("May this run"); w.until("echo held"); w.type("\t"); w.until("enter answers"); w.type("1\r")
+  w.until("to main +script"); w.type("Go\r")
+  w.until("May this run"); w.until("echo held"); w.type("\t"); w.until("↵ answers"); w.type("1\r")
   w.until("got held 0"); w.rest(0.3)
   assert "in place of" not in w.text(), w.text()
 

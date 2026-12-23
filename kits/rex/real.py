@@ -58,7 +58,7 @@ def picture(name):
     whole = whole or Image.new("RGB", (round(212 * cw), round(56 * ch)), (70, 70, 80)); whole.paste(one, (round(x * cw), round(y * ch)))
   whole.save(out / f"{name}.png"); print(name, whole.size, at.values(), flush=True)
 try:
-  until(me, "● script"); print("size", len(text(me).split("\n")), max(map(len, text(me).split("\n"))), flush=True)
+  until(me, "to main +script"); print("size", len(text(me).split("\n")), max(map(len, text(me).split("\n"))), flush=True)
   size(me, (212, 56)); time.sleep(1.5)
   send(me, "/start_agent writer", "enter"); until(me, "writer"); time.sleep(1.5)
   send(me, "", "ctrl+o"); until(me, "Which agent opens"); send(me, "", "enter")

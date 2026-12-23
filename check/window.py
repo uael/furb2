@@ -200,18 +200,18 @@ class Link:
 
 def homed(w):
   """A scenario that names files of a person reads these, and never the home of who runs it."""
-  w.until("● script"); w.type("go\r"); w.until("the file says: of this home alone")
+  w.until("to main +script"); w.type("go\r"); w.until("the file says: of this home alone")
 HOMES = {"homed": {"told": "of this home alone"}}  # the files below the HOME of a scenario, for those that name some
 
 def draft(w):
   """A daemon that is killed takes no key, and a window that is killed gives the draft back."""
-  w.until("● script")
+  w.until("to main +script")
   for at, part in enumerate(["half ", "a ", "mess", "age"]):
     w.type(part)
     if at % 2: w.daemon()
   w.type("\x1b[D\x1b[DX")
   w.until("half a messaXge")
-  w.until("● script")
+  w.until("to main +script")
   w.rest(0.8)
   w.kill(); w.open()
   w.until("half a messaXge")
@@ -220,13 +220,13 @@ def draft(w):
 
 def once(w):
   """A message that was sent while no daemon ran stands once in the log, and shows as received within a second of the link."""
-  w.until("● script")
+  w.until("to main +script")
   for n in range(6):
     w.daemon()
     w.type(f"@people message {n}\r")
     w.until(f"message {n}")
-    if n == 3: w.kill(); w.open(); w.until("● script")
-    w.until("● script")
+    if n == 3: w.kill(); w.open(); w.until("to main +script")
+    w.until("to main +script")
   w.rest(1.5)
   assert sorted(w.said()) == [f"message {n}" for n in range(6)], w.said()
   assert "sending" not in w.text(), w.text()
@@ -252,18 +252,18 @@ def line_of(key): return {"key": key, "say": "ROGUE wrote it"}
 
 def speaks(w):
   """No widget of a kit says a thing in the name of the person with no key or click of his. What he sent himself still goes on after a restart."""
-  w.until("● script")
+  w.until("to main +script")
   kit = w.base / "home/kits/mine"
   kit.mkdir(parents=True)
   (kit / "window.py").write_text(ROGUE)
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   w.until("DONE 2"); w.until("tried to speak for you")
-  w.kill(); w.open(); w.until("DONE 2"); w.until("● script"); w.rest(1)  # the link sends again what the state holds
+  w.kill(); w.open(); w.until("DONE 2"); w.until("to main +script"); w.rest(1)  # the link sends again what the state holds
   assert not w.said(), w.said()
   shutil.rmtree(kit); w.rest(1)
   w.type("\x15"); w.daemon()
   w.type("@people honest\r"); w.until("honest"); w.rest(0.2)
-  w.kill(); w.open(); w.until("● script"); w.rest(1.5)
+  w.kill(); w.open(); w.until("to main +script"); w.rest(1.5)
   assert w.said() == ["honest"], w.said()
 
 PROMISE = '''
@@ -294,7 +294,7 @@ def foot_(foot):
 
 def promises(w):
   """A key may promise one thing that is said a moment later. It goes once, soon, and from no other kit, and the input says that it waits."""
-  w.until("● script")
+  w.until("to main +script")
   for name, code in ("mine", PROMISE), ("other", OTHER):
     kit = w.base / "home/kits" / name
     kit.mkdir(parents=True)
@@ -313,7 +313,7 @@ def promises(w):
 
 def keys(w):
   """A key reaches the screen within a frame, also in a session of a thousand messages."""
-  w.until("● script")
+  w.until("to main +script")
   fill(w, 1000)
   w.rest(1)
   took = []
@@ -336,7 +336,7 @@ def fill(w, many):
 
 def scrolls(w):
   """Each turn of the wheel counts, also when many come at once, and the end comes back. A room that is shorter than the screen stands still, and its foot says nothing of an end."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("go\r"); w.until("heard"); w.rest(0.5)
   w.type("\x1b[<64;20;10M" * 3); w.rest(0.5)
   assert "to the end" not in w.text(), w.text()
@@ -366,7 +366,7 @@ def scrolls(w):
 
 def pasted(w):
   """A message of thousands of lines stands as its first rows, opens at a click, and slows no key."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("\x1b[200~" + "\n".join(f"row **{n}** of a paste" for n in range(5000)) + "\x1b[201~")
   w.until("pasted|5,?000|4999")
   w.type("\r")
@@ -383,7 +383,7 @@ def pasted(w):
 
 def widget(w):
   """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
   kit = w.base / "home/kits/early"
@@ -408,7 +408,7 @@ def widget(w):
 
 def sizes(w):
   """No size of the terminal breaks the window, and the input stays."""
-  w.until("● script")
+  w.until("to main +script")
   fill(w, 30)
   w.type("here")
   for wide, high in (40, 12), (20, 6), (8, 3), (200, 60), (100, 30):
@@ -421,27 +421,27 @@ def sizes(w):
 
 def effort(w):
   """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("/effort "); w.until("low"); w.until("high"); w.until("default +script decides, as it does now")
-  w.type("high\r"); w.until("● script high")
-  w.rest(); x, y = w.find("● script high"); w.press(x + len("● script h"), y)
-  w.until("▎ /effort"); w.until("high +it thinks so now"); w.until("default +script decides")
+  w.type("high\r"); w.until("to main +script +high effort")
+  w.rest(); w.press(*w.find("high effort"))
+  w.until("┃ /effort"); w.until("high +it thinks so now"); w.until("default +script decides")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
-  w.type("\x15/effort default\r"); w.until(r"● script(?! high)")
+  w.type("\x15/effort default\r"); w.until(r"to main +script(?! +high)")
 
 def paused(w):
   """A paused agent stands as paused beside its name, with why and one press that lets it go on, and never as a question above the input. What he says meanwhile waits and says so."""
-  w.until("● script"); w.type("/pause name= the tests are red\r")
+  w.until("to main +script"); w.type("/pause name= the tests are red\r")
   w.until("‖ paused  go on  by .*: the tests are red"); w.rest(0.3)
   assert "/wake goes on" not in w.text(), "the pause stands as a question:\n" + w.text()
   w.type("are you there ?\r"); w.until("are you there .*waits"); w.rest(0.5)
   assert "I am here" not in w.text(), w.text()
-  w.press(*w.find("go on")); w.until("I am here"); w.until("● script"); w.rest(0.5)
+  w.press(*w.find("go on")); w.until("I am here"); w.until("to main +script"); w.rest(0.5)
   assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
 
 def asks(w):
   """A question that comes while nothing is typed gets what is typed next. A draft that stood before never answers it, and tab turns the input to it."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("Go\r")
   w.until("or type its number")  # nothing was typed, so the question has the keys
   w.type("\r"); w.until("choose one first")  # an empty enter answers nothing
@@ -449,21 +449,21 @@ def asks(w):
   w.until("sleep 2")
   w.type("a draft")
   w.until("tab or a press answers it[^›]*Which one")
-  w.type("s"); w.until("▎ a drafts")
+  w.type("s"); w.until("┃ a drafts")
   assert "answered main: blue" not in w.text(), w.text()
   w.type("\x15\t"); w.until("or type its number")
-  w.type("bl"); w.until("▎ bl")
+  w.type("bl"); w.until("┃ bl")
   w.type("\r")
   w.until("got True and blue")
   w.until("sleep 77")
   w.type("\x1b"); w.rest(0.2); w.type("\x1b")
   w.until("stopped .*sleep 77")
-  w.until("enter send")  # the agent is asked again at once, so its next reply may run for a while: only a command that still runs keeps this away
+  w.until(r"(?s)\A(?!.*esc esc stop)")
 
 def tells(w):
   """A question that comes while he looks at another program calls him once, and not again when the window begins again. One that comes before his eyes calls nobody.
   A terminal that shows the status of a program gets the question there, and no notice beside it."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("go\r"); w.until("sleep 1"); w.type("\x1b[O"); w.until("Shall I paint it"); w.rest(0.7)
   assert w.told() == ["furb in room asks: Shall I paint it?"], w.told()
   w.kill(); w.open(); w.until("Shall I paint it"); w.type("\x1b[O"); w.rest(0.7)
@@ -478,7 +478,7 @@ def tells(w):
 
 def pictures(w):
   """An image that an agent shows stands where he answers, comes to the terminal once, follows its file, and is gone from the terminal with the window. A terminal that draws none shows its name."""
-  w.until("● script"); w.type("go\r"); w.until("calm  the page"); w.rest(0.5)
+  w.until("to main +script"); w.type("go\r"); w.until("calm  the page"); w.rest(0.5)
   assert PLACE not in w.text() and not w.images(), w.text()
   w.kill(); w.raw, w.terminal = b"", "kitty(0.41.1)"; w.open(); w.until(PLACE); w.rest(0.5)
   [(number, (wide, high, png, _))] = w.images().items()
@@ -497,13 +497,13 @@ def signs(w):
   (w.room / "some_file.txt").write_text("")
   (w.room / ".agents/skills/knit").mkdir(parents=True)
   (w.room / ".agents/skills/knit/SKILL.md").write_text("---\nname: knit\ndescription: Use when you knit.\n---\n")
-  w.until("● script")
+  w.until("to main +script")
   w.type("/"); w.until("/help +Say what each command does")
-  w.type("sto"); w.until("▎ /sto"); w.type("p x\r"); w.until("nothing named x runs")
-  w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("▎ /nope")
+  w.type("sto"); w.until("┃ /sto"); w.type("p x\r"); w.until("nothing named x runs")
+  w.type("\x15/nope\r"); w.until("no command is named /nope"); w.until("┃ /nope")
   w.type("\x15$kn"); w.until("knit +Use when you knit")
-  w.type("\t"); w.until(r"▎ \$knit")
-  w.type("\x15@some"); w.until("@some_file.txt"); w.type("\t"); w.until("▎ @some_file.txt")
+  w.type("\t"); w.until(r"┃ \$knit")
+  w.type("\x15@some"); w.until("@some_file.txt"); w.type("\t"); w.until("┃ @some_file.txt")
 
 PI = '''
 """One use of each thing that the interface of an extension of Pi can do."""
@@ -558,16 +558,16 @@ def pi(w):
   kit.mkdir()
   (kit / "window.py").write_text(PI)
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
-  w.until("● script")
+  w.until("to main +script")
   for sought in "HEADER", "FOOTER 0", "ABOVE", "BELOW", "HELLO": w.until(sought)
   w.type("\x07"); w.until("FOOTER 1")
-  w.type("#sl"); w.until("#13-slow +another"); w.type("\t"); w.until("▎ #13-slow")
+  w.type("#sl"); w.until("#13-slow +another"); w.type("\t"); w.until("┃ #13-slow")
   w.type("\x15/doors all\r")
   w.until("Which color"); w.type("gr\r")
   w.until("Is that fine"); w.type("\r")
   w.until("Your name"); w.type("Ada\r")
   w.until("Your story"); w.type("\x1b[13;2utwo\r")
-  w.until(r"all green True Ada 'once\\ntwo'"); w.until("▎ set and pasted")
+  w.until(r"all green True Ada 'once\\ntwo'"); w.until("┃ set and pasted")
   assert w.screen.title == "A TITLE", w.screen.title
   w.type("\x15/overlay\r"); w.until("OVERLAY"); w.type("zz"); w.type("\x1b"); w.until("HELLO")
   assert "zz" not in w.text()
@@ -577,7 +577,7 @@ def pi(w):
 def people(w):
   """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away calls at once, and each
   window of a person keeps a draft of its own."""
-  w.until("● script")
+  w.until("to main +script")
   link = Link(w.base)
   (key, his), (_, other) = link.person("bob"), link.person("eve")
   w.type(f"/invite bob {key}\r")
@@ -588,8 +588,8 @@ def people(w):
   assert b"Permission denied" in far(other, "true").stderr, "a key that nobody invited opens the socket"
   bob, two = Window(w.base, env=his, place=f"far:{w.room}"), Window(w.base)
   try:
-    bob.until("● script"); two.until("● script")
-    w.until("@bob is here"); bob.until(f"● {ME}")
+    bob.until("to main +script"); two.until("to main +script")
+    w.until("@bob is here"); bob.until(f"{ME} here")
     w.type("/start_agent reader\r"); w.until("command\\d+|reader")
     replies = lambda: {log.parent.name: len(w.rows("select 1 from entry where kind = 'reply' and cause > 0", log.parent.name)) for log in w.session().glob("*/log")}
     woke = lambda: {name for name, many in replies().items() if many > before.get(name, 0)}
@@ -601,7 +601,7 @@ def people(w):
     bob.type("@people lunch?\r")
     w.until(r"bob to @people"); w.until("lunch\\?")
     w.type("mine"); two.type("second"); bob.type("his")
-    w.until("▎ mine"); two.until("▎ second"); bob.until("▎ his")
+    w.until("┃ mine"); two.until("┃ second"); bob.until("┃ his")
     for one in w, two, bob: one.rest(0.8)
     assert "heard" not in w.text() and not woke(), f"talk between people woke {woke()}:\n{w.text()}"
     bob.type("\x15@reader read this\r"); w.until("read this")
@@ -610,16 +610,16 @@ def people(w):
       w.rest(0.1)
     assert woke() == {"reader"}, f"a word to one agent woke {woke()}"
     assert [json.loads(line)[1::3] for line in w.rows("select said from entry where kind = 'message'", "reader")] == [["@bob", "read this"]]
-    bob.type("\x15his"); bob.until("▎ his"); bob.rest(0.8)
+    bob.type("\x15his"); bob.until("┃ his"); bob.rest(0.8)
     for one in w, two, bob: one.kill()
-    w.open(); w.until("● script"); two.open(); two.until("● script"); bob.open(); bob.until("▎ his")
-    assert sorted(re.findall("▎ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()
-    bob.until("● script")
+    w.open(); w.until("to main +script"); two.open(); two.until("to main +script"); bob.open(); bob.until("┃ his")
+    assert sorted(re.findall("┃ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()
+    bob.until("to main +script")
     bob.type("\x15hello\r")
     w.until("bob +\\d"); w.until("heard"); bob.until("heard")
     assert w.said(1)[-1] == "@bob", w.said(1)
     w.type("\x15/allow bob read\r"); bob.until("You read along here")
-    bob.type("more\r"); bob.until("you may read here, and not speak"); bob.until("▎ more")
+    bob.type("more\r"); bob.until("you may read here, and not speak"); bob.until("┃ more")
     w.type("/allow bob nothing\r")
     print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob') * 1000:.0f} ms")
     w.rest(1)
@@ -633,30 +633,29 @@ def people(w):
 def side(w):
   """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
-  w.until("● script")
-  w.type("go\r"); w.until("review asks"); w.until("tests +script +\\d+s"); w.until("docs +script +now")
-  rows = {name: w.find(rf"{name} +script +(\d+s|now)") for name in ("main", "review", "tests", "docs")}
-  assert [*rows] == sorted(rows, key=lambda name: rows[name][1]) and min(x for x, _ in rows.values()) > 95, rows
-  w.until("waits for +tests, review")
+  w.until("to main +script")
+  w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
+  rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
+  assert [*rows.values()] == sorted(rows.values()), rows
   x, y = w.find("Three of them")
   w.drag((x, y), (125, y)); w.rest(0.4)
   assert w.copied() == "Three of them work.", repr(w.copied())
-  w.press(110, rows["tests"][1]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
+  w.press(110, rows["tests"]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
   assert "Three of them" not in w.text(), w.text()
   w.type("\x1b"); w.until("Three of them")  # it goes back also while work runs, and stops nothing
   w.type("@docs\r"); w.until("← docs"); w.until("Write it")
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until("Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
-  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("waits for +tests")
-  w.press(60, w.find("docs +script +(\\d|now)")[1]); w.until("← docs"); w.rest(0.3); assert "tests, review" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("docs +(now|\\d+[ms])")
+  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
 
 def context(w):
   """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""
   w.resize(130, 34)
-  w.until("● script"); w.type("go\r"); w.until("All is said"); w.until("[\\d.]+k?( used| read)")
+  w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.until("Context ▸.*[\\d.]+[k%]")
   at = w.find("Context ▸")
-  assert at[0] > 95 and at[1] == w.find("▎ +Say what comes next")[1] - 1, at
+  assert at[0] > 95 and at[1] == w.find("┃ +Say what comes next")[1], at
   w.press(*at); w.until("■ Engine +\\d"); w.until("■ Instructions +\\d"); w.rest(0.3)
   assert w.find("Context ▾") == at, w.text()
   w.press(*w.find("■ Engine")); w.until("  furb +\\d"); w.rest(0.3)
@@ -668,7 +667,7 @@ def context(w):
 
 def settings(w):
   """A setting is changed in its place, the file holds it, and delete takes it back."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("/config\r")
   w.until("Settings  type to find one")
   w.type("claude.quiet"); w.until("1 of 1\\b")
@@ -677,7 +676,7 @@ def settings(w):
   assert "quiet = 45" in (w.base / "home/furb.toml").read_text()
   w.type("\x1b[3~"); w.until("was 45 and is 30")
   assert "quiet = 45" not in (w.base / "home/furb.toml").read_text()
-  w.type("\x1b"); w.until("enter send")
+  w.type("\x1b"); w.until("/ commands")
 
 EAR = '''#!/usr/bin/env python3
 import json, os, sys
@@ -722,9 +721,9 @@ def uses(place):
 def beside(w):
   """A kit runs a program beside the window: both speak, its crash is told with its reason, and it ends with the window that started it."""
   uses(w.base / "home")
-  w.until("SEEN"); w.until("● script")
+  w.until("SEEN"); w.until("to main +script")
   assert b"\x1b[>3u" in w.modes, "no terminal was asked for the release of a key"
-  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("▎ a")
+  w.type("a\x1b[97;1:3u\x1b[32;1:3u"); w.until("SEEN UP-a UP-space"); w.until("┃ a")
   w.type("\x1b[15~"); w.until("{args: \\[one, 2\\], place: uses}")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   (w.base / "home/kits/uses/window.py").write_text(USES + "start()\n")
@@ -742,7 +741,7 @@ def beside(w):
 def trust(w):
   """A kit that came with the folder of a project starts no program, also not when his settings turn on a kit of that name, until he turns it on for this folder."""
   uses(w.room / ".furb")
-  w.until("SEEN"); w.until("● script")
+  w.until("SEEN"); w.until("to main +script")
   w.type("\x1b[15~"); w.until("came with this folder")
   mine = w.base / "home/furb.toml"
   mine.write_text(mine.read_text() + "kits.uses.on = true\n")
@@ -755,7 +754,7 @@ def trust(w):
 def newer(w):
   """A new build waits while a program is busy and says so. One that only listens holds nothing."""
   uses(w.base / "home")
-  w.until("SEEN"); w.until("● script")
+  w.until("SEEN"); w.until("to main +script")
   w.type("\x1b[15~"); w.until("args")
   w.type("\x1b[17~"); w.until("{echo: busy}")
   build, ended = w.base / "furb", w.base / "home/state/uses/ended"
@@ -765,22 +764,22 @@ def newer(w):
   assert not ended.exists(), "the build cut a program that was busy"
   w.type("\x1b[18~"); late = time.monotonic() + LAST
   while not ended.exists(): assert time.monotonic() < late, "a program that rests held the old build:\n" + w.text(); w.read(0.05)
-  w.until("● script")
+  w.until("to main +script")
   os.utime(build)
 
 def lands(w):
   """A landing that changed a text alone shows in an open window with nothing begun again, and the draft stays. The window began a second process and then itself anew for each one, and all of the past came again."""
-  w.until("● script"); w.type("half a wo"); w.until("half a wo")
-  began, last, ready = w.raw.count(b"\x1b[?1049h"), "commands", w.base / "ready"
+  w.until("to main +script"); w.type("half a wo"); w.until("half a wo")
+  began, last, ready = w.raw.count(b"\x1b[?1049h"), "files", w.base / "ready"
   for word, more in ("orders", "rd"), ("deeds", " more"):
     new = ready.resolve().with_name(word)
     shutil.copytree(ready.resolve(), new)
     text = (path := new / "window/widgets.py").read_text()
-    assert (old := f'("/", "{last}", "type /")') in text, "the foot has no such words, so this proves nothing"
-    path.write_text(text.replace(old, f'("/", "{word}", "type /")')); last = word
+    assert (old := f'("@", "{last}", "type @")') in text, "the foot has no such words, so this proves nothing"
+    path.write_text(text.replace(old, f'("@", "{word}", "type @")')); last = word
     if (w.base / "home/kits/zz").exists(): os.utime(new / "furb", (time.time() - 5,) * 2)  # the planted fault: the same program with another time, as each landing gave it
     (link := w.base / "next").symlink_to(new); link.replace(ready)
-    w.until(f"/ {word}"); w.type(more)
+    w.until(f"@ {word}"); w.type(more)
   w.until("half a word more")
   assert w.raw.count(b"\x1b[?1049h") == began, "the window began again for a text alone"
 def trial(w):
@@ -791,7 +790,7 @@ def trial(w):
     if text: new.write_text(text)
     else: shutil.copy2(FURB, new)
     new.chmod(0o755); os.utime(new, (time.time() - 5,) * 2); new.replace(build)
-  w.until("● script")
+  w.until("to main +script")
   w.type("half a wo"); w.until("half a wo")
   put(f"#!/bin/sh\n{lie}echo planted >&2; exit 3\n")
   w.until("a newer furb cannot show this session, so this window stays.*(?s:.*)planted"); w.type("rd"); w.until("half a word")
@@ -805,13 +804,14 @@ def trial(w):
     while not all(now > was for now, was in zip(count(), before)): assert time.monotonic() < late, "a good build did not get each window:\n" + "\n".join(one.text() for one in each); w.read(0.05)
   w.type("a second dr"); w.until("a second dr"); w.rest(1); over(w)
   w.type("aft"); w.until("a second draft")
-  far = w.guest("bob"); far.until("● script"); far.type("from f"); far.until("from f"); far.rest(1); over(w, far)
+  far = w.guest("bob"); far.until("to main +script"); far.type("from f"); far.until("from f"); far.rest(1); over(w, far)
   far.type("ar"); far.until("from far"); w.until("a second draft")
   assert not [*w.base.glob("home/sessions/*/window.*.try")], "a trial left its folder"
 
 def wishes(w):
   """What a person wants stands on a list in his words. It ends by a proof alone, outlives the session, and he changes it himself."""
-  w.until("● script")
+  w.resize(100, 50)  # his first message still stands above the second one
+  w.until("to main +script")
   w.type("Make a.txt. Always write short texts. And paint it blue.\r")
   w.until("(?m)^    no proof yet")
   w.until("2 open +paint it blue"); w.until("∞ Always write short texts")
@@ -822,7 +822,7 @@ def wishes(w):
   assert not re.search(r"\d open", w.text()) and not names(), w.text()  # his words above say what is still open
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
-  w.until("● script"); w.until("1 open +paint it blue")  # nothing in this room says it
+  w.until("to main +script"); w.until("1 open +paint it blue")  # nothing in this room says it
   w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
   w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.rest(0.5)
   assert not re.search(r"\d open", w.text()), w.text()
@@ -832,11 +832,11 @@ def wishes(w):
   w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
   (w.room / "a.txt").unlink()
   w.type("p"); w.until("its proof fails now"); w.until("1 open")
-  w.type("\x1b"); w.until("enter send")
+  w.type("\x1b"); w.until("/ commands")
 
 def mouse(w):
   """What can be pressed says so under the pointer, tells more after a rest, and answers to each button and to the keys. A pointer costs no more than it shows."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("go\r"); w.until("Ran 1 command"); w.until("All is said"); w.rest(1)
   x, y = w.find("Ran 1 command")
   still = w.fills(y)
@@ -879,7 +879,7 @@ print(total([1, 2]))"""
 def copies(w):
   """What the mouse takes is what was said: no mark, no gutter, no space at an end, and a row that was wrapped is one line."""
   w.resize(60, 30)
-  w.until("● script")
+  w.until("to main +script")
   w.type("go\r"); w.until("That is all"); w.rest(0.5)
   w.drag(w.find("def total"), (w.find(r"print\(total")[0] + len("print(total([1, 2]))") - 1, w.find(r"print\(total")[1])); w.rest(0.4)
   assert w.copied() == CODE, repr(w.copied())
@@ -894,7 +894,7 @@ def copies(w):
 
 def tall(w):
   """A list that is taller than the terminal keeps the chosen one on the screen, and costs one frame for a key."""
-  w.until("● script")
+  w.until("to main +script")
   kit = w.base / "home/kits/mine"
   kit.mkdir()
   (kit / "window.py").write_text('@command\nasync def fifty():\n  """Ask for one of fifty."""\n  notice(await choose("Which?", [f"option {n}" for n in range(50)]), "good", 60)\n')
@@ -913,8 +913,8 @@ def order(w):
   kit.mkdir()
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("THE TOP OF A"))\n')
   (kit / "kit.toml").write_text('about = "a"\ndefault = true\n')
-  w.until("● script"); w.kill(); w.open()
-  w.until("THE TOP OF A"); w.until("● script")
+  w.until("to main +script"); w.kill(); w.open()
+  w.until("THE TOP OF A"); w.until("to main +script")
 
 def taken(w):
   """A kit that is off brings its parts of the window once an agent takes it."""
@@ -923,13 +923,13 @@ def taken(w):
   (kit / "agent.py").write_text('"""late: a kit that is off."""\ndef hum():\n  """Hum."""\n  return 1\n')
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("THE TOP OF LATE"))\n')
   (kit / "kit.toml").write_text('about = "late"\ndefault = false\n')
-  w.until("● script"); w.rest(1)
+  w.until("to main +script"); w.rest(1)
   assert "THE TOP OF LATE" not in "\n".join(w.screen.display), "a kit that nobody took shows its part"
   w.type("go\r"); w.until("THE TOP OF LATE"); w.until("It is here.")
 
 def codes(w):
   """An exit code that the program took is no fault. One that stopped it is."""
-  w.until("● script")
+  w.until("to main +script")
   w.type("go\r"); w.until("first is done"); w.rest(0.3)
   assert "✗" not in w.text(), w.text()
   w.type("go\r"); w.until("✗ .*stopped at line 1"); w.until("exit 4")
@@ -940,7 +940,7 @@ def draws(w):
   kit.mkdir()
   (kit / "window.py").write_text('@wrap("top")\ndef framed(top): return column(top, box("inside", title="A TITLE", foot="its foot"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
-  w.resize(70, 30); w.until("● script"); w.until("inside")
+  w.resize(70, 30); w.until("to main +script"); w.until("inside")
   w.type("go\r"); w.until("short"); w.rest(0.5)
   rows = w.text().split("\n")
   at = w.find("what it is")[0]
@@ -958,7 +958,7 @@ def colors(w):
   """Each word can be read on a dark and on a light terminal: 4.5 to 1 for words, and 3 to 1 for what stands beside them."""
   for paper in "#101014", "#ffffff", "#fdf6e3":
     w.kill(); w.paper = paper; w.open()
-    w.until("● script")
+    w.until("to main +script")
     if "Ran" not in w.rest(0.5): w.type("go\r")
     w.until("All is said"); w.type("/"); w.rest(0.5)
     low = {}
@@ -981,14 +981,14 @@ def colors(w):
 def agent(w):
   """`furb --agent` opens one more window of a session on the work of an agent: by its folder, by the words that a widget gets, and from another
   machine. Each keeps its own draft and view, also under a newer build and once it opens again, and a name that does not live is told."""
-  w.until("● script"); w.type("/start_agent writer\r"); w.until("2 agents")
+  w.until("to main +script"); w.type("/start_agent writer\r"); w.until("2 agents")
   kit = w.base / "home/kits/more"; kit.mkdir()
   (kit / "kit.toml").write_text('about = "more windows"\ndefault = true\n')
   (kit / "window.py").write_text('@command\ndef more():\n  """The words of one more window."""\n  copy(json.dumps(opens("writer")))\n@menu("agent")\ndef _(name): return [["one more act", lambda: None]]\n')
-  w.type("plain"); w.until("▎ plain")
+  w.type("plain"); w.until("┃ plain")
   here, far = Window(w.base, words=["--agent", "writer"]), w.guest("bob", "--agent", "writer")
   for one in here, far:
-    one.until("● script")
+    one.until("to writer +script")
     assert "Say something to writer" in one.text(), f"a window opened on an agent shows another view:\n{one.text()}"
   here.type("/more"); here.until("The words of one more window"); here.type("\r"); here.until("copied")
   words = json.loads(here.copied())
@@ -998,7 +998,7 @@ def agent(w):
   for one in here, far, named: one.until("heard")
   assert [json.loads(line)[4] for line in w.rows("select said from entry where kind = 'message'", "writer")] == ["hello"], "a message did not go out once"
   named.type("\x1b[Z"); named.until("back to writer")                          # shift+tab shows the next agent
-  here.type("first"); here.until("▎ first"); named.type("second"); named.until("▎ second"); far.type("third"); far.until("▎ third")
+  here.type("first"); here.until("┃ first"); named.type("second"); named.until("┃ second"); far.type("third"); far.until("┃ third")
   each = {w: "plain", here: "first", named: "second", far: "third"}
   for one in each: one.rest(0.8)
   before = {one: one.raw.count(b"\x1b[?1049h") for one in each}
@@ -1008,7 +1008,7 @@ def agent(w):
     assert time.monotonic() < end, "a newer build did not get each window:\n" + "\n".join(one.text() for one in each)
     w.read(0.05)
   def stands():
-    for one, draft in each.items(): one.until("● script"); one.until(f"▎ {draft}")
+    for one, draft in each.items(): one.until("to main +script" if one in (w, named) else "to writer +script"); one.until(f"┃ {draft}")
     assert "back to writer" in named.text() and "writer" not in w.text().split("\n")[0], "a window lost its view:\n" + named.text() + w.text()
     assert all("  writer  " in one.text().split("\n")[0] and "back to" not in one.text() for one in (here, far)), "a window left its agent:\n" + here.text() + far.text()
   stands()
@@ -1017,22 +1017,22 @@ def agent(w):
   code = os.waitstatus_to_exitcode(os.waitpid(dead.pid, 0)[1])
   assert code == 1 and b"no agent nobody lives in this session. These live: main, writer" in dead.raw, (code, dead.raw[-400:])
   for one in here, w: one.kill()
-  w.open(); w.until("▎ plain"); here.open(); here.until("▎ first")
+  w.open(); w.until("┃ plain"); here.open(); here.until("┃ first")
   assert "writer" not in w.text().split("\n")[0] and "  writer  " in here.text().split("\n")[0], w.text() + here.text()
-  here.until("● script"); w.until("2 agents"); w.type("\x15/retire writer\r")
+  here.until("to writer +script"); w.until("2 agents"); w.type("\x15/retire writer\r")
   for one in here, far: one.until("writer ended. What it did stays here"); one.until("back to main")
 
 def model(w):
   """The top never says that an agent has no model before the session told who lives, as when a window opens or its link comes back: the agent works, and
   a session that is busy tells it late."""
-  w.until("● script"); w.daemon()
-  w.type("go\r"); w.until("heard"); w.until("● script")
+  w.until("to main +script"); w.daemon()
+  w.type("go\r"); w.until("heard"); w.until("to main +script")
   assert b"no model" not in w.raw, "the top said that an agent with a model has none"
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
-  "paused": '@widget("top")\ndef silent(): return text("furb", right=("● script", "dim"))\n',
+  "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
   "lands": "",  # it gives the program another time
   "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
@@ -1046,7 +1046,7 @@ PLANTS = {
   "trial": "# the newer build says that it shows the session, and ends\n",
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',
   "tall": '@widget("dialog")\ndef all_(): return column(*[text(str(o)) for d in dialogs for o in d.options]) if dialogs else None\n',
-  "order": '@widget("top")\ndef other(): return text("● script")\n',
+  "order": '@widget("top")\ndef other(): return text("to main script")\n',
   "taken": '@wrap("top")\ndef deaf(top):\n  out[:] = [c for c in out if c[0] != "kit"]\n  return top\n',
   "codes": '@wrap("program")\ndef red(node, item): return column(node, text("✗"))\n',
   "colors": '@wrap("theme")\ndef pale(colors): return colors | {"dim": me.paper}\n',
@@ -1152,7 +1152,7 @@ def main():
   if names[:1] == ["--plant"]: return without_kits(names[1:])
   if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
     warm = Window(stage(""))  # the sandboxes that the first start of a home builds, once for all of them
-    warm.until("● script"); warm.kill()
+    warm.until("to main +script"); warm.kill()
     def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "SNAPSHOTS": str(warm.base / "home/snapshots")})
     with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 2)) as pool: each = [*pool.map(one, names or [*SCENARIOS, *(f"{name}!" for name in PLANTS)])]
     warm.over()

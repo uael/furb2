@@ -58,7 +58,9 @@ What a person sees of an agent, settled on a real session that a person judged:
 | Where an answer is typed | Always in the input, which turns amber while a question has the keys. The card never changes its height | 88. In the card, with the input gone (40): the card moved under the pointer, so a second press missed |
 | Where a notice stands | In the empty row under the room, while nothing runs | 85. A row of its own (50): the room moved for `copied 1 line` |
 | What gets shorter at the end of the room | It leaves empty rows, which what comes next fills | 88. The rows above move down (30). A block that keeps its greatest height (60): empty plates stay for good |
-| The list of agents | It stands once a second agent works, until a person says otherwise with ctrl+b | 82. Always (45): 35 columns for one line |
+| What stands at the right | From 110 columns on a column from the top to the foot, on a ground of its own, until ctrl+b shuts it: the agents once there are two, and the context on the rows of the input | 88. Only once a second agent works (60): the page then changes its width in the middle of the work, and the context has another place before and after |
+| Where the model and the effort stand | Below his words in the input, with who reads them, since he changes them where he writes | 90. In the top row (50): far from where he acts |
+| What agents say to each other | One row, which a press opens | 86. Whole (30): on a real session most of the page was words that were for no person |
 | A word of an answer that streams | It shows once it is whole | 84. Letter by letter (60): the part stands on a row that the whole does not fit, then leaves it |
 
 Frames, plates and tables are Python in `window/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
@@ -68,14 +70,14 @@ needs a build, and a kit cannot change one. The setting `order` says which kit s
 
 | Question | Decision | Weight |
 |---|---|---|
-| When the list of the agents stands | At the right of the room, from 110 columns on, once a second agent works. `ctrl+b` shows or shuts it, and under 110 columns opens it over the room | 86. Always (60): with one agent it takes 35 columns for one line |
-| What a card says | Who needs a person first, then who works, then who rests. Two rows while an agent asks or works, one at rest | 84. The same rows for all (55): the list was too crowded in furb-land |
+| When the list of the agents stands | In the column at the right, once there are two agents. Under 110 columns `ctrl+b` opens it over the room | 88. A list of one (20) says nothing |
+| What a row says | Who needs a person first, then who works, then who rests. One row for each: its sign, its name, what it does and since when. The model comes with the pointer | 88. Two rows while an agent asks or works (70): twelve agents filled the side, and twelve times the same model |
 | When an agent works | While an ask of it is open, also between two replies | 88. While a reply runs (50): the card flaps |
 | What a press on an agent does | The room shows its work alone, messages go to it, and `esc` goes back. `main` shows what others say to people, and not their programs | 84. The work of all in one room (62) |
 | Who measures the width of the room | `me.width` is what the list leaves of `me.wide`, so no other widget changes | 88. Each widget asks what stands beside it (40) |
 | Where its code stands | `window/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
 
-The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its counts and its bar (88). What fills
+The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its bar and what it cost (88). What fills
 it opens above these rows (84, below them 62), so the second press at one place folds it again. Under 110 columns it stands
 in the top row. The session says how many bytes each part has, `{"look": k, "to": agent, "context": true}`, and the window scales them to the
 tokens that the provider counted (86). A tokenizer for each model (40) is a table of its own that no provider keeps for us, and the size of the
@@ -127,3 +129,4 @@ Each was believed, and a run or a question showed it false.
 
 - **A window that joins again forgets what it knew, so nothing stale stands there.** Each agent then had no model until a busy session told it, and the top said so. What stands holds until the session told who lives.
 - **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.
+- **A program stands before all that it said.** Beside three other programs in a real terminal, `I repair it now.` stood below the command that it announced, and each of them told it first. A program now stands where its first act began, and what it said before stands above it.

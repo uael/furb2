@@ -94,11 +94,11 @@ FAILED = r"failed: (?:\w*Error|\w*Exception)\b.*|the window failed.*|window\.py 
 def wrote(rows):
   """What stands in the input: the last rows with a bar at their left, or None with no input on the screen."""
   texts = ["".join(c[0] for c in row).rstrip() for row in rows]
-  end = next((n for n in range(len(texts) - 1, -1, -1) if re.match(r" *▎", texts[n])), None)
+  end = next((n for n in range(len(texts) - 1, -1, -1) if re.match(r" *┃", texts[n])), None)
   if end is None: return None
   start = end
-  while start and re.match(r" *▎", texts[start - 1]): start -= 1
-  return re.sub(r"\s|▎", "", "".join(texts[start:end + 1]))
+  while start and re.match(r" *┃", texts[start - 1]): start -= 1
+  return re.sub(r"\s|┃", "", "".join(texts[start:end + 1 - 2 * bool(re.match(r" *┃ (to|answers) ", texts[end]))]))  # who reads it stands below
 
 def cuts(rows):
   """Rows whose text is cut though there is room, or runs into the edge, as words."""

@@ -205,7 +205,7 @@ def hint(foot):
   drops = text(("  esc", "dim"), (" drops it", "faint"), on="key esc")
   if its.take and its.shown:
     bars, long = "".join(BARS[min(level * 8 // 100, 7)] for level in its.levels).rjust(8, BARS[0]), int(me.now - its.since)
-    ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text(("enter or ctrl+space", "dim"), (" ends ", "faint"), on="dictate")
+    ends = text(("let go", "dim"), (" to end ", "faint")) if its.held else text((f"↵ or {keyed('ctrl+space')}", ""), (" ends ", "dim"), on="dictate")
     clock, waits = (f"{long // 60}:{long % 60:02} ", ""), its.waits.get(its.take)
     if waits: return row(text(("  ● ", "bad"), clock, (waits, "warn"), grow=True, cut=True), drops)
     return row(text(("  ● ", "bad"), clock, (bars + "   ", "bad")), ends, drops)
@@ -213,7 +213,7 @@ def hint(foot):
     waits, spin = its.waits.get([*kept.takes][-1]), f"  {SPINS[int(me.now * 10) % 10]} "
     return row(text((spin, "accent"), (waits, "warn"), grow=True, cut=True) if waits else text((spin + "writes what you said ", "accent")), drops)
   if me.width < 60 or dialogs or foot[0] != "r" or not its.ready and not its.soon: return foot
-  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if its.tells else "ctrl+space", "dim"), (" dictates  ", "faint"), on="voice")]
+  if its.ready: mine = [text(("● ", "dim"), on="dictate"), text(("hold space" if its.tells else keyed("ctrl+space"), ""), (" dictates  ", "dim"), on="voice")]
   else: mine = [text((f"dictation: {its.why}  ", "faint"), on="voice")]
   wide = lambda those: sum(len(p[0]) for t in those if t[0] == "t" for p in [*t[2], *t[1].get("right", [])])
   keys = [*foot[2]]

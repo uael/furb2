@@ -134,7 +134,7 @@ def played(name, steps, size):
     Other = terminal(); began = time.monotonic(); w = Other(words, base / "room", env, size)
   else:
     if name != "furb": os.environ["FURB_ROOT"] = str(pathlib.Path(name).expanduser().resolve()); eye.ROOT = pathlib.Path(os.environ["FURB_ROOT"])
-    began, ready = time.monotonic(), "● script"; w = eye.staged((OURS, False), size, outside=False)
+    began, ready = time.monotonic(), "to main +script"; w = eye.staged((OURS, False), size, outside=False)
   hand, shots, took, failed = eye.Hand(w), [], [], ""
   hand.most = 40
   try:

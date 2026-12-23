@@ -1,4 +1,4 @@
-"""agents in the window: each card of the list says also the model of its agent, and who began it when that is not main."""
+"""agents in the window: a pointer on a row of the list tells the model of that agent, and who began it when that is not main."""
 def short_model(name):
   """A model as a person says it: opus-4-5/high of anthropic/claude-opus-4-5-20251101/high."""
   return re.sub(r"-20\d{6}\b", "", re.sub(r"^(?:.*/)?claude-", "", name or ""))
@@ -11,10 +11,7 @@ def made(name):
       if other["name"] in agents: agents[other["name"]]["by"] = other.get("by") or ""
   return one.get("by") or ""
 
-@wrap("card")
-def _(card, agent, how):
-  head = card
-  while head[0] != "t": head = head[2] if head[0] == "b" else head[2][0]
-  by = made(agent)
-  head[2] += pieces([("  " + short_model(agents[agent].get("model")), "faint"), (f" by {by}" if by not in ("", "main") else "", "faint")])
-  return card
+@tip("agent")
+def _(name):
+  one, by = agents.get(name, {}), made(name)
+  return [(short_model(one.get("model")) or "no model", ""), (f"  begun by {by}" if by not in ("", "main") else "", "dim"), (f"  read {one['used']:,} tokens for its last answer" if one.get("used") else "", "dim"), ("   press shows its work" if name != view.agent else "", "faint")]

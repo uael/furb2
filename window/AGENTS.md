@@ -9,8 +9,8 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 | `kernel.py` | the step of the sandbox of a window. It goes on after `interpreter/kernel.py` |
 | `window.py` | the doors, the nodes, the state, what comes from the session and what goes out. It draws nothing |
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
-| `side.py` | the list of agents, and how each one stands |
-| `context.py` | the box beside the input |
+| `side.py` | the column at the right: the agents, how each one stands, and `accounts`, a place that a kit can fill |
+| `context.py` | what fills the context, which stands in that column on the rows of the input |
 | `inner.py` | what a kit asks its own agent, as one row. A kit says better words of its question by `@wrap("inner")` |
 
 - Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one.
@@ -21,6 +21,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 - No kit has a name here, and nothing here asks whether one is on: give a door, and let the kit use it. `check/apart.py` holds that.
 - What one feature alone needs goes into its kit, with its `window.py`.
 - What the session has not told yet is unknown and never none: say "ended" or "no model" of an agent only once `me.known` is set, as `gone()` does. After each link the agents come one by one, and `{"look": k, "agents": true}` gives all of them at once.
+- Each screen shows `top`, `input` and `foot`, the first one too: kits wrap these, and a screen without `top` hid the row of a kit and what it says, so six scenarios failed.
 - `home()` is where `esc` leads: a window that was opened on an agent goes back to that one, so write no `"main"` there.
 
 ## See your change
@@ -37,7 +38,11 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 ## Prove it
 
-In a copy of the tree, which for a change of Python alone is `git clone --local` (3 s, no build) with the furb of `target/ready`: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`. Give several names as words of their own, `check/window.py side context`: one that no scenario has ends the whole run with a `KeyError`. Play a red one on a clone of main too, before you seek its cause in your change.
+In a copy of the tree, which for a change of Python alone is `git clone --local` (3 s, no build) with the furb of `target/ready`: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN` by `grep -a`. Give each run a copy of its own: a second one that made the same copy anew took the files from under the first, and 66 scenarios failed for it.
+
+`check/eye.py bed` copies its ROOM whole, with `target`, which is many GB of a folder in which people build: give it a `git clone --local` of that folder.
+
+Give several names as words of their own, `check/window.py side context`: one that no scenario has ends the whole run with a `KeyError`. Play a red one on a clone of main too, before you seek its cause in your change.
 
 **When a window computes all the time or opens slowly**, `check/frame.py` names the widget: `keep` writes down what a real session tells a window, and it plays these lines into the widgets of a tree with a profile. `sample` shows only the sandbox. A session at rest shows no such fault: it took a real one with 500 open calls and 16 agents. From a clone, `keep` needs `FURB_BIN` too. A window that is open says itself whether it rests: its `ps -o time=` twice, some seconds apart, and at rest nearly each look of `sample` stands in `poll`.
 

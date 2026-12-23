@@ -1,6 +1,6 @@
-"""side: who works in this session, one card for each agent, and a press on a card opens its work in the room."""
+"""side: who works in this session, one row for each agent, and a press on a card opens its work in the room."""
 
-aside = state("agents", show=None)  # whether a person wants the list. While he said nothing it stands once a second agent works
+aside = state("agents", show=None)  # False once a person shut the side of a wide window
 over = types.SimpleNamespace(open=False, first=0)  # whether the list stands over a narrow window, and the first card of it
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
@@ -9,7 +9,7 @@ def stands(agent):
   """How an agent stands: its place in the list, its sign, since when, and what it does in words."""
   asks, why = [a for a in questions() if a.agent == agent], dict(halted).get(agent)
   if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(why, "bad")]
-  if asks: return 0, ("? ", "warn"), asks[0].at, [(short(asks[0].words[2]), "warn")]
+  if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
   works = [a for a in going() if a.agent == agent]
   on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
@@ -30,28 +30,30 @@ def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
   if rank < 2: again(1 - me.now % 1)
-  time_ = "" if not at else since(me.now - at) if rank == 2 else seconds(int(me.now - at))
-  head = text((agent, "bold" if on or rank < 2 else ""), lead=sign, right=(time_, "faint" if rank == 2 else "dim"), cut=True)
-  return box(column(head, text(*says, lead="  ", cut=True) if says else None), edge="none", pad=1, fill="fill" if on else "", on=f"agent {agent}")
+  time_ = "" if not at else since(me.now - at) if rank == 2 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
+  if len(says) > 1 and says[0] == ("runs ", "dim"): says = says[1:]  # its sign says that it runs
+  called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
+  return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim") for s, look_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
 @widget("side")
 def side():
-  """The list at the right of the room. It scrolls, and says what stands below. In a narrow window it stands over the room when a person asks for it."""
+  """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
   narrow = me.wide < 110
-  if not (over.open if narrow else len(living()) > 1 if aside.show is None else aside.show): return None
+  if fresh() and not over.open: return None  # there is nothing to tell yet
+  if not (over.open if narrow else aside.show is not False): return None
   wide, blank = breadth(), text(rest=(" ", ""))
-  cards, under_ = ordered(), None if narrow else show("context", wide - 2)
-  tall_, high = [2 + bool(how[3]) for _, how in cards], me.height - 3 - (tall(under_) + 1 if under_ else 0)
-  most = len(cards)
-  while most and sum(tall_[most - 1:]) <= high: most -= 1
-  over.first = max(0, min(over.first, most))
-  end = over.first
-  while end < len(cards) and sum(tall_[over.first:end + 1]) <= high: end += 1
-  shown, under = [x for c in cards[over.first:end] for x in (show("card", *c), blank)], len(cards) - end
+  cards = ordered()
+  under_ = [] if narrow else [n for n in (show("accounts", wide - 4), show("context", wide - 4)) if n]
+  foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))] + [blank, blank] * (not narrow)  # the context ends on the last row of the input
+  most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1
+  high = max(1, min(len(cards), most))
+  over.first = max(0, min(over.first, len(cards) - high))
+  under = len(cards) - over.first - high
   busy = sum(how[0] < 2 for _, how in cards)
-  list_ = column(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if len(cards) > 1 and busy else "", "faint"), lead=" ", right=("ctrl+b ", "faint"), cut=True, on="key ctrl+b"), blank, *shown,
-    *[blank] * (high - sum(tall_[over.first:end])), text((f"↓ {under} more", "faint") if under else "", lead="   "), *[under_, blank] * bool(under_), on="tell side", w=wide, left=0 if narrow else 1, inset=0 if narrow else 1, **({"fill": "float"} if narrow else {}))
-  return above(me.wide - wide, 0, list_, wide) if narrow else list_
+  head = box(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
+  list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else [blank] * 4
+  rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - len(list_) - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet")
+  return above(me.wide - wide, 0, rows_, wide) if narrow else rows_
 
 @wheel("side", "agent")
 def _(rows): over.first += 1 if rows > 0 else -1

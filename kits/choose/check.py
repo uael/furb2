@@ -76,10 +76,10 @@ SCENES = {"a program that asks is stopped": dropped, "a person chooses": answers
 
 def quiet(w):
   """A card that comes takes no key."""
-  w.until("● script"); w.type("Go\r")
+  w.until("to main +script"); w.type("Go\r")
   w.until("meanwhile"); w.until("Which store")
   w.type("a draft"); w.until("a draft"); w.rest(0.3)
-  assert "enter answers" not in w.text(), w.text()
+  assert "↵ answers" not in w.text(), w.text()
 
 def grabs(w):
   """The control: a card that takes the keys by itself is seen."""
@@ -102,14 +102,14 @@ def picks(w):
   assert w.find("2  Postgres") == stood, "the card moves when another answer is lit"
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
+  w.until("to main +script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
   bob = w.guest("bob")
   try:
-    bob.until("Which store"); bob.type("\t"); bob.until("enter answers"); bob.type("2\r"); bob.until("answered main: Postgres")
+    bob.until("Which store"); bob.type("\t"); bob.until("↵ answers"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
     assert "rds" not in w.text(), w.text()
     w.type("\r"); w.until("Which parts"); w.until(r"\[✓\] log")
-    bob.type("\x1b"); bob.until("enter send")
+    bob.type("\x1b"); bob.until("/ commands")
   finally: bob.kill()
   w.type("3"); w.until(r"\[✓\] window"); w.rest(0.2)
   y = next(n for n, line in enumerate(w.text().split("\n"), 1) if "] door" in line)
@@ -121,7 +121,7 @@ def picks(w):
 
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
-  w.until("● script"); w.type("Go\r")
+  w.until("to main +script"); w.type("Go\r")
   w.until("yes holds in"); w.until("nobody answered in time, so yes"); w.until("got yes"); w.rest(0.3)
   assert "tab or a press" not in w.text(), w.text()
 
@@ -132,19 +132,19 @@ await bash("sleep 1")
 say(f"got {await asyncio.gather(*those)}")"""
 def plain(w):
   """Each other question to people stands in the same card, and its answer has the answer_type that was asked for. A program shows its questions while it is written, so the bar of the card is what tells that one is asked."""
-  w.until("● script"); w.type("Go\r")
-  w.until("▎ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
-  w.until("▎ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
-  w.until("▎ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
+  w.until("to main +script"); w.type("Go\r")
+  w.until("┃ Shall I"); w.type("\t"); w.until("1  yes"); w.type("no"); w.until("› 2  no"); w.type("\r")
+  w.until("┃ How many"); w.type("\tsoon\r"); w.until("it asks for int"); w.type("\x1512\r")
+  w.until("┃ Which one"); w.until("2  blue"); w.type("\t2\r"); w.until("got False 12 2. blue")
 
 def fields(w):
   """An answer with several parts is given one after another in the same card. One can be taken back, and the whole of it survives a restart."""
-  w.until("● script"); w.type("Go\r")
-  w.until("▎ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("enter goes on"); w.type("2\r")
+  w.until("to main +script"); w.type("Go\r")
+  w.until("┃ May it land"); w.until("ok  1 of 3"); w.type("\t"); w.until("↵ goes on"); w.type("2\r")
   w.until("how  2 of 3"); w.until("ok  no"); w.type("\x7f"); w.until("ok  1 of 3"); w.type("1\r"); w.until("ok  yes"); w.type("\r")
   w.until("why  3 of 3"); w.type("it is sm"); w.until("it is sm"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
-  w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("enter answers"); w.type("all\r")
+  w.until("why  3 of 3"); w.until("how  squash"); w.type("\t"); w.until("↵ answers"); w.type("all\r")
   w.until(r"got \['it is small', 'squash', True\]"); w.until("ok: yes, how: squash")
 
 WINDOWS = {

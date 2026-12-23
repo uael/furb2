@@ -8,5 +8,5 @@ steps = [
   "wheel=2",
   "keys=<down><down><up>",
   "keys=<esc>",
-  "until=Say what|enter send",
+  "until=Say what|/ commands",
 ]

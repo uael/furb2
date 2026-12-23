@@ -72,7 +72,7 @@ def answer(a, f, s):
     value = s.given
   before = [name(b) for b in waiting()]
   send(answer=a.name, to=a.agent, value=value)
-  notice(f"answered {a.agent}: {told(value)}", "good", 4)
+  notice(f"answered {a.agent}: {told(value)}", "", 4)
   rest = [b for b in before[before.index(name(a)) + 1:] + before if b != name(a)]
   which.at, takes.on = rest[0] if rest else "", bool(rest)
 
@@ -141,7 +141,7 @@ def one(i, f, s, on):
   here, label = on and s.at == i, f.names[i]
   mark = ("[✓] " if i in s.marks else "[ ] ") if f.many else ""
   about = f.looks.get(label, ["", ""])[0]
-  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", on=f"choice pick {i}")
+  return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "accent"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", on=f"choice pick {i}")
 
 def tall(node, wide):
   """About how many rows a widget takes."""
@@ -187,13 +187,13 @@ def cards():
   if on: which.at = name(a)
   if a.end is not None:
     why = f"{a.answered} answered first: {told(a.value)}" if a.answered else f"it is over: {a.error or told(a.value)}"
-    return column(*late, plate(column(text(asker(a), (" asked", "dim")), markdown(a.words[2]), "", text((why, "good"))), "fill", edge="bar", style="warn"))
+    return column(*late, plate(column(text(asker(a), (" asked", "dim")), markdown(a.words[2]), "", text((why, "dim"))), "fill", edge="bar", style="warn"))
   s = held(a, f)
   wide = max(6, min(24, width() // len(those) - 5))
   title = lambda b: short(re.sub(r"[*`#]", "", str(b.words[2])).strip().split("\n")[0], wide)
   tabs = [row(*[text(("● " if b is a else "○ ", "warn" if b is a else "faint"), (title(b) + "   ", "bold" if b is a else "dim"), cut=True, on=f"choice turn {name(b)}") for b in those]), ""] if len(those) > 1 else []
   left = [] if on else [("tab or a press answers it   ", "faint")]  # in the head, so the card keeps its height when it takes the keys
-  left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (f"{seconds(int(a.lasted))}", "dim")]
+  left += [(f"{told(f.best)} holds in {seconds(int(f.until - me.now))}", "warn") if f.until else (seconds(int(a.lasted)) if a.lasted >= 1 else "", "dim")]
   parts = [text((f"{part}  ", "dim"), told(s.given[part]), lead="  ", cut=True, on=f"choice step {i}") for i, part in enumerate(f.parts[:f.step])]
   if f.parts: parts.append(text((f.parts[f.step], "bold"), (f"  {f.step + 1} of {len(f.parts)}", "faint"), lead="  "))
   return column(*late, "", plate(column(text(asker(a), (" asks", "dim"), right=left, cut=True), *tabs, markdown(a.words[2]), "", *parts, *body(a, f, s, on)), "fill", edge="bar", style="warn", on="choice on"))
@@ -203,10 +203,11 @@ def rests(below):
   """While he answers, his message waits. Its place stays, so no choice moves away between two presses."""
   if not takes.on: return below
   draft = state("draft").text
-  return plate(text(*[("your message waits: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number", "faint")], cut=True), "fill", edge="bar", style="warn")
+  a = current(waiting())
+  return plate(column(text(*[("your message waits: ", "faint"), (short(draft), "dim")] if draft else [("Choose above, or type its number", "faint")], cut=True), *(["", text(("answers ", "dim"), (a.agent if a else "", "warn"))] * (me.height >= 20))), "fill", edge="bar", style="warn")
 
 @wrap("foot")
-def hints(below):
+def presses(below):
   if not takes.on: return below
   a = current(waiting())
   if not a: return below
@@ -214,7 +215,7 @@ def hints(below):
   else:
     f = form(a)
     keys = [("enter", "goes on" if f.step + 1 < len(f.parts) else "answers", "enter"), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("esc", "to your message", "esc")]
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"choice key {does}") for k, what, does in keys], text(""))
+  return hints(*keys, on="choice key")
 
 @on("refused")
 def first(one, why):

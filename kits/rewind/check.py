@@ -102,13 +102,13 @@ def rewinds(w):
   """Esc twice takes a message back with the files. What was left folds into one line, which a click opens and /rewind brings back."""
   file = w.base / "room/a"; file.write_text("one\n")
   subprocess.run("git init -q && git add a", shell=True, cwd=file.parent, check=True)
-  w.until("● script")
+  w.until("to main +script")
   w.type("Write two\r"); w.until("wrote it"); w.rest(1)
   assert file.read_text() == "two\n"
   w.type("\x1b"); w.until("esc again takes a message back"); w.type("\x1b")
   w.until("Go back to before[^│]*(.|\n)*Write two"); w.type("\r")
   w.until("Take back, from Write two"); w.type("\r")
-  w.until("message set aside"); w.until("▎ Write two")
+  w.until("message set aside"); w.until("┃ Write two")
   w.until("Back to before “Write two”"); w.rest(0.5)
   assert file.read_text() == "one\n" and "wrote it" not in w.text() and "echo two" not in w.text(), w.text()
   w.shown("back")

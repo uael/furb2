@@ -1,7 +1,7 @@
 """wishes in the window: what a message led to under it once it ended, one quiet line over the input for what is open and stands in no message or in several, and the whole list in /wishes."""
 import tomllib
 PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
-SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "good"), "dropped": ("✗", "faint")}
+SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "dim"), "dropped": ("✗", "faint")}
 own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="", heard=((), False))
 
 def flat(said): return " ".join(said.split())
@@ -87,7 +87,7 @@ def whole(room):
     shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
-  return column(paged(column(text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
+  return column(paged(column(text(("Wishes  ", "bold"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
@@ -95,7 +95,7 @@ def typed(box): return None if panel in dialogs and dialogs[-1] is panel else bo
 @wrap("foot")
 def keys(foot):
   if panel not in dialogs: return foot
-  return text(("enter", "dim"), (" ends, drops or opens it again  ", "faint"), ("p", "dim"), (" runs each proof again  ", "faint"), ("esc", "dim"), (" closes the list", "faint"), lead="  ", cut=True)
+  return hints(*[("enter", "ends, drops or opens it again", "enter"), ("p", "runs each proof again", "")] * bool(order_()), ("esc", "closes the list", "esc"))
 
 async def decide(r):
   """Ask what to do with one wish, and say it as the command that an agent has too."""
@@ -134,4 +134,4 @@ def _(_): return [("press opens the list", "faint")]
 
 @on("told")
 def answered(line, said):
-  if panel in dialogs: notice(said, "good", 8)
+  if panel in dialogs: notice(said, "", 8)

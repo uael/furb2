@@ -23,7 +23,7 @@ def accounts():
     shut = {of: at for of, at in (known.get("until") or {}).items() if at > me.now}
     full = [ends for kind, (share, ends) in windows.items() if kind in SPANS and share >= 0.995 and not given("credits")]
     mine, why = [at for of, at in shut.items() if of in ("all", model)], known.get("why") or ""
-    a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=who.get("org") or "", state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
+    a = types.SimpleNamespace(name=name, windows=windows, resets=known.get("resets") or 0, org=re.sub(r"^(\S+), \1's Organization$", r"\1", who.get("org") or ""), state="", why="", free=not (full or mine or who.get("out")), opens=max(full or mine or [0]))
     if who.get("out"): a.state, a.why = "signed out", who["out"]
     elif full: a.state = f"full until {hour(a.opens)}"  # it is tried before that, but this is when it opens
     elif shut: a.state = "full" + (" for " + " and ".join(shut)) * ("all" not in shut) + (f" until {told[1]}" if (told := re.match("at its limit until (.*)", why)) else f", tried again {hour(max(shut.values()))}"); a.why = "" if told else why.partition(": ")[2]
@@ -83,7 +83,7 @@ def listed(room):
   every += [[text(("Add an account", "dim"), ("  with a token of `claude setup-token`", "faint"), lead="  +  ", cut=True, on="account +", fill="mark" if own.on == "+" else "")]]
   shut = after is None and min((a for a in those if a.opens), key=lambda a: a.opens, default=None)
   how = "the first free one answers" if given("order") == "list" else "the one that resets first answers"
-  head = [text(("Accounts  ", "bold accent"), (str(len(those)), "dim"), right=(how, "faint"), cut=True)]
+  head = [text(("Accounts  ", "bold"), (str(len(those)), "dim"), right=(how, "faint"), cut=True)]
   if after is None: head += [text((f"{called(shut.name)} opens first, {hour(shut.opens)}. " + (f"{given('fallback')} answers until then." if given("fallback") else "The work goes on by itself then.") if shut else "None can answer before you sign in.", "warn"))]
   high = max(4, me.height - 8 - len(head))  # what the top, the head, the foot and the least of middle("") leave
   gap = sum(map(len, every)) + len(every) <= high
@@ -108,7 +108,7 @@ def waits(box):
 def keys(foot):
   if panel not in dialogs or me.tip: return foot
   does = ("↑ ↓", "choose", ""), ("enter", "adds one" if own.on == "+" else "puts it first", "enter"), ("esc", "closes", "esc")
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"key {press_}" if press_ else "") for k, what, press_ in does])
+  return hints(*does)
 
 def panel(key, *x):
   """The keys while the list is open."""

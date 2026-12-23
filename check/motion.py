@@ -174,7 +174,7 @@ say(''' + repr(parts(8)) + ")"
 
 def streams(w, free):
   """While an answer streams, text goes up alone, nothing flashes, and what is typed shows at once: from the message through a program that is written and runs to the last word."""
-  w.until("● script"); w.type("go\r"); w.until("Part 3 of"); w.rest(1)
+  w.until("to main +script"); w.type("go\r"); w.until("Part 3 of"); w.rest(1)
   film = Film(w)
   w.type("tell me what is there\r")
   typed, n = [], 0
@@ -182,7 +182,7 @@ def streams(w, free):
   while "Part 8 of the answer" not in w.text() or w.film.frames[-1].at > time.monotonic() - 0.6:
     assert time.monotonic() < end, w.text()
     w.rest(0.15)
-    if n < 40: n += 1; typed.append((time.monotonic(), lambda f, n=n: any(line.startswith("  ▎ " + "z" * n) for line in f.texts))); w.type("z")
+    if n < 40: n += 1; typed.append((time.monotonic(), lambda f, n=n: any(line.startswith("  ┃ " + "z" * n) for line in f.texts))); w.type("z")
   frames, keys = film.cut()
   raw = [f.at - frames[0].at for f in frames if any("say(" in line for line in f.texts)]
   judged(w, "streams", free, frames, keys, waits(frames, typed), may=lambda down: down < 0,
@@ -190,7 +190,7 @@ def streams(w, free):
 
 def resizes(w, free):
   """A new size shows in one step: what it drew first is what stands when all rests."""
-  w.until("● script"); w.type("go\r"); w.until("All is said"); w.fill(6); w.until("5.* of many"); w.type("a draft"); w.rest(1.2)
+  w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.fill(6); w.until("5.* of many"); w.type("a draft"); w.rest(1.2)
   film, took, all_, keys_ = Film(w), [], [], []
   bare = lambda f: [re.sub(r"\d+(\.\d+)?s\b", "", line) for line in f.texts]
   for wide, high in ((90, 30), (70, 30), (60, 24), (60, 16), (80, 20), (120, 40), (118, 40), (116, 38), (114, 36), (100, 30)):
@@ -205,7 +205,7 @@ def resizes(w, free):
 
 def wheels(w, free):
   """The wheel moves the text its own way alone, three rows for a turn, and each turn shows at once. The input and the foot stay."""
-  w.until("● script"); w.type("go\r"); w.until("Part 99 of"); w.rest(1)
+  w.until("to main +script"); w.type("go\r"); w.until("Part 99 of"); w.rest(1)
   for code, way in (64, 1), (65, -1):
     film, turns, went, far = Film(w), [], {}, 0
     for n in range(1, 41):
@@ -220,7 +220,7 @@ def wheels(w, free):
 
 def hovers(w, free):
   """The pointer lights what it is on at once, and moves nothing."""
-  w.until("● script"); w.type("go\r"); w.until("All is said"); w.rest(1)
+  w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.rest(1)
   film, moved = Film(w), []
   x, y = w.find("Ran 1 command")
   rest = tuple(c[2] for c in film.frames[-1].rows[y - 1])
