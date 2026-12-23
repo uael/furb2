@@ -8,7 +8,7 @@
 //! # requires-python = "==3.14.*"
 //! # dependencies = ["pyte"]
 //! # [tool.furb.window]
-//! # when = "after"           # change: before each landing. after: on main, after it. bench: by `cargo xtask bench`. asked: only by its name
+//! # when = "after"           # change: while you work. after: only on main, after a landing. bench: by `cargo xtask bench`. asked: only by its name
 //! # reads = ["text", "kits"] # the places whose change calls for it, beside its own file and what that imports. With none it is all that stands here
 //! # builds = true            # it runs furb, which is built first, and it reads all that furb is made of
 //! # args = ["80"]            # its words
@@ -128,11 +128,7 @@ pub(crate) fn run(repo: &Repo, words: &[String], bench: bool) -> Result<bool> {
     return Err("no check here says when = \"bench\", so nothing is measured".to_owned());
   }
   let run = Run { repo, built: OnceLock::new() };
-  let good = run.all(&now, now.len());
-  if !good && !then.is_empty() {
-    println!("the long checks wait until these hold");
-  }
-  Ok(good && run.all(&then, if bench { 1 } else { LONG }))
+  Ok(run.all(&now, now.len()) & run.all(&then, if bench { 1 } else { LONG }))
 }
 
 /// Each check of this tree, by what its head says.

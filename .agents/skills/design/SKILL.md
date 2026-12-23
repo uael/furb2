@@ -636,7 +636,16 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
   it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
 - **What stays Python.** The checks and `land.py`, 84. A port to Rust 55: they play the texts of the agent, which are Python, and the wall of
   10,000 lines of Rust is for what a person runs.
-- **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
+- **What a landing waits for.** Its build alone, 95. The owner: "vouloir tout le temps prouver et vérifier, on perd énormément de temps" and "il vaut mieux
+  ship fast to learn". Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then
+  nobody could use the rest.
+- **When the checks run.** All of them on main after a landing, by `land --after`, 92. It says of each fault what changed since that check last held, and the
+  owner of that repairs it before his next step. Three of the long ones at once at most, since they wait by the clock.
+- **Which program others use.** `target/ready/furb` of the main folder, the newest that was built, 90. Each landing puts it there whole, by one rename, so a kit and
+  the window are tried on it with no build. The newest that was proved 35: it stands still while a check is red.
+- **When the planted faults of the random orders play.** Once on main after each landing, 92, and by name in the branch that adds one. In each check of
+  each branch 35: 600 walks and 47 scenes took 16 s of processor, and 195 s with 126 planted faults. Never by themselves 10: a law that sees nothing
+  any more would stand. That each one still has its place costs nothing, so the short check says it.
 - **How many build at once.** As many as are asked for, 88: each working copy builds into its own folder, and cargo itself lets one build at a time
   into a folder. Three locks tried in turn 70: a second bound beside the one on all heavy commands, and code for it. One lock for all 30: one check
   held it for 187 s while five commands waited, at a load of 18 on 14 cores.
@@ -803,6 +812,8 @@ One entry for each belief that a run or a question overturned: what was believed
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
 - **A reply asks with the turns that its agent has.** The engine compared only the first turn with those that the provider had, so after `forget()` that kept the first one, a model was asked with its old past and did its last program again. It now counts the leading turns that are the same, and `check/orders.py` compares what each reply asks with. The walks had only compared the past of the agent.
+- **A planted fault that a walk sees is seen by its law.** A change of a comment alone counted as seen: one walk of the later seeds broke on the right text too, and nobody had played those. A walk now proves a planted fault only when the right text holds in it, and `check/orders.py` names the one that does not.
+- **A kit can follow a call by `add_done_callback`.** Each callback on a call counts as a program that awaits it, so a stop left the question open and told its end to nobody. A kit wraps `made` and `cancel` instead.
 - **What Python prints of a type is a text that names it.** A date, a class or `type(None)` broke the step of the agent that was asked, and who asked read only that he was told to stop. `typed()` of the kernel now writes the text of each type that JSON holds, and refuses any other one at the line that asks.
 - **A word between two agents needs one transaction over both.** That was the reason for one file for all of them. The old store already took two: one for the sender, one for the reader. In a probe of two files with 500 kills, the key of the call lost no word and doubled none. The same run without a key doubled 132. Each agent now has a file of its own.
 - **What stands in the queue of an agent is heard.** A word of one agent to another lay in a queue that nothing woke, and three cases of `check/breaks.py` stood still. The daemon now steps each agent until none of them wants more.

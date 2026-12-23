@@ -66,7 +66,7 @@ type Task = (&'static str, &'static str, &'static str, fn(&Repo, &[String]) -> R
 
 const TASKS: [Task; 6] = [
   ("check", "[NAME[:CASE,..].. | --all | --list]", "prove what you changed. A check that held on the same files is not run again. --all adds the long ones, and a name runs that one alone", |repo, words| check::run(repo, words, false)),
-  ("land", "[BRANCH..] [--free] | --look", "the one way into main: merge, prove, then move main. --look says what waits", |repo, words| repo.script("check/land.py", words)),
+  ("land", "BRANCH.. | --after | --look", "the one way into main: merge, build, move main. --after plays each check on main and says what broke, --look what waits", |repo, words| repo.script("check/land.py", words)),
   ("run", "[WORDS..]", "build furb of this tree and run it here", run),
   ("bench", "[NAME..]", "measure what must be fast, each against its bound", |repo, words| check::run(repo, words, true)),
   ("new", "kit NAME", "begin a kit that holds each check from its first line", kit::new),

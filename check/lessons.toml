@@ -386,10 +386,11 @@ name = "late"
 cause = "The check was right and ran after the landing, or on each branch and never on both together."
 once = "A desktop build that broke on main for days, two branches that were each green and red together."
 held = [
-  { law = "main moves only to a merge that every check passed.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", "land", at=ROOT)' },
+  { law = "main moves only to a merge that was built as a whole.", at = "check/land.py", line = 'must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)' },
+  { law = "What breaks on main is told with what changed since it held, so its owner repairs it at once.", at = "check/land.py", line = 'held = ROOT / f".git/xtask/{name}.main"' },
+  { law = "Two landings at once never put on main what failed.", at = "check/land.py", line = 'fcntl.flock(lock, fcntl.LOCK_EX)' },
 ]
 gap = [
-  { law = "Two landings at once never put on main what failed.", see = "check/land.py twice at once: it moves main to the name of a shared branch", lane = "crates" },
   { law = "A branch is judged by the checks of main too, and by the program of its own Rust.", see = "weaken a check in a branch and land it", lane = "crates" },
   { law = "What runs only on Linux is compiled before it lands.", see = "nothing calls check/run.py --linux", lane = "crates" },
 ]
@@ -399,7 +400,7 @@ name = "false-red"
 cause = "A check fails by load, by its clock or by the machine of a person, so nobody believes it when it is right."
 once = "None of 31 whole checks of a day ended green. A flake that a retry hid."
 held = [
-  { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = '''for name in re.findall(r"(?m)^(\w+): fails", out):''' },
+  { law = "A check that failed is played once more by itself, and both results are told.", at = "check/land.py", line = 'if verdict == "fails" and not ran("cargo", "xtask", "check", name, at=AFTER)[0]' },
 ]
 gap = [
   { law = "40 runs at rest and under load give one verdict.", see = "the criterion one-check", lane = "accept" },
