@@ -22,6 +22,8 @@ const LAST: [(&str, usize); 2] = [("bash", 64), ("reply", 4)];
 const SHORT: usize = 200;
 /// The key of the first event of an agent that nobody asked for.
 pub(crate) const BORN: &str = "created";
+/// The scratch folder of an agent, beside its log. It goes with the agent.
+pub(crate) const SCRATCH: &str = "tmp";
 
 /// What must follow from a step of the session.
 pub(crate) enum Want {
@@ -896,7 +898,7 @@ impl Session {
       Ok(Call::Bash(one)) => {
         let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&call);
-        Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())] }, work: Work::Command } })
+        Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
       Ok(Call::Reply(one)) => return self.reply(call, one),
       Ok(Call::Read(one)) => match one.path.strip_prefix("agent:") {
@@ -1142,7 +1144,7 @@ impl Session {
     };
     let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
-    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())] }, work: Work::Reply }));
+    self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())
   }
 }

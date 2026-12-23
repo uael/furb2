@@ -1,22 +1,54 @@
 //! Runs commands that go on when furb is killed.
 //!
-//! A *job* is one command with a folder of its own. furb starts a *supervisor* for it, a second process that runs the command, holds it to
-//! its time limit, and writes into the folder how it ended. A kill of furb touches neither of them.
+//! A *job* is one command with a folder of its own. furb does not run the command itself. It starts a *supervisor*, a second process that
+//! runs the command, holds it to its time limit, and writes into the folder how it ended. A kill of furb touches neither of them.
+//!
+//! # The life of a job
 //!
 //! 1. [`make`] writes the folder, which says what to run. Nothing runs yet.
 //! 2. [`run`] starts a supervisor and waits for the end. After a restart, furb calls it again with the same folder. It then waits for the
 //!    supervisor that still runs, or reads the end that this one left.
 //! 3. [`stop`] asks a job to end early. The job is over only when [`run`] says so.
 //!
-//! When a supervisor is killed, the command goes on, and [`run`] starts another one. That one waits for what still runs, under the same
-//! time limit, and hears a [`stop`]. It never starts the command again: a command runs at most once. Only the exit code is lost, as
-//! [`How::Lost`].
+//! ```no_run
+//! # use std::{env, path::Path};
+//! # async fn build() -> Result<(), Box<dyn std::error::Error>> {
+//! use furb_machine::job::{How, Supervisor, Spec};
 //!
-//! When the folder of a job is moved or deleted, nobody can hear of the command any more, so the supervisor ends it. When something else
-//! than the command filled the disk, the supervisor waits for room to write how the command ended.
+//! let folder = Path::new("jobs/build");
+//! let program = ["cargo", "build"].map(str::to_owned).to_vec();
+//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), apart: false };
+//! furb_machine::job::make(folder, &spec, &[])?;
 //!
-//! In the folder stands `stdin`, what the command reads, when [`make`] was given it. The command writes `out`, and `err` when
-//! [`Spec::apart`] is set. Both grow while it runs, and [`more`] reads along. All other files belong to the supervisor.
+//! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
+//! if end.how == How::Ended && end.code.get() == 0 {
+//!   println!("{}", furb_machine::job::output(&folder.join("out")).text);
+//! }
+//! # Ok(())
+//! # }
+//! ```
+//!
+//! # When the disk is full or the folder is gone
+//!
+//! A supervisor ends a command that fills the disk by what it writes, as [`How::Full`]. When something else filled it, the supervisor waits for
+//! room to write how its command ended. When the folder of the job is moved or deleted, nobody can hear of the command any more, so the
+//! supervisor ends it.
+//!
+//! # When a supervisor is killed
+//!
+//! The command goes on, and [`run`] starts another supervisor. That one never starts the command again: a command runs at most once. It
+//! waits for what still runs, under the same time limit, and a [`stop`] still reaches it. Only the exit code is lost, so the job ends
+//! as [`How::Lost`].
+//!
+//! # The files of a job
+//!
+//! | File | What it holds |
+//! |---|---|
+//! | `stdin` | What the command reads. [`make`] writes it when it is given, and without it the command reads nothing |
+//! | `out` | What the command wrote to stdout, and to stderr too unless [`Spec::apart`] is set |
+//! | `err` | What it wrote to stderr when [`Spec::apart`] is set |
+//!
+//! They grow while the command runs, and [`more`] reads along. All other files belong to the supervisor.
 
 use puns::{Pun, num::i32le};
 use serde::{Deserialize, Serialize};
@@ -35,14 +67,16 @@ pub struct Spec {
   pub cwd: PathBuf,
   /// Variables that it gets on top of those of furb.
   pub env: Vec<(String, String)>,
-  /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine sleeps does not count, but it does
-  /// for a supervisor that took over from one that was killed.
+  /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine
+  /// sleeps does not count, but it does for a supervisor that took over from one that was killed.
   pub timeout: Option<f64>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
 }
 
-/// The program that is started as a supervisor with the words `keep <folder>`, which it answers with a call of [`keep`]. furb gives itself.
+/// The program that is started as a supervisor, with the words `keep <folder>`. It must answer them with a call of [`keep`].
+///
+/// furb gives itself, so a supervisor is one more process of furb.
 #[derive(Clone, Debug)]
 pub struct Supervisor(pub PathBuf);
 
@@ -60,7 +94,7 @@ pub enum How {
   Failed = 3,
   /// Its supervisor was killed, so nobody has its exit code. It runs no more.
   Lost = 4,
-  /// It wrote more than 1 GiB, or left the disk with no room, and was ended. `out` and `err` are then cut to their first 16 MiB.
+  /// It wrote more than 1 GiB to `out` and `err`, or it left the disk with no room, and was ended. Both files are then cut to their first 16 MiB.
   Full = 5,
 }
 
@@ -72,8 +106,8 @@ pub struct End {
   pub how: How,
   /// Whether processes that the command started still run. Nobody waits for them or stops them.
   pub left: bool,
-  /// The exit code, or 128 and the number of the signal that ended the command. It has a meaning with [`How::Ended`], and is 127 with
-  /// [`How::Failed`].
+  /// The exit code, or 128 and the number of the signal that ended the command. It is 127 for [`How::Failed`]. Only [`How::Ended`]
+  /// and [`How::Failed`] give it a meaning.
   pub code: i32le,
 }
 
@@ -86,27 +120,35 @@ pub struct Output {
   pub cut: bool,
 }
 
-/// Makes the folder of a job whole, with each of `files` in it by its name. One that stands already stays as it is, so a second call after
-/// a kill does no harm.
+/// Makes the folder of a job, with each of `files` in it by its name. A folder that stands already is left as it is, so a second call
+/// after a kill does no harm.
+///
+/// The folder comes into its place whole: where it stands, nothing of it is missing.
 pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> { folder::make(folder, spec, files) }
 
-/// Runs a job to its end, or waits for the end when it runs already. It needs a runtime of compio. Dropping the future stops nothing.
+/// Runs a job to its end, or waits for the end when it runs already. It needs a runtime of compio.
 ///
-/// It gives up when five supervisors in a row were killed, and says so for a person, with what they wrote. A part of the command may then
-/// still run.
+/// Dropping the future stops nothing: the job goes on, and the next call waits for it again.
+///
+/// # Errors
+///
+/// It gives up when five supervisors in a row were killed, and a part of the command may then still run. The error says so in words for a
+/// person, with what they wrote.
 pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> { folder::run(folder, supervisor).await }
 
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
 ///
-/// The command and what it started in its process group get the signal TERM, and what is left of them gets KILL once the command itself has
-/// ended, or after two seconds. The wish is written down first, so no kill loses it, and a command that has not begun never runs.
+/// The command and what it started in its process group get the signal TERM. What is left of them gets KILL as soon as the command
+/// itself has ended, and after two seconds in any case. The wish is written down before the signal is sent, so no kill loses it, and a
+/// command that has not begun never runs.
 pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
 /// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
 pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
 
-/// Stops each job in the folder `jobs`, and waits until all have ended. It does not reach what a command left behind, which is
-/// [`End::left`].
+/// Stops each job in the folder `jobs`, and waits until all of them have ended.
+///
+/// It does not reach what a command left behind when it ended, which is [`End::left`].
 pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }
 
 /// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone.
@@ -114,14 +156,20 @@ pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder
 /// A folder that is removed while its supervisor lives comes back with the end that the supervisor writes, so remove none by other means.
 pub fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::remove(folder, supervisor) }
 
-/// Reads `out` or `err` as text. Of more than 1 MiB it gives the first and the last 512 KiB, and between them a line that says how much is
-/// left out and where all of it stands. A file that cannot be read gives the reason in its place, in brackets.
+/// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
+/// between them that says how much is left out and where all of it stands. A program reads [`Output::cut`] and never looks for that line.
+///
+/// It never fails: a file that cannot be read gives the reason in its place, in brackets.
 pub fn output(path: &Path) -> Output { output::output(path) }
 
-/// Reads what came into `out` after the byte `from`, at most 64 KiB, and gives it with the place from which to read next, or nothing when
-/// nothing came. A character that is only half written waits for the next call.
+/// Reads what came into `out` after the byte `from`, at most 64 KiB, and gives it with the place from which to read next. It gives
+/// nothing when nothing came.
+///
+/// A character that is only half written waits for the next call.
 pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path, from) }
 
-/// The whole life of a supervisor, for the program of [`Supervisor`] alone: it takes the process out of its session, and relies on the lock
-/// that [`run`] gives it as stdin. It needs a runtime of compio.
+/// The whole life of a supervisor. The program of [`Supervisor`] calls it when it is started with `keep <folder>`, and ends when it returns. It
+/// needs a runtime of compio.
+///
+/// Call it nowhere else: it takes the process out of its session, and it relies on the lock that [`run`] gives it as stdin.
 pub async fn keep(folder: &Path) -> io::Result<()> { supervisor::keep(folder).await }

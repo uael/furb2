@@ -362,7 +362,7 @@ impl Host {
       let asked = trial::Asked { log: self.log(&whose), snapshots: self.home.snapshots(), given, kit, text };
       let program = build::asks(&build::program().map_err(Fault::at(&folder))?, "try", &folder);
       let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), apart: true };
-      Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", serde_json::to_vec(&asked)?)] }, work }
+      Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", serde_json::to_vec(&asked)?)], scratch: None }, work }
     };
     self.jobs.push(Job::Of(agent.into(), task));
     Ok(())

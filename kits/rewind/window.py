@@ -14,6 +14,9 @@ def heard(said):
       case ["ask", _, _, text, _, who] if who[:1] == "@": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row); firsts.clear()
 
+@on("shows")
+def _(agent): firsts.clear()  # each view has its own first item of what was left
+
 def left(agent):
   """The rows that an agent went back from: the first, the last, and the one that brings them back."""
   gone, upto = [], float("inf")
@@ -98,7 +101,7 @@ def hint(below):
 
 @key("esc")
 def twice():
-  if draft.text or dialogs or any(a.by for a in running() if a.kind != "ask"): return False
+  if draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"): return False
   if pressed.at > me.now: pressed.at = 0.0; return call("/rewind", rewind) or True
   pressed.at = me.now + 1
   return False

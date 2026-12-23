@@ -11,7 +11,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{BORN, Session, Stand, Want, flows, known},
+  session::{BORN, SCRATCH, Session, Stand, Want, flows, known},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
@@ -22,7 +22,7 @@ use furb_machine::{files::{Outcome, Places}, job};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::BTreeMap, fs, future::pending, io, mem, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}, vec::Drain};
+use std::{collections::BTreeMap, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}, vec::Drain};
 
 mod change;
 mod counts;
@@ -106,6 +106,21 @@ async fn run(job: Job) -> Came {
 /// Whether the log of an agent was lost: its jobs or its last commits stand there without it. A new log would give their names again.
 fn lost(folder: &Path) -> bool {
   !folder.join("log").exists() && (folder.join("log-wal").exists() || fs::read_dir(folder.join("jobs")).is_ok_and(|mut all| all.next().is_some()))
+}
+
+/// Delete a folder, also one in which a command took away its own right to write, as a cache of modules does.
+fn clear(folder: &Path) -> io::Result<()> {
+  fn open(folder: &Path) -> io::Result<()> {
+    fs::set_permissions(folder, fs::Permissions::from_mode(0o700))?;
+    for one in fs::read_dir(folder)? {
+      let one = one?;
+      if one.file_type()?.is_dir() {
+        open(&one.path())?;
+      }
+    }
+    Ok(())
+  }
+  fs::remove_dir_all(folder).or_else(|_| open(folder).and_then(|()| fs::remove_dir_all(folder)))
 }
 
 impl Host {
@@ -211,8 +226,18 @@ impl Host {
       }
     }
     for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
-      let folder = self.folder.join(name);
-      fs::remove_dir_all(&folder).map_err(Fault::at(&folder))?;
+      let (folder, mut left) = (self.folder.join(name), false);
+      for one in fs::read_dir(&folder).map_err(Fault::at(&folder))? {
+        let path = one.map_err(Fault::at(&folder))?.path();
+        match if path.is_dir() { clear(&path) } else { fs::remove_file(&path) } {
+          // What a command left in its scratch folder can refuse to go, such as a file of another account. That alone then stays.
+          Err(_) if path.ends_with(SCRATCH) => left = true,
+          gone => gone.map_err(Fault::at(&path))?,
+        }
+      }
+      if !left {
+        fs::remove_dir(&folder).map_err(Fault::at(&folder))?;
+      }
     }
     Ok(())
   }

@@ -70,7 +70,7 @@ impl Host {
       return self.decline(&why);
     }
     let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), apart: true };
-    self.jobs.push(Job::Of("".into(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new() }, work: Work::Trial }));
+    self.jobs.push(Job::Of("".into(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new(), scratch: None }, work: Work::Trial }));
     Ok(())
   }
 
