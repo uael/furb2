@@ -122,8 +122,8 @@ def heavy_waits(w):
   import fcntl, subprocess
   subprocess.run(["git", "init", "-q", str(w.room)], check=True); (w.room / ".git/team").mkdir()
   settings = w.base / "home/furb.toml"; settings.write_text(settings.read_text() + "kits.team.on = true\nkits.team.places = 1\nkits.team.heavy = '^echo '\n")
-  with open(w.room / ".git/team/place0", "w") as place:
-    fcntl.flock(place, fcntl.LOCK_EX)
+  with open(w.room / ".git/team/place0", "w") as place, open(w.room / ".git/team/place1", "w") as more:  # the second one is given while the processor has room
+    fcntl.flock(place, fcntl.LOCK_EX); fcntl.flock(more, fcntl.LOCK_EX)
     w.until("● script"); w.rest(1); w.type("go\r"); w.until("waits for a place")
     assert "stopped" not in w.text() and "team.py" not in w.text(), f"the command does not show as his own:\n{w.text()}"
   w.until("It is done"); w.rest(1)

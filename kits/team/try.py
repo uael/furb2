@@ -15,13 +15,19 @@ ENV = {name: value for name, value in os.environ.items() if name[:4] != "GIT_"}
 class Room:
   """A repository with a folder for each of its owners, and the program."""
   def __init__(self, at, text, owners=4):
-    self.runs, self.env = [], {}
+    self.runs, self.bin = [], pathlib.Path(at) / "bin"
+    self.env = {"PATH": f"{self.bin}:{ENV['PATH']}"}
+    self.bin.mkdir(); self.idle(0)
     self.at, self.program = pathlib.Path(at) / "work", pathlib.Path(at) / "team.py"
     self.program.write_text(text)
     self.at.mkdir()
     for n in range(owners): (self.at / f"p{n}").mkdir(); (self.at / f"p{n}/a").write_text("good\n")
     self.git("init", "-q", "-b", "main"); self.git("config", "user.email", "a@b"); self.git("config", "user.name", "a")
     self.git("add", "-A"); self.git("commit", "-q", "-m", "begin")
+  def says(self, name, words):
+    """A program of the system that says this."""
+    (stand := self.bin / name).write_text(f"#!/bin/sh\nprintf '{words}\\n'\n"); stand.chmod(0o755)
+  def idle(self, share): [self.says(name, f"us sy id 1m\\n9 9 0 1\\n9 9 {share} 1") for name in ("iostat", "vmstat")]
   def git(self, *words): return subprocess.run(["git", *words], cwd=self.at, env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True).stdout.strip()
   def begin(self, *words, **given):
     run = subprocess.Popen([sys.executable, "-B", str(self.program), *map(str, words)], cwd=self.at, env={**ENV, **self.env, "TEAM_WHO": given.get("who", "")}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
@@ -46,11 +52,20 @@ def places(room):
   if most > 2: return f"{most} ran at once"
   if order.index("short") > 2: return f"they ran as {order}"
 
+def wide(room):
+  """While the processor has room, two places become four and never five. The first four each wait until all four run."""
+  room.idle(90); log = room.at / "../log"
+  runs = [room.begin("heavy", 600, 2, command=f"echo + >> {log}; until [ $(grep -c + {log}) -ge 4 ]; do sleep .1; done; sleep .8; echo - >> {log}") for _ in range(6)]
+  [run.communicate(timeout=20) for run in runs]
+  now = most = 0
+  for row in log.read_text().split(): now += 1 if row == "+" else -1; most = max(most, now)
+  if most != 4: return f"{most} ran at once"
+
 def short(room):
   """While memory is short, two places take one command at a time, and all of them still run."""
   if sys.platform != "darwin": return
-  (stand := room.at / "../sysctl").write_text("#!/bin/sh\necho 2\n"); stand.chmod(0o755)
-  room.env, log = {"PATH": f"{stand.resolve().parent}:{ENV['PATH']}"}, room.at / "../log"
+  room.says("sysctl", "2"); room.idle(90)
+  log = room.at / "../log"
   for run in [room.begin("heavy", 600, 2, command=f"echo + >> {log}; sleep .4; echo - >> {log}") for _ in range(3)]: run.communicate(timeout=20)
   if (said := log.read_text().split() if log.exists() else []) != ["+", "-"] * 3: return f"they ran as {said}"
 
@@ -90,6 +105,9 @@ def quality(room):
 PLANTS = [  # the case that must see it, what is wrong, the text and what stands in its place
   (places, "a place more than there are", "(held(OWN / f\"place{n}\") for n in range(places))", "(held(OWN / f\"place{n}\") for n in range(places + 1))"),
   (places, "the short one waits behind", "1 + (most > 120)", "1"),
+  (places, "more begin while the processor is busy", "idle() >= FREE", "idle() >= 0"),
+  (wide, "no more begin while the processor is free", "idle() >= FREE", "idle() > 1"),
+  (wide, "no bound on how many begin while it is free", "range(places, 2 * places)", "range(places, 3 * places)"),
   (short, "a second one begins while memory is short", "return None in spots", "return False"),
   (short, "none begins while memory is short", "return None in spots", "return True"),
   (crowd, "one that takes its place ends the look of another", "with contextlib.suppress(FileNotFoundError):", "with contextlib.nullcontext(time.sleep(.02)):"),
@@ -109,7 +127,7 @@ def play(case, text):
 
 def main():
   text, bad = (HERE / "team.py").read_text(), 0
-  cases = [one for one in (places, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
+  cases = [one for one in (places, wide, short, crowd, bound, loudest, quality) if not sys.argv[1:] or one.__name__ in sys.argv[1:]]
   holds = []
   for case in cases:
     why = play(case, text); bad += bool(why); holds += [case] * (not why)

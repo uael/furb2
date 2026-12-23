@@ -27,4 +27,4 @@ about = "A regular expression for the commands that load the machine, such as \"
 [settings.places]
 type = "number"
 default = 4
-about = "How many of those run at once, for all agents of this repository"
+about = "How many of those run at once, for all agents of this repository. While a quarter of the processor is free, twice as many"

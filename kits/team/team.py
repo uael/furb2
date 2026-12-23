@@ -10,6 +10,7 @@ All of it stands in the folder `team` of the git folder, so no commit holds it a
 import contextlib, fcntl, json, os, pathlib, re, signal, statistics, subprocess, sys, time
 
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]
+FREE = .25  # the share of the processor that must be free before a place more is given
 LOUD = 15 * 60  # seconds that one cause may take before who owns the tools is told
 
 def git(*words):
@@ -69,16 +70,24 @@ def tight(places):
   for one in spots: one and one.close()
   return None in spots
 
+def idle():
+  """The share of the processor that nobody uses, from a look of one second. The load says nothing of it: at a load of 60 half of the cores can be free."""
+  try: rows = [row.split() for row in subprocess.run(["iostat", "-n", "0", "-w", "1", "-c", "2"] if sys.platform == "darwin" else ["vmstat", "1", "2"], stdout=subprocess.PIPE, universal_newlines=True).stdout.splitlines()]
+  except FileNotFoundError: return 0
+  return next((int(rows[-1][row.index("id")]) / 100 for row in rows if "id" in row), 0)
+
 @contextlib.contextmanager
 def place(places, rank, who, what):
-  """Hold one of the places. The lowest rank goes first, then who came first."""
+  """Hold one of the places. The lowest rank goes first, then who came first. While the processor has room there are twice as many: the first that waits looks, and the next one looks again once that one runs."""
   if os.environ.get("TEAM_PLACE") == str(OWN): yield 0; return  # its parent holds one of this repository
   me = [rank, time.time(), os.getpid()], OWN / f"{os.getpid()}.waits"
   (new := me[1].with_suffix(".new")).write_text(json.dumps(me[0]))
   mine, spot, told = held(new), None, False
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not spot:
-    if not ahead(me) and not tight(places): spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
+    if not ahead(me) and not tight(2 * places):
+      spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
+      if not spot and told and idle() >= FREE: spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places, 2 * places))), None)
     if spot: break
     if not told: print("[waits for a place: other heavy commands run]", flush=True)
     told = True
