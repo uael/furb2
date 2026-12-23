@@ -150,11 +150,26 @@ lines = [
   { says = "A session always runs the newest furb, and to go over to it cuts nothing.", run = "survive-build", at = "crates/furb-session" },
   { says = "A log that is lost, damaged or written over comes back from its spare, and says so.", run = "breaks:spare,spare_kid,foreign,damaged,deleted", at = "crates/furb-log" },
   { says = "The largest session opens in 15 seconds with 500 MB at most.", run = "open-fast", at = "crates/furb-session" },
-  { says = "The window outlives its daemon: it links again by itself, says what it waits for, and keeps his draft.", run = "window:once,draft", at = "crates/furb-window" },
-  { says = "After a restart of the terminal or the machine each window comes back on its session, its place and its draft, and nothing went with the temporary files.", run = "flows:returns", at = "crates/furb-window" },
   { says = "The same events give the same session.", run = "no-drift", at = "interpreter" },
   { says = "One agent that ends the daemon at each start is set aside by name, and all others work.", at = "crates/furb-session" },
   { says = "By a setting, sessions are copied to a second disk or machine while they work.", at = "crates/furb-log" },
+]
+
+[[story]]
+name = "comes-back"
+when = "now"
+ruled = 2026-12-23
+wants = "My window may start again at any moment, and I hardly notice, so nothing that I had before me is gone."
+way = [
+  "He has a draft half written, some answers open, and has scrolled up to read.",
+  "A newer furb lands and the window starts again: the same page stands there in a blink.",
+  "He types on in the middle of his word.",
+]
+lines = [
+  { says = "The window outlives its daemon: it links again by itself, says what it waits for, and keeps his draft.", run = "window:once,draft", at = "crates/furb-window" },
+  { says = "After a restart of the terminal or the machine each window comes back on its session, its place and its draft, and nothing went with the temporary files.", run = "flows:returns", at = "crates/furb-window" },
+  { says = "A window that starts again shows its first whole frame within half a second, on a session as long as a real one.", at = "crates/furb-window" },
+  { says = "After it starts again his draft, the caret, his place in the text, the open view and each fold stand as before, and no message is lost or sent twice.", at = "crates/furb-window" },
   { says = "He sees which build runs and whether a newer one waits.", run = "window:newer", at = "window" },
   { says = "While a long session is read, the window says at once that it opens, and how far it is.", at = "window" },
 ]
