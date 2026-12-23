@@ -60,7 +60,7 @@ sys.modules["_furb"].library = lambda name: None
 KERNEL, RENEW = (root / "interpreter/kernel.py").read_text(), (root / "interpreter/renew.py").read_text()
 TEXTS = {"engine": (root / "text/engine.py").read_text(), **{p.parent.name: p.read_text() for p in sorted((root / "kits").glob("*/agent.py"))}}
 TEXTS["beat"] = "@on('created', 'kit')\nasync def _beat(*_):\n  bash('beat')\n  await asyncio.sleep(1)\n  me.beats = getattr(me, 'beats', 0) + 1"  # a program of a kit that waits for the clock alone, with a call that nothing awaits
-GIVEN = {p.parent.name: {k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()} for p in sorted((root / "kits").glob("*/kit.toml"))}
+GIVEN = {p.parent.name: {"folder": f"/kits/{p.parent.name}", **{k: one.get("default") for k, one in tomllib.loads(p.read_text()).get("settings", {}).items()}} for p in sorted((root / "kits").glob("*/kit.toml"))}
 LATER = [p.parent.name for p in sorted((root / "kits").glob("*/kit.toml")) if not tomllib.loads(p.read_text())["default"]]  # an agent loads these when it needs them
 CHECKS = {}
 for path in sorted((root / "kits").glob("*/check.py")):
@@ -745,6 +745,12 @@ def rewritten(texts, Walk):
   w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
   if name in w.open or [a[0] for a in w.open.values()].count("reply") != 1: return f"after it there runs {w.open}"
 
+def quits(texts, Walk):
+  """A kit is turned off while a call of its own is open."""
+  w = Walk(texts, ["beat"])
+  if not any(a.kit == "beat" for a in w.furb.calls.values()): return "the kit has no call, so this proves nothing"
+  w.on.remove("beat"); w.step("kit", "beat", None)
+
 def shared(texts, Walk):
   """Who ends a call that programs await: the last one that is stopped when it owns the call, and nobody else."""
   def begun(*codes):
@@ -780,7 +786,7 @@ def walk(texts, seed, number, steps=30, Walk=Walk):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "a reply that comes in pieces": streamed, "a fault while the model writes": broken, "an ask takes each type that JSON holds": shaped, "a room that was asked at that moment": returned, "a model that wrote at that moment": rewritten}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck agent": called, "a message moves to a stuck room": moved, "a copy of a program that waits": left, "a call that two programs await": shared, "a kit with no verb": silent, "a person stops the room": emptied, "a kit goes while it acts": quits, "a program that is let go": loosened, "the collector runs at each line": swept, "a step that was undone in the room": cutoff, "a reply that comes in pieces": streamed, "a fault while the model writes": broken, "an ask takes each type that JSON holds": shaped, "a room that was asked at that moment": returned, "a model that wrote at that moment": rewritten}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last agent of each one read."""

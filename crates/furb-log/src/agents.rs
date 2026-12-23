@@ -41,11 +41,17 @@ pub(crate) fn copy(db: &mut Connection, name: &str, source: &str, before: Option
   Ok(())
 }
 
+/// Take away what an agent keeps beside its log.
+fn clear(to: &Connection, name: &str) -> Result<()> {
+  for ask in ["delete from page where agent = ?", "delete from seen where agent = ?", "delete from waits where agent = ?"] {
+    to.execute(ask, [name])?;
+  }
+  Ok(())
+}
+
 pub(crate) fn take_back(db: &mut Connection, name: &str) -> Result<()> {
   let to = db.transaction()?;
-  for table in ["page", "seen", "waits"] {
-    to.execute(&format!("delete from {table} where agent = ?"), [name])?;
-  }
+  clear(&to, name)?;
   to.execute("delete from agent where name = ?", [name])?;
   to.commit()?;
   Ok(())
@@ -58,9 +64,7 @@ pub(crate) fn named(db: &Connection, name: &str) -> Result<bool> {
 /// An agent with no base runs no more.
 pub(crate) fn retire(db: &mut Connection, name: &str) -> Result<()> {
   let to = db.transaction()?;
-  for table in ["page", "seen", "waits"] {
-    to.execute(&format!("delete from {table} where agent = ?"), [name])?;
-  }
+  clear(&to, name)?;
   to.execute("update agent set base = '', saved = 0, size = 0 where name = ?", [name])?;
   to.commit()?;
   Ok(())

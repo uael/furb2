@@ -1,0 +1,21 @@
+about = "The models of OpenAI, through your subscription of ChatGPT."
+default = true  # whether each agent runs it from its start
+
+[provider]
+models = ["codex/gpt-6.3-astra", "codex/gpt-6.2-sol", "codex/gpt-6.1-terra", "codex/gpt-6-luna", "codex/*"]
+program = "codex.py"
+
+[settings.login]
+type = "secret"
+default = { file = "~/.config/furb/auth/codex.json" }
+about = "The file of your sign-in, which /codex makes. ~/.codex/auth.json takes that of the program codex"
+
+[settings.quiet]
+type = "seconds"
+default = 30
+about = "After how much silence of the model you are told"
+
+[settings.stall]
+type = "seconds"
+default = 600
+about = "After how much silence of the model it is asked again"
