@@ -17,10 +17,10 @@ PLANTS = [
   ("a command brings nothing", '_mentions(words[0], words[3]) if kind == "bash"', '[] if kind == "bash"'),
   ("a command that names a package brings nothing", "in tops if _top(top) and", "in tops if False and"),
   ("a command after cd brings nothing", '    if to == "cd": cwd = path\n', ""),
-  ("a write goes out before its agent read how to work there", 'if kind == "write" and unread and', 'if kind == "write" and False and'),
-  ("a write is refused though the files say nothing new", "if names := [path for path in unread if _unread(path)]:", "if names := unread:"),
+  ("a write goes out before its agent read how to work there", "  if waits: return _hold(", "  if False: return _hold("),
+  ("a write is refused though the files say nothing new", "for path in _files(top)) if _unread(path)]:", "for path in _files(top) if _seen.get(path))]:"),
   ("an agent that keeps a ledger is refused after each line of it", " and not stands(history)\n", "\n"),
-  ("a person has to read before he writes", " and not a.by.who:", ":"),
+  ("a person has to read before he writes", " and not a.by.who and not getattr", " and not getattr"),
   ("a write that waited for a look gives nothing", "else finish(a, b.result())))", "else None))"),
   ("each folder that was ever looked at stays", '    if why in ("up", "own"): continue\n', "    continue\n"),
   ("a folder where the agent wrote goes at once", '_tops[top] = "wrote"', "pass"),
@@ -43,7 +43,10 @@ PLANTS = [
   ("the ledger of another agent is read", ' and not _mine(_top(path))\n', ' and False\n'),
   ("the files of a folder of another agent outlive a compaction", 'why == "wrote" and _mine(top)', 'why == "wrote"'),
   ("one that begins bare reads the files", '  return bool(me.given.get("bare")) and', "  return False and"),
-  ("one that begins bare works with no rules", "  if _bare(): me.worked = True; return look_above()\n", ""),
+  ("one that begins bare works with no rules", "  if bare and not mine: return look_above()\n", "  if bare and not mine: return\n"),
+  ("one that begins bare writes with no rules", "  if bare: return _hold(a, _begins(at))", "  if bare: return look_above()"),
+  ("a write goes out before its agent read what the files there import", "for path in _files(top)) if _unread(path)]:", "for path in _named([top])) if _unread(path)]:"),
+  ("a folder below the list of folders has no rules", "  return [top for top in tops if any(path not in _last for path in _named([top]))]", "  return []"),
   ("a copy that was read as another project stays one", "_copy_in(_folders(at), known | heads)", "_copy_in(tops, heads)"),
   ("who comes back reads nothing of the files that changed", "  if told: to_inbox(\"files\"", "  if 0: to_inbox(\"files\""),
   ("each message tells what changed", "loop().time() - was < _AWAY", "False"),
@@ -223,10 +226,21 @@ def first(texts, Walk):
   if ("write", "kits/y/three") not in w.did: return f"it read the files, one changed, and its write is refused: {got}"
   w = tree(texts, Walk, HOMES); got = w.do("print(type(await write('free/new', 'x')).__name__)")
   if ("write", "free/new") not in w.did or "Text" not in str(got): return f"where nothing binds there ran {w.did} and it reads {got}"
+  w = tree(texts, Walk, HOMES); w.do("await read('kits/y/CLAUDE.md', span())"); got = w.do("print(type(await write('kits/y/new', 'x')).__name__)")
+  if ("write", "kits/y/new") not in w.did or "Text" not in str(got): return f"it read the file by itself, and its write is refused: {got}"
   w = tree(texts, Walk, HOMES); w.did.clear(); w.command("/write kits/y/new x"); w.settle()
   if ("write", "kits/y/new") not in w.did: return f"a person writes and there ran {w.did}"
   w = tree(texts, Walk, HOMES); w.do("await read('kits/y/a')"); w.disk["kits/y/CLAUDE.md"] = ""; w.do("forget([], 'in short')"); got = w.do("print(type(await write('kits/y/new', 'x')).__name__)")
   if ("write", "kits/y/new") not in w.did or "Text" not in str(got): return f"a file that says nothing holds a write: there ran {w.did} and it reads {got}"
+
+def deeper(texts, Walk):
+  """The first write is refused too where a file only names the one that says how, four folders down, in another project, and as the first step of one that began bare. The next one goes out."""
+  files = {"./AGENTS.md": "of the project", "by/AGENTS.md": "@rules.md", "by/rules.md": "ask for a review", "a/b/c/d/AGENTS.md": "how d works", "/w/other/deep/AGENTS.md": "how another works"}
+  for path, says, given in ("by/new", "by/rules.md", None), ("a/b/c/d/new", "a/b/c/d/AGENTS.md", None), ("a/b/c/d/e/f/new", "a/b/c/d/AGENTS.md", None), ("/w/other/deep/new", "/w/other/deep/AGENTS.md", None), ("new", "./AGENTS.md", {"bare": True}), ("by/new", "by/rules.md", {"bare": True}):
+    w = tree(texts, Walk, files, given); got = w.do(f"await write({path!r}, 'x')")
+    if ("write", path) in w.did or got.get(says) != files[says] or "is not written: " not in str(got): return f"{given or ''} it writes {path} first, there ran {w.did}, and it reads {got}"
+    got = w.do(f"print(type(await write({path!r}, 'x')).__name__)")
+    if w.did.count(("write", path)) != 1 or "Text" not in str(got): return f"{given or ''} it read them and writes {path}, there ran {w.did}, and it reads {got}"
 
 def lasts(texts, Walk):
   """After a compaction an agent holds the files of the folders where it wrote, and those of a folder where it only looked come again with its next step there. After one more with no write there, those of the first are gone too."""
@@ -373,6 +387,6 @@ def away(texts, Walk):
   w.do("say('so far')"); comes(60)
   if len(told()) != 1: return f"it is told again: {told()}"
 
-SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
+SCENES = {"an agent was away while others changed files": away, "a copy that finds a text under another name": twins, "a command works in a folder": commands, "the first write in a folder": first, "the first write where a look finds no rules": deeper, "what stays of the folders": lasts, "an agent owns a folder": owner, "a copy of the project for a try": tried, "several agents own the folders": shared, "a folder gets an owner while others hold its ledger": handed, "an agent begins bare": bare, "a file is for somebody else": other, "a file is for one model alone": alone, "a file changes while an agent works": works, "a file imports others": brings, "a long file": whole,
   "rules above the working folder change": upward, "a second name comes between two looks": grows, "a rule file goes and comes back": goes, "many folders in one program": many, "a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "an older look answers last": late, "rules outlive a compaction": forgets}

@@ -45,7 +45,11 @@ def _copies(heads):
 def _unread(path):
   """Whether a file binds of which this agent read nothing: nobody looked yet, or its text waits for the next turn. A change of one that it read holds no write, since it often made that change itself."""
   stands = lambda turns: any(name.removeprefix("from ") == path or f"{path}, " in text and re.search(rf"(?m)^{re.escape(path)}, (\d+) of \1 lines$", text) for name, text in turns)
-  return path in _homes and (_top(path) not in _tops or path not in _last or stands(inbox)) and not stands(history)
+  return (path in _homes or _seen.get(path)) and ((_brought.get(path) or _top(path)) not in _tops or path not in _last or stands(inbox)) and not stands(history)
+
+def _unlooked(tops):
+  """Those of these folders where nobody looked for files yet. The list of the folders below ends at three levels and is a minute old, so it proves none."""
+  return [top for top in tops if any(path not in _last for path in _named([top]))]
 
 def _ours_here():
   """The files of this project that this agent read, and those of the folders below that it knows of."""
@@ -122,23 +126,24 @@ def follow(kind, *words):
   if me.cwd != getattr(me, "stood", me.cwd) or kind == "reply" and loop().time() - getattr(me, "looked", 0) > 60: start(look)  # another folder is yours now, or others changed these files while you worked
   a = kind in ("read", "write", "bash") and next((a for a in reversed([*names.values(), *calls.values()]) if isinstance(a, Call) and a.what == (kind, words)), None)  # another kit may have put a call of its own in its place
   if not a or a.kit in kits or kind == "read" and re.match(r"\w+:", words[0]): return  # agent: and furb: are no folders
-  if _bare(): me.worked = True; return look_above()
+  mine = kind == "write" and a.id in calls and a.by and not a.by.who and not getattr(a, "checked", False)
+  bare = _bare()
+  if bare: me.worked = True
+  if bare and not mine: return look_above()
   at = kind != "bash" and _os.path.normpath(_os.path.join(words[1 if kind == "read" else 2], words[0]))
   if at and (root := next((top for top, copy in _roots.items() if copy and at.startswith(top + "/")), None)): at = at[len(root) + 1:]  # a step in a copy is one in the folder that it is a copy of
-  if at and at.startswith(("/", "~", "..")): return _far(at, kind == "write")
+  if bare: return _hold(a, _begins(at))
+  if at and at.startswith(("/", "~", "..")): return _hold(a, _far(at, True)) if mine and _unlooked(_folders(at)) else _far(at, kind == "write")
   note = at and _os.path.basename(at).removesuffix(".md") in _FILES
   if note and kind == "read" and a.show: return
   new = _mentions(words[0], words[3]) if kind == "bash" else [_top(at) or "."] if note and kind == "read" else _folders(at)
   into = _mentions(_changed(words[0]), words[3], False) if kind == "bash" else new if kind == "write" or note else []
-  unread = [path for path in _named(into) if _unread(path)]
+  waits = mine and (_unlooked(into) or any(map(_unread, _named(into))))
   fresh = [top for top in into if top not in _tops]
   for top in into:
     if kind != "read" and _tops.get(top) not in ("up", "own"): _tops[top] = "wrote"
     _tops.setdefault(top, "")
-  if kind == "write" and unread and a.id in calls and a.by and not a.by.who:  # it was decided with no knowledge of them. A call that is stopped in the step that made it never began
-    del calls[a.id]
-    send("stop", a.id)
-    return _refuse(a, into, unread)
+  if waits: return _hold(a, _bring(into))
   for path in [path for top in into if _keeps(top) for path in _files(top) if _holds(path)]: stand(path, _stood[path][-1][1])
   if looked := [top for top in new if top not in _tops and top not in _told_of]: _names(looked, [path for path in _named(looked) if path in _homes])
   if fresh: return _tell(fresh)
@@ -149,7 +154,7 @@ def _names(tops, paths):
   if paths := [path for path in paths if not _holds(path)]: to_inbox("rules", f"{', '.join(paths)} say{'s' * (len(paths) == 1)} how to work there. Before you judge or change something there, await read(path). A change brings them too.")
 
 async def _far(at, changes):
-  """A step outside of this folder. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
+  """A step outside of this folder, for the folders that a change binds. What stands in a copy of this project is that of the project, and of another one its files are named or brought."""
   tops = [top for top in _folders(at) if top not in _tops and (changes or top not in _told_of)]
   heads = dict(await _find(_named(tops), most=200)) if tops else {}
   known = {path: text for path, text in _seen.items() if _top(path) in _folders(at)}  # what was read there as of another project can be a copy by now
@@ -157,9 +162,7 @@ async def _far(at, changes):
     tops = _folders(at[len(root) + 1:] or ".")
     heads = {path: "" for path in _named(tops) if path in _homes}
   if not changes: return _names([top for top in tops if top not in _tops], [path for path in heads if _top(path) not in _tops])
-  fresh = [top for top in tops if top not in _tops]
-  _tops.update(dict.fromkeys(fresh, "wrote"))
-  if fresh: await _tell(fresh)
+  return await _bring(tops)
 
 def _changed(command):
   """Of a command the parts that change a file, with each cd before them."""
@@ -170,13 +173,30 @@ def _changed(command):
     if re.match(r"\s*cp\s", part): kept.append(f"x {part.split()[-1]}")
   return ";".join(kept)
 
-async def _refuse(a, new, unread):
-  await _tell(new)
+async def _bring(tops):
+  """Give the files of these folders, where something changes."""
+  _tops.update({top: "wrote" for top in tops if _tops.get(top) not in ("up", "own")})
+  if tops := [top for top in tops if top in _unlooked(tops) or any(map(_unread, _named([top])))]: await _tell(tops)
+  return tops
+
+async def _begins(at):
+  """The first step of a bare agent is a write."""
+  await look_above()
+  return [*await (_far(at, True) if at.startswith(("/", "~", "..")) else _bring(_folders(at))), *(top for top, why in _tops.items() if why in ("up", "own"))]
+
+def _hold(a, told):
+  """Let a write wait until what binds there was looked for, and refuse it when its agent reads any of that only now: it was decided with no knowledge of it."""
+  del calls[a.id]  # a call that is stopped in the step that made it never began
+  send("stop", a.id)
+  return _judge(a, told)
+
+async def _judge(a, told):
+  tops = await told
   if a.done(): return
-  if names := [path for path in unread if _unread(path)]:
+  if names := [path for path in dict.fromkeys(path for top in tops for path in _files(top)) if _unread(path)]:
     return finish(a, None, f"{a.what[1][0]} is not written: {', '.join(names)} says how to work there, and you had not read it. You read it now. See whether this fits it, then write again")
   b = a.space.run(call, "write", *a.what[1])  # what was noted there is gone, or stands already under another name
-  b.kit = a.kit
+  b.kit, b.checked = a.kit, True
   a.cancel = lambda msg=None: (b.cancel(msg), Call.cancel(a, msg))[1]
   b.add_done_callback(lambda _: a.done() or (a.cancel() if b.cancelled() else finish(a, None, f"{b.exception()}") if b.exception() else finish(a, b.result())))
 
