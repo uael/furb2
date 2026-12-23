@@ -147,7 +147,7 @@ and the one that both read right stayed. A close call went to the more common wo
 
 | Now | Before | What decided |
 |---|---|---|
-| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (88). `agent()` (55) reads as either |
+| agent, `start_agent()` | was `mind, chain` | 95. The core says agent of what it runs, so the function of the kit has a verb (90). Asked twice each for the first name that they would write beside `fork` and `consult`, Haiku, Sonnet and gpt-6.1-terra wrote `start_agent` in 6 of 6. `spawn` (74) is the plain verb that its family has, and terra took it once for any task of asyncio. `new_agent` (72) nobody wrote first. `agent()` (58) reads as either. A person types `/agent` first in 3 of 6, and the list under the input shows `/start_agent` for it. That it hides a variable is no reason: in 2,068 programs none bound `agent` at the top |
 | ask, `answer_type` | was `prompt, shape` | A ruling, so it stays. A type (60) hides whose it is |
 | answer, say | was `close, tell` | 92. They name what a person does |
 | call, `finish()` | was `act, done()` | 85. It is made, runs outside and ends |
