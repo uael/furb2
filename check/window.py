@@ -5,12 +5,13 @@
   uv run --no-project --with pyte python -B check/window.py mouse!     that one with a fault planted, which it must see
 
 Each scenario starts the real `furb` in a folder of its own, with a script in place of a model, and reads the screen that its bytes draw."""
-import base64, concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time
+import base64, concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
 LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take before it is a fault
+STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
@@ -35,6 +36,7 @@ class Window:
     if not self.pid:
       os.chdir(self.room)
       os.execve(FURB, ["furb"], {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
+    os.set_blocking(self.fd, False)
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -49,9 +51,12 @@ class Window:
     self.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
     return True
   def type(self, text):
-    """Give keys, and read between them as a terminal does: a window whose output nobody takes waits."""
+    """Give keys, and read while they wait: a window whose output nobody takes takes no key either, so a write that blocked here would wait for ever."""
     keys = text.encode()
-    for at in range(0, len(keys), 512): os.write(self.fd, keys[at:at + 512]); self.read(0 if at + 512 >= len(keys) else 0.01)
+    while keys:
+      try: keys, wait = keys[os.write(self.fd, keys[:512]):], 0
+      except BlockingIOError: wait = 0.01
+      self.read(wait)
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
   def until(self, sought, wait=None):
     """The seconds until the screen holds a pattern. It ends at once when the window ends, and the time is only a last bound: a Mac that is full of work makes all of it slow."""
@@ -90,7 +95,9 @@ class Window:
       assert time.monotonic() < end, f"no daemon came in {LAST} s:\n{self.text()}"
       self.read(0.05)
   def kill(self):
-    os.kill(self.pid, signal.SIGKILL); os.waitpid(self.pid, 0); os.close(self.fd)
+    os.kill(self.pid, signal.SIGKILL)
+    while not os.waitpid(self.pid, os.WNOHANG)[0]: self.read(0.01)  # macOS ends it only once its last output is read
+    os.close(self.fd)
   def over(self):
     """End the window and its daemon, and take away their folder."""
     try: self.kill()
@@ -240,13 +247,22 @@ def scrolls(w):
   w.until("899 of many")
   at = [y for y, line in enumerate(w.screen.display) if "of many" in line]
   each = at[-1] - at[-2]
+  w.type("\x1b[<64;20"); w.rest(0.3); w.type(";10M")  # a terminal that is busy gives a key in two parts
+  w.until("to the end")
+  assert ";10M" not in w.text(), w.text()
+  w.type("\x1b[1;5F"); w.until("899 of many")
   w.type("\x1b[<64;20;10M" * 100)  # 300 rows
   w.until("to the end")
-  top = [int(n) for n in re.findall(r"thing (\d+) of", w.rest(0.5))]
-  assert top and abs(899 - 300 / each - top[-1]) <= 8, (top, each)
+  def comes(right):
+    """The last thing on the screen, once it is the right one. It must then stay, so a turn too many is seen too."""
+    end, last = time.monotonic() + LAST, lambda: int((re.findall(r"thing (\d+) of", w.text()) or [-1])[-1])
+    while not right(last()) and time.monotonic() < end: w.rest(0.05)
+    w.rest(0.5)
+    assert right(last()), (last(), each)
+    return last()
+  top = comes(lambda last: abs(899 - 300 / each - last) <= 8)
   w.type("\x1b[<65;20;10M" * 40)
-  low = [int(n) for n in re.findall(r"thing (\d+) of", w.rest(0.5))]
-  assert low and abs(120 / each - (low[-1] - top[-1])) <= 5, (top, low, each)
+  comes(lambda last: abs(120 / each - (last - top)) <= 5)
   w.type("\x1b[1;5F"); w.until("899 of many")
   w.type("\x1b[<64;20;10M" * 3000)
   w.until("thing 0 of many")
@@ -558,6 +574,9 @@ WORDS = {
 }
 SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, pi, mouse, copies, tall, order, codes, colors)}
 
+class Still(Exception): pass
+def still(_, frame): raise Still(f"it stood still for {STILL} s:\n{''.join(traceback.format_stack(frame)[-4:])}")
+
 def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-", dir="/tmp")).resolve()
@@ -592,13 +611,17 @@ def main():
       (kit / "window.py").write_text(PLANTS[name]); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
     began, w = time.monotonic(), Window(base)
     try:
+      signal.signal(signal.SIGALRM, still); signal.alarm(STILL)
       SCENARIOS[name](w)
       bad += planted
       print(f"{name}: " + ("NOT SEEN, what was planted" if planted else f"holds ({time.monotonic() - began:.1f} s)"), flush=True)
     except AssertionError as why:
       bad += not planted
       print(f"{name}: sees what was planted: {str(why).splitlines()[0][:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
-    finally: w.over()
+    except Still as why:
+      bad += 1
+      print(f"{name}: FAULT {why}", flush=True)
+    finally: signal.alarm(0); w.over()
   return bad > 0
 
 if __name__ == "__main__": sys.exit(main())

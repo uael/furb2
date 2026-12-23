@@ -94,9 +94,9 @@ impl Term {
     Some(got)
   }
 
-  /// Whether a key began that may be whole: an escape alone is a key too.
+  /// Whether an escape came alone, which is a key too. What goes on after it is a sequence, and the rest of that still comes, however late.
   pub(crate) fn halves(&self) -> bool {
-    self.rest.first() == Some(&0x1b) && !self.rest.starts_with(b"\x1b[200~")
+    self.rest == [0x1b]
   }
 
   /// Nothing came after the escape, so it is the key.
