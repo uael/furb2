@@ -447,6 +447,7 @@ lines = [
   { says = "He asks in any session where a piece of work is done, and is told which session or agent has it and since when.", at = "kits/agents" },
   { says = "An agent opens a new session for him in a pane, in the folder and with the model that he names, and says when it is ready.", at = "kits/rex" },
   { says = "The pane of a session that handed all its work on closes by itself once the other one says that it has it.", at = "kits/rex" },
+  { says = "An agent that takes over work from another session knows the name of that session and can look up anything in its past, also after it was closed.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -623,6 +624,7 @@ lines = [
   { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
   { says = "It changes a function that it wrote by naming the words to change, and the new one takes the place of the old with no second writing of the whole.", at = "text" },
   { says = "When it changes a program that still runs, the new version takes its place: the old one ends, and what it did or began already is used and not done again.", at = "text" },
+  { says = "When a changed program runs again, he and the agent see only what came from the first difference on, with one row that says how much before it was kept.", at = "text" },
 ]
 
 [[story]]
@@ -877,6 +879,7 @@ lines = [
   { says = "The program of a kit has no more rights than it asked for.", at = "crates/furb-machine" },
   { says = "A setting of a project never sends his key to an address of its own.", at = "crates/furb-config" },
   { says = "A key or a token that was seen in the work is left out of what an agent keeps of it.", at = "kits/compact" },
+  { says = "furb finds a key or a token in what a person writes, a program holds or a command prints, and hides it in the record of the session and wherever it shows.", at = "crates/furb-session" },
 ]
 
 [[story]]
