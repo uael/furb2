@@ -181,18 +181,18 @@ async def _heard(who, to, about, text):
 
 @on("done", "stop", "tick")
 async def _rests(*_):
-  """When the agent comes to rest, what it passed over is told once, and what is open is asked once for each state of the list."""
+  """When the agent comes to rest, what is open is asked once for each state of the list. What it passed over waits for its next turn: it has answered, and nobody pays for a reply that only sorts."""
   for _ in range(200):
     if not loop().ready: break
     await asyncio.sleep(0)  # the programs of this step go first
   room = asks["room"]
   if room.unread or len(asks) > 1 or any(x.by and not x.by.who for x in [*running.values(), *calls.values()]) or any(a.before_reply for a in calls.values()): return  # what a command of a person runs is his, and keeps no agent from its rest
-  parts, those = [], [one for one in _own["said"] if _read(one)]
+  those = [one for one in _own["said"] if _read(one)]
   _own["said"] = [one for one in _own["said"] if one not in those]
   if left := [one["left"] for one in those if not one["sorted"] or len(re.findall(r"\w+", one["left"])) > 3]:
-    parts.append("This stands on no list. Put on it with wish() what it wants, and nothing when it wants nothing:\n" + "\n".join(left))
+    to_inbox("wishes", "This was said before and stands on no list. Put on it with wish() what it wants, and nothing when it wants nothing:\n" + "\n".join(left))
   open_ = _open()
   if settings.get("push", True) and open_ and open_ != _own["asked"]:
-    parts.append(f"You rest, and these are open: {', '.join(sorted(open_, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")
+    to_inbox("wishes", f"You rest, and these are open: {', '.join(sorted(open_, key=lambda id: int(id[4:])))}. Go on with them and prove() each, or say() who wished what keeps you from it.")
+    room.unread = True
   _own["asked"] = open_
-  if parts: to_inbox("wishes", "\n".join(parts)); room.unread = True

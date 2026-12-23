@@ -856,6 +856,37 @@ def far(s):
   law(asked.returncode and "too long for a socket" in asked.stderr and "FURB_HOME" in asked.stderr, "furb says", asked)
 
 @case
+def protocol(s):
+  """A client of another version was refused whole, and lost its link."""
+  got = s.send({"key": "a", "to": "main", "say": "hello", "colour": "red"}, {"look": "7", "files": ["*"], "most": 1, "depth": 3}, {"key": "b", "to": "main", "say": "still here"})
+  law(sum("kept" in one for one in got) == 2 and any("seen" in one for one in got), "a message with an unknown field, a look with one and a message give", got)
+
+@case
+def look(s):
+  """A look of a client wrote into the folder of a person, or took a lock of his git."""
+  own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
+  git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True, env=own)
+  git("init", "-q"); (s.work / "seen.txt").write_text("text\n"); git("add", "seen.txt")
+  state = lambda: {str(p.relative_to(s.work)): (p.stat().st_mtime_ns, p.stat().st_size) for p in s.work.rglob("*") if p.is_file()}
+  was = state()
+  got = s.send({"look": "1", "files": ["*.txt"], "most": 10}, {"look": "2", "paths": "seen"})
+  law("text" in json.dumps(got) and state() == was and s.quiet(), "after two looks the folder is", state(), "and was", was, got)
+
+@case
+def pipe(s):
+  """A command whose first part failed told that all went well."""
+  code = "got = []\nfor c in 'false | true', 'exit 3', 'yes | head -1':\n  try: await bash(c); got.append('well')\n  except Refused as why: got.append(str(why)[:6])\nanswer(got)"
+  got = s.answer(s.ask("a", code))
+  law(got == ["exit 1", "exit 3", "well"], "a pipe whose first part fails, a plain failure, and a pipe whose end has enough, end as", got)
+
+@case
+def records(s):
+  """The record of a real session, with what a person said in it, stood among the tests."""
+  held = [ROOT / name for name in subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, capture_output=True, text=True).stdout.split("\0") if name]
+  bad = [str(p) for p in held if p.is_file() and (p.suffix in (".jsonl", ".sqlite", ".db") or p.read_bytes()[:15] == b"SQLite format 3")]
+  law(len(held) > 40 and not bad, "of", len(held), "files these are records", bad)
+
+@case
 def cut(s):
   """A command wrote more than 1 MB, and its program took the two ends of it for all that it wrote."""
   id = s.ask("a", """few = await bash("seq 3")
@@ -876,7 +907,7 @@ stop(a.id)
 answer(1)""")
   s.until("work of the agent", 40, lambda: s.file("up") is not None)
   link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket"))  # long steps wait in line there, and the stop comes after them
-  link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "check"}, *({"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(4_000_000))"} for n in range(8)))).encode())
+  link.sendall("".join(json.dumps(line) + "\n" for line in [{"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(4_000_000))"} for n in range(8)]).encode())
   s.until("busy agent", 40, lambda: s.rows("select 1 from log where agent = 'kid' and kind = 'command'"))
   (s.work / "halt").touch(); s.until("stop", 20, lambda: s.said("stop"))
   s.end()
