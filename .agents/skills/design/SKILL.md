@@ -830,8 +830,10 @@ A person or an agent goes back to a message, with the files as they were or not,
 
 The files, by git, in a store of its own beside that of the project (83). A commit or a stash of the project (58) changes what the person sees.
 
-- They are kept before anybody is asked, for at most 5 s (85). Beside the work (60) the first change of a program stood in the tree already.
-  At a reply and at rest they are kept beside the work, and dropped when work began meanwhile.
+- They are kept from the moment that somebody speaks, and the model waits for that one second at most (88). What takes longer is read beside the reply,
+  and counts when it is done before the first work: else that moment has no files, and who goes back reads why. To hold the first command (60) needs
+  two kits that stop calls. Five seconds before each first answer (20) kept nothing in a folder with 55 repositories, whose files `du` walked.
+- A repository inside is of its own: it is counted, and neither walked nor kept (90), as git leaves its files to it.
 - Only what changed while the agent worked is taken back. What changed while it rested is of another hand and stays.
 - What took long is tried again only after 20 times that time. With no git, or over 20,000 new files, the agent reads why nothing was kept.
 - Each week has a store of its own, which needs that of no other week, and the four last that had work stay (82). So the oldest goes as a folder,
