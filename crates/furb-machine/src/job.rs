@@ -1,26 +1,26 @@
 //! Runs commands that go on when furb is killed.
 //!
-//! A *job* is one command with a folder of its own. furb does not run the command itself. It starts a *keeper*, a second process that
+//! A *job* is one command with a folder of its own. furb does not run the command itself. It starts a *supervisor*, a second process that
 //! runs the command, holds it to its time limit, and writes into the folder how it ended. A kill of furb touches neither of them.
 //!
 //! # The life of a job
 //!
 //! 1. [`make`] writes the folder, which says what to run. Nothing runs yet.
-//! 2. [`run`] starts a keeper and waits for the end. After a restart, furb calls it again with the same folder. It then waits for the
-//!    keeper that still runs, or reads the end that this one left.
+//! 2. [`run`] starts a supervisor and waits for the end. After a restart, furb calls it again with the same folder. It then waits for the
+//!    supervisor that still runs, or reads the end that this one left.
 //! 3. [`stop`] asks a job to end early. The job is over only when [`run`] says so.
 //!
 //! ```no_run
 //! # use std::{env, path::Path};
 //! # async fn build() -> Result<(), Box<dyn std::error::Error>> {
-//! use furb_machine::job::{How, Keeper, Spec};
+//! use furb_machine::job::{How, Supervisor, Spec};
 //!
 //! let folder = Path::new("jobs/build");
 //! let program = ["cargo", "build"].map(str::to_owned).to_vec();
 //! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), apart: false };
 //! furb_machine::job::make(folder, &spec, &[])?;
 //!
-//! let end = furb_machine::job::run(folder, &Keeper(env::current_exe()?)).await?;
+//! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
 //! if end.how == How::Ended && end.code == 0 {
 //!   println!("{}", furb_machine::job::output(&folder.join("out")));
 //! }
@@ -28,9 +28,9 @@
 //! # }
 //! ```
 //!
-//! # When a keeper is killed
+//! # When a supervisor is killed
 //!
-//! The command goes on, and [`run`] starts another keeper. That one never starts the command again: a command runs at most once. It
+//! The command goes on, and [`run`] starts another supervisor. That one never starts the command again: a command runs at most once. It
 //! waits for what still runs, under the same time limit, and a [`stop`] still reaches it. Only the exit code is lost, so the job ends
 //! as [`How::Lost`].
 //!
@@ -42,14 +42,14 @@
 //! | `out` | What the command wrote to stdout, and to stderr too unless [`Spec::apart`] is set |
 //! | `err` | What it wrote to stderr when [`Spec::apart`] is set |
 //!
-//! They grow while the command runs, and [`more`] reads along. All other files belong to the keeper.
+//! They grow while the command runs, and [`more`] reads along. All other files belong to the supervisor.
 
 use puns::Pun;
 use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}};
 
 mod folder;
-mod keeper;
+mod supervisor;
 mod output;
 
 /// What a job runs.
@@ -62,17 +62,17 @@ pub struct Spec {
   /// Variables that it gets on top of those of furb.
   pub env: Vec<(String, String)>,
   /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine
-  /// sleeps does not count, but it does for a keeper that took over from one that was killed.
+  /// sleeps does not count, but it does for a supervisor that took over from one that was killed.
   pub timeout: Option<f64>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
 }
 
-/// The program that is started as a keeper, with the words `keep <folder>`. It must answer them with a call of [`keep`].
+/// The program that is started as a supervisor, with the words `keep <folder>`. It must answer them with a call of [`keep`].
 ///
-/// furb gives itself, so a keeper is one more process of furb.
+/// furb gives itself, so a supervisor is one more process of furb.
 #[derive(Clone, Debug)]
-pub struct Keeper(pub PathBuf);
+pub struct Supervisor(pub PathBuf);
 
 /// How a job came to its end. The number of each case stands in a file, so it never changes.
 #[derive(Pun, Clone, Copy, Debug, PartialEq, Eq)]
@@ -86,7 +86,7 @@ pub enum How {
   Stopped = 2,
   /// It could not be started. `out` says why.
   Failed = 3,
-  /// Its keeper was killed, so nobody has its exit code. It runs no more.
+  /// Its supervisor was killed, so nobody has its exit code. It runs no more.
   Lost = 4,
 }
 
@@ -118,8 +118,8 @@ pub fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<(
 ///
 /// It gives up when five keepers in a row were killed, and a part of the command may then still run. The error says so in words for a
 /// person, with what the keepers wrote.
-pub async fn run(folder: &Path, keeper: &Keeper) -> Result<End, String> {
-  folder::run(folder, keeper).await
+pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> {
+  folder::run(folder, supervisor).await
 }
 
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
@@ -134,8 +134,8 @@ pub fn stop(folder: &Path) -> io::Result<()> {
 /// Stops each job in the folder `jobs`, and waits until all of them have ended.
 ///
 /// It does not reach what a command left behind when it ended, which is [`End::left`].
-pub fn stop_all(jobs: &Path, keeper: &Keeper) -> io::Result<()> {
-  folder::stop_all(jobs, keeper)
+pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
+  folder::stop_all(jobs, supervisor)
 }
 
 /// Reads `out` or `err` as text. When the file is larger than 1 MiB, it gives the first 512 KiB and the last 512 KiB, with a line
@@ -154,10 +154,10 @@ pub fn more(path: &Path, from: u64) -> Option<(String, u64)> {
   output::more(path, from)
 }
 
-/// The whole life of a keeper. The program of [`Keeper`] calls it when it is started with `keep <folder>`, and ends when it returns. It
+/// The whole life of a supervisor. The program of [`Supervisor`] calls it when it is started with `keep <folder>`, and ends when it returns. It
 /// needs a runtime of compio.
 ///
 /// Call it nowhere else: it takes the process out of its session, and it relies on the lock that [`run`] gives it as stdin.
 pub async fn keep(folder: &Path) -> io::Result<()> {
-  keeper::keep(folder).await
+  supervisor::keep(folder).await
 }

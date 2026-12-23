@@ -4,9 +4,9 @@ mod talk;
 
 use crate::fault::{Fault, Result};
 use compio::{net::UnixListener, runtime::Runtime};
-use furb_agent::Guest;
+use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped, Wish, near};
-use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
+use furb_machine::{files::{Places, digest}, job::{self, Supervisor}};
 use furb_protocol::Site;
 use furb_session::Session;
 use serde_json::Value;
@@ -45,8 +45,8 @@ impl Here {
     let session = place.join("sessions").join(name);
     // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
     let site = Site { session, folder, once: once.map(str::to_owned), model: model.map(str::to_owned) };
-    let door = site.door();
-    SocketAddr::from_pathname(&door).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", door.display(), door.as_os_str().len())))?;
+    let socket = site.socket();
+    SocketAddr::from_pathname(&socket).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
     fs::create_dir_all(&site.session).map_err(Fault::at(&site.session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
@@ -62,15 +62,15 @@ impl Here {
     Config::read(&self.shipped, &self.places(), &Known::new())
   }
 
-  /// The folder of the guest. A folder of furb that was copied holds its own.
-  fn guest(&self) -> PathBuf {
-    env::var_os("FURB_GUEST").map_or_else(|| {
-      let own = self.shipped.root.join("guest");
-      if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
+  /// The folder of the interpreter. A folder of furb that was copied holds its own.
+  fn interpreter(&self) -> PathBuf {
+    env::var_os("FURB_INTERPRETER").map_or_else(|| {
+      let own = self.shipped.root.join("interpreter");
+      if own.join("interpreter.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/interpreter") }
     }, PathBuf::from)
   }
 
-  /// The folder that keeps the compiled guest.
+  /// The folder that keeps the compiled interpreter.
   fn cache(&self) -> PathBuf {
     self.home.join(".cache/furb-v2")
   }
@@ -81,22 +81,22 @@ fn serve(here: &Here) -> Result<()> {
   let Some(_lock) = site.lock()? else { return Err(Fault::Refused("another daemon serves this session".to_owned())) };
   let runtime = Runtime::new().map_err(Fault::at(&site.session))?;
   runtime.block_on(async {
-    let guest = Rc::new(Guest::new(&here.guest(), &here.cache())?);
-    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), guest)?;
-    let door = site.door();
-    if door.exists() {
-      fs::remove_file(&door).map_err(Fault::at(&door))?;
+    let interpreter = Rc::new(Interpreter::new(&here.interpreter(), &here.cache())?);
+    let session = Session::new(site.session.clone(), here.places(), here.shipped.clone(), interpreter)?;
+    let socket = site.socket();
+    if socket.exists() {
+      fs::remove_file(&socket).map_err(Fault::at(&socket))?;
     }
-    let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
+    let listener = UnixListener::bind(&socket).await.map_err(Fault::at(&socket))?;
     session.live(listener, site.once.is_some()).await?;
-    env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&site.session))
+    env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Supervisor(furb))).map_err(Fault::at(&site.session))
   })
 }
 
 /// Open the window on the session of this folder.
 fn window() -> Result<()> {
   let here = here()?;
-  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), guest: &here.guest(), cache: &here.cache() })?)
+  Ok(furb_window::open(&furb_window::Here { site: &here.site, shipped: &here.shipped, places: &here.places(), interpreter: &here.interpreter(), cache: &here.cache() })?)
 }
 
 /// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
@@ -126,7 +126,7 @@ struct Command {
   takes: &'static str,
   about: &'static str,
   example: &'static str,
-  act: fn(&[&str]) -> Result<()>,
+  call: fn(&[&str]) -> Result<()>,
 }
 
 const COMMANDS: &[Command] = &[
@@ -135,7 +135,7 @@ const COMMANDS: &[Command] = &[
     takes: "[--model <model>] <text>",
     about: "Give one task to a session of its own, print its answer and leave nothing running. What comes by a pipe follows the text.",
     example: "run --model opus/high \"Repair the test that fails\"",
-    act: |words| match words {
+    call: |words| match words {
       ["--model", model, words @ ..] => talk::run(Some(model), &task(words)?),
       _ => talk::run(None, &task(words)?),
     },
@@ -145,7 +145,7 @@ const COMMANDS: &[Command] = &[
     takes: "<text>",
     about: "Ask the session of this folder, and print its answer. What comes by a pipe follows the text.",
     example: "ask \"Which test is the slowest?\"",
-    act: |words| {
+    call: |words| {
       let text = task(words)?;
       talk::ask(&here()?, &text)
     },
@@ -155,7 +155,7 @@ const COMMANDS: &[Command] = &[
     takes: "<text> | /<command>",
     about: "Say something in the session of this folder, or give it a command and print what came of it.",
     example: "say /model opus/high",
-    act: |words| {
+    call: |words| {
       let text = text(words)?;
       talk::say(&here()?, &text)
     },
@@ -163,23 +163,23 @@ const COMMANDS: &[Command] = &[
   Command {
     name: "watch",
     takes: "",
-    about: "Print each fact of the session of this folder as it comes, as one line of JSON.",
+    about: "Print each entry of the session of this folder as it comes, as one line of JSON.",
     example: "watch",
-    act: |words| if words.is_empty() { talk::watch(&here()?) } else { Err(Fault::Words) },
+    call: |words| if words.is_empty() { talk::watch(&here()?) } else { Err(Fault::Words) },
   },
   Command {
     name: "config",
     takes: "[--here | --project] [<key> [<value>]] | --schema",
     about: "Tell each setting with its value and its source, or one of them, or change one. --schema gives the JSON Schema of them all.",
     example: "config model opus/high",
-    act: |words| config(&here()?, words),
+    call: |words| config(&here()?, words),
   },
   Command {
     name: "serve",
     takes: "<folder> [<run> [<model>]]",
     about: "Run the daemon of the session of a folder. furb starts it by itself.",
     example: "serve .",
-    act: |words| match words {
+    call: |words| match words {
       [folder] => serve(&Here::new(Path::new(folder), None, None)?),
       [folder, once] => serve(&Here::new(Path::new(folder), Some(once), None)?),
       [folder, once, model] => serve(&Here::new(Path::new(folder), Some(once), Some(model))?),
@@ -191,7 +191,7 @@ const COMMANDS: &[Command] = &[
     takes: "<folder>",
     about: "Run the job of a folder to its end. The daemon starts it by itself.",
     example: "keep ~/.furb/sessions/0123456789ab/jobs/main.bash12",
-    act: |words| {
+    call: |words| {
       let [folder] = words else { return Err(Fault::Words) };
       let folder = Path::new(folder);
       Runtime::new().map_err(Fault::at(folder))?.block_on(job::keep(folder)).map_err(Fault::at(folder))
@@ -200,9 +200,9 @@ const COMMANDS: &[Command] = &[
   Command {
     name: "compile",
     takes: "<folder> <target>",
-    about: "Compile the guest of a folder for another machine, as a copy of furb brings it.",
-    example: "compile guest aarch64-unknown-linux-gnu",
-    act: |words| {
+    about: "Compile the interpreter of a folder for another machine, as a copy of furb brings it.",
+    example: "compile interpreter aarch64-unknown-linux-gnu",
+    call: |words| {
       let [folder, target] = words else { return Err(Fault::Words) };
       Ok(furb_agent::compile(Path::new(folder), target)?)
     },
@@ -243,7 +243,7 @@ fn print(text: &str) -> Result<()> {
 }
 
 /// Do what the words of the command line say. Help and a wrong word are told before anything looks for a session, so they start no daemon.
-fn act() -> Result<()> {
+fn call() -> Result<()> {
   let words: Vec<String> = env::args().skip(1).collect();
   let words: Vec<&str> = words.iter().map(String::as_str).collect();
   let (name, words) = match words.as_slice() {
@@ -262,11 +262,11 @@ fn act() -> Result<()> {
   if let ["--here" | "--project", word, ..] | ["--model", _, word, ..] | [word, ..] = words && matches!(*word, "--help" | "-h") {
     return print(&command.usage());
   }
-  (command.act)(words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })
+  (command.call)(words).map_err(|why| if matches!(why, Fault::Words) { Fault::Refused(format!("{why}. Usage:\n{}", command.usage())) } else { why })
 }
 
 fn main() -> ExitCode {
-  let Err(why) = act() else { return ExitCode::SUCCESS };
+  let Err(why) = call() else { return ExitCode::SUCCESS };
   if writeln!(io::stderr(), "furb: {why}").is_err() {
     return ExitCode::from(2);
   }

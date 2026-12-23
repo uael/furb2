@@ -1,5 +1,5 @@
 """skills in the window: $ completes each one, with what it is for."""
-SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/skills", "~/.furb/kits/*/skills"  # as in mind.py
+SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/skills", "~/.furb/kits/*/skills"  # as in agent.py
 
 @complete("$")
 def skills(_):
