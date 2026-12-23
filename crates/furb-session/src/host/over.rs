@@ -2,7 +2,7 @@
 //! each step that waits. Then this process becomes the new one, so what runs outside goes on and no window waits for longer than a start.
 use super::{Host, Job, now, run};
 use crate::{Fault, Result, build::{self, Build}, session::Session, work::{Done, Made, Task, Work}};
-use furb_log::Log;
+use furb_log::{Log, Memory};
 use furb_machine::{files::Outcome, job::{self, Spec}};
 use furb_protocol::MAIN;
 use serde_json::Value;
@@ -23,6 +23,7 @@ pub(crate) fn copy(from: &Path, folder: &Path) -> Result<()> {
     if path.join("log").is_file() {
       fs::create_dir_all(&to).map_err(Fault::at(&to))?;
       Log::duplicate(&path.join("log"), &to.join("log"))?;
+      Memory::copy(&path.join("log"), &to.join("log"))?;
     } else if path.extension().is_some_and(|end| end == "json") {
       fs::copy(&path, &to).map_err(Fault::at(&to))?;
     }
@@ -49,7 +50,7 @@ pub(crate) async fn take(mut host: Host) -> Result<Vec<(String, String)>> {
     }
   }
   match host.running.unkerneled() {
-    Some(why) => Err(Fault::Refused(format!("its kernel does not run here, and this build needs it: {why}"))),
+    Some(why) => Err(Fault(format!("its kernel does not run here, and this build needs it: {why}"))),
     None => Ok(host.agents.values().filter_map(|session| session.halted.clone().map(|why| (session.name.to_string(), why))).collect()),
   }
 }
@@ -83,7 +84,7 @@ impl Host {
       }
       Done::Laid { got: Err(why), .. } => Err(why),
       Done::Ended { got, .. } => got.map(|got| got.value),
-      Done::Opened(_) | Done::Stepped { .. } | Done::Planned { .. } => return Ok(()),
+      Done::Opened(_) | Done::Stepped { .. } | Done::Saved(_) | Done::Planned { .. } => return Ok(()),
     };
     let halted = got.and_then(|got| serde_json::from_value::<Vec<(String, String)>>(got).map_err(|why| why.to_string()));
     match halted.map(|halted| halted.into_iter().find(|(agent, _)| self.agents.get(agent).is_some_and(|session| session.halted.is_none()))) {

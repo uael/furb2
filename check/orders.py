@@ -109,7 +109,7 @@ PLANTS = [
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
-  ("a person is asked what now and reads no cause", "{p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
+  ("a person is asked what now and reads no cause", "{p.why.strip().removeprefix('needs a person: ') or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}", "it is stuck"),
   ("replies that do nothing are paid six times", "nothing > 1 or idle > 6", "idle > 6"),
   ("a reply that did nothing is not told so", "  if nothing == 1: to_inbox(", "  if False: to_inbox("),
   ("an agent that waits is told that it does nothing", "0 if p.live(calls) or p.live(running) else p.idle", "p.idle"),
@@ -140,7 +140,7 @@ PLANTS = [
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
   ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): to_inbox(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
-  ("what was printed stays for ever", 'to_inbox(f"from {program.get() or me.name}", text)', 'to_inbox(p.id if p else me.name, text)'),
+  ("what was printed stays for ever", 'who = f"from {program.get() or me.name}"', 'who = p.id if p else me.name'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
   ("a kit that is off still hears", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  _drop", "  _drop"),
@@ -164,6 +164,7 @@ PLANTS = [
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a text made by hand has no base", " or _bases.get(path)", ""),
   ("a text that was shown is printed whole again", " if getattr(v, \"told\", 0) else str(v)", " if False else str(v)"),
   ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
   ("a build that fails in silence is a search", "re.search(r\"\\b(grep|rg|diff|cmp|test -\\w)\\b\", command)", "True"),
@@ -445,7 +446,7 @@ class Walk:
       case "read": return self.files().get(words[0], f"{words[0]} text")
       case "files":
         new = lambda path, text: words[1].get(path) != hashlib.sha256(text.encode()).hexdigest()
-        return [[path, text[:words[2] or None]] for where in words[0] for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
+        return [[path, text[:words[2] or None]] for where in (re.sub(r"^\.\./(?!\.\./)", "~/up/", one) for one in words[0]) for path, text in sorted(self.files().items()) if fnmatch.fnmatchcase(path, where) and new(path, text)]
       case _: return 1
 
   def moves(self, rnd):
@@ -671,6 +672,15 @@ def printed(texts, Walk):
   if "row 7" not in give("print(t.replace('row 1', 'row 0'))"): return "a text that a program changed is not printed"
   if "row 7" in give("print(await write(t.replace('row 1', 'row 0')))", True): return "a text that was written is printed whole"
   if "row 7" not in give("t.show(span())"): return "nothing prints all of a text that was shown"
+  def base(code): w.give(open_("reply")[0], [code, 100]); return w.open[open_("write")[0]][2][3]
+  sha = lambda text: hashlib.sha256(text.encode()).hexdigest()
+  now = "row 0\n" + "".join(f"row {n}\n" for n in range(2, 9))
+  if base("await write(Text('f', str(t)[:6] + 'end'))") != sha(now): return "a text that a program made by hand replaces nothing that it read"
+  w.give(open_("write")[0], True)
+  if base("await write('f', 'all')") != sha("row 1\nend"): return "a whole new text replaces nothing that was written before"
+  w.give(open_("write")[0], True)
+  if base("await write(t.replace('row 1', 'row 9'))") == sha("all"): return "a text that was made from an older one replaces what came since"
+  w.give(open_("write")[0], None, "f holds another text")
   give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
   if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
   if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"

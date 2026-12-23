@@ -199,9 +199,9 @@ impl Build {
 
   /// Become the build that was tried. It gives why that cannot be.
   pub(crate) fn over(&mut self) -> Result<Fault> {
-    let (own, note) = (OWN.get().ok_or_else(|| Fault::Refused("no build is known".to_owned()))?, &mut self.note);
+    let (own, note) = (OWN.get().ok_or_else(|| Fault("no build is known".to_owned()))?, &mut self.note);
     if note.bad == self.tried && note.starts >= STARTS {
-      return Ok(Fault::Refused(format!("it ended {STARTS} times before the session was open")));
+      return Ok(Fault(format!("it ended {STARTS} times before the session was open")));
     }
     go(own, note, self.tried.clone())
   }

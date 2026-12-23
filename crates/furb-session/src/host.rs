@@ -17,12 +17,12 @@ use crate::{
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
 use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
-use furb_log::{Birth, Event, Log, Out, kind};
-use furb_machine::{files::{Outcome, Places}, job};
+use furb_log::{Birth, Event, Log, Memory, Out, kind};
+use furb_machine::{files::{Outcome, Places}, job, now};
 use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::BTreeMap, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::{Duration, SystemTime, UNIX_EPOCH}, vec::Drain};
+use std::{collections::BTreeMap, fs, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -78,11 +78,6 @@ pub(crate) struct Host {
   full: Option<String>,
 }
 
-#[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
-fn now() -> f64 {
-  SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
-}
-
 async fn run(job: Job) -> Came {
   match job {
     Job::Of(agent, task) => Came::Of(agent, work::run(task).await),
@@ -127,11 +122,11 @@ impl Host {
   pub(crate) fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
     if folder.join("log").exists() {
-      return Err(Fault::Refused(format!("{}: this session is from before each agent had a file of its own, so this furb cannot go on with it. Move that folder away to begin a new one, or start the furb that made it", folder.display())));
+      return Err(Fault(format!("{}: this session is from before each agent had a file of its own, so this furb cannot go on with it. Move that folder away to begin a new one, or start the furb that made it", folder.display())));
     }
     let main = folder.join(MAIN).join("log");
     if lost(&folder.join(MAIN)) {
-      return Err(Fault::Refused(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
+      return Err(Fault(format!("{} is gone, and what belongs to it still stands beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", main.display(), folder.display())));
     }
     let was = if main.exists() { known(&Log::open(&main)?)? } else { Known::new() };
     let config = Arc::new(Config::read(&shipped, &places, &was).kept(&shipped, &places));
@@ -162,12 +157,13 @@ impl Host {
     fs::create_dir_all(folder.join("jobs")).map_err(Fault::at(&folder))?;
     let path = folder.join("log");
     if let Some((source, row)) = copy {
-      return Ok(source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?);
+      source.log.copy(&path, Birth { source: &source.name, ..birth }, (row > 0).then_some(row))?;
+      return Memory::copy(&self.folder.join(&*source.name).join("log"), &path);
     }
     let first: Vec<Value> = serde_json::from_str(birth.first)?;
     let model = first.get(2).and_then(Value::as_str).filter(|model| !model.is_empty()).unwrap_or_else(|| self.home.config.text("model"));
     let texts = self.home.all(model);
-    Ok(Log::begin(&path, birth, &texts.digest(), &texts.said())?)
+    Log::begin(&path, birth, &texts.digest(), &texts.said())
   }
 
   /// See what the disk holds now: room, the settings, each text of furb, and a newer build.
@@ -225,7 +221,7 @@ impl Host {
         break;
       }
     }
-    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty()) {
+    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
       let (folder, mut left) = (self.folder.join(name), false);
       for one in fs::read_dir(&folder).map_err(Fault::at(&folder))? {
         let path = one.map_err(Fault::at(&folder))?.path();
@@ -658,7 +654,7 @@ async fn left(once: bool) -> Result<()> {
   if !once {
     return pending().await;
   }
-  apart(|| io::copy(&mut io::stdin().lock(), &mut io::sink()).map_err(|why| format!("stdin: {why}"))).await.map(drop).map_err(Fault::Refused)
+  apart(|| io::copy(&mut io::stdin().lock(), &mut io::sink()).map_err(|why| format!("stdin: {why}"))).await.map(drop).map_err(Fault)
 }
 
 /// Live until a log fails, or, for the daemon of one run, until the process that started it is gone. A kill at any moment ends it as well as

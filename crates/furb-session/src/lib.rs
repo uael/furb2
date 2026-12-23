@@ -33,16 +33,18 @@
 //!
 //! # Who may do what
 //!
-//! That stands in one file beside the agents, `people.json`, and each line of each client is held against it. So a right counts at once,
-//! whatever an agent does then.
+//! One file beside the agents, `people.json`, holds the right of each person. A session looks there before it takes a line of a client, and
+//! refuses one that the right of its person does not cover. So a changed right counts at once, whatever an agent does then.
 //!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
+
+pub use furb_machine::{Fault, Result};
 
 use compio::net::UnixListener;
 use furb_agent::Interpreter;
 use furb_config::Shipped;
 use furb_machine::{files::{Outcome, Places}, job::Supervisor};
-use std::{io, path::{Path, PathBuf}, rc::Rc, result};
+use std::{path::{Path, PathBuf}, rc::Rc};
 
 mod build;
 mod call;
@@ -50,7 +52,6 @@ mod client;
 mod disk;
 #[path = "../../count.rs"]
 mod count;
-mod fault;
 mod home;
 mod host;
 mod look;
@@ -59,32 +60,6 @@ mod pool;
 mod session;
 mod trial;
 mod work;
-
-/// Why a session cannot begin or go on, in words for a person.
-#[derive(Debug, thiserror::Error)]
-pub enum Fault {
-  /// A file or a folder, by its path, and what the system said of it.
-  #[error("{0}: {1}")]
-  File(String, io::Error),
-  /// The log cannot be read or written.
-  #[error(transparent)]
-  Log(#[from] furb_log::Fault),
-  /// The log or an agent gave a text that is no JSON.
-  #[error("a text that is no JSON: {0}")]
-  Json(#[from] serde_json::Error),
-  /// The box in which agents run failed.
-  #[error(transparent)]
-  Agent(#[from] furb_agent::Fault),
-  /// A text of furb or of a kit cannot be read.
-  #[error(transparent)]
-  Config(#[from] furb_config::Fault),
-  /// Anything else that cannot be, such as a past that does not run again as the log holds it.
-  #[error("{0}")]
-  Refused(String),
-}
-
-/// What a session gives, or why it cannot go on.
-pub type Result<T, E = Fault> = result::Result<T, E>;
 
 /// A session, read from the logs of its agents. Nothing of it runs before [`live`](Self::live).
 pub struct Session(host::Host);

@@ -4,7 +4,7 @@
 use crate::{Fault, Result, call::Call, session::snapshot, work::opened};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_config::{Texts, event};
-use furb_log::{Log, Past, asks, kind};
+use furb_log::{Log, Memory, Past, asks, kind};
 use furb_machine::files::digest;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::{RawValue, to_raw_value}};
@@ -146,13 +146,13 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
 /// A sandbox on these texts that has lived nothing, for who throws it away. Most of a boot is the start of Python and of its library, so
 /// that comes from a snapshot which other texts gave over the same kernel.
 async fn newborn(snapshots: &Path, texts: &Texts, interpreter: &Interpreter, chance: i64) -> Result<Sandbox, String> {
-  let raised = |why: furb_agent::Fault| why.to_string();
+  let raised = |why: Fault| why.to_string();
   let said = texts.said();
   if !texts.kernel.contains("case [\"begin\", ") {
     return interpreter.wake(&interpreter.boot(&said).await.map_err(raised)?, chance).await.map_err(raised);
   }
   let path = snapshots.join(format!("{}.{}", digest(texts.kernel.as_bytes()), interpreter.name()));
-  let mut sandbox = interpreter.open(&Start { snapshot: &path, texts: &said, size: 0, chance }).await.map_err(raised)?;
+  let mut sandbox = interpreter.open(&Start { memory: None, snapshot: &path, texts: &said, chance }).await.map_err(raised)?;
   sandbox.step(0.0, 0, json!(["begin", texts.engine, texts.kits]).to_string().as_bytes()).await.map_err(|why| why.to_string())?;
   Ok(sandbox)
 }
@@ -170,8 +170,11 @@ pub(crate) async fn created(snapshots: &Path, texts: &Texts, interpreter: &Inter
 /// Give an agent new texts as it stands, in a copy that is thrown away, and stir it.
 pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[String]), interpreter: &Rc<Interpreter>) -> Result<(), String> {
   let went = async {
-    let log = Log::look(log)?;
-    let (from, (mut row, at)) = (snapshot(&log, snapshots, interpreter, None)?.0, log.last()?);
+    let place = log;
+    let log = Log::look(place)?;
+    let (mut row, at) = log.last()?;
+    // The agent goes on meanwhile, so what comes after this row is no part of it.
+    let (from, _) = snapshot(&log, place, snapshots, interpreter, Some(row + 1))?;
     let mut open: Vec<String> = log.open_calls()?.into_iter().map(|call| call.name).collect();
     drop(log);
     let mut sandbox = opened(from).await?.sandbox;
@@ -197,9 +200,10 @@ pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[
 async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   let Asked { log, snapshots, kit, text, given } = asked;
   let (texts, chance, past) = {
-    let log = Log::look(log)?;
-    let (from, texts) = snapshot(&log, snapshots, &interpreter, None)?;
-    (texts, from.chance, log.past(0, None)?)
+    let place = log;
+    let log = Log::look(place)?;
+    let (from, texts) = snapshot(&log, place, snapshots, &interpreter, None)?;
+    (texts, from.chance, Memory::load(place, "", None)?.1)
   };
   let past: Vec<Past> = past.into_iter().filter(|event| !matches!(kind(&event.said), "furb" | "kit")).collect();
   let mut told = Told { past: past.len(), ..Told::default() };
@@ -210,7 +214,7 @@ async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
     Err(why) => return Ok(Told { broke: Some(format!("it does not run: {why}")), ..told }),
   };
   let mut two = Side { sandbox, names: HashMap::new(), silent: None };
-  let mut one = Side { sandbox: newborn(snapshots, &texts, &interpreter, chance).await.map_err(Fault::Refused)?, names: HashMap::new(), silent: None };
+  let mut one = Side { sandbox: newborn(snapshots, &texts, &interpreter, chance).await.map_err(Fault)?, names: HashMap::new(), silent: None };
   for event in &past {
     let Ok(was) = one.step(event, &event.said).await else { break };
     match two.step(event, &event.said).await {

@@ -24,7 +24,7 @@ impl Held {
     if self.1.is_none() || number(&self.0) == self.1 {
       return Ok(());
     }
-    Err(Fault::Refused(format!("{} is no longer the file that this daemon opened: the folder of the session was moved, deleted or replaced, so the daemon ends", self.0.display())))
+    Err(Fault(format!("{} is no longer the file that this daemon opened: the folder of the session was moved, deleted or replaced, so the daemon ends", self.0.display())))
   }
 }
 

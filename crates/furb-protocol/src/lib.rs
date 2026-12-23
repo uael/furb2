@@ -91,12 +91,13 @@
 //! the file of the project, and `place=here` for this folder in the file of the person. A key such as `models."opus*".kits.clock.quiet` sets
 //! what a kit does with some models alone: it stands in `keys` only while a file gives it.
 
+pub use furb_machine::{Fault, Result};
+
 use compio::net::UnixStream;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, value::RawValue};
 use std::{borrow::Cow, collections::BTreeMap, fs, io, os, path::{Path, PathBuf}, process::Child, result};
 
-mod fault;
 mod site;
 mod socket;
 
@@ -105,14 +106,6 @@ pub const MAIN: &str = "main";
 
 /// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
 pub const KEPT: usize = 256 << 10;
-
-/// Why no session can be reached, or why it refused, in words for a person.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
-
-/// What a session gives, or why it cannot be reached.
-pub type Result<T> = result::Result<T, Fault>;
 
 /// Where a session stands, and with what its daemon is started.
 pub struct Site {

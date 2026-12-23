@@ -35,9 +35,9 @@ pub(crate) fn enter(here: &Here<'_>) -> Result<(UnixStream, Link)> {
     first.extend(byte);
   }
   if first.is_empty() {
-    return Err(Fault::Refused(link.ended(here)));
+    return Err(Fault(link.ended(here)));
   }
-  opened(&String::from_utf8_lossy(&first)).map_err(Fault::Refused)?;
+  opened(&String::from_utf8_lossy(&first)).map_err(Fault)?;
   link.opened = true;
   Ok((stream, link))
 }
