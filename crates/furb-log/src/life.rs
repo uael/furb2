@@ -1,6 +1,6 @@
 //! What brings an agent back.
 
-use crate::{Fault, Life, Past, Result};
+use crate::{Fault, Left, Life, Past, Result, Said};
 use rusqlite::{Connection, OptionalExtension as _};
 use serde_json::value::RawValue;
 
@@ -40,6 +40,38 @@ pub(crate) fn line(db: &Connection, before: Option<i64>) -> Result<Vec<(i64, i64
   }
   parts.push((0, upto));
   Ok(parts)
+}
+
+/// The first word that somebody else said to the agent on its line, and how many there are. A person who speaks to people says none to it.
+pub(crate) fn heard(db: &Connection, before: Option<i64>) -> Result<Option<Said>> {
+  let mut ask = db.prepare_cached("
+    select row, coalesce(cast(said ->> iif(kind = 'ask', '$[3]', '$[4]') as text), '') from entry where row between ? and ? and cause = 0 and undone is null
+      and row > (select row from log where key = (select made from life)) and kind in ('ask', 'message')
+      and iif(kind = 'ask', said ->> '$[5]', said ->> '$[1]') not in ('furb', (select first ->> '$[1]' from life)) and (kind = 'ask' or said ->> '$[2]' not glob '@*') order by row")?;
+  let mut first: Option<Said> = None;
+  for part in line(db, before)?.into_iter().rev() {
+    let mut rows = ask.query(part)?;
+    while let Some(r) = rows.next()? {
+      if let Some(first) = &mut first { first.many += 1 } else { first = Some(Said { row: r.get(0)?, text: r.get(1)?, many: 1 }) }
+    }
+  }
+  Ok(first)
+}
+
+pub(crate) fn left(db: &Connection) -> Result<Vec<Left>> {
+  let mut ask = db.prepare_cached("select at from log where row = ? and key is not null")?;
+  let mut all = Vec::new();
+  for (row, _) in line(db, None)?.into_iter().filter(|(row, _)| *row > 0) {
+    if let Some(at) = ask.query_row([row], |r| r.get(0)).optional()? && let Some(said) = heard(db, Some(row))? {
+      all.push(Left { row, at, said });
+    }
+  }
+  Ok(all)
+}
+
+pub(crate) fn returned(db: &Connection) -> Result<Option<(i64, String)>> {
+  let ask = "select row, key from (select row, kind, key from log where cause = 0 order by row desc limit 1) where kind = 'back' and key is not null";
+  Ok(db.query_row(ask, [], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
 pub(crate) fn moment(db: &Connection, row: i64) -> Result<Option<i64>> {

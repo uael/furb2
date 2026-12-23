@@ -33,7 +33,7 @@ impl Session {
     }
     let call = self.leaving().filter(|_| self.halted.is_none()).cloned();
     let (row, model, given, mut event) = match (&self.freed, call.as_ref().and_then(|call| self.open.get(call)).map(|said| Call::of(said))) {
-      (Some((row, event)), _) => (*row, None, Value::Null, event.clone()),
+      (Some((row, model, event)), _) => (*row, model.clone(), Value::Null, event.clone()),
       (None, Some(Ok(Call::Back(call::Back { to, model, given, .. })))) => (to, model, given, Event { settles: call.into_iter().collect(), ..Event::default() }),
       _ => return Ok(false),
     };
@@ -53,11 +53,11 @@ impl Session {
     Ok(true)
   }
 
-  /// A person takes it back from where it cannot go on, since it runs no command there.
-  pub(super) fn frees(&mut self, row: i64, event: Event) -> Result<()> {
+  /// Somebody takes it back from outside, where it runs no command for that.
+  pub(super) fn frees(&mut self, row: i64, model: Option<String>, event: Event) -> Result<()> {
     if self.log.moment(row)?.is_none() {
       self.tell(&event, Err(self.nowhere(row)));
-    } else if let Some((_, before)) = self.freed.replace((row, event)) {
+    } else if let Some((_, _, before)) = self.freed.replace((row, model, event)) {
       self.tell(&before, Err("another row was named after it".to_owned()));
     }
     Ok(())

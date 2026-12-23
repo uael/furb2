@@ -190,6 +190,28 @@ pub struct Life {
   pub ended: bool,
 }
 
+/// What was said to an agent in a part of its past: the first word, and how many words there are.
+#[derive(Debug)]
+pub struct Said {
+  /// The row of the first one.
+  pub row: i64,
+  /// Its text.
+  pub text: String,
+  /// How many messages and asks there are.
+  pub many: usize,
+}
+
+/// A past that the agent left whole when it began anew.
+#[derive(Debug)]
+pub struct Left {
+  /// The row of the event by which it left. To go back to before that row brings this past back.
+  pub row: i64,
+  /// When that was, in seconds since 1970.
+  pub at: f64,
+  /// What was said in it.
+  pub said: Said,
+}
+
 /// The memory of an agent after a step, or the part of it that changed since the last save.
 #[derive(Debug)]
 pub struct Memory {
@@ -385,6 +407,22 @@ impl Log {
   /// Ends the agent. Its memory goes and its rows stay, so a person still reads what it did.
   pub fn end(&mut self) -> Result<()> {
     life::end(&mut self.db)
+  }
+
+  /// What people and other agents said to this one, on the line that it goes on from, or that it went on from before the event `before`. It is
+  /// none when nobody said anything. What it asks itself, what furb tells and what people say to each other does not count.
+  pub fn heard_since_birth(&self, before: Option<i64>) -> Result<Option<Said>> {
+    life::heard(&self.db, before)
+  }
+
+  /// Each past that the agent left to begin anew, on the line that it goes on from, the last one first.
+  pub fn left_whole(&self) -> Result<Vec<Left>> {
+    life::left(&self.db)
+  }
+
+  /// The row and the key of the last event, when it is the one by which the agent came back to a moment of its past.
+  pub fn returned(&self) -> Result<Option<(i64, String)>> {
+    life::returned(&self.db)
   }
 
   /// The moment to which a row belongs, as the row of its event: the row itself, or that of the event which caused the call in it. It is

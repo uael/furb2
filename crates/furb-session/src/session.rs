@@ -11,6 +11,7 @@ use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::{Path, PathBuf}, rc::Rc, sync::Arc};
 
 mod back;
+mod clear;
 mod past;
 mod stream;
 use stream::LOST;
@@ -95,8 +96,8 @@ pub(crate) struct Session {
   pub(crate) known: Known,
   /// Why no more event enters it, until a person acts.
   pub(crate) halted: Option<String>,
-  /// The row to which a person takes it back from there, with his words.
-  freed: Option<(i64, Event)>,
+  /// The row to which somebody takes it back from outside, with the model that it has there when that is another one, and his words.
+  freed: Option<(i64, Option<String>, Event)>,
   pub(crate) stand: Stand,
   /// Since when it rests: nobody uses it, so its timers do not count and its sandbox goes. The log holds it too.
   asleep: Option<f64>,
@@ -247,6 +248,7 @@ impl Session {
       }
     }
     session.dropped()?;
+    session.tells_way()?;
     if session.born.is_none() && session.life.is_none() {
       session.wake(None)?;
     }
@@ -454,10 +456,13 @@ impl Session {
     if self.known(&event)? {
       return self.answered();
     }
+    if let Some(words) = command.and_then(|line| line.strip_prefix("/clear")).filter(|words| !self.ended() && (words.is_empty() || words.starts_with(' '))) {
+      return self.clear(words, event);
+    }
     // An agent that cannot go on runs no command, so this one is done for it.
     let back: Option<i64> = command.and_then(|line| line.strip_prefix("/back ")?.trim().parse().ok()).filter(|_| self.halted.is_some() && !self.ended());
     if let Some(row) = back {
-      return self.frees(row, event);
+      return self.frees(row, None, event);
     }
     let refused = match &self.halted {
       _ if self.ended() => Some(format!("{} has ended", self.name)),
@@ -562,7 +567,7 @@ impl Session {
     if let (Some((client, key)), Some((row, word))) = (&event.client, ends) {
       match word {
         "" => {}
-        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} came back", self.name)}).to_string())),
+        "back" => self.wants.push(Want::Tell(*client, json!({"answered": key, "value": format!("{} is there now", self.name)}).to_string())),
         word => self.asked.push((*client, key.clone(), format!("{word}{row}"))),
       }
     }
@@ -874,6 +879,7 @@ impl Session {
     if event.client.is_some() {
       self.known(event)?;
     }
+    if kind(&event.said) == "back" { self.tells_way()?; }
     if another {
       self.renew()?;
     }

@@ -48,6 +48,11 @@
 //! Where there is nothing to give, such as for a kit that is off or for the ninth that one client waits for, the value is `{"why": text}`. It
 //! takes the right of a command.
 //!
+//! No kit and no agent is asked for `/clear`: the agent goes back to before the first word that somebody said to it, with the model that it has
+//! now. While it works that is refused with what would end, and `/clear stop` does it all the same. `/clear back` brings back what it left last,
+//! `/clear back <row>` another one of those that `/clear list` names. People then read who did it and the way to undo it, in a message of `furb`
+//! about that way. An agent can say it to another agent, and never to main.
+//!
 //! # Who a client is
 //!
 //! Nobody says who he is. The socket opens to the account of the machine alone, so who comes through it is its owner. `furb socket <name>`, which

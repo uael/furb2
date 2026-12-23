@@ -1,6 +1,6 @@
 //! How an event and its calls come into the log.
 
-use crate::{Call, Log, Open, Rest, Result, Step, calls::settle, words};
+use crate::{Call, Log, Open, Rest, Result, Step, calls::settle, life, words};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 
@@ -26,6 +26,10 @@ pub(crate) fn record<'a>(log: &mut Log, step: &Step, calls: impl Iterator<Item =
   if kind(&event.said) == "back" {
     // What the agent knows of each file is of a moment that it left.
     to.execute("delete from seen", [])?;
+    if life::heard(&to, None)?.is_none() {
+      // It begins anew, so it reads the texts of now. No part of its past stands in a cache with those of before.
+      to.execute("delete from system", [])?;
+    }
   }
   for name in &event.settles {
     settle(&to, name)?;

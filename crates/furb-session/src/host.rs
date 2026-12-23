@@ -564,7 +564,7 @@ impl Host {
       let plain: String = label.chars().take(LABEL).map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
       // The session keeps files of its own there too, such as its socket. A key of furb begins with one of these words, and one of an agent with its name.
       // The disk is asked too: it can hold the folder of `main` as that of `Main`, and a log there is never written over.
-      let taken = |name: &str| ["ask", "done", "stop", "wrote"].contains(&name) || self.agents.contains_key(name) || Log::stands(&self.folder.join(name).join("log")) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
+      let taken = |name: &str| ["ask", "clear", "done", "stop", "wrote"].contains(&name) || self.agents.contains_key(name) || Log::stands(&self.folder.join(name).join("log")) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
       let (mut name, mut n) = (plain.clone(), 1);
       while taken(&name) {
         n += 1;
