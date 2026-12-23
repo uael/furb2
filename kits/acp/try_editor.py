@@ -12,7 +12,7 @@ With --tck FOLDER it runs the official kit of the protocol, a clone of agentclie
 # builds = true
 # reads = ["kits/acp"]
 # ///
-import concurrent.futures, json, os, queue, shutil, signal, socket, subprocess, sys, tempfile, threading, time
+import base64, concurrent.futures, json, os, queue, shutil, signal, socket, struct, subprocess, sys, tempfile, threading, time, zlib
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -35,7 +35,7 @@ if text[0] == '!':
   text = text[1:]
 for part in text.splitlines(True):
   print(json.dumps({'text': part}), flush=True)
-print(json.dumps({'done': {'used': 1000 + n}}), flush=True)
+print(json.dumps({'done': {'used': 1000 + n, 'window': 5000}}), flush=True)
 '''
 # A server of tools, which begins slowly. It gives back how long the secret is that it got, and never the secret.
 STUB = r'''import json, os, sys, time
@@ -62,6 +62,7 @@ PLAYS = {
   'late': ['!answer("came late")'],
   'server': ['await kit("mcp")\nseen = any("stub: 1 tool" in text for _, text in history)\nx = await (await mcp("stub")).tell()\nanswer(f"{seen} {x.strip()}")', 'answer("no server")'],
   'slow': ['await bash("sleep 61.5")', 'answer("slept")'],
+  'picture': ['answer(str(len({one for _, text in history for one in re.findall(r"^\\[image [0-9a-f]{64}[.]png\\]$", text, re.M)})))'],
   'dies': ['await bash("sleep 2; echo once >> once")', 'answer("went on")'],
 }
 
@@ -77,13 +78,14 @@ class Place:
     os.makedirs(kit)
     os.makedirs(os.path.join(self.base, 'home/.cache'))
     os.symlink(os.environ.get('FURB_INTERPRETER') and os.path.dirname(os.environ['FURB_INTERPRETER']) or os.path.expanduser('~/.cache/furb-v2'), os.path.join(self.base, 'home/.cache/furb-v2'))
-    self.put('.furb/kits/scripted/kit.toml', 'about = "A script in place of a model."\ndefault = false\n\n[provider]\nmodels = ["scripted", "second", "all/*"]\nprogram = "model.py"\n')
+    self.put('.furb/kits/scripted/kit.toml', 'about = "A script in place of a model."\ndefault = false\n\n[provider]\nmodels = ["scripted", "second", "all/*"]\nprogram = "model.py"\nefforts = { "*" = ["low", "high"] }\n')
     self.put('.furb/kits/scripted/model.py', MODEL)
     os.chmod(os.path.join(kit, 'model.py'), 0o755)
     self.put('.furb/kits/scripted/plays.json', json.dumps(PLAYS))
     self.put('.furb/furb.toml', 'model = "scripted"\nkits.scripted.on = true\n')
     self.put('a.txt', 'old\n')
     self.env = dict(os.environ, HOME=os.path.join(self.base, 'home'), FURB_HOME=os.path.join(self.base, 'h'), FURB_ROOT=ROOT, USER='ada', FURB_MCP_IDLE='20')
+    self.env.pop('XDG_STATE_HOME', None)  # else an image goes to the home of the person
 
   def put(self, name, text):
     with open(os.path.join(self.work, name), 'w') as file:
@@ -392,13 +394,92 @@ def command(place):
 
 def option(place):
   one = place.editor()
-  [model] = one.opens()['configOptions']
+  model, _ = one.opens()['configOptions']
   values = [each['value'] for each in model['options']]
   assert model['currentValue'] == 'scripted' and 'second' in values and 'all/*' not in values, model
   got = one.call('session/set_config_option', sessionId=one.id, configId='model', value='second')
   assert got['result']['configOptions'][0]['currentValue'] == 'second', got
   assert one.call('session/set_config_option', sessionId=one.id, configId='model', value='none')['error']['code'] == -32602
   assert one.ends('A short') == 'end_turn'
+
+
+def effort(place):
+  """How long the model thinks is a choice of its own, and another model begins without it."""
+  one = place.editor()
+  now = lambda got: {each['id']: each['currentValue'] for each in got['configOptions']}
+  sets = lambda id, value: one.call('session/set_config_option', sessionId=one.id, configId=id, value=value)
+  begun = one.opens()
+  assert now(begun) == {'model': 'scripted', 'effort': 'default'}, begun
+  assert [each['value'] for each in begun['configOptions'][1]['options']] == ['default', 'low', 'high'] and begun['configOptions'][1]['category'] == 'thought_level', begun
+  assert now(sets('effort', 'high')['result']) == {'model': 'scripted', 'effort': 'high'}, one.heard[-1]
+  assert sets('effort', 'none')['error']['code'] == -32602
+  assert one.ends('A short') == 'end_turn' and one.text() == 'short answer', one.text()
+  assert now(sets('effort', 'default')['result']) == {'model': 'scripted', 'effort': 'default'}, one.heard[-1]
+  sets('effort', 'low')
+  assert now(sets('model', 'second')['result']) == {'model': 'second', 'effort': 'default'}, one.heard[-1]
+
+
+def image(place):
+  """An image of the editor reaches the model by its line, and comes back as an image when the session is loaded."""
+  part = lambda kind, data: struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+  png = b'\x89PNG\r\n\x1a\n' + part(b'IHDR', struct.pack('>IIBBBBB', 2, 2, 8, 2, 0, 0, 0)) + part(b'IDAT', zlib.compress((b'\0' + b'\xff\0\0' * 2) * 2)) + part(b'IEND', b'')
+  one, shown = place.editor(), {'type': 'image', 'mimeType': 'image/png', 'data': base64.b64encode(png).decode()}
+  assert one.begins()['agentCapabilities']['promptCapabilities']['image'] is True, one.heard
+  id = one.opens()['sessionId']
+  wrong = one.call('session/prompt', sessionId=id, prompt=[dict(shown, data='no base64!')])['error']
+  assert wrong['code'] == -32602 and 'no base64' in wrong['message'], wrong
+  wrong = one.call('session/prompt', sessionId=id, prompt=[dict(shown, data=base64.b64encode(b'words').decode())])['error']
+  assert wrong['code'] == -32602 and 'cannot be taken' in wrong['message'], wrong
+  got = one.call('session/prompt', sessionId=id, prompt=[shown, {'type': 'text', 'text': 'Look at this picture'}])
+  assert got.get('result') == {'stopReason': 'end_turn'} and one.text() == '1' and not one.updates('user_message'), (got, one.updates())
+  two = place.editor()
+  two.begins()
+  two.id = id
+  [found] = two.call('session/list', cwd=place.work)['result']['sessions']
+  assert found['title'] == 'Look at this picture', found
+  assert 'result' in two.call('session/load', sessionId=id, cwd=place.work, mcpServers=[])
+  said = [each['content'] for each in two.updates('user_message')]
+  assert said == [shown, {'type': 'text', 'text': 'Look at this picture'}], said
+
+
+def usage(place):
+  """How full the context is, told once for each change, and when the session is loaded."""
+  one = place.editor()
+  one.opens()
+  for text in 'A short', 'Do the work':
+    assert one.ends(text) == 'end_turn'
+  one.wait(lambda got: got.get('params', {}).get('update', {}).get('used') == 1001, 'usage of the second ask')
+  told = [(each['used'], each['size']) for each in one.updates('usage_update')]
+  assert told[-1] == (1001, 5000) and all(a != b for a, b in zip(told, told[1:])), told
+  two = place.editor()
+  two.begins()
+  two.id = one.id
+  assert 'result' in two.call('session/load', sessionId=one.id, cwd=place.work, mcpServers=[])
+  two.call('session/list')
+  assert [(each['used'], each['size']) for each in two.updates('usage_update')] == [(1001, 5000)], two.updates()
+
+
+def delete(place):
+  """A session that the editor deletes is gone with its log and with the servers that it had, and the first agent of the folder stays."""
+  place.put('stub.py', STUB)
+  one = place.editor()
+  one.begins()
+  assert one.call('session/delete', sessionId='0123456789ab.gone')['result'] == {} and not place.daemons()
+  stub = {'name': 'stub', 'command': sys.executable, 'args': [os.path.join(place.work, 'stub.py')], 'env': [{'name': 'STUB_SECRET', 'value': 'x'}]}
+  one.id = id = one.call('session/new', cwd=place.work, mcpServers=[stub])['result']['sessionId']
+  one.ends('A short')
+  stays = one.call('session/new', cwd=place.work, mcpServers=[])['result']['sessionId']
+  one.ends('An other', stays)
+  home, _, agent = id.partition('.')
+  held = [os.path.join(place.base, 'h/sessions', home, name) for name in (agent + '/log', agent + '.mcp.json')]
+  assert [os.path.exists(path) for path in held] == [True, True], held
+  assert one.call('session/delete', sessionId=id)['result'] == {}
+  assert [os.path.exists(path) for path in held] == [False, False], [path for path in held if os.path.exists(path)]
+  assert [each['sessionId'] for each in one.call('session/list', cwd=place.work)['result']['sessions']] == [stays], one.heard[-1]
+  assert one.call('session/prompt', sessionId=id, prompt=[{'type': 'text', 'text': 'A short'}])['error']['code'] == -32002
+  assert one.call('session/delete', sessionId=id)['result'] == {}
+  assert one.call('session/delete', sessionId=home + '.main')['error']['code'] == -32603
+  assert one.ends('A short', stays) == 'end_turn' and one.text(id=stays).endswith('short answer'), one.text(id=stays)
 
 
 def killed(place):
@@ -473,7 +554,7 @@ def servers(place):
   assert len(gives) == 1, gives  # that of the first editor: the same servers are given once
 
 
-CASES = handshake, work, servers, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
+CASES = handshake, work, servers, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, effort, image, usage, delete, killed, asleep
 PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "main", "log")): return []', ''),
@@ -490,7 +571,12 @@ PLANTED = [  # the case that sees it, what stands in editor.py, and what stands 
   (again, 'agent, method == "session/load")', 'agent, True)'), (again, 'if not self.seen: raise', 'if False: raise'), (again, 'home != os.path.basename(place(cwd))', 'False'), (closed, 'with one.lock: one.close()', 'one.leave()'),
   (closed, 'self.cancel()\n    if not self.turns: self.leave()', 'self.leave()'),
   (two, 'if one["agent"] not in self.family: return', ''), (command, 'if order and any(', 'if False and any('), (command, 'any(one["name"] == order[1]', 'any(True'),
-  (option, ' and "*" not in one["name"]', ''), (option, 'if text != value: return', 'if False: return'), (option, 'self.model = value\n', 'pass\n'),
+  (option, ' and "*" not in one["name"]', ''), (option, 'if text != (value if', 'if False and (value if'), (option, 'self.model = text\n', 'pass\n'),
+  (effort, '"command": f"/{key} {value}"', '"command": f"/model {value}"'), (effort, 'return (model, effort) if', 'return (self.model, "default") if'), (effort, 'if efforts else []', 'if False else []'), (effort, 'model if value == "default" else', ''),
+  (image, 'IMAGE.sub("", text)', 'text'), (image, 'validate=True', 'validate=False'), (image, 'if ran.returncode: raise', 'if False: raise'), (image, 'self.said(words[2])', 'self.chunk("user_message", words[2])'), (image, '"image": os.path.exists(SEES)', '"image": False'),
+  (usage, 'if self.ready: self.tell("usage_update"', 'if False: self.tell("usage_update"'), (usage, 'if self.usage: self.tell(', 'if False: self.tell('),
+  (delete, '"end": "delete"', '"end": "keep"'), (delete, 'if "refused" in line: raise Wrong(-32603, line["why"])\n      if "kept" in line: break', 'break'), (delete, 'if name in self.sessions: self.sessions.pop(name).leave()', ''),
+  (delete, ' or not os.path.exists(os.path.join(folder, agent, "log")): return', ': return'), (delete, 'os.remove(os.path.join(folder, f"{agent}.mcp.json"))', 'pass'),
   (asleep, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}, "last": 0})'), (killed, 'if self.rows: self.put({"entries": self.rows})', 'if self.rows: self.put({"entries": {}})'),
 ]
 

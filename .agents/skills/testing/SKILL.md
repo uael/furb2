@@ -69,7 +69,7 @@ A build joined to its checks by `;` once failed, and eight scenarios held on the
 
 ## 4. See it fail, for the right reason
 - **Without the repair it fails.** Else it proves nothing of the repair, however right both look.
-- **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it.
+- **It fails by its own law.** A crash, or another law that breaks, proves nothing on this one. A planted fault names the law that must see it, and a runner that takes each exception for a fault that was seen counts what never played: three of five faults of `kits/store/try_live.py` were "seen" since their folders made the path of the socket longer than the 104 bytes of macOS.
 - **The good case comes first.** A broken setup refuses each bad case too, so a check of a judge ends when the good one is refused.
 - **What is judged is there first.** A check that nothing wrong shows also passes on an empty screen, an empty log and a refusal by another guard than the one that is meant.
 - **A retry eats a fault that is planted once.** Fail each request of the step, and cut the work in its middle.

@@ -7,7 +7,7 @@ the editor ends, the window shows it too, and session/load brings it back. Each 
   A question to a person is a form where the editor has forms, else a choice, else a message whose answer is the next ask.
   A line such as /model opus is a command of furb.
 """
-import ast, hashlib, itertools, json, os, re, shutil, socket, subprocess, sys, threading, time, uuid
+import ast, base64, hashlib, itertools, json, os, re, shutil, socket, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT = os.environ.get("FURB_ROOT") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 # Calls that say nothing to who looks on.
@@ -15,6 +15,10 @@ STILL = {"answered", "created", "commands", "config", "first_programs", "files",
 TAIL = 20_000
 # What gives the servers of the editor to an agent. No model is asked before it ends, so the first reply knows them.
 GIVES = '/run await call("kit", "mcp", before_reply=True); await kits["mcp"]._given('
+
+# Makes an image one that each model takes, and prints the line by which a turn names it.
+SEES = os.path.join(ROOT, "kits/sight/see.py")
+IMAGE = re.compile(r"^\[image ([0-9a-f]{64}\.(png|jpeg|gif|webp))\]$", re.M)
 
 
 class Wrong(Exception):
@@ -85,7 +89,7 @@ def lines(stream):
 
 
 def first(text, most=100):
-  line = text.strip().split("\n")[0]
+  line = IMAGE.sub("", text).strip().split("\n")[0] or "An image"
   return line if len(line) <= most else line[:most] + "..."
 
 
@@ -112,6 +116,29 @@ def typed(text, answer_type):
   return text
 
 
+def seen(data):
+  """The line that names an image of the editor, which stands from now on where the programs that ask a model find it."""
+  with tempfile.NamedTemporaryFile() as file:
+    try: file.write(base64.b64decode(data, validate=True))
+    except (TypeError, ValueError): raise Wrong(-32602, "the data of the image is no base64")
+    file.flush()
+    ran = subprocess.run([sys.executable, "-B", SEES, file.name], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True)
+  if ran.returncode: raise Wrong(-32602, "the image cannot be taken: " + ran.stderr.strip()[-300:])
+  return IMAGE.search(ran.stdout)[0]
+
+
+def blocks_of(text):
+  """What a person said, for the editor that shows it again: each image that still stands there is one."""
+  out, at = [], 0
+  for one in IMAGE.finditer(text):
+    try:
+      with open(os.path.join(os.environ.get("XDG_STATE_HOME") or os.path.expanduser("~/.local/state"), "furb/images", one[1]), "rb") as file: data = base64.b64encode(file.read()).decode()
+    except OSError: continue
+    out += [{"type": "text", "text": text[at:one.start()].strip("\n")}, {"type": "image", "mimeType": "image/" + one[2], "data": data}]
+    at = one.end()
+  return [one for one in [*out, {"type": "text", "text": text[at:].strip("\n") if at else text}] if one.get("text") != ""]
+
+
 def flat(blocks):
   """The ask of an editor as one text."""
   out = []
@@ -121,8 +148,9 @@ def flat(blocks):
     elif kind == "resource_link" and isinstance(one.get("uri"), str): out.append(one["uri"].replace("file://", "", 1))
     elif kind == "resource" and isinstance(one.get("resource"), dict) and isinstance(one["resource"].get("text"), str):
       out.append(f"\n{str(one['resource'].get('uri', '')).replace('file://', '', 1)}:\n{one['resource']['text']}\n")
-    else: raise Wrong(-32602, f"furb takes text, a link and a text resource, and not {kind}")
-  text = "".join(out)
+    elif kind == "image" and os.path.exists(SEES): out.append(f"\n{seen(one.get('data'))}\n")
+    else: raise Wrong(-32602, f"furb takes text, an image, a link and a text resource, and not {kind}")
+  text = "".join(out).lstrip("\n") if any(IMAGE.search(one) for one in out) else "".join(out)
   if not text.strip(): raise Wrong(-32602, "the prompt is empty")
   return text
 
@@ -151,7 +179,7 @@ class Session:
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
     self.rows, self.until, self.seen, self.family = {}, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
-    self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
+    self.turns, self.commands, self.models, self.model, self.titled, self.why, self.usage = [], {}, None, "", False, "", None
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.spoke, self.held, self.calls = {}, {}, {}, False, [], {}
 
@@ -170,6 +198,10 @@ class Session:
 
   def chunk(self, who, text):
     if text: self.tell(f"{who}_chunk", content={"type": "text", "text": text})
+
+  def said(self, text):
+    """Words of a person that another place wrote, or that were said before."""
+    for one in blocks_of(text): self.tell("user_message_chunk", content=one)
 
   # The door.
 
@@ -236,6 +268,7 @@ class Session:
     self.ready = True
     for update in self.held: self.editor.send({"method": "session/update", "params": {"sessionId": self.id, "update": update}})
     self.offer_commands()
+    if self.usage: self.tell("usage_update", **self.usage)
     for name in [*self.questions]: self.question(name)
 
   def give(self):
@@ -252,8 +285,16 @@ class Session:
     if self.servers: self.event({"command": f"{GIVES}{path!r})"}, lambda row: self.calls.__setitem__(f"command{row}", told), told)
 
   def options(self):
-    all_ = [*dict.fromkeys([self.model, *(self.models or [])] if self.model else self.models or [])]
-    return [{"id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": self.model, "options": [{"value": one, "name": one} for one in all_]}] if self.model else []
+    if not self.model: return []
+    model, effort = self.parts()
+    pick = lambda id, name, kind, now, all_: {"id": id, "name": name, "category": kind, "type": "select", "currentValue": now, "options": [{"value": one, "name": one} for one in all_]}
+    efforts = (self.models or {}).get(model)
+    return [pick("model", "Model", "model", model, dict.fromkeys([model, *(self.models or [])])), *([pick("effort", "Effort", "thought_level", effort, dict.fromkeys(["default", effort, *efforts]))] if efforts else [])]
+
+  def parts(self):
+    """The model and its effort. A name of a model can hold a / too."""
+    model, _, effort = self.model.rpartition("/")
+    return (model, effort) if self.model not in (self.models or {}) and effort in (self.models or {}).get(model, ()) else (self.model, "default")
 
   def offer_commands(self):
     found = self.commands.get(self.agent)
@@ -272,13 +313,17 @@ class Session:
       if not refused: raise Wrong(-32603, line["why"])
       refused(line["why"])
     elif "older" in line: self.until = max([one["row"] for one in line["older"]], default=0)
-    elif line.get("seen") == "models": self.models = [one["name"] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]]
+    elif line.get("seen") == "models": self.models = {one["name"]: one.get("efforts") or [] for one in line.get("models") or [] if one["ready"] and "*" not in one["name"]}
     elif "commands" in line:
       self.commands.update(line["commands"])
       if not self.agent and "main" in line["commands"]: self.seek()
       if self.agent in line["commands"]: self.offer_commands()
     elif "agents" in line:
-      model = (line["agents"].get(self.agent or "main") or {}).get("model")
+      one = line["agents"].get(self.agent or "main") or {}
+      model = one.get("model")
+      if one.get("window") and self.agent:
+        self.usage = {"used": one["used"], "size": one["window"]}
+        if self.ready: self.tell("usage_update", **self.usage)
       if model and model != self.model:
         self.model = model
         if self.ready: self.tell("config_option_update", configOptions=self.options())
@@ -306,7 +351,7 @@ class Session:
     elif kind == "answered": self.settled(words[1])
     elif not own: return
     elif kind == "stop": self.end(words[0], "cancelled")
-    elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.turns): self.chunk("user_message", words[2])
+    elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.turns): self.said(words[2])
     elif kind == "command" and words[1].startswith(GIVES): self.calls.setdefault(name, lambda _: None)  # no person wrote it
     elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.turns) and name not in self.calls: self.chunk("user_message", words[1])
     elif kind == "message": self.chunk("agent_message", f"{words[0]}: {words[3]}")
@@ -490,12 +535,13 @@ class Session:
         if turn.id: self.stop(turn)
 
   def option(self, rpc, key, value):
-    if key != "model" or not isinstance(value, str): raise Wrong(-32602, f"no option {key} has the value {value}")
+    if key not in ("model", "effort") or not isinstance(value, str): raise Wrong(-32602, f"no option {key} has the value {value}")
     def told(text):
-      if text != value: return self.editor.refuse(rpc, -32602, text)
-      self.model = value
+      model = self.parts()[0]
+      if text != (value if key == "model" else model if value == "default" else f"{model}/{value}"): return self.editor.refuse(rpc, -32602, text)
+      self.model = text
       self.editor.answer(rpc, {"configOptions": self.options()})
-    self.event({"command": f"/model {value}"}, lambda row: self.calls.__setitem__(f"command{row}", told), lambda why: self.editor.refuse(rpc, -32602, why))
+    self.event({"command": f"/{key} {value}"}, lambda row: self.calls.__setitem__(f"command{row}", told), lambda why: self.editor.refuse(rpc, -32602, why))
 
   def close(self):
     """End what runs, and say nothing more."""
@@ -534,6 +580,21 @@ def listed(cwd):
   return [{"sessionId": f"{os.path.basename(place(cwd))}.{agent}", "cwd": cwd, "title": title, "updatedAt": at(last)} for agent, (title, last) in sorted(found.items(), key=lambda one: -one[1][1])]
 
 
+def delete(home, agent):
+  """Take an agent and all that it said away, and what runs for it. One that is gone already stays gone, and no daemon is started for it."""
+  folder = os.path.join(os.environ.get("FURB_HOME") or os.path.expanduser("~/.furb"), "sessions", home)
+  if not re.fullmatch(r"[0-9a-f]{12}", home) or not re.fullmatch(r"[\w-]+", agent) or not os.path.exists(os.path.join(folder, agent, "log")): return
+  with open(os.path.join(folder, "folder")) as file: cwd = file.read().rstrip("\n")
+  with door(cwd) as stream:
+    stream.sendall(json.dumps({"key": uuid.uuid4().hex, "to": agent, "end": "delete"}).encode() + b"\n")
+    for line in lines(stream):
+      if "refused" in line: raise Wrong(-32603, line["why"])
+      if "kept" in line: break
+  until = time.time() + 10  # the log goes once all that ran has ended, and an empty file keeps the name
+  while os.path.exists(os.path.join(folder, agent, "log")) and time.time() < until: time.sleep(0.02)
+  if os.path.exists(os.path.join(folder, f"{agent}.mcp.json")): os.remove(os.path.join(folder, f"{agent}.mcp.json"))
+
+
 class Agent:
   def __init__(self): self.editor, self.sessions, self.folders = Editor(), {}, []
 
@@ -561,7 +622,7 @@ class Agent:
     if method == "initialize":
       if not isinstance(params.get("protocolVersion"), int): raise Wrong(-32602, "protocolVersion is no number")
       self.editor.can, self.editor.begun = params.get("clientCapabilities") or {}, True
-      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}, "mcpCapabilities": {"http": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
+      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True, "image": os.path.exists(SEES)}, "mcpCapabilities": {"http": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}, "delete": {}}}}
     if not self.editor.begun: raise Wrong(-32600, "the first request is initialize")
     if method == "session/new": return self.begin(id, params)
     if method in ("session/load", "session/resume"):
@@ -578,6 +639,12 @@ class Agent:
       one = self.sessions.pop(params.get("sessionId"), None)
       if one:
         with one.lock: one.close()
+      return {}
+    if method == "session/delete":
+      name = params.get("sessionId")
+      if name in self.sessions: self.sessions.pop(name).leave()
+      home, _, agent = name.partition(".") if isinstance(name, str) else ("", "", "")
+      delete(home, agent)
       return {}
     if method == "session/cancel":
       one = self.sessions.get(params.get("sessionId"))
