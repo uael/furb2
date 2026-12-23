@@ -474,8 +474,8 @@ impl Log {
     entries::since(&self.db)
   }
 
-  /// What can be called in the agent as a command, as JSON that it last gave.
-  pub fn commands(&self) -> Result<Option<String>> {
+  /// What can be called in the agent as a command: the list that it last gave.
+  pub fn commands(&self) -> Result<Option<Value>> {
     entries::commands(&self.db)
   }
 

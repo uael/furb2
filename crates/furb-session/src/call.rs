@@ -2,13 +2,69 @@
 use furb_config::Wish;
 use furb_machine::files::{Outcome, Wanted};
 use furb_log::kind;
-use serde::{Deserialize, de::IgnoredAny};
+use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
 use serde_json::{Map, Value, value::RawValue};
-use std::collections::HashMap;
+use std::{collections::HashMap, fmt};
 
 /// Who asked: the ask or the command whose program ran.
 pub(crate) fn by(said: &str) -> Option<String> {
   serde_json::from_str::<Vec<Value>>(said).ok()?.get(1)?.as_str().map(str::to_owned)
+}
+
+/// Words that can be read again, whatever they are. Nothing of them is kept, so to look at a call costs no memory.
+struct Readable;
+
+impl<'de> Deserialize<'de> for Readable {
+  fn deserialize<D: Deserializer<'de>>(words: D) -> Result<Self, D::Error> {
+    words.deserialize_any(Self)
+  }
+}
+
+impl<'de> Visitor<'de> for Readable {
+  type Value = Self;
+
+  fn expecting(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result { to.write_str("words that JSON holds") }
+  fn visit_unit<E>(self) -> Result<Self, E> { Ok(self) }
+  fn visit_bool<E>(self, _: bool) -> Result<Self, E> { Ok(self) }
+  fn visit_i64<E>(self, _: i64) -> Result<Self, E> { Ok(self) }
+  fn visit_u64<E>(self, _: u64) -> Result<Self, E> { Ok(self) }
+  fn visit_f64<E>(self, _: f64) -> Result<Self, E> { Ok(self) }
+  fn visit_str<E>(self, _: &str) -> Result<Self, E> { Ok(self) }
+
+  fn visit_seq<A: SeqAccess<'de>>(self, mut all: A) -> Result<Self, A::Error> {
+    while all.next_element::<Self>()?.is_some() {}
+    Ok(self)
+  }
+
+  fn visit_map<A: MapAccess<'de>>(self, mut all: A) -> Result<Self, A::Error> {
+    while all.next_entry::<Self, Self>()?.is_some() {}
+    Ok(self)
+  }
+}
+
+/// Why a call cannot stand in the log, when it cannot. What stands there is read again at each start, so a call that nobody can read would
+/// end each start. One of another kind can take other words and stand: its agent hears so as its end.
+pub(crate) fn stands(said: &str) -> Outcome<()> {
+  serde_json::from_str::<Readable>(said).map_err(|why| format!("no log can hold a call with these words: {why}. Give fewer lists in one another, and smaller numbers"))?;
+  let kind = kind(said);
+  // The name of a call is its kind and its row, so a kind that ends in a number could take the name of another call.
+  if !said.starts_with("[\"") || kind.is_empty() || !kind.chars().all(|sign| sign.is_ascii_alphabetic() || sign == '_') {
+    return Err(format!("the kind of a call is a word of letters: {said:.80}"));
+  }
+  let others = |why: serde_json::Error| format!("{kind} takes other words: {why}");
+  match kind {
+    "commands" => serde_json::from_str::<(IgnoredAny, IgnoredAny, Vec<Command>)>(said).map(drop).map_err(others),
+    "reply" => serde_json::from_str::<(IgnoredAny, IgnoredAny, String, usize, Vec<(String, String)>)>(said).map(drop).map_err(others),
+    "ask" | "answer" => Call::of(said).map(drop),
+    _ => Ok(()),
+  }
+}
+
+/// What people can call in an agent, as far as this reads it.
+#[derive(Deserialize)]
+struct Command {
+  #[serde(rename = "name")]
+  _name: String,
 }
 
 /// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them. A word that an older engine
@@ -40,12 +96,12 @@ calls! {
   "read" Read { path: String, cwd: String }
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
-  "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
+  "ask" Ask { to: String, answer_type: String, text: String, first_programs: Value }
   "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "say" Say { to: String, about: Value, text: Value, #[serde(default)] _failed: Option<IgnoredAny> }
   "talk" Talk { to: String, line: Map<String, Value> }
-  "back" Back { to: i64, model: Value, given: Value }
+  "back" Back { to: i64, model: Option<String>, given: Value }
   "text" Change { text: String, kit: String }
   "try" Trial { text: String, kit: String, agent: String }
   "kit" Take { name: String }

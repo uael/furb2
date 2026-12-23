@@ -33,7 +33,7 @@ impl Session {
     }
     let call = self.leaving().filter(|_| self.halted.is_none()).cloned();
     let (row, model, given, mut event) = match (&self.freed, call.as_ref().and_then(|call| self.open.get(call)).map(|said| Call::of(said))) {
-      (Some((row, event)), _) => (*row, Value::Null, Value::Null, event.clone()),
+      (Some((row, event)), _) => (*row, None, Value::Null, event.clone()),
       (None, Some(Ok(Call::Back(call::Back { to, model, given, .. })))) => (to, model, given, Event { settles: call.into_iter().collect(), ..Event::default() }),
       _ => return Ok(false),
     };

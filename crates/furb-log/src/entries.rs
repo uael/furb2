@@ -41,7 +41,7 @@ fn put(db: &Connection, ask: &str, words: impl Params, to: &mut Vec<u8>) -> Resu
 
 /// An ask that the agent asks itself has the name of its call, which stands right before it or a few steps earlier.
 pub(crate) fn heard(db: &Connection, name: &str) -> Result<Option<(String, String)>> {
-  let mut ask = db.prepare_cached("select json_extract(said, '$[3]'), coalesce(json_extract(said, '$[5]'), '') from entry where kind = 'ask' and cause = 0 and row >= ?1 and json_extract(said, '$[1]') = ?2 limit 1")?;
+  let mut ask = db.prepare_cached("select coalesce(cast(json_extract(said, '$[3]') as text), ''), coalesce(json_extract(said, '$[5]'), '') from entry where kind = 'ask' and cause = 0 and row >= ?1 and json_extract(said, '$[1]') = ?2 limit 1")?;
   Ok(ask.query_row(params![calls::row(name).unwrap_or(0), name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
 }
 
@@ -63,8 +63,10 @@ pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
   Ok(told)
 }
 
-pub(crate) fn commands(db: &Connection) -> Result<Option<String>> {
-  Ok(db.query_row("select json_extract(said, '$[2]') from entry where kind = 'commands' and cause > 0 order by row desc limit 1", [], |r| r.get(0)).optional()?)
+/// The last list of commands that the agent told. An older furb kept other words too, and they count for nothing.
+pub(crate) fn commands(db: &Connection) -> Result<Option<Value>> {
+  let said: Option<String> = db.query_row("select said -> '$[2]' from entry where kind = 'commands' and cause > 0 and json_type(said, '$[2]') = 'array' order by row desc limit 1", [], |r| r.get(0)).optional()?;
+  Ok(said.and_then(|said| serde_json::from_str(&said).ok()))
 }
 
 pub(crate) fn settings(db: &Connection) -> Result<Vec<String>> {
@@ -101,7 +103,7 @@ pub(crate) fn about(db: &Connection) -> Result<Value> {
 }
 
 pub(crate) fn glance(path: &Path) -> Result<(f64, String)> {
-  let first = "select json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) from entry where kind in ('message', 'ask') and cause = 0 order by row limit 1";
+  let first = "select cast(json_extract(said, iif(kind = 'message', '$[4]', '$[3]')) as text) from entry where kind in ('message', 'ask') and cause = 0 order by row limit 1";
   Ok(beside(path)?.query_row(&format!("select coalesce((select at from log order by row desc limit 1), 0.0), coalesce(({first}), '')"), [], |r| Ok((r.get(0)?, r.get(1)?)))?)
 }
 
