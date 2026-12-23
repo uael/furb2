@@ -47,6 +47,10 @@ One SQLite file for each session. Its log holds each event that a chain heard, a
 heap stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
+The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
+which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+not understand.
+
 Refused: a heap as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
@@ -65,6 +69,10 @@ bad event would then cost all that runs. To halt after two tries (10), since one
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
 who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
+
+The collector of Python runs only while code of a program or of a kit runs, never in a loop of the kernel or in `turn()` (88). It runs the
+cleanup of lost programs at any line, and that can start an act in the middle of a loop over the acts. What a program calls copies its list first.
+Refused: such copies alone (50), since the next loop forgets one. No collector (30), since the heap then only grows.
 
 A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
 Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
@@ -168,6 +176,10 @@ Rust spells a verb of a kit.
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
+
+A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
+the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
+the doctrine alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
 ### 11. The door
 
@@ -540,4 +552,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the acts, which started an act and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.

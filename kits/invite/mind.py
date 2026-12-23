@@ -1,7 +1,7 @@
 """invite: people come in from their own machines, through ssh."""
 
 async def invite(who, *, may="speak"):
-  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may is read, speak or command."""
+  """Let somebody in from his own machine: his name, then github:<name there> or his public key. may: read, speak or command."""
   name, _, key = who.partition(" ")
   key = await _keys(name, key, False)
   await allow(name, may)
@@ -10,10 +10,11 @@ async def invite(who, *, may="speak"):
 # What follows is in no text that you read at your start. await read("furb:kits/invite/mind.py", span()) shows it.
 def _keys(name, key, lets):
   """Look whether these keys can be his, and give them. With lets, let them in and say how he comes: only once he has the right, since a key that no session wants goes."""
+  words = name.removeprefix("@"), key, lets
   def made(got):
     if got[0]: raise Refused(got[1].strip())
     return got[1].strip()
-  return act("bash", "python3 -I -", f"{_SCRIPT}\nmain{(name.removeprefix("@"), key, lets)!r}", 60, ".", made=made)
+  return act("bash", "python3 -I -", f"{_SCRIPT}\nmain{words!r}", 60, ".", made=made)
 
 _SCRIPT = r'''
 import fcntl, glob, os, pwd, re, socket, sqlite3, subprocess, sys, tempfile, urllib.parse
