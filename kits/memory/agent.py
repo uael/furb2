@@ -12,7 +12,7 @@ async def look(*words, up=0):
   await _tell(["~/.agents", "~/.claude", *tops], up)
 
 @on("created", "kit", "forget", "back")
-async def begin(*_): await look(up=12)  # so many folders above are looked for, and the disk gives their real names
+async def look_above(*_): await look(up=12)  # so many folders above are looked for, and the disk gives their real names
 
 @on("call")
 def follow(kind, path="", *_):

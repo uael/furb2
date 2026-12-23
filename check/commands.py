@@ -30,7 +30,7 @@ for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(
 LINES = {
   "/bash grep -c red *.txt": {"command": "grep -c red *.txt"}, "/read my notes.md": {"path": "my notes.md"}, "/write notes.txt a red  door": {"path": "notes.txt", "text": "a red  door"},
   "/ask str which door is it": {"answer_type": "str", "message": "which door is it"}, "/ask to=bob str which door": {"to": "bob", "answer_type": "str", "message": "which door"}, "/answer the red one": {"value": "the red one"},
-  "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
+  "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/allow bob read": {"who": "bob", "may": "read"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
 }
 for one in CHECKS.values(): LINES |= getattr(one, "LINES", {})
 PROGRAM = """
