@@ -13,16 +13,16 @@
 //! ```no_run
 //! # use std::{env, path::Path};
 //! # async fn build() -> Result<(), Box<dyn std::error::Error>> {
-//! use furb_job::{How, Keeper, Spec};
+//! use furb_machine::job::{How, Keeper, Spec};
 //!
 //! let folder = Path::new("jobs/build");
 //! let program = ["cargo", "build"].map(str::to_owned).to_vec();
 //! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), apart: false };
-//! furb_job::make(folder, &spec, &[])?;
+//! furb_machine::job::make(folder, &spec, &[])?;
 //!
-//! let end = furb_job::run(folder, &Keeper(env::current_exe()?)).await?;
+//! let end = furb_machine::job::run(folder, &Keeper(env::current_exe()?)).await?;
 //! if end.how == How::Ended && end.code == 0 {
-//!   println!("{}", furb_job::output(&folder.join("out")));
+//!   println!("{}", furb_machine::job::output(&folder.join("out")));
 //! }
 //! # Ok(())
 //! # }

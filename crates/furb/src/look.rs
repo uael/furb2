@@ -1,6 +1,6 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
 use crate::config::Config;
-use furb_files::{self as files, Places, Wanted};
+use furb_machine::files::{self, Places, Wanted};
 use serde_json::{Value, json};
 use std::{collections::HashMap, fs, path::Path, process::Command};
 

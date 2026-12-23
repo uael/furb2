@@ -1,5 +1,5 @@
 //! act: what a mind asks of the world. Each act is read from its text once, into a type that needs no second check.
-use furb_files::{Answer, Wanted};
+use furb_machine::files::{Answer, Wanted};
 use furb_log::kind;
 use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};

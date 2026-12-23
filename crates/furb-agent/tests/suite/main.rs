@@ -3,7 +3,7 @@
 #![expect(clippy::unwrap_used, reason = "a test fails by a panic")]
 
 use compio::runtime::Runtime;
-use furb_guest::{Guest, Stopped};
+use furb_agent::{Guest, Stopped};
 use std::{env, fs, path::Path};
 
 /// Enough for a step of this test, and soon used up by a loop.

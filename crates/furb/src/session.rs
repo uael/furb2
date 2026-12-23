@@ -9,9 +9,9 @@ use crate::{
   shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_files::{self as files, Answer, Change, Got, Places, Wanted};
-use furb_guest::{Guest, Heap, Said, Stopped};
-use furb_job::{self as job, How, Keeper, Spec};
+use furb_machine::files::{self, Answer, Change, Got, Places, Wanted};
+use furb_agent::{Guest, Heap, Said, Stopped};
+use furb_machine::job::{self, How, Keeper, Spec};
 use furb_log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
 use serde::{Deserialize, Serialize};

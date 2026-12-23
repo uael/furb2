@@ -1,5 +1,5 @@
 [package]
-name = "furb-guest"
+name = "furb-agent"
 version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
@@ -8,7 +8,7 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-furb-files = { workspace = true }
+furb-machine = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
 thiserror = { workspace = true }

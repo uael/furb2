@@ -10,9 +10,8 @@
 //! | `keeper` | What a keeper wrote to stderr |
 //! | `end` | An `Ending`: the job is over. A free `lock` with no `end` says that the keeper was killed |
 
-use crate::{End, How, Keeper, Spec, output::output};
+use crate::{files::replace, job::{End, How, Keeper, Spec, output::output}};
 use compio::runtime::spawn_blocking;
-use furb_files::replace;
 use puns::{Pun, num::{i32le, u32le}};
 use rustix::{io::Errno, process::{Pid, Signal, kill_process}};
 use std::{fs, io::{self, Write as _}, path::Path, process};

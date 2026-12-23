@@ -1,6 +1,6 @@
 //! shipped: what furb is made of beside this program: the texts that a mind runs on, of furb and of the kits that run.
 use crate::{config::{Config, Kit}, fault::{Fault, Result}};
-use furb_files::digest;
+use furb_machine::files::digest;
 use serde_json::{Value, json};
 use std::{fs, path::{Path, PathBuf}};
 

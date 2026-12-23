@@ -1,7 +1,7 @@
 //! How an event and its acts come into the log.
 
 use crate::{Open, Result, Step};
-use furb_files::digest;
+use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::value::RawValue;
 

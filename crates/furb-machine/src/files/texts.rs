@@ -1,6 +1,6 @@
 //! The texts that go into a mind and come out of it.
 
-use crate::{Answer, Change, Got, Places, Wanted, digest, place::{named, names}, replace};
+use crate::files::{Answer, Change, Got, Places, Wanted, digest, place::{named, names}, replace};
 use serde_json::json;
 use std::{fs, io, path::{Path, PathBuf}};
 

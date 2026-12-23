@@ -1,6 +1,6 @@
 //! Where a path of a mind is on the disk.
 
-use crate::Places;
+use crate::files::Places;
 use std::{fs, path::{Path, PathBuf}};
 
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {

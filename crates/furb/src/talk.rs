@@ -1,6 +1,6 @@
 //! talk: a session from a command line. It starts the daemon when none runs, and connects again when that one is killed.
 use crate::{Here, fault::{Fault, Result}, session::MAIN};
-use furb_job::{self as job, Keeper};
+use furb_machine::job::{self, Keeper};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
 use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::Duration};

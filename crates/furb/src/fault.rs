@@ -10,9 +10,12 @@ pub(crate) enum Fault {
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
   #[error(transparent)]
-  Guest(#[from] furb_guest::Fault),
+  Guest(#[from] furb_agent::Fault),
   #[error("{0}")]
   Refused(String),
+  /// A command was given other words than it takes. Who called it knows its usage.
+  #[error("these words do not fit")]
+  Words,
 }
 
 impl Fault {

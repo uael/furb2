@@ -1,7 +1,7 @@
 //! The compiled guest: how it is made, and how a heap is made from it.
 
 use crate::{Fault, doors::{Doors, Host, linker}, fault::{at, guest, json}, heap::Heap};
-use furb_files::{digest, replace};
+use furb_machine::files::{digest, replace};
 use std::{collections::HashMap, fs, path::Path, result, sync::Arc};
 use wasmtime::{Cache, CacheConfig, Config, Engine, InstancePre, Module, Store, StoreLimitsBuilder};
 

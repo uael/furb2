@@ -8,10 +8,9 @@ rust-version.workspace = true
 workspace = true
 
 [dependencies]
-furb-files = { workspace = true }
-furb-guest = { workspace = true }
-furb-job = { workspace = true }
+furb-agent = { workspace = true }
 furb-log = { workspace = true }
+furb-machine = { workspace = true }
 rustix = { workspace = true, features = ["event", "fs", "process", "stdio", "termios"] }
 serde = { workspace = true }
 serde_json = { workspace = true }

@@ -4,8 +4,8 @@ mod draw;
 mod term;
 
 use crate::{Here, fault::{Fault, Result}, shipped::Shipped, talk};
-use furb_files as files;
-use furb_guest::{Guest, Heap, Stopped};
+use furb_machine::files;
+use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
 use draw::Painter;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
