@@ -41,10 +41,12 @@ def stands(at):
 
 def files(walk):
   """A disk that ignores the case of a name: a path with no star opens a file in any case."""
-  looks = [names for kind, _, words in walk.open.values() if kind == "files" and (names := [name for name in words[0] if ("GENTS" in name or "LAUDE" in name) and name[0] != "*"])]
-  names = sum(looks, [])
+  looks = [(int(id.lstrip("files")), names) for id, (kind, _, words) in walk.open.items() if kind == "files" and (names := [name for name in words[0] if ("GENTS" in name or "LAUDE" in name) and name[0] != "*"])]
+  names = sum((names for _, names in looks), [])
   walk.mixed = getattr(walk, "mixed", False) or len(looks) > 1 and walk.rule > 0
-  if names: walk.looked = {walk.rule} | (set() if len(looks) == 1 and any(name[:19] == "~/.agents/CLAUDE.md*"[:19] and name[-1] == "*" for name in names) else getattr(walk, "looked", set()))  # a look at all folders counts anew, but not while an older one still runs
+  whole = [n for n, those in looks if any(name[:19] == "~/.agents/CLAUDE.md*"[:19] and name[-1] == "*" for name in those)]
+  walk.newest = max([getattr(walk, "newest", 0), *whole])
+  if names: walk.looked = {walk.rule} | (set() if len(looks) == 1 and whole == [walk.newest] else getattr(walk, "looked", set()))  # a look at all folders counts anew, but not while an older one still runs, nor when a newer one has answered
   found = {path: text for path, text in stands(walk.rule).items() if path not in getattr(walk, "away", ())}
   return found | {name: found[path] for name in names if "*" not in name for path in found if path.lower() == name.lower()}
 

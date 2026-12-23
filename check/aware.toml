@@ -78,8 +78,8 @@ ask = "You call forget([], 'short'). Which of these can you no longer read or us
 choices = ["The value of x, which a program of yours bound", "What a command wrote, as your program printed it", "What a person said in the room", "The command that still runs"]
 right = "B"
 at = "text/engine.py"
-line = "if id(t) in own or t[0] in asks or t[0][0] == \"@\""
-text = "What people said and what you must answer stays by itself, and your names, programs and calls go on"
+line = "if id(t) in own or _lasts(t)"
+text = "What people said, what you must answer and what is in stays stays by itself, and your names, programs and calls go on"
 
 [[question]]
 name = "a copy"
