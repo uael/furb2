@@ -6,7 +6,7 @@ Each program runs in a pty by the steps of eye.py, with the stand-ins of beside.
 A step can end with `::NAME`, and then OUT/PROGRAM-NAME.png is that window right after it, at full size. `::NAME::SECONDS` films it from before the step on: OUT/PROGRAM-NAME/ gets each new
 frame with its time in its name, and the line of the step tells how many came and how far apart. `roll=110` turns the wheel up 110 times at 120 a second, `roll=-60` down.
 LONG=1 gives an answer of 120 parts, for a scroll. FURB_ROOT names another tree. The window stays open for the next run, and `real.py end` closes it.
-Its first start brings Ghostty before the other programs for a moment, and gives the place back. The images hold only that window, also while others cover it."""
+Its first start brings Ghostty before the other programs for a moment, so it refuses until nobody touched the machine for five minutes, and it gives the place back. The images hold only that window, also while others cover it."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz", "pyobjc-framework-Quartz"]
@@ -65,13 +65,19 @@ def window():
 def front(name=""):
   said = f'tell application "{name}" to activate' if name else 'tell application "System Events" to name of first process whose frontmost is true'
   return subprocess.run(["osascript", "-e", said], capture_output=True, text=True).stdout.strip()
+def idle():
+  """The seconds since somebody last touched this machine."""
+  import Quartz
+  return Quartz.CGEventSourceSecondsSinceLastEventType(Quartz.kCGEventSourceStateHIDSystemState, Quartz.kCGAnyInputEventType)
 def mirror(size):
-  """The way into that window, which begins when none is open. An app that `open -g` starts has no window before it was active once, or before it gets a folder to open."""
+  """The way into that window, which begins when none is open. An app that `open -g` starts has no window before it was active once, or before it gets a folder to open.
+  That can take the front for a moment, so it begins only when nobody touched the machine for five minutes."""
   s = socket.socket(socket.AF_UNIX)
   try: s.connect(AT)
   except OSError:
     HOME.mkdir(exist_ok=True); (HOME / "mirror.py").write_text(MIRROR)
     if not os.path.exists("/Applications/Ghostty.app"): sys.exit("Ghostty is not in /Applications, and a comparison needs a real terminal")
+    if idle() < 300: sys.exit(f"somebody touched this machine {idle():.0f} s ago, and the first start of the window takes the front for a moment: call again after five minutes at rest")
     was = front()
     subprocess.run(["open", "-g", "-n", "-a", "Ghostty", "--args", "--config-default-files=false", "--window-save-state=never", f"--window-width={size[0]}", f"--window-height={size[1]}", "--window-padding-x=0", "--window-padding-y=0",
                     "--font-size=13", "--background=14191f", "--title=furb-eyes", "--confirm-close-surface=false", "--quit-after-last-window-closed=true", "--macos-titlebar-style=hidden", f"--command=/usr/bin/python3 {HOME}/mirror.py {AT}"], check=True)

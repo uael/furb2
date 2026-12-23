@@ -14,6 +14,7 @@ Read `window` first for what it should look like, and see each change by `window
 |---|---|
 | a fact in a row that exists | `@wrap("top")`, and put a piece into the node that you get |
 | a row beside a part | `@wrap("requests")`, which gives `column(below, text(...))` |
+| a word beside who reads him, the model and the effort, as for a mode | `@wrap("steers")`, with `(below, agent, person)`: `[*below, ("   ", ""), ("plan", "accent", "plan")]`, and `person` is empty when an agent reads him |
 | the look of one kind of call | `@widget("call <kind>")`, with `(a, named=False, whole=False)` |
 | words for a question that your kit asks its own agent | `@wrap("inner")`, with `(below, a, whole=False)`: the pieces of its one row, and what a press opens |
 | no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
@@ -52,7 +53,7 @@ text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6
 | `fill`, `on` | the ground of the whole row, and the name that a press on it has |
 | `rest=("─", "line")` | fills what is free before `right` |
 
-- A piece is a text, a `(text, style)` or a `(text, style, on)`, so one row can hold several things to press. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
+- A piece is a text, a `(text, style)` or a `(text, style, on)`, so one row can hold several things to press. In these the home of the machine of the session shows as `~`. A list `[text, style]` shows what it holds: give code and the output of a command so, and what he copies stays whole. All cells with one name light together, so give the whole row one name, and a second name only to a second act, as `■ stop`.
 - `row(text(..., w=20), text(..., grow=True))` puts widgets side by side. Give a column of a table its `w`, or each row has other columns.
 - `plate(x, "fill", edge="bar", style="you")` is a card, `plate(x, "float", soft=False)` a menu, `box(x, title=...)` a frame, `paged(x)` a view, `middle(x)` the center.
 - `edit(value, caret, hint=..., most=...)` goes to Rust as it is: its `lead` must be `pieces(("› ", "warn"))`, since a bare pair shows nothing.

@@ -5,32 +5,36 @@ over = types.SimpleNamespace(open=False, first=0)  # whether the list stands ove
 
 def since(s): return "now" if s < 60 else f"{s // 60:.0f}m" if s < 3600 else f"{s // 3600:.0f}h" if s < 86400 else f"{s // 86400:.0f}d"
 
+did_last = {}  # what each agent did when something last ran for it: between two replies nothing does for a moment, and its row stays as it is
+
 def stands(agent):
-  """How an agent stands: its place in the list, its sign, since when, and what it does in words."""
+  """How an agent stands: its place in the list, its sign, since when, and what it does in words. It works while its model answers or something runs for it, and with an open request alone it says what it waits for."""
   asks, why = [a for a in questions() if a.agent == agent], dict(halted).get(agent)
   if why: return 0, ("■ ", "bad"), agents[agent].get("at"), [(why, "bad")]
   if asks: return 0, ("? ", "warn"), asks[0].at, [("asks you", "warn")]
   open_ = [asked[agent, id].at for id in waits.get(agent, {}) if (agent, id) in asked]
-  works = [a for a in going() if a.agent == agent]
+  works = [a for a in going() if a.agent == agent] or [a for a in running(agent) if a.kind == "reply"]
   on = [a for a in running(agent) if a.kind == "ask" and not posture(a.words)]
   if still := told_state(agent):  # what it began before runs on, and one step of it may think now
     if works: return 1, (spin() + " ", "accent"), min(a.at for a in works), [*still[:3], ("  ", ""), *doing(agent)[0]]
-    return 2, ("‖ ", "warn"), states(agent)[0][1], still
-  if not (open_ or works or on): return 2, ("  ", ""), agents.get(agent, {}).get("at"), []
-  says = doing(agent)[0] if works else [("waits for ", "dim"), ", ".join(dict.fromkeys(a.words[0].lstrip("@") for a in on))] if on else [("works", "dim")]
-  return 1, (spin() + " ", "accent"), min(open_ or [a.at for a in works + on]), says
+    return 3, ("‖ ", "warn"), states(agent)[0][1], still
+  if works: did_last[agent] = me.now, min(open_ or [a.at for a in works]), doing(agent)[0] if any(a.agent == agent for a in going()) else [("works", "dim")]
+  if not (open_ or works or on): return 3, ("  ", ""), agents.get(agent, {}).get("at"), []
+  if works or open_ and me.now - did_last.get(agent, (0,))[0] < 1: return 1, (spin() + " ", "accent"), *did_last[agent][1:]
+  names_ = [a.words[0].lstrip("@") for a in on] or [named(agent, name) for those in waits.get(agent, {}).values() for name in those]
+  return 2, ("  ", ""), min([a.at for a in on] or open_), [("waits for ", "dim"), ", ".join(dict.fromkeys(names_)) or "its turn"]
 
 def ordered():
-  """The agents with how each stands: main, then who needs a person, then who works, then who rests, the last one to end first."""
+  """The agents with how each stands: main, then who needs a person, then who works, then who waits for something, then who rests, the last one to end first."""
   those = [(name, stands(name)) for name in living()]
-  return sorted(those, key=lambda c: (c[0] != "main", c[1][0], -(c[1][2] or 0) if c[1][0] == 2 else 0))
+  return sorted(those, key=lambda c: (c[0] != "main", c[1][0], -(c[1][2] or 0) if c[1][0] == 3 else 0))
 
 @widget("card")
 def card(agent, how):
   rank, sign, at, says = how
   on = agent == view.agent
-  if rank < 2: again(1 - me.now % 1)
-  time_ = "" if not at else since(me.now - at) if rank == 2 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
+  if rank < 3: again(1 - me.now % 1)
+  time_ = "" if not at else since(me.now - at) if rank == 3 else seconds(int(me.now - at)) if me.now - at >= 1 else ""
   if len(says) > 1 and says[0] == ("runs ", "dim"): says = says[1:]  # its sign says that it runs
   called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim") for s, look_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
@@ -63,7 +67,7 @@ def side():
   high = max(1, min(len(cards), most))
   over.first = max(0, min(over.first, len(cards) - high))
   under = len(cards) - over.first - high
-  busy = sum(how[0] < 2 for _, how in cards)
+  busy = sum(how[0] == 1 for _, how in cards)
   head = box(text(("Agents", "dim"), (f"  {busy} work" + "s" * (busy == 1) if busy else "", "faint"), right=("⌃B", "faint"), cut=True, on="key ctrl+b"), edge="none", pad=2)
   list_ = [head, blank, *[show("card", *c) for c in cards[over.first:over.first + high]], text((f"↓ {under} more", "faint") if under else "", lead="    ")] if narrow or len(cards) > 1 else [blank] * 4
   rows_ = column(*list_, *[blank] * (0 if narrow else max(0, me.height - len(list_) - sum(tall(n) + 1 for n in under_) - 2)), *foot_, on="tell side", w=wide, fill="float" if narrow else "quiet")

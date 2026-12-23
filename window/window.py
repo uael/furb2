@@ -18,24 +18,30 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
                        with the name of the function. "/name" completes the words of a command.
   opens("writer")      the words of a command that opens one more window on this session, on the work of an agent, from any folder of this machine.
                        They are no line of a shell, and none when this furb tells no words. me.opened is the agent that a window was opened on.
+A text and (text, style) show ~ for the home of the machine of the session, and a list [text, style] shows what it holds, as code and the output of a command do.
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", home="", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False, whole=False, began=0.0, pages=0, paged=False, held={}, shown={}, back=False, hands="")
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
 # What a widget is made of. Rust lays it out, and it alone knows how wide a text is.
 
+@functools.lru_cache(9)
+def at_home(home): return re.compile(rf"(?<![\w./~-]){re.escape(home)}(?=$|[/\s'\"`:;,)\]}}>|…!?*]|\.(?!\w))")
+def homed(said):
+  """A text with ~ for the home of the machine of the session. Each text and (text, style) that a widget draws passes here. A list [text, style] is drawn as it was written: code, and what a command printed."""
+  return at_home(me.home).sub("~", said) if me.home and me.home in said else said
 def pieces(x):
   """A text, a (text, style) pair, a (text, style, on) of a widget of a line that takes a press, or a list of them, as the pieces of one paragraph."""
   if x is None: return []
-  if isinstance(x, str): return [[x, ""]]
-  if isinstance(x, tuple): return [list(x)]
+  if isinstance(x, str): return [[homed(x), ""]]
+  if isinstance(x, tuple): return [[homed(x[0]), *x[1:]]]
   made = []
   for y in x:
-    if type(y) is str: made.append([y, ""])
-    elif type(y) is tuple: made.append([*y])
+    if type(y) is str: made.append([homed(y), ""])
+    elif type(y) is tuple: made.append([homed(y[0]), *y[1:]])
     elif type(y) is list and len(y) in (2, 3) and all(isinstance(z, str) for z in y): made.append(y)
     else: made += pieces(y)
   return made
@@ -123,11 +129,11 @@ def inline(line, base=""):
   made, at = [], 0
   for m in INLINE.finditer(line):
     code, bold, italic, label, link, bare = m.groups()
-    made += [[line[at:m.start()], base], [code or bold or italic or label or bare, f"{base} {'code' if code else 'bold' if bold else 'italic' if italic else 'link'}".strip()]]
+    made += [[homed(line[at:m.start()]), base], [homed(code or bold or italic or label or bare), f"{base} {'code' if code else 'bold' if bold else 'italic' if italic else 'link'}".strip()]]
     if link or bare: made[-1].append(f"link {link or bare}")
     elif code and re.fullmatch(r"[\w./-]*\w\.\w{1,6}(:\d+)?", code) and not code[0].isdigit(): made[-1].append(f"file {code}")
     at = m.end()
-  return [p for p in [*made, [line[at:], base]] if p[0]]
+  return [p for p in [*made, [homed(line[at:]), base]] if p[0]]
 
 PYTHON = re.compile(r"(#[^\n]*)|([rbf]{0,2}(?:'''[\s\S]*?(?:'''|$)|\"\"\"[\s\S]*?(?:\"\"\"|$)|'(?:\\.|[^'\\\n])*'?|\"(?:\\.|[^\"\\\n])*\"?))|\b(and|as|assert|async|await|break|case|class|continue|def|del|elif|else|except|finally|for|from|if|import|in|is|lambda|match|not|or|pass|raise|return|try|while|with|yield|None|True|False)\b|\b(\d[\w.]*)|(\w+)(?=\()")
 @functools.lru_cache(4000)
@@ -308,7 +314,7 @@ panels = state("panels", those=[])  # the views that take the keys, each as its 
 def lasts(d): return isinstance(d, types.FunctionType) and d.__globals__.get(d.__name__) is d and getattr(d, "lasts", True)
 looks = state("looks", away=False, told="")  # whether he looks at another window of his machine, and the last question for which he was called
 
-def title(text): do("title", text)
+def title(text): do("title", homed(text))
 def do(kind, *x): out.append([kind, *x])
 def save():
   """Keep the state on the disk now, and not with the next change."""
@@ -486,8 +492,8 @@ def posture(words):
   how = words[3] if len(words) > 3 and isinstance(words[3], list) else []
   return how[0] if how and isinstance(how[0], dict) and how[0].get("state") else None
 def states(agent):
-  """How an agent stands by its own word, each with since when, such as paused."""
-  return [(posture(a.words), a.at) for a in asked_here() if a.agent == agent and posture(a.words)]
+  """How an agent stands by its own word, each with since when, such as paused. One with "goes" set works on, so it does not stand here."""
+  return [(how, a.at) for a in asked_here() if a.agent == agent and (how := posture(a.words)) and not how.get("goes")]
 def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
   return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
@@ -848,6 +854,8 @@ def receive(kind, *x):
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
     case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
+    case ["home", path]:
+      if (path := (path or "").rstrip("/")) != me.home: me.home = path; marked.cache_clear()
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear()
@@ -922,7 +930,7 @@ def drawn():
   if (me.whole or late()) and (status := show("status")) != me.status:
     me.status = status
     kind, said, *asked = status
-    said = re.sub(r"[\0-\x1f\x7f-\x9f]", "", said)  # a terminal takes no status with a sign of control in it
+    said = homed(re.sub(r"[\0-\x1f\x7f-\x9f]", "", said))  # a terminal takes no status with a sign of control in it
     do("status", kind, base64.b64encode(said.encode()).decode())
     if asked and looks.told != asked[0]:
       looks.told = asked[0]

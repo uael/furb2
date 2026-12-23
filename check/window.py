@@ -204,7 +204,14 @@ class Link:
 def homed(w):
   """A scenario that names files of a person reads these, and never the home of who runs it."""
   w.until("to main +script"); w.type("go\r"); w.until("the file says: of this home alone")
-HOMES = {"homed": {"told": "of this home alone"}}  # the files below the HOME of a scenario, for those that name some
+def tilde(w):
+  """A path below the home of the machine of the session shows with ~ in each part of the window, and one beside it as it is. Code and what a command printed stay as they were written."""
+  w.resize(120, 40); w.until("to main +script"); w.type("go\r"); w.until("Shall ~/src go"); w.until("It stands in ~/src/a.rs, and not in\\s+/.*/person2/b.rs")
+  w.until("(?m)^ +~/src +the sources"); w.until("ls /.*/person/src"); w.rest(0.3)
+  bare_ = [r for r in w.text().split("\n") if "/person" in r and not re.search(r"/person2|ls /|\d  home = ", r)]
+  assert not bare_, f"the home stands whole in {bare_}"
+  w.type("\t1\r"); w.until("It is gone")
+HOMES = {"tilde": {"src/a.rs": "one"}, "homed": {"told": "of this home alone"}}  # the files below the HOME of a scenario, for those that name some
 
 def draft(w):
   """A daemon that is killed takes no key, and a window that is killed gives the draft back."""
@@ -443,11 +450,12 @@ def paused(w):
   assert "is paused" not in w.text(), "the foot tells a pause that is over:\n" + w.text()
 
 def asks(w):
-  """A question that comes while nothing is typed gets what is typed next. A draft that stood before never answers it, and tab turns the input to it."""
+  """What he types never answers a question to which he did not turn, with an empty input or a draft. Tab turns the input to it."""
   w.until("to main +script")
   w.type("Go\r")
-  w.until("or type its number")  # nothing was typed, so the question has the keys
-  w.type("\r"); w.until("choose one first")  # an empty enter answers nothing
+  w.until("tab or a press answers it")
+  w.type("1"); w.until("┃ 1"); w.rest(0.3); assert "tab or a press answers it" in w.text(), w.text()
+  w.type("\x15\t"); w.until("or type its number")
   w.type("1\r")
   w.until("sleep 2")
   w.type("a draft")
@@ -646,10 +654,13 @@ def palette(w):
 
 
 def side(w):
-  """The list beside the room says who works, who asks and who rests. A press on an agent shows its work, a message goes to it, and esc goes back."""
+  """The list beside the room says who works, who asks, who waits for another one and who rests: only what runs has a sign that turns. A press on an agent shows its work, a message goes to it, and esc goes back."""
   w.resize(130, 34)
   w.until("to main +script")
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
+  w.until("main +waits for tests"); w.until("Agents +1 works"); w.rest(0.3)  # who only waits for another one, or for a person, does not work
+  signs_ = {name: bool(re.search(rf"[\u2801-\u28ff] +{name}\b", w.text())) for name in ("main", "review", "tests", "docs")}
+  assert [name for name, on in signs_.items() if on] == ["tests"], f"at work seem {signs_}"
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
   w.rest(0.6)  # no frame is half read then
@@ -662,9 +673,9 @@ def side(w):
   w.type("@docs\r"); w.until("← docs"); w.until("Write it")
   w.type("shorter\r"); w.until("heard shorter")
   w.type("\x1b"); w.until(r"\n    Three of them"); w.rest(0.3); assert "stopped" not in w.text(), w.text()
-  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
-  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +3 work"); w.until("docs +(now|\\d+[ms])")
-  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "3 work" not in w.text(), w.text()
+  w.type("\x02"); w.until("4 agents"); w.rest(0.3); assert "1 works" not in w.text(), w.text()
+  w.resize(80, 30); w.rest(1); w.type("\x02"); w.until("Agents +1 works"); w.until("docs +(now|\\d+[ms])")
+  w.press(60, w.find("docs +(now|\\d+[ms])")[1]); w.until("← docs"); w.rest(0.3); assert "1 works" not in w.text(), w.text()
 
 def context(w):
   """The context stands beside the input and stays there while a press shows what fills it. A press on a kind shows its parts, and a narrow window has it in the top row."""
@@ -1050,6 +1061,7 @@ PLANTS = {
   "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("to main   script", "dim"))\n',
   "lands": "",  # it gives the program another time
+  "tilde": '@wrap("screen")\ndef whole(page): me.home = ""; return page\n',
   "homed": "",  # main() takes the HOME of its own away
   "model": '@on("linked")\ndef lost(): [one.pop("model", None) for one in agents.values()]\n',
   "agent": '@on("linked")\ndef leaves(): view.agent = "main"\n',
@@ -1114,11 +1126,24 @@ say("heard")''',
   "taken": 'await kit("late")\nsay("It is here.")',
   "codes": 'got = await bash("echo odd; exit 3", ok=(0, 3))\nsay("The first is done.")\n---\nawait bash("exit 4")\n---\nsay("Over.")',
   "paused": 'say("I am here")',
+  "tilde": '''home = (await bash("cd; pwd")).strip()
+await read(f"{home}/src/a.rs")
+say(f"""It stands in {home}/src/a.rs, and not in {home}2/b.rs.
+
+| Folder | What |
+|---|---|
+| {home}/src | the sources |
+
+```sh
+ls {home}/src
+```""")
+await ask(bool, f"Shall {home}/src go?", to="@people")
+say("It is gone")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (paused, homed, draft, palette, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, tilde, draft, palette, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
