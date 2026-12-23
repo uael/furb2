@@ -119,6 +119,11 @@ def _watches(kind, *words):
   def cancel(msg=None): b.cancel(msg); return Call.cancel(a, msg)
   a.cancel = cancel
 
+@on("kit", "created", "set")
+def _stays(*_):
+  """An expert stays where people see him, also after his answer. kits/agents loads first, so on a copy this comes after its word."""
+  if _me(): me.kept = True
+
 @on("created", "kit", "set", "forget")
 async def _tells(*_):
   """Who you are here and who knows what, told again when a compaction took it."""

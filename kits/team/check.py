@@ -21,6 +21,8 @@ PLANTS = [
   ("a stop leaves the one that waits", "  def cancel(msg=None): b.cancel(msg); return", "  def cancel(msg=None): return"),
   ("a compaction takes who he is", '@on("created", "kit", "set", "forget")', '@on("created", "kit", "set")'),
   ("one that begins bare is told who the others are", ' or getattr(me, "given", {}).get("bare"): return  #', ": return  #"),
+  ("an expert leaves the list after his answer", "  if _me(): me.kept = True", "  pass"),
+  ("each agent stays as an expert does", "  if _me(): me.kept = True", "  me.kept = True"),
   ("the owner of the tools hears nothing", "and tools != _me() and", "and False and"),
 ]
 
@@ -61,6 +63,12 @@ def knows(texts, Walk):
   if "it is store" not in _all(w) or "store2" in _all(w).split("it is")[-1] or [to for _, (to, _) in _talks(w, "end")] != ["store2"]: return f"of two at once {_talks(w, 'end')} ends"
   w = _w(texts, Walk); _does(w, "await expert('lib/x')")
   if "store: src/store" not in _all(w).split("has no expert")[-1]: return "who asks for a part of nobody does not read who there is"
+
+def stays(texts, Walk):
+  """An expert says of himself that he stays, also when the kit agents takes that from each new one first. Another agent says nothing."""
+  texts = {**texts, "agents": texts["agents"] + "\n@on('created')\ndef _none_stays(*_): me.kept = False\n"}
+  for name, kept in ("store", True), ("store2", True), ("reader", False), ("", False):
+    if bool(getattr(_w(texts, Walk, name).furb.me, "kept", False)) != kept: return f"{name or 'main'} {'does not stay' if kept else 'stays'}"
 
 def decides(texts, Walk):
   """Three options and two parts: only their experts and who asks weigh. What somebody forbids is out, and the others read the result."""
@@ -117,7 +125,7 @@ def tells(texts, Walk):
   if not any(to == "dx" and "15 minutes" in text for to, text in w.says): return "the owner of the tools hears nothing"
   if "Experts:" in _all(_w(texts, Walk, "judge", {"bare": True})) or "Experts:" not in _all(_w(texts, Walk, "judge")): return "one that begins bare reads who the others are, or nobody does"
 
-SCENES = {"who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}
+SCENES = {"an expert stays": stays, "who knows a part": knows, "a decision of those whom it touches": decides, "a close decision": close, "a landing": lands, "a place for what is heavy": waits, "who is who": tells}
 
 def heavy_waits(w):
   """A heavy command that finds no place shows once, under the words that the agent wrote, and says that it waits. What it wrote then stands alone."""
