@@ -123,9 +123,9 @@ def files(paths: list, known=None, most=0, before_reply=False):
   return call("files", paths, known or {}, most, me.cwd, before_reply=before_reply)
 
 def ask(answer_type, message, to="", first_programs=()):
-  """Ask an agent for a plain value of answer_type: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
+  """Ask an agent for a plain value of answer_type: str, bool, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
   first_programs run first, by you, so it starts with the work under way."""
-  return call("ask", to or me.name, answer_type if isinstance(answer_type, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(answer_type)), message, [*first_programs])
+  return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
   """Answer your ask, or the one that id names. It ends no work: what runs goes on, and the room hears its end."""
@@ -207,7 +207,7 @@ def receive(kind, *words):
   match [kind, *words]:
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs]:
-      asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs)
+      asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs)
       to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to != "@people":
