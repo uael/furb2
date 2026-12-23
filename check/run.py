@@ -32,10 +32,10 @@ class Where:
 
   def command(self, words, cwd, env):
     if not self.box: return {"args": words, "cwd": cwd, "env": {**self.env, **env}}
-    return {"args": ["docker", "exec", "-w", str(cwd), *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), self.box, *words]}
+    return {"args": ["docker", "exec", "-i", "-w", str(cwd), *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), self.box, *words]}
 
-  def ran(self, words, cwd, env={}):
-    return subprocess.run(**self.command(words, cwd, env), capture_output=True, text=True, timeout=300)
+  def ran(self, words, cwd, env={}, piped=""):
+    return subprocess.run(**self.command(words, cwd, env), input=piped, capture_output=True, text=True, timeout=300)
 
   def serving(self, base):
     """Each daemon of a session under this folder that still runs."""
@@ -76,6 +76,14 @@ def judge(base, where, see):
   work = case(base, "killed", f'await bash({KILL!r})\nclose("survived")')
   holds(work, run(work), 0, "survived\n")
   if (text(work / "kills"), text(work / "once")) != ("killed\n", "once\n"): see(f"killed: kills {text(work / 'kills')!r}, once {text(work / 'once')!r}")
+
+  heard = 'close(str([w in str(furb.turns) for w in ("the ta" "sk", "from the pi" "pe")]))'  # split, since the turns hold this program too
+  for name, words, piped, out in ("piped", ["the task"], "from the pipe", "[True, True]"), ("only-piped", [], "from the pipe", "[False, True]"), ("not-piped", ["the task"], "", "[True, False]"):
+    work = case(base, name, heard)
+    holds(work, where.ran([where.furb, "run", "--model", "scripted", *words], work, {"WORDS": str(work / "words")}, piped), 0, out + "\n")
+
+  work = case(base, "deep", 'close("never")')
+  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_HOME": str(base / ("h" * 100))}), 1, err="give FURB_HOME a shorter one")
 
   work = case(base, "question", 'await prompt(str, "which one?", "@people")')
   holds(work, run(work), 1, err="nobody is there: which one?")

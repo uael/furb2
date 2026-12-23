@@ -130,6 +130,6 @@ fn longest(said: &Value) -> String {
   match said {
     Value::String(text) => text.clone(),
     Value::Array(words) => words.iter().map(longest).max_by_key(String::len).unwrap_or_default(),
-    _ => String::new(),
+    Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
   }
 }

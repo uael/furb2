@@ -14,7 +14,7 @@ use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Guest;
 use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
 use serde_json::json;
-use std::{env, fs, io::{self, Write as _}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
+use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -50,6 +50,9 @@ impl Here {
       name = format!("{name}-{once}");
     }
     let session = place.join("sessions").join(name);
+    if SocketAddr::from_pathname(session.join("door")).is_err() {
+      return Err(Fault::Refused(format!("the path of {} is too long, since the system opens no socket at a path of more than about 100 characters: give FURB_HOME a shorter one", session.display())));
+    }
     fs::create_dir_all(&session).map_err(Fault::at(&session))?;
     // FURB_HOME moves all that furb keeps, so a check never meets the settings of the person.
     let mine = if env::var_os("FURB_HOME").is_some() { place.join("furb.toml") } else { home.join(".config/furb/furb.toml") };
@@ -133,20 +136,20 @@ const COMMANDS: &[Command] = &[
   Command {
     name: "run",
     takes: "[--model <model>] <text>",
-    about: "Give one task to a session of its own, print its answer and leave nothing running.",
+    about: "Give one task to a session of its own, print its answer and leave nothing running. What comes by a pipe follows the text.",
     example: "run --model opus/high \"Repair the test that fails\"",
     act: |words| match words {
-      ["--model", model, words @ ..] => talk::run(Some(model), &text(words)?),
-      _ => talk::run(None, &text(words)?),
+      ["--model", model, words @ ..] => talk::run(Some(model), &task(words)?),
+      _ => talk::run(None, &task(words)?),
     },
   },
   Command {
     name: "ask",
     takes: "<text>",
-    about: "Ask the session of this folder, and print its answer.",
+    about: "Ask the session of this folder, and print its answer. What comes by a pipe follows the text.",
     example: "ask \"Which test is the slowest?\"",
     act: |words| {
-      let text = text(words)?;
+      let text = task(words)?;
       talk::ask(&here()?, &text)
     },
   },
@@ -224,6 +227,18 @@ fn text(words: &[&str]) -> Result<String> {
   let text = words.join(" ");
   let option = words.first().is_some_and(|word| word.starts_with("--") && !word.contains(char::is_whitespace));
   if option || text.trim().is_empty() { Err(Fault::Words) } else { Ok(text) }
+}
+
+/// The task of a person: his words, then what comes by a pipe, as in `git diff | furb ask "Is this right?"`.
+fn task(words: &[&str]) -> Result<String> {
+  let said = if words.is_empty() { String::new() } else { text(words)? };
+  let piped = talk::piped()?;
+  match (said.is_empty(), piped.trim().is_empty()) {
+    (true, true) => Err(Fault::Words),
+    (true, false) => Ok(piped),
+    (false, true) => Ok(said),
+    (false, false) => Ok(format!("{said}\n\n{piped}")),
+  }
 }
 
 fn print(text: &str) -> Result<()> {

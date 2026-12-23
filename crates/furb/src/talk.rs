@@ -3,7 +3,7 @@ use crate::{Here, fault::{Fault, Result}, session::MAIN};
 use furb_machine::job::{self, Keeper};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::Duration};
+use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, IsTerminal as _, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 /// Each try for the door comes so long after the last one.
 const WAIT: Duration = Duration::from_millis(50);
@@ -38,6 +38,24 @@ impl Daemon {
 
 fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
+}
+
+/// All that comes by a pipe or from a file, and nothing from a terminal. A pipe that stays open is said, since this process then waits.
+#[expect(clippy::disallowed_methods, reason = "nothing else can end a wait for a pipe, and this process has nothing else to do")]
+pub(crate) fn piped() -> Result<String> {
+  if io::stdin().is_terminal() {
+    return Ok(String::new());
+  }
+  let (gives, takes) = mpsc::channel();
+  thread::spawn(move || gives.send(io::read_to_string(io::stdin())));
+  let got = match takes.recv_timeout(Duration::from_secs(2)) {
+    Err(RecvTimeoutError::Timeout) => {
+      note("it waits for the end of its input: </dev/null gives it none")?;
+      takes.recv().map_err(io::Error::other)
+    }
+    got => got.map_err(io::Error::other),
+  };
+  got.flatten().map_err(|why| Fault::File("the input".to_owned(), why))
 }
 
 /// Start the daemon of a session. It leads a group of its own, so it outlives this process. The daemon of a run ends when its stdin does,
