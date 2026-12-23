@@ -1,9 +1,9 @@
-"""land.py BRANCH... | --after | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
+"""land.py BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest there is, and whole at each moment. A conflict or a build that fails moves nothing, and says where.
 
---after plays every check on main of now, in another tree. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
-changed since it last held on main: the owner of that repairs it. When all hold, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
+--after plays the checks of a change on main of now, in a tree of its own, and with --long the others, so a short one never waits for a long one. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
+changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
 
 --look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
 # /// script
@@ -15,7 +15,7 @@ from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
 
-ROOT, TREE, AFTER = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land", TMP / "furb-v2-after"
+ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
 
 def ran(*command, at=TREE):
   """The exit code and the output of a command."""
@@ -86,12 +86,13 @@ def struck(before):
     if any(name in behind[other] and (other not in behind[name] or m < n) for m, other in enumerate(hit)): continue  # told with the one that it holds
     print(f"{name} conflicts with main since this landing, in {len(files[name])} files: {' '.join(files[name][:8])}{' ...' * (len(files[name]) > 8)}" + f"\n  behind it: {' '.join(behind[name])}" * bool(behind[name]))
 
-def after():
-  """Play all checks on main, and say of each fault since when it stands."""
+def after(long):
+  """Play the checks on main, and say of each fault since when it stands."""
+  AFTER = TMP / ("furb-v2-after" if long else "furb-v2-short")
   tree(AFTER)
   now, faults = must("git", "rev-parse", "HEAD", at=AFTER), 0
   print("on", must("git", "log", "-1", "--format=%h %s", at=AFTER), flush=True)
-  out = ran("cargo", "xtask", "check", "--all", at=AFTER)[1]
+  out = ran("cargo", "xtask", "check", *["--long"] * long, at=AFTER)[1]
   print(out.rstrip(), flush=True)
   verdicts = dict(re.findall(r"(?m)^(\w+): (holds|fails)", out)) | dict.fromkeys(" ".join(re.findall(r"(?m)^held before on the same files: (.*)", out)).split(), "holds")
   if not verdicts: sys.exit("no check ran")
@@ -105,7 +106,9 @@ def after():
       print(f"{name}, once more by itself: fails again. {f'Since {since[:8]}, where it held, these changed: ' + ' '.join(changed) if since else 'It never held on main'}", flush=True)
       continue
     held.write_text(now)
-  if faults or ran("uv", "run", "-q", "--no-project", "check/ready.py", at=AFTER)[0]: sys.exit("the tag ready stays: a check or the real task does not hold")
+  if faults: sys.exit(f"{faults} checks do not hold")
+  if not long: return print("the checks of a change hold")
+  if ran("cargo", "xtask", "check", at=AFTER)[0] or ran("uv", "run", "-q", "--no-project", "check/ready.py", at=AFTER)[0]: sys.exit("the tag ready stays: a check or the real task does not hold")
   must("git", "tag", "-f", "ready", now, at=ROOT)
   must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
   print("all hold, and the tag ready names this main")
@@ -115,7 +118,7 @@ def main():
   names = [word for word in words if word[:2] != "--"]
   if "--look" in words: return look(names)
   if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
-  if words == ["--after"]: return after()
+  if words[:1] == ["--after"] and words[1:] in ([], ["--long"]): return after(bool(words[1:]))
   if not names or names != words: sys.exit(__doc__)
   land(names)
 
