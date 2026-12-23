@@ -4,7 +4,7 @@ One real daemon serves a folder of its own, with a script in place of the model.
 `furb`, the files and the socket. It ends with a kill and a new start, which must change nothing. Taplo, which many editors run for TOML,
 judges the schema: it must find it by the comment of the file that furb wrote, and refuse what furb refuses.
 
-  uv run --no-project -p 3.14 --with taplo python -B check/settings.py [--each]    --each changes every key that there is, by both commands"""
+  uv run --no-project -p 3.14 --with taplo python -B check/settings.py [--each [word]...]    --each changes every key that there is, by both commands, or those alone whose name holds a word"""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["taplo"]
@@ -13,7 +13,7 @@ judges the schema: it must find it by the comment of the file that furb wrote, a
 # builds = true
 # reads = ["check/scripted"]
 # ///
-import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time
+import getpass, json, os, re, shutil, socket, sqlite3, subprocess, sys, time, traceback
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -217,8 +217,9 @@ def other(one):
 
 def every(s, law):
   """Each key that there is, changed by the command furb and by /config, calls within a second, and goes back."""
-  done, left = 0, []
+  done, left, words = 0, [], sys.argv[sys.argv.index("--each") + 1:]
   for key, one in [*s.config.items()]:
+    if words and not any(word in key for word in words): continue
     want = other(one)
     if want is None or key in ("model", "kits.scripted.on", "kits.greets.word"): left.append(key); continue  # a secret, a table, and what this check runs on or changes itself
     was, said = one["value"], want if isinstance(want, str) else json.dumps(want)
@@ -229,11 +230,12 @@ def every(s, law):
         got = change("default")
         s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
       except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
+      except Exception as why: why.add_note(f"at the key {key}, by {how}: --each {key} plays it alone"); raise
     done += 1
   try: s.wait("a change that nobody made", WITHIN, lambda: s.value("kits.greets.word") == "nobody")
   except AssertionError: print("the control is seen: a change that nobody made does not show")
   else: law(False, "the control is not seen: a change that nobody made shows")
-  law(done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
+  law(done if words else done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
 
 def check(s):
   faults = []
@@ -314,7 +316,7 @@ def check(s):
 def main():
   s = Open()
   try: faults = check(s)
-  except Exception as why: faults = [f"{type(why).__name__}: {why}"]
+  except Exception as why: faults = ["".join(traceback.format_exception(why, limit=-3)).strip()]  # with the lines that led there, or nobody finds it without another run
   finally:
     s.daemon.kill()
     s.daemon.wait()
