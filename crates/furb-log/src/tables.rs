@@ -30,7 +30,7 @@ create table if not exists spent(
   agent text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   primary key(agent, model)) strict, without rowid;
 create view if not exists entry as
-  select n, agent, row, cause, at, kind, cut, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+  select n, agent, row, cause, at, kind, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
@@ -50,10 +50,10 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
       "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
       path.display()
     )));
+  }
   // The first log of the new words did not know the line of a call. A view knows only the columns of its day.
   if version == 2 {
     to.execute_batch("drop view if exists entry; alter table log add column line text")?;
-  }
   }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "user_version", VERSION)?;

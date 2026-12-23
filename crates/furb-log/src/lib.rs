@@ -184,11 +184,12 @@ impl Log {
 impl Log {
   /// Keeps an event and the calls that it caused in one transaction, and gives the calls that something outside must now do.
   ///
-  /// The event takes the row of `step`, and its calls take the rows after it, in their order. `waits` is JSON, and says what each open ask of the agent waits for from now on. The calls that the event
+  /// The event takes the row of `step`, and its calls take the rows after it, in their order. Each of `calls` is a JSON array that begins
+  /// with its kind. `waits` is JSON too, and says what each open ask of the agent waits for from now on. The calls that the event
   /// settles end with it.
   ///
   /// Nothing may do a call before this returned, so whatever happens outside has its reason in the log.
-  pub fn took<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, waits: &str) -> Result<Vec<Open>> {
+  pub fn record<'a>(&mut self, step: &Step, calls: impl Iterator<Item = Call<'a>>, waits: &str) -> Result<Vec<Open>> {
     events::record(&mut self.db, step, calls, waits)
   }
 
