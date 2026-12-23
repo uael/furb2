@@ -28,7 +28,7 @@ def git(*words, at=".", ok=(0,)):
 
 def place():
   """Beside the first working copy, with a short name: the path of a socket has room for 104 bytes."""
-  return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parents[1] / "tmp"
+  return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir").strip()).parents[1] / ".tmp"
 
 def together(revs):
   """The commit that these revisions give when they are merged in this order. It stands on no branch."""
