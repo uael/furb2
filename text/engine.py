@@ -360,7 +360,7 @@ def _leave(stay, text):
 
 def _born(name, model, given=None):
   """A mind begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so minds that begin alike read the same at their start."""
-  was, me.name, me.model, me.given = me.name, name, model, given or {}
+  was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
   random.seed()
   for old in acts, prompts, news: old.clear()
   if was: say("born", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
@@ -369,8 +369,8 @@ def _born(name, model, given=None):
   if craft := me.given.get("craft"): hear("prompt", "setup", "None", "Your setup, by who made you.", [*craft, "close()"])
 
 def mind(name, source="", model="", given=None, made=None):
-  """Begin another mind, for its name, which gets a number when it is taken: a fresh one, or a copy of source as the log holds it at the end of this step. It finds given in me.given."""
-  return act("mind", name, source, model or me.model, given, made=made)
+  """Begin another mind, for its name, which gets a number when it is taken: a fresh one, or a copy of source as the log holds it at the end of this step, on the model of source. It finds given in me.given."""
+  return act("mind", name, source, model or ("" if source else me.model), given, made=made)
 
 def minds():
   """Each mind of the session: its name, its source, its model, what its last reply read, what it is asked, and what each prompt waits for."""
