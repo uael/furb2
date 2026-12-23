@@ -1,6 +1,8 @@
 //! keys: how a person gets in from his own machine. ssh knows him by his key, and the line of that key in `authorized_keys` runs nothing but
 //! `furb door <name>`. So the name of a guest comes from his login, he gets no shell, and no port of furb stands open.
-use crate::{fault::{Fault, Result}, files::{self, Answer, Places}, log::Log, shipped::Shipped};
+use crate::{fault::{Fault, Result}, shipped::Shipped};
+use furb_log::Log;
+use furb_machine::files::{self, Answer, Places};
 use std::{collections::BTreeSet, env, fs, io, net::{Ipv4Addr, SocketAddr, TcpStream}, os::unix::fs::{DirBuilderExt as _, PermissionsExt as _, symlink}, path::{Path, PathBuf}, process::{Command, id}, time::Duration};
 
 /// What the comment of a line of furb begins with. The name of the person follows.

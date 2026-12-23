@@ -378,6 +378,63 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   `check/all.py` leaves it out.
 
+### 23. The crates
+
+His words: "split in crates also help my own understanding of it (and any other reader) I want the code to be readable by humans", then
+"have a bit less crates".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Eight, one for each subject that a reader looks for** | 90 | The name says the subject, and the dependencies give the order in which to read them. A crate can reach only what the contract of another one offers. |
+| Twelve, one for each job | 68 | He asked for fewer. Files and commands, or a door and its keys, are one subject to a reader. |
+| Four by layer: core, daemon, window, program | 60 | A name such as core says nothing, and it holds five subjects. |
+| One crate with the same contracts as modules | 42 | Nothing stops one module from reaching into another. |
+
+In the order in which to read them. Each one uses only those above it. A crate with two parts has a public module for each, with a contract
+of its own.
+
+| Crate | Its subject | What it takes in |
+|---|---|---|
+| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
+| `furb-log` | The one truth of a session, on the disk | Stands |
+| `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
+| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, keys.rs, the connection of talk.rs |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
+
+How each ring opens:
+
+| Ring | Way out | Weight, and the strongest other |
+|---|---|---|
+| files and act | `files` has a type of its own for what is sought, and the session fills it from the act | 86. The acts below the files (55): files would then know what a mind says |
+| config and shipped | One crate, since the texts that a mind runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
+| config and act | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
+| door and session | The name of the main mind and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
+| session and trial | What opens a heap goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
+| job and build | A job is given the program of its keeper as a value | 86. The builds below the jobs (60): a job would then know of builds |
+| window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
+
+- Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
+  each crate and tells no reader what can fail.
+- `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+
+### 24. People
+
+| Decision | Weight | Why, and what lost |
+|---|---|---|
+| **The rights and the presence of people are rows of no mind in the log** | 91 | They act with no heap and no model, for each line of each client, and a restart reads them again. A file beside the log (45) is a second truth. A state of the main mind (20) waits for its step |
+| **ssh lets a person in, and his key runs `furb door <name>` alone** | 92 | The line in `authorized_keys` has `restrict,command=`, so the machine proves who he is and furb holds no secret. A login of furb (30) and a port of furb (25) are one more thing to keep safe |
+| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what a guest may do in one word. A right for each act (40) is a table that nobody reads |
+| **A mind takes rights and gives none** | 90 | It does what each speaker asks, so a guest would get more than he has by asking for it. Only a command that a person typed gives a right |
+| **First programs and a shape that calls something need the right to command** | 93 | Both run as they stand, with no model between. To refuse them to everybody (35) takes a power from the owner |
+| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his prompts and the questions that wait for him. To let them run out (40) leaves a guest at work who is out |
+| **Who closes his window counts as gone after 10 seconds** | 80 | A link that breaks and comes back says nothing to the room. With no such time (45) each break is two lines |
+| **The row of a prompt names who asked, and the host writes him into the text that the mind hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each mind that an older build began |
+
+A right to speak is worth the account of the owner, since a mind does what it is asked with his files and commands. The invitation says so.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
@@ -425,11 +482,13 @@ Shown on a sketch of 215 lines of Python: 8 rounds with 4 kills had no fault, an
 starts a claimed job again failed in 2 of 9 rounds, so the test can see that fault. The maker of the sketch reports 60 rounds with 320
 kills and no fault.
 
-Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, two people at once, a view, and
+Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, a view, and
 the undo of a step. The library of the guest comes from a build published by one person: v2 must build it from the source of CPython.
 
 ## What proved false
 
+- **Who may only speak runs no code.** The first programs of a prompt and a shape that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
+- **One more word at the end of an event hurts nobody.** A mind keeps the engine of the build that began it until it changes, and that engine passed over a prompt with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
 One entry for each belief that a run or a question overturned: what was believed, what showed it false, what changed.
 
 - **The counter names an act wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. An act now takes its name from its row in the log.

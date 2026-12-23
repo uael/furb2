@@ -1,6 +1,7 @@
 //! far: a session on another machine. ssh brings the login, the keys and the encryption. Here a window speaks through it as through the
 //! door of a session at home, and there `furb door` joins that door to the login.
-use crate::{Here, fault::{Fault, Result}, log::Log, people, talk};
+use crate::{Here, fault::{Fault, Result}, people, talk};
+use furb_log::Log;
 use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use serde_json::{Value, json};
 use std::{env, fs, io::{self, BufRead as _, BufReader, Read as _, Write as _}, os::{fd::OwnedFd, unix::net::UnixStream}, path::PathBuf, process::{Child, Command, Stdio}, thread, time::Duration};

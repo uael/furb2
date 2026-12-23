@@ -1,8 +1,9 @@
 //! people: what each person may do in a session, and who is there. The log holds both in rows of no mind, so no heap is asked and no model
 //! wakes: a right counts from the moment at which its row stands, also while a mind computes or cannot go on.
-use crate::{config::near, fault::Result, files::Answer};
+use crate::{config::near, fault::Result};
+use furb_machine::files::Answer;
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, BTreeSet}, fmt::Write as _};
+use std::{borrow::Cow, collections::{BTreeMap, BTreeSet}, fmt::Write as _};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
@@ -53,6 +54,15 @@ impl May {
   }
 }
 
+/// An event as a mind hears it. The row of a prompt names the person who asked in a sixth word, and here the text names him, so an engine
+/// that an older build gave to a mind takes it as it is.
+pub(crate) fn spoken(said: &str) -> Cow<'_, str> {
+  match serde_json::from_str::<(String, String, String, String, Value, String)>(said) {
+    Ok((kind, id, shape, text, craft, who)) if kind == "prompt" => Cow::Owned(json!([kind, id, shape, format!("{text}\n[{who} asks]"), craft]).to_string()),
+    _ => Cow::Borrowed(said),
+  }
+}
+
 /// Where a person is, as the log says it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Place {
@@ -91,11 +101,6 @@ pub(crate) fn name(word: &str) -> Answer<String> {
     return Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob"));
   }
   Ok(format!("@{plain}"))
-}
-
-/// Who said an event, by the key under which the log holds it. The key of an event of furb names nobody.
-pub(crate) fn who(key: &str) -> Option<&str> {
-  key.split(' ').next().filter(|who| who.starts_with('@'))
 }
 
 pub(crate) fn ago(seconds: f64) -> String {
@@ -213,6 +218,15 @@ mod tests {
 
   fn people(rows: &[&str]) -> People {
     People::new("@ada".to_owned(), &rows.iter().map(|row| (*row).to_owned()).collect::<Vec<_>>(), 50.0, 100.0).unwrap()
+  }
+
+  #[test]
+  fn a_mind_reads_who_asked() {
+    let row = r#"["prompt","prompt2","str","lunch?",[],"@bob"]"#;
+    assert_eq!(spoken(row), r#"["prompt","prompt2","str","lunch?\n[@bob asks]",[]]"#);
+    for same in [r#"["prompt","main.prompt2","str","lunch?",[]]"#, r#"["say","@bob","","","lunch?"]"#] {
+      assert_eq!(spoken(same), same);
+    }
   }
 
   #[test]

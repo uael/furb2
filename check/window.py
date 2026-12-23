@@ -27,6 +27,8 @@ order = re.match(r'restrict,command="((?:[^"\\\\]|\\\\.)*)" ', line)[1].replace(
 os.execve("/bin/sh", ["sh", "-c", order], {{"HOME": os.environ["HOME"], "USER": os.environ["USER"], "PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "SSH_ORIGINAL_COMMAND": " ".join(sys.argv[2:])}})
 '''
 
+OPEN = {}  # each window that runs, by the terminal that shows it
+
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   def __init__(self, base, wide=100, high=30, env={}, place=None):
@@ -41,17 +43,20 @@ class Window:
     if not self.pid:
       os.chdir(self.room)
       os.execve(FURB, self.words, {**os.environ, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", **self.env})
+    OPEN[self.fd] = self
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
     fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 0, 0))
     self.screen.resize(high, wide)
   def read(self, wait):
-    if not select.select([self.fd], [], [], wait)[0]: return False
-    try: got = os.read(self.fd, 1 << 16)
-    except OSError: return False
-    self.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
-    return True
+    """Take what comes within so many seconds, of each open window: one whose output nobody takes stands still, and then says nothing to the others."""
+    ready = select.select([*OPEN], [], [], wait)[0]
+    for fd in ready:
+      try: got = os.read(fd, 1 << 16)
+      except OSError: del OPEN[fd]; continue
+      OPEN[fd].stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
+    return self.fd in ready
   def type(self, text):
     """Give keys, and read between them as a terminal does: a window whose output nobody takes waits."""
     keys = text.encode()
@@ -62,7 +67,7 @@ class Window:
     began, wait = time.monotonic(), max(wait, 60)
     while not re.search(sought, self.text()):
       left = began + wait - time.monotonic()
-      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}")
+      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}" + "".join(f"\n\nanother window shows:\n{one.text()}" for one in OPEN.values() if one is not self))
       self.read(min(left, 0.05))
     return time.monotonic() - began
   def rest(self, wait=0.3):
@@ -76,6 +81,7 @@ class Window:
     assert not must or not done.returncode, "no daemon ran"
   def kill(self):
     # A Mac lets no program end whose last output nobody took, and no terminal close before.
+    OPEN.pop(self.fd, None)
     os.kill(self.pid, signal.SIGKILL)
     end = time.monotonic() + 10
     while not os.waitpid(self.pid, os.WNOHANG)[0]:
@@ -88,7 +94,6 @@ class Window:
     """What people said, or who did, as the log holds it."""
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
     return [json.loads(line)[word] for line in got.splitlines()]
-
   def rows(self, ask):
     return subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), ask], capture_output=True, text=True).stdout.splitlines()
 
@@ -335,9 +340,9 @@ def people(w):
     w.until("@bob is here"); bob.until(f"● {ME}")
     w.type("/chain reader\r"); w.until("command\\d+|reader")
     replies = lambda: w.rows("select mind from fact where kind = 'reply' and cause > 0")
-    for _ in range(300):
+    for _ in range(600):
       if w.rows("select 1 from fact where mind = 'reader' and kind = 'born'"): break
-      w.rest(0.1); bob.rest(0.1)
+      w.rest(0.1)
     else: raise AssertionError(f"no chain began:\n{w.text()}")
     before = replies()
     bob.type("@people lunch?\r")
@@ -347,9 +352,9 @@ def people(w):
     for one in w, two, bob: one.rest(0.8)
     assert "heard" not in w.text() and replies() == before, f"talk between people woke {replies()[len(before):]}:\n{w.text()}"
     bob.type("\x15@reader read this\r"); w.until("read this")
-    for _ in range(300):
+    for _ in range(600):
       if len(replies()) > len(before): break
-      w.rest(0.1); bob.rest(0.1)
+      w.rest(0.1)
     assert replies()[len(before):] == ["reader"], f"a word to one chain woke {replies()[len(before):]}"
     assert [json.loads(line)[1::3] for line in w.rows("select said from fact where mind = 'reader' and kind = 'say'")] == [["@bob", "read this"]]
     bob.type("\x15his"); bob.until("│ his"); bob.rest(0.8)
@@ -410,7 +415,7 @@ def main():
     (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
     began, w = time.monotonic(), Window(base)
     try: SCENARIOS[name](w); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True)
-    except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:3000]}", flush=True)
+    except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:9000]}", flush=True)
     finally:
       try: w.kill()
       except OSError: pass

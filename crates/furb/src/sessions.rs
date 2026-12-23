@@ -1,6 +1,8 @@
 //! sessions: which sessions stand on this machine, and which of them a person means. Each folder has one of its own, and each `furb run`
 //! makes one more, so a word that names none goes to the one of the folder, and never in silence past those that run beside it.
-use crate::{Here, fault::{Fault, Result}, files, log::Log, people::ago, session::now, talk::note};
+use crate::{Here, fault::{Fault, Result}, people::ago, session::now, talk::note};
+use furb_log::Log;
+use furb_machine::files;
 use std::{cmp::Reverse, fmt::Write as _, fs, os::unix::net::UnixStream, path::{Path, PathBuf}};
 
 /// The file of a session that names its folder.

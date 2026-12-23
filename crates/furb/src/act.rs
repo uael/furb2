@@ -1,5 +1,6 @@
 //! act: what a mind asks of the world. Each act is read from its text once, into a type that needs no second check.
-use crate::{files::Answer, log::kind};
+use furb_machine::files::{Answer, Wanted};
+use furb_log::kind;
 use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};
 use std::collections::HashMap;
@@ -51,4 +52,10 @@ acts! {
   "invite" Invite { who: String, may: String }
   "allow" Allow { who: String, may: String }
   "cost" Cost {}
+}
+
+impl From<Files> for Wanted {
+  fn from(Files { patterns, known, most, cwd, .. }: Files) -> Self {
+    Self { patterns, known, most, cwd }
+  }
 }

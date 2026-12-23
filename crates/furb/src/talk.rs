@@ -1,5 +1,6 @@
 //! talk: a session from a command line. It starts the daemon when none runs, and connects again when that one is killed.
-use crate::{Here, fault::{Fault, Result}, job, session::MAIN};
+use crate::{Here, fault::{Fault, Result}, session::MAIN};
+use furb_machine::job::{self, Keeper};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
 use std::{env, fs, hash::{BuildHasher as _, Hasher as _, RandomState}, io::{self, BufRead as _, BufReader, Write as _}, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process, thread, time::Duration};
@@ -234,7 +235,7 @@ pub(crate) fn run(model: Option<&str>, text: &str) -> Result<()> {
   let mut daemon = Daemon::default();
   let got = answered(&here, &mut daemon, text);
   daemon.end().map_err(Fault::at(&here.session))?;
-  job::quit(&here.session.join("jobs")).map_err(Fault::at(&here.session))?;
+  env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))?;
   writeln!(io::stdout(), "{}", got?).map_err(|why| Fault::File("stdout".to_owned(), why))
 }
 

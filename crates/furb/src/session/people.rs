@@ -1,6 +1,8 @@
 //! people: how the rights of a person change in a session that runs, and what ends with them.
 use super::{Name, Session, Task, now};
-use crate::{act::{self, Act}, door::Stage, fault::{Fault, Result}, files::Answer, log::{Event, kind}, people::{self, May}};
+use crate::{act::{self, Act}, door::Stage, fault::{Fault, Result}, people::{self, May}};
+use furb_log::{Event, kind, who};
+use furb_machine::files::Answer;
 use serde_json::{Value, json};
 use std::{collections::{BTreeMap, BTreeSet}, fs, path::Path, time::{Duration, UNIX_EPOCH}};
 
@@ -202,7 +204,7 @@ impl Session {
 
   /// Why an event of a person counts no more, when he lost its right after he said it and before a mind heard it.
   pub(super) fn denied(&self, event: &Event) -> Option<String> {
-    let who = event.key.as_deref().and_then(people::who)?;
+    let who = event.key.as_deref().and_then(who)?;
     let needs = May::needed(kind(&event.said), &event.said);
     (self.people.may(who) < needs).then(|| format!("{who} may not {} here any more", needs.word()))
   }

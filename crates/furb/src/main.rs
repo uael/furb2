@@ -4,11 +4,7 @@ mod config;
 mod door;
 mod far;
 mod fault;
-mod files;
-mod guest;
-mod job;
 mod keys;
-mod log;
 mod look;
 mod people;
 mod session;
@@ -17,8 +13,10 @@ mod shipped;
 mod talk;
 mod window;
 
-use crate::{config::{Config, Known, near}, far::Far, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
+use crate::{config::{Config, Known, near}, far::Far, fault::{Fault, Result}, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
+use furb_agent::Guest;
+use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
 use serde_json::json;
 use std::{env, fs, io::{self, Write as _}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
@@ -54,7 +52,7 @@ impl Here {
   /// What shows a session of another machine.
   fn far(far: Far) -> Result<Self> {
     let mut here = Self::find(Path::new("/"), None, None)?;
-    let mut name = log::digest(far.name().as_bytes());
+    let mut name = digest(far.name().as_bytes());
     name.truncate(12);
     here.session = here.shipped.home.join("far").join(name);
     fs::create_dir_all(&here.session).map_err(Fault::at(&here.session))?;
@@ -71,7 +69,7 @@ impl Here {
       None => own()?,
     };
     let folder = fs::canonicalize(folder).map_err(Fault::at(folder))?;
-    let mut name = log::digest(folder.as_os_str().as_encoded_bytes());
+    let mut name = digest(folder.as_os_str().as_encoded_bytes());
     name.truncate(12);
     if let Some(once) = once {
       name = format!("{name}-{once}");
@@ -97,7 +95,7 @@ impl Here {
       let own = self.shipped.root.join("guest");
       if own.join("guest.wasm").is_file() { own } else { self.home.join(".cache/furb-v2/guest") }
     }, PathBuf::from);
-    Guest::new(&folder, &self.home.join(".cache/furb-v2"))
+    Ok(Guest::new(&folder, &self.home.join(".cache/furb-v2"))?)
   }
 
   pub(crate) fn door(&self) -> PathBuf {
@@ -123,7 +121,7 @@ fn serve(here: &Here) -> Result<()> {
     keys::link(&here.shipped.home).map_err(Fault::at(&here.shipped.home))?;
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
     session::live(session, listener, here.once.is_some()).await?;
-    job::quit(&here.session.join("jobs")).map_err(Fault::at(&here.session))
+    env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))
   })
 }
 
@@ -284,7 +282,7 @@ const COMMANDS: &[Command] = &[
     placed: false,
     act: |_, words| {
       let [folder, target] = words else { return Err(Fault::Words) };
-      guest::compile(Path::new(folder), target)
+      Ok(furb_agent::compile(Path::new(folder), target)?)
     },
   },
 ];
