@@ -1,6 +1,6 @@
 //! agents: what a session does with its agents as a whole: it shows them, lets one read the past of another, and ends one. What an agent is for,
 //! and why another one was begun, stands in no word of this program.
-use super::{Name, Session, heard};
+use super::{GONE, Name, Session, heard, note};
 use crate::{Result, call::Call};
 use furb_log::{Event, Kin, kind};
 use furb_protocol::MAIN;
@@ -35,7 +35,7 @@ impl Session {
   fn list(&self) -> Result<Value> {
     let mut all = Vec::new();
     for (name, life) in &self.agents {
-      let waits: Map<String, Value> = serde_json::from_str(self.waits.get(name).map_or("{}", String::as_str))?;
+      let waits: Map<String, Value> = serde_json::from_str(self.waits.get(name).map_or("{}", |waits| &waits.now))?;
       let mut asked = Map::new();
       for (ask, on) in waits {
         let call = ask.split_once('.').map_or_else(|| (name.clone(), ask.clone()), |(asker, call)| (asker.to_owned(), call.to_owned()));
@@ -44,8 +44,8 @@ impl Session {
       }
       let Kin { source, by } = self.log.kin(name)?;
       let mut one = json!({"name": name, "source": source, "by": by, "asks": asked, "halted": life.halted});
-      if let (Some(one), Some(Value::Object(works))) = (one.as_object_mut(), self.works.get(name)) {
-        one.extend(works.clone());
+      if let Some(one) = one.as_object_mut() {
+        one.extend(serde_json::from_str::<Map<_, _>>(self.works.get(name).map_or("{}", |works| &works.now))?);
       }
       all.push(one);
     }
@@ -93,7 +93,7 @@ impl Session {
       }
     }
     self.waits.remove(name);
-    self.works.remove(name);
+    note(&mut self.works, (name, GONE.to_owned()), &mut self.news);
     self.commands.remove(name);
     self.over(call)
   }

@@ -99,12 +99,12 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
     if out.whole: to_inbox(out.path, f"It wrote over 1 MB, so your program has its two ends, and {out.whole} holds all of it")
-    if out.code not in ok: raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
+    if out.code not in (*ok, 141): raise Refused(f"exit {out.code}: {command[:200]}\n{shorten(out, 8000)}")
     return out
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 

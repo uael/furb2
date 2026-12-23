@@ -12,6 +12,8 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
   `land.py --look` says which branches wait and where they conflict, and `accept.py` runs the check of each criterion below.
+- `python3 check/lessons.py <file or word>`, before you change a file or repair a fault: which mistakes of furb-land it could bring back, by cause, and the
+  laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
@@ -48,8 +50,8 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |
 | one-check | One command says whether a change is right | 30 s at most for all, and the same verdict in 40* runs at rest and under load | - |
 | small-code | One person can read it all | 10,000 lines of Rust at most | - |
-| no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | - |
-| good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | - |
+| no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | uv run --no-project -p 3.14 python -B check/lessons.py --whole mistake |
+| good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | uv run --no-project -p 3.14 python -B check/lessons.py --whole good |
 | config-easy | A person sets furb without reading a guide | Each key can be changed by saying it, in the window, by a command and in the file, and acts within 1 s* with no restart. Each wrong value names its file, its line and what fits. With no file, furb works | - |
 | takes-over | Each thing that the owner does with furb-land in a week works here | Each use counted in the records of his last seven days has a check that passes, and he works a day in v2 with no need of the old one | - |
 | better-everywhere | It is better than furb-land on every aspect, underneath and as a product | One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses | - |
