@@ -26,9 +26,9 @@ STATUS = {401: SIGNED_OUT, 403: SIGNED_OUT, 404: 'needs a person', 413: 'too lon
 # A line of a file or of a message can look like the head of a part, such as what a person says. It gets a space, and every other line stays as it is.
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)
 
-# A line that names a snapshot which the program see.py of the kit sight kept. The snapshot goes to the model after its line.
-SNAPSHOT = re.compile(r'^\[snapshot ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
-SNAPSHOTS = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'snapshots')
+# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
+IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
 def say(**line):
@@ -55,13 +55,13 @@ def messages(history):
   return made + [['user', '#go on']] * (made[-1][0] == 'assistant')
 
 
-def snapshots(texts):
-  """The snapshots that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+def images(texts):
+  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
   and what was cached changes only then."""
   found, total = {}, 0
-  for name in dict.fromkeys(name for text in texts for name in SNAPSHOT.findall(text)):
+  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
     try:
-      with open(os.path.join(SNAPSHOTS, name), 'rb') as file:
+      with open(os.path.join(IMAGES, name), 'rb') as file:
         found[name] = base64.b64encode(file.read()).decode()
     except OSError:
       continue  # it was removed after its days, or no program here ever saw it
@@ -75,12 +75,12 @@ def snapshots(texts):
 
 
 def blocks(text, seen):
-  """A text as the content of a message: each snapshot stands after the line that names it."""
+  """A text as the content of a message: each image stands after the line that names it."""
   made, at = [], 0
-  for line in SNAPSHOT.finditer(text):
+  for line in IMAGE.finditer(text):
     if line.group(1) in seen:
-      snapshot = {'type': 'base64', 'media_type': 'snapshot/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
-      made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'snapshot', 'source': snapshot}]
+      image = {'type': 'base64', 'media_type': 'image/' + line.group(1).split('.')[1], 'data': seen[line.group(1)]}
+      made += [{'type': 'text', 'text': text[at:line.end()]}, {'type': 'image', 'source': image}]
       at = line.end()
   return made + [{'type': 'text', 'text': text[at:]}] * bool(text[at:].strip() or not made)
 
@@ -88,7 +88,7 @@ def blocks(text, seen):
 def hand_over(model, system, said, session, context=None, thought=lambda at: {}):
   """Write what Claude Code reads: the system text, the past as a conversation, and the last message. Give the words that name the past."""
   rows = [{'type': 'attachment', 'attachment': context}] * bool(context)
-  seen = snapshots(text for role, text in said if role == 'user')
+  seen = images(text for role, text in said if role == 'user')
   for at, (role, text) in enumerate(said[:-1]):
     kept = thought(at // 2) if role == 'assistant' else {}
     message = {'role': role, 'content': kept.get('blocks', []) + blocks(text, seen if role == 'user' else ())}

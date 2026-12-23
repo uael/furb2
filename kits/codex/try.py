@@ -161,7 +161,7 @@ def refused(word):
   return check
 
 
-def shorten(run):
+def cut(run):
   assert run[0] == 'print(1' and run[3] == 1 and run[4].startswith('cut: ') and len(asked) == 1, run
 
 

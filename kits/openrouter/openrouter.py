@@ -29,9 +29,9 @@ TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs 
 # The part of a JSON string that can be decoded before the rest arrives: it ends before its quote, a cut escape or half of a pair.
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
-# A line that names a snapshot which the program see.py of the kit sight kept. The snapshot goes to the model after its line.
-SNAPSHOT = re.compile(r'^\[snapshot ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
-SNAPSHOTS = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'snapshots')
+# A line that names an image which the program see.py of the kit sight kept. The image goes to the model after its line.
+IMAGE = re.compile(r'^\[image ([0-9a-f]{64}\.(?:png|jpeg|gif|webp))\]$', re.M)
+IMAGES = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
 
 
 def say(**line):
@@ -87,13 +87,13 @@ def save(path, value):
   os.replace(part, path)
 
 
-def snapshots(texts):
-  """The snapshots that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
+def images(texts):
+  """The images that lines of texts name, by name, as base64. A request holds 32 MB, so past 20 MB the oldest 10 MB stay as their lines alone,
   and what was cached changes only then."""
   found, total = {}, 0
-  for name in dict.fromkeys(name for text in texts for name in SNAPSHOT.findall(text)):
+  for name in dict.fromkeys(name for text in texts for name in IMAGE.findall(text)):
     try:
-      with open(os.path.join(SNAPSHOTS, name), 'rb') as file:
+      with open(os.path.join(IMAGES, name), 'rb') as file:
         found[name] = base64.b64encode(file.read()).decode()
     except OSError:
       continue  # it was removed after its days, or no program here ever saw it
@@ -108,15 +108,15 @@ def snapshots(texts):
 
 def messages(ask, calls, places=(), sight=True):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
-  with what it thought before it. A snapshot stands after the text that names it, and in a message of its own after a result, which takes text alone."""
+  with what it thought before it. An image stands after the text that names it, and in a message of its own after a result, which takes text alone."""
   whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
   made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['history'][-1]) == 'assistant'
-  at, seen = 0, snapshots(text for name, text in ask['history'] if whose([name]) == 'user') if sight else {}
+  at, seen = 0, images(text for name, text in ask['history'] if whose([name]) == 'user') if sight else {}
   for role, history in itertools.groupby(ask['history'] + [['go on', '']] * more, whose):
     history = [*history]
     text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
-    looks = [one for name in SNAPSHOT.findall(text) * (role == 'user') if name in seen for one in (
-      {'type': 'text', 'text': '[snapshot %s]' % name}, {'type': 'snapshot_url', 'snapshot_url': {'url': 'data:snapshot/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
+    looks = [one for name in IMAGE.findall(text) * (role == 'user') if name in seen for one in (
+      {'type': 'text', 'text': '[image %s]' % name}, {'type': 'image_url', 'image_url': {'url': 'data:image/%s;base64,%s' % (name.split('.')[1], seen[name])}})]
     kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(history)
     if calls and role == 'assistant':
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
@@ -299,8 +299,8 @@ def attempt(ask, settings):
       said = no.read().decode(errors='replace')
       if places and no.code == 400 and re.search('reasoning|thinking|signature|thought', said):
         places = ()  # a host that does not take back what it gave is asked without it
-      elif sight and no.code in (400, 404, 422) and 'snapshot' in said:
-        sight = False  # the model takes no snapshot, and it reads the name and the size of each
+      elif sight and no.code in (400, 404, 422) and 'image' in said:
+        sight = False  # the model takes no image, and it reads the name and the size of each
       elif calls and no.code in (400, 404, 422) and 'tool' in said:
         calls = False  # the model takes no tool, and it is asked for text
       else:

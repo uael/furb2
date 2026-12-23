@@ -22,11 +22,11 @@ AGAIN = 'limit', 'busy', 'no network', 'hangs'  # what a later try can cure
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'codex')
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 SIGN = 'Sign in with the command /codex'
-CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_ask': 'refused', 'cyber_policy': 'refused'}
+CODES = {'context_length_exceeded': 'too long', 'usage_limit_reached': 'limit', 'invalid_prompt': 'refused', 'cyber_policy': 'refused'}
 STATUS = {401: 'needs a person', 402: 'needs a person', 403: 'needs a person', 404: 'needs a person', 413: 'too long', 429: 'busy'}
 
 
-def to_inbox(**line):
+def say(**line):
   print(json.dumps(line), flush=True)
 
 
@@ -274,7 +274,7 @@ class Reply:
     piece, self.kept = self.kept[:end], self.kept[end:]
     piece += self.kept * (last and self.kept.strip() != '```')
     self.sent = self.sent or bool(piece)
-    piece and to_inbox(text=piece)
+    piece and say(text=piece)
 
 
 def listen(request, quiet, stall):
@@ -298,7 +298,7 @@ def listen(request, quiet, stall):
       if told == 'quiet':
         raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
       told = 'quiet'
-      to_inbox(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
+      say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
       continue
     if line is None or isinstance(line, Exception):
       if reply.sent or line is None:
@@ -314,7 +314,7 @@ def listen(request, quiet, stall):
       thought.append({key: event['item'][key] for key in ('type', 'summary', 'encrypted_content') if key in event['item']})
     elif (kind or '').startswith('response.reasoning') and told != 'thinks':
       told = 'thinks'
-      to_inbox(waits='The model thinks', until=None)
+      say(waits='The model thinks', until=None)
     elif kind in ('response.failed', 'error'):
       no = refusal(500, json.dumps({'error': answer.get('error') or event.get('error') or event}))
       raise Fault('cut', no.args[1]) if reply.sent else no
@@ -365,7 +365,7 @@ def main():
   settings = dict({'login': {'file': '~/.config/furb/auth/codex.json'}, 'quiet': 30, 'stall': 600}, **ask.get('settings') or {})
   for tries in itertools.count(1):
     try:
-      return to_inbox(done=attempt(ask, settings))
+      return say(done=attempt(ask, settings))
     except Fault as no:
       kind, why, until = (*no.args, 0)[:3]
     except (OSError, http.client.HTTPException) as no:
@@ -373,7 +373,7 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     until = max(until, time.time() + min(60, 2 ** tries))
-    to_inbox(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
 

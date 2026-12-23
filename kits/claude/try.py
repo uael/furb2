@@ -99,13 +99,13 @@ ENDED, SHORT = '# furb ended this reply here: results come from the world alone\
 HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
 GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
-SNAPSHOT = b'a snapshot'
-NAMES = ['%s.png' % hashlib.sha256(SNAPSHOT * size).hexdigest() for size in (1, 750001, 750002, 750003)]
-SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[snapshot %s]\nThen [snapshot %s]\n[snapshot %s.png]' % (NAMES[0], NAMES[0], 64 * '0')]]
-MANY = [['ask1', '\n'.join('[snapshot %s]' % name for name in NAMES)]]
+IMAGE = b'an image'
+NAMES = ['%s.png' % hashlib.sha256(IMAGE * size).hexdigest() for size in (1, 750001, 750002, 750003)]
+SEEN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '3x2\n[image %s]\nThen [image %s]\n[image %s.png]' % (NAMES[0], NAMES[0], 64 * '0')]]
+MANY = [['ask1', '\n'.join('[image %s]' % name for name in NAMES)]]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
-  'pieces': ({}, REPLY, None, ("to_inbox(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
+  'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
@@ -139,8 +139,8 @@ CASES = {
   'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
   'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
-  'a snapshot': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
-  'many snapshots': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
+  'an image': ({}, REPLY, None, ("text[at:line.end()]", "text[at:line.start()]")),
+  'many images': ({}, REPLY, None, ("total > 20 << 20", "total > 40 << 20")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
 
@@ -156,11 +156,11 @@ def ask(folder, program, case, history):
     threading.Timer(1, lambda: os.path.isdir(folder) and os.symlink(sys.executable, link)).start()
   with open(os.path.join(folder, 'ask.json'), 'w') as file:
     json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
-  if 'snapshot' in case:
-    os.makedirs(os.path.join(folder, 'state', 'furb', 'snapshots'))
+  if 'image' in case:
+    os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))
     for name, size in zip(NAMES, (1, 750001, 750002, 750003)):
-      with open(os.path.join(folder, 'state', 'furb', 'snapshots', name), 'wb') as file:
-        file.write(SNAPSHOT * size)
+      with open(os.path.join(folder, 'state', 'furb', 'images', name), 'wb') as file:
+        file.write(IMAGE * size)
   env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
   return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
     stdout=subprocess.PIPE, stderr=subprocess.PIPE)
@@ -184,7 +184,7 @@ def wrong(folder, program, case):
   _, lines, cause, _ = CASES[case]
   if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
     threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
-  child = ask(folder, program, case, {'login': GROWN[:1], 'heads': HEADS, 'a snapshot': SEEN, 'many snapshots': MANY}.get(case, GROWN[:3]))
+  child = ask(folder, program, case, {'login': GROWN[:1], 'heads': HEADS, 'an image': SEEN, 'many images': MANY}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
       time.sleep(0.02)
@@ -230,13 +230,13 @@ def wrong(folder, program, case):
   if case == 'heads':
     text = json.loads(read(folder, 'last.jsonl'))['message']['content'][0]['text']
     return '\n #@ada\n# two' not in text and 'a line of a file reads as what a person says'
-  if 'snapshot' in case:
+  if 'image' in case:
     content = json.loads(read(folder, 'last.jsonl'))['message']['content']
-    shown = [hashlib.sha256(base64.b64decode(one['source']['data'])).hexdigest() + '.png' for one in content if one['type'] == 'snapshot']
+    shown = [hashlib.sha256(base64.b64decode(one['source']['data'])).hexdigest() + '.png' for one in content if one['type'] == 'image']
     text = [one.get('text') for one in content]
-    if case == 'many snapshots':
-      return shown != NAMES[3:] and 'the snapshots %s are shown' % [NAMES.index(name) for name in shown]
-    want = ['#bash3\n3x2\n[snapshot %s]' % NAMES[0], None, SEEN[2][1].split(']', 1)[1]]
+    if case == 'many images':
+      return shown != NAMES[3:] and 'the images %s are shown' % [NAMES.index(name) for name in shown]
+    want = ['#bash3\n3x2\n[image %s]' % NAMES[0], None, SEEN[2][1].split(']', 1)[1]]
     return (shown != NAMES[:1] or text != want or 'cache_control' not in content[-1]) and 'the message is %s' % content
   if case == 'same bytes':
     before = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()]

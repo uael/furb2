@@ -22,7 +22,7 @@ CLASSES = [(kind, re.compile(words, re.I)) for kind, words in (
 PARTS = 'agent_message_chunk', 'agent_thought_chunk', 'tool_call', 'tool_call_update', 'plan'
 
 
-def to_inbox(**line):
+def say(**line):
   print(json.dumps(line), flush=True)
 
 
@@ -68,7 +68,7 @@ class Agent:
     try:
       return self.box.get(timeout=quiet)
     except queue.Empty:
-      to_inbox(waits='%s has said nothing for %g seconds%s' % (self.name, quiet, self.last and ', since ' + self.last), until=time.time() + stall - quiet)
+      say(waits='%s has said nothing for %g seconds%s' % (self.name, quiet, self.last and ', since ' + self.last), until=time.time() + stall - quiet)
     try:
       return self.box.get(timeout=max(0.1, stall - quiet))
     except queue.Empty:
@@ -119,7 +119,7 @@ class Agent:
       self.parts.append([None, ''])  # work came between, so what it says next is another message
     if kind == 'tool_call':
       self.last = (update.get('title') or 'a tool').strip().split('\n')[0][:200]
-      to_inbox(waits='%s: %s' % (self.name, self.last), until=None)
+      say(waits='%s: %s' % (self.name, self.last), until=None)
 
   def end(self):
     """It ends when nobody speaks to it any more. One that does not is killed, with all that it started in its group."""
@@ -186,7 +186,7 @@ def begin(agent, can, known, folder):
     except Fault as no:
       if str(no).startswith(('needs a person', 'hangs')):
         raise
-      to_inbox(waits='%s lost its session, so it begins anew' % agent.name, until=None)
+      say(waits='%s lost its session, so it begins anew' % agent.name, until=None)
     finally:
       agent.replays = False
   got = agent.call('session/new', cwd=folder, mcpServers=[])
@@ -234,7 +234,7 @@ def main():
     since, (id, answer_type) = 0 if new else known['history'], asks(history)
     keep(since, True)
     text = words(history[since:], id, answer_type, new, not new and known['open'])
-    end = agent.call('session/ask', sessionId=agent.session, ask=[{'type': 'text', 'text': text}])
+    end = agent.call('session/prompt', sessionId=agent.session, prompt=[{'type': 'text', 'text': text}])
     said, why = next((text for _, text in reversed(agent.parts) if text.strip()), '').strip(), end.get('stopReason')
     if why != 'end_turn':
       raise Fault('%s: %s stopped before its answer: %s' % ('refused' if why == 'refusal' else 'cut', name, why))
@@ -242,9 +242,9 @@ def main():
       raise Fault('cut: %s ended its turn and said nothing' % name)
     keep(len(history), False)
     used = end.get('usage') or {}
-    to_inbox(text=program(said, id, answer_type))
+    say(text=program(said, id, answer_type))
     # `used` says how full the past of this agent is. The agent has a past of its own and shortens it itself, so furb has nothing to do there.
-    to_inbox(done={'used': 0, 'read': used.get('cachedReadTokens') or 0, 'written': used.get('cachedWriteTokens') or 0, 'new': used.get('inputTokens') or 0,
+    say(done={'used': 0, 'read': used.get('cachedReadTokens') or 0, 'written': used.get('cachedWriteTokens') or 0, 'new': used.get('inputTokens') or 0,
       'out': used.get('outputTokens') or 0, 'window': None})
   finally:
     agent.end()

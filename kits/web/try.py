@@ -47,7 +47,7 @@ CASES = {
   'code': (['page', '{at}/html'], 0, '\n    return "a  b"\n', None, ("self.put(data if self.pre else", "self.put(data if False else")),
   'text': (['page', '{at}/text'], 0, 'a  <b>\n', None, ("if 'html' in kind", "if 'text' in kind")),
   'charset': (['page', '{at}/latin'], 0, 'caf\u00e9', None, ("charset or", "None and")),
-  'snapshot': (['page', '{at}/png'], 1, None, 'no text but snapshot/png.*curl', ("if kind and not TEXTS", "if False and not TEXTS")),
+  'image': (['page', '{at}/png'], 1, None, 'no text but image/png.*curl', ("if kind and not TEXTS", "if False and not TEXTS")),
   'large': (['page', '{at}/large'], 1, None, 'larger than', ("if len(body) > MOST:", "if False:")),
   'missing': (['page', '{at}/none'], 1, None, 'answers 404', ("answers %s %s'", "says no %.0s%.0s'")),
   'empty': (['page', '{at}/empty'], 0, 'a program of the page writes it', None, ("holds no text of its own: a program", "holds: a thing")),
@@ -74,7 +74,7 @@ class Web(http.server.BaseHTTPRequestHandler):
     if self.path == '/moved':
       return self.give(b'', 'text/plain', 302, Location='/deep/html')
     pages = {'html': (HTML.encode(), 'text/html; charset=utf-8'), 'text': (b'a  <b>\n', 'text/plain'), 'latin': ('caf\u00e9'.encode('latin-1'), 'text/plain; charset=latin-1'),
-      'png': (b'\x89PNG', 'snapshot/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<div id=root></div><script>go()</script>', 'text/html')}
+      'png': (b'\x89PNG', 'image/png'), 'large': (b'a' * (11 << 20), 'text/plain'), 'empty': (b'<div id=root></div><script>go()</script>', 'text/html')}
     name = self.path.split('/')[-1]
     self.give(*pages[name]) if name in pages else self.give(b'no', 'text/plain', 404)
 

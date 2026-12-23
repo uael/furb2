@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Plays an editor of the Agent Client Protocol on agent.py and a real daemon, whose model is a script. It asks no model.
+"""Plays an editor of the Agent Client Protocol on editor.py and a real daemon, whose model is a script. It asks no model.
 
 Run it with no argument, after a build of furb. It also runs the cases on copies with a planted fault, each of which must fail.
 Name cases to run those alone, with the faults that they see.
@@ -14,7 +14,7 @@ LIMIT = 40
 # The model: the last word of the last question names the play, and the reply after n replies to it is part n.
 MODEL = r'''#!/usr/bin/env python3
 import json, os, sys, time
-turns = json.load(open('ask.json'))['history']
+history = json.load(open('ask.json'))['history']
 at = max(n for n, (name, _) in enumerate(history) if name.startswith('ask'))
 plays = json.load(open(os.path.join(os.path.dirname(os.path.realpath(sys.argv[0])), 'plays.json')))
 play = plays[history[at][1].split('\n[answer with')[0].split()[-1]]
@@ -90,7 +90,7 @@ class Place:
   def door(self):
     [name] = os.listdir(os.path.join(self.base, 'h/sessions'))
     one = socket.socket(socket.AF_UNIX)
-    one.connect(os.path.join(self.base, 'h/sessions', name, 'door'))
+    one.connect(os.path.join(self.base, 'h/sessions', name, 'socket'))
     return one
 
   def end(self):
@@ -164,7 +164,7 @@ class Editor:
     return got['result']
 
   def says(self, text, id=None):
-    return self.ask('session/ask', sessionId=id or self.id, ask=[{'type': 'text', 'text': text}])
+    return self.ask('session/prompt', sessionId=id or self.id, prompt=[{'type': 'text', 'text': text}])
 
   def ends(self, text, id=None):
     got = self.answer(self.says(text, id))
@@ -189,7 +189,7 @@ def handshake(place):
   assert hello['protocolVersion'] == 1 and hello['agentCapabilities']['loadSession'], hello
   assert one.call('session/fly')['error']['code'] == -32601
   assert one.call('session/new', cwd='.', mcpServers=[])['error']['code'] == -32602
-  assert one.call('session/ask', sessionId='none', ask=[])['error']['code'] == -32002
+  assert one.call('session/prompt', sessionId='none', prompt=[])['error']['code'] == -32002
   assert one.call('session/list')['result'] == {'sessions': []} and not place.daemons()
   one.send('{no json')
   one.wait(lambda got: got.get('error', {}).get('code') == -32700, 'parse error')
@@ -223,7 +223,7 @@ def form(place):
   one.opens()
   turn = one.says('Say yes')
   got = one.asked('elicitation/create')
-  assert got['params']['message'] == 'Shall I go on?' and got['params']['requestedSchema']['properties']['answered'] == {'type': 'boolean'}, got
+  assert got['params']['message'] == 'Shall I go on?' and got['params']['requestedSchema']['properties']['answer'] == {'type': 'boolean'}, got
   one.send({'id': got['id'], 'result': {'action': 'accept', 'content': {'answer': True}}})
   assert one.answer(turn)['result']['stopReason'] == 'end_turn' and one.text() == 'got True', one.text()
   # Who passes the form by can still answer with a message.
@@ -337,7 +337,7 @@ def again(place):
   assert not one.updates('agent') and not one.updates('user') and not one.updates('tool'), one.updates()
   assert one.ends('A short') == 'end_turn' and one.text() == 'short answer', one.text()
   assert one.call('session/close', sessionId=id)['result'] == {}
-  assert one.call('session/ask', sessionId=id, ask=[{'type': 'text', 'text': 'A short'}])['error']['code'] == -32002
+  assert one.call('session/prompt', sessionId=id, prompt=[{'type': 'text', 'text': 'A short'}])['error']['code'] == -32002
 
 
 def two(place):
@@ -419,7 +419,7 @@ def asleep(place):
 
 
 CASES = handshake, work, form, choice, message, late, elsewhere, cancel, closed, again, two, command, option, killed, asleep
-PLANTED = [  # the case that sees it, what stands in agent.py, and what stands there instead
+PLANTED = [  # the case that sees it, what stands in editor.py, and what stands there instead
   (handshake, 'if not self.editor.begun: raise', 'if False: raise'), (handshake, 'if id is not None: self.editor.refuse(id, *why.args)', 'self.editor.refuse(id, *why.args)'), (handshake, 'not os.path.isabs(cwd)', 'False'),
   (handshake, 'if not os.path.exists(os.path.join(place(cwd), "log")): return []', ''),
   (work, '"oldText": self.texts.get(path)', '"oldText": None'), (work, 'if why or code else', 'if why else'), (again, 'if told or not rest else "```python\\n") + rest', 'if told else "") + rest'),
@@ -447,7 +447,7 @@ def conforms(program, tck, more):
       file.write(MODEL.replace("plays[history[at][1].split('\\n[answer with')[0].split()[-1]]", "plays.get(history[at][1].split('\\n[answer with')[0].split()[-1], plays['short'])"))
     shutil.move(os.path.join(place.work, '.furb'), home)
     env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
-    return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-ask', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode
+    return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode
   finally:
     for line in subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines():
       if FURB + ' serve ' in line and '/acp-tck-' in line:
@@ -466,7 +466,7 @@ def fails(case, program):
 
 
 def main(names):
-  program, bad = os.path.join(HERE, 'agent.py'), 0
+  program, bad = os.path.join(HERE, 'editor.py'), 0
   if names[:1] == ['--tck']:
     return conforms(program, names[1], names[2:])
   with open(program) as file:
@@ -477,7 +477,7 @@ def main(names):
   def sees(one):
     case, old, new = one
     with tempfile.TemporaryDirectory() as folder:
-      copy = os.path.join(folder, 'agent.py')
+      copy = os.path.join(folder, 'editor.py')
       with open(copy, 'w') as file:
         file.write(source.replace(old, new))
       return old in source and fails(case, copy)

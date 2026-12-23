@@ -112,7 +112,7 @@ class Pipe:
         self.child.stdin.write(json.dumps(dict(said, jsonrpc='2.0')).encode() + b'\n')
         self.child.stdin.flush()
       except OSError:
-        pass  # receive() says that it ended, and why
+        pass  # hear() says that it ended, and why
 
   def ask(self, said):
     box = []
@@ -315,7 +315,7 @@ def listed(one):
 
 
 def shown(part):
-  """A part of a result as text. A snapshot or a sound becomes a file."""
+  """A part of a result as text. An image or a sound becomes a file."""
   kind = part.get('type')
   held = part.get('resource') or {} if kind == 'resource' else part
   if held.get('text') is not None:

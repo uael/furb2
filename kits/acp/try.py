@@ -15,12 +15,12 @@ case, log = sys.argv[1:3]
 OPTIONS = [{'id': 'm', 'category': 'model', 'type': 'select', 'currentValue': 'big', 'options': [{'name': 'All', 'options': [{'value': 'big'}, {'value': 'small'}]}]}]
 
 
-def to_inbox(**message):
+def say(**message):
   print(json.dumps(dict(message, jsonrpc='2.0')), flush=True)
 
 
 def update(kind, **more):
-  to_inbox(method='session/update', params={'sessionId': 's1', 'update': dict(more, sessionUpdate=kind)})
+  say(method='session/update', params={'sessionId': 's1', 'update': dict(more, sessionUpdate=kind)})
 
 
 def words(text, kind='agent_message_chunk'):
@@ -47,17 +47,17 @@ while True:
     result = {'protocolVersion': 2 if case == 'draft' else 1, 'agentCapabilities': {} if case == 'forgets' else can}
   elif method == 'session/new':
     if case == 'signed out':
-      to_inbox(id=id, error={'code': -32000, 'message': 'Not now'})
+      say(id=id, error={'code': -32000, 'message': 'Not now'})
       continue
     result = {'sessionId': 's1', 'configOptions': OPTIONS}
   elif method in ('session/resume', 'session/load'):
     if case == 'lost':
-      to_inbox(id=id, error={'code': -32603, 'message': 'no such session'})
+      say(id=id, error={'code': -32603, 'message': 'no such session'})
       continue
     if case == 'load':
       words('An old answer')
     result = {'configOptions': OPTIONS}
-  elif method == 'session/ask':
+  elif method == 'session/prompt':
     result = {'stopReason': 'end_turn', 'usage': {'inputTokens': 20, 'outputTokens': 7, 'cachedReadTokens': 80, 'cachedWriteTokens': 3}}
     if case == 'dies':
       sys.exit('Error: usage limit reached')
@@ -75,17 +75,17 @@ while True:
       words('I look first.')
       update('tool_call', toolCallId='t', title='cat a.txt\nand more')
       if case == 'asks':
-        to_inbox(id='p', method='session/request_permission', params={'sessionId': 's1', 'options': [
+        say(id='p', method='session/request_permission', params={'sessionId': 's1', 'options': [
           {'optionId': 'no', 'kind': 'reject_once'}, {'optionId': 'always', 'kind': 'allow_always'}, {'optionId': 'yes', 'kind': 'allow_once'}]})
         hears()
-        to_inbox(id='f', method='fs/read_text_file', params={'sessionId': 's1', 'path': '/a'})
+        say(id='f', method='fs/read_text_file', params={'sessionId': 's1', 'path': '/a'})
         hears()
       update('tool_call_update', toolCallId='t', status='completed')
       words('The ans')
       update('available_commands_update', availableCommands=[])
       words('wer')
   if id is not None:
-    to_inbox(id=id, result=result)
+    say(id=id, result=result)
 '''
 FIRST = [['start', 'How furb works'], ['ask1', '@you asks: Do it\n[answer with str]'], ['turn', 'ask1 is asked']]
 MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', '@you asks: Again\n[answer with str]'], ['turn', 'ask2 is asked']]
@@ -129,7 +129,7 @@ class Place:
     return [one for one in messages if one.get('method') == method] if method else [one.get('method') for one in messages]
 
   def read(self):
-    return self.got('session/ask')[-1]['params']['ask'][0]['text']
+    return self.got('session/prompt')[-1]['params']['prompt'][0]['text']
 
 
 def answer(place):
@@ -138,13 +138,13 @@ def answer(place):
   assert waits == ['fake: cat a.txt'], waits
   assert done == {'used': 0, 'read': 80, 'written': 3, 'new': 20, 'out': 7, 'window': None}, done
   said = place.read()
-  assert '@you asks: Do it' in said and 'answer to ask1' in said and 'How furb works' not in said and 'close with' not in said, said
+  assert '@you asks: Do it' in said and 'answer to ask1' in said and 'How furb works' not in said and 'answer with' not in said, said
 
 
 def goes_on(place):
   place.ask('plain')
   text, _, _, why = place.ask('plain', MORE)
-  assert text and place.got() == ['initialize', 'session/resume', 'session/ask'], (place.got(), why)
+  assert text and place.got() == ['initialize', 'session/resume', 'session/prompt'], (place.got(), why)
   said = place.read()
   assert 'Again' in said and 'Do it' not in said and 'answer to ask2' in said and 'was cut' not in said, said
 
@@ -237,7 +237,7 @@ PLANTED = [  # the case that sees it, what stands in acp.py, and what stands the
   (changed, "!= known['digest']", '== 0'), (changed, " or new and name.startswith(('reply', 'first_programs'))", ''), (forgets, "    except Fault as no:\n      if str(no)", "    except OSError as no:\n      if str(no)"),
   (forgets, '0 if new else', '0 + bool(known) and'), (old_words, 'and not self.replays', ''), (stopped, "agent.send(method='session/cancel'", "dict(method='session/cancel'"),
   (stopped, 'keep(since, True)', 'pass'), (leave, "if self.settings['permit'] else", 'if True else'), (leave, 'allow_once', 'reject_once'), (leave, "return self.send(id=message['id'], error", "dict(error"),
-  (silent, "to_inbox(waits='%s has said", "dict(waits='%s has said"), (silent, "raise Fault('hangs", "raise Fault('stops"), (faults, "no.get('code') == SIGN_IN", 'False and 0'),
+  (silent, "say(waits='%s has said", "dict(waits='%s has said"), (silent, "raise Fault('hangs", "raise Fault('stops"), (faults, "no.get('code') == SIGN_IN", 'False and 0'),
   (faults, 'usage limit|', ''), (faults, "why != 'end_turn'", 'False'), (faults, 'if not said:', 'if False:'), (faults, 'except OSError as no:\n      raise', 'except KeyError as no:\n      raise'),
   (faults, "hello.get('protocolVersion') != VERSION", 'False'), (answer_types, "re.sub(r'\\A```\\w*\\n|\\n```\\s*\\Z', '', said.strip())", 'said'), (answer_types, 'json.loads, ast', 'ast.literal_eval, ast'),
   (answer_types, 'if answer_type is None:', 'if False:'), (models, "found.get('currentValue') != model", 'True'), (models, 'value=model)', "value='big')"), (models, "one.get('options') or [one]", '[one]'),

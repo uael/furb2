@@ -60,7 +60,7 @@ def door(cwd, closed=lambda: False):
   while not closed():
     try:
       one = socket.socket(socket.AF_UNIX)
-      one.connect(os.path.join(home, "door"))
+      one.connect(os.path.join(home, "socket"))
       return one
     except OSError: one.close()
     if child is None or child.poll() is not None:
@@ -121,7 +121,7 @@ def flat(blocks):
       out.append(f"\n{str(one['resource'].get('uri', '')).replace('file://', '', 1)}:\n{one['resource']['text']}\n")
     else: raise Wrong(-32602, f"furb takes text, a link and a text resource, and not {kind}")
   text = "".join(out)
-  if not text.strip(): raise Wrong(-32602, "the ask is empty")
+  if not text.strip(): raise Wrong(-32602, "the prompt is empty")
   return text
 
 
@@ -137,7 +137,7 @@ class Session:
     self.lock, self.closed, self.ready, self.stream, self.sought, self.muted = threading.RLock(), False, False, None, False, False
     self.n, self.until, self.seen, self.family = 0, None, False, {agent} - {""}
     self.unkept = {}  # key -> the event that the door did not confirm yet, and who hears its row
-    self.history, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
+    self.turns, self.commands, self.models, self.model, self.titled, self.why = [], {}, None, "", False, ""
     self.questions, self.asked, self.pending = {}, {}, []  # name -> (agent, answer_type, text), name -> the id of a request, names that wait for a text
     self.tools, self.texts, self.flows, self.last, self.held, self.calls = {}, {}, {}, "", [], {}
 
@@ -186,8 +186,8 @@ class Session:
     with self.lock:
       begun, self.begun, self.closed = self.begun, None, True
       if begun: begun(why)
-      for turn in self.history: self.editor.refuse(turn.rpc, *why.args)
-      self.history = []
+      for turn in self.turns: self.editor.refuse(turn.rpc, *why.args)
+      self.turns = []
 
   def put(self, *lines):
     try: self.stream.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
@@ -230,7 +230,7 @@ class Session:
   def offer_commands(self):
     found = self.commands.get(self.agent)
     if self.ready and found is not None:
-      hint = lambda one: " ".join(word["name"] if program.get("must") else f"[{word['name']}]" for word in one.get("words", []))
+      hint = lambda one: " ".join(word["name"] if word.get("must") else f"[{word['name']}]" for word in one.get("words", []))
       self.tell("available_commands_update", availableCommands=[{"name": one["name"], "description": one.get("about") or one["name"], **({"input": {"hint": hint(one)}} if one.get("words") else {})} for one in found])
 
   def hear(self, line):
@@ -257,8 +257,8 @@ class Session:
     elif "halted" in line:
       for agent, why in line["halted"]:
         if agent == self.agent:
-          for turn in self.history: self.editor.refuse(turn.rpc, -32603, f"the agent cannot go on: {why}")
-          self.history = []
+          for turn in self.turns: self.editor.refuse(turn.rpc, -32603, f"the agent cannot go on: {why}")
+          self.turns = []
     self.stand()
 
   # What the log says.
@@ -269,15 +269,15 @@ class Session:
     if kind == "say" and one["cause"] and words[0] == words[2] and words[0] in self.calls: return self.calls.pop(words[0])(words[3])
     if one["agent"] not in self.family: return
     self.seen = True
-    if one.get("cut"): return self.chunk("agent_thought", f"A step was undone: {one['cut']}\n")
+    if one.get("undone"): return self.chunk("agent_thought", f"A step was undone: {one['undone']}\n")
     name, own = f"{kind}{one['row']}", one["agent"] == self.agent
     if one["cause"]: return self.call(one["agent"], own, kind, name, words)
     if kind == "done": self.done(own, *words[:3])
     elif kind == "answered": self.settled(words[1])
     elif not own: return
     elif kind == "stop": self.end(words[0], "cancelled")
-    elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.history): self.chunk("user_message", words[2])
-    elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.history) and name not in self.calls: self.chunk("user_message", words[1])
+    elif kind == "ask" and not any(turn.id in (None, name) and turn.text == words[2] for turn in self.turns): self.chunk("user_message", words[2])
+    elif kind == "command" and not any(turn.id in (None, name) and turn.text == words[1] for turn in self.turns) and name not in self.calls: self.chunk("user_message", words[1])
     elif kind == "message": self.chunk("agent_message", f"{words[0]}: {words[3]}")
 
   def call(self, agent, own, kind, name, words):
@@ -360,10 +360,10 @@ class Session:
   # What the editor says, and what it is asked.
 
   def end(self, id, why):
-    for turn in [turn for turn in self.history if turn.id == id]:
-      self.history.remove(turn)
+    for turn in [turn for turn in self.turns if turn.id == id]:
+      self.turns.remove(turn)
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "cancelled" if turn.cancelled else why})
-    if self.muted and not self.history: self.leave()
+    if self.muted and not self.turns: self.leave()
 
   def ask(self, rpc, blocks):
     text = flat(blocks)
@@ -372,9 +372,9 @@ class Session:
       self.titled = True
       self.tell("session_info_update", title=first(text))
     if self.pending: return self.reply(turn)
-    self.history.append(turn)
+    self.turns.append(turn)
     def refused(why):
-      self.history.remove(turn)
+      self.turns.remove(turn)
       self.editor.refuse(rpc, -32603, why)
     order = re.match(r"/(\S+)", text)
     if order and any(one["name"] == order[1] for one in self.commands.get(self.agent, [])):
@@ -397,7 +397,7 @@ class Session:
     agent, answer_type, _ = self.questions[name]
     def kept(_):
       self.settled(name)
-      loose = [one for one in self.history if one.rpc is None]
+      loose = [one for one in self.turns if one.rpc is None]
       for one in loose: one.rpc = turn.rpc if one is loose[-1] else None
       if not loose: self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
     def refused(why):
@@ -414,14 +414,14 @@ class Session:
       if name in self.questions: self.event({"to": agent, "answer": name, "value": value}, lambda _: None, lambda why: self.write(name, why))
     def lost():
       self.asked.pop(name, None)
-      if name in self.questions and not any(turn.cancelled for turn in self.history): self.write(name)
+      if name in self.questions and not any(turn.cancelled for turn in self.turns): self.write(name)
     plain = {"str": {"type": "string"}, "int": {"type": "integer"}, "float": {"type": "number"}, "bool": {"type": "boolean"}}.get(answer_type) or offers and all(isinstance(one, str) for one in offers) and {"type": "string", "enum": offers}
     if plain and ((self.editor.can.get("elicitation") or {}).get("form")) is not None:
       def filled(got):
         content = (got or {}).get("content") if (got or {}).get("action") == "accept" else None
-        said(content["answered"]) if isinstance(content, dict) and "answered" in content else lost()
-      self.asked[name] = self.editor.ask("elicitation/create", {"sessionId": self.id, "mode": "form", "message": text, "requestedSchema": {"type": "object", "properties": {"answer": plain}, "required": ["answered"]}}, self.locked(filled))
-    elif offers and any(turn.rpc is not None for turn in self.history):
+        said(content["answer"]) if isinstance(content, dict) and "answer" in content else lost()
+      self.asked[name] = self.editor.ask("elicitation/create", {"sessionId": self.id, "mode": "form", "message": text, "requestedSchema": {"type": "object", "properties": {"answer": plain}, "required": ["answer"]}}, self.locked(filled))
+    elif offers and any(turn.rpc is not None for turn in self.turns):
       def chosen(got):
         outcome = (got or {}).get("outcome") or {}
         at = [str(n) for n in range(len(offers))]
@@ -437,7 +437,7 @@ class Session:
     offers = " or ".join(map(named, choices(answer_type))) or ("" if answer_type == "str" else answer_type)
     self.chunk("agent_message", "\n".join(filter(None, [why, text, offers and f"Answer with {offers}."])))
     if name not in self.pending: self.pending.append(name)
-    for turn in self.history:
+    for turn in self.turns:
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "end_turn"})
       turn.rpc = None
 
@@ -454,7 +454,7 @@ class Session:
   def stop(self, turn): self.event({"stop": turn.id}, lambda _: self.end(turn.id, "cancelled"), lambda _: self.end(turn.id, "cancelled"))
 
   def cancel(self):
-    for turn in [*self.history]:
+    for turn in [*self.turns]:
       if not turn.cancelled:
         turn.cancelled = True
         if turn.id: self.stop(turn)
@@ -470,11 +470,11 @@ class Session:
   def close(self):
     """End what runs, and say nothing more."""
     self.muted = True
-    for turn in self.history:
+    for turn in self.turns:
       if turn.rpc is not None: self.editor.answer(turn.rpc, {"stopReason": "cancelled"})
       turn.rpc = None
     self.cancel()
-    if not self.history: self.leave()
+    if not self.turns: self.leave()
 
   def leave(self):
     """Read the door no more. The agent goes on."""
@@ -531,7 +531,7 @@ class Agent:
     if method == "initialize":
       if not isinstance(params.get("protocolVersion"), int): raise Wrong(-32602, "protocolVersion is no number")
       self.editor.can, self.editor.begun = params.get("clientCapabilities") or {}, True
-      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "askCapabilities": {"embeddedContext": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
+      return {"protocolVersion": 1, "agentInfo": {"name": "furb", "title": "furb", "version": "2"}, "authMethods": [], "agentCapabilities": {"loadSession": True, "promptCapabilities": {"embeddedContext": True}, "sessionCapabilities": {"list": {}, "resume": {}, "close": {}}}}
     if not self.editor.begun: raise Wrong(-32600, "the first request is initialize")
     if method == "session/new": return self.begin(id, params)
     if method in ("session/load", "session/resume"):
@@ -554,12 +554,12 @@ class Agent:
       if one:
         with one.lock: one.cancel()
       return None
-    if method in ("session/ask", "session/set_config_option"):
+    if method in ("session/prompt", "session/set_config_option"):
       one = self.session(params)
       with one.lock:
         if method == "session/set_config_option": return one.option(id, params.get("configId"), params.get("value"))
-        if not isinstance(params.get("ask"), list): raise Wrong(-32602, "ask is no list of blocks")
-        return one.ask(id, params["ask"])
+        if not isinstance(params.get("prompt"), list): raise Wrong(-32602, "prompt is no list of blocks")
+        return one.ask(id, params["prompt"])
     raise Wrong(-32601, f"Method not found: {method}")
 
   def hear(self, line):

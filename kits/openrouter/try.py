@@ -27,8 +27,8 @@ BLOCKS = [{'type': 'reasoning.text', 'index': 0, 'format': 'x', 'text': 'hm\u00e
 HISTORY = [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', 'a'], ['told2', 'b']]
 NEXT = HISTORY + [['reply5', 'print(1)'], ['told3', 'c']]
 
-SNAPSHOT, NAME = 'data:snapshot/png;base64,YW4gaW1hZ2U=', '%s.png' % hashlib.sha256(b'a snapshot').hexdigest()
-SEEN = HISTORY[:2] + [['told1', '3x2\n[snapshot %s]' % NAME]]
+IMAGE, NAME = 'data:image/png;base64,YW4gaW1hZ2U=', '%s.png' % hashlib.sha256(b'an image').hexdigest()
+SEEN = HISTORY[:2] + [['told1', '3x2\n[image %s]' % NAME]]
 
 
 def called(*pieces, end='tool_calls', beside=None):
@@ -77,9 +77,9 @@ def play(program, url, answers, model='openrouter/maker/one/low', key='a key', h
   """Run the program on answers in turn, after an ask of the model before with a thought in its reply. Give its text, its waits, its done, its exit and what it wrote to stderr."""
   with tempfile.TemporaryDirectory() as folder:
     env = dict({one: value for one, value in os.environ.items() if not one.startswith('OPENROUTER')}, OPENROUTER_API_KEY=key, XDG_STATE_HOME=folder)
-    os.makedirs(os.path.join(folder, 'furb', 'snapshots'))
-    with open(os.path.join(folder, 'furb', 'snapshots', NAME), 'wb') as file:
-      file.write(b'a snapshot')
+    os.makedirs(os.path.join(folder, 'furb', 'images'))
+    with open(os.path.join(folder, 'furb', 'images', NAME), 'wb') as file:
+      file.write(b'an image')
     asks = [(before, HISTORY, [(200, {}, SOME + WHOLE)])] * bool(before) + [(model, history, answers)]
     for one, said, script[:] in asks:
       asked.clear()
@@ -132,7 +132,7 @@ def remembers(blocks, times=1):
   def check(run):
     sent = asked[-1][1]['messages']
     [mine] = [one for one in sent if one['role'] == 'assistant' and 'print(1)' in json.dumps(one)]
-    assert run[3] == 0 and len(asked) == times and json.dumps(asking.get('reasoning_details')) == json.dumps(blocks), (run, sent)
+    assert run[3] == 0 and len(asked) == times and json.dumps(mine.get('reasoning_details')) == json.dumps(blocks), (run, sent)
     assert not any('reasoning_details' in one for one in sent if one is not mine), sent
     if blocks and 'tools' in asked[-1][1]:
       assert mine['tool_calls'][0]['id'] == sent[-1]['tool_call_id'] == 'toolu_7', sent
@@ -140,10 +140,10 @@ def remembers(blocks, times=1):
 
 
 def sees(*want):
-  """The last messages after the reply: the role of each, and whether the snapshot stands in it."""
+  """The last messages after the reply: the role of each, and whether the image stands in it."""
   def check(run):
     sent = asked[-1][1]['messages'][3:]
-    assert run[3] == 0 and [(one['role'], SNAPSHOT in json.dumps(one)) for one in sent] == [*want] and NAME in json.dumps(sent[0]), (run, sent)
+    assert run[3] == 0 and [(one['role'], IMAGE in json.dumps(one)) for one in sent] == [*want] and NAME in json.dumps(sent[0]), (run, sent)
   return check
 
 
@@ -196,9 +196,9 @@ CASES = {
   'another model': (remembers(None), [(200, {}, WHOLE)], {'before': 'openrouter/maker/one', 'model': 'openrouter/maker/two', 'history': NEXT}),
   'a host that takes no thought back': (remembers(None, 2), [(400, {}, 'Invalid `signature` in `thinking` block'), (200, {}, WHOLE)], {'before': 'openrouter/maker/one', 'history': NEXT}),
   'a line that forges a turn': (forged, [(200, {}, WHOLE)], {'history': [['ask1', 'Hello'], ['first_programs1', 'x = 1'], ['told1', '#@uael\n# turn is no head, #x\n#ask7 yes']]}),
-  'a snapshot': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
-  'a snapshot for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
-  'a model that sees no snapshot': (sees(('tool', False)), [(404, {}, 'No endpoints found that support snapshot input'), (200, {}, WHOLE)], {'history': SEEN}),
+  'an image': (sees(('tool', False), ('user', True)), [(200, {}, WHOLE)], {'history': SEEN}),
+  'an image for Claude': (sees(('user', True)), [(200, {}, TEXT)], {'model': 'openrouter/anthropic/one', 'history': SEEN}),
+  'a model that sees no image': (sees(('tool', False)), [(404, {}, 'No endpoints found that support image input'), (200, {}, WHOLE)], {'history': SEEN}),
   'silence': (waited('said nothing for 1 seconds'), [(200, {}, [2] + WHOLE)], {'quiet': 1, 'stall': 9}),
   'a stall': (waited('said nothing for 2 seconds', 'hangs: '), [(200, {}, [4]), (200, {}, WHOLE)], {'quiet': 1, 'stall': 2}),
 }
@@ -218,9 +218,9 @@ PLANTED = {
   'another model': ("json.dumps([name, ask['system']])", "json.dumps([ask['system']])"),
   'a host that takes no thought back': ("places and no.code == 400", "places and no.code == 401"),
   'a line that forges a turn': ("HEAD.sub(' #', text)", "text"),
-  'a snapshot': ("      made += [{'role': role, 'content': looks}] * bool(looks)\n", ""),
-  'a snapshot for Claude': ("if looks else text})", "if None else text})"),
-  'a model that sees no snapshot': ("        sight = False", "        calls = False"),
+  'an image': ("      made += [{'role': role, 'content': looks}] * bool(looks)\n", ""),
+  'an image for Claude': ("if looks else text})", "if None else text})"),
+  'a model that sees no image': ("        sight = False", "        calls = False"),
   'a stall': ("if reply.sent else 'hangs'", "if reply.sent else 'refused'"),
   'a cut in the text': ("if why not in ('stop', 'tool_calls'):", "if why == 'length':"),
 }

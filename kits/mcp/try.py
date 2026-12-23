@@ -5,9 +5,9 @@ from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOOLS = [
-  {'name': 'take-shot', 'description': 'Take a snapshot. It is small.', 'inputSchema': {'type': 'object', 'properties': {'full': {'type': 'boolean'}, 'of': {'type': 'string'}}, 'required': ['of']}},
+  {'name': 'take-shot', 'description': 'Take an image. It is small.', 'inputSchema': {'type': 'object', 'properties': {'full': {'type': 'boolean'}, 'of': {'type': 'string'}}, 'required': ['of']}},
   {'name': 'count', 'description': 'Count the calls.', 'inputSchema': {'type': 'object', 'properties': {'by': {'anyOf': [{'type': 'integer'}, {'type': 'null'}]}, 'kind': {'enum': ['a', 'b']}, 'of': {'type': 'array', 'items': {'type': 'string'}}}}}]
-LINES = "take-shot(of: str, full: bool = None)  Take a snapshot.\ncount(by: int | None = None, kind: 'a' | 'b' = None, of: list[str] = None)  Count the calls.\n"
+LINES = "take-shot(of: str, full: bool = None)  Take an image.\ncount(by: int | None = None, kind: 'a' | 'b' = None, of: list[str] = None)  Count the calls.\n"
 state = {'calls': 0}
 
 
@@ -25,7 +25,7 @@ def answer(said, token):
     return {'error': {'code': -32601, 'message': 'no method ' + method}}
   name, given = words['name'], words['arguments']
   if name == 'take-shot':
-    return {'result': {'content': [{'type': 'text', 'text': 'of ' + given['of']}, {'type': 'snapshot', 'mimeType': 'snapshot/png', 'data': 'iVBORw=='}]}}
+    return {'result': {'content': [{'type': 'text', 'text': 'of ' + given['of']}, {'type': 'image', 'mimeType': 'image/png', 'data': 'iVBORw=='}]}}
   if given.get('kind') == 'b':
     return {'result': {'isError': True, 'content': [{'type': 'text', 'text': 'b cannot be counted'}]}}
   if given.get('by') == 9:
@@ -80,7 +80,7 @@ CASES = {
   'servers': ([(['servers'], {}, 0, r'^pipe: .*serve \S+ \(kits.mcp.servers\)\nat: http.*\nfile: \S+ .*mcp.json\)\n$')], ("found.setdefault(name, (one, os.path", "found.get(name, (one, os.path")),
   'tools': ([(['tools', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$')], ("name not in must)", "0)")),
   'pages of tools': ([(['tools', 'at'], {}, 0, r'\ncount\(')], ("if not got.get('nextCursor'):", "if True:")),
-  'snapshot': ([(['call', 'pipe', 'take-shot'], {'of': 'it'}, 0, r'^of it\n\[snapshot/png: (\S+\.png)\]\n$')], ("raw = base64.b64decode(data)", "raw = data")),
+  'image': ([(['call', 'pipe', 'take-shot'], {'of': 'it'}, 0, r'^of it\n\[image/png: (\S+\.png)\]\n$')], ("raw = base64.b64decode(data)", "raw = data")),
   'one process': ([(['call', 'pipe', 'count'], {}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 2,')], ("      door.connect(path)\n      return door\n    except", "      raise OSError\n    except")),
   'a token': ([(['call', 'pipe', 'count'], {}, 0, '"token": "secret-1"')], ("env[one.get('variable') or 'TOKEN'] =", "env['OTHER'] =")),
   'an address': ([(['call', 'at', 'count'], {}, 0, '"token": "web"'), (['ask', 'at', 'resources/list'], {}, 0, '"x:y"')], ("self.heads['Mcp-Session-Id'] = ", "self.last = ")),
@@ -114,8 +114,8 @@ def wrong(program, case, at, place):
     found = re.search(want, out if code == 0 else err)
     if got.returncode != code or not found or 'Traceback' in err or case != 'a token' and 'pipe' not in words and 'secret-1' in out + err:
       return '%s: exit %s, %r, %r' % (words, got.returncode, out[-600:], err[-600:])
-    if case == 'snapshot' and open(found[1], 'rb').read() != b'\x89PNG':
-      return 'the file of the snapshot holds something else'
+    if case == 'image' and open(found[1], 'rb').read() != b'\x89PNG':
+      return 'the file of the image holds something else'
 
 
 def main():

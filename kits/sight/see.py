@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Puts a snapshot where the programs that ask a model find it, small enough for each of them, and prints its size and the line that names it.
+"""Puts an image where the programs that ask a model find it, small enough for each of them, and prints its size and the line that names it.
 
-The line is `[snapshot <sha256>.<kind>]`, and the snapshot stands in the state folder of furb. So a turn stays text, and a text of a stranger can
-name nothing but a snapshot that was already seen. Usage: see.py PATH [WIDTHxHEIGHT+RIGHT+DOWN]
+The line is `[image <sha256>.<kind>]`, and the image stands in the state folder of furb. So a turn stays text, and a text of a stranger can
+name nothing but an image that was already seen. Usage: see.py PATH [WIDTHxHEIGHT+RIGHT+DOWN]
 """
 import hashlib, os, re, shutil, struct, subprocess, sys, tempfile, time
 
-FOLDER = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'snapshots')
-EDGE, KEPT = 1568, 90 * 86400  # what Claude sees with no loss, and the days that a snapshot stays
+FOLDER = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'images')
+EDGE, KEPT = 1568, 90 * 86400  # what Claude sees with no loss, and the days that an image stays
 FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}  # the parts of a jpeg that tell its size
 
 
 def known(data):
-  """The kind of a snapshot and its size, or nothing when no model takes that kind."""
+  """The kind of an image and its size, or nothing when no model takes that kind."""
   if data[:8] == b'\x89PNG\r\n\x1a\n':
     return ('png',) + struct.unpack('>II', data[16:24])
   if data[:4] == b'GIF8':
@@ -39,7 +39,7 @@ def light(data):
 
 
 def tools(path, crop, edge, made):
-  """The commands that can make a snapshot of a path, each a list of commands that follow each other."""
+  """The commands that can make an image of a path, each a list of commands that follow each other."""
   wide, high, right, down = crop or (0, 0, 0, 0)
   for name in 'magick', 'convert':
     if shutil.which(name):
@@ -51,7 +51,7 @@ def tools(path, crop, edge, made):
 
 
 def made(path, crop, data):
-  """The snapshot as a model can take it. A png that stays heavy becomes a jpeg."""
+  """The image as a model can take it. A png that stays heavy becomes a jpeg."""
   found = known(data)
   if found and not crop and max(found[1:]) <= EDGE and light(data):
     return data
@@ -68,8 +68,8 @@ def made(path, crop, data):
             return got
           break
   if not found:
-    raise ValueError('it is no snapshot that a program here can open')
-  raise ValueError('it is %dx%d and %d bytes, and no program here makes it smaller or takes a part of it: install SnapshotMagick' % (found[1:] + (len(data),)))
+    raise ValueError('it is no image that a program here can open')
+  raise ValueError('it is %dx%d and %d bytes, and no program here makes it smaller or takes a part of it: install ImageMagick' % (found[1:] + (len(data),)))
 
 
 def main(path, crop=''):
@@ -77,18 +77,18 @@ def main(path, crop=''):
     raise ValueError('crop takes WIDTHxHEIGHT+RIGHT+DOWN, such as 800x600+0+200, and not ' + crop)
   with open(os.path.expanduser(path), 'rb') as file:
     data = file.read()
-  snapshot = made(os.path.expanduser(path), tuple(map(int, re.findall(r'\d+', crop))), data)
-  (kind, wide, high), whole = known(snapshot), known(data)
-  name = '%s.%s' % (hashlib.sha256(snapshot).hexdigest(), kind)
+  image = made(os.path.expanduser(path), tuple(map(int, re.findall(r'\d+', crop))), data)
+  (kind, wide, high), whole = known(image), known(data)
+  name = '%s.%s' % (hashlib.sha256(image).hexdigest(), kind)
   os.makedirs(FOLDER, exist_ok=True)
   for old in os.listdir(FOLDER):
     if time.time() - os.path.getmtime(os.path.join(FOLDER, old)) > KEPT:
       os.remove(os.path.join(FOLDER, old))
   part = os.path.join(FOLDER, '%s.%d' % (name, os.getpid()))
   with open(part, 'wb') as file:
-    file.write(snapshot)
+    file.write(image)
   os.replace(part, os.path.join(FOLDER, name))
-  print('%dx%d%s\n[snapshot %s]' % (wide, high, ', from %dx%d' % whole[1:] if whole and whole[1:] != (wide, high) else '', name))
+  print('%dx%d%s\n[image %s]' % (wide, high, ', from %dx%d' % whole[1:] if whole and whole[1:] != (wide, high) else '', name))
 
 
 if __name__ == '__main__':
