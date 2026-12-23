@@ -77,9 +77,10 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 | It holds | Where | It lives |
 |---|---|---|
 | what he chose, folded, wrote | `own = state("ran", on="", open=False)` | through a new version of the file, a restart and a kill |
-| what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])` | until the file changes |
+| what is computed again | `cache = types.SimpleNamespace(key=None, rows=[])`, and an attribute that you put on a `Call` or an `Item`, which lives as long as the window | until the file changes |
 
 `state()` holds what JSON can, and is kept once an attribute gets another value: `own.shut = [*own.shut, path]` is kept, and `own.shut.append(path)` is not. A field that a new version adds comes with its first value.
+A dict that `@on("line")` fills is empty after each save of the file, since no line comes twice. So take what was said from `calls`, `asked` and `orders`: an effect of row 12 is the call `answer12` or `forget12`, with its words.
 
 ## What it says for him
 
