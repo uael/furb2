@@ -5,27 +5,33 @@ LAST = "said = [t[1] for t in history if t[0][0] == '@'][-1:]\n"
 PROGRAMS = [
   LAST + "for one in said: await wish(one[:12])\nawait wish('')", LAST + "for one in said: await asyncio.gather(wish(one[:9]), wish(one[-7:], rule=True), wish(one[:7] + ' … ' + one[-4:]))",
   "await wish('what nobody said')", "await wish('')", "await prove('wish1', 'proof')", "await prove('wish1')", "await prove()", "await drop('wish2', 'message 0')", "await drop('wish1', 'what nobody said')",
-  "await reopen('wish1', 'it broke')", "print(await wishes(True))", LAST + "for one in said: answer(await wish(one[:12]))",
+  "await reopen('wish1', 'it broke')", "print(await wishes(every=True))", "print(await messages('wish1'))", "print(await messages('of ada|x'))", LAST + "for one in said: answer(await wish(one[:12]))", LAST + "for one in said: await wish(one[-5:], of='wish1')", LAST + "for one in said: await wish(one[:10], everywhere=True)",
 ]
 COMMANDS = ["/wish the words of a command", "/prove wish1", "/drop wish2", "/reopen 1", "/wishes", "/prove"]
-PATH = ".furb/wishes/list.toml"
+PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"
 # For check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
 OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1")}
 LINES = {
   "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
-  "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
+  "/wish of=wish3 a red door": {"of": "wish3", "words": "a red door"}, "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
 }
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
-  ("a wish that comes while it is proved is done with no proof", '  r = _named(_rows(await _load()), id)\n', '  r = next((r for r in _rows(await _load()) if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
+  ("a rule for each folder stands in one alone", 'kind, always = "rule" if everywhere else', 'kind, always = "wish" if everywhere else'),
+  ("a worktree has a list of its own", '(link[1] + "/", link[2]) if link', '("", link[2]) if link'),
+  ("an agent goes on with what was asked in another worktree", ' and r.get("tree", "") == _own.get("tree", "")', ""),
+  ("what is asked again stays done", 'r["state"] = "rule" if always or r["state"] == "rule" else "open"', 'r["state"] = "rule" if always else r["state"]'),
+  ("a wish ends and its agent never read what was said of it", "if not _person() and r[\"id\"] not in", "if False and r[\"id\"] not in"),
+  ("a message of a person is kept nowhere", "  await _look()\n  await _keep(who, text)\n", "  await _look()\n"),
+  ("a wish that comes while it is proved is done with no proof", '  r = _named(_all(), id)\n', '  r = next((r for r in _all() if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
   ("a wish is done though the person says no", 'elif _person() or await ask(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await ask(bool, f"Is this done? {r[\'words\']}", who)]:'),
-  ("a change of another agent is lost", "_hashlib.sha256(old.encode()).hexdigest() if old else None", "_hashlib.sha256((await _load()).encode()).hexdigest() if old else None"),
-  ("two wishes at once take one name", "      if await _load() == old: raise\n      continue\n", "      if await _load() == old: raise\n      return got\n"),
+  ("a change of another agent is lost", "_hashlib.sha256(old.encode()).hexdigest() if old else None", "_hashlib.sha256((await _load(), _own[own])[1].encode()).hexdigest() if old else None"),
+  ("two wishes at once take one name", "      if _own[own] == old: raise\n      continue\n", "      if _own[own] == old: raise\n      return got\n"),
   ("a compaction loses the list", '@on("forget", "ask")\n', '@on("ask")\n'),
   ("a note that waits hides that the list was forgotten", '("how" not in told or _HOW in t[1])', "True"),
   ("a message is on no list and nobody says so", "  if left := [", "  if left := [] and ["),
@@ -40,14 +46,14 @@ def rows(walk): return [{"id": "", "state": "open", **r} for r in tomllib.loads(
 
 def laws(walk):
   now, was, law = {r["id"]: r for r in rows(walk)}, getattr(walk, "wishes", {}), walk.law
-  faults = [t for t in walk.furb.history + walk.furb.inbox if t[0] in ("_created", "_came", "_later", "_heard", "_rests")]
+  faults = [t for t in walk.furb.history + walk.furb.inbox if t[0] in ("_created", "_came", "_later", "_heard", "_replied", "_rests")]
   law(not faults, "wishes", "a hook fails:", faults)
   law(len(now) == len(rows(walk)), "wishes", "two have one name", [r["id"] for r in rows(walk)])
   law(not was.keys() - now.keys(), "wishes", "gone from the list are", was.keys() - now.keys())
   heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "message"] + [e[2] for e in walk.told if e[0] == "command"] + [str(e[3]) for e in walk.told if e[0] == "answered"]]
   spoke = lambda words: any(all(p.strip() in text for p in words.split("…")) for text in heard)
   for id, r in now.items():
-    law(r.get("source") or spoke(r["words"]), "wishes", "nobody said", r["words"])
+    for words in [r["words"], *r.get("also", [])]: law(r.get("source") or spoke(words), "wishes", "nobody said", words)
     if r["state"] == "done":
       law(r.get("saw"), "wishes", id, "is done with no proof")
       law("it failed" not in r["saw"] and "Refused" not in r["saw"], "wishes", id, "is done, and its proof said", r["saw"])
@@ -59,7 +65,7 @@ def asked(walk):
   """Who is asked knows each wish that was open for it when it last looked, and once how the list works."""
   own = walk.furb.me.wishes
   if walk.told[-1][0] == "kit": return
-  mine = [r for r in tomllib.loads(own["text"]).get("wish", []) if r["state"] == "open" and r["agent"] == walk.furb.me.name]
+  mine = [r for r in tomllib.loads(own["text"]).get("wish", []) if r["state"] == "open" and r["agent"] == walk.furb.me.name and r.get("tree", "") == own.get("tree", "")]
   read, told = ("\n".join(text for name, text in walk.furb.history if name in names or not names) for names in ((), ("wishes",)))
   for r in mine: walk.law(re.search(rf"\b{r['id']}\b", read), "wishes", r["id"], "is open, and what is read names it nowhere")
   walk.law(told.count("What people want of you") < 2, "wishes", "how the list works is told twice")
@@ -68,7 +74,7 @@ def finish(walk):
   """At rest each message that was read is sorted, or its agent was told that it stands on no list, and no wish waits that it was not asked about."""
   own, furb = walk.furb.me.wishes, walk.furb
   walk.law(not [one["text"] for one in own["said"]], "wishes", "at rest these are not sorted:", own["said"])
-  open_ = {r["id"] for r in tomllib.loads(own["text"]).get("wish", []) if r["state"] == "open" and r["agent"] == furb.me.name}
+  open_ = {r["id"] for r in tomllib.loads(own["text"]).get("wish", []) if r["state"] == "open" and r["agent"] == furb.me.name and r.get("tree", "") == own.get("tree", "")}
   walk.law(open_ == own["asked"], "wishes", "at rest there are open", open_, "and it was asked about", own["asked"])
 
 def _begun(texts, Walk, *kits):
@@ -80,6 +86,7 @@ def _begun(texts, Walk, *kits):
       rest = [(n, a) for n, a in w.open.items() if a[0] != "reply"]
       if not rest: return
       name, (kind, _, words) = rest[0]
+      if kind == "bash" and "grep -rl" in words[0]: w.give(name, [0, "\n".join("./" + path.rpartition("/")[2] for path in w.disk if "/said/" in path)]); continue
       w.give(name, person if kind == "ask" else [proof, "it failed" if proof else "it holds"] if kind == "bash" else w.good(kind, words))
   def does(code, **how): w.give(w.reply(), [code, 100]); settle(**how)
   w.settle, w.does, w.replies_open = settle, does, lambda: [n for n, a in w.open.items() if a[0] == "reply"]
@@ -109,7 +116,7 @@ def rests(texts, Walk):
   if w.replies_open(): return "an agent that answered is asked again, only to sort the message"
   w.say(""); w.settle()
   if told("stands on no list") != 1: return f"a message that was passed over is told {told('stands on no list')} times"
-  w.does("await wish('message 1'); await wish('of ada'); await wish('')")
+  w.does("await wish('message 1'); await wish('of ada'); await wish(''); say('kept')")
   if told("You rest") != 1 or not w.replies_open(): return f"an agent that rests with two wishes open is asked {told('You rest')} times"
   w.does("say('it is blocked')")
   if w.replies_open(): return "an agent that says what blocks it is asked again"
@@ -145,7 +152,7 @@ def lasts(texts, Walk):
 
 def noted(texts, Walk):
   """A note on a message that was passed over waits while the past is forgotten. It is not the list, so the list is told again."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish('')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish(''); say('kept')")
   if w.replies_open(): w.does("say('noted')")
   w.say(""); w.settle(); w.does("say('hello')")
   if "stands on no list" not in str(w.furb.inbox): return "no note waits, so this proves nothing"
@@ -191,6 +198,39 @@ def broken(texts, Walk):
   w.does("await wish('message 0')")
   if [(r["id"], r["words"]) for r in rows(w)] != [("wish1", "by hand"), ("wish2", "message 0")]: return f"a wish that was written by hand: {rows(w)}"
 
+def gathers(texts, Walk):
+  """What a person says again joins his wish and opens it. An agent that never heard him must read all that he said of it before it can end it."""
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0')\nawait wish('')"); w.does("await prove('wish1', 'check')")
+  if rows(w)[0]["state"] != "done": return f"after a proof the list holds {rows(w)}"
+  w.say(""); w.settle(); w.does("await wish('message 1', of='wish1')\nawait wish('')")
+  if (rows(w)[0]["state"], rows(w)[0].get("also"), len(rows(w))) != ("open", ["message 1"], 1): return f"what is asked again gives {rows(w)}"
+  kept = {path: text for path, text in w.disk.items() if "/said/" in path}
+  if [text[:9] for text in kept.values()] != ["message 0", "message 1"]: return f"of two messages there are kept {kept}"
+  new = _begun(texts, Walk); new.disk = {**kept, PATH: w.disk[PATH]}; new.told[:0] = [e for e in w.told if e[0] == "message"]; new.said = []; new.settle()
+  new.step("ask", "ask9", "int", "work", []); new.settle(); new.does("await prove('wish1', 'check')")
+  if rows(new)[0]["state"] != "open" or not all(text in str(new.furb.history) for text in kept.values()): return f"an agent that never heard him ends his wish: {rows(new)}, and it read {new.furb.history}"
+  new.does("await prove('wish1', 'check')")
+  if rows(new)[0]["state"] != "done": return f"an agent that read what he said cannot end his wish: {rows(new)}"
+
+def reaches(texts, Walk):
+  """A rule for each folder is known in another one, and any folder can take it back."""
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0', everywhere=True)\nawait wish('')")
+  if RULES not in w.disk or rows(w): return f"the rule stands in {[*w.disk]}"
+  new = _begun(texts, Walk); new.disk = {RULES: w.disk[RULES]}; new.settle(); new.say(""); new.settle()
+  if "rule1 holds always: message 0" not in str(new.furb.history): return f"in another folder there stands {new.furb.history}"
+  new.command("/drop rule1 not blue"); new.settle()
+  if 'state = "dropped"' not in new.disk[RULES]: return f"the rule stays: {new.disk[RULES]}"
+
+def shares(texts, Walk):
+  """The worktrees of a repository have one list. A rule of one is known in all, and an agent goes on with what was asked in its own."""
+  w = _begun(texts, Walk); top = f"/top/{PATH}"
+  w.disk = {".git": "gitdir: /top/.git/worktrees/side\n", top: '[[wish]]\nid = "wish1"\nwords = "by hand"\nstate = "rule"\n[[wish]]\nid = "wish2"\nwords = "of the top"\nagent = "agent1"\nstate = "open"\n'}
+  w.settle(); w.say(""); w.settle()
+  if "wish1 holds always: by hand" not in str(w.furb.history) or "wish2" in str(w.furb.history): return f"in a worktree there stands {w.furb.history}"
+  w.does("await wish('message 0')\nawait wish('')")
+  if PATH in w.disk or 'id = "wish3"' not in w.disk[top] or 'tree = "side"' not in w.disk[top]: return f"a wish of a worktree stands in {w.disk}"
+  if "wish2" in str([t for t in w.furb.history + w.furb.inbox if "You rest" in t[1]]): return "it is asked to go on with what was asked elsewhere"
+
 def raced(texts, Walk):
   """A person proves a wish before the list holds it. It is refused, and never done with nothing that shows it."""
   w = _begun(texts, Walk)
@@ -199,4 +239,4 @@ def raced(texts, Walk):
   w.give(name, got); w.settle()
   if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
 
-SCENES = {"a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

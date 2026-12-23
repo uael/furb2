@@ -63,6 +63,11 @@ def _begun(*_): me.compact, me.floor = None, 0  # a copy has none of the program
 def _asked(kind, *_):
   if kind == "reply": me.asked = asyncio.get_running_loop().time()
 
+@on("kit")
+async def _came(*_):
+  """This kit can come to a past that is too long already."""
+  await _grown("")
+
 @on("created", "done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. An agent at rest chooses before its cache ends, since its next request writes all of it again."""
@@ -82,8 +87,3 @@ async def _grown(id, value=None, error=None):
   if spent is None or not keeps or not _due(settings["rest"]) or now > asked + keeps - 30: return
   await asyncio.sleep(asked + keeps - 30 - now)
   if getattr(me, "asked", asked) == asked and _due(settings["rest"]) and (len(asks) > 1 or any(t[0][0] == "@" for t in history)): await compact()
-
-@on("kit")
-async def _back(*_):
-  """This kit was off while the past grew."""
-  await _grown("")

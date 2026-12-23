@@ -16,7 +16,7 @@ Each rule has a planted fault that it must see, and a good crate in which it mus
 # requires-python = "==3.14.*"
 # dependencies = ["tree-sitter", "tree-sitter-rust"]
 # [tool.furb.contracts]
-# when = "change"
+# when = "commit"
 # reads = ["crates"]
 # ///
 import pathlib, sys

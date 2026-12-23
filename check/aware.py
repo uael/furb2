@@ -12,7 +12,7 @@ since its answer may be another one now. Of the replies in the logs of these ses
 # when = "asked"
 # builds = true
 # [tool.furb.awarely]
-# when = "change"
+# when = "commit"
 # reads = ["check", "text", "crates", "xtask"]
 # args = ["--control"]
 # ///

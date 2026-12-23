@@ -50,7 +50,7 @@ told before all.
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.walks]
-# when = "change"
+# when = "commit"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # args = ["600", "1"]
 # [tool.furb.plants]
@@ -105,7 +105,7 @@ PROGRAMS += [*SHARES * 2, *RING * 2, *[HELD, "globals().setdefault('box', asynci
 PLANTS = [
   ("the type of an ask is sent as Python prints it", "typed(answer_type), message", "repr(answer_type), message"),
   ("a file that nobody awaits is told whole", "if type(got) is Text else str(got)", "if False else str(got)"),
-  ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, True, 0, \"\"", "room.idle = True, True, True, 0"),
+  ("a message moves to a room that stays stuck", "room.idle, room.why = True, True, True, True, 0, \"\"", "room.idle = True, True, True, True, 0"),
   ("the cleanup of something lost breaks a close", "in [*calls.values()]: a.by", "in calls.values(): a.by"),
   ("a failing command counts as progress each time", '"failed" if a.exception() else value)', 'loop().row)'),
   ("what is printed again counts as progress", '  _new(p, re.sub(r"\\d+", "", text))\n', "  if p: p.idle = 0\n"),
@@ -136,11 +136,11 @@ PLANTS = [
   ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.owed, room.now, room.unread, room.idle, room.why = True, True, True, True, 0, \"\"\n", ""),
   ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
   ("a stop by name ends nothing", "stop\", id]: _force(id)", "stop\", id]: pass"),
-  ("what a show picks is told to nobody", "    try: a.space.run(seen.show, a.show)\n", "    try: pass\n"),
+  ("what a show picks is told to nobody", "    try: seen.told = a.space.run(seen.show, a.show) is None", "    try: pass"),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
   ("a stop of the room takes it away", "  if p.id != \"room\": end(p)\n", "  end(p)\n"),
   ("a kit with nothing to teach is told as an empty turn", "types.FunctionType)): to_inbox(f\"kit {name}\", told)", "types.FunctionType)) + \" \": to_inbox(f\"kit {name}\", told.strip())"),
-  ("what was printed stays for ever", 'to_inbox(f"from {program.get() or me.name}", text)', 'to_inbox(p.id if p else me.name, text)'),
+  ("what was printed stays for ever", '  who = f"from {program.get() or me.name}"', '  who = p.id if p else me.name'),
   ("what still runs is not named", "if hearer(x.by) is p]", "if x.by is None]"),
   ("a kit that comes again hears twice", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  new = ", "  new = "),
   ("a kit that is off still hears", "  for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]\n  _drop", "  _drop"),
@@ -164,6 +164,10 @@ PLANTS = [
   ("the end of what a command left is told to nobody", "      if p.who: a.space.run(send, ", "      if False: a.space.run(send, "),
   ("a model is asked with the turns that it had before it forgot", "      same = _same()\n", "      same = len(asked) if asked and asked[0] is history[0] else 0\n"),
   ("a command has no answer", '  if said or who[0] == "@": send("say", who, own, said or "done")', '  if False: send("say", who, own, said or "done")'),
+  ("a text that was shown is printed whole again", " if getattr(v, \"told\", 0) else str(v)", " if False else str(v)"),
+  ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
+  ("a build that fails in silence is a search", "re.search(r\"\\b(grep|rg|diff|cmp|test -\\w)\\b\", command)", "True"),
+  ("each print is a part of its own", "if inbox and inbox[-1][0] == who and", "if False and"),
   ("a reply is asked before the end of the program before it", " and (self.now or self.last not in running)", ""),
   ("a message waits for the end of a program", " and (self.now or self.last not in running)", " and self.last not in running"),
   ("what a program prints waits for each one before it", "self.last not in running", "not self.live(running)"),
@@ -418,7 +422,7 @@ class Walk:
 
   def put(self, path, text, cwd, base):
     """Write a file of furb itself, as the host does: only over the text that it was made from. Any other write changes nothing here."""
-    if path.startswith(".furb/"):
+    if ".furb/" in path or path.startswith("$FURB_HOME/"):
       if path in self.disk and hashlib.sha256(self.disk[path].encode()).hexdigest() != base: return f"{path} holds another text"
       self.disk[path] = text
 
@@ -661,6 +665,24 @@ def behind(texts, Walk):
   if not open_("reply"): return "a message waits for the end of a program"
   give("print('seen')")
   if not open_("reply"): return "what the last program printed waits for the end of the one before it"
+
+@own("what is printed of a text")
+def printed(texts, Walk):
+  """A text that was shown was printed whole again, a search that found nothing was a fault, and each print of a loop had a head of its own."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])
+  open_ = lambda *kinds: [n for n, a in w.open.items() if a[0] in kinds]
+  def give(code, *ends):
+    was = len(w.furb.history)
+    w.give(open_("reply")[0], [code, 100])
+    for end in ends: w.give(open_("read", "write", "bash")[0], end)
+    return "\n".join(t[1] for t in (w.furb.history + w.furb.inbox)[was:])
+  if "row 7" in give("t = await read('f', show=span(1, 2))\nprint(t, str(t))", "".join(f"row {n}\n" for n in range(1, 9))): return "a text that was shown is printed whole"
+  if "row 7" not in give("print(t.replace('row 1', 'row 0'))"): return "a text that a program changed is not printed"
+  if "row 7" in give("print(await write(t.replace('row 1', 'row 0')))", True): return "a text that was written is printed whole"
+  if "row 7" not in give("t.show(span())"): return "nothing prints all of a text that was shown"
+  give("print('found', repr(await bash('grep x f | head')))\nfor n in range(3): print(n)", [1, ""])
+  if [t[1] for t in w.furb.history if "found" in t[1] and t[0].startswith("from")] != ["found ''\n0\n1\n2"]: return f"the prints of one program are {w.furb.history[-4:]}"
+  if "exit 1" not in give("await bash('make -s')", [1, ""]): return "a build that fails in silence is no fault"
 
 @own("a copy of a program that waits")
 def left(texts, Walk):
