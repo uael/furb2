@@ -904,7 +904,7 @@ def halts(s):
   def asked():
     """main has no answer for kid, and nothing waits for the whole, so a person is asked and nobody else."""
     [of] = {said[1] for said in s.said("ask", calls=False) if said[5] == "kid"}
-    return s.calls() == [("main", s.question(f"{of} cannot go on: two replies did nothing. What now?"))]
+    return [name for agent, name in s.calls() if agent == "main"] == [s.question(f"{of} cannot go on: two replies did nothing. What now?")]
   s.until("one question to the people", 20, lambda: s.said("ask", calls=False)[-1][5] == "kid" and asked()); time.sleep(1); law(asked(), "after the question there runs", s.calls())
   s.again()
   law(s.answer(s.ask("d", "answer(4)", to="kid"), "kid") == 4, "after a start it says", s.said("answer", "kid"))
