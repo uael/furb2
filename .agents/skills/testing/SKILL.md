@@ -37,7 +37,6 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Give each planted fault a scene. The walks change with each new kit, program or event, so a fault that they alone see is missed one day by chance: this stopped the landing of a kit twice.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
 - A `try.py` runs its cases and its planted faults at once, each with a process, a server, a port and a folder of its own, and leaves no process behind.
-- A fault that needs one order of events gets a scene in the `check.py` of its kit: random walks meet that order less often with each kit that comes.
 - A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
 - The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.
 - A test that fails sometimes is a defect. Look for the race in the product first.

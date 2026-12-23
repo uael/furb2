@@ -5,7 +5,7 @@ each way to write its command, on every kit, and all must send the same events a
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
 words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit."""
-import inspect, json, os, re, sys
+import inspect, json, os, re, sys, typing
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
@@ -51,7 +51,7 @@ def settle(walk, keep):
     for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
-      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {}))))
+      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return

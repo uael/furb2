@@ -1,5 +1,4 @@
 """memory: the AGENTS.md, else CLAUDE.md, of each folder that you work in and of those above. You read each whole once, then what changed of it."""
-
 # What follows is in no text that you read at your start. await read("furb:kits/memory/mind.py", span()) shows it.
 import hashlib, itertools, pathlib
 held, seen, tops = vars(me).setdefault("memory", ({}, {}, {}))
