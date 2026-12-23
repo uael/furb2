@@ -93,6 +93,7 @@ held = [
   { law = "A key counts once, also after a kill.", case = "check/breaks.py people" },
   { law = "A command that began is taken up and never begun again.", case = "check/breaks.py orphan", at = "crates/furb-machine", line = 'map(|most| most - ran)', instead = 'map(|most| most - ran + 60.0)' },
   { law = "A stopped command does not run after a kill.", case = "check/breaks.py stops" },
+  { law = "A kit that an agent asked for as the daemon was killed is there after the start, and is never only told as given.", case = "check/breaks.py unkitted" },
   { law = "What a person sends stands once around cuts of the link.", case = "check/window.py once" },
   { law = "A fault stands at the line that made it, so no call that went well is done again.", case = "check/breaks.py no_json" },
   { law = "A show that raises never takes the result of a call that ran.", case = "check/orders.py a show that fails takes the result along" },
