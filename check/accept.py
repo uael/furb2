@@ -13,7 +13,7 @@ so a run that was cut goes on. A fault stays for its tree, also when a later run
   python3 check/accept.py                    each criterion that costs nothing and has no proof yet
   python3 check/accept.py --paid cached      one that asks a model
   python3 check/accept.py --owner amazes "<his words>"   what the owner said of it
-  python3 check/accept.py --broke b94e48c never-silent   the checks of now on the furb of that revision, where each must find a fault, or it
+  python3 check/accept.py --broke f5303fb never-silent   the checks of now on the furb of that revision, where each must find a fault, or it
                                              does not see what was repaired since. It keeps no proof
   python3 check/accept.py --control          the judge itself: a check that fails, hangs, is missing or shows no control, and a proof of another tree"""
 import json, os, pathlib, re, subprocess, sys, tempfile, time

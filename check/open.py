@@ -48,7 +48,7 @@ class Large(Play):
     began = time.monotonic()
     self.start(); self.peak()
     try:
-      self.until("door", 300, self.open)
+      self.until("socket", 300, self.open)
       self.answer(self.ask(key, "answer(n)"), most=300)
       took = time.monotonic() - began
       time.sleep(3)
@@ -93,7 +93,7 @@ def main():
     try:
       alone.works()
       plain, small = alone.opens("a")
-      alone.start(); alone.until("door", 60, alone.open)
+      alone.start(); alone.until("socket", 60, alone.open)
       alone.answer(alone.ask("c", "kept = b'x' * 150_000_000\nanswer(1)"), most=60)
       alone.answer(alone.ask("e", "total = 0\nfor i in range(4_000_000): total += i\nanswer(1)"), most=60); alone.end()
       slow, heavy = alone.opens("d")

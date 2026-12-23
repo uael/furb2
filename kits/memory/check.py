@@ -4,7 +4,7 @@ PROGRAMS = ["read('src/a.rs')", "await write((await read('src/deep/b.rs')).appen
 PLANTS = [
   ("a compaction loses the rules", '"message", "forget")', '"message")'),
   ("a copy trusts what it never read", "    while any(all(t is not part for t in history + inbox) for part, _ in told): told.pop()\n", "    pass\n"),
-  ("a copy trusts a change that its source alone had inbox of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
+  ("a copy trusts a change that its source alone had news of", "all(t is not part for t", "all(t[0] not in part[0] for t"),
   ("a change whose text is gone stands for it", "any(all(t is not part for t in history + inbox) for part, _ in told)", "told and all(t is not told[-1][0] for t in history + inbox)"),
   ("a compaction keeps a text and loses its change", '"from " * bool(old)', '"new " * bool(old)'),
   ("the rules are told twice", "if new != old and (old or", "if (old or"),
@@ -82,5 +82,5 @@ def forgets(texts, Walk):
   w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["forget([], 'in short')\nprint('and on')", 100]); settle()
   judge(w, w.rule)
 
-SCENES = {"a copy before the inbox of a change was read": copied, "a compaction before the inbox of a change was read": forgot,
+SCENES = {"a copy before the news of a change was read": copied, "a compaction before the news of a change was read": forgot,
   "rules outlive a compaction": forgets}

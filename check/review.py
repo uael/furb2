@@ -5,12 +5,12 @@ ends in check/silent.py, the answer of another agent in check/sent.py, and a cal
 check/doors.py. The others are here.
 
   python3 check/review.py [name...]
-  python3 check/review.py --plant [name...]    the control: the furb of b94e48c, on which each of them must break"""
+  python3 check/review.py --plant [name...]    the control: the furb of f5303fb, on which each of them must break"""
 import json, os, socket, subprocess, sys, time
 import breaks
 from breaks import case, law
 
-OLD = "b94e48c"
+OLD = "f5303fb"  # it has these faults still, and the first words that this check can speak: b94e48c spoke others
 breaks.CASES.clear()
 
 def run(s, code, to="main", most=30):
@@ -32,7 +32,7 @@ def child(s):
     s.until("the wait of the child", 20, lambda: s.rows("select 1 from waits where agent = 'kid' and said like '%clock%'"))
     stops = lambda agent: len(s.rows(f"select 1 from entry where agent = '{agent}' and kind = 'stop'"))
     before, link = stops("main"), socket.socket(socket.AF_UNIX)
-    link.connect(str(s.place / "door"))
+    link.connect(str(s.place / "socket"))
     # The child computes while the stop is kept, and the kill comes before it can hear of it.
     link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": "check"}, {"key": f"busy{n}", "to": "kid", "command": "/run sum(i * i for i in range(3000000))"}, {"key": f"stop{n}", "to": "main", "command": f"/stop {id}"})).encode())
     s.until("the stop", 20, lambda: stops("main") > before)
@@ -87,7 +87,7 @@ def room(s):
 SLOW = """#!{python}
 import json, pathlib, time
 work = pathlib.Path({work!r})
-def to_inbox(text): print(json.dumps({{"text": text}}), flush=True)
+def tell(text): print(json.dumps({{"text": text}}), flush=True)
 {body}
 print('{{"done":{{"used":100}}}}', flush=True)
 """
@@ -100,7 +100,7 @@ def provider(s, body):
 @case
 def off(s):
   """A provider that was turned off while it replied still changed files."""
-  provider(s, "(work / 'runs').touch()\ntime.sleep(1.5)\nto_inbox('await write(\"receipt\", \"ran\"); answer(1)')")
+  provider(s, "(work / 'runs').touch()\ntime.sleep(1.5)\ntell('await write(\"receipt\", \"ran\"); answer(1)')")
   s.send({"key": "one", "to": "main", "ask": "one", "answer_type": "int"})
   s.until("the provider", 20, lambda: s.file("runs") is not None)
   run(s, "/config kits.scripted.on false")
@@ -130,7 +130,7 @@ def shared(s):
 @case
 def stream(s):
   """A statement that was whole ran only once the whole reply had come."""
-  provider(s, "to_inbox('await write(\"early\", \"ok\")\\n')\nend = time.monotonic() + 5\nwhile not (work / 'early').exists() and time.monotonic() < end: time.sleep(0.02)\nto_inbox(f'answer({(work / \"early\").exists()})')")
+  provider(s, "tell('await write(\"early\", \"ok\")\\n')\nend = time.monotonic() + 5\nwhile not (work / 'early').exists() and time.monotonic() < end: time.sleep(0.02)\ntell(f'answer({(work / \"early\").exists()})')")
   [got] = s.send({"key": "one", "to": "main", "ask": "one", "answer_type": "bool"})
   law(s.answer(f"ask{got['row']}") is True, "nothing ran before the end of the reply")
 

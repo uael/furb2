@@ -17,10 +17,10 @@ FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
 OWN = sorted({name.rstrip("_") for path in FILES for name in re.findall(r"(?m)^@command\n(?:async )?def (\w+)", path.read_text())})
 HEARS = '      case "say", [to, "/", line]'
 # What is given, and what the window then shows. Bytes are for the terminal, and None is the end of the window.
-CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", b"]52;c;aGVhcmQ="), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one")}
+CASES = {"quit": ("/quit", None), "stop": ("/stop", r"stopped .*sleep 60"), "find": ("/find heard", "─ find ─"), "copy": ("/copy", b"]52;c;aGVhcmQ="), "help": ("/help", "• /write"), "config": ("/config", "Settings type to find one"), "wishes": ("/wishes", "Nothing is on the list")}
 DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r}, about='/')", "command": lambda line: f"/say about=/ {line}"}
 
-def given(name, link, root):
+def given(name, door, root):
   """One command through one door in a session of its own: nothing, or what is wrong."""
   line, sought = CASES[name]
   base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve()
@@ -30,7 +30,7 @@ def given(name, link, root):
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   env, side = {**os.environ, "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
-  furb = lambda text: side.append(subprocess.Popen([FURB, "message", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+  furb = lambda text: side.append(subprocess.Popen([FURB, "say", text], cwd=base / "room", env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
   w = Window(base, env=env)
   feed, wrote = w.stream.feed, bytearray()
   w.stream.feed = lambda got: (wrote.extend(got), feed(got))
@@ -38,7 +38,7 @@ def given(name, link, root):
     w.until("● script", 60)
     if name == "copy": w.type("go\r"); w.until("Worked for[^$]*heard", 20); w.rest(0.5)  # a window shows what a program tells before the log holds it
     if name == "stop": furb("/bash sleep 60"); w.until("sleep 60", 20); w.rest(0.5)
-    said = DOORS[link](line)
+    said = DOORS[door](line)
     if said: furb(said)
     else: w.type(line + "\r")
     if sought is None: ended(w)
@@ -68,7 +68,7 @@ def played(root, names, doors=DOORS):
 def real():
   """What the daemon does otherwise than the walks: how many kinds of call were asked, and what is wrong."""
   root, bad, s = pathlib.Path(os.environ.get("FURB_ROOT", ROOT)), [], Play("doors")
-  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bact\("(\w+)"', path.read_text())})
+  kinds = sorted({kind for path in [root / "text/engine.py", *root.glob("kits/*/agent.py")] for kind in re.findall(r'\bcall\("(\w+)"', path.read_text())})
   try:
     told = s.answer(s.ask("kinds", f"""told = {{}}
 for kind in {[*kinds, "nonesuch"]}:

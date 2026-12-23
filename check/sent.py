@@ -42,7 +42,7 @@ class Proxy:
 
   def stand(self):
     """Take the place of each new door of a daemon in one step, and leave it when that daemon is gone, so a client sees that nobody answers."""
-    link, real, new = (self.session / name for name in ("door", "real", "new"))
+    link, real, new = (self.session / name for name in ("socket", "real", "new"))
     while not self.over:
       try:
         now = link.stat().st_ino
@@ -67,7 +67,7 @@ class Proxy:
       except OSError:
         client.close(); self.note("nobody stands behind"); break
       self.note("a link"); threading.Thread(target=self.link, args=(client, behind), daemon=True).start()
-    if self.mine == mine: (self.session / "door").unlink(missing_ok=True); self.note("left the door")
+    if self.mine == mine: (self.session / "socket").unlink(missing_ok=True); self.note("left the door")
     server.close()
 
   def note(self, what): self.links.append(f"{time.monotonic() % 1000:.3f} {what}")
@@ -86,7 +86,7 @@ class Proxy:
         while got := a.recv(1 << 16):
           if bound and len(got) >= left[0]: b.sendall(got[:left[0]]); self.cuts += 1; self.note("a cut"); break
           if bound: left[0] -= len(got)
-          if self.plant and bound and b'"message"' in got and self.chance.random() < 0.05:
+          if self.plant and bound and b'"say"' in got and self.chance.random() < 0.05:
             client.sendall(b"".join(json.dumps({"kept": json.loads(line)["key"], "n": 1, "row": 1}).encode() + b"\n" for line in got.splitlines() if b'"message"' in line)); continue
           b.sendall(got)
       except (OSError, ValueError): pass
@@ -113,7 +113,7 @@ def scene(number, many, seed, plant):
     env = {**os.environ, "FURB_HOME": str(base / "home"), "USER": "bob"}
     for n in range(many):
       if n % 5 == 4:
-        one = subprocess.Popen([FURB, "message", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        one = subprocess.Popen([FURB, "say", f"told {n} end"], cwd=w.room, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
         said.append((n, one))
         if n % 10 == 9: time.sleep(chance.uniform(0, 0.02)); w.daemon(must=False); met["the daemon dies while furb say talks"] += 1
         continue
@@ -163,7 +163,7 @@ def answers():
       if last("main") == last("kid"): break
       s.send({"key": f"even{n}", "to": min(("main", "kid"), key=last), "stop": "nothing"})
     row = last("main") + 1
-    slow = subprocess.Popen([FURB, "message", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+    slow = subprocess.Popen([FURB, "say", '/run await asyncio.sleep(1.5); "-".join(["of", "main"])'], cwd=s.work, env=s.env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     try:
       s.until("the command of main", 30, lambda: s.rows(f"select 1 from entry where kind = 'command' and agent = 'main' and row = {row}"))
       [got] = s.send({"key": "quick", "to": "kid", "command": '/run "-".join(["of", "kid"])'})

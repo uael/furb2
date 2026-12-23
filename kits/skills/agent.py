@@ -16,7 +16,7 @@ async def listed(*_):
   """Say what each skill is for, when that changed, and give each as (what is said of it, its path, that of its code). The last place that holds a name wins."""
   found = me.skills = {}
   on = config("kits")
-  on.first = True
+  on.before_reply = True
   for path, text in await files([top + "/skills/*/SKILL.md" for top in PLACES], most=1500, before_reply=True):
     *_, kit, _, name, _ = path.split("/")
     front = defaultdict(str, re.findall(r"(?m)^ *(\w+): *(.*\S)", text.split("\n---")[0]))

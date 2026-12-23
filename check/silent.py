@@ -100,7 +100,7 @@ class Reader:
     while not self.over:
       link, rest = socket.socket(socket.AF_UNIX), b""
       try:
-        link.connect(str(self.play.place / "door")); link.settimeout(0.5)
+        link.connect(str(self.play.place / "socket")); link.settimeout(0.5)
         link.sendall(json.dumps({"who": "eve", "entries": 0, "last": 0}).encode() + b"\n")
         while not self.over:
           try: got = link.recv(1 << 20)

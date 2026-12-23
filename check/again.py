@@ -22,6 +22,12 @@ def sessions(homes):
     for log in sorted(home.glob("sessions/*/log")):
       if (home != usual or log.parent.name[:12] in own) and log.stat().st_size: yield home, log
 
+def speaks(log):
+  """Whether a log has the tables of now. furb refuses one from before its new words by name."""
+  db = sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)
+  try: return bool(db.execute("select 1 from sqlite_master where name = 'call'").fetchall())
+  finally: db.close()
+
 def copied(home, log, base):
   """A copy of a session with no saved page and no open call, at the place that a folder of its own has."""
   shutil.rmtree(base, ignore_errors=True)
@@ -53,7 +59,7 @@ def opened(base, place, agents, most=300):
       if daemon.poll() is not None: return f"the daemon ended: {(base / 'daemon.log').read_text()[-400:]}"
       if not link:
         link = socket.socket(socket.AF_UNIX)
-        try: link.connect(str(place / "door"))
+        try: link.connect(str(place / "socket"))
         except OSError: link.close(); link = None; time.sleep(0.05); continue
         link.settimeout(1)
         link.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "check", "entries": 1 << 40}, *({"key": f"again {agent}", "to": agent, "stop": "none"} for agent in agents)]).encode())
@@ -71,7 +77,9 @@ def opened(base, place, agents, most=300):
 
 def main():
   homes = [pathlib.Path(word) for word in sys.argv[1:]] or sorted((TMP / "v2-self").glob("*"))
-  found = [one for one in sessions(homes)]
+  all_logs = [*sessions(homes)]
+  found = [(home, log) for home, log in all_logs if speaks(log)]
+  if len(found) < len(all_logs): print(f"{len(all_logs) - len(found)} sessions are from before the words of now, and furb refuses to play them")
   if not found: print("FAULT no session of furb v2 on itself is found, so nothing is shown"); return True
   base, faults, all_, longest = TMP / f"furb-again/{os.getpid()}", [], 0, (0, None)
   for home, log in found:
