@@ -12,6 +12,7 @@ def shrinks(s):
   [chooses] = asked("'keep'"); s.again()
   s.gives("/answer {'keep': [], 'know': 'in short', 'skills_off': []} id=" + chooses)
   s.until("compaction", 30, lambda: s.said("forget")); s.again()
+  # who answers before the file was read again leaves the skill as it stood, and then what changed of it
   got = s.answer(s.ask("after", "await asyncio.sleep(0.3)", "answer([t for n, t in history + inbox if n.removeprefix('from ') == 'skill x'])"))
-  law(len(got) == 1 and "BODY of now," in got[0], "after the compaction the skill stands as", got)
+  law(sum("name: x" in t for t in got) == 1 and "BODY of now," in got[-1], "after the compaction the skill stands as", got)
   law(len(s.said("forget")) == 1 and len(asked("'keep'")) == 1, "the past was cut", len(s.said("forget")), "times after", asked("'keep'"))
