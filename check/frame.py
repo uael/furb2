@@ -30,7 +30,7 @@ def keep(out, room=".", seconds="seconds=40"):
   pathlib.Path(out).write_bytes(b"".join(b"%.4f %s\n" % row for row in rows))
   for _, line in rows:
     kind = next(iter(said := json.loads(line)), "")
-    if kind == "entry": kind = " ".join(["entry", said["entry"]["said"][0], *[said["entry"]["said"][1].rstrip("0123456789")] * (said["entry"]["said"][0] == "done")])
+    if kind == "entry": kind = " ".join(["entry", said["entry"]["said"][0], *[str(name).rstrip("0123456789") for name in said["entry"]["said"][1:2] if said["entry"]["said"][0] == "done"]])
     size[kind] += len(line); many[kind] += 1
   print(f"{len(rows)} lines, {sum(size.values()) / 1e6:.1f} MB\n" + "\n".join(f"{n / 1e6:9.2f} MB {many[k]:6} lines: {k}" for k, n in size.most_common(12)))
 

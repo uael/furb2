@@ -405,15 +405,26 @@ def told_value(v, most=200):
   if isinstance(v, list): return short(f"{many(len(v), 'item')}" + (f"   {told_value(v[0], most)}" if v else ""), most)
   return short(json.dumps(v, ensure_ascii=False), most)
 
+def unsaid(a, those):
+  """The lines that a program printed and that no call of it shows. A print or the end of a call can change them and no frame can, so they are worked out once for each."""
+  key = len(a.printed), len(those), sum(b.end is not None for b in those)
+  if getattr(a, "unsaid", ("",))[0] == key: return a.unsaid[1]
+  said = plain(a.printed[-MUCH:].split("Traceback (most recent call last)")[0]).strip("\n")
+  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
+  shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)[:MUCH * 8]) + " " + " ".join(str(w)[:MUCH] for w in b.words) for b in those if b.value) if said else ""
+  whole, part = {r.strip() for r in shown.split("\n")}, shown[:MUCH * 4]
+  rows = [r for r in said.split("\n") if r.strip() and r.strip() not in whole and r.strip() not in part]
+  if rows:
+    words_ = re.findall(r"\w+", " ".join(rows)); known = {*re.findall(r"\w+", shown)}
+    if len(words_) > 5 and sum(w in known for w in words_) > 0.7 * len(words_): rows = []  # it is what a call above gave, in another form
+  a.unsaid = key, rows
+  return rows
+MUCH = 40000  # letters: what a model reads of one text at most
+
 def said_last(a, those, bad, whole):
   """What a program printed, when no call of it shows the same."""
-  said = plain(re.split(r"Traceback \(most recent call last\)", a.printed)[0]).strip("\n")
   if "print(" not in str(a.value[0]) and not whole: return []
-  said = re.sub(r"(?m)^(\$ .*|[~\w./-]+), \d+ of \d+ lines$\n?|^@\d+$\n?", "", said)  # the head of an output that a line above shows
-  shown = "\n".join(plain(str(b.value[1] if b.kind == "bash" else b.value)) + " ".join(map(str, b.words)) for b in those if b.value)
-  rows = [r for r in said.split("\n") if r.strip() and r.strip() not in shown]
-  words_ = re.findall(r"\w+", " ".join(rows)); known = {*re.findall(r"\w+", shown)}
-  if len(words_) > 5 and sum(w in known for w in words_) > 0.7 * len(words_): return []  # it is what a call above gave, in another form
+  rows = unsaid(a, those)
   if not rows or bad and not whole and len(rows) < 2: return []
   return [text(("\n".join(rows), "dim"), lead=("  ⇢  ", "faint aside"), char=True, most=60 if whole else 4, tail=True)]
 

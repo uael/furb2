@@ -97,7 +97,7 @@ def many(n, one): return f"{n} {one}" + "s" * (n != 1)
 def short(value, most=200):
   line = " ".join(str(value).split())
   return line if len(line) <= most else line[:most - 1] + "…"
-def plain(value): return re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value).replace("\r\n", "\n")
+def plain(value): return (re.sub(r"\x1b(\[[0-?]*[ -/]*[@-~]|\][^\x07\x1b]*(\x07|\x1b\\)|.)", "", value) if "\x1b" in value else value).replace("\r\n", "\n")
 
 INLINE = re.compile(r"`([^`\n]+)`|\*\*(.+?)\*\*|(?<![\w*])\*([^*\s][^*\n]*)\*(?!\w)|\[([^\]\n]+)\]\(([^)\s]+)\)|(https?://[^\s)>\]]+)")
 def inline(line, base=""):
