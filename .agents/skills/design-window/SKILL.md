@@ -1,0 +1,93 @@
+---
+name: design-window
+description: Use before you change or judge what the window is made of: its sandbox, its widgets and what a kit can change of them, what may speak for a person, the signs of the input, or its link to a session at home or far.
+---
+# Decisions: the window
+
+How to draw a widget and judge it stands in `window`. How a decision is taken stands in `design`.
+
+## The window
+
+| Option | Weight | Why |
+|---|---|---|
+| **The window is a sandbox of its own: its widgets are Python, and Rust lays out and draws** | 88 | The parts of furb and those of a kit are the same thing, so a kit can change all that a person sees. A fault ends one step and never the window. A new widget needs no build. |
+| A view runs in a copy of the sandbox of the agent | 64 | It sees the names of the agent, but each key needs a copy and a way through the daemon. |
+| Rust draws the window, and a kit fills named places | 48 | Safe and simple, but each new wish waits for a new place. |
+| Code of the kit runs free in the client, as in Pi | 40 | The most freedom, but a fault stops the window, and a part can reach the whole machine. |
+
+- Each window runs one sandbox in the interpreter that agents run in. Its events are the entries of the session, keys, clicks, the size and the time. It
+  gives back a tree of widgets, and what the person sends.
+- Each part has a public name, also each part of furb. A kit adds one beside it, wraps it, replaces it or hides it, by that name. When two
+  kits replace the same part, a stated order decides, and the window names the other.
+- A widget can hold keys and state, and it can be a command, a completion, an overlay, a dialog, a theme, the look of a call or a message,
+  and the input itself.
+- Rust keeps the layout, the width of a text, the terminal and images. One layout function alone hides rows, and it says how many.
+- Only a step that a key or a click began can send something in the name of the person.
+- A kit has one file for the agent and one for the window, since they run in two sandboxes. They speak by events, and by nothing else.
+
+In the input, one sign opens each kind of name, and completes it as it is typed:
+
+| Sign | What it names |
+|---|---|
+| `/` | A command, of furb or of a kit. It acts at once, and no model reads it |
+| `$` | A skill. The agent reads it, with its code, before it answers the message |
+| `@` | A person, an agent, or a file with its lines |
+
+`$` counts only before the name of a skill that the agent can load, so a text such as `$HOME` stays a text.
+
+A widget can start a program of its kit beside the window, where the person sits, since his microphone is there and the session can run
+elsewhere (88). Refused: a job of the session (50), which runs on the machine of the session. Both speak in lines of JSON, and the end of what
+it reads ends it. While it says that it is busy, no newer furb cuts it. A kit that came with a folder starts one only once the person turned
+it on for that folder (86), since a folder that he only opened would else hear him.
+
+Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
+percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
+Only a key or a click of a person speaks in his name, and the host alone knows which step holds one: `sent.rs` lets a line out in such a step, or
+when that very line began in one before (90). The state of the widgets as the proof (30) can be written by any widget. Words that come after
+the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that
+moves, a wheel, a focus or a key that goes up is no act of his.
+
+What a person sees of an agent, settled on a real session that a person judged:
+
+| Question | Taken | Weight, and what lost |
+|---|---|---|
+| What a program shows | One row for each act: the act as its shortest Python, and at its right what came of it. Six rows at most, the last ones. A press on a row opens all of it there, and the arrow opens the whole source | 90. The source with each output under it (45): it filled 40 rows, and the answer stood below them. One folded row (70): he wants to see the program live |
+| Where an answer is typed | Always in the input, which turns amber while a question has the keys. The card never changes its height | 88. In the card, with the input gone (40): the card moved under the pointer, so a second press missed |
+| Where a notice stands | In the empty row under the room, while nothing runs | 85. A row of its own (50): the room moved for `copied 1 line` |
+| What gets shorter at the end of the room | It leaves empty rows, which what comes next fills | 88. The rows above move down (30). A block that keeps its greatest height (60): empty plates stay for good |
+| The list of agents | It stands once a second agent works, until a person says otherwise with ctrl+b | 82. Always (45): 35 columns for one line |
+| A word of an answer that streams | It shows once it is whole | 84. Letter by letter (60): the part stands on a row that the whole does not fit, then leaves it |
+
+Frames, plates and tables are Python in `window/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
+needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
+
+### What stands beside the room
+
+| Question | Decision | Weight |
+|---|---|---|
+| When the list of the agents stands | At the right of the room, from 110 columns on, once a second agent works. `ctrl+b` shows or shuts it, and under 110 columns opens it over the room | 86. Always (60): with one agent it takes 35 columns for one line |
+| What a card says | Who needs a person first, then who works, then who rests. Two rows while an agent asks or works, one at rest | 84. The same rows for all (55): the list was too crowded in furb-land |
+| When an agent works | While an ask of it is open, also between two replies | 88. While a reply runs (50): the card flaps |
+| What a press on an agent does | The room shows its work alone, messages go to it, and `esc` goes back. `main` shows what others say to people, and not their programs | 84. The work of all in one room (62) |
+| Who measures the width of the room | `me.width` is what the list leaves of `me.wide`, so no other widget changes | 88. Each widget asks what stands beside it (40) |
+| Where its code stands | `window/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
+
+The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its counts and its bar (88). What fills
+it opens above these rows (84, below them 62), so the second press at one place folds it again. Under 110 columns it stands
+in the top row. The session says how many bytes each part has, `{"look": k, "to": agent, "context": true}`, and the window scales them to the
+tokens that the provider counted (86). A tokenizer for each model (40) is a table of its own that no provider keeps for us, and the size of the
+turns alone, counted in the window (45), needs the whole past there. After a cut and before the first answer the number is an estimate, `≈`.
+
+The price is about 32 MB for each window.
+
+The window reaches each session through one command that speaks lines of JSON on its stdin and stdout: `furb socket` at home, and
+`ssh <machine> furb socket` elsewhere (82 to 88, by the two who own its sides). It has the form of a program of a kit, so one piece of code starts,
+reads and ends both. A thread that joins the socket at home, beside another way for what is far (60), is the same work twice. The caller of the
+crate gives the command and the first line, so the window knows no machine and no path of a daemon. A link that ends starts again after 0, 1, 2, 4, 8
+and then each 15 seconds, and one that says nothing to a sign each 10 seconds counts as ended.
+
+## What proved false
+
+Each was believed, and a run or a question showed it false.
+
+- **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.

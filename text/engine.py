@@ -727,19 +727,19 @@ def _order(who, line, why=""):
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
-  own, (name, rest) = program.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
+  failed, own, (name, rest) = True, program.get(), (line.removeprefix("/").split(None, 1) + ["", ""])[:2]
   try:
     if why: raise Refused(why)
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
-    told = "" if got is None else got if isinstance(got, str) else repr(got)
+    told, failed = "" if got is None else got if isinstance(got, str) else repr(got), False
   except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
   if told: to_inbox(f"from {own}", shorten(told, 2000))
   said = shorten("\n".join([*seen, told]).strip())
-  if said or who[0] == "@": send("say", who, own, said or "done")  # an agent knows by its call that it came
+  if said or who[0] == "@": send("say", who, own, said or "done", failed)  # an agent knows by its call that it came
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""
