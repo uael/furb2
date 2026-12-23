@@ -106,7 +106,7 @@ fn now() -> f64 {
 
 /// Whether an event is something that a person did. A pointer that moves, a wheel, a focus or an answer of the terminal says nothing for him.
 fn presses(event: &str) -> bool {
-  ["[\"key\",", "[\"type\",", "[\"paste\",", "[\"click\","].iter().any(|kind| event.starts_with(kind)) && !event.starts_with("[\"key\",\"wheel")
+  ["[\"key\",", "[\"type\",", "[\"paste\",", "[\"click\",", "[\"menu\","].iter().any(|kind| event.starts_with(kind)) && !event.starts_with("[\"key\",\"wheel")
 }
 
 fn who() -> String {
