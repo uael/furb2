@@ -4,10 +4,10 @@ def unsent(s):
   def last(agent="main"): return max((s.place / agent / "jobs").glob("reply*[0-9]/ask.json"), key=row, default=None)
   def holds(when, *said_, agent="main"):
     """What the program of the last request got is all that the log holds up to there, and each word of the person stands in it once."""
-    path, past = last(agent), []
+    path, got = s.until("what the last request holds", 30, lambda: (at := last(agent)) and at.exists() and [(at, json.loads(at.read_text())["history"])])[0]
+    past = []
     asks = s.rows("select row, said from entry where kind = 'reply' and cause > 0 order by row", agent)
     for at, (_, _, _, same, new) in ((at, json.loads(said)) for at, said in asks if at <= row(path)): past = past[:same] + new
-    got = json.loads(path.read_text())["history"]
     law(got == past, when, "the model is asked with", len(got), "of", len(past), "turns:", str(got)[:300])
     law(all(sum(text == word for _, text in got) == 1 for word in said_), when, "it is asked with", str([text[:40] for _, text in got]))
   def idle(): return not any(name.startswith("reply") for _, name in s.calls())

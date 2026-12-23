@@ -134,6 +134,21 @@ class Play(Session):
     number = int(number if isinstance(number, int) else self.until(f"number in {number}", most, lambda: self.file(number)))
     self.until(f"end of process {number}, which was stopped,", most, lambda: subprocess.run(["ps", "-p", str(number)], capture_output=True).returncode)
 
+  def asks(self):
+    """What the program of each reply was given is all that the log holds up to there, and each word of a person stands in it, whatever failed before."""
+    for path in sorted(self.place.glob("*/jobs/reply*[0-9]/ask.json")):
+      agent, at = path.parts[-4], int(path.parent.name[5:])
+      rows = self.rows(f"select row, kind, said from entry where kind in ('reply', 'message') and undone is null and row <= {at} order by row", agent)
+      if not rows or rows[-1][0] != at: continue  # who went back to before it asks anew
+      try: past, words, got = [], [], json.loads(path.read_text())["history"]
+      except FileNotFoundError: continue  # the folder of a reply that was stopped goes at once
+      for _, kind, said in rows:
+        said = json.loads(said)
+        if kind == "reply": past = past[:said[3]] + said[4]
+        elif said[1][:1] == "@": words.append(said[4])
+      law(got == past, f"{path.parent.name} of {agent} is asked with", len(got), "of", len(past), "turns:", str(got)[:300])
+      if lost := [word for word in words if len(word) < 40000 and not any(word in text for _, text in got)]: law(False, f"{path.parent.name} of {agent} is asked without the words", lost, "in", str(got)[:300])
+
   def question(self, text):
     """The name of the call that asks people this."""
     return self.until(f"question {text}", 20, lambda: [f"ask{row}" for row, said in self.rows("select row, said from entry where kind = 'ask' and cause > 0") if json.loads(said)[4] == text])[0]
@@ -1138,7 +1153,7 @@ def full(s):
   s.env, s.place = own; s.begin_again()
 
 @case
-def job_folders(s):
+def leftovers(s):
   """The folder of each job stayed for ever, and that of a reply held its whole conversation: 64 of the 118 MB of a session of 80 minutes."""
   (s.folder / "h/kits/scripted/words").write_text("\n---\n".join(['await bash("true")'] * 6 + ['answer("done")']))
   [got] = s.send({"key": "r", "to": "main", "ask": "r"})
@@ -1602,6 +1617,7 @@ def play(name):
     s = Play(name)
     CASES[name](s)
     fault = s.daemon.poll() is not None and f"the daemon ended by itself: {s.told()}"
+    s.asks()
   except Exception as why: fault = f"{type(why).__name__}: {why}"
   finally:
     if s: over(s)
