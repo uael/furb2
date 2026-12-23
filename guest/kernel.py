@@ -85,16 +85,34 @@ class Loop(asyncio.AbstractEventLoop):
 
 loop, lost = Loop(), []
 
-def detach(every=True):
-  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup. With every=False what a kit runs goes on."""
-  own = lambda context: every or context.get(program, "")
+def detach(own=lambda context: True):
+  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup. own picks by their context what goes, and all else goes on."""
   tasks = {t for t in asyncio.all_tasks(loop) if own(t.get_context())}
   for t in tasks:
     on = t._fut_waiter
     for f in [f for f, _ in on._callbacks or () if getattr(f, "__self__", None) is t] if on is not None else (): on.remove_done_callback(f)
   lost.append((tasks, [h for h in loop.ready if own(h._context)], [one for one in loop.timers if own(one[2]._context)]))
   loop.ready, loop.timers = deque(h for h in loop.ready if not own(h._context)), sorted((one for one in loop.timers if not own(one[2]._context)), key=lambda one: one[:2])
-  furb.running.clear()
+  for t in [t for t in furb.running.values() if t in tasks]: del furb.running[t.id]
+
+def leave(text, own=lambda context: context.get(program, "")):
+  """Let programs go with none of their code run, and say so to who waits for them."""
+  left = [t for t in furb.running.values() if own(t.get_context())]
+  detach(own)
+  furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
+  for t in left:
+    furb.heir(t.by).news = True
+    if who := getattr(t, "who", ""):
+      back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
+
+def rest():
+  """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
+  loop.drain()
+  for _ in range(3):
+    stuck = furb.free()
+    loop.drain()
+    if not stuck: return
+  if stuck := {t.id for t in furb.free() or ()}: leave(f"no step: {', '.join(sorted(stuck))} waited for what nothing brings, and went on after it was stopped", lambda context: context.get(program, "") in stuck)
 
 def untied():
   """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
@@ -131,13 +149,7 @@ def undone(text, which=None):
   if which in furb.running: furb.running[which].cancel(text)
   elif isinstance(which, str): furb.say("furb", text); furb.prompts["room"].news = True
   else:
-    left = [*furb.running.values()]
-    detach(which is True)
-    furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
-    for t in left:
-      furb.heir(t.by).news = True
-      if who := getattr(t, "who", ""):
-        back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
+    leave(text, *[lambda context: True] * (which is True))
     for a in furb.acts.values():  # who awaited it is gone, so its end is told
       if a.by:
         a.heard = False
@@ -190,9 +202,7 @@ def step(data):
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
   else: furb.hear(*event)
-  loop.drain()
-  furb.free()
-  loop.drain()
+  rest()
   while furb.turn(): loop.drain()
   waits = {p.id: furb.waits(p) for p in furb.prompts.values() if p.id != "room"}
   asyncio._set_running_loop(None)

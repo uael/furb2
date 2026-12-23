@@ -64,6 +64,8 @@ pub struct Event {
   pub said: String,
   /// The acts that end with this event, each by its mind and its name.
   pub settles: Vec<(String, String)>,
+  /// The files whose text it brings whole, each by its path and its digest. The mind knows them once this event is kept, and not before.
+  pub saw: Vec<(String, String)>,
   /// The connection that waits to hear that the event is kept, with the key that it used. The log does not keep it.
   pub client: Option<(u64, String)>,
 }
@@ -175,7 +177,7 @@ impl Log {
   ///
   /// The event takes the row of `step`, and its acts take the rows after it, in their order. Each of `acts` is a JSON array that begins
   /// with its kind. `waits` is JSON too, and says what each open prompt of the mind waits for from now on. The acts that the event
-  /// settles end with it.
+  /// settles end with it, and the mind knows the files that it brings.
   ///
   /// Nothing may do an act before this returned, so whatever happens outside has its reason in the log.
   pub fn took(&mut self, step: &Step, acts: &[Box<RawValue>], waits: &str) -> Result<Vec<Open>> {
@@ -220,8 +222,8 @@ impl Log {
     acts::state(&self.db, mind, name, state)
   }
 
-  /// Whether an act was told to stop, which its state [`STOP`] says. It stays open until nothing of it runs, and its mind does not
-  /// hear of that end.
+  /// Whether an act was told to stop, which its state [`STOP`] says. It stays open until nothing of it runs, or until the mind that it
+  /// asked has heard of the stop. Its own mind does not hear of that end.
   pub fn stopped(&self, mind: &str, name: &str) -> Result<bool> {
     acts::stopped(&self.db, mind, name)
   }
@@ -319,12 +321,7 @@ impl Log {
     minds::save(&mut self.db, mind, saved, pages)
   }
 
-  /// Keeps which text of a file a mind knows, by its digest.
-  pub fn saw(&self, mind: &str, path: &str, digest: &str) -> Result<()> {
-    minds::saw(&self.db, mind, path, digest)
-  }
-
-  /// The digest of the text that a mind knows of a file.
+  /// The digest of the text that a mind knows of a file, which the last event that brought it gave in [`Event::saw`].
   pub fn seen(&self, mind: &str, path: &str) -> Result<Option<String>> {
     minds::seen(&self.db, mind, path)
   }

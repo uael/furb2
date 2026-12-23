@@ -5,14 +5,14 @@
 //!
 //! # How a mind changes a file
 //!
-//! 1. [`read`] or [`find`] gives the mind a text. [`Got::seen`] holds the digest of that text, which the caller keeps for the mind.
-//! 2. [`plan`] takes the new text and the digest that was kept. When another text stands there by now, or the mind never read the file,
-//!    it refuses, so a mind never writes over what it does not know. Nothing is written yet.
+//! 1. [`read`] or [`find`] gives the mind a text. [`Got::seen`] holds the digest of that text, which the caller keeps once the mind has it.
+//! 2. [`plan`] takes the new text and its [`Basis`]. When another text stands there by now, or the mind never read the file, it refuses,
+//!    so a mind never writes over what it does not know. Nothing is written yet.
 //! 3. The caller keeps [`Change::before`] and [`Change::after`] where a kill does not reach them. Then it calls [`Change::make`].
-//! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made.
+//! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made, and clears what the kill left.
 //!
-//! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: [`replace`] is the one way to
-//! write a file that something reads later, and [`Change::make`] uses it too.
+//! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: a new one takes its place whole,
+//! by [`replace`] for the files of furb and by [`Change::make`] for those that others write too.
 //!
 //! Each function here waits for the disk. A caller that must not wait runs it on another thread.
 
@@ -59,6 +59,15 @@ pub struct Got {
   pub seen: Vec<(String, String)>,
 }
 
+/// What gives a mind the right to put a new text in the place of a file.
+#[derive(Debug)]
+pub enum Basis {
+  /// The digest of the text that the new one was made from. That text must still stand there.
+  Made(String),
+  /// The digest that the mind last had of the file, or nothing when it never read it. A file that is gone by now is made anew.
+  Seen(Option<String>),
+}
+
 /// A new text for one file, checked but not written.
 #[derive(Debug)]
 pub struct Change {
@@ -88,15 +97,15 @@ pub fn find(places: &Places, wanted: &Wanted) -> Got {
 
 /// Checks that a mind may put `new` in the place of the file at `real`, and writes nothing.
 ///
-/// `seen` is the digest that the mind last had of this file. A file that is not there yet needs none. `path` is the name that the mind
-/// gave, for the words of a refusal.
-pub fn plan(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Answer<Change> {
-  texts::plan(real, path, new, seen)
+/// It refuses a file that nobody may write, as its permissions say. `path` is the name that the mind gave, for the words of a refusal.
+pub fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Answer<Change> {
+  texts::plan(real, path, new, basis)
 }
 
 /// Whether a change stands on the disk, for one that a kill may have cut off.
 ///
-/// It fails when the file holds neither the old text nor the new one, since someone else wrote it then.
+/// It fails when the file holds neither the old text nor the new one, since someone else wrote it then. A text of someone else that the
+/// change had just replaced is put back first.
 pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<bool> {
   texts::stands(path, before, after)
 }
@@ -134,7 +143,8 @@ impl Places {
 impl Change {
   /// Writes the new text, and gives its length for the mind.
   ///
-  /// The file is read once more right before, since a command can have changed it after [`plan`]. Then this refuses.
+  /// It refuses when a command or a person changed the file after [`plan`], at any moment up to the end of the write, and their text
+  /// stays. A disk that cannot exchange two files in one step leaves a gap of some microseconds.
   pub fn make(&self) -> Answer<Got> {
     texts::make(self)
   }

@@ -1,6 +1,6 @@
 //! The texts that go into a mind and come out of it.
 
-use crate::files::{Answer, Change, Got, Places, Wanted, digest, place::{named, names}, replace};
+use crate::files::{Answer, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole};
 use serde_json::json;
 use std::{fs, io, path::{Path, PathBuf}};
 
@@ -57,26 +57,30 @@ pub(crate) fn find(places: &Places, wanted: &Wanted) -> Got {
   Got { value: json!(value), seen }
 }
 
-pub(crate) fn plan(real: PathBuf, path: &str, new: String, seen: Option<&str>) -> Answer<Change> {
+pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Answer<Change> {
   let before = text(&real).map_err(of(path))?.map(|text| digest(text.as_bytes()));
-  if let Some(now) = &before {
-    match seen {
-      None => return Err(format!("{path} stands already, and you never read it: read it first")),
-      Some(old) if old != now => return Err(format!("{path} holds another text than the one that yours was made from: read it again")),
-      Some(_) => {}
-    }
+  let after = digest(new.as_bytes());
+  match (&before, basis) {
+    // A text that is no change of another one makes its file, whether one stood there before or not.
+    (None, Basis::Made(old)) if *old != after => return Err(format!("{path} is gone, and yours was made from the text that stood there: write({path:?}, str(text)) makes it anew")),
+    (Some(_), Basis::Seen(None)) => return Err(format!("{path} stands already, and you never read it: read it first")),
+    (Some(now), Basis::Made(old) | Basis::Seen(Some(old))) if old != now => return Err(format!("{path} holds another text than the one that yours was made from: read it again")),
+    _ => {}
   }
-  Ok(Change { path: real, before, after: digest(new.as_bytes()), text: new })
+  if fs::metadata(&real).is_ok_and(|found| found.permissions().readonly()) {
+    return Err(format!("{path} is read-only: chmod u+w it first, if you may"));
+  }
+  Ok(Change { path: real, before, after, text: new })
 }
 
 pub(crate) fn make(change: &Change) -> Answer<Got> {
   let path = change.path.display().to_string();
-  // Something else than furb can write here too, such as a command, so what stood there is read once more at the last moment.
-  if text(&change.path).map_err(of(&path))?.map(|text| digest(text.as_bytes())) != change.before {
-    return Err(format!("{path} changed while it was written: read it again"));
+  // Something else than furb can write here too, such as a command.
+  if whole::put(&change.path, change.text.as_bytes(), change.before.as_deref(), &change.after).map_err(|why| format!("{path}: {why}"))? {
+    Ok(made(change))
+  } else {
+    Err(format!("{path} changed while it was written: read it again"))
   }
-  replace(&change.path, change.text.as_bytes()).map_err(|why| format!("{path}: {why}"))?;
-  Ok(made(change))
 }
 
 pub(crate) fn made(change: &Change) -> Got {
@@ -84,6 +88,7 @@ pub(crate) fn made(change: &Change) -> Got {
 }
 
 pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<bool> {
+  whole::cleared(path, before, after).map_err(|why| format!("{}: {why}", path.display()))?;
   let now = text(path)?.map(|text| digest(text.as_bytes()));
   if now.as_deref() == Some(after) {
     Ok(true)

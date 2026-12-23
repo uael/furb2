@@ -1,6 +1,6 @@
 //! How an event and its acts come into the log.
 
-use crate::{Open, Result, Step};
+use crate::{Open, Result, Step, minds::saw};
 use furb_machine::files::digest;
 use rusqlite::{Connection, OptionalExtension as _, Transaction, params};
 use serde_json::value::RawValue;
@@ -25,6 +25,9 @@ pub(crate) fn took(db: &mut Connection, step: &Step, acts: &[Box<RawValue>], wai
   put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
   spend(&to, mind, &event.said)?;
   settled(&to, &event.settles)?;
+  for (path, digest) in &event.saw {
+    saw(&to, mind, path, digest)?;
+  }
   let mut open = Vec::new();
   for (act, place) in acts.iter().zip(row + 1..) {
     let said = act.get();

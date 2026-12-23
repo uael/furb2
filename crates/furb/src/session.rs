@@ -9,7 +9,7 @@ use crate::{
   shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_machine::files::{self, Answer, Change, Got, Places, Wanted};
+use furb_machine::files::{self, Answer, Basis, Change, Got, Places, Wanted};
 use furb_agent::{Guest, Heap, Said, Stopped};
 use furb_machine::job::{self, How, Keeper, Spec};
 use furb_log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind};
@@ -37,7 +37,7 @@ pub(crate) enum Task {
   Job { act: Name, folder: PathBuf, reply: bool },
   Read { act: Name, places: Places, path: String, cwd: String },
   Files { act: Name, places: Places, wanted: Wanted },
-  Plan { act: Name, real: PathBuf, new: act::Write, seen: Option<String>, was: Option<(PathBuf, Option<String>, String)> },
+  Plan { act: Name, real: PathBuf, new: act::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
   Make { act: Name, change: Change },
   Set { act: Name, config: Box<Config>, shipped: Shipped, places: Places, one: act::Setting },
   Accept(Rc<UnixListener>),
@@ -147,7 +147,7 @@ struct Turns {
 enum Written {
   /// The change, known whole: the file, the digest of what stood there, and that of the new text. A kill can have left either.
   Planned(PathBuf, Option<String>, String),
-  /// What its mind had last seen there when it made the act. What it sees while the write waits for its turn gives no new right.
+  /// What its mind had last seen there at the step that made the act. What comes after that step gives no new right.
   Seen(Option<String>),
 }
 
@@ -220,12 +220,12 @@ async fn run(task: Task) -> Done {
     Task::Job { act, folder, reply } => Done::Ended { got: worked(folder, reply).await, act },
     Task::Read { act, places, path, cwd } => Done::Ended { act, got: apart(move || files::read(&places, &path, &cwd)).await },
     Task::Files { act, places, wanted } => Done::Ended { act, got: apart(move || Ok(files::find(&places, &wanted))).await },
-    Task::Plan { act, real, new, seen, was } => {
+    Task::Plan { act, real, new, basis, was } => {
       let planned = apart(move || {
         if let Some((path, before, after)) = was && files::stands(&path, before.as_deref(), &after)? {
           return Ok(Err(Got { value: json!(true), seen: vec![(path.display().to_string(), after)] }));
         }
-        files::plan(real, &new.path, new.text, seen.as_deref()).map(Ok)
+        files::plan(real, &new.path, new.text, &basis).map(Ok)
       }).await;
       match planned {
         Ok(Ok(change)) => Done::Planned { act, change },
@@ -463,6 +463,11 @@ impl Session {
 
   /// The end of an act, as its mind hears it.
   fn end(&mut self, act: &Name, got: Answer<Value>, also: Option<Name>) {
+    self.bring(act, got, also, Vec::new());
+  }
+
+  /// The end of an act with the files whose text it brings, which its mind knows once it has heard it.
+  fn bring(&mut self, act: &Name, got: Answer<Value>, also: Option<Name>, saw: Vec<(String, String)>) {
     let (mind, name) = act;
     let said = match got {
       Ok(value) => json!(["done", name, value, null]),
@@ -473,7 +478,7 @@ impl Session {
       return;
     }
     let settles = [Some(act.clone()), also].into_iter().flatten().collect();
-    self.hear(mind, Event { mind: mind.clone(), key, said: said.to_string(), settles, client: None });
+    self.hear(mind, Event { mind: mind.clone(), key, said: said.to_string(), settles, saw, client: None });
   }
 
   /// Tell who said an event that it is kept, with its place, or why it changes nothing.
@@ -555,7 +560,7 @@ impl Session {
         self.unheard(&step.event)?;
         Ok(Vec::new())
       }
-      Done::Stepped { heap, step, said } => match said {
+      Done::Stepped { heap, step, said } => match said.and_then(|said| self.lives(&step, &said).map(|()| said)) {
         Ok(said) => self.stepped(heap, &step, &said),
         Err(why) => {
           drop(heap);
@@ -625,18 +630,28 @@ impl Session {
     if self.log.stopped(&act.0, &act.1)? {
       self.settle(&[act])?;
     } else if self.open.contains_key(&act) {
-      let got = match got {
-        Ok(got) => {
-          for (path, digest) in got.seen {
-            self.log.saw(&act.0, &path, &digest)?;
-          }
-          Ok(got.value)
-        }
-        Err(why) => Err(why),
-      };
-      self.end(&act, got, None);
+      match got {
+        Ok(Got { value, seen }) => self.bring(&act, Ok(value), None, seen),
+        Err(why) => self.end(&act, Err(why), None),
+      }
     }
     Ok(next.into_iter().collect())
+  }
+
+  /// Whether each open prompt of a mind waits for something that can come: an act that is open after this step, or a moment. A step that
+  /// leaves one with nothing would leave it silent for ever, so it is undone.
+  fn lives(&self, step: &Step, said: &Said) -> Result<(), Stopped> {
+    let (mind, settles) = (&step.event.mind, &step.event.settles);
+    let waits: BTreeMap<String, Vec<String>> = serde_json::from_str(&said.waits.to_string()).map_err(|why| Stopped::Raised(why.to_string()))?;
+    let new: Vec<String> = said.acts.iter().zip(step.row + 1..).map(|(act, row)| format!("{}{row}", kind(act.get()))).collect();
+    let comes = |name: &String| {
+      let act = (mind.clone(), name.clone());
+      name == "clock" && said.clock.is_some() || new.contains(name) || self.open.contains_key(&act) && !settles.contains(&act)
+    };
+    match waits.iter().find(|(_, names)| names.is_empty() || !names.iter().all(comes)) {
+      Some((prompt, names)) => Err(Stopped::Raised(format!("{prompt} would wait for ever, since nothing that is open brings {names:?}"))),
+      None => Ok(()),
+    }
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
@@ -780,6 +795,7 @@ impl Session {
           "answer" => json!(["done", words.get(2), null, told]).to_string(),
           _ => undone(json!("")),
         };
+        event.saw.clear();  // the fault comes in the place of what the act brought
         if event.client.is_some() {
           self.tell(&event, Err(told.to_owned()));
           (event.key, event.client) = (None, None);
@@ -847,6 +863,12 @@ impl Session {
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
       Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted: wanted.into() })),
       Ok(Act::Write(one)) => return self.plan(act, one, state),
+      Ok(Act::Prompt(one)) if state.as_deref() == Some(STOP) => {
+        if self.minds.contains_key(&one.to) {
+          self.pass(&act, &one);
+        }
+        self.recall(act, &one.to)?;
+      }
       Ok(Act::Prompt(one)) => self.pass(&act, &one),
       Ok(Act::Close(one)) => self.close(act, &one)?,
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
@@ -887,25 +909,25 @@ impl Session {
     let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
     let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
     let said = json!(["say", who, "", one.about, one.text]).to_string();
-    self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act], client: None });
+    self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act], ..Event::default() });
     Ok(())
   }
 
   /// A change of a file. It replaces the text that it was made from and no other, and it takes its turn when that file is written now.
   fn plan(&mut self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
     let real = self.places.real(&new.cwd, &new.path);
-    let (seen, was) = match state.map(|state| serde_json::from_str(&state)).transpose()? {
-      Some(Written::Planned(path, before, after)) => (before.clone(), Some((path, before, after))),
-      Some(Written::Seen(seen)) => (seen, None),
-      None if new.base.is_some() => (new.base.clone(), None),
-      None => {
+    let (basis, was) = match (state.map(|state| serde_json::from_str(&state)).transpose()?, new.base.clone()) {
+      (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after))),
+      (Some(Written::Seen(seen)), _) => (Basis::Seen(seen), None),
+      (None, Some(base)) => (Basis::Made(base), None),
+      (None, None) => {
         let seen = self.log.seen(&act.0, &real.display().to_string())?;
         self.log.state(&act.0, &act.1, &serde_json::to_string(&Written::Seen(seen.clone()))?)?;
-        (seen, None)
+        (Basis::Seen(seen), None)
       }
     };
     let at = files::identity(&real);
-    let task = Task::Plan { act: act.clone(), real, new, seen, was };
+    let task = Task::Plan { act: act.clone(), real, new, basis, was };
     if let Some(turns) = self.writes.get_mut(&at) {
       turns.later.push_back((act, task));
       return Ok(None);
@@ -1013,13 +1035,15 @@ impl Session {
 
   fn close(&mut self, act: Name, one: &act::Close) -> Result<()> {
     match self.asker(&act.0, &one.id) {
-      Some(asker) => self.end(&asker, Ok(one.value.clone()), Some(act)),
-      None => self.settle(&[act])?,
+      // Who took his question back hears no answer to it.
+      Some(asker) if !self.log.stopped(&asker.0, &asker.1)? => self.end(&asker, Ok(one.value.clone()), Some(act)),
+      _ => self.settle(&[act])?,
     }
     Ok(())
   }
 
-  /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts.
+  /// End an act that its mind gave up. A job stays open until nothing of it runs, and one that has no folder yet never starts. A prompt to
+  /// another mind stays open until that one has heard of the stop.
   fn stop(&mut self, act: Name, name: &str) -> Result<()> {
     self.leave((act.0.clone(), name.to_owned()))?;
     self.settle(&[act])
@@ -1034,13 +1058,22 @@ impl Session {
       }
       // A birth goes to its end, since a mind that is not born yet cannot stand alone.
       Some(Ok(Act::Mind(_))) => return Ok(()),
-      Some(Ok(Act::Prompt(one))) if self.minds.contains_key(&one.to) => {
-        let name = id(&which, &one.to);
-        self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), ..Event::default() });
+      Some(Ok(Act::Prompt(one))) => {
+        self.log.state(&which.0, &which.1, STOP)?;
+        self.recall(which, &one.to)
       }
-      _ => {}
+      _ => self.settle(&[which]),
     }
-    self.settle(&[which])
+  }
+
+  /// Take a prompt back from the mind that was asked. Only the step in which that mind hears so ends the act, so no kill loses the stop.
+  fn recall(&mut self, which: Name, to: &str) -> Result<()> {
+    if !self.minds.contains_key(to) {
+      return self.settle(&[which]);
+    }
+    let name = id(&which, to);
+    self.hear(to, Event { mind: to.to_owned(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), settles: vec![which], ..Event::default() });
+    Ok(())
   }
 
   /// A new mind, fresh or a copy of another one.
@@ -1150,7 +1183,7 @@ impl Session {
         Some(_) => {}
       }
       // The key names the person too, so nobody takes the key of another or one of furb.
-      let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)) };
+      let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)), ..Event::default() };
       if self.known(&event)? {
         continue;
       }
