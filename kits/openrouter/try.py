@@ -3,6 +3,11 @@
 
 Run it with no argument. It also runs each case that a planted fault concerns on a copy with that fault, which must fail.
 """
+# /// script
+# [tool.furb.openrouter]
+# when = "after"
+# reads = []
+# ///
 import http.server, json, os, subprocess, sys, tempfile, threading, time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
