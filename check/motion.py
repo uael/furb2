@@ -222,7 +222,7 @@ def hovers(w, free):
   """The pointer lights what it is on at once, and moves nothing."""
   w.until("to main +script"); w.type("go\r"); w.until("All is said"); w.rest(1)
   film, moved = Film(w), []
-  x, y = w.find("Ran 1 command")
+  x, y = w.find("Ran echo")
   rest = tuple(c[2] for c in film.frames[-1].rows[y - 1])
   for n in range(20):
     lit = n % 2 == 0

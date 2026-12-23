@@ -43,7 +43,7 @@ text("cargo test", lead=("✓ ", "dim"), right=["  ", ("exit 1", "warn"), (f"{'6
 | Option of `text` | What it does |
 |---|---|
 | `lead` | stands before the first row and indents those after it. `aside` in its style keeps it out of a copy |
-| `right` | stands at the end of the first row. The text gives way to it and can touch it, so begin it with two spaces |
+| `right` | stands at the end of the first row. The text gives way to it and can touch it, so begin it with two spaces. It gets half of the row at most and is cut after that: fill the text with blanks by `ljust` where the end matters more |
 | `cut=True` | one row, with `…` where it was cut. Without it the text wraps at words, and with `char=True` anywhere, as code does |
 | `most=4` | at most so many rows, of which one says how many are hidden. `tail=True` keeps the last ones |
 | `measure=READS` | wraps at that many columns, for prose |

@@ -139,7 +139,7 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
-READS = 88  # the most columns of a line of words
+READS = 104  # the most columns of a line of words
 
 def changed(code):
   """The lines of a diff, each in the color of what it does."""

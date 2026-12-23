@@ -426,8 +426,8 @@ def effort(w):
   """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again."""
   w.until("to main +script")
   w.type("/effort "); w.until("low"); w.until("high"); w.until("default +script decides, as it does now")
-  w.type("high\r"); w.until("to main +script +high effort")
-  w.rest(); w.press(*w.find("high effort"))
+  w.type("high\r"); w.until("to main +script +high")
+  w.rest(); w.press(*w.find("(?<=script  )high"))
   w.until("┃ /effort"); w.until("high +it thinks so now"); w.until("default +script decides")
   w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
   w.type("\x15/effort default\r"); w.until(r"to main +script(?! +high)")
@@ -640,7 +640,7 @@ def side(w):
   w.type("go\r"); w.until("review asks"); w.until("tests +sleep 66 .*\\ds"); w.until("docs +(now|\\d+[ms])")
   rows = {name: next(n for n, line in enumerate(w.text().split("\n"), 1) if re.search(rf"^. ?. {name}\b", line[97:])) for name in ("main", "review", "tests", "docs")}
   assert [*rows.values()] == sorted(rows.values()), rows
-  x, y = w.find("Three of them")
+  x, y = w.find("(?<=^    )Three of them")  # its program shows the same words while it runs
   w.drag((x, y), (125, y)); w.rest(0.4)
   assert w.copied() == "Three of them work.", repr(w.copied())
   w.press(110, rows["tests"]); w.until("← tests"); w.until("Prove it"); w.until("sleep 66"); w.rest(0.3)
@@ -840,8 +840,8 @@ def wishes(w):
 def mouse(w):
   """What can be pressed says so under the pointer, tells more after a rest, and answers to each button and to the keys. A pointer costs no more than it shows."""
   w.until("to main +script")
-  w.type("go\r"); w.until("Ran 1 command"); w.until("All is said"); w.rest(1)
-  x, y = w.find("Ran 1 command")
+  w.type("go\r"); w.until("▸ Ran echo"); w.until("All is said"); w.rest(1)
+  x, y = w.find("Ran echo")
   still = w.fills(y)
   px, py = w.find("All is said")
   prose = w.fills(py)
@@ -860,8 +860,8 @@ def mouse(w):
   w.rest(1)
   print(f"    1000 moves: {w.frames()} frames")
   assert w.frames() <= 100 and w.fills(y) != still, w.frames()
-  w.press(x, y); w.until("Ran .*▸")
-  w.press(*w.find("Ran ")); w.until("Ran .*▾")
+  w.press(x, y); w.until("Ran .*▾")
+  w.press(*w.find("Ran ")); w.until("▸ Ran ")
   had = w.text()
   w.press(*w.find("Ran "), 2); w.rest(0.4)
   assert "copy" in w.text() and "copy" not in had, w.text()
@@ -871,7 +871,7 @@ def mouse(w):
   for _ in range(12):  # the same by the keys
     w.type("\x1b[1;3A"); w.rest(0.1)
     if w.fills(w.find("Ran ")[1]) != still: break
-  w.type("\r"); w.until("Ran .*▸")
+  w.type("\r"); w.until("Ran .*▾")
 
 CODE = """def total(prices, percent=0):
     whole = sum(price * (100 - percent) for price in prices) / 100 if percent else sum(prices)

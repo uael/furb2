@@ -36,7 +36,7 @@ $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 
 | You ask | You write |
 |---|---|
-| How does it look? | `png=O.png`, and `zoom=24 area=0,30,120,40 png=O.png` for a part at double size |
+| How does it look? | `png=O.png`, and `zoom=24 area=0,30,120,40 png=O.png` for a part at double size: its left, top, right and bottom cell |
 | Which edges, inks, contrasts and gaps does it have? | `count=1` |
 | What did my change do? | `diff=1` after the save, `diff=O.png` to see it before and after |
 | What takes a press, and what does it do? | `map=1`, then `$eye each a.py STEP...` |
@@ -113,13 +113,16 @@ Look at each image for long. Do this in this order and write each answer down, s
 | S11 | Is what supports quieter than his words and the answer, also in grey, and still readable? Tips, times, results, and programs that ended support. The contrast is 3 to 1 at least for a time, a hint, a thought and a word that only goes with another, and 4.5 to 1 for all else, such as a folder, a limit or a state | B |
 | S12 | From 110 columns on, does the width show the context as a share with its bar, and who works when there are two? Is the page neither tight nor loose, as in `density.png`? | B |
 | S13 | A view, a list, a dialog: is it the same product as the main page, with its edges, top, foot, words and way back? | B |
-| S14 | With the same moment of another program beside it, both as a real terminal showed them: does this one win or equal it in finish? With no such image: `not seen` | B |
+| S14 | With the same moment of another program beside it, both as a real terminal showed them: does this one win, and by which detail? Judge use, feel, taste, coherence, ease and beauty, each by itself. A tie is a no. With no such image: `not seen` | A |
+| S15 | Is it beautiful: would he show this very screen to a friend with nothing explained, and can somebody who never saw it say what each thing is? | A |
 
 **The verdict follows from the answers**, so two judges reach the same one:
 - a "no" with weight A: **not ready**;
 - three or more "no" with weight B: **not ready**;
 - one or two "no" with weight B: **nearly**, with the list;
 - none: **show it to the owner**, once what is `not seen` was seen too.
+
+A judge who calls everything good judges nothing: give him, unnamed, a window that was refused among the images, and take no verdict of one who lets it pass.
 
 Say the verdict first. Then the faults, the heaviest first, one for each cause, each with its place, what stands there, what should stand there, and the smallest change that gives it. Then what is good and must stay. Then what nobody looked at. Never soften it: "works, with small things to polish" has hidden each bad window so far.
 When two judges differ on an answer, the question was read in two ways: look at the place together with a measure, and sharpen the question here.

@@ -113,7 +113,7 @@ def rests():
   return not (draft.text or dialogs or view.agent != "main" or any(a.by for a in running() if a.kind != "ask"))
 
 @wrap("offers")
-def _(those): return [*those, ("esc esc", "take back", "esc")] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
+def _(those): return [*those[:-1], ("esc esc", "take back", "esc"), *those[-1:]] if rests() and any(agent == "main" and mine for (agent, _), (*_, mine) in moments.items()) else those
 
 @key("esc")
 def twice():

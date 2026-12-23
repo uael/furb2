@@ -35,6 +35,18 @@ def card(agent, how):
   called = short(agent, max(12, breadth() - 24)) if says else agent  # what it does or asks keeps its place beside a long name
   return box(text((called, "bold" if on else "" if rank < 2 else "dim"), ("  " if says else "", ""), *[(s, look_ or "dim") for s, look_ in pieces(says)], lead=sign, right=(" " + time_, "faint"), cut=True), edge="none", pad=2, fill="fill" if on else "", on=f"agent {agent}")
 
+@widget("accounts")
+def paid_by(wide):
+  """What is used up where the models are paid: (name, a note such as when it opens again, the span of its limit, the share of it, the name of a press) for each account, which each kit adds for its own."""
+  return []
+
+def used(wide, name, note, span, share, on):
+  """An account: its name, when it opens again, how much of its limit is used, and the same as a bar where the window has the height."""
+  look_ = "warn" if share >= 0.8 else ""
+  part = min(wide, max(round(wide * share), 1))
+  made = [text((name, ""), (f"  {note}" if note else "", "dim"), right=[(f"  {span} " if wide > 34 or not note else "  ", "faint"), (f"{share:>4.0%}", look_)], cut=True, on=on)]
+  return made + [text(("━" * part, look_ or "dim"), ("━" * (wide - part), "line"), cut=True, on=on)] * (me.height >= 36)
+
 @widget("side")
 def side():
   """The column at the right, from the top to the foot: who works once there are two, then the accounts, and the context on the rows of the input. In a narrow window the list stands over the room when a person asks for it."""
@@ -43,7 +55,9 @@ def side():
   if not (over.open if narrow else aside.show is not False): return None
   wide, blank = breadth(), text(rest=(" ", ""))
   cards = ordered()
-  under_ = [] if narrow else [n for n in (show("accounts", wide - 4), show("context", wide - 4)) if n]
+  own = [] if narrow else show("accounts", wide - 4) or []
+  paid_ = box(column(*[text(("Accounts", "dim"), on=own[0][-1])] * (len(own) > 1), *[x for one in own for x in used(wide - 4, *one)]), edge="none") if own else None
+  under_ = [] if narrow else [n for n in (paid_, show("context", wide - 4)) if n]
   foot_ = [x for n in under_ for x in (blank, box(n, edge="none", pad=2))] + [blank, blank] * (not narrow)  # the context ends on the last row of the input
   most = me.height - 2 - sum(tall(n) + 1 for n in under_) - 2 * (not narrow) - 1
   high = max(1, min(len(cards), most))

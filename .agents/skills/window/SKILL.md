@@ -23,10 +23,10 @@ Set these before any part, at 140 columns first, then at 60 and at 200.
 
 - **One frame.** The page has one left and one right edge, and every plate of the talk ends on both: his message, a program, a question, the input. A plate inside prose, such as a block of code, stands two columns in on both sides. A side is a column of its own from the top to the foot, and takes its width from all of the page, never from the input alone. What stands beside the input begins and ends on its rows. Read the columns of each edge out of the screen: two that differ by one or by twenty are both faults.
 - **His message and the input are one thing**: the same width, bar, air and ink. So he sees where his words will stand.
-- **One left edge for text.** In each plate the words begin two columns after its edge, and the bar stands on the edge: its cell is the edge of the plate. Where rows have a sign, the sign takes that place and all words of the plate begin two columns on, also in the rows with none.
+- **One left edge for text.** In each plate the words begin two columns after its edge, and the bar stands on the edge: its cell is the edge of the plate. Where rows have a sign, the sign takes that place and all words of the plate begin two columns on, also in the rows with none. The title of a list or a dialog and its filter begin in the column of the signs, and only the words of its rows stand two columns on.
 - **What supports goes to the edges.** The top says where he is, the side who works and what fills the context, the foot what he can do now. Five to seven rows of 42 are such rows, and the rest is content.
 - **What is new and what waits stands last**, just above the input. He never scrolls to see what happens now.
-- **The width works.** Prose stops at 88 columns, and code, tables and diffs go on. From 110 columns on the context is always in sight, and who works too once there are two. Two empty halves beside a page that hides what he wants to know are a fault, and so is a page out of its middle with a hole beside it.
+- **The width works.** Prose stops at 104 columns, and code, tables and diffs go on. From 110 columns on the context is always in sight, and who works too once there are two. Two empty halves beside a page that hides what he wants to know are a fault, and so is a page out of its middle with a hole beside it.
 - **Air says what belongs together.** None stands between the acts of one turn. A plate has half a row inside at its top and its foot, in one ground, so two plates with no empty row between them show one row of paper, and that is their gap. Between a plate and prose stands one empty row, above and below alike. The air above a thing equals the air below it, and the left equals the right.
 
 Open `density.png` in the folder of this skill before your first design: one session drawn three times, two of them refused and one taken. The taken one is a measure of frame, air and weights, and not of today's colors or words. What was refused was too loose at first and too tight after, so when you change density, draw both ends and take the middle.
@@ -79,13 +79,13 @@ When nothing moves, color is the face of furb. Shades of grey carry the screen, 
 |---|---|
 | The top | the session, its folder, and the agent that he looks at. Each is a thing to press. Tokens and prices stand with the context |
 | His message | his words on a plate with his bar, the time at the right, and whether it was heard. Pasted images and files stand in the text as small colored chips |
-| A program | one living block: the acts as code in one line each, what came of each at its right in words that mean something alone, the running one lit. It opens to the whole source and each output, and at rest it is smaller than the answer. What furb does for itself does not show |
+| A program | one living block. While it works: its own lines with their numbers, the running one lit with its spinner in the place of the number, what came of a call at the end of its line in words that mean something alone, and below it the last rows that it writes. What waits or runs is in sight with no scroll. At rest: one row, in the plain words that its agent wrote over the steps, or else what it did. A press brings the code with each output. What furb does for itself does not show |
 | Thought | one muted row below the block that shows the last words while it thinks, and opens on a press |
 | Prose | Markdown as good as on a page: tables, lists, quotes, code, links |
 | A question | what is asked, with all that he needs to decide, the choices as rows with what each one does, and last his own words. It stands once: while it is open, its program has one quiet row that says that it waits |
-| The input | what he writes, and one row below it with who reads it, the model, its effort and the mode. Each of these opens its choices there |
+| The input | five rows at rest: half a row of air, his words, an empty row, the row of its buttons, half a row of air. That row begins with a switch that shows both words, Prompt and Python, with its key and the chosen one lit, then who reads it, the model and its effort. Each opens its choices there. Each agent has a draft of its own |
 | The foot | what the keys do at this moment, as buttons. With a list open it says how to choose, take and close |
-| The side | its titles in `dim`. Who needs him, then who works, then who rests, then the accounts with their limits, then the context. A quiet list: one row at rest |
+| The side | its titles in `dim`. The first agent, always at the top. Then who needs him, who works, who rests, and at the end `Finished 9`, closed, with those that ended and that he saw. Then the accounts, each with its bar and when it opens again, in the order in which they are asked, and nowhere else. Then the context. A quiet list: one row for each |
 | The context | its share and a colored bar, also when it is folded, and the price. The tokens come with a press. A press opens what fills it, and a press on a part shows that part |
 | A second view | the same page, with other content: the same edges, top, foot, keys and way back |
 
@@ -115,7 +115,7 @@ The input as a line of text, then as the place where he steers. Each word of the
 ```
 ▎ Say what comes next
 ▎
-▎ to main   opus   high effort   Python ⌃R
+▎ Prompt  Python ⌃R   to main   opus  high
   ⌃P all commands   ⌃F find
 ```
 

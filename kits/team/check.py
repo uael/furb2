@@ -138,7 +138,7 @@ def heavy_waits(w):
     assert "stopped" not in w.text() and "team.py" not in w.text(), f"the command does not show as his own:\n{w.text()}"
   w.until("It is done"); w.rest(1)
   assert not any(word in w.text() for word in ("stopped", "team.py", "has its place")), f"after its wait it shows what it is made of:\n{w.text()}"
-  w.press(*w.find("echo loudly")); w.until(r"(?m)^\W*loudly\W*$")
+  w.press(*w.find("echo loudly")); w.until(r'"ly"\) +loudly')
   assert "[waits for a place" not in w.text(), f"what it wrote does not stand alone:\n{w.text()}"
 
 WINDOWS = {"heavy_waits": ('got = await bash("echo loud" + "ly")\nassert got.startswith("loudly"), got\nsay("It is " + "done")', heavy_waits)}
