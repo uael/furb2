@@ -318,7 +318,7 @@ lines = [
   { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "text" },
   { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", at = "interpreter" },
   { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
-  { says = "It knows from its start on which system it runs and which day it is.", at = "text" },
+  { says = "It knows from its start on which system it runs and which day it is.", at = "text", run = "breaks:dated" },
   { says = "It leaves a server running on purpose, also when its own task has ended.", at = "text" },
   { says = "It gives chosen names, functions and values to another agent or session, or begins as a copy of one from there.", at = "kits/agents" },
   { says = "A helper begins with what its work needs and nothing else.", at = "kits/agents" },
@@ -432,7 +432,9 @@ lines = [
   { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
   { says = "What was decided while he was away stands on a list, and one press takes a decision back.", at = "kits/choose" },
   { says = "He gives a goal, and the work goes on until its proof passes.", at = "kits/wishes" },
-  { says = "After an absence each agent reads what others changed in its files, how long it was and where git stands.", at = "text" },
+  { says = "After an absence each agent reads how long it was.", at = "text", run = "walks:a date" },
+  { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory" },
+  { says = "After an absence an agent reads where git stands.", at = "kits/git" },
 ]
 
 # ---- later: more people, more places
