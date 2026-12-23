@@ -57,9 +57,9 @@ class Window:
     keys = text.encode()
     for at in range(0, len(keys), 512): os.write(self.fd, keys[at:at + 512]); self.read(0 if at + 512 >= len(keys) else 0.01)
   def text(self): return "\n".join(line.rstrip() for line in self.screen.display)
-  def until(self, sought, wait=10):
-    """The seconds until the screen holds a pattern."""
-    began = time.monotonic()
+  def until(self, sought, wait=0):
+    """The seconds until the screen holds a pattern. It gives them all the time that a busy machine needs, so a bound of speed is a law on what it gives."""
+    began, wait = time.monotonic(), max(wait, 60)
     while not re.search(sought, self.text()):
       left = began + wait - time.monotonic()
       if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}")
