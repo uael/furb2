@@ -15,3 +15,4 @@ Load the skill `testing` before you write one, and `design-work` before you chan
 - When a check takes longer than its processor time, it waits: for a sleep, a timer or a machine that others use. Wait for the event itself, as `Play.dies` in `check/breaks.py` waits until a process is gone.
 - Whoever makes a check faster changes how it proves and never what: its first line and its laws stay, and its planted fault is still seen. The skill `testing` says when the owner is asked.
 - A check starts what it needs with a `stdin` of its own, `DEVNULL` when it reads none. One that took the open one of its caller failed only in the background.
+- When a check stands still, end its Python with `faulthandler.dump_traceback_later(45, exit=True)` in place of a longer wait: it names the line at which it waits.

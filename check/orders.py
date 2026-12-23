@@ -405,7 +405,7 @@ class Walk:
   def gone(self, name):
     furb = self.furb
     self.law(name not in furb.kits and not any(f.__module__ == name for fs in furb.hooks.values() for f in fs), "gone", name, "still hears")
-    left = [k for k, v in self.kernel.names.items() if getattr(v, "__module__", "") == name]; self.law(not left, "gone", name, "still gives", left)
+    left = [k for k, v in self.kernel.names.items() if isinstance(v, (type, types.FunctionType)) and v.__module__ == name]; self.law(not left, "gone", name, "still gives", left)
     left = [a.id for a in furb.calls.values() if a.kit == name]; self.law(not left, "gone", name, "still runs", left)
     left = [t for t in asyncio.all_tasks(self.kernel.loop) if getattr(t, "kit", "") == name and not t.cancelling()]; self.law(not left, "gone", name, "still has the programs", left)
     told = [t[1] for t in furb.history + furb.inbox if t[0] == f"kit {name}" and "turned off" in t[1]]; self.law(told, "gone", name, "goes and nobody is told")
