@@ -42,7 +42,7 @@ def world(walk):
 
 def asked(walk):
   furb = walk.furb
-  heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and "to @people" not in t[0]]
+  heard = [t[1] for t in furb.history if t[0][0] == "@" and "$y" in t[1] and " to @" not in t[0]]
   if any(text not in getattr(walk, "unheard", ()) for text in heard): walk.law("more" in walk.kernel.names, "skills", "a message names y, and its code does not run when the model is asked")
   lists, names = [t[1] for t in furb.history if t[0] == "skills"], "c" * ("compact" in walk.on) + "hpxyz"
   walk.law([sorted(text.split("\n")) for text in lists[-1:]] == [[f"{n}{' (runs code)' * (n in 'cy')}: Use when {n}." for n in names]], "found", "the kits that are on bring", names, "and the last list is", lists[-1:])

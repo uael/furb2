@@ -272,6 +272,11 @@ impl Log {
     calls::settle(&self.db, name)
   }
 
+  /// Ends a call that was stopped, and counts what it spent when it is a reply. `said` is the event of its end, which the agent does not hear.
+  pub fn stop(&mut self, name: &str, said: &str) -> Result<()> {
+    calls::stop(&mut self.db, name, said)
+  }
+
   /// The text of a question that the agent asked, by its name, such as `ask7`, whether it is open or has its answer.
   pub fn question(&self, name: &str) -> Result<Option<String>> {
     calls::question(&self.db, name)
@@ -413,6 +418,12 @@ impl Log {
   /// size in bytes as `size`, how many calls are `open`, and whether it has `ended`.
   pub fn about(&self) -> Result<Value> {
     entries::about(&self.db)
+  }
+
+  /// When the log of an agent last heard something, in seconds since 1970, and what a person said to it first. A daemon may write it now, so
+  /// the file is only read.
+  pub fn glance(path: &Path) -> Result<(f64, String)> {
+    entries::glance(path)
   }
 
   /// What the agent spent on each model, in words for a person. A price that is unknown is said to be so.

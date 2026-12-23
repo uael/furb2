@@ -713,6 +713,7 @@ dependencies = [
  "compio",
  "furb-agent",
  "furb-config",
+ "furb-log",
  "furb-machine",
  "furb-protocol",
  "furb-session",
