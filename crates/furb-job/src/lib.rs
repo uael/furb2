@@ -61,8 +61,8 @@ pub struct Spec {
   pub cwd: PathBuf,
   /// Variables that it gets on top of those of furb.
   pub env: Vec<(String, String)>,
-  /// The seconds after which it is ended, or nothing when it may run for ever. The time that
-  /// the machine sleeps does not count, but it does for a keeper that took over from one that was killed.
+  /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine
+  /// sleeps does not count, but it does for a keeper that took over from one that was killed.
   pub timeout: Option<f64>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
@@ -97,8 +97,8 @@ pub struct End {
   pub how: How,
   /// Whether processes that the command started still run. Nobody waits for them or stops them.
   pub left: bool,
-  /// The exit code, or 128 and the number of the signal that ended the command. It is 127 for [`How::Failed`]. Only
-  /// [`How::Ended`] and [`How::Failed`] give it a meaning.
+  /// The exit code, or 128 and the number of the signal that ended the command. It is 127 for [`How::Failed`]. Only [`How::Ended`]
+  /// and [`How::Failed`] give it a meaning.
   pub code: i32,
 }
 
@@ -124,9 +124,9 @@ pub async fn run(folder: &Path, keeper: &Keeper) -> Result<End, String> {
 
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
 ///
-/// The command and what it started in its process group get the signal TERM. What is left of them gets KILL as soon as the
-/// command itself has ended, and after two seconds in any case. The wish is written down before the signal is sent, so no kill loses it, and a command that has not begun
-/// never runs.
+/// The command and what it started in its process group get the signal TERM. What is left of them gets KILL as soon as the command
+/// itself has ended, and after two seconds in any case. The wish is written down before the signal is sent, so no kill loses it, and a
+/// command that has not begun never runs.
 pub fn stop(folder: &Path) -> io::Result<()> {
   folder::stop(folder)
 }

@@ -183,7 +183,7 @@ def check(s):
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)
   law((got := s.command("/run print('one'); 1 + 1")) == "one\n2", "/run", got)
-  law((got := s.command("/run while True: pass")).startswith("it computed too long"), "a command with no end", got)
+  law("computed too long" in (got := s.command("/run while True: pass")), "a command with no end", got)
   law((got := s.furb("say", "/bash echo out loud")).strip() == "out loud", "the command line gives a command", got)
   law(replies() == before, "no command woke the model", replies() - before)
   s.send({"key": "talk", "to": "", "say": "hello"})

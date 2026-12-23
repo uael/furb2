@@ -14,7 +14,7 @@ use crate::{End, How, Keeper, Spec, output::output};
 use compio::runtime::spawn_blocking;
 use furb_files::replace;
 use puns::{Pun, num::{i32le, u32le}};
-use rustix::process::{Pid, Signal, kill_process};
+use rustix::{io::Errno, process::{Pid, Signal, kill_process}};
 use std::{fs, io::{self, Write as _}, path::Path, process};
 
 /// So many keepers of one job may be killed before its end is given up.
@@ -79,7 +79,11 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   replace(&folder.join("stop"), b"")?;
   let Ok(bytes) = fs::read(folder.join("claim")) else { return Ok(()) };
   if !free(folder, "lock")? && let Ok(claim) = puns::from_bytes::<Claim>(&bytes) && let Some(keeper) = pid(claim.keeper.get()) {
-    kill_process(keeper, Signal::TERM)?;
+    // A claim of a keeper that was killed stands until the next one wrote its own, and that one reads the mark after it.
+    match kill_process(keeper, Signal::TERM) {
+      Ok(()) | Err(Errno::SRCH) => {}
+      Err(why) => return Err(why.into()),
+    }
   }
   Ok(())
 }
