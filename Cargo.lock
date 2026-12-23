@@ -888,6 +888,7 @@ dependencies = [
 name = "furb-session"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "compio",
  "furb-agent",
  "furb-config",
@@ -910,6 +911,7 @@ dependencies = [
  "furb-machine",
  "furb-protocol",
  "futures-executor",
+ "indexmap",
  "rustix",
  "serde",
  "serde_json",

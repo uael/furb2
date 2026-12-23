@@ -1,0 +1,23 @@
+goal = "An agent shows him two pictures and asks which one it shall take: he sees each where he answers, and picks one."
+model = '''
+await bash("""python3 -c '
+import struct, zlib
+def draw(path, ink, wide=640, high=360):
+  row = lambda y: bytes([0]) + b"".join(bytes(ink if 80 < x < 560 and 60 < y < 300 and (x - 320) ** 2 + (y - 180) ** 2 > 6400 else (244, 241, 234)) for x in range(wide))
+  part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+  open(path, "wb").write(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + part(b"IHDR", struct.pack(">IIBBBBB", wide, high, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress(b"".join(map(row, range(high))))) + part(b"IEND", b""))
+draw("round.png", (196, 74, 58)); draw("calm.png", (58, 98, 160))
+'""")
+got = await choose("Which cover shall the page have?", {"warm": ["it pulls the eye", "![warm](round.png)"], "calm": ["it leaves the text in front", "![calm](calm.png)"]}, best="calm")
+say(f"The page takes {got}.")
+'''
+steps = [
+  "keys=go<enter>",
+  "until=Which cover",
+  "until=\U0010eeee",
+  "keys=<tab><up>",
+  "until=warm ",
+  "until=\U0010eeee",
+  "keys=<enter>",
+  "until=The page takes warm",
+]

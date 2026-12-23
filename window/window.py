@@ -21,7 +21,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
+me = types.SimpleNamespace(rests="", who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, cell=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -126,9 +126,48 @@ READS = 88  # the most columns of a line of words
 def changed(code):
   """The lines of a diff, each in the color of what it does."""
   return [[l, {"+": "good", "-": "bad", "@": "faint"}.get(l[:1], "")] for l in code.splitlines(True)]
+# The signs in whose place a terminal draws an image: one for each cell, with the marks of its row and its column on it, in the color that is the number of the image.
+MARKS = [chr(int(one, 16)) for one in """0305 030D 030E 0310 0312 033D 033E 033F 0346 034A 034B 034C 0350 0351 0352 0357 035B 0363 0364 0365 0366 0367 0368 0369 036A 036B 036C 036D 036E 036F 0483 0484
+  0485 0486 0487 0592 0593 0594 0595 0597 0598 0599 059C 059D 059E 059F 05A0 05A1 05A8 05A9 05AB 05AC 05AF 05C4 0610 0611 0612 0613 0614 0615 0616 0617 0657 0658
+  0659 065A 065B 065D 065E 06D6 06D7 06D8 06D9 06DA 06DB 06DC 06DF 06E0 06E1 06E2 06E4 06E7 06E8 06EB 06EC 0730 0732 0733 0735 0736 073A 073D 073F 0740 0741 0743""".split()]
+shots, painted = {}, {}  # what came of each path, and when each image that the terminal holds was drawn last
+
+def picture(path, name="", wide=0):
+  """A PNG of the machine of the session as the terminal draws it, over its name, which opens it. The name alone stands there until it came, and where no file or no such terminal is."""
+  shot = shots.setdefault(path, types.SimpleNamespace(asked=0, sha="", bytes="", size=None, why=""))
+  if me.cell and me.linked and me.now - shot.asked > 10: shot.asked = me.now; do("send", {"look": f"picture {path}", "bytes": path, "known": shot.sha})
+  said = text((name or path, "link", f"file {path}"), (f"  {shot.why}", "faint"))
+  if not me.cell or not shot.size: return said
+  (across, down), (x, y) = shot.size, me.cell
+  wide, high = min(wide or READS, me.width - 2 * edge() - 6, len(MARKS)), min(max(4, me.height // 3 - 2), len(MARKS))
+  part = min(1, wide * x / across, high * y / down)
+  wide, high = max(1, min(wide, round(across * part / x))), max(1, min(high, round(down * part / y)))
+  number = int(shot.sha[:6], 16) ^ (wide << 7 | high) or 1  # one that has another size there is another image to the terminal
+  if number not in painted: do("image", [number, wide, high], shot.bytes)
+  painted[number] = me.now
+  return column(*[text((row, f"#{number:06x} aside", f"file {path}"), cut=True) for row in seats(wide, high)], said)
+
+@functools.lru_cache(50)
+def seats(wide, high): return ["".join("\U0010eeee" + MARKS[y] + MARKS[x] for x in range(wide)) for y in range(high)]
+
+def arrives(shot, data="", sha="", why=""):
+  """What the session gave of an image. What stands on the screen stays, also when its file is gone."""
+  if why: shot.why = "" if shot.size else why
+  elif data:
+    head = base64.b64decode(data[:32])
+    shot.sha, shot.bytes, shot.size, shot.why = (sha, data, [int.from_bytes(head[n:n + 4], "big") for n in (16, 20)], "") if head[:4] == b"\x89PNG" else (sha, "", None, "is no PNG, so it opens beside this window")
+
+def forgets():
+  """Let go of what nobody saw for a minute, in the terminal and here."""
+  for number in [n for n, at in painted.items() if me.now - at > 60]: del painted[number]; do("image", [number, 0, 0], "")
+  if not painted: shots.clear()
+
+def markdown(said, wide=0):
+  """A text as people and models write it: headings, lists, quotes, tables and code. A row that is ![name](shot.png) shows that image."""
+  made = marked(said)
+  return ["c", made[1], [picture(*x[1:], wide) if x[0] == "picture" else x for x in made[2]]] if "![" in said else made
 @functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
-def markdown(said):
-  """A text as people and models write it: headings, lists, quotes, tables and code."""
+def marked(said):
   made, lines = [], said.expandtabs(4).split("\n")
   while lines:
     line = lines.pop(0)
@@ -140,6 +179,7 @@ def markdown(said):
       while made and made[-1][0] == "t" and not made[-1][2]: made.pop()  # the plate brings its own air
       while lines and not lines[0].strip(): lines.pop(0)
       made.append(aired(text(*(python(code) if m[2] in ("py", "python", "") else changed(code) if m[2] == "diff" else [[code, ""]]), char=True), "quiet", edge="none", pad=2))
+    elif m := re.fullmatch(r"\s*!\[([^\]]*)\]\(([^)]+)\)\s*", line): made.append(["picture", m[2], m[1]])
     elif m := re.match(r"(#{1,6})\s+(.*)", line): made.append(text(*inline(m[2], "bold")))
     elif m := re.match(r"(\s*)([-*+]|\d+[.)])\s+(.*)", line): made.append(text(*inline(m[3]), lead=(m[1] + ("•" if m[2] in "-*+" else m[2]) + " ", "dim"), measure=READS))
     elif m := re.match(r"\s*>\s?(.*)", line): made.append(text(*inline(m[1], "dim"), lead=("▎ ", "faint"), measure=READS))
@@ -665,6 +705,7 @@ def line(said):
         else: agents.setdefault(name, State()).update(about); me.anew = me.anew and name != me.opened
     case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
+    case {"seen": key, "bytes": dict(got)}: arrives(shots.get(key.partition(" ")[2]) or types.SimpleNamespace(size=None), **got)
     case {"seen": key, **got}:
       for kind, value in got.items():
         seen[key]["got"] = value
@@ -726,6 +767,7 @@ def receive(kind, *x):
       if me.anew and me.opened: view.agent = me.opened
       me.focused = me.anew or not looks.away  # a terminal tells only a change of it, and a new sandbox heard none
     case ["size", wide, high]: me.room += high - me.height; me.wide, me.height = wide, high
+    case ["cell", size]: me.cell = size
     case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
     case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
@@ -735,6 +777,7 @@ def receive(kind, *x):
       for key, one in [*seen.items()]:  # what a kit showed stays until its program says it anew
         if "asked" in one: one["at"] = 0
         else: del seen[key]
+      for shot in shots.values(): shot.asked = 0
       do("send", {"window": True, "entries": {**me.last}, **({} if me.last else {"last": 400})})
       me.told = False
       for one in state("sent").values(): do("send", one["line"])
@@ -787,6 +830,7 @@ def drawn():
   if wide != me.width: me.width = wide; me.laid.clear(); heights[:] = [-1] * len(heights)
   me.beside = wide < me.wide
   tree = show("screen") or text("no widget shows a screen")
+  if painted: forgets()
   if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], side)
   if (theme := show("theme")) != me.theme:
     me.theme = theme

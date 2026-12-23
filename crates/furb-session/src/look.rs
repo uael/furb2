@@ -4,14 +4,17 @@ use compio::{io::{AsyncReadExt as _, AsyncWriteExt as _}, process, time::timeout
 use furb_config::{Config, Kit, names};
 use furb_machine::files::{self, Outcome, Places, Wanted};
 use furb_protocol::Look;
+use base64::{Engine as _, prelude::BASE64_STANDARD};
 use futures_util::join;
 use rustix::{io::Errno, process::{Pid, Signal, kill_process_group}};
 use serde_json::{Value, json};
-use std::{collections::HashMap, fs, io::{self, Write as _}, path::Path, process::{Command, Stdio}, sync::Arc, time::Duration};
+use std::{collections::HashMap, fs, io::{self, ErrorKind, Write as _}, path::Path, process::{Command, Stdio}, sync::Arc, time::Duration};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
 const WALK: usize = 20_000;
+/// The largest file whose bytes a client gets.
+const LARGEST: u64 = 4 << 20;
 
 /// How long the program of a look may take, and how many bytes it may print.
 const TIME: Duration = Duration::from_secs(10);
@@ -25,8 +28,26 @@ pub(crate) async fn look(places: Arc<Places>, config: Arc<Config>, look: Look) -
       apart(move || Ok(("files", files::find(&places, &wanted).value))).await
     }
     Look::Paths(word) => apart(move || Ok(("paths", json!(paths(&places.folder, &word))))).await,
+    Look::Bytes(path, known) => apart(move || Ok(("bytes", bytes(&places, path.as_deref(), &known).unwrap_or_else(|why| json!({ "why": why }))))).await,
     Look::Models => apart(move || Ok(("models", models(&places, &config)))).await,
   }
+}
+
+/// A file as a client draws it, or why it cannot, in words for a person.
+fn bytes(places: &Places, path: Option<&str>, known: &str) -> Result<Value, String> {
+  let path = path.ok_or("you may see no file here")?;
+  let real = places.real(".", path);
+  // A pipe is asked for nothing: to open one waits for who writes into it.
+  let about = fs::metadata(&real).map_err(|why| if why.kind() == ErrorKind::NotFound { "is not there".to_owned() } else { why.to_string() })?;
+  if !about.is_file() {
+    return Err("is no file".to_owned());
+  }
+  if about.len() > LARGEST {
+    return Err(format!("has {} MB, and 4 is the most that shows here", about.len().div_ceil(1 << 20)));
+  }
+  let data = fs::read(&real).map_err(|why| why.to_string())?;
+  let sha = files::digest(&data);
+  Ok(if sha == known { json!({ "sha": sha }) } else { json!({ "sha": sha, "data": BASE64_STANDARD.encode(data) }) })
 }
 
 fn models(places: &Places, config: &Config) -> Value { config.models(|kit, about| asked(&places.home, kit, about)) }

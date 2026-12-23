@@ -95,10 +95,11 @@ def picks(w):
   """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
   w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
-  w.until("select 1"); stood = w.find("Postgres")
+  w.until("select 1"); stood = w.find("2  Postgres")
   w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
-  assert w.find("Postgres") == stood, "the card moves when it takes the keys"
+  assert w.find("2  Postgres") == stood, "the card moves when it takes the keys"
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
+  assert w.find("2  Postgres") == stood, "the card moves when another answer is lit"
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")

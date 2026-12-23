@@ -38,6 +38,8 @@
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
 //! With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then.
+//! `{"look": k, "bytes": path, "known": sha}` gives a file of any kind, up to 4 MiB, as `{"seen": k, "bytes": {"sha": s, "data": base64}}`. There is no
+//! `data` when `known` is the SHA-256 that it has, and `{"why": text}` alone says why there is nothing to see.
 //! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
 //! size]], "cut": c}`: what stands before its turns, its turns by their names, and whether it let go of a part of them since its last reply.
 //! `{"look": k, "kit": name, "said": value}` starts the file `look.py` of that kit in the folder of the session with the value as JSON on its
@@ -295,6 +297,8 @@ pub enum Look {
   Files(Vec<String>, usize),
   /// The paths that hold this word, for an input that completes it.
   Paths(String),
+  /// The bytes of the file at this path, such as an image, unless their digest is the known one. A person who may see no file has no path.
+  Bytes(Option<String>, String),
   /// The models that can answer.
   Models,
 }

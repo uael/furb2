@@ -85,7 +85,7 @@ def windows():
     if not (left / "home/furb.toml").exists() and time.time() - left.stat().st_mtime > 600: shutil.rmtree(left, ignore_errors=True)
   words, sys.argv = sys.argv, ["eye"]
   import paint, window
-  sys.argv, window.Window.paper = words, paint.PAPER[False]
+  sys.argv, window.Window.paper, window.Window.terminal = words, paint.PAPER[False], "kitty(0.41.1)"
   return window
 
 def key(name, up=False, kitty=True):
@@ -116,7 +116,7 @@ class Hand:
     self.w, self.light, self.at, self.saw, self.told, self.film_, self.zoom, self.area, self.sizes, self.panels, self.left = w, False, None, {}, [], None, 15, None, SIZES, [], None
     self.seen = self.saved()
   def saved(self): return max((p.stat().st_mtime for p in [*ROOT.glob("window/*.py"), *ROOT.glob("kits/*/window.py")]), default=0)
-  def rows(self): return [*map(tuple, self.paint().look(self.w.screen))]
+  def rows(self): self.paint().images.update(self.w.images()); return [*map(tuple, self.paint().look(self.w.screen))]
   def paint(self):
     import paint
     return paint

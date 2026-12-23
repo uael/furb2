@@ -4,7 +4,7 @@ eye.py and flows.py call it, and it draws a file of cells by itself:
   uv run -q --no-project check/paint.py --control     each kind of sign is drawn, and a planted fault of each kind is seen
 
 FURB_FONT names the font of your terminal, a .ttf whose other weights stand beside it. With none it takes the first of FONTS that this machine has.
-What an image cannot tell: how a font looks at the size and on the glass of a person, and an image that a program draws in the terminal, which shows as its name."""
+What an image cannot tell: how a font looks at the size and on the glass of a person. An image that a program gives to the terminal shows where images holds it."""
 # /// script
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
@@ -13,7 +13,7 @@ What an image cannot tell: how a font looks at the size and on the glass of a pe
 # reads = []
 # args = ["--control"]
 # ///
-import functools, glob, os, re, sys, unicodedata
+import functools, glob, io, os, re, sys, unicodedata
 import freetype, pyte, uharfbuzz
 from PIL import Image, ImageDraw, ImageFont
 import motion
@@ -139,6 +139,22 @@ def mixed(one, two, share): return tuple(round(a + (b - a) * share) for a, b in 
 
 # A screen, and what stands around it.
 
+PLACE, images = "\U0010eeee", {}  # the sign of a cell that an image fills, and each image by its number: its columns, its rows and its bytes
+@functools.cache
+def turns():
+  """The marks that count the rows and the columns of an image: each one above a letter that is no part of a letter with a sign of its own, as the protocol of Kitty orders them."""
+  parts = {one for n in range(0xA0, 0x2300) for one in unicodedata.normalize("NFD", chr(n))[1:]}
+  return {one: at for at, one in enumerate(one for one in map(chr, range(0x300, 0x2300)) if unicodedata.combining(one) == 230 and not unicodedata.decomposition(one) and one not in parts)}
+@functools.lru_cache(20)
+def filled(bytes_, wide, high, cell):
+  """An image as large as its cells, in their middle, as a terminal draws it."""
+  one = Image.open(io.BytesIO(bytes_)).convert("RGBA")
+  scale = min(wide * cell[0] / one.width, high * cell[1] / one.height)
+  one = one.resize((max(1, round(one.width * scale)), max(1, round(one.height * scale))), Image.LANCZOS)
+  made = Image.new("RGBA", (wide * cell[0], high * cell[1]))
+  made.paste(one, ((made.width - one.width) // 2, (made.height - one.height) // 2))
+  return made
+
 def image(rows, light=False, size=15, area=None, caret=None, paper=None, ink=None):
   """The image of rows of cells, or of an area of them: its first column and row, and the ones after its last. size is the height of an em in pixels: 24 gives the pixels of a screen of twice the density at 12 points."""
   x0, y0, x1, y1 = area or (0, 0, len(rows[0]), len(rows))
@@ -164,6 +180,9 @@ def image(rows, light=False, size=15, area=None, caret=None, paper=None, ink=Non
       if under: draw.rectangle([ax, ay + round(up + high / 15), ax + many * wide - 1, ay + round(up + high / 15) + high // 24], fill=fore)
       if struck: draw.rectangle([ax, ay + high * 11 // 20, ax + many * wide - 1, ay + high * 11 // 20 + high // 24], fill=fore)
       if not sign.strip(): last = None; continue
+      if sign[0] == PLACE and (held := images.get(int(fg, 16) if re.fullmatch("[0-9a-f]{6}", fg) else 0)):
+        whole, dy, dx = filled(held[2], *held[:2], (wide, high)), *(turns()[one] for one in sign[1:3])
+        part = whole.crop((dx * wide, dy * high, (dx + 1) * wide, (dy + 1) * high)); made.paste(part, (ax, ay), part); last = None; continue
       if how := strokes(sign): stroke(draw, how, ax, ay, wide, high, fore, back); last = None; continue
       key = has(sign), 2 if italic else 1 if bold else 0, fore
       if last and last[0] == key and many == 1 and len(sign) == 1: last[2].append(sign)
@@ -303,6 +322,7 @@ def control():
     part = tile.crop((x0, y0, x1, y1)).convert("RGB"); return sum(n for n, c in part.getcolors(1 << 20) if c != rgb(PAPER[False])) / max(1, part.width * part.height)
   wide, high = drawn("").info["cell"]
   mx, my = (wide - 1) // 2, (high - 1) // 2
+  two = Image.new("RGB", (2 * wide, high), (0, 0, 255)); two.paste((255, 0, 0), (0, 0, wide, high)); two.save(red := io.BytesIO(), "PNG"); red = red.getvalue()
   laws = {
     "two halves of a box meet": lambda: inked(drawn("──"), 0, my, 2 * wide, my + 1) == 1,
     "a frame closes at its corner": lambda: inked(drawn("╭─"), wide - 1, my, wide + 1, my + 1) == 1 and inked(drawn("╭"), mx, high - 1, mx + 1, high) == 1,
@@ -312,10 +332,11 @@ def control():
     "a color of 24 bits is that color": lambda: drawn("█", "\x1b[38;2;10;200;30m").getpixel((3, 3)) == (10, 200, 30),
     "a faint text is fainter": lambda: max(drawn("█", "\x1b[2m").getpixel((3, 3))) < max(drawn("█").getpixel((3, 3))),
     "an underline stands under the text": lambda: inked(drawn("   ", "\x1b[4m"), 0, 0, 3 * wide, high) > 0,
+    "an image fills its place": lambda: images.update({7: (2, 1, red, 1)}) or [drawn("".join(PLACE + "\u0305" + one for one in "\u0305\u030d") + "x", "\x1b[38;2;0;0;7m").getpixel((x, high // 2)) for x in (1, 2 * wide - 2)] == [(255, 0, 0), (0, 0, 255)],
     "a difference is found": lambda: (lambda a, b: parts(look(a), look(b)) == [[3, 0, 4, 1]])(*[(lambda s, t: (pyte.Stream(s).feed(t), s)[1])(pyte.Screen(12, 1), t) for t in ("abcdef", "abcXef")]),
   }
   plants = {"two halves of a box meet": ("strokes", lambda s: ("part", [], 1)), "a frame closes at its corner": ("strokes", lambda s: ("part", [], 1)), "a half block fills its half": ("strokes", lambda s: ("part", [], 1)), "a wide sign takes two cells": ("has", lambda s: 0),
-    "bold is heavier": ("shaped", lambda t, f, w, was=shaped: was(t, f, 0)), "a color of 24 bits is that color": ("rgb", lambda n: (1, 1, 1)), "a faint text is fainter": ("mixed", lambda a, b, s: b), "an underline stands under the text": ("look", lambda s: [tuple(c[:6] + (False,) + c[7:] for c in row) for row in LOOK(s)]), "a difference is found": ("parts", lambda a, b: [])}
+    "bold is heavier": ("shaped", lambda t, f, w, was=shaped: was(t, f, 0)), "a color of 24 bits is that color": ("rgb", lambda n: (1, 1, 1)), "a faint text is fainter": ("mixed", lambda a, b, s: b), "an underline stands under the text": ("look", lambda s: [tuple(c[:6] + (False,) + c[7:] for c in row) for row in LOOK(s)]), "an image fills its place": ("turns", lambda: dict.fromkeys("\u0305\u030d", 0)), "a difference is found": ("parts", lambda a, b: [])}
   bad = [name for name, law in laws.items() if not law()]
   for name, (what, how) in plants.items():
     was, globals()[what] = globals()[what], how

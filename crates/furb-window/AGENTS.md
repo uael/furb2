@@ -23,6 +23,7 @@ Both sides of it change in one commit, since no type holds them together:
 - **Hover and selection are drawn here with no step of the widgets**, by the names that the last frame gave to its cells. So they stay fast in any session, and a widget can only choose the colors `over` and `mark`.
 - **What must outlive a window stands in its slot before it goes.** A newer build takes the place of this process by `exec`, and a fault begins a new sandbox: both find the slot and nothing of the memory.
 - One layout function alone hides rows, and it says how many.
+- **An image goes only to a terminal whose name stands in `DRAWS`** of `term.rs` (85). Another one can answer `a=q` with OK and still show the signs that stand in the place of the image, so that answer decides nothing (60). There the name of the image stands, and a press opens it.
 - A key costs the same in a session of ten messages and of ten thousand.
 - No sign of control in a text reaches the terminal: `draw.rs` makes no cell of it, and `plain` in `window.rs` takes it out of a title, a copy and a status.
 - A value of one step lives in the arena of that step. `KEY` in `counts.rs` bounds what a key takes from the allocator: `cargo xtask check counts` holds it, and `uv run check/counts.py key` names the lines that take most.

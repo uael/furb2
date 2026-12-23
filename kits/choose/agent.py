@@ -1,8 +1,8 @@
-"""choose: people pick among the answers that you propose, or write their own."""
+"""choose: people pick among your answers."""
 
 def choose(question, options: dict | list, best="", many=False, within=0, to="@people"):
-  """Put a choice to people, never in prose alone. Weigh first, and take a clear leader yourself. Go on with other work, and await it for the text of an option, their own words, or a list with many=True.
-  options maps each answer to what it does, or to [what it does, a preview in Markdown]. best is what you recommend. With within=3600 it holds when nobody answers in so many seconds."""
+  """Put a choice to people, never in prose alone. Weigh first and take a clear leader yourself. Go on with other work and await an option, their own words, or a list with many=True.
+  options maps each answer to what it does, or to [that, a preview]. Markdown, in say() too, draws a fence `diff` and a row `![](shot.png)`. best is what you recommend. It holds after within=3600 seconds unanswered."""
   return _choose(question, options, best, many, within, to)
 
 # What follows is in no text that you read at your start. await read("furb:kits/choose/agent.py", span()) shows it.

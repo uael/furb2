@@ -2,6 +2,7 @@
 //! Only this knows how wide a text is, and `fit` and `feed` alone hide rows. `fit` says how many.
 use crate::{List, tree::Tree};
 use bumpalo::Bump;
+use indexmap::IndexSet;
 use std::{collections::HashMap, fmt::Write as _, hash::{DefaultHasher, Hash as _, Hasher as _}, iter::{once, repeat_n}, mem, ops::Range};
 use unicode_segmentation::UnicodeSegmentation as _;
 use unicode_width::UnicodeWidthStr as _;
@@ -52,7 +53,7 @@ type Rows<'a> = List<'a, Line<'a>>;
 #[derive(Default)]
 pub(crate) struct Painter {
   theme: HashMap<String, Style>,
-  clusters: Vec<Box<str>>,
+  clusters: IndexSet<Box<str>>,
   /// The names that a press can have, each with a zero before it, and where the last one stands.
   names: String,
   last: u32,
@@ -252,9 +253,9 @@ fn item(key: &str) -> u64 {
   hash.finish() | 1
 }
 
-fn put(clusters: &[Box<str>], to: &mut String, glyph: u32) {
+fn put(clusters: &IndexSet<Box<str>>, to: &mut String, glyph: u32) {
   match glyph.checked_sub(CLUSTERS) {
-    Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| clusters.get(at)).map_or(" ", |sign| sign)),
+    Some(at) => to.push_str(usize::try_from(at).ok().and_then(|at| clusters.get_index(at)).map_or(" ", |sign| sign)),
     None => to.push(char::from_u32(glyph).unwrap_or(' ')),
   }
 }
@@ -579,10 +580,7 @@ impl<'a> Frame<'_, 'a> {
 
   fn cluster(&mut self, sign: &str) -> u32 {
     let clusters = &mut self.painter.clusters;
-    let at = clusters.iter().position(|one| **one == *sign).unwrap_or_else(|| {
-      clusters.push(sign.into());
-      clusters.len() - 1
-    });
+    let at = clusters.get_index_of(sign).unwrap_or_else(|| clusters.insert_full(sign.into()).0);
     CLUSTERS + u32::try_from(at).unwrap_or(0)
   }
 

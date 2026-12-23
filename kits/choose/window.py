@@ -143,6 +143,13 @@ def one(i, f, s, on):
   about = f.looks.get(label, ["", ""])[0]
   return text((re.sub(rf"^{i + 1}[.)] ", "", label), "bold"), ("  recommended" if label in f.best else "", "good"), (f"  {about}" if about else "", "dim"), lead=(f"{'›' if here else ' '} {i + 1}  {mark}", "bold warn" if here else "good" if i in s.marks else "dim"), fill="mark" if here else "", on=f"choice pick {i}")
 
+def tall(node, wide):
+  """About how many rows a widget takes."""
+  kind, _, inside, *_ = node
+  if kind == "t": return 1 + sum(len(piece[0]) for piece in inside) // wide
+  rows = [tall(one, wide) for one in (inside if kind in "cr" else [inside])]
+  return max(rows, default=0) if kind == "r" else sum(rows)
+
 def body(a, f, s, on):
   """The answers with the preview of the one that he stands on: beside them where the window is wide, else below."""
   n = len(f.names)
@@ -152,11 +159,16 @@ def body(a, f, s, on):
   if n > fit: rows.append(text((f"{first + 1} to {min(first + fit, n)} of {n}", "faint"), lead="     "))
   if f.own and on and s.at == n: rows.append(edit(s.text, s.caret, hint="Type your own answer", most=max(3, me.height // 4), lead=pieces((f"› {n + 1}  ", "bold warn"))))
   elif f.own: rows.append(text((short(s.text) or "Type your own answer", "" if s.text else "faint"), lead=(f"  {n + 1}  ", "dim"), cut=True, on=f"choice pick {n}"))
-  shown = f.looks.get(f.names[s.at], ["", ""])[1] if s.at < n else ""
-  if not shown: return rows
-  shown = box(column(markdown(shown), most=max(4, me.height // 3)), title=(f" {short(f.names[s.at], 40)} ", "dim"), edge="round", style="line")
-  if width() < 82: return [*rows, shown]
-  return [row(column(*rows, w=width() * 2 // 5), text(" ", w=2), column(shown, grow=True))]
+  narrow, beside = width() < 82, width() * 2 // 5
+  inner, most = (width() if narrow else width() - beside - 2) - 5, max(4, me.height // 3)
+  looks = {label: markdown(look[1], inner) for label, look in f.looks.items() if look[1]}
+  if not looks: return rows
+  high = min(most, max(tall(one, inner) for one in looks.values()))
+  shown = looks.get(f.names[s.at]) if s.at < n else None
+  # The tallest preview gives the card its height, so no answer moves away under a second press.
+  shown = column(*[""] * (high + 2)) if not shown else box(row(column(shown, most=most, grow=True), column(*[""] * high, w=1)), title=(f" {short(f.names[s.at], 40)} ", "dim"), edge="round", style="line")
+  if narrow: return [*rows, shown]
+  return [row(column(*rows, w=beside), text(" ", w=2), column(shown, grow=True))]
 
 @widget("questions")
 def cards():
@@ -202,7 +214,7 @@ def hints(below):
   else:
     f = form(a)
     keys = [("enter", "goes on" if f.step + 1 < len(f.parts) else "answers", "enter"), *[("↑ ↓", "choose", "down")] * (len(f.names) > 1), *[("space", "marks", "type= ")] * f.many, *[("tab", "next", "tab")] * (len(waiting()) > 1), *[("backspace", "the part before", "backspace")] * bool(f.step), ("esc", "to your message", "esc")]
-  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"choice key {does}") for k, what, does in keys])
+  return row(text("  "), *[text((k, "dim"), (f" {what}   ", "faint"), on=f"choice key {does}") for k, what, does in keys], text(""))
 
 @on("refused")
 def first(one, why):

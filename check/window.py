@@ -50,9 +50,10 @@ def around(base):
   """The environment of a scenario. One that names files of a person has a HOME of its own, so nothing that it does reaches those of who runs it."""
   return {**os.environ, "FURB_HOME": str(base / "home"), **({"HOME": str(base / "person")} if (base / "person").exists() else {})}
 
+PLACE = "\U0010eeee"  # the sign of a cell that a terminal fills with an image
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw, film, reports = None, b"", None, False  # reports: the terminal knows OSC 7501, as Rex does
+  paper, raw, film, reports, terminal, left = None, b"", None, False, "", b""  # reports: the terminal knows OSC 7501, as Rex does. terminal: how it names itself, as "kitty(0.41)"
   def __init__(self, base, wide=100, high=30, env={}, place=None, words=(), run=None):
     fresh(str(FURB))
     self.base, self.size = base, (wide, high)
@@ -76,7 +77,7 @@ class Window:
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
-    fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 0, 0))
+    fcntl.ioctl(self.fd, termios.TIOCSWINSZ, struct.pack("HHHH", high, wide, 9 * wide, 18 * high))
     self.screen.resize(high, wide)
     if b"\x1b[?2048h" in self.modes: os.write(self.fd, f"\x1b[48;{high};{wide};0;0t".encode())  # as a terminal tells it at once
   def read(self, wait):
@@ -87,7 +88,9 @@ class Window:
       except OSError: got = b""
       if not got: del OPEN[fd]; continue
       one = OPEN[fd]; one.modes = one.modes or got
-      one.raw += got
+      one.raw, got, one.left = one.raw + got, one.left + got, b""
+      if (at := got.rfind(b"\x1b_G")) >= 0 and b"\x1b\\" not in got[at:]: got, one.left = got[:at], got[at:]  # an image that comes in two reads is no text
+      if one.terminal and b"\x1b[>q" in got: os.write(fd, f"\x1bP>|{one.terminal}\x1b\\".encode())
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
       if one.reports and b"]7501;?" in got: os.write(fd, b"\x1b]7501;?:states=idle,working,done,blocked,error\x1b\\")
       if one.film: one.film.take(got); continue
@@ -143,6 +146,15 @@ class Window:
   def told(self):
     """Each notice that the window gave to the terminal, for a person who looks elsewhere."""
     return [said.decode() for said in re.findall(rb"\x1b\]9;([^\x07]*)\x07\x07", self.raw)]
+  def images(self):
+    """Each image that the terminal holds, by its number: its columns, its rows, its bytes, and how often it came."""
+    held, came, last = {}, {}, None
+    for keys, part in re.findall(rb"\x1b_G([^;\x1b]*);?([^\x1b]*)\x1b\\", self.raw):
+      said = dict(one.split("=") for one in keys.decode().split(","))
+      if said.get("a") == "d": held.pop(int(said["i"]), None); continue
+      if "i" in said: last = int(said["i"]); came[last] = came.get(last, 0) + 1; held[last] = [int(said["c"]), int(said["r"]), b""]
+      held[last][2] += part
+    return {number: (wide, high, base64.b64decode(part), came[number]) for number, (wide, high, part) in held.items()}
   def fill(self, many): fill(self, many)
   def frames(self): return self.raw.count(b"\x1b[?2026h")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
@@ -463,6 +475,22 @@ def tells(w):
   last = re.findall(rb"\x1b\]7501;([^\x07]*)\x07", w.raw)[-1].decode()
   assert last == "app=furb:state=blocked:kind=question:msg=" + base64.b64encode(b"Shall I sell it?").decode(), last
   assert not w.told(), w.told()
+
+def pictures(w):
+  """An image that an agent shows stands where he answers, comes to the terminal once, follows its file, and is gone from the terminal with the window. A terminal that draws none shows its name."""
+  w.until("● script"); w.type("go\r"); w.until("calm  the page"); w.rest(0.5)
+  assert PLACE not in w.text() and not w.images(), w.text()
+  w.kill(); w.raw, w.terminal = b"", "kitty(0.41.1)"; w.open(); w.until(PLACE); w.rest(0.5)
+  [(number, (wide, high, png, _))] = w.images().items()
+  cells = [cell for row in w.screen.buffer.values() for cell in row.values() if cell.data[0] == PLACE]
+  assert len({cell.data for cell in cells}) == len(cells) == wide * high and {int(cell.fg, 16) for cell in cells} == {number}, (wide, high, len(cells))
+  assert png == (w.room / "calm.png").read_bytes(), len(png)
+  w.type("a draft"); w.until("a draft"); w.rest(1.2)
+  assert [one[3] for one in w.images().values()] == [1], "the image comes with each frame"
+  shutil.copy(w.room / "warm.png", w.room / "calm.png"); end = time.monotonic() + 30
+  while not any(one[2] == (w.room / "warm.png").read_bytes() for one in w.images().values()): assert time.monotonic() < end, "a file that changed shows as it was"; w.rest(0.3)
+  w.type("\t"); w.until("your message waits"); w.type("2\r"); w.until("got calm"); w.until("a draft"); w.type("\x15/quit\r"); w.rest(1.5)
+  assert not w.images(), "the terminal holds an image of a window that is gone"
 
 def signs(w):
   """Each sign completes what it names, and a wrong command keeps what was typed."""
@@ -1003,6 +1031,7 @@ def model(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "pictures": '@wrap("screen")\ndef _(page): painted.clear(); return page\n',
   "paused": '@widget("top")\ndef silent(): return text("furb", right=("● script", "dim"))\n',
   "lands": "",  # it gives the program another time
   "homed": "",  # main() takes the HOME of its own away
@@ -1026,6 +1055,14 @@ PLANTS = {
 }
 
 WORDS = {
+  "pictures": """import pathlib
+await bash('''python3 -c '
+import struct, zlib
+for path, ink in ("calm.png", (58, 98, 160)), ("warm.png", (196, 74, 58)):
+  part = lambda kind, data: struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+  open(path, "wb").write(bytes([137, 80, 78, 71, 13, 10, 26, 10]) + part(b"IHDR", struct.pack(">IIBBBBB", 640, 360, 8, 2, 0, 0, 0)) + part(b"IDAT", zlib.compress((bytes([0]) + bytes(ink) * 640) * 360)) + part(b"IEND", b""))
+' ''')
+say(f"got {await choose('Which cover?', {'warm': 'the eye', 'calm': ['the text', '![calm  the page](calm.png)']}, best='calm')}")""",
   "side": """if me.name == "main":
   names = await asyncio.gather(*[start_agent(name) for name in ("tests", "docs", "review")])
   say("Three of them work.")
@@ -1063,7 +1100,7 @@ say("heard")''',
   "tells": 'for what in "paint", "dry", "sell":\n  await bash("sleep 1")\n  say(f"got {await ask(bool, f"Shall I {what} it?", to="@people")}")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (paused, homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
+SCENARIOS = {f.__name__: f for f in (paused, homed, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, tells, pictures, signs, people, side, context, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer, lands, trial, model, agent)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own

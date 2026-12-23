@@ -295,7 +295,7 @@ impl Window<'_> {
     (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
     // A person opens it now, unless a newer build or a new sandbox goes on where he was.
     let (opened, anew, words) = (self.here.agent.unwrap_or_default(), self.row == 0 && !self.slot.mine && !self.here.trial, self.here.words);
-    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "opened": opened, "anew": anew, "words": words});
+    let about = json!({"id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1, "cell": self.term.cell(), "opened": opened, "anew": anew, "words": words});
     let mut events = Events::default();
     events.add(&("open", about, old, mem::take(&mut self.others)))?;
     for (name, (at, code)) in self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)) {
@@ -468,6 +468,7 @@ impl Window<'_> {
     match what {
       "turned" => return Ok(false),
       "resized" => return self.sized().map(|()| false),
+      "draws" => return self.next.add(&("cell", self.term.cell())).map(|()| false),
       "paper" => self.paper = Some(text.to_owned()),
       "key" | "type" | "paste" | "release" | "focused" => {}
       _ => return self.moused(what, at, typed),
@@ -566,6 +567,7 @@ impl Window<'_> {
       self.size = size;
       self.painter.forget();
       self.next.add(&("size", size.0, size.1))?;
+      self.next.add(&("cell", self.term.cell()))?;
     }
     Ok(())
   }
@@ -723,6 +725,10 @@ impl Window<'_> {
       kind @ ("copy" | "title") => {
         let start = if kind == "copy" { "52;c;" } else { "2;" };
         self.term.write(text!(arena, "\x1b]{start}{}\x07", plain(tree(one)?.text())))?;
+      }
+      "image" => {
+        let (number, wide, high): (u32, usize, usize) = serde_json::from_str(one)?;
+        self.term.image(number, (wide, high), tree(more.get())?.text())?;
       }
       "notify" => self.term.calls(text!(arena, "{}", plain(tree(one)?.text())))?,
       "status" => {

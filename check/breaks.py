@@ -1161,6 +1161,23 @@ def look(s):
   law("text" in json.dumps(got) and state() == was and s.quiet(), "after two looks the folder is", state(), "and was", was, got)
 
 @case
+def drawn(s):
+  """A look for the bytes of an image waited for ever on a pipe, or sent again what the window has."""
+  import base64, hashlib
+  raw = bytes(range(256)); sha = hashlib.sha256(raw).hexdigest()
+  (s.work / "a.png").write_bytes(raw); os.mkfifo(s.work / "pipe")
+  with open(s.work / "big", "wb") as f: f.truncate((4 << 20) + 1)
+  asked = [("a.png", ""), ("a.png", sha), ("pipe", ""), ("big", ""), ("none", ""), (".", "")]
+  got = s.send(*[{"look": str(n), "bytes": path, "known": known} for n, (path, known) in enumerate(asked)])
+  seen = {row["seen"]: row["bytes"] for row in got if "seen" in row}
+  law(seen.get("0") == {"sha": sha, "data": base64.b64encode(raw).decode()} and seen.get("1") == {"sha": sha}, "an image, new and known, is", seen)
+  law(all(list(seen.get(str(n), {})) == ["why"] for n in range(2, 6)), "a pipe, 4 MiB and a byte, no file and a folder say", {n: seen.get(n) for n in "2345"})
+  s.allow("bob", "speak")
+  got = s.send({"look": "6", "bytes": "a.png"}, {"look": "7", "bytes": "none"}, who="bob")
+  seen = {row["seen"]: row["bytes"] for row in got if "seen" in row}
+  law(seen.get("6") == seen.get("7") == {"why": "you may see no file here"}, "a guest who may give no command learns of a file", seen)
+
+@case
 def pipe(s):
   """A command whose first part failed told that all went well."""
   code = "got = []\nfor c in 'false | true', 'exit 3', 'yes | head -1':\n  try: await bash(c); got.append('well')\n  except Refused as why: got.append(str(why)[:6])\nanswer(got)"

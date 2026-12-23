@@ -41,6 +41,8 @@ struct Line<'a> {
   most: Option<i64>,
   files: Option<Vec<String>>,
   paths: Option<String>,
+  bytes: Option<String>,
+  known: String,
   kit: Option<String>,
   said: Value,
   #[serde(borrow)]
@@ -71,7 +73,7 @@ struct Line<'a> {
   value: Option<&'a RawValue>,
 }
 
-impl Line<'_> {
+impl<'a> Line<'a> {
   fn needs(&self) -> May {
     if self.command.is_some() || self.begin.is_some() || self.end.is_some() || self.look.is_some() && self.kit.is_some() {
       May::Command
@@ -81,6 +83,22 @@ impl Line<'_> {
       May::Speak
     } else {
       May::Read
+    }
+  }
+
+  /// What it asks to see. The files of the owner are open to who could read them with a command as well.
+  fn looks(self, may: May) -> What<'a> {
+    let most = self.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
+    match (self.past, self.files, self.paths, self.bytes) {
+      _ if self.agents.is_some() => What::Agents,
+      _ if self.people.is_some() => What::People,
+      _ if self.context.is_some() => What::Context,
+      _ if let Some(kit) = self.kit => What::Show(kit, self.said),
+      (Some(row), ..) => What::Past(row, self.upto),
+      (_, Some(patterns), ..) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
+      (.., Some(path)) => What::Look(Look::Bytes((may >= May::Command).then_some(path), self.known)),
+      (_, _, Some(word), _) => What::Look(Look::Paths(word)),
+      _ => What::Look(Look::Models),
     }
   }
 }
@@ -170,22 +188,22 @@ impl Caller {
   }
 
   /// A login comes before all else, so nothing that a guest says can hold one.
-  fn what<'a>(&mut self, line: Line<'a>, whole: &str, (may, owner): (May, &str)) -> Result<What<'a>, String> {
+  fn what<'a>(&mut self, mut line: Line<'a>, whole: &str, (may, owner): (May, &str)) -> Result<What<'a>, String> {
     let (fresh, reads, needs) = (self.stage == Stage::Fresh, line.entries.is_some(), line.needs());
     if fresh {
       self.stage = Stage::Speaks;
     }
-    if let Some(name) = line.login {
+    if let Some(name) = line.login.take() {
       return if fresh { Ok(What::Login(name)) } else { Err("only a login says who somebody is".to_owned()) };
     }
     if may < needs {
       let (may, needs, who) = (may.word(), needs.word(), self.who.trim_start_matches('@'));
       return Err(format!("you may {may} here, and not {needs}: {owner} can change that with /allow {who} {needs}"));
     }
-    if let Some(from) = line.entries {
+    if let Some(from) = line.entries.take() {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
-    if let Some(Word(of)) = line.view {
+    if let Some(Word(of)) = line.view.take() {
       return self.view(of, (line.before, line.most), line.window && !reads);
     }
     if let Some(before) = line.before {
@@ -193,18 +211,7 @@ impl Caller {
       return Ok(What::Older(before, line.most.unwrap_or(400).clamp(0, 4000)));
     }
     if line.look.is_some() {
-      let most = line.most.and_then(|most| usize::try_from(most).ok()).unwrap_or(0);
-      return Ok(match (line.past, line.files, line.paths) {
-        _ if line.agents.is_some() => What::Agents,
-        _ if line.people.is_some() => What::People,
-        _ if line.context.is_some() => What::Context,
-        _ if let Some(kit) = line.kit => What::Show(kit, line.said),
-        (Some(row), ..) => What::Past(row, line.upto),
-        // The files of the owner are open to who could read them with a command as well.
-        (_, Some(patterns), _) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
-        (_, _, Some(word)) => What::Look(Look::Paths(word)),
-        _ => What::Look(Look::Models),
-      });
+      return Ok(line.looks(may));
     }
     if line.key.0.is_empty() && needs > May::Read {
       return Err("an event needs a key".to_owned());
