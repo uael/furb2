@@ -6,7 +6,7 @@
 
 FURB names another program and FURB_ROOT the folder of its texts, so the same cases show that an older build breaks. It prints each case
 that breaks with what it saw, and exits 1. A case waits for what the log or a file says, never for a time alone."""
-import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, struct, subprocess, sys, time
+import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 from kills import FURB, ROOT, TMP, Session
 
 CASES = {}
@@ -543,6 +543,94 @@ def between(s):
   s.again()
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
+@case
+def retired(s):
+  """A chain that was ended went on with its command, left its asker waiting for ever, or gave its name to the next one."""
+  id = s.ask("a", """kid = await chain('kid')
+asked = prompt(str, 'work', kid, craft=["bash('echo begun > begun; sleep 2; echo ran > late')\\nawait prompt(str, 'Q', '@people')"])
+await bash('while ! test -f begun; do sleep 0.01; done')
+before = [m['name'] for m in await minds()]
+await retire(kid)
+try: got = await asked
+except Refused as why: got = str(why)
+close([before, got, [m['name'] for m in await minds()], 'work' in await read('mind:kid'), await chain('kid')])""")
+  law(s.answer(id, most=40) == [["kid", "main"], "kid was retired before it answered this", ["main"], True, "kid2"], "the asker got", s.said("close"))
+  got = s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
+  law("refused" in got[0], "a chain that has ended was asked:", got)
+  s.rest(); s.again(); s.rest()
+  time.sleep(2.2)
+  law(s.file("late") is None, "its command went on")
+  law(s.answer(s.ask("b", "close([m['name'] for m in await minds()])")) == ["kid2", "main"], "after a start there live", s.said("close"))
+
+@case
+def leaves(s):
+  """A chain that ends itself has nobody left who hears that it did, so its act stayed open."""
+  id = s.ask("a", "try: got = await prompt(str, 'end', await chain('kid'), craft=['await retire(me.name)'])\nexcept Refused as why: got = str(why)\nclose(got)")
+  law(s.answer(id, most=40) == "kid was retired before it answered this", "the asker got", s.said("close"))
+  s.rest(); s.again(); s.rest()
+
+@case
+def halfway(s):
+  """A kill in the middle of the end of a chain left some of its acts open."""
+  met = 0
+  for n in range(12):
+    id = s.ask(f"r{n}", f"""kid = await chain('kid')
+asked = prompt(str, 'work', kid, craft=["for i in range(5): bash('sleep 60')\\nawait bash('touch up{n}; sleep 60')"])
+await bash('while ! test -f up{n}; do sleep 0.01; done')
+await retire(kid)
+try: await asked
+except Refused: close({n})""")
+    s.until("work of the chain", 40, lambda: s.file(f"up{n}") is not None)
+    s.until("retire", 20, lambda: s.said("retire")[n:])
+    time.sleep(0.002 * n)
+    s.end()
+    met += any(name.startswith("retire") for _, name in s.acts())
+    s.begin_again()
+    law(s.answer(id, most=40) == n, "the asker got", s.said("close"))
+    s.rest()
+    law(s.rows("select name from mind where base != ''") == [("main",)], "there live", s.rows("select name, base from mind"))
+  law(met, "no kill met an end under way, so this proves nothing")
+
+@case
+def filtered(s):
+  """A copy that was killed between its making and its birth read what its filter had left out, or a filter that fails left a chain behind."""
+  s.answer(s.ask("old", "close(1)"))
+  id = s.ask("a", """n = 0
+for i in range(1_500_000): n += i
+other = asyncio.create_task(asyncio.sleep(0.5))
+close(await chain('kid', source=me.name, keep=[]))""")
+  s.until("copy", 40, lambda: s.rows("select 1 from mind where name = 'kid'"))
+  s.end()
+  law(not s.rows("select 1 from log where mind = 'kid' and key = 'born'"), "the copy was born before the kill, so this proves nothing")
+  s.begin_again()
+  law(s.answer(id, most=60) == "kid", "the copy is named", s.said("close"))
+  seen = "close([me.name, any(t[0] == 'past' for t in turns), any('[close with' in t[1] and t[1].startswith('old') for t in turns)])"
+  law(s.answer(s.ask("b", seen, to="kid"), "kid", 60) == ["kid", True, False], "the copy reads", s.said("close", "kid"))
+  law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("close"))
+  law(s.answer(s.ask("d", "try: await chain('bad', source=me.name, keep=lambda turns: 1 / 0)\nexcept ZeroDivisionError: close('raised')")) == "raised", "the fault of a filter", s.said("close"))
+  law(not s.rows("select 1 from mind where name = 'bad'"), "a filter that fails left a chain")
+
+@case
+def setup(s):
+  """A chain was asked before the programs of its setup had ended, and a copy of another chain took the model of who made it."""
+  got = s.answer(s.ask("a", """kid = await chain('kid', model='scripted/kid', craft=["await bash('sleep 0.3; echo made > made')\\nready = 7"])
+got = await prompt(int, 'ready', kid, craft=['close(ready)'])
+twin = await chain('twin', source=kid)
+close([got, await prompt(str, 'model', twin, craft=['close(me.model)'])])"""), most=60)
+  law(got == [7, "scripted/kid"], "the chains gave", got)
+@case
+def halts(s):
+  """A chain that could not go on left who asked it waiting, with no word of it."""
+  id = s.ask("a", "kid = await chain('kid')\nawait prompt(str, 'work', kid, craft=[\"await bash('touch up; sleep 60')\"])")
+  s.until("work of the chain", 40, lambda: s.file("up") is not None)
+  s.end()
+  db = sqlite3.connect(s.place / "log")
+  with db: law(db.execute("update log set said = replace(said, 'sleep 60', 'sleep 61') where mind = 'kid' and kind = 'bash'").rowcount == 1, "its past was not changed, so this proves nothing")
+  db.close()
+  s.begin_again()
+  s.send({"key": "x", "to": "kid", "prompt": "hi", "shape": "str"})
+  s.until("word of it", 30, lambda: [1 for said in s.said("say", acts=False) if said[1] == "kid" and "cannot go on" in said[4]])
+  law([m["halted"] is not None for m in s.answer(s.ask("b", "close(await minds())")) if m["name"] == "kid"] == [True], "minds() shows", s.said("close"))
 
 def play(name):
   began, s = time.monotonic(), None

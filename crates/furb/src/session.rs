@@ -805,6 +805,12 @@ impl Session {
     for (event, _) in waits {
       self.tell(&event, Err(format!("{mind} cannot go on: {why}")));
     }
+    // Another mind that waits for its answer decides itself what to do, since a new build can bring this one back.
+    let asks: Vec<(Name, String)> = self.open.iter().filter(|(which, said)| which.0 != mind && matches!(Act::of(said), Ok(Act::Prompt(one)) if one.to == mind)).map(|(which, said)| (which.clone(), act::by(said).unwrap_or_default())).collect();
+    for ((asker, name), by) in asks {
+      let said = json!(["say", mind, by, name, format!("{mind} cannot go on: {why}")]).to_string();
+      self.hear(&asker, Event { mind: asker.clone(), key: Some(format!("halted {mind} {name}")), said, ..Event::default() });
+    }
   }
 
   /// Do what an act asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
@@ -835,16 +841,8 @@ impl Session {
       }
       Ok(Act::Reply(one)) => return self.ask(act, one),
       Ok(Act::Craft(one)) => self.end(&act, Ok(json!([one.code, 0])), None),
-      Ok(Act::Minds(_)) => {
-        let all = self.list()?;
-        self.end(&act, Ok(all), None);
-      }
-      Ok(Act::Retire(one)) => self.retire(act, &one.name)?,
-      Ok(Act::Read(one)) if one.path.starts_with("mind:") => {
-        let name = one.path.trim_start_matches("mind:");
-        let past = self.past(name)?.map(|text| json!(text)).ok_or_else(|| format!("no mind is named {name}"));
-        self.end(&act, past, None);
-      }
+      Ok(one @ (Act::Minds(_) | Act::Retire(_))) => self.whole(&act, &one)?,
+      Ok(Act::Read(one)) if one.path.starts_with("mind:") => self.look_back(&act, one.path.trim_start_matches("mind:"))?,
       Ok(Act::Read(one)) => return Ok(Some(Task::Read { act, places, path: one.path, cwd: one.cwd })),
       Ok(Act::Files(wanted)) => return Ok(Some(Task::Files { act, places, wanted })),
       Ok(Act::Write(one)) => return self.plan(act, one, state),
@@ -1052,10 +1050,17 @@ impl Session {
       self.end(act, Err(format!("no mind is named {source}")), None);
       return Ok(None);
     }
-    let name = state.unwrap_or_else(|| {
+    let name = if let Some(name) = state {
+      name
+    } else {
       let plain: String = one.name.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-      (1_u32..).map(|n| if n == 1 { plain.clone() } else { format!("{plain}{n}") }).find(|name| !name.is_empty() && !matches!(self.log.named(name), Ok(true))).unwrap_or_default()
-    });
+      let (mut name, mut n) = (plain.clone(), 1);
+      while name.is_empty() || self.log.named(&name)? {
+        n += 1;
+        name = format!("{plain}{n}");
+      }
+      name
+    };
     self.log.state(&act.0, &act.1, &name)?;
     let mut task = None;
     if !self.minds.contains_key(&name) {

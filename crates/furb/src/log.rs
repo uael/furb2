@@ -233,10 +233,11 @@ impl Log {
     Ok(ask.query_row(params![mind, key, row], |r| r.get(0)).optional()?.flatten())
   }
 
-  /// The last reply of a mind, when no later one is asked.
-  pub(crate) fn replied(&self, mind: &str) -> Result<Option<(String, String)>> {
-    let mut ask = self.db.prepare_cached("select json_extract(said, '$[1]'), json_extract(said, '$[2][0]') from fact where mind = ?1 and kind = 'done' and cause = 0 and cut is null and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' and row > coalesce((select max(row) from log where mind = ?1 and kind = 'reply' and cause > 0), 0) order by row desc limit 1")?;
-    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  /// What a mind heard and did since its model was last asked, which no request holds yet.
+  pub(crate) fn since(&self, mind: &str) -> Result<Vec<(i64, String)>> {
+    let mut ask = self.db.prepare_cached("select row, said from fact where mind = ?1 and cut is null and kind in ('prompt', 'say', 'command', 'answer', 'done', 'bash', 'write', 'close') and row > coalesce((select max(row) from log where mind = ?1 and kind = 'reply' and cause > 0), 0) order by row")?;
+    let got = ask.query_map([mind], |r| Ok((r.get(0)?, r.get(1)?)))?;
+    Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
   pub(crate) fn knows(&self, mind: &str, key: &str) -> Result<bool> {

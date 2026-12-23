@@ -9,8 +9,24 @@ use std::slice;
 const SHORT: usize = 200;
 
 impl Session {
+  /// An act that asks for what a session does with its minds as a whole.
+  pub(super) fn whole(&mut self, act: &Name, asked: &Act) -> Result<()> {
+    if let Act::Retire(one) = asked {
+      return self.retire(act, &one.name);
+    }
+    let all = self.list()?;
+    self.end(act, Ok(all), None);
+    Ok(())
+  }
+
+  pub(super) fn look_back(&mut self, act: &Name, name: &str) -> Result<()> {
+    let past = self.past(name)?.map(|text| json!(text)).ok_or_else(|| format!("no mind is named {name}"));
+    self.end(act, past, None);
+    Ok(())
+  }
+
   /// Each mind that lives, with what it is asked and what each prompt of it waits for.
-  pub(super) fn list(&self) -> Result<Value> {
+  fn list(&self) -> Result<Value> {
     let mut all = Vec::new();
     for (name, life) in &self.minds {
       let waits: Map<String, Value> = serde_json::from_str(self.waits.get(name).map_or("{}", String::as_str))?;
@@ -31,32 +47,32 @@ impl Session {
   }
 
   /// What the model of a mind has read and written, one part after the other, also when that mind has ended.
-  pub(super) fn past(&self, name: &str) -> Result<Option<String>> {
+  fn past(&self, name: &str) -> Result<Option<String>> {
     if !self.log.named(name)? {
       return Ok(None);
     }
-    let mut text = String::new();
+    let mut parts = Vec::new();
     for turn in self.log.asked(name)? {
       let (part, said): (String, String) = serde_json::from_str(turn.get())?;
-      text += &format!("#{part}\n{said}\n\n");
+      parts.push(format!("#{part}\n{said}\n\n"));
     }
-    if let Some((part, said)) = self.log.replied(name)? {
-      text += &format!("#{part}\n{said}\n");
+    for (row, said) in self.log.since(name)? {
+      parts.push(plain(row, &said)?);
     }
-    Ok(Some(text))
+    Ok(Some(parts.concat()))
   }
 
   /// End a mind. Each act that it has open is given up as a stop does it, who waits for its answer hears that none comes, and only then it is
   /// gone from the log, so a kill on the way leaves the act that asks for this open, and the next start does it again.
-  pub(super) fn retire(&mut self, act: Name, name: &str) -> Result<()> {
+  fn retire(&mut self, act: &Name, name: &str) -> Result<()> {
     if name == MAIN {
-      self.end(&act, Err(format!("{MAIN} is where people come in, so it stays")), None);
+      self.end(act, Err(format!("{MAIN} is where people come in, so it stays")), None);
       return Ok(());
     }
     if !self.minds.contains_key(name) {
-      return if self.log.named(name)? { self.over(&act) } else { self.end(&act, Err(format!("no mind is named {name}")), None); Ok(()) };
+      return if self.log.named(name)? { self.over(act) } else { self.end(act, Err(format!("no mind is named {name}")), None); Ok(()) };
     }
-    let own: Vec<Name> = self.open.iter().filter(|(which, said)| which.0 == name && **which != act && kind(said) != "mind").map(|(which, _)| which.clone()).collect();
+    let own: Vec<Name> = self.open.iter().filter(|(which, said)| which.0 == name && *which != act && kind(said) != "mind").map(|(which, _)| which.clone()).collect();
     for which in own {
       self.leave(which)?;
     }
@@ -73,7 +89,7 @@ impl Session {
     self.waits.remove(name);
     self.works.remove(name);
     self.commands.remove(name);
-    self.over(&act)
+    self.over(act)
   }
 
   /// An event came for a mind that has ended. Who said it hears so, and the act that brought it is done.
@@ -91,4 +107,15 @@ impl Session {
     }
     self.settle(slice::from_ref(act))
   }
+}
+/// One row of the log as a person reads it: its name, then each word of it that says something.
+fn plain(row: i64, said: &str) -> Result<String> {
+  let words: Vec<Value> = serde_json::from_str(said)?;
+  let text = |word: &Value| word.as_str().map_or_else(|| word.to_string(), str::to_owned);
+  let part = match (kind(said), words.get(1).and_then(Value::as_str), words.get(2).and_then(|got| got.get(0))) {
+    ("done", Some(name), Some(Value::String(reply))) if name.starts_with("reply") => format!("#{name}\n{reply}"),
+    ("done", Some(name), _) => format!("#{name} ended\n{}", words.iter().skip(2).filter(|word| !word.is_null()).map(text).collect::<Vec<_>>().join("\n")),
+    (kind, ..) => format!("#{kind}{row}\n{}", words.iter().skip(1).filter(|word| !word.is_null() && *word != "").map(text).collect::<Vec<_>>().join("\n")),
+  };
+  Ok(part + "\n\n")
 }

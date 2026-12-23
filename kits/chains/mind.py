@@ -30,7 +30,7 @@ def _begin(label, source, model, keep, craft):
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in turns if id(t) not in own]
-  return mind(label, source, model or ("" if source else me.model), given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  return mind(label, source, model, given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
 
 @on("born")
 def _begun(*_):
