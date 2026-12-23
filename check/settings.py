@@ -297,6 +297,12 @@ def check(s):
 
   law("or reload?" in (got := s.command("/relaod")), "the nearest name", got)
   law("no kit that is on answers for the model nobody" in (got := s.command("/model nobody")), "an unknown model", got)
+  for line, want in (("/effort high", "scripted/high"), ("/effort huge", "scripted takes no effort huge. It takes low, high, or default"), ("/model scripted/huge", "scripted takes no effort huge"), ("/effort default", "scripted")):
+    law(want in (got := s.command(line)) and (want != "scripted" or got == want), line, got)
+  s.command("/model scripted-b")
+  for n, line in enumerate(("/model scripted", "/effort high")): s.send({"key": f"breath{n}", "to": "", "command": line})
+  s.wait("a model and its effort in one breath", WITHIN, lambda: s.command("/run me.model") == "scripted/high")
+  s.command("/effort default")
   law((got := s.command("/run print('one'); 1 + 1")) == "one\n2", "/run", got)
   law("computed too long" in (got := s.command("/run while True: pass")), "a command with no end", got)
   law((got := s.furb("say", "/bash echo out loud")).strip() == "out loud", "the command line gives a command", got)

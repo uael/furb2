@@ -331,7 +331,7 @@ def listen(request, quiet, stall):
 
 def attempt(ask, settings):
   """Ask once. The name of the agent and its first turn keep a conversation where its cache is."""
-  _, name, effort = (ask['model'].split('/') + [''])[:3]
+  name, effort = ask['model'].partition('/')[2], ask['effort']
   path, places, refused = os.path.expanduser(settings['login']['file']), thoughts(name, ask), None
   mine = places[-1]
   session = hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()[:32]

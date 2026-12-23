@@ -287,7 +287,7 @@ def ask(folder, program, case, history):
       file.write('{"until": 7}')
   part = os.path.join(folder, 'ask.json.new')  # another ask of the case can read it at this moment
   with open(part, 'w') as file:
-    json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
+    json.dump({'model': 'haiku', 'effort': 'low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
   os.replace(part, os.path.join(folder, 'ask.json'))
   if 'image' in case:
     os.makedirs(os.path.join(folder, 'state', 'furb', 'images'))

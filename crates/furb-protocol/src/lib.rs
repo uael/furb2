@@ -23,7 +23,8 @@
 //!   that model can read, at each change. It says null for one that has ended.
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}`, `{"look": k, "models": true}`, `{"look": k, "people": true}` and
-//! `{"look": k, "agents": true}` ask for what no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each agent it gives `name`,
+//! `{"look": k, "agents": true}` ask for what no log holds, and `{"seen": k, "files": [[path, text]]}`, or the other word in its place, answers once. Of each model it gives `name`, `kit`,
+//! `efforts`, `ready`, `why` and `who`. Of each agent it gives `name`,
 //! `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.

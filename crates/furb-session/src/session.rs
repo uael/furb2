@@ -6,7 +6,7 @@ use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
 use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use furb_protocol::May;
-use serde::{Deserialize, Serialize};
+use serde::{de::IgnoredAny, Deserialize, Serialize};
 use serde_json::{Map, Value, json, value::RawValue};
 use std::{borrow::Cow, collections::{BTreeMap, BTreeSet, VecDeque}, fs, mem, path::PathBuf, rc::Rc, sync::Arc};
 
@@ -269,6 +269,13 @@ impl Session {
       model: Option<Cow<'a, str>>,
     }
     serde_json::from_str::<Works>(&self.works.now).ok().and_then(|works| works.model).unwrap_or_else(|| self.home.config.text("model").into())
+  }
+
+  /// The model that it has once it heard all that waits for it: a person can name a model and an effort in one breath.
+  fn named(&self) -> Cow<'_, str> {
+    let model = |event: &Event| serde_json::from_str::<(IgnoredAny, IgnoredAny, Option<String>, IgnoredAny)>(&event.said).ok()?.2;
+    let mut ends = self.queue.iter().rev().filter(|(event, _)| event.key.as_deref().is_some_and(|key| key.starts_with("done model")));
+    ends.find_map(|(event, _)| model(event)).map_or_else(|| self.model(), Cow::Owned)
   }
 
   /// Give the agent each text of furb that changed since it last ran, and name them.
@@ -870,8 +877,7 @@ impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
     let Open { name: call, said, state } = open;
-    let asked = Call::of(&said);
-    let stopped = state.as_deref() == Some(STOP);
+    let (asked, stopped) = (Call::of(&said), state.as_deref() == Some(STOP));
     self.open.insert(call.clone(), said);
     let (home, places) = (Rc::clone(&self.home), Arc::clone(&self.home.places));
     let task = match asked {
@@ -923,6 +929,7 @@ impl Session {
       // The way back begins once each call of this step stands here.
       Ok(Call::Back(one)) => return if self.log.moment(one.to)?.is_some() { Ok(()) } else { self.end(&call, Err(self.nowhere(one.to))) },
       Ok(Call::Take(one)) => return self.take(&call, &one.name),
+      Ok(Call::Model(call::Model { effort: Some(level), .. })) => return self.end(&call, home.config.effort(&self.named(), &level).map(Value::from)),
       Ok(Call::Model(one)) => return self.end(&call, home.config.takes(&one.name).map(|()| json!(one.name))),
       Ok(Call::Cost(_)) => Task::Cost { call, told: self.log.cost()?, config: Arc::clone(&home.config), places, model: self.model().into_owned() },
       Ok(Call::Reload(_)) => {
@@ -1130,7 +1137,8 @@ impl Session {
     let same = life.sent.len();
     life.sent.extend(one.new);
     let system = home.shipped.system(&home.config, &life.texts)?;
-    let ask = json!({"model": one.model, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
+    let (model, effort) = kit.split(&one.model);
+    let ask = json!({"model": model, "effort": effort, "system": system, "history": life.sent, "same": same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
     let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, reply: true }));
     Ok(())

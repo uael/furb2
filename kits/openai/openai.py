@@ -15,7 +15,6 @@ each time, and so is a reply that was `cut` in the middle, whose text a line wit
 why: `too long`, `too much`, `refused`, and `needs a person`."""
 import base64, hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
 
-EFFORTS = 'none|minimal|low|medium|high|xhigh|max'
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
   **dict.fromkeys((408, 409, 425, 429, 500, 502, 503, 504, 520, 522, 524, 529), 'busy')}
@@ -342,7 +341,7 @@ def attempt(ask, settings):
   service = serves(ask['model'], settings)
   key, url, router = secret(service, to_inbox), service['url'], service['name'] == 'openrouter'
   heads = dict({'Content-Type': 'application/json', 'X-Title': 'furb'}, **{'Authorization': 'Bearer ' + key} if key else {})
-  name, effort = re.fullmatch(r'[^/]+/(.+?)(?:/(%s))?' % EFFORTS, ask['model']).groups()
+  name, effort = ask['model'].partition('/')[2], ask['effort']
   if router and '/' not in name:
     found = [one for one in known(service, heads) if one.split('/')[-1] == name]
     if len(found) != 1:

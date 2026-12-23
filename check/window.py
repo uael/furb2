@@ -386,6 +386,16 @@ def sizes(w):
   w.until("two")
   assert "hereone" in w.text(), w.text()
 
+def effort(w):
+  """/effort offers what the model takes, the top row shows the one that was taken, and a press on it offers them again."""
+  w.until("● script")
+  w.type("/effort "); w.until("low"); w.until("high"); w.until("default +script decides, as it does now")
+  w.type("high\r"); w.until("● script high")
+  w.rest(); x, y = w.find("● script high"); w.press(x + len("● script h"), y)
+  w.until("▎ /effort"); w.until("high +it thinks so now"); w.until("default +script decides")
+  w.type("huge\r"); w.until("script takes no effort huge. It takes low, high, or default")
+  w.type("\x15/effort default\r"); w.until(r"● script(?! high)")
+
 def asks(w):
   """A question that comes while nothing is typed gets what is typed next. A draft that stood before never answers it, and tab turns the input to it."""
   w.until("● script")
@@ -882,7 +892,7 @@ say("heard")''',
   "asks": 'one = await ask(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, effort, asks, signs, people, side, settings, wishes, pi, mouse, copies, tall, order, taken, codes, draws, colors, beside, trust, newer)}
 for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
@@ -902,7 +912,7 @@ def stage(name):
   if snapshots := os.environ.get("SNAPSHOTS"): (base / "home/snapshots").symlink_to(snapshots)
   off = "".join(f"kits.{p.parent.name}.on = false\n" for p in ROOT.glob("kits/*/kit.toml")) if name.rstrip("!") in BARE else ""
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
-  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
+  (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\nefforts = { "*" = ["low", "high"] }\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base

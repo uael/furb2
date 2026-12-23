@@ -149,7 +149,7 @@ fn parts(key: &str) -> Vec<&str> {
 
 /// Whether a pattern names a model: `opus` names it with each effort, and a star at the end stands for any rest.
 pub(crate) fn names(pattern: &str, model: &str) -> bool {
-  pattern.strip_suffix('*').map_or_else(|| pattern == model || model.split('/').next() == Some(pattern), |head| model.starts_with(head))
+  pattern.strip_suffix('*').map_or_else(|| model.strip_prefix(pattern).is_some_and(|rest| rest.is_empty() || rest.starts_with('/')), |head| model.starts_with(head))
 }
 
 /// Whether some model can fit two patterns.
@@ -326,6 +326,7 @@ impl Kit {
       names: provider.and_then(|one| one.get("names")).and_then(Item::as_str).map_or_else(String::new, |one| format!("kits.{name}.{one}")),
       who: provider.and_then(|one| one.get("who")).and_then(Item::as_bool).unwrap_or(false),
       program: text(provider.and_then(|one| one.get("program"))),
+      efforts: provider.and_then(|one| one.get("efforts")?.as_table_like()).into_iter().flat_map(|all| all.iter().map(|(pattern, levels)| (pattern.to_owned(), texts(Some(levels))))).collect(),
       settings,
     })
   }
@@ -333,6 +334,23 @@ impl Kit {
 
 pub(crate) fn answers(kit: &Kit, model: &str) -> bool {
   kit.models.iter().any(|one| names(one, model))
+}
+
+/// A model without its effort, and that effort: the end of its name, when the kit knows it as one.
+pub(crate) fn split<'a>(kit: &Kit, model: &'a str) -> (&'a str, Option<&'a str>) {
+  let known = |last: &str| kit.efforts.iter().any(|(_, levels)| levels.iter().any(|one| one == last));
+  model.rsplit_once('/').filter(|(_, last)| known(last)).map_or((model, None), |(name, level)| (name, Some(level)))
+}
+
+/// The efforts that a model takes: those of the first pattern that names it.
+fn efforts<'a>(kit: &'a Kit, name: &str) -> &'a [String] {
+  kit.efforts.iter().find(|(pattern, _)| names(pattern, name)).map_or(&[], |(_, levels)| levels)
+}
+
+fn fits(kit: &Kit, name: &str, level: &str) -> Outcome<()> {
+  let levels = efforts(kit, name);
+  if levels.iter().any(|one| one == level) { return Ok(()) }
+  Err(if levels.is_empty() { format!("{name} takes no effort") } else { format!("{name} takes no effort {level}. It takes {}, or default", levels.join(", ")) })
 }
 
 impl Config {
@@ -581,16 +599,31 @@ impl Config {
       models.extend(kit.models.iter().map(|name| {
         let said = |what: &str| told.get(name)?.get(what)?.as_str();
         let why = why.as_deref().or_else(|| said("why"));
-        json!({"name": name, "kit": kit.name, "ready": why.is_none(), "why": why, "who": said("who")})
+        json!({"name": name, "kit": kit.name, "efforts": efforts(kit, name), "ready": why.is_none(), "why": why, "who": said("who")})
       }));
     }
     json!(models)
   }
 
-  /// Whether a kit that runs answers for a model, or which models they answer for.
+  /// A model with another effort at the end of its name, or with none for `default`.
+  pub(crate) fn effort(&self, model: &str, level: &str) -> Outcome<String> {
+    let kit = self.running().find(|kit| kit.answers(model)).ok_or_else(|| format!("no kit that is on answers for the model {model}"))?;
+    let (name, _) = split(kit, model);
+    if level == "default" { return Ok(name.to_owned()) }
+    fits(kit, name, level).map(|()| format!("{name}/{level}"))
+  }
+
+  /// Whether a kit that runs answers for a model with the effort in its name, or what they answer for.
   pub(crate) fn takes(&self, model: &str) -> Outcome<()> {
     let models = || self.running().flat_map(|kit| kit.models.iter().map(String::as_str));
-    if self.running().any(|kit| kit.answers(model)) { return Ok(()) }
+    if let Some(kit) = self.running().find(|kit| kit.answers(model)) {
+      let whole = |name: &str| kit.models.iter().any(|one| one == name || one.ends_with('*') && names(one, name));
+      return match split(kit, model) {
+        (name, Some(level)) => fits(kit, name, level),
+        (name, None) if whole(name) => Ok(()),
+        (name, None) => name.rsplit_once('/').map_or(Ok(()), |(name, level)| if efforts(kit, name).is_empty() { Ok(()) } else { fits(kit, name, level) }),
+      };
+    }
     Err(format!("no kit that is on answers for the model {model}{}. They answer for {}", near(model, models()), models().collect::<Vec<_>>().join(", ")))
   }
 

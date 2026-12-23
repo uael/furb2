@@ -6,6 +6,7 @@ models = ["openrouter/*"]
 names = "services"  # each name in this setting is the start of more models, such as desk/*
 program = "openai.py"
 who = true  # `openai.py who` says whose key answers
+efforts = { "*" = ["none", "minimal", "low", "medium", "high", "xhigh", "max"] }
 
 [settings.services]
 type = "list of tables"

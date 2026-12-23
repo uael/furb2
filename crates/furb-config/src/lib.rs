@@ -63,6 +63,8 @@ pub struct Kit {
   pub program: String,
   /// Whether that program says who answers, when it is started with the word `who`.
   pub who: bool,
+  /// The efforts that its models take, by a pattern of their names. The first that fits holds.
+  efforts: Vec<(String, Vec<String>)>,
   /// The models that its manifest names, and the setting whose names are the start of more.
   fixed: Vec<String>,
   names: String,
@@ -233,6 +235,11 @@ impl Config {
     self.0.takes(model)
   }
 
+  /// A model with another effort at the end of its name, with none for `default`, or which efforts it takes.
+  pub fn effort(&self, model: &str, level: &str) -> Outcome<String> {
+    self.0.effort(model, level)
+  }
+
   /// The value of each setting of a kit for a model, by its name without that of the kit.
   pub fn given(&self, kit: &Kit, model: &str) -> Value {
     self.0.given(kit, model)
@@ -249,6 +256,11 @@ impl Kit {
   /// Whether this kit answers for a model, such as `opus/high`.
   pub fn answers(&self, model: &str) -> bool {
     config::answers(self, model)
+  }
+
+  /// A model without the effort at the end of its name, and that effort.
+  pub fn split<'a>(&self, model: &'a str) -> (&'a str, Option<&'a str>) {
+    config::split(self, model)
   }
 }
 
