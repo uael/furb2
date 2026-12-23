@@ -7,7 +7,7 @@ use furb_machine::files::{Outcome, replace};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::PathBuf, process::Command, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
@@ -61,6 +61,8 @@ struct Book {
 pub(crate) struct People {
   path: PathBuf,
   owner: String,
+  /// The home of the owner, so a window anywhere can write `~` for it.
+  home: String,
   book: Book,
   /// When this daemon began, since each window needs a moment to find it.
   began: f64,
@@ -72,7 +74,7 @@ pub(crate) struct People {
 
 impl People {
   /// The people of a session as its file names them.
-  pub(crate) fn new(path: PathBuf, owner: String, now: f64) -> Result<Self> {
+  pub(crate) fn new(path: PathBuf, owner: String, home: &Path, now: f64) -> Result<Self> {
     let mut book: Book = match fs::read(&path) {
       Ok(text) => serde_json::from_slice(&text).map_err(|why| Fault(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
       Err(why) if why.kind() == ErrorKind::NotFound => Book::default(),
@@ -83,7 +85,7 @@ impl People {
       one.seen = marked;
     }
     book.people.entry(owner.clone()).or_default().may = May::Command;
-    Ok(Self { path, owner, book, began: now, marked, changed: 1 })
+    Ok(Self { path, owner, home: home.display().to_string(), book, began: now, marked, changed: 1 })
   }
 
   fn keep(&self, book: &Book) -> io::Result<()> {
@@ -182,9 +184,9 @@ impl People {
     self.book.people.iter().map(|(name, one)| json!({"name": name, "may": one.may, "owner": *name == self.owner, "here": one.here, "gone": one.gone})).collect()
   }
 
-  /// What a client is told: who he is, what he may do, and who takes part.
+  /// What a client is told: who he is, what he may do, who takes part, and where home is on this machine.
   pub(crate) fn told(&self, who: &str) -> Value {
-    json!({"you": who, "may": self.may(who), "people": self.all()})
+    json!({"you": who, "may": self.may(who), "people": self.all(), "home": self.home})
   }
 }
 
@@ -196,7 +198,7 @@ mod tests {
   fn people(name: &str) -> People {
     let path = env::temp_dir().join(format!("furb-people-{}-{name}.json", process::id()));
     let _gone = fs::remove_file(&path);
-    People::new(path, "@ada".to_owned(), 100.0).unwrap()
+    People::new(path, "@ada".to_owned(), Path::new("/Users/ada"), 100.0).unwrap()
   }
 
   #[test]
@@ -205,7 +207,7 @@ mod tests {
     assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), May::Command)));
     assert_eq!(all.allow("@ada", ("bob", "read"), "@ada k2".to_owned()), Ok(("@bob".to_owned(), May::Read)));
     assert_eq!(all.allow("@ada", ("bob", "command"), "@ada k1".to_owned()), Ok(("@bob".to_owned(), May::Read)));
-    let mut again = People::new(all.path.clone(), "@ada".to_owned(), 200.0).unwrap();
+    let mut again = People::new(all.path.clone(), "@ada".to_owned(), Path::new("/Users/ada"), 200.0).unwrap();
     assert_eq!(["@ada", "@bob", "@eve", "main"].map(|who| again.may(who)), [May::Command, May::Read, May::Nothing, May::Command]);
     assert!(again.allow("@bob", ("eve", "read"), "@bob k1".to_owned()).is_err() && again.allow("@ada", ("ada", "read"), "@ada k3".to_owned()).is_err());
     again.allow("@ada", ("bob", "nothing"), "@ada k4".to_owned()).unwrap();
@@ -222,7 +224,7 @@ mod tests {
       assert_eq!((gone(&all), all.changed), (None, 2));
     }
     assert_eq!(all.due(), 119.5);
-    let mut late = People::new(all.path.clone(), "@ada".to_owned(), 300.0).unwrap();
+    let mut late = People::new(all.path.clone(), "@ada".to_owned(), Path::new("/Users/ada"), 300.0).unwrap();
     late.look(|_| false, 310.0).unwrap();
     all.look(|_| false, 119.5).unwrap();
     assert_eq!([gone(&all), gone(&late)], [Some(109.5); 2]);

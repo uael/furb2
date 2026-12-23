@@ -1387,7 +1387,7 @@ def spared(s, agent):
     for p in home.glob("log*"):
       if ".lost" not in p.name: p.unlink()
   def twice(): gone(); last = proven()[-1]; last.write_bytes(last.read_bytes()[:6000])
-  def half(): log.rename(home / f"log.lost{int(proven()[-1].name) + 1}")
+  def half(): log.rename(home / "log.damaged")
   harms = {
     "gone with its newest spare": twice, "written over": lambda: log.write_bytes(b"the state of a window\n" * 9000), "empty": lambda: log.write_bytes(b""), "cut": lambda: broken(lambda whole: whole[:9000]),
     "damaged": lambda: broken(lambda whole: whole[:4096] + b"?" * (len(whole) - 4096)), "damaged in the middle": lambda: broken(middle), "gone": gone, "set aside just before a kill": half,

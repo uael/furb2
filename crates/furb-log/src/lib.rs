@@ -32,7 +32,7 @@
 //!
 //! A log can be written over, cut or deleted by another program, and a disk can damage it. So [`Log::spare`] copies it from time to time, and
 //! [`Log::open`] puts the last whole copy where a log is gone. The agent goes on from there. It hears what happened in the event of
-//! [`Log::lost`], whose row is [`GAP`] after the last one, so nothing takes the name of a call that was lost. What people say stands a second
+//! [`Log::lost`], whose row is [`Log::gap`] after the last one, so nothing takes the name of a call that was lost. What people say stands a second
 //! time in `words.jsonl` beside the log, from before the log holds it.
 //!
 //! # What is kept for speed alone
@@ -60,9 +60,6 @@ mod words;
 
 /// The size of a page of the memory of an agent, in bytes.
 pub const PAGE: usize = 4096;
-
-/// How far the row of the event that [`Log::lost`] gives is after the last one. An agent makes fewer rows from one spare to the next.
-pub const GAP: i64 = 1_000_000;
 
 /// The state of a call that was told to stop.
 pub const STOP: &str = "stop";
@@ -195,7 +192,7 @@ pub struct Life {
 pub struct Said {
   /// The row of the first one.
   pub row: i64,
-  /// Its text.
+  /// How the past begins: the words of that first message or ask.
   pub text: String,
   /// How many messages and asks there are.
   pub many: usize,
@@ -208,7 +205,7 @@ pub struct Left {
   pub row: i64,
   /// When that was, in seconds since 1970.
   pub at: f64,
-  /// What was said in it.
+  /// By what a person knows it again in a list of such pasts.
   pub said: Said,
 }
 
@@ -290,13 +287,17 @@ impl Log {
   /// Reads a spare whole and keeps it, or says what is wrong with the log that it came from. This takes long, so it is for another thread.
   pub fn prove(spare: &Spare) -> Result<Option<String>> { spares::prove(spare) }
 
-  /// Sets a damaged log aside as `log.lost<time>`, and says whether it did. The next [`Log::open`] then goes on from a spare. It leaves a log
+  /// Sets a damaged log aside, and says whether it did. The next [`Log::open`] then goes on from a spare. It leaves a log
   /// alone that can be read, and one that has no whole spare. It reads the whole file, so it is for when something went wrong.
   pub fn mend(path: &Path) -> Result<bool> { spares::mend(path) }
 
   /// What the agent must hear first when its log came back from a spare, until the log holds it. Its key is the name that the lost log has
   /// now, `log.lost<time>`.
   pub fn lost(&self) -> Result<Option<Event>> { spares::lost(self) }
+
+  /// How far the row of that event is after the last one: a million for each `log.lost<time>` that stands. An agent makes fewer rows from one
+  /// spare to the next, and a second loss can go on from the same spare as the first.
+  pub fn gap(&self) -> i64 { spares::gap(&self.path) }
 }
 
 /// Events, and the calls that they cause.

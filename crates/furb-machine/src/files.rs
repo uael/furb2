@@ -11,6 +11,10 @@
 //! 3. The caller keeps [`Change::before`] and [`Change::after`] where a kill does not reach them. Then it calls [`Change::make`].
 //! 4. When furb was killed in step 3, [`stands`] tells from these two digests whether the change was made, and clears what the kill left.
 //!
+//! While a change of `name` is made, `.name.<mark>.part` or `.name.<mark>.new` stands beside it. A file that has such a name already is left alone,
+//! and the change is refused. No text of someone else is ever removed: one that finds no way back to its place gets the name
+//! `<name>.aside<n>`, and the refusal says so.
+//!
 //! furb can be killed at any moment, also in the middle of a write. So a file is never changed in place: a new one takes its place whole,
 //! by [`replace`] for the files of furb and by [`Change::make`] for those that others write too.
 //!
@@ -82,12 +86,9 @@ pub enum Basis {
 /// A new text for one file, checked but not written.
 #[derive(Debug)]
 pub struct Change {
-  /// The file on the disk.
-  pub path: PathBuf,
-  /// The digest of the text that stands there now, or nothing when there is no file.
-  pub before: Option<String>,
-  /// The digest of the new text.
-  pub after: String,
+  path: PathBuf,
+  before: Option<String>,
+  after: String,
   text: String,
 }
 
@@ -124,6 +125,10 @@ pub fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> { kept::kept(pa
 pub fn keep(path: &Path, kind: Kind, note: &str, text: &[u8]) -> io::Result<()> { kept::keep(path, kind, note, text) }
 
 /// The [`FRONT`] bytes that [`keep`] puts before a text of this size. Who writes only what changed in a clone of the file needs them.
+///
+/// # Panics
+///
+/// When `note` is more than one line, or does not fit in these bytes. So does [`keep`].
 pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind, note, size) }
 
 /// Copies an open file to a place where nothing stands. On a disk that can, both share their blocks, so it takes no time.
@@ -132,7 +137,7 @@ pub fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> { kept::front(kind,
 pub fn copy(from: &File, to: &Path) -> io::Result<()> { whole::copy(from, to) }
 
 /// Gives a file the name `<name>.aside<n>` beside its place, one that nothing has, and says which. So nothing in it is lost.
-pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path) }
+pub fn aside(path: &Path) -> io::Result<PathBuf> { whole::aside(path, path) }
 
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
@@ -153,8 +158,8 @@ pub fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Outcome<Ch
 /// Whether a change stands on the disk, for one that a kill may have cut off.
 ///
 /// It fails when the file holds neither the old text nor the new one, since someone else wrote it then. A text of someone else that the
-/// change had just replaced is put back first.
-pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> { texts::stands(path, before, after) }
+/// change had just replaced is put back first. Give it the `mark` of [`Change::make`].
+pub fn stands(path: &Path, before: Option<&str>, after: &str, mark: &str) -> Outcome<bool> { texts::stands(path, before, after, mark) }
 
 /// Puts `text` in the place of the file at `path`. A kill or a loss of power leaves the old text or the new one, never a part of it.
 ///
@@ -179,10 +184,23 @@ impl Places {
 }
 
 impl Change {
+  /// The file on the disk.
+  pub fn path(&self) -> &Path { &self.path }
+
+  /// The digest of the text that stood there at [`plan`], or nothing when there was no file.
+  pub fn before(&self) -> Option<&str> { self.before.as_deref() }
+
+  /// The digest of the new text.
+  pub fn after(&self) -> &str { &self.after }
+
   /// Writes the new text, and gives its length for the agent.
+  ///
+  /// `mark` names this one write among all that furb ever makes in that folder, and is the same again after a kill.
+  /// `stopped` is asked once, while no other write of furb runs in the folder and right before the text takes its place. When it says yes,
+  /// nothing changes and the change is refused. After a no the write goes through.
   ///
   /// It refuses when a command or a person changed the file after [`plan`], at any moment up to the end of the write, and their text
   /// stays. Of two sessions that change one text at once, one holds and the other is refused. A disk that cannot exchange two files in one
   /// step leaves a gap of some microseconds.
-  pub fn make(&self) -> Outcome<Got> { texts::make(self) }
+  pub fn make(self, mark: &str, stopped: impl FnOnce() -> bool) -> Outcome<Got> { texts::make(self, mark, stopped) }
 }

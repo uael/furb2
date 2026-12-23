@@ -66,7 +66,7 @@ pub(crate) fn heard(db: &Connection, name: &str) -> Result<Option<(String, Strin
 /// The rows since the last request of its model, on the line that the agent goes on from.
 pub(crate) fn since(db: &Connection) -> Result<Vec<(i64, String)>> {
   let mut last = db.prepare_cached("select max(row) from log where row between ? and ? and kind = 'reply' and cause > 0")?;
-  let mut ask = db.prepare_cached("select row, said from entry where row between ? and ? and undone is null and kind in ('ask', 'message', 'command', 'answered', 'done', 'bash', 'write', 'answer') order by row desc")?;
+  let mut ask = db.prepare_cached("select row, said from entry where row between ? and ? and undone is null and kind in ('ask', 'message', 'command', 'answered', 'done', 'bash', 'write', 'answer', 'forget') order by row desc")?;
   let mut told = Vec::new();
   for (from, upto) in line(db, None)? {
     let asked: Option<i64> = last.query_row([from, upto], |r| r.get(0))?;
@@ -98,7 +98,7 @@ const WORKS: &str = "
     select json_object('model', (select model from (
         select 9e18 as row, json_extract(first, '$[2]') as model from life where not exists (select 1 from log where key = made)
         union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'created' and json_extract(said, '$[2]') != '' order by row desc limit 1)
-        union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'reply' and cause > 0 order by row desc limit 1)
+        union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'reply' and cause > 0 and json_type(said, '$[2]') = 'text' order by row desc limit 1)
         union all select * from (select row, json_extract(said, '$[2]') as model from entry
           where kind = 'set' and cause = 0 and undone is null and json_extract(said, '$[1]') = 'model' order by row desc limit 1)
         union all select * from (select done.row, json_extract(done.said, '$[2]') as model from log as call join log as done on done.key = 'done model' || call.row

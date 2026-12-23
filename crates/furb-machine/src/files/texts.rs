@@ -1,8 +1,8 @@
 //! The texts that go into an agent and come out of it.
 
-use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole};
+use crate::files::{Outcome, Basis, Change, Got, Places, Wanted, digest, place::{named, names}, whole::{Put, Write}};
 use serde_json::json;
-use std::{fs, io, path::{Path, PathBuf}};
+use std::{fs, io::{self, Read as _}, path::{Path, PathBuf}};
 
 /// A file larger than this enters no agent.
 const MOST: u64 = 4 << 20;
@@ -16,10 +16,14 @@ fn text(real: &Path) -> Outcome<Option<String>> {
     Err(why) if why.kind() == io::ErrorKind::NotFound => return Ok(None),
     Err(why) => return Err(why.to_string()),
   };
-  if size > MOST {
-    return Err(format!("it holds {size} bytes, and at most {MOST} enter an agent: take the part that you need with bash"));
+  let mut bytes = Vec::new();
+  // It can grow after the look at its size, so the read has a bound of its own.
+  if size <= MOST {
+    fs::File::open(real).and_then(|file| file.take(MOST + 1).read_to_end(&mut bytes)).map_err(|why| why.to_string())?;
   }
-  let bytes = fs::read(real).map_err(|why| why.to_string())?;
+  if size.max(bytes.len() as u64) > MOST {
+    return Err(format!("it holds {} bytes, and at most {MOST} enter an agent: take the part that you need with bash", size.max(bytes.len() as u64)));
+  }
   String::from_utf8(bytes).map(Some).map_err(|why| format!("it is no text: {why}"))
 }
 
@@ -30,7 +34,7 @@ fn of(path: &str) -> impl Fn(String) -> String {
 pub(crate) fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   let real = places.real(cwd, path);
   if real.is_dir() {
-    let list: Vec<String> = names(&real).into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
+    let list: Vec<String> = names(&real).map_err(|why| of(path)(why.to_string()))?.into_iter().map(|name| if real.join(&name).is_dir() { name + "/" } else { name }).collect();
     return Ok(Got { value: json!(list.join("\n")), seen: Vec::new() });
   }
   let text = text(&real).map_err(of(path))?.ok_or_else(|| format!("{path}: no file stands there"))?;
@@ -75,24 +79,26 @@ pub(crate) fn plan(real: PathBuf, path: &str, new: String, basis: &Basis) -> Out
   Ok(Change { path: real, before, after, text: new })
 }
 
-pub(crate) fn make(change: &Change) -> Outcome<Got> {
-  let path = change.path.display().to_string();
+pub(crate) fn make(change: Change, mark: &str, stopped: impl FnOnce() -> bool) -> Outcome<Got> {
+  let Change { path: real, before, after, text } = change;
+  let path = real.display();
   // Something else than furb can write here too, such as a command.
-  if whole::put(&change.path, change.text.as_bytes(), change.before.as_deref(), &change.after).map_err(|why| format!("{path}: {why}"))? {
-    Ok(Got { value: json!(change.text.len()), seen: vec![(path, change.after.clone())] })
-  } else {
-    Err(format!("{path} changed while it was written: read it again"))
+  match Write::new(&real, before.as_deref(), &after, mark).put(&text, stopped).map_err(|why| format!("{path}: {why}"))? {
+    Put::Stands => Ok(Got { value: json!(text.len()), seen: vec![(path.to_string(), after)] }),
+    Put::Stopped => Err(format!("{path}: it was stopped before it changed anything")),
+    Put::Other => Err(format!("{path} changed while it was written: read it again")),
+    Put::Aside(at) => Err(format!("{path} changed while it was written: read it again. {}", lost(&at))),
   }
 }
 
-pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
-  whole::cleared(path, before, after).map_err(|why| format!("{}: {why}", path.display()))?;
-  let now = text(path)?.map(|text| digest(text.as_bytes()));
-  if now.as_deref() == Some(after) {
-    Ok(true)
-  } else if now.as_deref() == before {
-    Ok(false)
-  } else {
-    Err(format!("{}: furb was killed while it wrote this file, and another text stands there now: read it again", path.display()))
+fn lost(at: &Path) -> String { format!("A text of someone else lost its place there meanwhile, and stands in {} now", at.display()) }
+
+pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str, mark: &str) -> Outcome<bool> {
+  let cut = |more: &str| format!("{}: furb was killed while it wrote this file, and another text stands there now: read it again{more}", path.display());
+  match Write::new(path, before, after, mark).ended().map_err(|why| format!("{}: {why}", path.display()))? {
+    Put::Stands => Ok(true),
+    Put::Stopped => Ok(false),
+    Put::Other => Err(cut("")),
+    Put::Aside(at) => Err(cut(&format!(". {}", lost(&at)))),
   }
 }

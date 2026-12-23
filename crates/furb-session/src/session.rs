@@ -3,8 +3,8 @@
 use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::{Held, note}, home::Home, look, people::needs, work::{Done, Made, Opened, Snapshot, Task, Work, ended, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Known, Run, Texts, Wish, event, near};
-use furb_log::{Event, GAP, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
-use furb_machine::{files::{self, Basis, Got, Outcome, Wanted}, job::{self, Spec}};
+use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
+use furb_machine::{files::{self, Basis, Got, Outcome, Wanted, digest}, job::{self, Spec}};
 use furb_protocol::May;
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Map, Value, json, value::RawValue};
@@ -661,7 +661,7 @@ impl Session {
       None if late => (said(&["tick"]), 0),
       None => return Ok(()),
     };
-    let far = if event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { GAP } else { 1 };
+    let far = if event.key.as_ref().is_some_and(|key| key.starts_with("log.lost")) { self.log.gap() } else { 1 };
     let (row, at) = (self.row + far, now.max(self.at));
     if let Cow::Owned(said) = named(&event.said, row) {
       event.said = said;
@@ -757,9 +757,10 @@ impl Session {
       }
       Done::Planned { call, change } => {
         if self.open.contains_key(&call) {
-          let state = Written::Planned(change.path.clone(), change.before.clone(), change.after.clone());
+          let state = Written::Planned(change.path().to_owned(), change.before().map(str::to_owned), change.after().to_owned());
           self.log.state(&call, &serde_json::to_string(&state)?)?;
-          self.wants.push(Want::Do(Task::Apart { call, work: Box::new(move || change.make()) }));
+          let mark = self.mark(&call);
+          self.wants.push(Want::Do(Task::Apart { call, work: Box::new(move || change.make(&mark, || false)) }));
         }
         Ok(())
       }
@@ -1254,11 +1255,14 @@ impl Session {
     self.log.settle(call)
   }
 
+  /// The name of one write among all of this machine, which is the same after a restart.
+  fn mark(&self, call: &str) -> String { digest(self.job(call).as_os_str().as_encoded_bytes()).split_off(48) }
+
   /// A change of a file. It replaces the text that it was made from and no other, whoever else writes there at that moment.
   fn plan(&self, call: String, new: call::Write, state: Option<String>) -> Result<Task> {
     let real = self.home.places.real(&new.cwd, &new.path);
     let (basis, was) = match (state.map(|state| serde_json::from_str(&state)).transpose()?, new.base.clone()) {
-      (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after))),
+      (Some(Written::Planned(path, before, after)), _) => (Basis::Seen(before.clone()), Some((path, before, after, self.mark(&call)))),
       (Some(Written::Seen(seen)), _) => (Basis::Seen(seen), None),
       (None, Some(base)) => (Basis::Made(base), None),
       (None, None) => {
@@ -1279,7 +1283,7 @@ impl Session {
     let part = |turn: &RawValue| (serde_json::from_str::<(String, IgnoredAny)>(turn.get()).map_or_default(|(name, _)| name), turn.get().len());
     let (mut parts, mut cut) = (sent.iter().map(|turn| part(turn)).collect::<Vec<_>>(), false);
     for (_, said) in self.log.since()?.iter().filter(|(_, said)| kind(said) == "forget") {
-      let (_, stay, text): (IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
+      let (_, _, stay, text): (IgnoredAny, IgnoredAny, BTreeSet<String>, String) = serde_json::from_str(said)?;
       parts.retain(|(name, _)| stay.contains(name));
       parts.push(("past".to_owned(), text.len()));
       cut = true;

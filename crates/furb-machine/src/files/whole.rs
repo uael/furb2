@@ -1,101 +1,150 @@
 //! Texts as a whole: how one takes the place of another, and what tells two of them apart.
 //!
-//! A file is written beside its place, synced, and then renamed into it, which the system does at once. The rename stands in the folder,
+//! A text is written beside its place, synced, and then renamed into it, which the system does at once. The rename stands in the folder,
 //! so the folder is synced after it, or a loss of power could take it back.
+//!
+//! After a kill only the name of a file beside tells what it is. One that ends in `.part` is a text of furb, perhaps not whole. One that ends
+//! in `.new` is whole: the new text, or the one whose place it took. No other text is ever removed.
 
 #[cfg(target_vendor = "apple")]
 use rustix::fs::{CloneFlags, fclonefileat};
 use rustix::{fs::{CWD, RenameFlags, renameat_with, statvfs}, io::Errno};
 use sha2::{Digest as _, Sha256};
-use std::{fmt, fs, io::{self, Seek as _, Write as _}, path::{Path, PathBuf}, process};
+use std::{fmt, fs, io::{self, Seek as _, Write as _}, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, process};
 
 pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
-  let (path, new) = beside(path, &process::id().to_string())?;
+  let path = followed(path);
   let turn = turn(&path)?;
-  lay(&path, &new, text)?;
-  fs::rename(&new, &path)?;
+  let mut n = 0_u32;
+  let new = loop {
+    let new = beside(&path, &format!("{}-{n}", process::id()), "new");
+    match lay(&path, &new, text) {
+      Err(why) if why.kind() == io::ErrorKind::AlreadyExists => n += 1,
+      laid => break laid.map(|()| new)?,
+    }
+  };
+  fs::rename(&new, &path).or_else(|why| cleared(&new).and(Err(why)))?;
   turn.sync_all()
 }
 
-/// Puts a text in the place of the one with the digest `before`, or where no file stands. When something else stands there, it stays, and
-/// this gives false.
-///
-/// The two files change places in one step, and only then is it read what stood there. So no edit of another falls between a look and the
-/// write: it is found in the file beside, and goes back.
-pub(crate) fn put(path: &Path, text: &[u8], before: Option<&str>, after: &str) -> io::Result<bool> {
-  let (path, new) = beside(path, after)?;
-  let turn = turn(&path)?;
-  lay(&path, &new, text)?;
-  let how = if before.is_some() { RenameFlags::EXCHANGE } else { RenameFlags::NOREPLACE };
-  let done = match renameat_with(CWD, &new, CWD, &path, how) {
-    Ok(()) => {
-      let was = if before.is_some() { held(&new)? } else { None };
-      let same = was.as_deref() == before;
-      if !same {
-        back(&path, &new, after.to_owned(), was.unwrap_or_default())?;
+/// What came of a write.
+pub(crate) enum Put {
+  /// The new text stands in its place.
+  Stands,
+  /// It was stopped, and nothing changed.
+  Stopped,
+  /// Another text than the expected one stands there, and stays.
+  Other,
+  /// The same, but a text of someone else lost its place meanwhile, and stands here now.
+  Aside(PathBuf),
+}
+
+/// One write: its place, its two names beside it, and the digests of what it replaces and of what it brings.
+pub(crate) struct Write<'a> {
+  path: PathBuf,
+  part: PathBuf,
+  new: PathBuf,
+  before: Option<&'a str>,
+  after: &'a str,
+}
+
+impl<'a> Write<'a> {
+  pub(crate) fn new(path: &Path, before: Option<&'a str>, after: &'a str, mark: &str) -> Self {
+    let path = followed(path);
+    Write { part: beside(&path, mark, "part"), new: beside(&path, mark, "new"), path, before, after }
+  }
+
+  /// Puts the text in its place, unless something else stands there than what it replaces.
+  pub(crate) fn put(&self, text: &str, stopped: impl FnOnce() -> bool) -> io::Result<Put> {
+    let turn = turn(&self.path)?;
+    if self.before == Some(self.after) {
+      let same = held(&self.path)?.as_deref() == self.before;
+      return Ok(if stopped() { Put::Stopped } else if same { Put::Stands } else { Put::Other });
+    }
+    lay(&self.path, &self.part, text.as_bytes())?;
+    let put = if stopped() {
+      Ok(Put::Stopped)
+    } else if self.before.is_some() {
+      self.exchanged()
+    } else {
+      moved(&self.part, &self.path).map(|free| if free { Put::Stands } else { Put::Other })
+    };
+    cleared(&self.part)?;
+    turn.sync_all()?;
+    put
+  }
+
+  /// The two files change places in one step, and only then is it read what stood there. So no edit of another falls between a look and the
+  /// write: it is found in the file beside, and goes back.
+  fn exchanged(&self) -> io::Result<Put> {
+    if !moved(&self.part, &self.new)? {
+      return Err(io::ErrorKind::AlreadyExists.into());
+    }
+    let put = match swapped(&self.new, &self.path) {
+      Ok(()) if holds(&self.new, self.before) => Ok(Put::Stands),
+      Ok(()) => return self.back(),
+      Err(why) if lacks(why) && holds(&self.path, self.before) => fs::rename(&self.new, &self.path).map(|()| Put::Stands),
+      Err(why) if lacks(why) || why == Errno::NOENT => Ok(Put::Other),
+      Err(why) => Err(why.into()),
+    };
+    cleared(&self.new)?;
+    put
+  }
+
+  /// Gives the place back to the text that stands beside it. What someone wrote there meanwhile is newer, so a second exchange leaves it there.
+  fn back(&self) -> io::Result<Put> {
+    for _ in 0..2 {
+      if swapped(&self.new, &self.path).is_err() || holds(&self.new, Some(self.after)) {
+        break;
       }
-      same
     }
-    Err(why) if lacks(why) => {
-      let same = held(&path)?.as_deref() == before;
-      if same {
-        fs::rename(&new, &path)?;
+    if holds(&self.new, Some(self.after)) { cleared(&self.new).map(|()| Put::Other) } else { aside(&self.new, &self.path).map(Put::Aside) }
+  }
+
+  /// Brings a write to its end that a kill cut off, and tells what stands there now.
+  pub(crate) fn ended(&self) -> io::Result<Put> {
+    if [&self.part, &self.new].iter().any(|at| fs::symlink_metadata(at).is_ok()) {
+      let turn = turn(&self.path)?;
+      cleared(&self.part)?;
+      match held(&self.new) {
+        Ok(None) => {}
+        Ok(Some(was)) if was == self.after || Some(&*was) == self.before => cleared(&self.new)?,
+        _ if holds(&self.path, Some(self.after)) => return self.back(),
+        _ => return aside(&self.new, &self.path).map(Put::Aside),
       }
-      same
+      turn.sync_all()?;
     }
-    Err(Errno::EXIST | Errno::NOENT) => false,
-    Err(why) => return Err(why.into()),
-  };
-  // Beside it stands now the text that was replaced, or the new one that found no place.
-  if new.exists() {
-    fs::remove_file(&new)?;
+    let now = held(&self.path)?;
+    Ok(if now.as_deref() == Some(self.after) { Put::Stands } else if now.as_deref() == self.before { Put::Stopped } else { Put::Other })
   }
-  turn.sync_all()?;
-  Ok(done)
 }
 
-/// Clears what a kill in the middle of [`put`] left beside a file. A text of someone else that had just been taken out goes back.
-pub(crate) fn cleared(path: &Path, before: Option<&str>, after: &str) -> io::Result<()> {
-  let (path, new) = beside(path, after)?;
-  if !new.exists() {
-    return Ok(());
-  }
-  let _turn = turn(&path)?;
-  let Some(was) = held(&new)? else { return Ok(()) };  // another session wrote the same text, and has ended
-  // Beside the old text stands the new one, or the part of it that was written before the kill.
-  if before.is_some_and(|before| before != was) && was != after && held(&path)?.as_deref() == Some(after) {
-    back(&path, &new, after.to_owned(), was)?;
-  }
-  fs::remove_file(&new)
-}
-
-/// Gives a place back to the text `was`, which stands beside it. Who writes there meanwhile is newer, so his text is the one that stays.
-fn back(path: &Path, new: &Path, mut placed: String, mut was: String) -> io::Result<()> {
+/// Gives a file a name after `name` that nothing has, and says which.
+pub(crate) fn aside(from: &Path, name: &Path) -> io::Result<PathBuf> {
+  let mut n = 1_u32;
   loop {
-    match renameat_with(CWD, new, CWD, path, RenameFlags::EXCHANGE) {
-      Err(Errno::NOENT) => return Ok(()),  // someone took the file away meanwhile
-      done => done?,
+    let to = name.with_added_extension(format!("aside{n}"));
+    if moved(from, &to)? {
+      return Ok(to);
     }
-    let now = held(new)?.unwrap_or_default();
-    if now == placed {
-      return Ok(());
-    }
-    (placed, was) = (was, now);
+    n += 1;
   }
 }
 
-/// Gives a file another name beside its place, one that nothing has, and says which.
-pub(crate) fn aside(path: &Path) -> io::Result<PathBuf> {
-  let mut n = 1;
-  loop {
-    let to = path.with_added_extension(format!("aside{n}"));
-    match renameat_with(CWD, path, CWD, &to, RenameFlags::NOREPLACE) {
-      Ok(()) => return Ok(to),
-      Err(why) if lacks(why) && !to.exists() => return fs::rename(path, &to).map(|()| to),
-      Err(why) if lacks(why) || why == Errno::EXIST => n += 1,
-      Err(why) => return Err(why.into()),
-    }
+/// Gives a file another name, unless something has that name.
+fn moved(from: &Path, to: &Path) -> io::Result<bool> {
+  match renameat_with(CWD, from, CWD, to, RenameFlags::NOREPLACE) {
+    Err(Errno::EXIST) => Ok(false),
+    Err(why) if lacks(why) => if fs::symlink_metadata(to).is_ok() { Ok(false) } else { fs::rename(from, to).map(|()| true) },
+    done => Ok(done.map(|()| true)?),
   }
+}
+
+fn swapped(one: &Path, other: &Path) -> Result<(), Errno> { renameat_with(CWD, one, CWD, other, RenameFlags::EXCHANGE) }
+
+/// Removes a file, when it stands there.
+fn cleared(path: &Path) -> io::Result<()> {
+  fs::remove_file(path).or_else(|why| if why.kind() == io::ErrorKind::NotFound { Ok(()) } else { Err(why) })
 }
 
 pub(crate) fn copy(mut from: &fs::File, to: &Path) -> io::Result<()> {
@@ -117,9 +166,9 @@ fn lacks(why: Errno) -> bool {
 /// with the process.
 ///
 /// The folder itself holds the lock, so each name of a file finds it and no file of a lock stays behind. A disk with no locks goes
-/// without: [`put`] still finds the text of another, and only a reader can then see a text that is taken back.
+/// without: [`Write::put`] still finds the text of another, and only a reader can then see a text that is taken back.
 fn turn(path: &Path) -> io::Result<fs::File> {
-  let folder = path.parent().ok_or_else(|| io::Error::other("no name of a file"))?;
+  let folder = path.file_name().and(path.parent()).ok_or_else(|| io::Error::other("no name of a file"))?;
   fs::create_dir_all(folder)?;
   let turn = fs::File::open(folder)?;
   match turn.lock() {
@@ -128,29 +177,33 @@ fn turn(path: &Path) -> io::Result<fs::File> {
   }
 }
 
-/// The digest of a file, or nothing where none stands.
+/// The digest of a file, or nothing where none stands. What is no file with a text, such as a folder or a pipe, is a fault.
 fn held(path: &Path) -> io::Result<Option<String>> {
-  match fs::read(path) {
+  match fs::symlink_metadata(path) {
     Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
-    text => text.map(|text| Some(digest(&text))),
+    Ok(one) if !one.is_file() => Err(io::Error::other("it is no file with a text")),
+    one => one.and_then(|_| fs::read(path)).map(|text| Some(digest(&text))),
   }
 }
 
-/// The file that a path names, also through a link, and the one beside it in which a text for it is written first.
-fn beside(path: &Path, mark: &str) -> io::Result<(PathBuf, PathBuf)> {
-  let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-  let name = path.file_name().ok_or_else(|| io::Error::other("no name of a file"))?;
-  let new = path.with_file_name(format!(".{}.{mark:.16}.new", name.display()));
-  Ok((path, new))
+fn holds(path: &Path, text: Option<&str>) -> bool { held(path).is_ok_and(|now| now.as_deref() == text) }
+
+/// The file that a path names, also through a link.
+fn followed(path: &Path) -> PathBuf { fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf()) }
+
+fn beside(path: &Path, mark: &str, end: &str) -> PathBuf {
+  path.with_file_name(format!(".{}.{mark}.{end}", path.file_name().unwrap_or_default().display()))
 }
 
-fn lay(path: &Path, new: &Path, text: &[u8]) -> io::Result<()> {
-  let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).open(new)?;
-  file.write_all(text)?;
-  if let Ok(old) = fs::metadata(path) {
-    file.set_permissions(old.permissions())?;
-  }
-  file.sync_all()
+/// Writes a text where nothing stands, with the permissions of the file at `like`. One that does not get whole leaves nothing there.
+fn lay(like: &Path, at: &Path, text: &[u8]) -> io::Result<()> {
+  let mut file = fs::File::create_new(at)?;
+  let whole = file.write_all(text).and_then(|()| match fs::metadata(like) {
+    // Who made it must read it, or it could not be told from the text of another.
+    Ok(old) => file.set_permissions(fs::Permissions::from_mode(old.permissions().mode() | 0o400)),
+    Err(_) => Ok(()),
+  }).and_then(|()| file.sync_all());
+  whole.or_else(|why| cleared(at).and(Err(why)))
 }
 
 pub(crate) fn room(path: &Path) -> io::Result<u64> {

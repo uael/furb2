@@ -3,8 +3,8 @@
 //! 1. [`take`] copies the log between two steps. On a disk where a copy shares the blocks of its source, that takes no time.
 //! 2. [`prove`] reads the copy whole on another thread, and only then gives it its name, which is its time. So a damaged log never takes the
 //!    place of a good spare, and its damage is found while one stands.
-//! 3. [`mend`] gives a damaged log the name `log.lost<time>`, in one step and with nothing more. From then on the log is gone.
-//! 4. [`back`] puts the newest whole spare where a log is gone.
+//! 3. [`mend`] gives a damaged log the name `log.damaged`, in one step and with nothing more. From then on the log is gone.
+//! 4. [`back`] gives what was lost the name `log.lost<time>`, and puts the newest whole spare where the log was.
 //! 5. [`lost`] gives the event in which the agent hears of it, once for each log that was lost.
 //!
 //! The names of the files say how far this came, so the next start finishes what a kill cut off between any two of them.
@@ -19,11 +19,16 @@ use std::{fs::{self, File}, io, path::{Path, PathBuf}};
 const EVERY: f64 = 600.0;
 /// So many stand at a time.
 const MOST: usize = 2;
+/// An agent makes fewer rows than this from one spare to the next.
+const GAP: i64 = 1_000_000;
 
 fn folder(log: &Path) -> PathBuf { log.with_file_name("spares") }
 
 /// The place of a log that was lost at this time.
 fn aside(log: &Path, time: i64) -> PathBuf { log.with_file_name(format!("log.lost{time}")) }
+
+/// The place of a damaged log until a spare is back.
+fn damaged(log: &Path) -> PathBuf { log.with_file_name("log.damaged") }
 
 /// A file of SQLite beside its database, such as the one with the last writes.
 fn beside(path: &Path, end: &str) -> PathBuf {
@@ -45,6 +50,9 @@ fn spares(log: &Path) -> Vec<i64> { times(&folder(log), "") }
 
 /// The times at which a log was lost here, the newest first.
 fn losses(log: &Path) -> Vec<i64> { times(log.parent().unwrap_or(log), "log.lost") }
+
+/// How far the row of [`lost`] is after the last one. Two losses can go on from the same spare, so each one that stands counts.
+pub(crate) fn gap(log: &Path) -> i64 { losses(log).iter().map(|_| GAP).sum() }
 
 /// The time that names what comes now. It is after each one that stands, also when the clock was set back.
 #[expect(clippy::cast_possible_truncation, reason = "a time in whole seconds names a spare")]
@@ -118,21 +126,20 @@ pub(crate) fn mend(log: &Path) -> Result<bool> {
   if !log.exists() || damage(log)?.is_none() || whole(log)?.is_none() {
     return Ok(false);
   }
-  fs::rename(log, aside(log, next(log, now()))).map_err(Fault::at(log))?;
+  fs::rename(log, damaged(log)).map_err(Fault::at(log))?;
   Ok(true)
 }
 
 pub(crate) fn back(log: &Path) -> Result<()> {
   let Some(time) = whole(log)? else { return Err(refused(log, "is gone, and none of its spares can be read")) };
-  let lost = match losses(log).first() {
-    Some(lost) if *lost > time => aside(log, *lost),
+  // Each return of a spare has a loss of its own, so `gap` grows each time, also when two of them go on from the same spare.
+  let (lost, damaged) = (aside(log, next(log, now())), damaged(log));
+  if damaged.exists() {
+    fs::rename(&damaged, &lost).map_err(Fault::at(&damaged))?;
+  } else {
     // Somebody took it away. An empty file says so, or the agent would never hear of it.
-    _ => {
-      let lost = aside(log, next(log, now()));
-      File::create_new(&lost).map_err(Fault::at(&lost))?;
-      lost
-    }
-  };
+    File::create_new(&lost).map_err(Fault::at(&lost))?;
+  }
   // The last writes go with the log that they belong to. Beside another one, SQLite would write them into it.
   for end in ["-wal", "-shm"] {
     let own = beside(log, end);

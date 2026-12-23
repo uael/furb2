@@ -173,7 +173,7 @@ impl Host {
     let config = Arc::new(Config::read(&shipped, &places, &was).kept());
     let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
-    let people = People::new(folder.join("people.json"), account()?, now())?;
+    let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
     let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;

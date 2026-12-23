@@ -11,6 +11,7 @@ fn head(kind: Kind, size: usize) -> String {
 pub(crate) fn front(kind: Kind, note: &str, size: usize) -> Vec<u8> {
   let line = head(kind, FRONT + size - head(kind, 0).len());
   let mut front = format!("{line}{note}\n").into_bytes();
+  assert!(front.len() <= FRONT && !note.contains('\n'), "a note is one line that fits before the text");
   front.resize(FRONT, 0);
   front
 }
@@ -28,7 +29,7 @@ pub(crate) fn kept(path: &Path, kind: Kind) -> io::Result<Option<Kept>> {
     let note = rest.split(|byte| *byte == b'\n').next().unwrap_or_default();
     return Ok(Some(Kept { note: String::from_utf8_lossy(note).into_owned(), file, from: FRONT as u64, size }));
   }
-  aside(path)?;
+  aside(path, path)?;
   Ok(None)
 }
 

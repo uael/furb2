@@ -29,8 +29,9 @@ pub(crate) fn more(path: &Path, from: u64) -> Option<(String, u64)> {
   let mut bytes = vec![0; 64 << 10];
   let size = fs::File::open(path).ok()?.read_at(&mut bytes, from).ok()?;
   bytes.truncate(size);
-  if let Err(why) = str::from_utf8(&bytes) && why.error_len().is_none() {
-    bytes.truncate(why.valid_up_to());
+  let torn = bytes.utf8_chunks().last().map_or(&[][..], |last| last.invalid());
+  if str::from_utf8(torn).is_err_and(|why| why.error_len().is_none()) {
+    bytes.truncate(bytes.len() - torn.len());
   }
   let upto = from + u64::try_from(bytes.len()).ok()?;
   (upto > from).then(|| (String::from_utf8_lossy(&bytes).into_owned(), upto))

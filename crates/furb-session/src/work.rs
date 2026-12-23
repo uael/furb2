@@ -17,7 +17,7 @@ pub(crate) enum Task {
   Job { call: String, folder: PathBuf, work: Work },
   /// What holds up the thread that does it, and gives the end of a call.
   Apart { call: String, work: Box<dyn FnOnce() -> Outcome<Got> + Send> },
-  Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String)> },
+  Plan { call: String, real: PathBuf, new: call::Write, basis: Basis, was: Option<(PathBuf, Option<String>, String, String)> },
   Spare(Spare),
 }
 
@@ -108,7 +108,7 @@ pub(crate) async fn run(task: Task) -> Done {
     Task::Apart { call, work } => Done::Ended { call, got: apart(work).await },
     Task::Plan { call, real, new, basis, was } => {
       let planned = apart(move || {
-        if let Some((path, before, after)) = was && files::stands(&path, before.as_deref(), &after)? {
+        if let Some((path, before, after, mark)) = was && files::stands(&path, before.as_deref(), &after, &mark)? {
           return Ok(Err(Got { value: json!(true), seen: vec![(path.display().to_string(), after)] }));
         }
         files::plan(real, &new.path, new.text, &basis).map(Ok)
