@@ -134,9 +134,12 @@ held = [
   { law = "A client that does not read cannot fill the memory.", case = "check/breaks.py deaf", at = "crates/furb-session", line = 'self.said.len() > UNREAD || self.looks >= LOOKS', instead = '(self.said.len() > UNREAD || self.looks >= LOOKS) && false' },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent", line = "config.consume_fuel(true)" },
   { law = "A build that changed no text brings no agent its kits again.", case = "check/breaks.py grows", at = "crates/furb", line = 'Shipped { root: build.texts().to_owned(), ..here.shipped.clone() }', instead = 'here.shipped.clone()' },
-  { law = "A landing that changed texts alone opens no copy of a session and begins none again.", case = "check/builds.py moves", at = "crates/furb-session", line = "stands == self.stands || id(&stands).as_ref() != Some(&own.id)" },
+  { law = "A landing that changed texts alone opens no copy of a session and begins none again.", case = "check/builds.py moves", at = "crates/furb-session", line = "stands == self.stands || id(&stands).as_ref() != Some(&own.id)", instead = "true || id(&stands).as_ref() != Some(&own.id)" },
   { law = "The same answer stands once in a log, whatever call it ends.", case = "check/breaks.py grows", at = "crates/furb-log", line = 'if kind(said) == "done" {', instead = 'if kind(said) == "done" && false {' },
   { law = "A client that follows a session is not sent what its agents found in files.", case = "check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
+  { law = "Who holds the head of a text and asks for heads is not given it again.", case = "check/breaks.py grows", at = "crates/furb-machine", line = "!whole && *had == digest(part.as_bytes())", instead = "!whole && false && *had == digest(part.as_bytes())" },
+  { law = "A window that opens reads what it shows and no past of the other agents, and loses no row between that and what is new.", case = "check/breaks.py views", at = "crates/furb-session", line = "*session.name != *of, most + 1)?", instead = "false, most + 1)?" },
+  { law = "A session with the same texts takes the first snapshot that another one made, wherever both stand.", case = "check/breaks.py shared", at = "crates/furb-session", line = "{ texts.apart(&at) } else { texts }", instead = "{ drop(at); texts } else { texts }" },
   { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
   { law = "A session with more at work than its usual threads still hears each word and each stop.", case = "check/breaks.py crowded", at = "crates/furb", line = "thread_pool_limit(THREADS)", instead = "thread_pool_limit(256)" },
   { law = "A message that is too long is refused with what to do, and never sent again and again.", case = "check/breaks.py heavy", at = "crates/furb-protocol", line = "if said.len() > MOST {", instead = "if said.len() > MOST && false {" },
@@ -529,7 +532,10 @@ gap = [ { law = "Spending is told by agent, model, account and hour.", see = "co
 [[good]]
 name = "ceiling"
 what = "A person or an agent puts a ceiling on what an agent may spend, and can hold it and wake it."
-held = [ { law = "An agent that spent its ceiling, or that is held, asks no model before a person answers.", case = "kits/ceiling/check.py an agent has a ceiling" } ]
+held = [
+  { law = "An agent that spent its ceiling asks no model before a person answers.", case = "kits/ceiling/check.py an agent has a ceiling" },
+  { law = "An agent that is held asks no model until somebody wakes it.", case = "kits/agents/check.py a pause" },
+]
 
 [[good]]
 name = "command-line"

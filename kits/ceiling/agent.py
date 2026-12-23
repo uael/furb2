@@ -1,13 +1,8 @@
-"""ceiling: what an agent may spend, and a hold that a person ends."""
+"""ceiling: what an agent may spend."""
 
 def ceiling(usd: float = 0, tokens: int = 0):
   """What you may spend from now on, in dollars or in tokens that came from no cache. Once it is spent a person is asked, and no model before he answers. 0 is no bound."""
   me.may, me.spent, me.began = [usd, tokens], [0, 0], loop().row
-
-def pause(why="a person asked for it"):
-  """Hold this agent: no model is asked before a person says how it goes on. What runs goes on."""
-  def told(said): asks["room"].unread = True; to_inbox("pause", f"You were held: {why}. Now: {said}")
-  _hold(f"{me.name} is held: {why}. How does it go on?", "str", told)
 
 # What follows is in no text that you read at your start. await read("furb:kits/ceiling/agent.py", span()) shows it.
 

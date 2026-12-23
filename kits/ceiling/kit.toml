@@ -1,4 +1,4 @@
-about = "Bounds what an agent may spend, and lets a person hold it."
+about = "Bounds what an agent may spend."
 default = false  # whether each agent runs it from its start
 
 [settings.usd]

@@ -12,7 +12,7 @@ person = [
   { use = "An agent asks him to choose or to write, and goes on with the answer", n = 39, case = "kits/choose/check.py a person chooses" },
   { use = "The newest build takes over a session that works, and he does nothing", n = 35, lane = "change", case = "check/builds.py", see = "check/builds.py is on the branch change" },
   { use = "He stops a program, an ask or a reply", n = 26, case = "check/window.py keys" },
-  { use = "He holds an agent, and wakes it", n = 26, case = "kits/ceiling/check.py an agent has a ceiling" },
+  { use = "He holds an agent, and wakes it", n = 26, case = "kits/agents/check.py a pause" },
   { use = "He gives an agent another model or effort", n = 23, case = "check/orders.py another model" },
   { use = "He sends a message of many lines", n = 20, case = "check/window.py pasted" },
   { use = "He begins a session in a folder", n = 18, case = "check/run.py answered" },
