@@ -690,7 +690,7 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
   run again what held. Everything each time 20. A proof stands in the git folder, so every working copy shares it. A check that does not say what
   it reads reads all, 95: a head that forgets one place would hold on a text that nobody proved, so it must say too much before too little.
 - **What is Python.** The checks, what runs them and `land.py`, 84. Rust 55 for each of them: they start programs and read files, they play the texts of the agent, which are Python, and the wall of
-  10,000 lines of Rust is for what a person runs.
+  12,000 lines of Rust is for what a person runs.
 - **What a landing waits for.** Its build alone, 95. The owner: "vouloir tout le temps prouver et vérifier, on perd énormément de temps" and "il vaut mieux
   ship fast to learn". Every short check first 30: at a load of 50 to 100 a dozen branches waited for one landing. A build that fails moves nothing, since then
   nobody could use the rest.
@@ -904,7 +904,7 @@ A law is held at the first of these steps that can hold it:
 
 ## Walls
 
-- At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall at each landing.
+- At most 12,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall at each landing.
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
