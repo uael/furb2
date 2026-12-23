@@ -278,18 +278,18 @@ def pasted(w):
   """A message of thousands of lines stands as its first rows, opens at a click, and slows no key."""
   w.until("● script")
   w.type("\x1b[200~" + "\n".join(f"row **{n}** of a paste" for n in range(5000)) + "\x1b[201~")
-  w.until("pasted|5,?000|4999", 10)
+  w.until("pasted|5,?000|4999")
   w.type("\r")
-  w.until("4,988 more lines", 10)
-  w.until("heard", 10)
+  w.until("4,988 more lines")
+  w.until("heard")
   took = []
-  for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1), 2))
+  for n in range(12): w.type("x"); took.append(w.until("x" * (n + 1)))
   took.sort()
   print(f"    a key beside a paste of 5,000 lines: {took[6] * 1000:.1f} ms at the median, {took[-1] * 1000:.1f} ms at most")
   assert took[6] < 0.05, took
   at = next(n for n, line in enumerate(w.text().splitlines()) if "4,988 more lines" in line)
   w.type(f"\x1b[<0;12;{at + 1}M\x1b[<0;12;{at + 1}m")
-  w.until("row 12 of a paste", 10)  # it opens downward from the row that he pressed
+  w.until("row 12 of a paste")  # it opens downward from the row that he pressed
 
 def widget(w):
   """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
@@ -479,7 +479,7 @@ def wishes(w):
   w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
   w.type("\x1b[A\x1b[A\r"); w.until("Drop it"); w.type("\r"); w.until("1 rule +2 done")
   (w.room / "a.txt").unlink()
-  w.type("p"); w.until("its proof fails now", 10); w.until("1 open")
+  w.type("p"); w.until("its proof fails now"); w.until("1 open")
   w.type("\x1b"); w.until("enter send")
 
 def mouse(w):
