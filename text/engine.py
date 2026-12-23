@@ -62,10 +62,11 @@ class Out(Text):
   code, whole = 0, ""
 
 class Call(asyncio.Future):
-  """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
+  """What runs outside. It ends awaited or not, and no restart cuts it. Its name is bound: await bash12 works in each later reply, also after its end.
+  A program that is stopped ends what it began and awaits, unless another one awaits it too."""
   heard, got, rest = False, "", ""
   show = kit = what = parts = said = None
-  _asyncio_future_blocking = None  # so gather and wait_for cannot cancel it
+  _asyncio_future_blocking = None  # so gather and wait_for go by __await__, which knows who else awaits it
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
@@ -97,6 +98,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   a.id, a.by, a.made, a.show, a.space, a.before_reply, a.since = send(kind, *words), p, made, show, contextvars.copy_context(), before_reply, loop().time()
   a.what, a.kit, a.program = (kind, words), _maker(), program.get()
   calls[a.id] = a
+  if p: names[a.id] = a
   for f in hooks["call"]: start(f, kind, *words)
   return a
 
@@ -148,7 +150,7 @@ def end(p):
 
 def stop(name):
   """End a program, a call, or an ask with all that runs for it, by name. All else goes on."""
-  if one := (running | calls).get(name): one.cancel()
+  if one := (running | calls).get(name := getattr(name, "id", name)): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
     _halt(p)
@@ -458,6 +460,8 @@ def _leave(stay, text):
   at = next((n for n, t in enumerate(history) if id(t) not in own), len(history))
   history[at:] = [["past", text]] + [t for t in history[at:] if id(t) in own]
   me.used = 0
+  for k, a in [*names.items()]:
+    if isinstance(a, Call) and a.id == k and a.done() and not in_history(k): del names[k]  # its result goes with its name
   send("forget", [t[0] for t in stay], text)
   for f in hooks["forget"]: start(f)
 
@@ -465,6 +469,8 @@ def _created(name, model, given=None):
   """An agent begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so agents that begin alike read the same at their start."""
   was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
   random.seed()
+  for k, a in calls.items():
+    if names.get(k) is a: del names[k]
   for old in calls, asks, inbox: old.clear()
   if was: to_inbox("created", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
