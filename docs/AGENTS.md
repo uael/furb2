@@ -27,6 +27,8 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
   - `/compact` asks twice before it ends, first for a `list[str]` and then for a dict: look at `asking.get().answer_type`, as `compacts.toml` does.
   - A row of the screen ends with its last word, so a pattern asks for no space after it.
 - A flow presses what he reads there, such as a result, and never the second place of a word: `exit 1#2` broke when a row was cut, with no fault in the window.
+- What a person said is read by the best model alone, and whole. A cheaper one that read two parts again left out 17 of 75 messages and half of the points, and it said nothing of it.
+- An old word of his can say the opposite of a line that holds. The line on a pause had its run and stood as done, and he had said months before that his message wakes a paused agent. So search his older words for each act before you call its line right.
 - One line, one claim. A line that joined "he takes back a message" and "the next task waits in sight" hid that only the first one was built.
 - Ask while it thinks and while it writes, and read the clock: only a reply that writes already ends before the question is read.
 
