@@ -1,14 +1,21 @@
 """No command that a rule holds or refuses begins before a person says yes, and one that he lets run ends as if it had never waited."""
 _RULES = [{"words": "git push", "do": "ask", "why": "others see it"}, {"words": "rm -rf", "do": "refuse", "why": "it cannot be undone"}, {"words": "make *", "do": "run"}]
 BEGUN = "furb.kits['guard'].settings['rules'] = []"  # where each door of each function is tried, nobody answers
-PROGRAMS = ["await bash('git push origin work')", "left = bash('git push')", "await asyncio.gather(bash('git push'), bash('git push'), bash('one'))", "async with asyncio.timeout(1): await bash('git push slow')", "bash('sudo x').cancel()", "await bash('rm -rf x')"]
+PROGRAMS = ["read_only()", "await write('a', 'x')", "await bash('git push origin work')", "left = bash('git push')", "await asyncio.gather(bash('git push'), bash('git push'), bash('one'))", "async with asyncio.timeout(1): await bash('git push slow')", "bash('sudo x').cancel()", "await bash('rm -rf x')"]
 PLANTS = [
   ("a command that is held begins", '  send("stop", a.id)\n', ""),
   ("words that stand in the middle are not seen", "re.search(rf", "re.match(rf"),
   ("a command rides along with one that may run", '[^;&|\\n`$<>()]*"', '.*"'),
   ("a yes for one is a yes for ever", "if got == always:", "if got in (run, always):"),
   ("a yes for all of a kind is forgotten", "me.guard.append(", "str("),
-  ("the end of a command that waited is told to nobody", "(b.result(),)", "([0, ''],)"),
+  ("the end of a command that waited is told to nobody", "None if b.exception() else b.result()", "None if b.exception() else [0, '']"),
+  ("one who changes no file writes one", '["write", "config", "talk"] * reads', '["config", "talk"] * reads'),
+  ("one who changes no file sets a setting", '["write", "config", "talk"] * reads', '["write", "talk"] * reads'),
+  ("one who changes no file begins one who does", '["write", "config", "talk"] * reads', '["write", "config"] * reads'),
+  ("a command of one who changes no file has no wall", ' and not settings["writes"] and not reads', ' and not settings["writes"]'),
+  ("one who changes no file writes in a folder that lies in a temporary one", '(deny file-write* (subpath \\\\"$(pwd -P)\\\\") (subpath \\\\"$git\\\\")) ', ""),
+  ("one who changes no file lets himself out", "if not on and p and not p.who:", "if False:"),
+  ("one who changes no file waits for a person", '"ask" and not reads', '"ask"'),
   ("a person is asked for a command that is stopped", "    b.cancel(msg)\n", ""),
   ("a person waits for his own command", "or a.by.who ", ""),
 ]
@@ -82,7 +89,37 @@ def walls(texts, Walk):
     if made != [True, False, True] or got.returncode != 1: return f"in the work, beside it and in a folder of the setting there stands {made}, exit {got.returncode}: {got.stderr[-300:]}"
   finally: shutil.rmtree(home)
 
-SCENES = {"a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
+def reads(texts, Walk):
+  """One who changes no file is refused each door to one, reads why, and holds whom he begins. A command writes in his own temporary folder alone, also when the project lies in a temporary one."""
+  import os, subprocess, tempfile
+  w = _begun(texts, Walk, "read_only()"); w.say("")
+  def runs(code):
+    w.say(""); w.give(_open(w, "reply")[0], [code, 100]); return _reads(w)
+  if "changes no file" in runs("got = await read('a.py')") or not _open(w, "read"): return "it cannot read"
+  w.give(_open(w, "read")[0], "x")
+  for code, no in ("await write('a.py', 'x')", "a.py is not written"), ("await config('kits.guard.on', False)", "kits.guard.on is not set"), ("await talk('main', command='/run 1')", "main is commanded nothing"), ("await ask(str, 'x', 'main', first_programs=['1'])", ""), ("read_only(False)", "you were made to change no file"), ("await bash('git push')", "a rule of the guard refuses"):
+    said = runs(code)
+    if no not in said: return f"{code} is told as {said[-500:]}"
+    if left := [a for a in w.open.values() if a[0] in ("write", "config", "bash") or a[0] == "talk" and "command" in a[2][1]]: return f"{code} leaves {left}"
+    for name in _open(w, "ask"): w.give(name, "y")
+  runs("await talk('kid', begin={'model': 'script', 'source': '', 'row': 0, 'given': {'first_programs': ['1']}})")
+  begun = [a[2][1]["begin"]["given"]["first_programs"] for a in w.open.values() if a[0] == "talk" and "begin" in a[2][1]]
+  if begun != [["await kit('guard')", "read_only()", "1"]]: return f"whom it begins starts with {begun}"
+  if not os.path.exists("/usr/bin/sandbox-exec"): return
+  with tempfile.TemporaryDirectory(dir=subprocess.run(["getconf", "DARWIN_USER_TEMP_DIR"], capture_output=True, text=True).stdout.strip()) as room:
+    for name in "work", "own": os.mkdir(f"{room}/{name}")
+    open(f"{room}/work/a", "w").write("x\n")
+    w = _begun(texts, Walk, "read_only()"); w.say("")
+    w.give(_open(w, "reply")[0], ["await bash('cat a | wc -c; echo x > $TMPDIR/b && cat $TMPDIR/b; echo y > a')", 100])
+    name = _open(w, "bash")[0]
+    got = subprocess.run(["bash", "-o", "pipefail", "-c", w.open[name][2][0]], cwd=f"{room}/work", capture_output=True, text=True, env={**os.environ, "TMPDIR": f"{room}/own"})
+    if open(f"{room}/work/a").read() == "y\n" or not os.path.exists(f"{room}/own/b") or not got.returncode: return f"it wrote in the project, or not in its own folder: {got}"
+    w.give(name, [got.returncode, got.stdout + got.stderr])
+    if "you change no file, so a command writes in $TMPDIR alone" not in _reads(w): return f"it reads {_reads(w)[-500:]}"
+  w = _begun(texts, Walk, "read_only()"); w.command("/read_only no")
+  if w.furb.me.read_only: return "a person cannot end it"
+
+SCENES = {"one who changes no file": reads, "a command waits for a yes": asks, "a command is refused": refuses, "a yes for all of a kind": always, "a command that waits is stopped": stops, "a wall around the folders": walls}
 
 def says_yes(w):
   """The command stands in the card, a key lets it run, and its program goes on."""

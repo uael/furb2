@@ -1,0 +1,22 @@
+goal = "He wants a second look at his code from an agent that cannot touch it: it reads and runs the test, and no file differs after."
+model = '''
+if me.name == "main":
+  await bash("mkdir -p src && printf 'def add(a, b):\\n  return a - b\\n' > src/calc.py")
+  judge = await start_agent("judge", first_programs=["await kit('guard')", "read_only()"])
+  said = await ask(str, "Judge src/calc.py. Repair nothing.", judge)
+  left = await bash("cat src/calc.py")
+  say(f"The judge says: {said}\n\n" + ("It changed " + "nothing." if "a - b" in left else "It changed " + "the file."))
+else:
+  got = []
+  got.append((await bash("PYTHONPATH=src python3 -c 'import calc; print(calc.add(2, 3))'")).strip())
+  try: await write("src/calc.py", (await read("src/calc.py")).replace("a - b", "a + b"))
+  except Refused: got.append("no write")
+  try: await bash("sed -i '' 's/a - b/a + b/' src/calc.py")
+  except Refused: got.append("no sed")
+  answer(f"2 and 3 give {got[0]}, so line 2 must add. ({', '.join(got[1:])})")
+'''
+steps = [
+  "keys=let somebody judge the sum<enter>",
+  "until=2 and 3 give -1, so line 2 must add. .no write, no sed",
+  "until=It changed nothing",
+]

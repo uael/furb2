@@ -1,4 +1,4 @@
-about = "Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, and folders outside of which none writes."
+about = "Lets you have a say in what commands do: rules that hold one until you say yes, or refuse it, folders outside of which none writes, and agents that read and run but change no file."
 default = false  # whether each agent runs it from its start
 
 [settings.rules]

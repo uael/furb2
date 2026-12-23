@@ -177,7 +177,8 @@ lines = [
   { says = "All agents work in one tree and on one branch, and a landing takes the paths of who lands and nothing that another one has open.", at = "xtask", run = "bypath" },
   { says = "He sees at any time what is done, what is in work and what is left, in one list.", at = "docs", run = "stories" },
   { says = "Heavy commands of all agents wait their turn, the short ones first, and one at a time while the machine is short of memory.", run = "team", at = "kits/team" },
-  { says = "What an agent or a check starts has a bound of memory that furb holds, and ends with who started it.", at = "crates/furb-machine" },
+  { says = "What a check started ends with it, however it was stopped.", at = "check", run = "gone" },
+  { says = "What an agent or a check starts has a bound of memory that furb holds.", at = "crates/furb-machine" },
   { says = "At rest furb takes almost no processor and little memory, however many agents and sessions stand open.", at = "crates/furb-session" },
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
 ]
@@ -299,7 +300,7 @@ lines = [
   { says = "He presses an agent, sees its work alone, talks with it, and goes back.", run = "window:side", at = "window" },
   { says = "A real model uses agents, copies and pipelines well with the text of furb alone.", run = "paid: teach", at = "text" },
   { says = "Agents that nobody uses go by themselves, after a time that he sets.", at = "kits/agents" },
-  { says = "An agent can be made that reads and runs but changes no file.", at = "kits/guard" },
+  { says = "An agent can be made that reads and runs but changes no file.", run = "flows:judges + walks:one who changes no file", at = "kits/guard" },
   { says = "He sees who began whom, and what goes between them, as a tree or a graph.", at = "window" },
 ]
 
