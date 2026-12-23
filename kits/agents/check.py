@@ -16,6 +16,7 @@ PLANTS = [
   ("two copies of one moment get one cut", ' if f"{n}" not in _cuts)', ")"),
   ("a cut stays behind in its source", '(_cuts.pop(given.get("cut"), None), name)[1]', "name"),
   ("a copy is taken from its source at another moment", "loop().row if source == me.name else 0", "0"),
+  ("one that judges begins as any other", ' | ({"bare": True} if bare else {})', ""),
   ("nobody knows who made an agent", '{"by": me.name} | ', ""),
   ("the past of an agent that is ended goes with it", '"delete" if delete else "keep"', '"delete"'),
   ("the cost is told of one agent alone", "for one in await agents(ended=True)}", "for one in (await agents(ended=True))[:1]}"),
@@ -38,6 +39,15 @@ def waiting(w, kind):
   """The open asks, or the lines to other agents that begin or end one, each as its call and its words."""
   if kind not in ("begin", "end", "agents"): return [(n, a[2]) for n, a in w.open.items() if a[0] == kind]
   return [(n, [to, line[kind]]) for n, (verb, _, words) in w.open.items() if verb == "talk" for to, line in [words] if kind in line]
+
+def told_alone(texts, Walk):
+  """An agent that judges what it is sent is made to begin with that alone, each kit can see so, and a copy of it stays so."""
+  w, give = begun(texts, Walk); give("a = start_agent('judge', bare=True); b = start_agent('hand'); c = asyncio.create_task(consult(int, 'how many'))")
+  made = {words[0]: words[1]["given"].get("bare") for _, words in waiting(w, "begin")}
+  if made != {"judge": True, "hand": None, "consult": True}: return f"these begin bare: {made}"
+  for name, given, bare in ("judge", {"by": "main", "bare": True}, True), ("copy", {"by": "judge"}, True):
+    w = w if name == "copy" else Walk(texts, ["agents"]); w.step("created", name, "haiku", given)
+    if w.furb.me.given.get("bare") != bare or w.furb.me.given["by"] != given["by"]: return f"{name} was given {w.furb.me.given}"
 
 def cuts(texts, Walk):
   """Each copy of one step reads its own part of the past, and the source keeps all of it."""
@@ -151,7 +161,7 @@ def together(texts, Walk):
   w, give = begun(texts, Walk); give("retire('a'); retire('b', delete=True)")
   if (got := [words for _, words in waiting(w, "end")]) != [["a", "keep"], ["b", "delete"]]: return f"these end: {got}"
 
-SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "work that is handed on": hands}
+SCENES = {"first programs by the settings": crafted, "a pause": paused, "all agents of a session": together, "copies of one moment": cuts, "a filter with a fault": refused, "an agent for one answer": once, "one that is told all": told_alone, "work that is handed on": hands}
 
 def begun_by(w):
   """The list of agents names the model of each, and who began one that main did not begin."""

@@ -1,17 +1,17 @@
 """agents: others beside you, which work while you do. A fresh one judges well, since it knows only what you tell it. A fork is you, with each name and turn, for the price of a cached read. Let one write a file and the others give back values."""
 
-def start_agent(label, model="", first_programs=()):
-  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"] makes the owner of a folder.
+def start_agent(label, model="", first_programs=(), bare=False):
+  """Begin a fresh agent, for its name: await ask(str, brief, await start_agent("judge", "haiku")). first_programs run before anybody asks it, from one cache for agents with the same ones: ["me.cwd = 'crates/log'", "await skill('rust')"] makes the owner of a folder. bare=True leaves out the instructions and skills that others begin with, as for one that judges what you send it.
   await agents() lists all and who began each, read("agent:judge", span(-40)) shows what one did, and retire("judge") ends it."""
-  return _begin(label, "", model, None, first_programs)
+  return _begin(label, "", model, None, first_programs, bare)
 
 def fork(label="fork", keep=None, source="", model="", first_programs=()):
   """Begin a copy of you as you stand, for its name, or of source, an agent that has read much. keep picks what your copy reads of your past, as in forget(): fork(keep=lambda history: history[:40]) is you at an earlier point."""
   return _begin(label, source or me.name, model, keep, first_programs)
 
 async def consult(answer_type, message, who=""):
-  """Ask an agent for one answer, which ends it: a fresh one, or who, such as start_agent("judge", "haiku"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
-  created = who or start_agent("consult")
+  """Ask an agent for one answer, which ends it: a fresh bare one, or who, such as start_agent("judge", "haiku"). Three of you judge at once: await asyncio.gather(*[consult(bool, question, fork()) for _ in range(3)])."""
+  created = who or start_agent("consult", bare=True)
   if isinstance(created, str): (created := loop().create_future()).set_result(who)
   else: created.program = None  # a stop of this still ends it
   try: return await ask(answer_type, message, await created)
@@ -81,12 +81,12 @@ def _stepped(kind, *_):
   """The one reply of a step is asked, so the next one waits again."""
   if kind == "reply" and getattr(me, "step", None): _held(me.step)
 
-def _begin(label, source, model, keep, first_programs):
+def _begin(label, source, model, keep, first_programs, bare=False):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
   if keep is not None and source != me.name:
     if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
-  given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {})
+  given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {}) | ({"bare": True} if bare else {})
   if keep is not None:
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)

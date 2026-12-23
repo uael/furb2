@@ -593,7 +593,7 @@ def _leave(stay, text):
 
 def _created(name, model, given=None, at=()):
   """An agent begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so agents that begin alike read the same at their start."""
-  was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
+  was, me.name, me.model, me.given = me.name, name, model or me.model, {k: v for k, v in getattr(me, "given", {}).items() if k == "bare"} | (given or {})
   random.seed()
   for k in kits.values():  # each session begins with the same texts, so only its birth says where it and furb keep the folders of its kits
     if at and (folder := k.settings.get("folder", "/"))[0] != "/": k.settings["folder"] = f"{at[folder[0] == 'k']}/{folder}"

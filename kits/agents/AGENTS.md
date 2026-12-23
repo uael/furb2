@@ -11,6 +11,7 @@ over one verb of the engine, `talk(to, ...)`, which says the lines that any clie
 | **A verb for each intent: `start_agent` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh agent cannot be written. |
 | One `start_agent(label, source, model, keep, first_programs)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
 | `consult` with the words of both | 58 | Six words, and each new word of an agent comes twice. It takes an agent instead: `consult(bool, question, fork(keep=...))`. |
+| `bare=True` for one that judges what it is sent: it reads no instructions, no list of skills and nothing that a kit says at a start, and `consult()` begins its own so. Each kit sees `me.given["bare"]`, a copy too, and a step into a folder still brings its rules | 87 | Of the 31,900 tokens before the first word of a fresh agent, 19,500 served no judge. A list of what it reads (50) must be known by who calls. For each fresh agent (35): one that works in a repository needs its rules before its first step |
 | `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `history` says each, and a name for it costs tokens in every agent. |
 
 | Power of furb-land | Its place here |
