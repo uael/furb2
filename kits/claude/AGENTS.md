@@ -17,6 +17,8 @@ reply lost it in Pi, and here the job goes on. `HISTORY` in `kits/claude/try.py`
 
 What the kit counts is what the API says. On 618 replies of one session `total_cost_usd` was the price of the four numbers of `done` to $0.00002, so no request stayed unseen, and a proxy between showed one request
 for each process, with every write in the cache of 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku. The longest rest that still found its cache was 259 s, the shortest that lost it 328 s.
+**When requests write again what they had read**, `check/cached.py` says how much and by which cause, and `python3 -B wire.py` in this folder shows in 2 s, for nothing, whether the real Claude Code sends two requests of one past alike: put what you suspect into its `history`.
+So it showed that an image from 512 KB on is sent as another one the first time alone, which `HEAVY` of `kits/sight/see.py` now keeps below.
 To put a proxy there, copy the program and set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()`, which drops the one of the person. Ask the proxy for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
 The cache is asked for 5 minutes: on 12,580 replies of three real records an hour cost 457 M of input, 5 minutes 412 M, and 5 minutes with
