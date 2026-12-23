@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Caller, KEPT, Look, MAIN, May, Stage};
+use crate::{Asked, Caller, KEPT, Look, MAIN, May, Refused, Stage};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
@@ -109,24 +109,24 @@ pub(crate) fn ago(seconds: f64) -> String {
 
 impl Caller {
   /// A login comes before all else, so nothing that a guest says can hold one.
-  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, (Cow<'a, str>, String)> {
-    let line: Line = serde_json::from_str(text).map_err(|why| (Cow::Borrowed(""), why.to_string()))?;
+  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
+    let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
     let key = line.look.clone().map_or_else(|| line.key.clone(), Cow::Owned);
     let fresh = self.stage == Stage::Fresh;
     if fresh {
       self.stage = Stage::Speaks;
     }
     if let Some(name) = line.login {
-      return if fresh { Ok(Asked::Login(name)) } else { Err((key, "only a login says who somebody is".to_owned())) };
+      return if fresh { Ok(Asked::Login(name)) } else { Err(Refused { key, why: "only a login says who somebody is".to_owned() }) };
     }
     let needs = line.needs();
     if may < needs {
-      return Err((key, format!("you may {} here, and not {}: {owner} can change that with /allow {} {}", may.word(), needs.word(), self.who.trim_start_matches('@'), needs.word())));
+      return Err(Refused { key, why: format!("you may {} here, and not {}: {owner} can change that with /allow {} {}", may.word(), needs.word(), self.who.trim_start_matches('@'), needs.word()) });
     }
-    self.wants(line, text, may).map_err(|why| (key, why))
+    self.wants(line, text, may)
   }
 
-  fn wants<'a>(&mut self, line: Line<'a>, whole: &str, may: May) -> Result<Asked<'a>, String> {
+  fn wants<'a>(&mut self, line: Line<'a>, whole: &str, may: May) -> Result<Asked<'a>, Refused<'a>> {
     if let Some(from) = line.entries {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
@@ -146,7 +146,7 @@ impl Caller {
     let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
     let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, entries, .. } = line;
     if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
-      return Err("an event needs a key".to_owned());
+      return Err(Refused { key, why: "an event needs a key".to_owned() });
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
@@ -159,12 +159,16 @@ impl Caller {
       said(&("command", &self.who, text))
     } else if let Some(name) = stop {
       said(&("stop", name))
-    } else if key.is_empty() || entries.is_some() {
+    } else if entries.is_some() {
       return Ok(Asked::Nothing);
     } else {
       // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
-      let named: BTreeMap<String, Value> = serde_json::from_str(whole).map_err(|why| why.to_string())?;
-      return Err(format!("this furb knows no request in a line with the fields {}", named.into_keys().collect::<Vec<_>>().join(", ")));
+      let words: BTreeMap<String, Value> = serde_json::from_str(whole).unwrap_or_default();
+      if words.is_empty() {
+        return Ok(Asked::Nothing);
+      }
+      let words: Vec<&str> = words.keys().map(String::as_str).collect();
+      return Err(Refused { key, why: format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop or answer", words.join(", ")) });
     };
     Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
   }

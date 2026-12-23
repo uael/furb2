@@ -11,7 +11,8 @@
 //!
 //! It says `{"entries": n}` to read each row of the log after n, then each new one as it comes. An entry that a person said names him as `who`.
 //! `{"entries": n, "last": m}` starts at most m rows before the end, and `{"open": [entries]}` with the row of each open call comes first.
-//! `{"before": n, "most": m}` is answered once, by `{"older": [entries]}`, the last m rows before n.
+//! `{"before": n, "most": m}` is answered once, by `{"older": [entries]}`, the last m rows before n, or fewer
+//! when they are long.
 //!
 //! Who reads entries also gets what no row holds:
 //! - `{"waits": {agent: {ask: [names]}}}` says what each open ask of an agent waits for, at each change.
@@ -41,7 +42,9 @@
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
 //! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as entry n, which is row r of its agent, and
 //! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that nobody knows is
-//! passed over, and a line that has a key and no request that this daemon knows is refused, with the fields that it has.
+//! passed over, but a line that asks for nothing is refused with the names of its fields. One with no field, `{}`, says that its client is there.
+//!
+//! A client that reads no answers is asked nothing more until it reads, so what waits for it has a bound.
 //!
 //! # Commands
 //!
@@ -192,6 +195,14 @@ pub enum Asked<'a> {
   },
 }
 
+/// A line that cannot be, or that asks for nothing.
+pub struct Refused<'a> {
+  /// The key that it gives, or nothing.
+  pub key: Cow<'a, str>,
+  /// Why, in words for who wrote the client.
+  pub why: String,
+}
+
 /// What a client can ask to see and no log holds.
 pub enum Look {
   /// The files that fit these patterns, each with its text, up to `most` bytes.
@@ -298,7 +309,7 @@ impl Caller {
 
   /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
   /// give him more. What the client tells of itself stands in the fields after it.
-  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, (Cow<'a, str>, String)> {
+  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, Refused<'a>> {
     self.read(line, may, owner)
   }
 }

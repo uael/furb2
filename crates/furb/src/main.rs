@@ -13,7 +13,7 @@ use furb_protocol::Site;
 use furb_session::Session;
 use furb_window::Far;
 use serde_json::Value;
-use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
+use std::{env, fs::{self, Permissions}, io::{self, Write as _}, os::unix::{fs::PermissionsExt as _, net::SocketAddr}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
 /// Where all stands: the folder of furb, the home of its files, and the session of a folder.
 pub(crate) struct Here {
@@ -33,6 +33,13 @@ fn own() -> Result<PathBuf> {
   folder.ok_or_else(|| Fault::Refused(format!("no folder above {} holds text/engine.py: keep furb in its folder, or name that folder in FURB_ROOT", program.display())))
 }
 
+/// Makes the folder of a session. What people and models say to each other is for this person alone.
+fn private(session: &Path) -> Result<()> {
+  let all = session.parent().unwrap_or(session);
+  fs::create_dir_all(session).map_err(Fault::at(session))?;
+  fs::set_permissions(all, Permissions::from_mode(0o700)).map_err(Fault::at(all))
+}
+
 impl Here {
   /// The place of a session, with its folder.
   fn new(folder: &Path, once: Option<&str>, model: Option<&str>) -> Result<Self> {
@@ -40,7 +47,7 @@ impl Here {
     // The system takes the path of a socket up to about 100 bytes, so a longer one is refused before a daemon ends of it with nobody to hear.
     let socket = here.site.socket();
     SocketAddr::from_pathname(&socket).map_err(|why| Fault::Refused(format!("{} has {} bytes, which is too long for a socket ({why}): let FURB_HOME name a folder with a shorter path", socket.display(), socket.as_os_str().len())))?;
-    fs::create_dir_all(&here.site.session).map_err(Fault::at(&here.site.session))?;
+    private(&here.site.session)?;
     Ok(here)
   }
 
@@ -50,7 +57,7 @@ impl Here {
     let mut name = digest(far.name().as_bytes());
     name.truncate(12);
     here.site.session = here.shipped.home.join("far").join(name);
-    fs::create_dir_all(&here.site.session).map_err(Fault::at(&here.site.session))?;
+    private(&here.site.session)?;
     (here.site.folder, here.far) = (here.site.session.clone(), Some(far));
     Ok(here)
   }

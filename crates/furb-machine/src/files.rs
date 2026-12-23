@@ -82,7 +82,7 @@ pub struct Change {
 
 /// Gives the text of a file, or the names in a folder, one on a line.
 ///
-/// It refuses a file over 4 MiB and a file that is not UTF-8.
+/// It refuses a file over 4 MiB, a file that is not UTF-8, and what is no file, such as a pipe.
 pub fn read(places: &Places, path: &str, cwd: &str) -> Outcome<Got> {
   texts::read(places, path, cwd)
 }
@@ -118,6 +118,11 @@ pub fn stands(path: &Path, before: Option<&str>, after: &str) -> Outcome<bool> {
 /// The writes of furb in one folder take turns, also those of two sessions.
 pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   whole::replace(path, text)
+}
+
+/// The bytes that are free for this person on the disk of `path`.
+pub fn room(path: &Path) -> io::Result<u64> {
+  whole::room(path)
 }
 
 /// The digest of a text: its SHA-256 in hexadecimal digits. Two texts with the same digest are the same text.

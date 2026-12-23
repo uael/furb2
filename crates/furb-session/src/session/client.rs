@@ -6,6 +6,10 @@ use serde::{Serialize, Serializer};
 use serde_json::json;
 use std::{collections::BTreeMap, io::Write as _, mem, rc::Rc};
 
+/// With more than so many bytes that a client has not read, or so many looks that run, none of its lines is taken.
+const UNREAD: usize = 1 << 20;
+const LOOKS: usize = 8;
+
 pub(crate) struct Client {
   pub(crate) stream: Rc<UnixStream>,
   pub(crate) sending: bool,
@@ -21,6 +25,10 @@ pub(crate) struct Client {
   people: u64,
   /// When its last line came.
   pub(crate) spoke: f64,
+  /// How many looks of it run.
+  pub(crate) looks: usize,
+  /// Lines that wait until it has read what it was told, as the reader of the socket gave them.
+  pub(crate) held: Option<(usize, Vec<u8>)>,
 }
 
 /// What a session last said of something, with a number that grows at each change of anything.
@@ -52,7 +60,12 @@ pub(crate) fn line(to: &mut Vec<u8>, value: &impl Serialize) {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, owner: &str) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(owner), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), people: 0, spoke: f64::INFINITY }
+    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(owner), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new(), people: 0, spoke: f64::INFINITY, looks: 0, held: None }
+  }
+
+  /// Whether it was told so much that it must read before it is heard again.
+  pub(crate) fn full(&self) -> bool {
+    self.said.len() > UNREAD || self.looks >= LOOKS
   }
 
   pub(crate) fn put(&mut self, value: &impl Serialize) {

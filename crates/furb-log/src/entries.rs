@@ -4,10 +4,13 @@ use crate::{Result, tables::beside};
 use rusqlite::{Connection, OptionalExtension as _, Params, params};
 use std::path::Path;
 
+/// Once an answer holds so many bytes it takes no more rows. The rest comes with the next one.
+const PART: i64 = 4 << 20;
+
 pub(crate) fn entries(db: &Connection, after: i64, most: i64, to: &mut Vec<u8>) -> Result<i64> {
   let mut ask = db.prepare_cached(r#"select n, '{"entry":' || entry || '}' || char(10) from shown where n > ? order by n limit ?"#)?;
   let (mut rows, mut last) = (ask.query(params![after, most])?, after);
-  while let Some(row) = rows.next()? {
+  while i64::try_from(to.len()).is_ok_and(|long| long < PART) && let Some(row) = rows.next()? {
     last = row.get(0)?;
     to.extend_from_slice(row.get_ref(1)?.as_bytes().map_err(rusqlite::Error::from)?);
   }
@@ -15,8 +18,8 @@ pub(crate) fn entries(db: &Connection, after: i64, most: i64, to: &mut Vec<u8>) 
 }
 
 pub(crate) fn older(db: &Connection, before: i64, most: i64, to: &mut Vec<u8>) -> Result<()> {
-  let ask = r#"select '{"older":[' || coalesce(string_agg(entry, ',' order by n), '') || ']}' || char(10) from (select * from shown where n < ? order by n desc limit ?)"#;
-  put(db, ask, params![before, most], to)
+  let ask = r#"select '{"older":[' || coalesce(string_agg(entry, ',' order by n), '') || ']}' || char(10) from (select n, entry, sum(octet_length(entry)) over (order by n desc) - octet_length(entry) as past from (select * from shown where n < ? order by n desc limit ?)) where past < ?"#;
+  put(db, ask, params![before, most, PART], to)
 }
 
 pub(crate) fn open_entries(db: &Connection, to: &mut Vec<u8>) -> Result<()> {
