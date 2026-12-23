@@ -69,7 +69,7 @@ class Play(Session):
     link.sendall("".join(json.dumps(line) + "\n" for line in lines).encode())
     while len(got) < len(lines):
       try: more = link.recv(65536)
-      except TimeoutError: break
+      except socket.timeout: break  # TimeoutError has this name only since Python 3.10
       if not more: break
       rest += more
       *whole, rest = rest.split(b"\n")
@@ -952,7 +952,7 @@ def private(s):
   law((s.place.parent.stat().st_mode & 0o077) == 0, "the folder of all sessions has the mode", oct(s.place.parent.stat().st_mode))
 
 @case
-def foreign(s):
+def stranger(s):
   """The database of another program was taken for a log, and got the tables of furb."""
   s.end(); log = s.place / "log"
   for path in s.place.glob("log*"): path.rename(path.with_name("own" + path.name[3:]))
@@ -1297,8 +1297,8 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
-def broke(revision, names):
-  """Play cases on an older build, with the session of the checks of its time. It is built once, in a folder that stays."""
+def old_build(revision):
+  """The furb of an older revision, as its short name and its folder. It is built once, and the folder stays."""
   at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
   old = TMP / f"furb-v2-at-{at}"
   if not (old / "target/debug/furb").exists():
@@ -1308,6 +1308,11 @@ def broke(revision, names):
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
     subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+  return at, old
+
+def broke(revision, names):
+  """Play cases on an older build, with the session of the checks of its time."""
+  at, old = old_build(revision)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   (old / ".git").write_text("gitdir: " + subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
   env = {k: v for k, v in os.environ.items() if k not in ("FURB", "FURB_ROOT")}

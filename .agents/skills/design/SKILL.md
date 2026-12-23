@@ -439,6 +439,7 @@ What the model must see of this, beside the code itself:
 
 - The last line of each turn names what still runs for that ask and since when, so it never has to guess or to ask.
 - A path that starts with `furb:` reads any file that furb ships, the kernel too, so an agent can look up each thing that its text leaves out.
+- A path that starts with `$FURB_HOME/` is in the folder that furb keeps for the person, set or not. 92. Before, each agent started a process at its creation to ask where that folder is (45).
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
 Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
@@ -736,7 +737,24 @@ socket, so what is said stands in the log like what is typed.
 | When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
 | How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
 
-### 32. People
+### 32. What proves that furb is ready
+
+`cargo xtask check` is quick and judges each change. `check/accept.py` runs the check of each criterion, for hours or against a model, and keeps what
+it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has no proof, and the tag `ready` waits for it.
+
+| Question | Taken | Weighed against |
+|---|---|---|
+| What a proof belongs to | The tree of git, 92 | The commit (70): a merge that changes nothing would end each proof. The day (0) |
+| Where it stands | Beside the working copies, under the name of the tree, 88 | In the repository (30): to commit it makes another tree |
+| A check that ends well and shows no control | Proves nothing, 95 | Trust it (0): a check that never failed shows nothing |
+| A fault, then a run that holds, on one tree | The fault stays, 85 | The last run counts (25): a fault that chance shows would go once it is run again |
+| A criterion that a person judges | His words are its proof, for that tree, 90 | Leave it out of the verdict (20) |
+| A check that takes the whole machine | Runs by its name alone, while nobody else works, with one minute of load, 90 | With the rest (0): one run held each other lane for nine minutes |
+| What the control of a found fault is | The build on which it was found, 90 | A planted fault for each (60): it shows less than the real one |
+
+A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
+
+### 33. People
 
 | Decision | Weight | Why, and what lost |
 |---|---|---|
@@ -757,7 +775,7 @@ socket, so what is said stands in the log like what is typed.
 
 A right to speak is worth the account of the owner, since an agent does what it is asked with his files and commands. The invitation says so.
 
-### 33. Going back
+### 34. Going back
 
 A person or an agent goes back to a message, with the files as they were or not, or begins a copy there. Nothing is lost by it.
 
@@ -814,7 +832,7 @@ A law is held at the first of these steps that can hold it:
 
 ## Walls
 
-- At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
+- At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them. A line of more than 140 characters counts as two, and `check/size.py` holds the wall at each landing.
 - At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
@@ -871,6 +889,7 @@ One entry for each belief that a run or a question overturned: what was believed
 - **One turn for each file in the session keeps its writes apart.** Two sessions in one folder lost a change of each other. The lock now stands on the folder itself.
 - **Random orders reach what a person can do.** They had no disk, no process and no second session, never stopped the room, and no program waited again after its stop. An outside review found 13 faults while every check was green. A stop of the room and such programs are now among the orders, and `check/breaks.py` plays the rest on the real program.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.
+- **A text that still stands in what a model reads stands there with its changes.** The rules of a folder stood whole, their change waited to be read, and a copy of the agent lost it: the copy took the new rules for known. A compaction can take the base and leave the change. `kits/memory` now holds which part of the past gave each text, and trusts one only while that part stands.
 - **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
 - **A check that stands in a kit is run.** `kits/*/try.py` was in no list, so only its author ran it. `check/all.py` now runs each one.

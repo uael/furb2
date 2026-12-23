@@ -88,7 +88,7 @@ class Ask:
     return "rests" if self.id == "room" else "asks"
 
 def hearer(p):
-  """Who hears for an ask: itself, or the room once it has its answer. A command of a person is his to its end, and wakes nobody."""
+  """Who hears for an ask: itself, or the room once answered. A command of a person is his to its end, and wakes nobody."""
   return p and (p if p.who else asks.get(p.id) or asks["room"])
 
 def call(kind, *words, made=None, show=None, before_reply=False):
@@ -562,6 +562,7 @@ def load(name, code, settings=None):
   _drop(name)
   kits[name] = new
   names.update({k: space[k] for k in new.__all__})
+  _offer()
   return {k: space[k] for k in new.__all__}
 
 def _drop(name):
@@ -597,6 +598,7 @@ def _off(name):
     send("stop", a.id)
     finish(calls.pop(a.id), None, f"the kit {name} was turned off")
   to_inbox(f"kit {name}", f"it was turned off, so these are gone: {', '.join(gone) or 'its hooks'}")
+  _offer()
 
 def _verbs(kit):
   """What a kit gives to call: each function that is no hook."""

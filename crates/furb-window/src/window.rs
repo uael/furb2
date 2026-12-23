@@ -44,7 +44,8 @@ const FAULTS: u32 = 3;
 const CALM: f64 = 30.0;
 
 enum Link {
-  Down { child: Option<Child>, next: f64 },
+  /// `ended` counts the daemons that ended in a row before one answered.
+  Down { child: Option<Child>, next: f64, ended: i32 },
   Up { lines: Lines, ssh: Option<Ssh> },
 }
 
@@ -285,7 +286,7 @@ fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sa
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let config = settings(here);
   let (texts, stamps) = texts(here, &config)?;
-  let mut link = Link::Down { child: None, next: 0.0 };
+  let mut link = Link::Down { child: None, next: 0.0, ended: 0 };
   if let Some(far) = here.far {
     writeln!(io::stderr(), "furb: reaching {}", far.host).map_err(|why| Fault::File("the terminal".to_owned(), why))?;
     let (stream, ssh) = far.enter(here)?;
@@ -335,7 +336,7 @@ fn again(slot: &str) -> Result<()> {
 
 /// Try to reach the daemon, and start one when none answers. It gives what the widgets must hear.
 fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
-  let Link::Down { child, next } = link else { return None };
+  let Link::Down { child, next, ended } = link else { return None };
   if *next > now {
     return None;
   }
@@ -357,23 +358,21 @@ fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
     *link = Link::Up { lines, ssh: None };
     return Some(json!(["linked"]).to_string());
   }
-  let ended = match child {
-    None => None,
-    Some(child) => match child.try_wait() {
-      Ok(None) => return None,
-      Ok(Some(_)) | Err(_) => Some(()),
-    },
-  };
+  if let Some(child) = child {
+    if matches!(child.try_wait(), Ok(None)) {
+      return None;
+    }
+    *ended += 1;
+  }
   let started = here.site.start();
-  let why = match (&started, ended) {
-    (Err(why), _) => Some(why.to_string()),
-    (Ok(_), Some(())) => last(here),
-    (Ok(_), None) => None,
+  let why = match &started {
+    Err(why) => Some(why.to_string()),
+    Ok(_) if *ended > 0 => last(here),
+    Ok(_) => None,
   };
   *child = started.ok();
-  if ended.is_some() {
-    *next = now + 1.0;
-  }
+  // One that was killed while it started is replaced at once, and one that never stands costs less and less.
+  *next = now + (0.05 * 2_f64.powi(*ended)).min(1.0);
   why.map(|why| json!(["lost", why]).to_string())
 }
 
@@ -668,7 +667,7 @@ impl Window<'_> {
       // A machine that is away is tried again after 1, 2, 4, 8 and then each 15 seconds.
       let next = if ended.is_some() { now() + f64::from(1_u32 << self.missed.min(4)).min(15.0) } else { 0.0 };
       self.missed += u32::from(ended.is_some());
-      self.link = Link::Down { child: None, next };
+      self.link = Link::Down { child: None, next, ended: 0 };
       self.next.add(&("lost", why.or(ended).unwrap_or_else(|| "connecting again".to_owned())))?;
     }
     Ok(())
@@ -729,7 +728,7 @@ impl Window<'_> {
     self.next.0.clear();
     self.programs.clear();
     if matches!(self.link, Link::Up { .. }) {
-      self.link = Link::Down { child: None, next: 0.0 };
+      self.link = Link::Down { child: None, next: 0.0, ended: 0 };
     }
     if !why.is_empty() {
       self.next.add(&("note", why))?;

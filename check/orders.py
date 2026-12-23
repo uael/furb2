@@ -123,7 +123,8 @@ PLANTS = [
   ("an open ask is forgotten", " or t[0] in asks", ""),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to an ask that closes wakes nobody", '  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""\n', ""),
+  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, \"\"\n", ""),
+  ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
   ("a stop by name ends nothing", "if id in calls | running: stop(id)", "if id in calls | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
@@ -292,7 +293,8 @@ class Walk:
           line, answers = self.asks[by]
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
-        case "say" | "forget" | "commands": pass
+        case "say" | "forget": pass
+        case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
           self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
@@ -631,7 +633,7 @@ def left(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
 
-@scene("a task that cannot be done")
+@own("a task that cannot be done")
 def refuses(texts, Walk):
   """A task cannot be done, so its agent closes it with a Refused in place of the number that was asked for, and the program that asked raises it."""
   w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", [])

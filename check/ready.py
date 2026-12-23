@@ -1,4 +1,5 @@
-"""ready.py [MODEL] [wishes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model.
+"""ready.py [MODEL] [wishes]: can a person do real work in the window of furb, and does it live through kills? It costs real use of that model, on
+the accounts of the furb.toml that FURB_ACCOUNTS names.
 
 The person types a task in the window: repair a fault, run its test, then run a slow command once. The daemon is killed while the model
 replies, and again while the slow command runs. The window is killed at the end, and a new one asks for what only the session can know.
@@ -16,6 +17,7 @@ Each thing must stand on his list in his words, end by a proof or by his word, a
 # ///
 import contextlib, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
+from kills import accounts
 from window import Window
 
 FILES = {
@@ -130,7 +132,7 @@ def main():
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
   (base / "room").mkdir(parents=True); (base / "home").mkdir()
-  (base / "home/furb.toml").write_text(f"model = {json.dumps(model)}\n")
+  accounts(base / "home", model)
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
   began, w, bad = time.monotonic(), Window(base), None  # Claude Code finds its login by the name of the user
   try: plays(w)

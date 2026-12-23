@@ -1,9 +1,10 @@
-"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model.
+"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model, on the
+accounts of the furb.toml that FURB_ACCOUNTS names.
 
 Each case gives one task to `furb run` on a copy of this repository at HEAD, with files of its own when it names some. The proof of a case runs before the work, where it must fail,
 and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
 which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
-the instructions. A case can also say how its work must go, judged by the log. FURB_TOML names the furb.toml that the sessions get, with their accounts.
+the instructions. A case can also say how its work must go, judged by the log. FURB_ACCOUNTS names the furb.toml that the sessions get, with their accounts.
 The folder of each case stays until its next run, with the log of its session under h/sessions."""
 # /// script
 # requires-python = "==3.14.*"
@@ -137,7 +138,7 @@ def python(code):
 def one(model, name):
   (task, proof, files, how), place = (TASKS[name] + ({}, None)[len(TASKS[name]) - 2:]), kills.TMP / "furb-teach" / name
   shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir()
-  if settings := os.environ.get("FURB_TOML"): shutil.copy(settings, place / "h/furb.toml")
+  kills.accounts(place / "h", model)
   subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0"', place / "w"], cwd=ROOT, check=True)
   for path, text in (files() if callable(files) else files).items(): (place / "w" / path).parent.mkdir(exist_ok=True); (place / "w" / path).write_text(text)
   subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base"], cwd=place / "w", check=True)

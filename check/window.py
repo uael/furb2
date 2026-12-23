@@ -876,8 +876,22 @@ def stage(name):
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
 
+def without_kits(names):
+  """The control: with a window that takes no kit of a person, each of these must fail."""
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-root-", dir="/tmp")).resolve()
+  for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  code, place = (base / "window/window.py").read_text(), "def load(name, code):\n"
+  assert code.count(place) == 1, "the place of the control is gone"
+  (base / "window/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
+  each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
+  shutil.rmtree(base, ignore_errors=True)
+  held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]
+  print(f"FAULT the control is not seen: {held}" if held else f"the control is seen: {', '.join(names)} without the kits of a person")
+  return bool(held)
+
 def main():
   names = sys.argv[1:]
+  if names[:1] == ["--plant"]: return without_kits(names[1:])
   if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
     warm = Window(stage(""))  # the sandboxes that the first start of a home builds, once for all of them
     warm.until("● script"); warm.kill()
