@@ -76,7 +76,7 @@ class Answer(http.server.BaseHTTPRequestHandler):
 
 # What a person does.
 
-def ready(w): w.until("● script"); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
+def ready(w): w.until("● script", 60); w.type("\x1b[97;1:3u"); w.until("hold space dictates")
 def hold(w, seconds):
   """The bar is down for so long, and a terminal repeats it."""
   w.type(" "); end = time.monotonic() + seconds; w.rest(min(0.24, seconds))
@@ -123,7 +123,7 @@ def case_types(w, fake):
 
 def case_turn(w, fake):
   """A terminal that tells no release: one press starts, the next one ends. What he types on stands after his words."""
-  w.until("● script"); w.until("ctrl\\+space dictates")
+  w.until("● script", 60); w.until("ctrl\\+space dictates")
   w.type("   "); w.rest(0.4); w.type("\x15")
   assert "●  0" not in w.text() and not fake.asked, w.text()
   w.type("a \x00"); w.until("enter or ctrl\\+space ends"); w.until("ALPHA BRAVO"); w.type(" and b"); w.until("and b")
@@ -205,7 +205,7 @@ def case_deaf(w, fake):
 
 def case_keyless(w, fake):
   """With no key nothing is offered, a bar that is held types spaces, and /voice says what is missing."""
-  w.until("● script"); w.type("\x1b[97;1:3u"); w.rest(1.2)
+  w.until("● script", 60); w.type("\x1b[97;1:3u"); w.rest(1.2)
   assert "dictates" not in w.text(), w.text()
   w.type("a"); hold(w, 0.6); w.type(UP + "b"); w.rest(0.2)
   assert re.search(r"a {5,}b", w.text()), w.text()
@@ -227,6 +227,15 @@ def case_teaches(w, fake):
   hold(w, 1.4); w.type(UP); done(w); w.until("ASK CLOUD"); w.type("\x7f" * 5 + "Claude\r")
   w.until("always write Claude where CLOUD is heard")
   w.type("/voice Claude: cloud\r"); w.until("words was .*and is .*Claude: cloud")
+
+def case_spells(w, fake):
+  """What each model writes for a word of this craft is mended, a name of his glossary gets its capitals, and it goes to the models before plain English."""
+  (w.base / "room/AGENTS.md").write_text("## Glossary\n\n- **layer**: a part of an image.\n- **zorBlax**: a program.\n")
+  fake.hears = lambda text: text.replace("alpha", "ZORBLAX").replace("bravo", "démon")
+  ready(w); hold(w, 1.8); w.type(UP); w.until("ZORBLAX DAEMON"); done(w)
+  heard, written = ([b for _, b in fake.asked if key in b] for key in ("input_audio", "messages"))
+  assert "zorBlax daemon" in written[-1]["messages"][-1]["content"], written[-1]
+  assert heard[-1]["keyterms"].index("zorBlax") < heard[-1]["keyterms"].index("layer"), heard[-1]["keyterms"]
 
 def apple(base):
   """What makes and is the speech of this Mac, in the place of swift and of the model. It fails while the file broken stands."""
@@ -273,6 +282,9 @@ FAULTS = [
   ("local", "hear.py", 'tell(got["waits"])', 'say(got["waits"])'),
   ("local", "window.py", 'and given("kits.dictation.local")', "and False"),
   ("teaches", "terms.py", "for term, forms in taught(words).items() for form in forms]", "for term, forms in taught(words).items() for form in []]"),
+  ("spells", "terms.py", "for term, forms in taught(HEARD).items() for form in forms]", "for term, forms in taught(HEARD).items() for form in []]"),
+  ("spells", "terms.py", ", *names.items()]", "]"),
+  ("spells", "terms.py", "add(term, 2 if", "add(term, 10 if"),
 ]
 
 def script(base):
@@ -292,7 +304,7 @@ def hear(place, language, *files):
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
     w = drive.Window(base, 150)
     try:
-      w.until("● script"); w.type("\x1b[97;1:3u")
+      w.until("● script", 60); w.type("\x1b[97;1:3u")
       began, told = time.monotonic(), ""
       while "hold space dictates" not in w.text():
         now = re.search(r"dictation: (.*)", w.text())

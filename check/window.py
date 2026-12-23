@@ -61,7 +61,7 @@ class Window:
     began = time.monotonic()
     while not re.search(sought, self.text()):
       left = began + wait - time.monotonic()
-      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n{self.text()}")
+      if left <= 0: raise AssertionError(f"{sought!r} did not come in {wait} s:\n" + re.sub(r"\n\s*(?=\n)", "", self.text()))
       self.read(min(left, 0.05))
     return time.monotonic() - began
   def rest(self, wait=0.3):
