@@ -1,33 +1,39 @@
-"""skills: a skill is a text that you read when a task needs it. It can bring code, which its frontmatter names under metadata, as furb: code.py."""
-SKILLS = ".agents/skills", ".claude/skills", ".furb/kits/*/skills", "~/.agents/skills", "~/.furb/kits/*/skills"
+"""skills: texts to read when a task needs them. Metadata can name code, as furb: code.py."""
 
-def _front(text, key):
-  """The value of a key in the frontmatter of a skill."""
-  return (re.findall(rf"^ *{key}: *(.+)", text.split("\n---", 1)[0], re.M) or [""])[0].strip()
-
-@on("born", "kit", "forget")
+@on("born", "kit", "set", "forget")
 async def listed(*_):
-  """Say what each skill is for. The first place that holds a name wins."""
-  if holds("skills"): return
-  skills, about = {}, []
-  for path, text in await files([f"{place}/*/SKILL.md" for place in SKILLS], most=1500, first=True):
-    name = path.split("/")[-2]
-    if skills.setdefault(name, path) == path: about.append(f"{name}{' (runs code)' * bool(_front(text, 'furb'))}: {_front(text, 'description')}")
-  me.skills = skills
-  if about and not holds("skills"): say("skills", "\n".join(about))
+  """List them. The last place wins."""
+  found = me.skills = {}
+  home, on = bash("echo -n ${FURB_HOME:-~/.furb}"), config("kits")
+  home.first = on.first = True
+  for path, text in await files([top + "/skills/*/SKILL.md" for top in ("furb:kits/*", await home + "/kits/*", "~/.agents", ".furb/kits/*", ".claude", ".agents")], most=1500, first=True):
+    *_, kit, _, name, _ = path.split("/")
+    front = defaultdict(str, re.findall(r"(?m)^ *(\w+): *(.*\S)", text.split("\n---")[0]))
+    if f"kits.{kit}.on = false" not in await on: found[name] = name + " (runs code)" * bool(front["furb"]) + ": " + front["description"], path, path[:-8] + front["furb"]
+  if found is me.skills:
+    about = "\n".join(a for a, *_ in found.values())
+    about == dict(turns + news).get("skills", "") or say("skills", about)
+    for k in [*kits]: "/" not in k or k in str(found) or _off(k)
+  _offer()
+  return found
 
 async def skill(name):
-  """Read a skill, by its name in the list. Its code, if any, runs under you from now on, and you read what each verb does."""
-  path = getattr(me, "skills", {}).get(name)
-  if not path: raise Refused(f"no skill {name}")
-  [[_, text]] = await files([path], first=True)
-  if code := _front(text, "furb"): teach(f"{name} of the skill", (await files([path.removesuffix("SKILL.md") + code], first=True))[0][1])
-  if not holds(f"skill {name}"): say(f"skill {name}", text)
+  """Read a skill and run its code."""
+  found = await listed()
+  if name not in found: raise Refused(f"no skill {name}")
+  (_, text), *code = await files(found[name][1:], first=True)
+  for one in code: teach(*one)
+  _offer()
+  holds(f"skill {name}") or say(f"skill {name}", text)
 
 @on("say", "prompt")
 async def named(*words):
-  """A message that names a skill, as $review, brings it before you answer."""
-  found = re.findall(r"\$([\w-]+)", " ".join(map(str, words)))
-  if found and not hasattr(me, "skills"): await listed()
-  for name in found:
-    if name in me.skills and not holds(f"skill {name}"): await skill(name)
+  """$review in a message brings that skill."""
+  for name in re.findall(r"\$([\w-]+)", str(words)):
+    if not holds(f"skill {name}") and name in await listed(): await skill(name)
+
+@on("act")
+async def anew(kind, *_):
+  if kind == "reload":
+    if code := [k for k in kits if "/" in k]: [_change(*one) for one in await files(code, first=True)]
+    await listed()
