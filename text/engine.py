@@ -101,7 +101,7 @@ class Prompt:
     return "rests" if self.id == "room" else "asks"
 
 def heir(p):
-  """Who hears for a prompt: itself, or the room once it has its answer."""
+  """Who hears for a prompt: itself, or the room once answered."""
   return p and (prompts.get(p.id) or prompts["room"])
 
 def act(kind, *words, made=None, show=None, first=False):
