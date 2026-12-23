@@ -135,7 +135,7 @@ def signs(texts, Walk):
   w = out(); w.command("/sign_in code=x")
   if len(w.all("bash")) != 1 or "no sign-in waits" not in str(w.furb.inbox): return f"a code with no sign-in gives {w.open} and {w.furb.inbox}"
 
-LINES = {"/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
+LINES = {"/sign_in work abc#def": {"name": "work", "code": "abc#def"}, "/account b ~/b.token": {"name": "b", "token": "~/b.token"}}
 SCENES = {"a person signs in": signs, "a past at rest is kept": keeps, "an account is put first": switches, "a limit with another model": falls, "another account while a reply waits": joins}
 
 def lists(w):

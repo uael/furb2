@@ -3,9 +3,9 @@ PROGRAMS = [
   "await start_agent('reader')", "a = fork('me')", "fork('cut', keep=lambda history: history[-3:])", "await start_agent('ready', first_programs=['print(1)', 'await bash(\"timed\")'])", "await fork('x', keep=['none'])",
   "await agents()", "await retire('kid')", "await cost()", "await consult(int, 'myself')", "await consult(int, 'both', fork(keep=lambda history: history[:4]))", "await handover()", "fork('x', keep=len, source='other')",
 ]
-WORDS = {("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
+WORDS = {("pause", "name"): ("agent1", "agent1"), ("consult", "answer_type"): ("int", "int"), ("fork", "keep"): ("[]", []), ("handover", "keep"): ("[]", []), ("fork", "source"): ("agent1", "agent1"), ("consult", "who"): ("agent1", "agent1"), ("start_agent", "first_programs"): ("['pass']", ["pass"]), ("fork", "first_programs"): ("['pass']", ["pass"])}
 LINES = {
-  "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
+  "/pause tests it costs too much": {"name": "tests", "why": "it costs too much"}, "/start_agent judge opus/high": {"label": "judge", "model": "opus/high"}, "/fork judge": {"label": "judge"}, "/consult str which door is it": {"answer_type": "str", "message": "which door is it"},
 }
 PLANTS = [
   ("a pause is told as a question", '. /wake goes on", [how], before_reply=True)', '. /wake goes on", [], before_reply=True)'),

@@ -62,7 +62,10 @@ def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
 def valued(walk, kind):
   """A value of this type."""
-  return {k: valued(walk, one) for k, one in kind.items()} if isinstance(kind, dict) else next(v for v in (7, "some", True, ["a"], [50, 50], [["a"], "some"]) if walk.kernel.fits(v, kind))
+  if isinstance(kind, dict): return {k: valued(walk, one) for k, one in kind.items()}
+  for v in (7, "some", True, ["a"], [50, 50], [["a"], "some"], *(typing.get_args(kind) if typing.get_origin(kind) is typing.Literal else ()), None):
+    if walk.kernel.fits(v, kind): return v
+  raise Exception(f"valued() has no value of {kind}")
 
 def settle(walk, keep):
   """End each call but a reply, and let the clock run once none is open, since a kit may set it for what lasts."""
@@ -81,8 +84,8 @@ def settle(walk, keep):
 def came(walk, own):
   """What was sent, with no name of the program, of its ask, or of a row, and without what replies and commands alone bring.
   A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors. Nor is the
-  size of the program itself, which stands in the past while a command does not."""
-  one = lambda e: re.sub(r"\bit [\d,]+, ", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
+  size of the program itself, which stands in the past while a command does not. Who did it is the person by one door and the agent by the other."""
+  one = lambda e: re.sub(r"\bit [\d,]+, |[\d,]+(?= tokens)|@?\bada\b|\bagent\b", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
   return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["say", "@ada", own]]
 
 def called(texts, name, words):
