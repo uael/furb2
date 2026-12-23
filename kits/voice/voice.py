@@ -44,6 +44,7 @@ OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour s
   "um uh and but the an to of so because or if with my".split())
 NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
 FIRST_PULSE, PULSE = 2, 4  # the seconds from his words to the first soft sound of work, then from one to the next
+STILL = 15  # how long nobody has spoken before he is told of an answer that is late
 STUCK = 6  # how long the session may give no proof of its work before the page says so
 # The page keeps these in the voice of the talk, and says them when no voice can come from here.
 PHRASES = {
@@ -543,6 +544,14 @@ class Talk:
       why = next(iter(room.why.values()), None)
       await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
 
+  async def late(self):
+    """He need not ask whether his question went out: he is told who works on it while its answer is late, and never into other talk."""
+    while True:
+      await asyncio.sleep(1)
+      talks = self.hears_him or self.pieces or self.queue or self.mouth
+      if self.phone.here and not talks and time.monotonic() - max(self.until, self.ended, self.broke) > STILL:
+        self.room.late()
+
   async def pulse(self):
     """While the session works for him, tell the page so each few seconds, and only when the session just answered. The page has no other reason to
     sound, so a quiet page means that something stopped, and a sentence says what."""
@@ -712,7 +721,7 @@ async def main():
     jobs.create_task(talk.room.live())
     await talk.room.known.wait()
     site = Site(talk)
-    for job in talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
+    for job in talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.late(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
       jobs.create_task(job)
 
 

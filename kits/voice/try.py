@@ -239,6 +239,11 @@ class Yard:
       return [json.loads(said)[1:] for said, in rows]
 
 
+  def times(self, which):
+    """When the entries of the voice came that a condition of SQL picks."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
+      return [at for at, in db.execute(f"select at from entry where ({which}) and kind in ('ask', 'message') and undone is null order by row")]
+
   def waits(self):
     """For each thing that he said: its text, the seconds until a model was asked, and from there those until the voice spoke, or None where that never came."""
     with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/log'}?mode=ro", uri=True)) as db:
@@ -412,6 +417,30 @@ async def elsewhere(yard, phone):
   assert len(yard.log("message")) == 1, yard.log("message")
 
 
+async def late(yard, phone):
+  """An answer is late: he is told who works on it, at what and since when, with no question of his. He hears it again only after three times as long."""
+  await phone.speak(speech("Please count all the files of the project."))
+  told = lambda: [one for one in yard.log("message") if one[2] == "late"]
+  await until("a second word on what he waits for", lambda: len(told()) == 2)
+  text = told()[0][3]
+  assert '"count the files", since ' in text and "the main agent works on it. Now the command `until [ -e go ]" in text and "voice.py" not in text, text
+  asked, *times = yard.times("said like '[\"ask\"%' or said like '%\"late\"%'")
+  assert times[0] - asked >= 4 and times[1] - asked >= 12, f"he is told {[one - asked for one in times]} s after the ask"
+  await until("what he hears of it", lambda: len(phone.told("rests")) == 3)
+  (yard.room / "go").touch()
+  await until("the answer", lambda: "There are forty two." in phone.texts("furb"))
+  assert phone.texts("furb") == ["I count them.", "The main agent counts them.", "It still counts.", "There are forty two."], phone.texts("furb")
+
+
+async def known(yard, phone):
+  """Work that waits for his own decision alone is not late: he has the question, and nobody tells him that he waits."""
+  await phone.speak(speech("Please clean the whole folder now."))
+  await until("the question", lambda: any(one[2].startswith("question") for one in yard.log("message")))
+  await asyncio.sleep(12)
+  abouts = [one[2] for one in yard.log("message")]
+  assert abouts[-1].startswith("question"), abouts
+
+
 async def over(yard, phone):
   """He speaks over the voice: it stops, and the agent reads what he did not hear with his next words."""
   await phone.speak(speech("Tell me the whole story of the project."))
@@ -540,10 +569,16 @@ CASES = {  # each with what is written down, and the programs of the agent that 
     ['answer(await choose("Which store?", {"files": "a person can read them", "table": "fast with many rows"}, best="files", within=3600))']),
   elsewhere: (["Ask the big shop how far it is."], ['say("I ask it.")\ntell_session("big shop", "How far are you, and what\'s \\"left\\"?")', 'say(re.search("All .+ done[.]", "\\n".join(text for name, text in history if name.startswith("bash")))[0])'],
     ['answer("All four parts are done.")']),
+  late: (["Count the files."], ['say("I count them.")\nask(str, "count the files", "main")', 'say("The main agent counts them.")', 'say("It still counts.")', 'say("There are forty two.")'],
+    ['await bash("until [ -e go ]; do sleep 0.2; done")\nanswer("42")']),
+  known: (["Clean the folder."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
   away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
-SET = {quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")]}  # what a case changes in the kit
+SOON = ("voice.py", "STILL = 15", "STILL = 1")
+SET = {quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")],  # what a case changes in the kit
+  late: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 4, 3"), SOON], known: [("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 3, 3"), SOON]}
+NEVER = ("room.py", "LATE, MORE = 30, 3", "LATE, MORE = 9999, 3")  # on a slow machine no other case hears that something is late
 PLANTS = [
   (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
   (quick, "voice.py", "FINISHED, UNFINISHED = 0.97, 0.5", "FINISHED, UNFINISHED = 2, 0.5"),
@@ -556,6 +591,10 @@ PLANTS = [
   (elsewhere, "agent.py", '--in "$id" ask "He said', '--in "$id" say "He said'),
   (elsewhere, "agent.py", "in the session of $PWD, on", "on"),
   (elsewhere, "agent.py", "bare(part[last]) == to", "0"),
+  (late, "voice.py", "        self.room.late()\n", "        pass\n"),
+  (late, "room.py", "int(math.log(gone / LATE, MORE))", "int(gone / LATE)"),
+  (late, "room.py", 'since {ago(waited[name])}: {"the main agent"', 'since {ago(waited[name])}: {"somebody"'),
+  (known, "room.py", 'if to[:1] != "@" and to not in (*seen, agent):', 'if to[:1] == "@": yield "he is asked"\n          else:'),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
@@ -809,7 +848,7 @@ async def played(case, name, plant=None):
   """Play a case, and give why it broke, and whether it came to its first step: a planted fault is not seen by a case that never began."""
   began = False
   try:
-    async with Yard(name, *CASES[case], plants=[*SET.get(case, ()), *[plant] * bool(plant)]) as yard:
+    async with Yard(name, *CASES[case], plants=[*SET.get(case, ()), *[NEVER] * (case not in (late, known)), *[plant] * bool(plant)]) as yard:
       phone = Phone(yard)
       await phone.call()
       began = True
