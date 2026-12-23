@@ -8,6 +8,7 @@ It refuses nothing: the commit stands, and the next one repairs it. What an earl
 import os, pathlib, re, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # git names this repository to its hook, and a check that makes one of its own would commit here
 PUSH = 'git push -q origin HEAD > "$0.new" 2>&1 < /dev/null; mv "$0.new" "$0"'
 
 def main():
