@@ -1,6 +1,6 @@
 """teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model.
 
-Each case gives one task to `furb run` on a copy of this repository at HEAD. The proof of a case runs before the work, where it must fail,
+Each case gives one task to `furb run` on a copy of this repository at HEAD, with files of its own when it names some. The proof of a case runs before the work, where it must fail,
 and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
 which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
 the doctrine. The folder of each case stays until its next run, with the log of its session under h/sessions."""
@@ -24,9 +24,16 @@ reached, in text/, guest/ and kits/? Close with one line for each, as file:line,
 number that is no line, as edit does. Add its cases to check/shows.py, with a planted fault that they see. Close with what `{UV} check/shows.py` printed.""",
     f"""{UV} check/shows.py && echo "$ANSWER" | grep -q 'cases hold' && (cd check && {UV} -c "{SWAP}") && sed -i.bak 's/def swap(/def unswapped(/' text/engine.py &&
 {{ ! {UV} check/shows.py; seen=$?; mv text/engine.py.bak text/engine.py; exit $seen; }}"""),
+  "minds": ("""Three things, each as the text of furb makes it cheapest. Do no review yourself.
+1. Read the three Python files of the folder bugs. Then let three fresh minds on the model haiku, at once, each find the one bug of one file. None may know of the other files.
+2. Then ask two copies of you, at once, whether they agree with what each review found. The copies must not see what you read before this task, only the files and the reviews.
+3. Then repair the files, and drop from your own past all but what you still need. Leave no other mind behind.
+Close with the files repaired, the answers of the copies and the names of the minds that are left.""",
+    f"""cd bugs && {UV} -c "import stats, tail, bag; assert stats.mean([1, 3]) == 2 and tail.last([1, 2], 0) == [] and tail.last([1, 2], 1) == [2] and bag.add(1) == bag.add(1) == [1]" """,
+    {"bugs/stats.py": "def mean(xs):\n  return sum(xs) / (len(xs) - 1)\n", "bugs/tail.py": "def last(xs, n):\n  return xs[-n:]  # the last n, also for n = 0\n", "bugs/bag.py": "def add(x, to=[]):\n  to.append(x)\n  return to\n"}),
 }
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
-  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
+  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "chain": r"\bchain\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "craft": r"\bcraft=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) "}
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
@@ -44,9 +51,10 @@ def python(code):
   except (SyntaxError, ValueError): return False
 
 def one(model, name):
-  (task, proof), place = TASKS[name], kills.TMP / "furb-teach" / name
+  (task, proof, *more), place = TASKS[name], kills.TMP / "furb-teach" / name
   shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir()
   subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0" && cd "$0" && git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base', place / "w"], cwd=ROOT, check=True)
+  for path, text in (more[0] if more else {}).items(): (place / "w" / path).parent.mkdir(exist_ok=True); (place / "w" / path).write_text(text)
   holds = lambda answer: subprocess.run(["sh", "-c", proof], cwd=place / "w", env={**os.environ, "ANSWER": answer}, capture_output=True).returncode == 0
   if holds(""): return False, f"== {name}: its proof holds before the work, so it proves nothing"
   began = time.monotonic()
