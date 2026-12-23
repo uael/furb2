@@ -539,22 +539,20 @@ answer([a.id, b.id])""")
 
 @case
 def tables(s):
-  """A log of an older build was changed with no version, and one of a newer build was opened as if it were known."""
+  """A log of another build was opened as if it were known, or was changed on the way to the refusal."""
   law(s.answer(s.ask("a", "x = 41\nanswer(x)")) == 41, "the first answer is", s.said("answer")); s.rest()
-  def change(*asks):
+  def change(sql):
     db = sqlite3.connect(s.place / "log", isolation_level=None)
-    try: return [db.execute(ask).fetchall() for ask in asks]
+    try: return db.execute(sql).fetchall()
     finally: db.close()
-  tables_of = lambda: (s.rows("pragma user_version")[0][0], {name for name, in s.rows("select name from pragma_table_info('agent')")} >= {"clock", "chance"})
-  now, _ = tables_of()
+  now = change("pragma user_version")[0][0]
   law(now > 0, "the log has no version")
-  for n, gone in enumerate((["clock", "chance"], ["chance"], [])):  # the three logs that builds made before the first version
-    s.end(); change(*(f"alter table agent drop column {name}" for name in gone), "pragma user_version = 0"); s.begin_again()
-    law(s.answer(s.ask(f"b{n}", "answer(x)")) == 41 and tables_of() == (now, True), "a log without", gone, "is now", tables_of(), s.said("answer")); s.rest()
-  s.end(); change(f"pragma user_version = {now + 1}")
-  asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
-  law(asked.returncode and "a newer furb" in asked.stderr, "of a log of a newer build furb says", asked)
-  law(change("pragma user_version") == [[(now + 1,)]], "a log of a newer build has another version now")
+  s.end()
+  for version, says in ((0, "Begin a new one"), (1, "Begin a new one"), (now + 1, "a newer furb")):
+    change(f"pragma user_version = {version}")
+    asked = subprocess.run([FURB, "ask", "who"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+    law(asked.returncode and says in asked.stderr, "of a log of version", version, "furb says", asked)
+    law(change("pragma user_version") == [(version,)], "a log of version", version, "has another version now")
   change(f"pragma user_version = {now}"); s.begin_again()
   law(s.answer(s.ask("c", "answer(x)")) == 41, "after all of them", s.said("answer"))
 
@@ -670,6 +668,25 @@ def halts(s):
   s.send({"key": "x", "to": "kid", "ask": "hi", "answer_type": "str"})
   s.until("word of it", 30, lambda: [1 for said in s.said("message", calls=False) if said[1] == "kid" and "cannot go on" in said[4]])
   law([m["halted"] is not None for m in s.answer(s.ask("b", "answer(await agents())")) if m["name"] == "kid"] == [True], "agents() shows", s.said("answer"))
+
+@case
+def long(s):
+  """The middle of a long message was cut out of what an agent reads, and nothing gave it back."""
+  middle = "\n".join(f"{n:05d} fine" for n in range(9000)).replace("04500 fine", "04500 needle")
+  [got] = s.send({"key": "m", "to": "main", "say": middle})
+  id = s.ask("a", """at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history + inbox if 'characters hidden' in t[1])
+gone = bash('seq 1 9000; exit 0')
+await bash('while ! test -f go; do sleep 0.01; done')
+bad = []
+for path in 'agent:main/99999', 'agent:main/0', 'agent:none/1':
+  try: await read(path)
+  except Refused as why: bad.append(str(why))
+log = await read(at)
+answer([len(log), log.path, [r for r in log.lines if 'needle' in r], len(bad)])""")
+  (s.work / "go").touch()
+  law(s.answer(id) == [len(middle), f"agent:main/{got['row']}", ["04500 needle"], 3], "the agent finds", s.said("answer"))
+  id = s.ask("b", "bash('seq 1 9000')", "at = next(re.search(r'agent:\\S+/\\d+', t[1])[0] for t in history[::-1] + inbox if t[0].startswith('bash') and 'characters hidden' in t[1])\nanswer((await read(at)).lines[4499])")
+  law(s.answer(id) == "4500", "of an output that nobody awaited the agent finds", s.said("answer"))
 
 @case
 def far(s):
