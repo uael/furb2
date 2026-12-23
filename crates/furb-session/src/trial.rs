@@ -106,6 +106,15 @@ fn silent(said: &Heard) -> Option<String> {
   Some(format!("{ask} is open and waits for nothing"))
 }
 
+/// Whether a stir answers this call. A command that a hook began, whose call names no ask, can hold a model back. One of a program holds none.
+fn serves(call: &str) -> bool {
+  match kind(call) {
+    "reply" | "first_programs" | "files" => true,
+    "bash" => call.split_once(',').is_some_and(|(_, words)| words.trim_start().starts_with("null")),
+    _ => false,
+  }
+}
+
 /// Play on from the step that gave a sandbox another text: a person speaks, a model answers three times, and files are asked for. The sandbox is
 /// thrown away after it. A text passes when nothing raises, each call has the words that the world takes, no ask waits for nothing,
 /// and a model is asked.
@@ -117,6 +126,8 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
       let kind = kind(call);
       if asks(kind) {
         Call::of(call)?;
+      }
+      if serves(call) {
         open.push(format!("{kind}{row}"));
       }
       asked += usize::from(kind == "reply");
@@ -130,10 +141,14 @@ async fn stir(sandbox: &mut Sandbox, (row, at): (i64, f64), said: &Heard, mut op
     row += 1;
     let said = hear(sandbox, (at, row), &event.to_string()).await.map_err(|why| format!("after {event:.200} {why}"))?;
     take(&said, &mut row, &mut open)?;
-    let Some(next) = open.iter().position(|name| ["reply", "first_programs", "files"].iter().any(|kind| name.starts_with(kind))) else { break };
-    let name = open.swap_remove(next);
+    if open.is_empty() {
+      break;
+    }
+    let name = open.remove(0);
     let value = if name.starts_with("files") {
       json!([])
+    } else if name.starts_with("bash") {
+      json!([1, ""])
     } else {
       let Some(word) = words.next() else { break };
       json!([word, 10])
@@ -170,19 +185,18 @@ pub(crate) async fn created(snapshots: &Path, texts: &Texts, interpreter: &Inter
 /// Give an agent new texts as it stands, in a copy that is thrown away, and stir it.
 pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[String]), interpreter: &Rc<Interpreter>) -> Result<(), String> {
   let went = async {
-    let place = log;
-    let log = Log::look(place)?;
+    let log = Log::look(log)?;
     let (mut row, at) = log.last()?;
     // The agent goes on meanwhile, so what comes after this row is no part of it.
-    let (from, _) = snapshot(&log, place, snapshots, interpreter, Some(row + 1))?;
-    let mut open: Vec<String> = log.open_calls()?.into_iter().map(|call| call.name).collect();
+    let (from, _) = snapshot(&log, snapshots, interpreter, Some(row + 1))?;
+    let mut open: Vec<String> = log.open_calls()?.into_iter().filter(|call| serves(&call.said)).map(|call| call.name).collect();
     drop(log);
     let mut sandbox = opened(from).await?.sandbox;
     let mut last = Heard::default();
     for said in said {
       for call in &last.calls {
         row += 1;
-        if asks(kind(call)) {
+        if serves(call) {
           open.push(format!("{}{row}", kind(call)));
         }
       }
@@ -200,10 +214,9 @@ pub(crate) async fn stand(log: &Path, snapshots: &Path, (agent, said): (&str, &[
 async fn tried(asked: &Asked, interpreter: Rc<Interpreter>) -> Result<Told> {
   let Asked { log, snapshots, kit, text, given } = asked;
   let (texts, chance, past) = {
-    let place = log;
-    let log = Log::look(place)?;
-    let (from, texts) = snapshot(&log, place, snapshots, &interpreter, None)?;
-    (texts, from.chance, Memory::load(place, "", None)?.1)
+    let log = Log::look(log)?;
+    let (from, texts) = snapshot(&log, snapshots, &interpreter, None)?;
+    (texts, from.chance, Memory::load(&log.path(), "", None)?.1)
   };
   let past: Vec<Past> = past.into_iter().filter(|event| !matches!(kind(&event.said), "furb" | "kit")).collect();
   let mut told = Told { past: past.len(), ..Told::default() };

@@ -40,7 +40,7 @@ pub use furb_machine::{Fault, Result};
 use furb_machine::files::Kept;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
-use std::{path::Path, result};
+use std::{path::{Path, PathBuf}, result};
 
 mod calls;
 mod entries;
@@ -196,6 +196,11 @@ pub fn asks(kind: &str) -> bool {
 
 /// Files.
 impl Log {
+  /// Where it stands.
+  pub fn path(&self) -> PathBuf {
+    PathBuf::from(self.db.path().unwrap_or_default())
+  }
+
   /// Opens a log for reading alone, beside the daemon that writes it. It shows the log as it stands now, and nothing that comes later.
   pub fn look(path: &Path) -> Result<Self> {
     tables::look(path)

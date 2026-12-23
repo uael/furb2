@@ -1,7 +1,7 @@
-"""git: `await changes()` shows people what you changed, and their notes at its lines come to you. Also commit(message, paths) and pull_request(title, text)."""
+"""git: `await changes()` shows people what you changed, and their notes at its lines come to you. Also commit(message, paths), pull_request(title, text), threads() and comment(id, text)."""
 
 # What follows is in no text that you read at your start. await read("furb:kits/git/agent.py", span()) shows it.
-import shlex
+import json, shlex
 _FOLDER = ".furb/git"
 _PATH = f"{_FOLDER}/changes.diff"  # as in window.py
 
@@ -10,19 +10,27 @@ _DIFF = """top=$(git rev-parse --git-dir) || exit; own=$(mktemp); trap 'rm -f "$
 cp "$(git rev-parse --git-path index)" "$own" 2>/dev/null || rm -f "$own"
 export GIT_INDEX_FILE="$own"; git add -A -N . && git -c core.quotePath=off -c diff.noprefix=false -c diff.mnemonicPrefix=false diff --no-ext-diff --no-color {} -- ."""
 
-async def _shown(since, text):
+_THREADS = f"{_FOLDER}/threads.jsonl"
+
+# Each comment of each open thread of review as one line. Who waits for news compares them without what an agent wrote.
+_ASK = """# the threads of review on GitHub
+n=$(gh pr view --json number -q .number) || exit
+q() { gh api graphql --paginate -F o='{owner}' -F r='{repo}' -F n="$n" -f query='query($o:String!,$r:String!,$n:Int!,$endCursor:String){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:50,after:$endCursor){pageInfo{hasNextPage endCursor} nodes{id isResolved path line originalLine diffSide comments(first:100){nodes{author{login} body}}}}}}}' -q '.data.repository.pullRequest.reviewThreads.nodes[] | select(.isResolved|not) | . as $t | .comments.nodes[] | {id:$t.id, at:"\\($t.path):\\($t.line // $t.originalLine // 0)\\(if $t.diffSide=="LEFT" then " before" else "" end)", who:(.author.login // "ghost"), said:.body} | tojson'; }
+"""
+
+async def _shown(path, text):
   """The window reads it from a file, so a diff of any size reaches a person and costs no agent a word."""
-  known = {path.removeprefix("./"): said for path, said in await call("files", [_PATH, f"{_FOLDER}/.gitignore"], {}, 0, ".")}
+  known = {path.removeprefix("./"): said for path, said in await call("files", [path, f"{_FOLDER}/.gitignore"], {}, 0, ".")}
   if f"{_FOLDER}/.gitignore" not in known:
     try: await call("write", f"{_FOLDER}/.gitignore", "*\n", ".", None)
     except Refused: pass  # another agent made it
-  was = known.get(_PATH)
-  await call("write", _PATH, f"{since} {loop().time():.3f}\n{text}", ".", hashlib.sha256(was.encode()).hexdigest() if was is not None else None)
+  was = known.get(path)
+  await call("write", path, text, ".", hashlib.sha256(was.encode()).hexdigest() if was is not None else None)
 
 async def changes(since="HEAD"):
   """Show people what the folder has that a commit has not, new files too. They open it with /changes, and what they write at its lines comes to you."""
   got = await bash(_DIFF.format(shlex.quote(since)), show=lambda rows: ())
-  await _shown(since, got)
+  await _shown(_PATH, f"{since} {loop().time():.3f}\n{got}")
   return f"{len(re.findall('(?m)^diff --git ', got))} files differ from {since}, in {_PATH}"
 
 async def commit(message, paths: list = ()):
@@ -34,3 +42,23 @@ async def pull_request(title, text="", base=""):
   """Push the branch and open its pull request, or give the open one this title and text, for its address."""
   words = f"--title {shlex.quote(title)} --body-file -"
   return (await bash(f"git push -q -u origin HEAD && if [ \"$(gh pr view --json state -q .state 2>/dev/null)\" = OPEN ]; then gh pr edit {words}; else gh pr create {words}{f' --base {shlex.quote(base)}' * bool(base)}; fi >/dev/null && gh pr view --json url -q .url", text)).strip()
+
+async def threads(wait=False):
+  """The open threads of review on the pull request of this branch: the id of each, its place, and what was said. People see them with /changes.
+  With wait=True it ends once people said something that you did not get yet, so leave it running."""
+  if wait: await bash(_ASK + """was=$(cat); while now=$(q | grep -v '"said":"🤖'); [ -z "$now" ] || [ "$now" = "$was" ]; do sleep 60; done""", vars(me).get("reviewed", ""), timeout=86400)
+  got = [line for line in str(await bash(_ASK + "q", show=lambda rows: ())).split("\n") if line[:1] == "{"]
+  me.reviewed = "\n".join(line for line in got if '"said":"🤖' not in line)
+  await _shown(_THREADS, "\n".join(got))
+  found = {}
+  for one in map(json.loads, got): found.setdefault((one["id"], one["at"]), []).append(f"  {one['who']}: {one['said']}")
+  return "\n".join("\n".join([" ".join(key), *said]) for key, said in found.items()) or "no thread is open"
+
+async def comment(at, text, done=False, person=False):
+  """Answer a thread of review by its id, or begin one at a line that the pull request changes, such as a.py:12. done=True resolves it. person=True says that a person wrote it, and else it begins with 🤖."""
+  said = text if person else f"🤖 {text}"
+  if m := re.fullmatch(r"(.+):(\d+)( before)?", at.replace("%20", " ")):
+    if done: raise Refused("only a thread that stands can be resolved: give its id")
+    return (await bash(f"""gh api "repos/{{owner}}/{{repo}}/pulls/$(gh pr view --json number -q .number)/comments" -F body=@- -f commit_id="$(gh pr view --json headRefOid -q .headRefOid)" -f path={shlex.quote(m[1])} -F line={m[2]} -f side={"LEFT" if m[3] else "RIGHT"} -q .html_url""", said)).strip()
+  end = f""" && gh api graphql -f t={shlex.quote(at)} -f query='mutation($t:ID!){{resolveReviewThread(input:{{threadId:$t}}){{thread{{id}}}}}}' >/dev/null""" * done
+  return (await bash(f"""gh api graphql -f t={shlex.quote(at)} -F b=@- -f query='mutation($t:ID!,$b:String!){{addPullRequestReviewThreadReply(input:{{pullRequestReviewThreadId:$t,body:$b}}){{comment{{url}}}}}}' -q .data.addPullRequestReviewThreadReply.comment.url""" + end, said)).strip()

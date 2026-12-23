@@ -29,6 +29,16 @@ for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[
 # One folder for all working copies of this repository, beside the first of them, with a short name: the path of a socket has 104 bytes at most.
 TMP = pathlib.Path(subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()).parents[1] / "tmp"
 FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+
+@functools.cache
+def fresh(furb):
+  """Refuse a program that is older than a file of which cargo made it: a check on it judges what stood there before."""
+  made = pathlib.Path(f"{furb}.d")
+  if not made.exists(): return  # a copy, which somebody named on purpose
+  for name in made.read_text().partition(": ")[2].replace("\\ ", "\0").split():
+    path = pathlib.Path(name.replace("\0", " "))
+    if not path.exists() or path.stat().st_mtime > pathlib.Path(furb).stat().st_mtime: sys.exit(f"{furb} is older than {path}: cargo build {'--release ' * ('/release/' in str(furb))}-p furb")
+
 WORDS = '''if asking.get().id != "room":
   n = globals().get("n", 0) + 1
   if n == 1: await kit("improve"); reader = await start_agent("reader")
@@ -87,6 +97,7 @@ def clone(path, n):
 
 class Session:
   def __init__(self, folder, seed):
+    fresh(FURB)
     sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
     self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""

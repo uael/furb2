@@ -147,7 +147,6 @@ impl Host {
       }
     }
     host.regret()?;
-    host.people.last(host.agents.values().map(|session| session.at).fold(0.0, f64::max));
     Ok(host)
   }
 

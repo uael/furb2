@@ -253,7 +253,7 @@ impl Site {
 
 impl Daemon {
   /// None yet. `starts` says whether one may be started: who asks what only a daemon that runs can answer starts none.
-  pub fn new(starts: bool) -> Self { Self { child: None, starts: if starts { site::STARTS } else { 0 } } }
+  pub fn new(starts: bool) -> Self { site::daemon(starts) }
 
   /// Lets the daemon of a run end: its stdin ends, so it stops its jobs and goes. One that does not go is killed.
   pub fn end(self) -> io::Result<()> { site::end(self) }
@@ -284,7 +284,7 @@ impl May {
   pub const fn word(self) -> &'static str { socket::word(self) }
 
   /// What an ask takes. Its first programs run as they stand, and so does a type that calls something, with no model between.
-  pub fn asking(answer_type: &str, crafted: bool) -> Self { if crafted || answer_type.contains('(') { Self::Command } else { Self::Speak } }
+  pub fn asking(answer_type: &str, crafted: bool) -> Self { socket::asking(answer_type, crafted) }
 }
 
 /// The name of a person as a session writes it, such as `@bob` for `bob`, or why it is none.

@@ -150,14 +150,14 @@ fn ran(log: &Log, before: Option<i64>) -> Result<Texts> {
   Ok(texts)
 }
 
-/// What brings an agent back from the log in `place`. With `before` it is as it was before the event in that row, whose timers nobody knows.
-pub(crate) fn snapshot(log: &Log, place: &Path, snapshots: &Path, interpreter: &Rc<Interpreter>, before: Option<i64>) -> Result<(Snapshot, Texts)> {
+/// What brings an agent back from its log. With `before` it is as it was before the event in that row, whose timers nobody knows.
+pub(crate) fn snapshot(log: &Log, snapshots: &Path, interpreter: &Rc<Interpreter>, before: Option<i64>) -> Result<(Snapshot, Texts)> {
   let life = log.life()?;
   let from = Snapshot {
     base: snapshots.join(format!("{}.{}", life.base, interpreter.name())),
     texts: life.texts,
     interpreter: Rc::clone(interpreter),
-    log: place.to_owned(),
+    log: log.path(),
     before,
     saves: false,
     clock: life.clock.filter(|_| before.is_none()),
@@ -220,7 +220,7 @@ impl Session {
 
   /// Open the sandbox, for the first event since a start or after a step that was cut, or as it was before the event in a row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
-    let (mut from, texts) = snapshot(&self.log, &self.folder.join("log"), &self.home.snapshots(), &self.home.interpreter, before)?;
+    let (mut from, texts) = snapshot(&self.log, &self.home.snapshots(), &self.home.interpreter, before)?;
     from.saves = self.saves;
     let mut next = texts.clone();
     for (event, _) in self.queue.iter().filter(|(event, _)| matches!(kind(&event.said), "furb" | "kit")) {
@@ -517,6 +517,11 @@ impl Session {
         }
       }
       if self.known(&event)? {
+        continue;
+      }
+      // A command can come before the agent had told its commands.
+      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(Value, Value, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line) {
+        self.tell(&event, Err(why));
         continue;
       }
       if event.settles.is_empty() || event.settles.iter().any(|call| self.open.contains_key(call)) {
@@ -1073,7 +1078,7 @@ impl Session {
       _ if line.get("why").is_some() => Err(line.get("why").and_then(Value::as_str).unwrap_or_default().to_owned()),
       _ if line.get("answered").is_some() => Ok(line.get("value").cloned().unwrap_or_default()),
       _ if line.get("kept").is_some() && kind == "ask" => return Ok(false),
-      _ if line.get("kept").is_some() => Ok(line.get("agent").cloned().unwrap_or_default()),
+      _ if line.get("kept").is_some() => Ok(line.get("agent").or_else(|| line.get("text")).cloned().unwrap_or_default()),
       Some((_, seen)) if line.get("seen").is_some() => Ok(seen.clone()),
       _ => return Ok(false),
     };
