@@ -3,7 +3,7 @@
 use crate::{Fault, Result, call::{self, Call}, client::{News, refused, text}, disk::Held, people::needs, work::{Done, Made, Opened, Snapshot, Task, prints}};
 use furb_agent::{Interpreter, Said, Sandbox, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, near, renewal};
-use furb_log::{Event, Log, Open, PAGE, Pages, Rest, STOP, Step, kind};
+use furb_log::{Event, Log, Memory, Open, PAGE, Rest, STOP, Step, kind};
 use furb_machine::{files::{Basis, Got, Outcome, Places}, job::{self, Spec}};
 use furb_protocol::May;
 use serde::{Deserialize, Serialize};
@@ -97,6 +97,8 @@ pub(crate) struct Session {
   freed: Option<(i64, Event)>,
   pub(crate) stand: Stand,
   pub(crate) wants: Vec<Want>,
+  /// Whether its memory is on the way to the disk. Until it is there, no more of it follows.
+  pub(crate) saves: bool,
   folder: PathBuf,
   /// The file of the log.
   held: Held,
@@ -182,7 +184,7 @@ impl Session {
     let mut session = Self {
       name: name.into(), also: format!("\"agent\":{},", json!(name)), known: known(&log)?, works: News::new(log.works()?), commands: News::new(log.commands()?.map_or(Ok(Value::Null), |said| serde_json::from_str(&said))?), news: 1,
       born: log.place(&life.made, |row, _| row)?, log, home, held: Held::new(folder.join("log")), folder, row, at, streams: BTreeMap::new(),
-      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
+      made: life.made, waits: News::new(life.waits), clock: life.clock, stand: if life.ended { Stand::Ended } else { Stand::Lives }, halted: None, freed: None, open: BTreeMap::new(), wants: Vec::new(), saves: false, life: None, queue: VecDeque::new(), cuts: 0, lost: Vec::new(), asked: Vec::new(),
     };
     for call in session.log.open_calls()? {
       session.start(call)?;
@@ -195,7 +197,7 @@ impl Session {
   }
 
   /// Open the sandbox, for the first event since a start or after a step that was cut. With `before` it opens as it was before the event in
-  /// that row, which takes no saved page, since those are of a later moment.
+  /// that row.
   pub(crate) fn wake(&mut self, before: Option<i64>) -> Result<()> {
     let life = self.log.life()?;
     let mut texts = Texts::of(&life.texts)?;
@@ -212,16 +214,15 @@ impl Session {
     (self.row, self.at) = self.log.last()?;
     self.life = Some(Life { sandbox: None, prints: Vec::new(), since: 0, sent: self.log.sent(before)?, texts });
     self.turn()?;
-    let (pages, size, clock, saved) = if before.is_some() { (Pages::default(), 0, None, 0) } else { (self.log.pages()?, life.size, life.clock, life.saved) };
     let from = Snapshot {
       base: self.home.shipped.home.join("snapshots").join(format!("{}.{}", life.base, self.home.interpreter.name())),
       texts: life.texts,
       interpreter: Rc::clone(&self.home.interpreter),
-      pages,
-      size: usize::try_from(size).unwrap_or(0),
-      clock,
+      log: self.folder.join("log"),
+      before,
+      saves: self.saves,
+      clock: life.clock.filter(|_| before.is_none()),
       chance: life.chance,
-      past: self.log.past(saved, before)?,
     };
     self.wants.push(Want::Do(Task::Open(Box::new(from))));
     Ok(())
@@ -309,6 +310,9 @@ impl Session {
       if own { self.settle(&call)? } else { self.leave(&call)? }
     }
     self.log.end()?;
+    if !self.saves {
+      Memory::remove(&self.folder.join("log"))?;
+    }
     (self.stand, self.life, self.clock) = (Stand::Ended, None, None);
     self.waits.note("{}".to_owned(), &mut self.news);
     for (event, _) in mem::take(&mut self.queue) {
@@ -559,6 +563,16 @@ impl Session {
         Ok(())
       }
       Done::Stepped { sandbox, step, said } => self.stepped(sandbox, step, said),
+      Done::Saved(got) => {
+        self.saves = false;
+        if self.ended() {
+          Memory::remove(&self.folder.join("log"))?;
+        } else if got.is_err() && let Some(life) = &mut self.life {
+          // It is kept for speed alone, so the agent goes on: the next save takes each page.
+          life.prints.clear();
+        }
+        Ok(())
+      }
       Done::Laid { call, got: Ok(()), reply } if !self.log.stopped(&call)? => {
         self.wants.push(Want::Do(Task::Job { folder: self.job(&call), call, reply }));
         Ok(())
@@ -668,10 +682,10 @@ impl Session {
     }
     if let Some(life) = &mut self.life {
       life.sandbox = Some(sandbox);
-      // After it went back no page stands in the log, so a start would play all of its past again.
+      // After it went back the saved memory can be of a moment that it left, so a start would play all of its past again.
       life.since = if kind(&event.said) == "back" { EVERY } else { life.since + 1 };
       if life.since >= EVERY {
-        self.save()?;
+        self.save();
       }
     }
     if event.client.is_some() {
@@ -722,16 +736,20 @@ impl Session {
     Ok(())
   }
 
-  /// Keep the pages of the sandbox that differ from those that stand.
-  fn save(&mut self) -> Result<()> {
-    let Some(life) = &mut self.life else { return Ok(()) };
-    let Some(sandbox) = &life.sandbox else { return Ok(()) };
-    let memory = sandbox.memory();
-    let new = prints(memory);
-    let changed = memory.chunks(PAGE).enumerate().filter(|(at, _)| life.prints.get(*at) != new.get(*at));
-    self.log.save(self.row, memory.len(), changed)?;
-    (life.prints, life.since) = (new, 0);
-    Ok(())
+  /// Send the pages of the sandbox that differ from those that stand to the disk. That is slow at times, so another thread writes them.
+  fn save(&mut self) {
+    let Some(life) = self.life.as_mut().filter(|_| !self.saves) else { return };
+    let Some(sandbox) = &life.sandbox else { return };
+    let whole = sandbox.memory();
+    let new = prints(whole);
+    let places: Vec<usize> = (0..new.len()).filter(|at| life.prints.get(*at) != new.get(*at)).collect();
+    let mut bytes = Vec::with_capacity(places.len() * PAGE);
+    for page in places.iter().filter_map(|at| whole.chunks(PAGE).nth(*at)) {
+      bytes.extend_from_slice(page);
+    }
+    let memory = Memory { row: self.row, at: self.at, by: self.home.interpreter.name().to_owned(), size: whole.len(), places, bytes };
+    (life.prints, life.since, self.saves) = (new, 0, true);
+    self.wants.push(Want::Do(Task::Save { log: self.folder.join("log"), memory }));
   }
 
   /// A step that was cut changed nothing. First the program that ran is stopped and the same event comes again. Then the event comes as a
@@ -1039,7 +1057,7 @@ impl Session {
   /// End a call of which the agent does not hear.
   pub(crate) fn settle(&mut self, call: &str) -> Result<()> {
     self.open.remove(call);
-    Ok(self.log.settle(call)?)
+    self.log.settle(call)
   }
 
   /// A change of a file. It replaces the text that it was made from and no other, whoever else writes there at that moment.

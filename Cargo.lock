@@ -720,7 +720,6 @@ dependencies = [
  "furb-window",
  "serde",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
@@ -729,9 +728,9 @@ version = "0.1.0"
 dependencies = [
  "compio",
  "furb-machine",
+ "rustix",
  "serde",
  "serde_json",
- "thiserror",
  "wasmtime",
 ]
 
@@ -741,7 +740,6 @@ version = "0.1.0"
 dependencies = [
  "furb-machine",
  "serde_json",
- "thiserror",
  "toml_edit",
 ]
 
@@ -752,7 +750,6 @@ dependencies = [
  "furb-machine",
  "rusqlite",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
@@ -773,9 +770,9 @@ name = "furb-protocol"
 version = "0.1.0"
 dependencies = [
  "compio",
+ "furb-machine",
  "serde",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
@@ -791,7 +788,6 @@ dependencies = [
  "futures-util",
  "serde",
  "serde_json",
- "thiserror",
 ]
 
 [[package]]
@@ -807,7 +803,6 @@ dependencies = [
  "rustix",
  "serde",
  "serde_json",
- "thiserror",
  "unicode-segmentation",
  "unicode-width",
 ]

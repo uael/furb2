@@ -1,19 +1,8 @@
-//! What goes wrong in here, in words for a person.
+//! fault: what the interpreter says when it fails.
+use furb_machine::Fault;
+use std::fmt;
 
-use crate::Fault;
-use std::{fmt, io, path::Path};
-
-/// A fault of the interpreter itself.
+/// A fault of the interpreter itself, with all that led to it.
 pub(crate) fn interpreter(why: impl fmt::Debug) -> Fault {
   Fault(format!("the interpreter: {why:?}"))
-}
-
-/// A fault of a file, with its path.
-pub(crate) fn at(path: &Path) -> impl FnOnce(io::Error) -> Fault {
-  move |why| Fault(format!("{}: {why}", path.display()))
-}
-
-/// A fault of the library, which is one JSON text.
-pub(crate) fn json(why: impl fmt::Display) -> Fault {
-  Fault(format!("a text that is no JSON: {why}"))
 }

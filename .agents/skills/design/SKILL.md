@@ -43,8 +43,8 @@ patches from inside, where here the host gives each import of the interpreter. R
 
 ### 2. The one truth
 
-One SQLite file for each agent. Its log holds each event that the agent heard, and each call that this event caused. The pages of its
-sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
+One SQLite file for each agent. Its log holds each event that the agent heard, and each call that this event caused. The memory of its
+sandbox stands in the file `pages` beside it as a cache: it can be thrown away, and a check compares it with the log byte for byte. A long text stands
 once in a file, by its digest. Everything else derives from the log.
 
 His words: "re weigh one transcript/session per agent, because its the biggest lever to simplifications", and "what is important is that the
@@ -78,7 +78,7 @@ furb writes over no file that it did not make, and deletes none that it cannot r
 | No socket in the place of the socket | It refuses and names it | 90. Delete it (0) |
 
 The log carries `furb` as the `application_id` of SQLite. Each other file that furb keeps for itself has a first line with its kind, version
-and length (90). A snapshot also ends with a digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
+and length (90). A snapshot also carries its digest, since a wrong byte in the memory of an agent shows nowhere else (88). Without one (60), an open reads that memory once less.
 
 Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
@@ -89,6 +89,14 @@ follow when the events since the last save pass a bound, or when the agent rests
 What a program does between two awaits is thus one step. When a step runs past its limit or breaks a law of the door, its transaction
 goes back, the log keeps the event as cut, and the agent hears why. The sandbox then opens again from its pages and the few events after
 them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
+
+A save goes to a file of its own, which another thread writes over a clone and then puts in the place of the last one (92). The thread that
+serves the session wrote it into the log before (0): 6 to 9 MB for each agent, during which no command began and no end was heard, for up
+to 4.4 s on a busy machine. A second file of SQLite (70) also lets the thread go, but no sandbox can map it. A save that fails costs only
+time, so the agent goes on and the next one takes each page (85, against 40 for the end of the daemon).
+
+A sandbox maps that file, or the snapshot where nothing was saved yet (92). An agent then has for itself only the pages that it changed:
+0.07 MB at rest and 5.5 MB after a step, where a copy takes 19.2 MB. So no file of furb is ever changed in place.
 
 After a cut the same agent goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
 event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only an
@@ -736,7 +744,7 @@ His words: "every alloc count, Allocator is stabilized, use arenas  and custom a
 - What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
 - The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
 - A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
-  a snapshot is read straight into it.
+  a file that holds a memory is mapped into it.
 - A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
   calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
 
@@ -981,6 +989,7 @@ One entry for each belief that a run or a question overturned: what was believed
 
 - **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
 - **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
+- **A save of the memory is cheap once the changed pages are found.** The search took 8 ms, and nobody measured the write. In five of seven samples of a slow command the thread of the daemon stood in that write, for up to 4.4 s. Another thread now writes it, and `slow` of `check/breaks.py` holds a command against a disk that gives nothing.
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
