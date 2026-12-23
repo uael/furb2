@@ -1,14 +1,97 @@
 //! `cargo xtask`: the one door to all that is done on furb itself, for a person and for an agent.
 //!
-//! It proves a change, lands it, runs it, measures it, begins a kit and builds a release. What a command does in Python stands in `check/`.
+//! What a command does in Python stands in `check/`.
 #![expect(clippy::print_stdout, clippy::print_stderr, reason = "it speaks to the terminal of who called it")]
 
 mod kit;
 
-use std::{env, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{Command, ExitCode}, result};
+use anyhow::{Context as _, Result, bail};
+use clap::{Args, Parser, Subcommand};
+use std::{env, os::unix::process::CommandExt as _, path::{Path, PathBuf}, process::{Command, ExitCode}};
 
-/// What went wrong, in words for who called.
-type Result<T, E = String> = result::Result<T, E>;
+/// The one door to all that is done on furb itself
+#[derive(Parser)]
+#[command(bin_name = "cargo xtask", styles = clap_cargo::style::CLAP_STYLING, disable_help_subcommand = true)]
+struct Cli {
+  #[command(subcommand)]
+  task: Task,
+}
+
+#[derive(Subcommand)]
+enum Task {
+  /// Prove what you changed. A check that held on the same files is not run again
+  Check(Check),
+  /// Say what clippy finds, or repair what it can
+  Lint {
+    /// Repair what clippy can, then say what is left
+    #[arg(long)]
+    fix: bool,
+  },
+  /// Land your paths of the main folder, or a branch, the one way into main: build, move main
+  Land(Land),
+  /// Build furb of this tree and run it here
+  Run {
+    #[arg(trailing_var_arg = true, allow_hyphen_values = true)]
+    words: Vec<String>,
+  },
+  /// Measure what must be fast, each against its bound
+  Bench { names: Vec<String> },
+  /// Begin a part of furb from a form that holds each check from its first line
+  New {
+    #[command(subcommand)]
+    part: Part,
+  },
+  /// Build the folder of furb that runs on Linux with nothing beside it
+  Release {
+    /// Where it goes [default: target/linux]
+    out: Option<String>,
+  },
+}
+
+/// Each option gives itself as the word that the program of `check/` takes.
+#[derive(Args)]
+struct Check {
+  /// One check alone, or some of its cases, as `tests:log::` or `window:mouse,rewinds!`
+  #[arg(value_name = "NAME[:CASE,..]", group = "which")]
+  names: Vec<String>,
+  /// What each commit runs
+  #[arg(long, group = "which", num_args = 0, default_missing_value = "--quick")]
+  quick: Option<String>,
+  /// All, with those that play on main after a landing
+  #[arg(long, group = "which", num_args = 0, default_missing_value = "--all")]
+  all: Option<String>,
+  /// Those that play on main after a landing alone
+  #[arg(long, group = "which", num_args = 0, default_missing_value = "--long")]
+  long: Option<String>,
+  /// List each check, when it runs and what it reads
+  #[arg(long, group = "which", num_args = 0, default_missing_value = "--list")]
+  list: Option<String>,
+}
+
+#[derive(Args)]
+struct Land {
+  /// With a title, these paths as they stand in the main folder, and nothing else that is open there. Else branches
+  #[arg(value_name = "'TITLE' PATH..|BRANCH", required_unless_present_any = ["after", "look"], conflicts_with_all = ["after", "long"])]
+  what: Vec<String>,
+  /// Play the checks of a change on main, and say what broke since each last held
+  #[arg(long, num_args = 0, default_missing_value = "--after", conflicts_with = "look")]
+  after: Option<String>,
+  /// Play the long checks in place of those of a change
+  #[arg(long, num_args = 0, default_missing_value = "--long", requires = "after")]
+  long: Option<String>,
+  /// Say which branches wait, or how these stand, and where they conflict. It moves nothing
+  #[arg(long, num_args = 0, default_missing_value = "--look")]
+  look: Option<String>,
+}
+
+#[derive(Subcommand)]
+enum Part {
+  /// Begin a kit, in kits/NAME
+  Kit {
+    #[arg(value_parser = kit::named)]
+    name: String,
+  },
+}
 
 /// This working copy.
 struct Repo {
@@ -18,62 +101,54 @@ struct Repo {
 
 impl Repo {
   fn here() -> Result<Self> {
-    let own = env::var_os("CARGO_MANIFEST_DIR").ok_or("call it as `cargo xtask`")?;
-    Ok(Self { root: Path::new(&own).parent().ok_or("xtask stands in no folder")?.to_owned() })
+    let own = env::var_os("CARGO_MANIFEST_DIR").context("call it as `cargo xtask`")?;
+    Ok(Self { root: Path::new(&own).parent().context("xtask stands in no folder")?.to_owned() })
   }
 
   /// Runs a program of this repository in Python, which names in its head what it needs. It says whether it held.
-  fn script(&self, file: &str, words: &[String]) -> Result<bool> {
-    let ended = Command::new("uv").args(["run", "-q", "--no-project"]).arg(self.root.join(file)).args(words).env("PYTHONDONTWRITEBYTECODE", "1").status();
-    ended.map(|end| end.success()).map_err(|why| format!("uv: {why}"))
+  fn script(&self, file: &str, words: impl IntoIterator<Item = String>) -> Result<bool> {
+    let mut uv = Command::new("uv");
+    uv.args(["run", "-q", "--no-project"]).arg(self.root.join(file)).args(words).env("PYTHONDONTWRITEBYTECODE", "1");
+    Ok(uv.status().context("uv")?.success())
   }
-}
 
-/// Builds furb of this tree and becomes it, in the folder of the caller.
-fn run(repo: &Repo, words: &[String]) -> Result<bool> {
-  let mut cargo = Command::new("nice");
-  let built = cargo.args(["-n", "19", "cargo", "build", "-q", "-j", "4", "-p", "furb"]).current_dir(&repo.root).status().map_err(|why| format!("cargo: {why}"))?;
-  if !built.success() {
-    return Ok(false);
+  /// Runs cargo on this tree behind all that a person does, and says whether it held.
+  fn cargo(&self, words: &[&str]) -> Result<bool> {
+    let mut cargo = Command::new("nice");
+    Ok(cargo.args(["-n", "10", "cargo"]).args(words).current_dir(&self.root).status().context("cargo")?.success())
   }
-  Err(format!("furb: {}", Command::new(repo.root.join("target/debug/furb")).args(words).exec()))
-}
 
-/// One command of `cargo xtask`.
-struct Task {
-  name: &'static str,
-  /// The words that it takes, as its usage shows them.
-  takes: &'static str,
-  about: &'static str,
-  /// Does it, and says whether all held.
-  act: fn(&Repo, &[String]) -> Result<bool>,
-}
-
-const TASKS: [Task; 6] = [
-  Task { name: "check", takes: "[NAME[:CASE,..].. | --quick | --all | --long | --list]", about: "prove what you changed. A check that held on the same files is not run again. --quick is what each commit runs, --all adds the long ones, --long takes these alone, and a name runs that one alone, as tests:log::", act: |repo, words| repo.script("check/all.py", words) },
-  Task { name: "land", takes: "'TITLE' PATH.. | BRANCH.. | --after [--long] | --look", about: "the one way into main: build, move main. A title commits these paths of the main folder and nothing else that is open there, a branch is merged. --after plays the checks of a change on main and says what broke, or the long ones, --look what waits", act: |repo, words| repo.script("check/land.py", words) },
-  Task { name: "run", takes: "[WORDS..]", about: "build furb of this tree and run it here", act: run },
-  Task { name: "bench", takes: "[NAME..]", about: "measure what must be fast, each against its bound", act: |repo, words| repo.script("check/all.py", &[&["--bench".to_owned()], words].concat()) },
-  Task { name: "new", takes: "kit NAME", about: "begin a kit that holds each check from its first line", act: kit::new },
-  Task { name: "release", takes: "[OUT]", about: "build the folder of furb that runs on Linux with nothing beside it", act: |repo, words| repo.script("dist.py", words) },
-];
-
-fn usage() -> String {
-  TASKS.map(|Task { name, takes, about, .. }| format!("cargo xtask {name} {takes}\n    {about}\n")).concat()
+  /// Does a task, and says whether all held.
+  fn does(&self, task: Task) -> Result<bool> {
+    match task {
+      Task::Check(Check { names, quick, all, long, list }) => self.script("check/all.py", [quick, all, long, list].into_iter().flatten().chain(names)),
+      Task::Lint { fix } => {
+        if fix {
+          self.cargo(&["clippy", "-q", "--target-dir", "target/lint", "--fix", "--allow-dirty", "--allow-staged", "--workspace", "--all-targets"])?;
+        }
+        self.script("check/all.py", ["lint".to_owned()])
+      }
+      Task::Land(Land { what, after, long, look }) => self.script("check/land.py", [after, long, look].into_iter().flatten().chain(what)),
+      Task::Run { words } => {
+        if !self.cargo(&["build", "-q", "-j", "4", "-p", "furb"])? {
+          return Ok(false);
+        }
+        bail!("furb: {}", Command::new(self.root.join("target/debug/furb")).args(words).exec())
+      }
+      Task::Bench { names } => self.script("check/all.py", ["--bench".to_owned()].into_iter().chain(names)),
+      Task::New { part: Part::Kit { name } } => kit::new(&self.root, &name),
+      Task::Release { out } => self.script("dist.py", out),
+    }
+  }
 }
 
 fn main() -> ExitCode {
-  let words: Vec<String> = env::args().skip(1).collect();
-  let task = words.split_first().and_then(|(name, rest)| Some((TASKS.iter().find(|task| task.name == name)?, rest)));
-  let Some((task, rest)) = task else {
-    print!("{}", usage());
-    return if words.is_empty() || words == ["--help"] { ExitCode::SUCCESS } else { ExitCode::FAILURE };
-  };
-  match Repo::here().and_then(|repo| (task.act)(&repo, rest)) {
+  let Cli { task } = Cli::parse();
+  match Repo::here().and_then(|repo| repo.does(task)) {
     Ok(true) => ExitCode::SUCCESS,
     Ok(false) => ExitCode::FAILURE,
     Err(why) => {
-      eprintln!("cargo xtask {}: {}", task.name, why.trim_end());
+      eprintln!("cargo xtask: {why:#}");
       ExitCode::FAILURE
     }
   }

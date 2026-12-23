@@ -14,16 +14,16 @@ that brings the fault back, and the same judge must see it. At the end a text th
 import os, shutil, sqlite3, subprocess, sys
 from kills import FURB, TMP, Session
 
-COMMANDS = "run", "ask", "say", "watch", "stop", "sessions", "config", "serve", "socket", "keep", "compile"
+COMMANDS = "ask", "say", "watch", "stop", "config", "run", "sessions", "serve", "socket", "keep", "compile"
 HELP = [[name, flag] for name in COMMANDS for flag in ("--help", "-h")] + [["run", "--model", "scripted", "--help"], ["run", "--model", "scripted", "-h"], ["config", "--here", "--help"], ["config", "--project", "-h"], ["say", "--help", "me"]]
 MISTYPED = {"rnu": "run", "aks": "ask", "sya": "say", "wacth": "watch", "confg": "config", "server": "serve", "kepe": "keep", "compil": "compile"}
 WRONG = ["say"], ["ask"], ["run"], ["say", ""], ["ask", "--hlep"], ["say", "--hlep", "me"], ["run", "--model", "scripted"], ["run", "--model", "scripted", "--hlep"], ["watch", "now"], ["stop", "now"], ["sessions", "now"], ["socket", "a", "b"], ["serve"], ["keep"], ["compile", "interpreter"]
 PLANTS = [  # each with the call that must show it, and what stands in front of "$FURB"
   ("the word --help goes to the model", "say --help", 'case "$*" in "say --help") exec "$FURB" say "the word --help";; esac; exec "$FURB" "$@"'),
-  ("a command is not listed", "--help", 'case "$1" in --help) "$FURB" --help | grep -v "furb watch";; *) exec "$FURB" "$@";; esac'),
-  ("a usage has no example", "run -h", 'case "$2" in -h) "$FURB" "$@" | grep -v Example;; *) exec "$FURB" "$@";; esac'),
+  ("a command is not listed", "--help", 'case "$1" in --help) "$FURB" --help | grep -v "^  watch";; *) exec "$FURB" "$@";; esac'),
+  ("a usage has no example", "ask -h", 'case "$2" in -h) "$FURB" "$@" | grep -v Example;; *) exec "$FURB" "$@";; esac'),
   ("a mistyped command names no other", "sya", '[ "$1" != sya ] || { echo "furb: no command has the name sya" >&2; exit 1; }; exec "$FURB" "$@"'),
-  ("help is told as a fault", "run --help", 'case "$2" in --help) "$FURB" "$@"; exit 1;; esac; exec "$FURB" "$@"'),
+  ("help is told as a fault", "ask --help", 'case "$2" in --help) "$FURB" "$@"; exit 1;; esac; exec "$FURB" "$@"'),
 ]
 
 BOUND = 60  # seconds after which a call counts as one that never ends: a busy machine needs some to begin a session
@@ -49,32 +49,36 @@ def judge(place, program):
   faults = []
   def law(holds, words, *seen): holds or faults.append(f"furb {' '.join(words)}: {' '.join(map(repr, seen))[:400]}")
   code, listed, err = place.furb(program, "--help")
-  about = {row.split()[1]: row.split(None, 2)[2] for row in listed.splitlines() if row.startswith("  furb ") and row.split()[1] in COMMANDS}
+  about = {row.split()[0]: row.split(None, 1)[1] for row in listed.splitlines() if row[:2] == "  " and row.split()[0] in COMMANDS}
   law((code, err) == (0, "") and [*about] == [*COMMANDS], ["--help"], "lists", [*about], code, err)
   for word in "-h", "help": law(place.furb(program, word) == (0, listed, ""), [word], "is not furb --help")
   for words in HELP:
     code, out, err = place.furb(program, *words)
     rows = out.splitlines()
-    law((code, err, len(rows)) == (0, "", 3) and rows[0].startswith(f"furb {words[0]}") and rows[1] == about.get(words[0]) and rows[2].startswith(f"Example: furb {words[0]}"), words, code, out, err)
+    law((code, err) == (0, "") and rows[0] == about.get(words[0]) and rows[2].startswith(f"Usage: furb {words[0]}") and rows[-1].startswith(f"Example: furb {words[0]}"), words, code, out, err)
   for word, name in MISTYPED.items():
     code, out, err = place.furb(program, word, "--help")
     law((code, out) == (1, "") and f"no command has the name {word}. Did you mean {name}" in err, [word], code, out, err)
   for words in WRONG:
     code, out, err = place.furb(program, *words)
-    law((code, out) == (1, "") and f"\nfurb {words[0]}" in err and "\nExample: " in err, words, code, out, err)
+    law((code, out) == (1, "") and f"\nUsage: furb {words[0]}" in err and f"\nExample: furb {words[0]}" in err, words, code, out, err)
+  code, out, err = place.furb(program, "--in", "x", "sessions")
+  law((code, out) == (1, "") and "it takes no --in" in err, ["--in", "x", "sessions"], code, out, err)
   law(not (place.folder / "h/sessions").exists(), ["..."], "a session was made")
   law(not (runs := place.daemons()), ["..."], "daemons run", runs)
   return faults
 
 def said(place):
-  """A text that speaks of --help is no call for help, and it shows that a daemon would be seen."""
-  words = ["say", "what", "does", "--help", "do"]
-  code, out, err = place.furb([FURB], *words)
-  if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
-  db = sqlite3.connect(place.place / "main/log")
-  try: kept = db.execute("select count(*) from entry where kind = 'message' and said like '%what does --help do%'").fetchone()[0]
-  finally: db.close()
-  return [] if kept == 1 else [f"furb {' '.join(words)}: the text stands {kept} times in the log"]
+  """A text that speaks of an option or begins like one is a text, and it shows that a daemon would be seen."""
+  faults = []
+  for words in ["say", "what", "does", "--help", "do"], ["say", "- a list"], ["say", "--help says too much"], ["say", "-help me"]:
+    code, out, err = place.furb([FURB], *words)
+    if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
+    db = sqlite3.connect(place.place / "main/log")
+    try: kept = db.execute("select count(*) from entry where kind = 'message' and said like ?", [f'%"{" ".join(words[1:])}"%']).fetchone()[0]
+    finally: db.close()
+    if kept != 1: faults.append(f"furb {' '.join(words)}: the text stands {kept} times in the log")
+  return faults
 
 def main():
   base = TMP / f"furb-usage/{os.getpid()}"

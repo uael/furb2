@@ -10,6 +10,10 @@ How to write a test stands in `testing`, how several agents share the work in `c
 
 People and agents who work on furb have one door. `cargo xtask` checks, lands, runs, measures, begins a kit and releases.
 
+- **How each main reads its words.** clap by its derive, 93, in `xtask` and in `furb`: the type of each command is its form, its help and its refusal. By hand 35: a table, a
+  match on the words and a usage in prose for each command said one thing three times. It costs 0.1 ms of a start of 4 ms, 1.2 MB of a debug build of 34 MB and 14 small crates more. clap ends a wrong
+  word with 2, and `furb` keeps 1, which its callers read. A word that is no command stays one of `furb`, since `machine:folder` is one.
+- **What of clippy repairs itself.** `cargo xtask lint --fix`, 85, then says what is left. Each repository of the owner has it.
 - **Where a check is declared.** In the head of its own file, which `uv run` reads too, 92. A table in Rust 58, one list in Python 40: nine of
   fourteen open branches had edited that one list, and all of them would conflict. A file of `check/` with no head is a fault that names it.
 - **What runs.** Each check with no proof for the digest of all that it reads, 90. The paths of the diff 60: they forget what a merge brought, and
