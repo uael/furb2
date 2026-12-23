@@ -336,6 +336,7 @@ async def run(p, name, code):
     if got: await got
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
+    if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
     hearer(p).unread = True
     to_inbox(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
