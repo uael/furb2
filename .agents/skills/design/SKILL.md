@@ -47,6 +47,10 @@ One SQLite file for each session. Its log holds each event that a chain heard, a
 heap stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
+The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
+which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
+not understand.
+
 Refused: a heap as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
@@ -65,6 +69,10 @@ bad event would then cost all that runs. To halt after two tries (10), since one
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
 who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
+
+The collector of Python runs only while code of a program or of a kit runs, never in a loop of the kernel or in `turn()` (88). It runs the
+cleanup of lost programs at any line, and that can start an act in the middle of a loop over the acts. What a program calls copies its list first.
+Refused: such copies alone (50), since the next loop forgets one. No collector (30), since the heap then only grows.
 
 A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
 Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
@@ -141,6 +149,10 @@ of skills marks such a skill, so nobody loads code without seeing it. Other prog
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
 privilege. A reply survives a new daemon as a command does. The bytes sent are kept, and the next request must start with them, but
 after a compaction.
+
+A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
+the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
+the doctrine alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
 ### 11. The door
 
@@ -378,6 +390,48 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   `check/all.py` leaves it out.
 
+### 23. The crates
+
+His words: "split in crates also help my own understanding of it (and any other reader) I want the code to be readable by humans", then
+"have a bit less crates".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Eight, one for each subject that a reader looks for** | 90 | The name says the subject, and the dependencies give the order in which to read them. A crate can reach only what the contract of another one offers. |
+| Twelve, one for each job | 68 | He asked for fewer. Files and commands, or a door and its keys, are one subject to a reader. |
+| Four by layer: core, daemon, window, program | 60 | A name such as core says nothing, and it holds five subjects. |
+| One crate with the same contracts as modules | 42 | Nothing stops one module from reaching into another. |
+
+In the order in which to read them. Each one uses only those above it. A crate with two parts has a public module for each, with a contract
+of its own.
+
+| Crate | Its subject | What it takes in |
+|---|---|---|
+| `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
+| `furb-log` | The one truth of a session, on the disk | Stands |
+| `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
+| `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, keys.rs, the connection of talk.rs |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
+| `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
+| `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
+
+How each ring opens:
+
+| Ring | Way out | Weight, and the strongest other |
+|---|---|---|
+| files and act | `files` has a type of its own for what is sought, and the session fills it from the act | 86. The acts below the files (55): files would then know what a mind says |
+| config and shipped | One crate, since the texts that a mind runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
+| config and act | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
+| door and session | The name of the main mind and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
+| session and trial | What opens a heap goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
+| job and build | A job is given the program of its keeper as a value | 86. The builds below the jobs (60): a job would then know of builds |
+| window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
+
+- Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
+  each crate and tells no reader what can fail.
+- `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
@@ -454,4 +508,5 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
 - **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the acts, which started an act and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
 - **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.

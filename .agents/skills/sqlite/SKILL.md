@@ -13,7 +13,7 @@ description: Use before you change the tables or the pragmas of the log of a ses
 
 ## Tables
 
-- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in log.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `Log::open`, and both stand in one transaction. A furb refuses a log of a higher version.
+- `create table if not exists` passes over a table that stands, so a new column never reaches an older log. `VERSION` in crates/furb-log/src/tables.rs is the `user_version` of the file. A new table needs no new one. Any other change takes the next one, with a step in `open` there, and both stand in one transaction. A furb refuses a log of a higher version.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
 
 ## From outside the daemon
