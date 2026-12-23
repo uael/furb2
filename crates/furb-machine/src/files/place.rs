@@ -6,6 +6,8 @@ use std::{fs, path::{Path, PathBuf}};
 pub(crate) fn real(places: &Places, cwd: &str, path: &str) -> PathBuf {
   if let Some(rest) = path.strip_prefix("furb:") {
     places.furb.join(rest)
+  } else if let Some(rest) = path.strip_prefix("$FURB_HOME/") {
+    places.kept.join(rest)
   } else if path == "~" {
     places.home.clone()
   } else if let Some(rest) = path.strip_prefix("~/") {

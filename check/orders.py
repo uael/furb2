@@ -44,7 +44,8 @@ told before all.
   orders.py WALKS SEED --plants    plays the scenes and each planted fault, and no walk of the right text. It runs once on main after a landing
   orders.py WALKS SEED WORD...     plays the same for the planted faults whose name holds one of the words: play yours before it lands
   orders.py WALKS SEED SEED...     plays the walks of several seeds at once, with no planted fault, and names each walk that breaks
-  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its calls, up to the law that broke
+  orders.py --walk NUMBER SEED     tells that walk: each event with its row and its calls, up to the law that broke. '--see=me.used' adds after each event
+                                   what that is by then, with walk, furb and me at hand, so nobody writes a script to look
   orders.py WORDS                  plays the scenes whose name holds these words, and tells all that the agent of a broken one read"""
 # /// script
 # requires-python = "==3.15.*"
@@ -132,7 +133,8 @@ PLANTS = [
   ("an open ask is forgotten", " or t[0] in asks", ""),
   ("the past of a model changes", "    inbox.clear()\n    if p.first_programs", "    inbox.clear()\n    if len(history) > 4: history[1] = ['user', 'other']\n    if p.first_programs"),
   ("a person waits behind the work", "key=lambda p: not p.called", "key=lambda p: 0"),
-  ("a message to an ask that closes wakes nobody", '  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, ""\n', ""),
+  ("a message to an ask that closes wakes nobody", "  if p.called: room.called, room.unread, room.idle, room.why = True, True, 0, \"\"\n", ""),
+  ("a verb that a program loads is no command yet", "for k in new.__all__})\n  _offer()\n", "for k in new.__all__})\n"),
   ("a stop by name ends nothing", "if id in calls | running: stop(id)", "if id in calls | running: pass"),
   ("what a show picks is told to nobody", "    if a.show: a.space.run(value.show, a.show)\n", ""),
   ("a read that is shown is told whole too", "if a.exception() or not a.show: to_inbox(a.id, told, 9000, a.row)", "to_inbox(a.id, str(got))"),
@@ -304,7 +306,8 @@ class Walk:
           line, answers = self.asks[by]
           if (late := re.match(r"([a-z]+\d+): ", words[2])) and self.began.get(late[1]) == by: self.late.append(late[1]); continue
           answers.append(words[2]); self.law(COMMANDS.get(line) in (None, words[2]) or "there is none" in words[2] or "it failed" in words[2] or "it was stopped" in words[2] or words[2].endswith("was let go"), "command", line, "is answered by", words[2])
-        case "say" | "forget" | "commands": pass
+        case "say" | "forget": pass
+        case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
           self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
@@ -907,9 +910,11 @@ def only(words):
 def say(seed, number):
   """One walk, event by event, for who looks for the cause of a law that broke."""
   short = lambda what, most: text if len(text := json.dumps(what)) <= most else f"{text[:most]} ..."
+  see = [word[6:] for word in sys.argv if word[:6] == "--see="]
   class Told(Walk):
     def holds(self, got):
       print(self.rows - len(got["calls"]), f"rule {self.rule}", short(self.told[-1], 240), *(f"\n    {short(call, 160)}" for call in got["calls"] if call[0] != "commands"), sep="  ")
+      for one in see: print(f"    {one} = {eval(one, {'walk': self, 'furb': self.furb, 'me': self.furb.me})!r:.600}")
       super().holds(got)
   fault, seen = walk(TEXTS, seed, number, Walk=Told)
   print(f"{fault}\nits last event: {short(seen[-1], 400)}" if fault else "no fault")
@@ -972,6 +977,7 @@ def main(walks, seed):
   return missed > 0
 
 if __name__ == "__main__":
+  if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # as interpreter.c sets it, so a walk comes again as it was
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
   words = [word for word in sys.argv[1:] if word[0] != "-"]
   code = only(" ".join(words)) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])

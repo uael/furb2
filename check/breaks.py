@@ -70,7 +70,7 @@ class Play(Session):
     link.sendall("".join(json.dumps(line) + "\n" for line in ({"who": who}, *lines)).encode())
     while len(got) < len(lines):
       try: more = link.recv(65536)
-      except TimeoutError: break
+      except socket.timeout: break  # TimeoutError has this name only since Python 3.10
       if not more: break
       rest += more
       *whole, rest = rest.split(b"\n")
@@ -1091,6 +1091,21 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+@case
+def no_json(s):
+  """A value that JSON cannot hold, such as NaN or a date in a list, undid the whole step, and a list that changed after an answer went out as it was later."""
+  got = s.answer(s.ask("a", """told = []
+begun = bash("echo ran >> effect")
+for bad in float("nan"), [1, datetime.date(2026, 1, 2)], {(1, 2): 3}, "half \\ud800":
+  try: answer(bad)
+  except Refused as why: told.append(str(why))
+await begun
+answer(told)"""))
+  law(len(got) == 4 and all(sign in one for sign, one in zip(("nan", "date", "tuple", "ud800"), got)), "the lines that gave them read", got)
+  law(s.file("effect") == "ran\n" and not s.rows("select 1 from entry where undone is not null"), "the step was undone, and the command left", s.file("effect"))
+  got = s.answer(s.ask("b", "whole = [1, '\\ud83d\\ude00']\nanswer(whole)\nwhole.append(2)"))
+  law(got == [1, "\U0001f600"], "an answer went out as", got)
+
 def repository(s):
   """Make the folder of a session a repository of git with two files."""
   (s.work / "a").write_text("one\n"); (s.work / "own").write_text("mine\n")
@@ -1183,8 +1198,8 @@ def play(name):
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
-def broke(revision, names):
-  """Play cases on an older build, with the session of the checks of its time. It is built once, in a folder that stays."""
+def old_build(revision):
+  """The furb of an older revision, as its short name and its folder. It is built once, and the folder stays."""
   at = subprocess.run(["git", "rev-parse", "--short", revision], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
   old = TMP / f"furb-v2-at-{at}"
   if not (old / "target/debug/furb").exists():
@@ -1194,6 +1209,11 @@ def broke(revision, names):
     subprocess.run(f"git archive {at} | tar -x -m -C '{old}'", shell=True, cwd=ROOT, check=True)
     (old / "target/debug/furb").unlink(missing_ok=True)
     subprocess.run(["nice", "-n", "19", "cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
+  return at, old
+
+def broke(revision, names):
+  """Play cases on an older build, with the session of the checks of its time."""
+  at, old = old_build(revision)
   shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   (old / ".git").write_text("gitdir: " + subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
   env = {k: v for k, v in os.environ.items() if k not in ("FURB", "FURB_ROOT")}

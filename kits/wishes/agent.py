@@ -151,7 +151,7 @@ async def _look():
     if not any(t == ["wishes", str(why)] for t in history + inbox): to_inbox("wishes", str(why))
     return
   told = _own["told"]
-  if not in_history("wishes"): told.clear()
+  if not any(t[0] == "wishes" and ("how" not in told or _HOW in t[1]) for t in history + inbox): told.clear()  # a note of this kit is not the list
   new = [r for r in rows if told.get(r["id"]) != _line(r) and (r["id"] in told or r["state"] == "rule" or r["state"] == "open" and r["agent"] == me.name)]
   how = "how" not in told and (_own["said"] or any(r["agent"] == me.name for r in new))
   if how: told["how"] = True

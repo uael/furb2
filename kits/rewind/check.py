@@ -1,5 +1,6 @@
 """The files of a moment come back with it, and what another hand changed stays."""
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
+LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}}
 PLANTS = [
   ("what another hand changed is taken back", "for path, how in change.items() if path not in others}", "for path, how in change.items()}"),
   ("the model is asked before its files are back", "stdin=there, before_reply=True)", "stdin=there)"),

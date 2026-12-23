@@ -31,8 +31,8 @@ print(json.dumps({"done": {"used": 1000}}))
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
   paper, raw = None, b""
-  def __init__(self, base, wide=100, high=30, who="ada"):
-    self.base, self.size = base, (wide, high)
+  def __init__(self, base, wide=100, high=30, who="ada", env=os.environ):
+    self.base, self.size, self.env = base, (wide, high), env
     self.room, self.who, self.furb = base / "room", who, base / "furb" if (base / "furb").exists() else FURB
     self.open()
   def open(self):
@@ -43,8 +43,7 @@ class Window:
     self.pid, self.fd = pty.fork()
     if not self.pid:
       os.chdir(self.room)
-      os.execve(self.furb, ["furb"], {**os.environ, "FURB_ROOT": str(ROOT), "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
-    os.set_blocking(self.fd, False)
+      os.execve(self.furb, ["furb"], {"FURB_ROOT": str(ROOT), **self.env, "FURB_HOME": str(self.base / "home"), "TERM": "xterm-256color", "USER": self.who})
     self.resize(wide, high)
   def resize(self, wide, high):
     self.size = wide, high
@@ -596,7 +595,7 @@ def wishes(w):
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
   w.until("● script"); w.until("1 open +1 rule +1 done")
-  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until("(?m)^ +∞ +1 rule +1 done")
+  w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.until("(?m)^ +∞ +1 rule +1 done")
   w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
   w.type("\x1b[B\x1b[B"); w.until("proof test -f a.txt")
@@ -799,8 +798,22 @@ def stage(name):
   (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
   return base
 
+def without_kits(names):
+  """The control: with a window that takes no kit of a person, each of these must fail."""
+  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-window-root-", dir="/tmp")).resolve()
+  for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
+  code, place = (base / "window/window.py").read_text(), "def load(name, code):\n"
+  assert code.count(place) == 1, "the place of the control is gone"
+  (base / "window/window.py").write_text(code.replace(place, place + '  if name == "mine": return\n'))
+  each = {name: subprocess.run([sys.executable, "-B", __file__, name], env={**os.environ, "FURB_ROOT": str(base)}, capture_output=True, text=True) for name in names}
+  shutil.rmtree(base, ignore_errors=True)
+  held = [name for name, got in each.items() if f"{name}: FAULT" not in got.stdout]
+  print(f"FAULT the control is not seen: {held}" if held else f"the control is seen: {', '.join(names)} without the kits of a person")
+  return bool(held)
+
 def main():
   names = sys.argv[1:]
+  if names[:1] == ["--plant"]: return without_kits(names[1:])
   if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
     warm = Window(stage(""))  # the sandboxes that the first start of a home builds, once for all of them
     warm.until("● script"); warm.kill()

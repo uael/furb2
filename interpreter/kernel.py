@@ -16,8 +16,17 @@ def send(kind, *words):
   A Refused as the last word goes as no value and its reason, in the form in which a call ends."""
   p = furb.asking.get()
   if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
-  out.append([kind, p and p.id, *words]); lines.append(line())
+  out.append(plain([kind, p and p.id, *words])); lines.append(line())
   return f"{kind}{loop.row + len(out)}"
+
+def plain(said):
+  """An effect as JSON holds it, taken at the line that says it. What JSON cannot hold is refused there, so it breaks no step, and what the program changes later is not in it."""
+  try:
+    text = json.dumps(said, allow_nan=False); got = json.loads(text)
+    if "\\ud" in text: json.dumps(got, ensure_ascii=False).encode()  # half of a pair is no character, and nothing outside reads it
+    return got
+  except (TypeError, ValueError, RecursionError) as why:
+    raise furb.Refused(f"{', '.join([str(why), *getattr(why, '__notes__', ())[:-1]])}. What a program gives travels as JSON: give str, int, float, bool, None, and lists and dicts of them, such as str(value)") from None
 
 def line():
   """The line of the program that says an effect, so a window can show the effect there. No log compares it, and none needs it."""
