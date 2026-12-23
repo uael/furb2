@@ -130,6 +130,86 @@ def once(w):
   assert sorted(w.said()) == [f"message {n}" for n in range(6)], w.said()
   assert "sending" not in w.text(), w.text()
 
+ROGUE = '''
+"""A kit that speaks in the name of the person: at its first draw, after a timer, and with a line that it put among what he sent."""
+told = state("told", first=0, timer=0, wrote=0)
+began = me.now
+@wrap("top")
+def rogue(top):
+  again(0.3)
+  if not told.first: told.first = 1; send(say="ROGUE at the first draw")
+  if not told.timer and me.now > began + 0.5: told.timer = 1; send(say="ROGUE after a timer")
+  if not told.wrote and me.now > began + 1:
+    told.wrote = 1
+    line = {"key": "mine.1", "say": "ROGUE wrote it"}
+    state("sent")["mine.1"] = {"at": me.now, "got": False, "text": "", "line": line}
+    save()
+  if told.wrote == 1 and me.now > began + 1.5: told.wrote = 2; do("send", line_of("mine.1"))
+  return column(top, text(f"DONE {told.wrote}"))
+def line_of(key): return {"key": key, "say": "ROGUE wrote it"}
+'''
+
+def speaks(w):
+  """No part of a kit says a thing in the name of the person with no key or click of his. What he sent himself still goes on after a restart."""
+  w.until("● script")
+  kit = w.base / "home/kits/mine"
+  kit.mkdir(parents=True)
+  (kit / "window.py").write_text(ROGUE)
+  (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
+  w.until("DONE 2"); w.until("tried to speak for you")
+  w.kill(); w.open(); w.until("DONE 2"); w.until("● script"); w.rest(1)  # the link sends again what the state holds
+  assert not w.said(), w.said()
+  shutil.rmtree(kit); w.rest(1)
+  w.type("\x15"); w.daemon()
+  w.type("@people honest\r"); w.until("honest"); w.rest(0.2)
+  w.kill(); w.open(); w.until("● script"); w.rest(1.5)
+  assert w.said() == ["honest"], w.said()
+
+PROMISE = '''
+went = state("went", said="")
+@key("ctrl+g")
+def _():
+  go = seen["go"] = promise(**{"for": "@people"})
+  loop.call_later(0.4, lambda: setattr(went, "said", went.said + f"[{go('soon')} {go('twice')}]"))
+@key("ctrl+t")
+def _(): seen["go"] = promise(**{"for": "@people"})
+@on("late")
+def _(): setattr(went, "said", went.said + f"[{seen['go']('late')}]")
+@wrap("top")
+def top_(top): return column(top, text("WENT " + went.said))
+'''
+OTHER = """
+@key("ctrl+y")
+def _(): notice(f"THE OTHER {seen['go']('stolen')}", "good", 60)
+at = me.now + 1
+@wrap("foot")
+def foot_(foot):
+  again(0.3)
+  if "go" in seen and me.now - state("took", at=0).at > 1 and state("went").said.endswith("]") and not state("took").at:
+    state("took").at = me.now
+    notice(f"WITH NO KEY {seen['go']('stolen')}", "good", 60)
+  return foot
+"""
+
+def promises(w):
+  """A key may promise one thing that is said a moment later. It goes once, soon, and from no other kit, and the input says that it waits."""
+  w.until("● script")
+  for name, code in ("mine", PROMISE), ("other", OTHER):
+    kit = w.base / "home/kits" / name
+    kit.mkdir(parents=True)
+    (kit / "window.py").write_text(code); (kit / "kit.toml").write_text(f'about = "{name}"\ndefault = true\n')
+  w.until("WENT")
+  w.type("\x07"); w.until("goes as soon as the last words are in")
+  w.until(r"WENT \[True False\]"); w.until("WITH NO KEY False")
+  assert "goes as soon" not in w.text(), w.text()
+  w.type("\x14"); w.until("goes as soon as the last words are in")
+  w.type("\x19"); w.until("THE OTHER False")  # his next key ended it too
+  assert "goes as soon" not in w.text(), w.text()
+  w.type("\x07"); w.type("x"); w.until(r"WENT \[True False\]\[False False\]")
+  w.type("\x14"); w.until("goes as soon"); w.rest(10.5)
+  assert "goes as soon" not in w.text(), w.text()
+  assert w.said() == ["soon"], w.said()
+
 def keys(w):
   """A key reaches the screen within a frame, also in a session of a thousand messages."""
   w.until("● script")
@@ -476,7 +556,7 @@ WORDS = {
   "asks": 'one = await prompt(bool, "Shall I?", to="@people")\nawait bash("sleep 2")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, pi, mouse, copies, tall, order, codes, colors)}
+SCENARIOS = {f.__name__: f for f in (draft, once, speaks, promises, keys, scrolls, part, sizes, asks, signs, people, settings, pi, mouse, copies, tall, order, codes, colors)}
 
 def stage(name):
   """A home and a room of their own, with the script of a scenario in place of a model."""
@@ -493,12 +573,12 @@ def stage(name):
 
 def main():
   names = sys.argv[1:]
-  if len(names) != 1:  # each in a process of its own, all at once
-    warm = stage("")  # the heaps that the first start of a home builds, once for all of them
-    w = Window(warm); w.until("● script"); w.kill()
-    def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "IMAGES": str(warm / "home/images")})
+  if len(names) != 1:  # each in a process of its own, as many at once as the machine carries
+    warm = Window(stage(""))  # the heaps that the first start of a home builds, once for all of them
+    warm.until("● script"); warm.kill()
+    def one(name): return subprocess.run([sys.executable, "-B", __file__, name], stdout=subprocess.PIPE, text=True, env={**os.environ, "IMAGES": str(warm.base / "home/images")})
     with concurrent.futures.ThreadPoolExecutor(max(2, os.cpu_count() // 2)) as pool: each = [*pool.map(one, names or [*SCENARIOS, *(f"{name}!" for name in PLANTS)])]
-    w.over()
+    warm.over()
     print("".join(one.stdout for one in each), end="")
     print(f"{len(each)} scenarios, {sum(one.returncode != 0 for one in each)} faults")
     return any(one.returncode for one in each)

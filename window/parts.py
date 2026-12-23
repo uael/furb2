@@ -660,7 +660,8 @@ def typed():
   goes = to.get("for") or to["to"]
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "Say what comes next" if items else "Say what you want done"
-  head = text((f"to {goes}", "accent")) if goes else None
+  soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
+  head = text(soon or (f"to {goes}", "accent")) if soon or goes else None
   return plate(column(head, edit(draft.text, draft.caret, hint=hint, most=max(3, me.height // 3), **({"from": now.start} if picked() else {}))), "fill", edge="bar", style="accent" if me.focused else "line")
 
 def hints(*those, right=None):

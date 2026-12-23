@@ -1,11 +1,13 @@
 //! window: what a person sees when he types `furb`. Its parts are Python in a heap of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
 mod draw;
+mod sent;
 mod term;
 
 use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
 use compio::runtime::Runtime;
 use draw::Painter;
+use sent::Sent;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -89,6 +91,7 @@ struct Window<'a> {
   redraw: bool,
   /// The file that holds what the parts of this person keep.
   kept: String,
+  sent: Sent,
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
@@ -99,6 +102,11 @@ struct Window<'a> {
 #[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
 fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
+}
+
+/// Whether an event is something that a person did. A pointer that moves, a wheel, a focus or an answer of the terminal says nothing for him.
+fn presses(event: &str) -> bool {
+  ["[\"key\",", "[\"type\",", "[\"paste\",", "[\"click\","].iter().any(|kind| event.starts_with(kind)) && !event.starts_with("[\"key\",\"wheel")
 }
 
 fn who() -> String {
@@ -135,7 +143,7 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
         image
       }
     };
-    Ok(guest.wake(&image).await?.with_fuel(FUEL))
+    Ok(guest.wake(&image, 0).await?.with_fuel(FUEL))
   })
 }
 
@@ -152,7 +160,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: (0, 0), rests: None, told: false, paper: None, by_key: false, shape: "", pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: (0, 0), rests: None, told: false, paper: None, by_key: false, shape: "", pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.session.join(format!("sent.{}.json", who()))) };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -256,7 +264,11 @@ impl Window<'_> {
         self.step(false, &events)?;
       }
       if !typed.is_empty() {
-        self.step(true, &typed)?;
+        let acting = typed.iter().any(|event| presses(event));
+        if acting {
+          self.sent.moves();
+        }
+        self.step(acting, &typed)?;
       }
       if mem::take(&mut self.redraw) {
         let bytes = self.painter.again();
@@ -550,16 +562,15 @@ impl Window<'_> {
     let one = act.get(1).unwrap_or(&Value::Null);
     match act.get(0).and_then(Value::as_str).unwrap_or_default() {
       "send" => {
-        // An event has a key. One that the state holds already began with a key press of an earlier step.
-        let key = one.get("key").and_then(Value::as_str).unwrap_or_default();
-        let known = self.state.as_ref().and_then(|(state, _)| state.pointer("/sent")?.get(key)).is_some();
-        if !key.is_empty() && !acting && !known {
-          self.next.push(json!(["note", "a part tried to speak for you with no key or click of yours"]).to_string());
+        if !self.sent.takes(acting, &who(), one, now())? {
+          self.next.push(json!(["line", {"refused": one.get("key"), "why": "a part tried to speak for you with no key or click of yours"}]).to_string());
         } else if let Link::Up { out, .. } = &mut self.link {
           out.extend_from_slice(format!("{one}\n").as_bytes());
         }
       }
+      "promise" => self.sent.promises(acting, one, now()),
       "keep" => {
+        self.sent.keeps(one.get("sent"));
         let at = if act.get(2) == Some(&Value::Bool(true)) { 0.0 } else { now() + PAUSE };
         let at = self.state.as_ref().map_or(at, |(_, before)| before.min(at));
         self.state = Some((one.clone(), at));

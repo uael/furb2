@@ -1,0 +1,62 @@
+"""land.py [BRANCH...] [--free] | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, proves the whole there, and only then moves main and the tag `ready` to it.
+
+The proof is check/all.py, then check/ready.py, which does a real task on Sonnet and costs real use of it: --free leaves that out, and then the
+tag stays where it was. A conflict or a fault moves nothing, and says which files or which check. With no branch it proves main itself.
+
+--look moves nothing. It says how far each branch that waits stands from main, and in which files it conflicts with main and with the others."""
+import pathlib, subprocess, sys
+sys.dont_write_bytecode = True
+from kills import TMP
+
+ROOT, TREE = pathlib.Path(__file__).resolve().parent.parent, TMP / "furb-v2-land"
+
+def ran(*command, at=TREE, told=False):
+  """The exit code and the output of a command. told prints it as it comes."""
+  got = subprocess.run(command, cwd=at, text=True, stdout=None if told else subprocess.PIPE, stderr=subprocess.STDOUT)
+  return got.returncode, got.stdout or ""
+
+def must(*command, at=TREE):
+  code, out = ran(*command, at=at)
+  if code: sys.exit(f"{' '.join(command)}: {out.strip()}")
+  return out.strip()
+
+def clash(one, other):
+  """The files in which two branches conflict."""
+  code, out = ran("git", "merge-tree", "--write-tree", "--name-only", "--no-messages", one, other, at=ROOT)
+  if code > 1: sys.exit(f"git merge-tree {one} {other}: {out.strip()}")
+  return [*dict.fromkeys(out.split()[1:])] if code else []
+
+def look(names):
+  """What waits to land. It moves nothing."""
+  heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:short)", "refs/heads", at=ROOT).split()
+  names = names or [name for name in heads if name != "land"]
+  for n, name in enumerate(names):
+    ahead, behind = must("git", "rev-list", "--left-right", "--count", f"refs/heads/{name}...main", at=ROOT).split()
+    print(f"{name}: {ahead} commits, {behind} behind main, last {must('git', 'log', '-1', '--format=%h %ad %s', '--date=format:%H:%M', f'refs/heads/{name}', at=ROOT)[:120]}")
+    for other in ["main", *names[n + 1:]]:
+      if files := clash(name, other): print(f"  conflicts with {other}: {' '.join(files)}")
+
+def main():
+  words = sys.argv[1:]
+  if "--look" in words: return look([word for word in words if word != "--look"])
+  branches, free = [word for word in words if word != "--free"], "--free" in words
+  if must("git", "branch", "--show-current", at=ROOT) != "main": sys.exit(f"{ROOT} is not on main: run land.py of the folder that holds main")
+  if not TREE.exists():
+    must("git", "worktree", "add", "-q", "-B", "land", str(TREE), "main", at=ROOT)
+    must("cp", "-Rc", str(ROOT / "target"), str(TREE / "target"), at=ROOT)
+  ran("git", "merge", "--abort")
+  must("git", "checkout", "-q", "-B", "land", "main")
+  for branch in branches:
+    if ran("git", "merge", "-q", "--no-edit", f"refs/heads/{branch}")[0]:
+      files = must("git", "diff", "--name-only", "--diff-filter=U")
+      ran("git", "merge", "--abort")
+      sys.exit(f"{branch} does not merge into main. Merge main into it first. In conflict:\n{files}")
+  if ran(sys.executable, "-B", "check/all.py", told=True)[0]: sys.exit("nothing moved: a check does not hold")
+  if not free and ran("uv", "run", "-q", "--no-project", "--with", "pyte", "python", "-B", "check/ready.py", told=True)[0]: sys.exit("nothing moved: the real task does not hold")
+  must("git", "merge", "-q", "--ff-only", "land", at=ROOT)
+  if not free: must("git", "tag", "-f", "ready", at=ROOT)
+  must("git", "push", "-q", "origin", "main", at=ROOT)
+  if not free: must("git", "push", "-q", "-f", "origin", "refs/tags/ready", at=ROOT)
+  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), "" if free else "and the tag ready names it")
+
+if __name__ == "__main__": main()

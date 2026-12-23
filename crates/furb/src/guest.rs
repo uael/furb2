@@ -1,5 +1,5 @@
 //! guest: stock Python in a closed box. The memory of a heap is its whole state, a step is one event in and its acts out, and
-//! nothing else enters or leaves: the time comes with the event, chance comes from its row, and the library is pinned.
+//! nothing else enters or leaves: the time comes with the event, chance comes from its row, its time and a number of the mind, and the library is pinned.
 use crate::{fault::{Fault, Result}, files::replace, log::digest};
 use serde::Deserialize;
 use serde_json::{Value, value::RawValue};
@@ -26,6 +26,8 @@ struct Doors {
 struct Host {
   library: Arc<HashMap<String, String>>,
   now: f64,
+  /// The number of the mind, and the chance of this step.
+  own: u64,
   chance: u64,
   runs: String,
   doors: Option<Doors>,
@@ -127,7 +129,7 @@ impl Guest {
 
   async fn fresh(&self) -> Result<Heap> {
     let limits = StoreLimitsBuilder::new().memory_size(MOST).build();
-    let host = Host { library: Arc::clone(&self.library), now: 0.0, chance: 0, runs: String::new(), doors: None, limits };
+    let host = Host { library: Arc::clone(&self.library), now: 0.0, own: 0, chance: 0, runs: String::new(), doors: None, limits };
     let mut store = Store::new(&self.engine, host);
     store.limiter(|host| &mut host.limits);
     store.set_fuel(self.fuel).map_err(guest)?;
@@ -152,8 +154,9 @@ impl Guest {
   }
 
   /// A heap that goes on from an image.
-  pub(crate) async fn wake(&self, image: &[u8]) -> Result<Heap> {
+  pub(crate) async fn wake(&self, image: &[u8], chance: i64) -> Result<Heap> {
     let mut heap = self.fresh().await?;
+    heap.store.data_mut().own = chance.cast_unsigned();
     let more = image.len().saturating_sub(heap.memory().len()).div_ceil(WASM_PAGE);
     heap.doors.memory.grow(&mut heap.store, more as u64).map_err(guest)?;
     heap.doors.memory.write(&mut heap.store, 0, image).map_err(guest)?;
@@ -174,7 +177,8 @@ impl Heap {
   /// One event, given as JSON with the time and the row that the log gives it.
   pub(crate) async fn step(&mut self, now: f64, row: i64, event: &str) -> Result<Said, Stopped> {
     let host = self.store.data_mut();
-    (host.now, host.chance) = (now, row.unsigned_abs());
+    // A mind with no number of its own began on an older build, and its past must draw again what it drew.
+    (host.now, host.chance) = (now, row.unsigned_abs() ^ if host.own == 0 { 0 } else { host.own ^ now.to_bits() });
     host.runs.clear();
     let door = self.step.clone();
     let text = self.call(&door, format!("[{now:?},{row},{event}]").as_bytes()).await?;
@@ -281,7 +285,7 @@ mod tests {
       let born = guest.boot(&texts()).await.unwrap();
       guest.fuel = 1_000_000_000;
 
-      let mut one = guest.wake(&born).await.unwrap();
+      let mut one = guest.wake(&born, 0).await.unwrap();
       one.step(1.0, 1, r#"["born","mind1","script"]"#).await.unwrap();
       let image = one.memory().to_vec();
       let answer = r#"["done","reply3",["close(1 + 1)",10],null]"#;
@@ -290,17 +294,17 @@ mod tests {
       let said = one.step(3.0, 4, answer).await.unwrap();
       assert!(said.acts.iter().any(|act| act.get() == r#"["close", "prompt2", "prompt2", 2]"#), "{said:?}");
 
-      let mut two = guest.wake(&image).await.unwrap();
+      let mut two = guest.wake(&image, 0).await.unwrap();
       two.step(2.0, 2, ASKED).await.unwrap();
       two.step(3.0, 4, answer).await.unwrap();
       assert!(one.memory() == two.memory(), "the same events gave another memory");
 
-      let mut late = guest.wake(&image).await.unwrap();
+      let mut late = guest.wake(&image, 0).await.unwrap();
       late.step(2.0, 2, ASKED).await.unwrap();
       late.step(3.5, 4, answer).await.unwrap();
       assert!(one.memory() != late.memory(), "another time gave the same memory, so the comparison proves nothing");
 
-      let mut cut = guest.wake(&image).await.unwrap();
+      let mut cut = guest.wake(&image, 0).await.unwrap();
       cut.step(2.0, 2, ASKED).await.unwrap();
       let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#).await.unwrap_err();
       assert!(matches!(&why, Stopped::Cut { program, .. } if program == "reply3"), "{why:?}");
