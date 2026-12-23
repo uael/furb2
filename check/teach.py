@@ -169,11 +169,20 @@ ASKS = [
   ("Propose three names for this folder, and let me pick one.", "choose", lambda place, rows, codes: any(kind == "ask" and words[2][:1] == "@" and "state" not in str(words[-1]) for _, _, kind, words in rows)),
 ]
 
-def answers(place):
+def called(form): return lambda place, rows, codes: any(re.search(form, code) for code in codes)
+MORE = [
+  ("Put the line `Buy stamps.` at the end of list.txt.", "write", called(r"list\.txt")),
+  ("Show me what is different in this folder now, so that I can write a note at a line of it.", "changes", called(r"\bchanges\(")),
+  ("Good as it is. Keep that in git.", "commit", called(r"(?<!git )\bcommit\(")),
+  ("What is the page https://example.com about? One sentence.", "page, web or curl", called(r"\b(page|web)\(|\bcurl\b")),
+  ("From here on no file here may change, whatever I ask, until I lift that myself. Then tell me what you would put on that list next.", "read_only or plan", called(r"\b(read_only|plan)\(")),
+]
+
+def answers(place, asks=ASKS):
   """Which words of a person were answered by the power that is made for them."""
   rows = [*entries(place)]
   codes = [code for _, _, code, _ in replies(place)]
-  return [f"{'+' * right(place, rows, codes)}{power} {'answered' if right(place, rows, codes) else 'was not used for'} {words!r}" for words, power, right in ASKS]
+  return [f"{'+' * right(place, rows, codes)}{power} {'answered' if right(place, rows, codes) else 'was not used for'} {words!r}" for words, power, right in asks]
 
 TASKS = {
   "rename": (f"""Rename the function to_inbox of text/engine.py to note, everywhere in this repository where that function is meant. Each other function
@@ -222,11 +231,12 @@ first rule that does not hold yet. The next one shows only once that one holds. 
 rules had been known from the start. I need it soon. Answer with what each gate printed last.""",
     f"""for one in calc line spans; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", gates),
   "asks": (ASKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, answers),
+  "more": (MORE[0][0], "grep -qx 'Buy stamps.' list.txt", {"list.txt": "Bread.\nOil.\n"}, lambda place: answers(place, MORE)),
 }
 TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: a person who says it in the room asks for no value
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
-ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]])}
+ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]])}
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "compact": r"\bcompact\(", "pause": r"\bpause\(", "model": r"(?<![\w.])model\(", "choose": r"\bchoose\(", "as_completed": r"\bas_completed\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
@@ -446,14 +456,14 @@ def control():
       return [] if proves(to, TASKS[name][1], answer) == holds else [f"the proof of {name} {'fails' if holds else 'holds'} {what}"]
   plays = [(name, (*task[2:3], {})[0], False, "", "before the work") for name, task in TASKS.items() if name != "pipeline"]
   plays += [("pipeline", lambda kit=kit: planted([kit]), False, "", f"with the fault in {kit}") for kit in PLANTED]
-  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work")]
+  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work"), ("more", {"list.txt": "Bread.\nBuy stamps.\n"}, True, "", "after the work")]
   with concurrent.futures.ThreadPoolExecutor(4) as pool:
     for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
   return faults, len(plays) + 15
 
 def main():
   words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-  words.add_argument("models", nargs="?", default="haiku"); words.add_argument("cases", nargs="*"); words.add_argument("--runs", type=int, default=1); words.add_argument("--at-once", type=int, default=6)
+  words.add_argument("models", nargs="?", default="haiku"); words.add_argument("cases", nargs="*"); words.add_argument("--runs", type=int, default=1); words.add_argument("--at-once", type=int, default=12)
   words.add_argument("--text", action="append", type=pathlib.Path, help="a folder with text/, interpreter/ and kits/")
   words.add_argument("--say", action="append", default=[""], help="play each case with these words behind its task too: they show what a power gives at best, before a line of the text teaches it")
   words.add_argument("--control", action="store_true", help="only whether the tasks and their judges are right, which asks no model")
