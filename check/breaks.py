@@ -144,6 +144,8 @@ class Play(Session):
       agent, at = path.parts[-4], int(path.parent.name[5:])
       rows = self.rows(f"select row, kind, said from entry where kind in ('reply', 'message') and undone is null and row <= {at} order by row", agent)
       if not rows or rows[-1][0] != at: continue  # who went back to before it asks anew
+      never = {name for name, in self.rows("select json_extract(said, '$[1]') from entry where kind = 'done' and json_extract(said, '$[3]') like 'reply takes other words%'", agent)}
+      rows = [one for one in rows if f"reply{one[0]}" not in never]  # nobody was asked with the words of such a call
       try: past, words, got = [], [], json.loads(path.read_text())["history"]
       except FileNotFoundError: continue  # the folder of a reply that was stopped goes at once
       for _, kind, said in rows:

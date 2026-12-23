@@ -2,7 +2,7 @@
 use furb_machine::files::Outcome;
 use furb_log::kind;
 use serde::{Deserialize, Deserializer, de::{IgnoredAny, MapAccess, SeqAccess, Visitor}};
-use serde_json::{Map, Value, value::RawValue};
+use serde_json::{Map, Value};
 use std::{collections::HashMap, fmt};
 
 /// Who asked: the ask or the command whose program ran.
@@ -41,6 +41,21 @@ impl<'de> Visitor<'de> for Readable {
   }
 }
 
+/// A text of which only its place counts here, so a list of them takes no memory.
+#[derive(Debug)]
+pub(crate) struct Unread;
+
+impl<'de> Deserialize<'de> for Unread {
+  fn deserialize<D: Deserializer<'de>>(words: D) -> Result<Self, D::Error> { words.deserialize_str(Self) }
+}
+
+impl Visitor<'_> for Unread {
+  type Value = Self;
+
+  fn expecting(&self, to: &mut fmt::Formatter<'_>) -> fmt::Result { to.write_str("a text") }
+  fn visit_str<E>(self, _: &str) -> Result<Self, E> { Ok(self) }
+}
+
 /// Why a call cannot stand in the log, when it cannot. What stands there is read again at each start, so a call that nobody can read would
 /// end each start. One of another kind can take other words and stand: its agent hears so as its end.
 pub(crate) fn stands(said: &str) -> Outcome<()> {
@@ -50,13 +65,11 @@ pub(crate) fn stands(said: &str) -> Outcome<()> {
   if !said.starts_with("[\"") || kind.is_empty() || !kind.chars().all(|sign| sign.is_ascii_alphabetic() || sign == '_') {
     return Err(format!("the kind of a call is a word of letters: {said:.80}"));
   }
-  let others = |why: serde_json::Error| format!("{kind} takes other words: {why}");
-  match kind {
-    "commands" => serde_json::from_str::<(IgnoredAny, IgnoredAny, Vec<Command>)>(said).map(drop).map_err(others),
-    "reply" => serde_json::from_str::<(IgnoredAny, IgnoredAny, String, usize, Vec<(String, String)>)>(said).map(drop).map_err(others),
-    "ask" | "answer" => Call::of(said).map(drop),
-    _ => Ok(()),
+  // This one tells the session something and has no end, so its agent would never hear why.
+  if kind == "commands" {
+    serde_json::from_str::<(IgnoredAny, IgnoredAny, Vec<Command>)>(said).map_err(|why| format!("{kind} takes other words: {why}"))?;
   }
+  Ok(())
 }
 
 /// What people can call in an agent, as far as this reads it.
@@ -90,7 +103,7 @@ macro_rules! calls {
 
 calls! {
   "bash" Bash { command: String, stdin: String, timeout: Option<f64>, cwd: String }
-  "reply" Reply { model: String, same: usize, new: Vec<Box<RawValue>> }
+  "reply" Reply { model: String, same: usize, new: Vec<(Unread, Unread)> }
   "first_programs" FirstPrograms { code: String }
   "read" Read { path: String, cwd: String }
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
