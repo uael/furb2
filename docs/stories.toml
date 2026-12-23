@@ -399,7 +399,7 @@ lines = [
   { says = "He asks for a part in his own words, and a real model makes it in the open window.", at = "kits/improve" },
   { says = "What extends furb can also be made for one session alone.", at = "kits/improve" },
   { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", at = "kits/improve" },
-  { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", run = "store", at = "kits/store" },
+  { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
   { says = "What a kit adds to the window shows its state, and a press opens its settings.", at = "window" },
   { says = "furb works with none of its kits, and tells when two of them take one name.", run = "core-alone", at = "kits" },
 ]
