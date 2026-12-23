@@ -3,11 +3,11 @@ keeps its own files, its own account and its own keys. The window runs here, in 
 
   uv run --no-project --with pyte python -B check/far.py [DIR]    DIR is what dist.py built, target/linux when none is named
 
-It needs Docker, and the network once, to put sshd into the image. No setting of ssh of this machine is read or changed."""
+It needs Docker, and the network once, to put sshd into the snapshot. No setting of ssh of this machine is read or changed."""
 import json, os, pathlib, shutil, signal, subprocess, sys, tempfile, time
 from window import ROOT, SCRIPT, Window
 
-IMAGE = "furb-check-far"
+SNAPSHOT = "furb-check-far"
 # An account with no password, as a server has it. A kit of its own stands in place of a model.
 FILE = """FROM alpine:3.22
 RUN apk add --no-cache openssh bash python3 sqlite && ssh-keygen -A && adduser -D -s /bin/bash ada && sed -i 's/^ada:!/ada:*/' /etc/shadow
@@ -17,8 +17,8 @@ CMD ["/usr/sbin/sshd", "-D", "-e", "-o", "PasswordAuthentication=no"]
 class Machine:
   def __init__(self, base, dist):
     self.base = base
-    subprocess.run(["docker", "build", "-q", "-t", IMAGE, "-"], input=FILE, text=True, check=True, stdout=subprocess.DEVNULL)
-    self.box = self.docker("run", "-d", "--rm", "-p", "127.0.0.1::22", "-v", f"{dist}:/opt/furb:ro", IMAGE)
+    subprocess.run(["docker", "build", "-q", "-t", SNAPSHOT, "-"], input=FILE, text=True, check=True, stdout=subprocess.DEVNULL)
+    self.box = self.docker("run", "-d", "--rm", "-p", "127.0.0.1::22", "-v", f"{dist}:/opt/furb:ro", SNAPSHOT)
     port = self.docker("port", self.box, "22").splitlines()[0].rsplit(":", 1)[1]
     for name in "ada", "bob", "eve": subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", name, "-f", base / name], check=True)
     host = self.docker("exec", self.box, "cat", "/etc/ssh/ssh_host_ed25519_key.pub")
@@ -31,7 +31,7 @@ class Machine:
       (base / f"{name}-home").mkdir()
     self.ada(f"mkdir -p ~/.ssh ~/room ~/.config/furb ~/.furb/kits/script && chmod 700 ~/.ssh && echo '{self.public('ada')}' > ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys")
     kit = "/home/ada/.furb/kits/script"
-    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'tell("heard")',
+    for path, text in {"/home/ada/.config/furb/furb.toml": 'model = "script"\nkits.script.on = true\n', f"{kit}/script.py": SCRIPT, f"{kit}/words": 'say("heard")',
         f"{kit}/kit.toml": 'about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n'}.items():
       self.ada(f"cat > {path}", text)
     self.ada(f"chmod 755 {kit}/script.py")
@@ -48,7 +48,7 @@ class Machine:
     if stays: run.stdin.write(say); run.stdin.flush(); time.sleep(stays); say = ""
     told = run.communicate(say, timeout=60)[0]
     return run.returncode, told
-  def said(self): return [json.loads(line) for line in self.ada("sqlite3 -readonly ~/.furb/sessions/*/log \"select said from fact where kind = 'say' order by n\"").splitlines()]
+  def said(self): return [json.loads(line) for line in self.ada("sqlite3 -readonly ~/.furb/sessions/*/log \"select said from entry where kind = 'message' order by n\"").splitlines()]
   def until(self, sought, wait, *windows):
     """The seconds until the people of the session are told so. The windows are read meanwhile, since one whose screen takes nothing stands still."""
     began = time.monotonic()
@@ -69,7 +69,7 @@ def judge(m):
   assert "comes in with" in m.furb("say", f"/invite bob {m.public('bob')}")
   assert m.ssh("ada", "box", "echo a shell") == (0, "a shell\n"), "the invitation broke the login of the owner"
 
-  print("  the key of a guest opens the door of that session and nothing else", flush=True)
+  print("  the key of an interpreter opens the door of that session and nothing else", flush=True)
   code, told = m.ssh("bob", "box", "echo a shell", say='{"open": "/etc"}\n')
   assert "nobody invited bob to /etc" in told and "a shell" not in told, told
   code, told = m.ssh("bob", "-tt", "box", say='{"open": "/etc"}\n')
@@ -77,7 +77,7 @@ def judge(m):
   code, told = m.ssh("bob", "-o", "ExitOnForwardFailure=yes", "-R", "0:127.0.0.1:22", "box", say='{"open": "/etc"}\n')
   assert "forwarding failed" in told, told
   assert "Permission denied" in m.ssh("eve", "box", "true")[1], "a key that nobody invited opens the door"
-  code, told = m.ssh("bob", "box", say='{"open": "room"}\n{"login": "ada"}\n{"key": "k", "who": "@ada", "say": "I am ada"}\n{"facts": 0}\n', stays=3)
+  code, told = m.ssh("bob", "box", say='{"open": "room"}\n{"login": "ada"}\n{"key": "k", "who": "@ada", "say": "I am ada"}\n{"entries": 0}\n', stays=3)
   assert "only a login says who somebody is" in told, told
   assert [one[1] for one in m.said() if one[4] == "I am ada"] in ([], ["@bob"]), m.said()
 

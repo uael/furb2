@@ -1,4 +1,4 @@
-//! door: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
+//! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
 use crate::{Asked, Caller, Look, MAIN, May, Stage};
 use compio::{BufResult, io::{AsyncRead as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
@@ -13,7 +13,7 @@ struct Line {
   login: Option<String>,
   #[serde(default)]
   window: bool,
-  facts: Option<i64>,
+  entries: Option<i64>,
   last: Option<i64>,
   before: Option<i64>,
   most: Option<i64>,
@@ -29,12 +29,12 @@ struct Line {
   #[serde(default)]
   about: String,
   say: Option<String>,
-  prompt: Option<String>,
+  ask: Option<String>,
   command: Option<String>,
   #[serde(default)]
-  shape: String,
+  answer_type: String,
   #[serde(default)]
-  craft: Vec<String>,
+  first_programs: Vec<String>,
   stop: Option<String>,
   answer: Option<String>,
   #[serde(default)]
@@ -48,8 +48,8 @@ impl Line {
   fn needs(&self) -> May {
     if self.command.is_some() {
       May::Command
-    } else if self.prompt.is_some() {
-      asking(&self.shape, !self.craft.is_empty())
+    } else if self.ask.is_some() {
+      asking(&self.answer_type, !self.first_programs.is_empty())
     } else if self.say.is_some() || self.answer.is_some() || self.stop.is_some() {
       May::Speak
     } else {
@@ -72,8 +72,8 @@ pub(crate) const fn word(may: May) -> &'static str {
   }
 }
 
-pub(crate) fn asking(shape: &str, crafted: bool) -> May {
-  if crafted || shape.contains('(') { May::Command } else { May::Speak }
+pub(crate) fn asking(answer_type: &str, crafted: bool) -> May {
+  if crafted || answer_type.contains('(') { May::Command } else { May::Speak }
 }
 
 pub(crate) fn person(word: &str) -> Result<String, String> {
@@ -95,7 +95,7 @@ pub(crate) fn ago(seconds: f64) -> String {
 }
 
 impl Caller {
-  /// A login comes before all else, so nothing that a guest says can hold one.
+  /// A login comes before all else, so nothing that an interpreter says can hold one.
   pub(crate) fn read(&mut self, line: &str, may: May, owner: &str) -> Result<Asked, (String, String)> {
     let line: Line = serde_json::from_str(line).map_err(|why| (String::new(), why.to_string()))?;
     let key = line.look.as_ref().unwrap_or(&line.key).clone();
@@ -114,7 +114,7 @@ impl Caller {
   }
 
   fn wants(&mut self, line: Line, may: May) -> Result<Asked, String> {
-    if let Some(from) = line.facts {
+    if let Some(from) = line.entries {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
     if let Some(before) = line.before {
@@ -131,22 +131,22 @@ impl Caller {
       return Ok(Asked::Look { key, look });
     }
     let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, facts, more, .. } = line;
-    if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
+    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, entries, more, .. } = line;
+    if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name, key, value });
     }
     let words = if let Some(text) = say {
-      vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
-    } else if let Some(text) = prompt {
-      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft), json!(self.who)]
+      vec![json!("message"), json!(self.who), json!(reader), json!(about), json!(text)]
+    } else if let Some(text) = ask {
+      vec![json!("ask"), Value::Null, json!(if answer_type.is_empty() { "str" } else { &answer_type }), json!(text), json!(first_programs), json!(self.who)]
     } else if let Some(text) = command {
       vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {
       vec![json!("stop"), json!(name)]
-    } else if key.is_empty() || facts.is_some() {
+    } else if key.is_empty() || entries.is_some() {
       return Ok(Asked::Nothing);
     } else {
       // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.

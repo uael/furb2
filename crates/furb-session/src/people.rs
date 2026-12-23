@@ -1,5 +1,5 @@
-//! people: what each person may do in a session, and who is there. The log holds both in rows of no mind, so no heap is asked and no model
-//! wakes: a right counts from the moment at which its row stands, also while a mind computes or cannot go on.
+//! people: what each person may do in a session, and who is there. The log holds both in rows of no agent, so no sandbox is asked and no model
+//! wakes: a right counts from the moment at which its row stands, also while an agent computes or cannot go on.
 use crate::{Fault, Result};
 use furb_config::near;
 use furb_machine::files::Answer;
@@ -13,19 +13,19 @@ const GRACE: f64 = 10.0;
 /// What an event of a person takes.
 pub(crate) fn needs(kind: &str, said: &str) -> May {
   match kind {
-    "say" | "answer" | "stop" => May::Speak,
-    "prompt" => serde_json::from_str::<Vec<Value>>(said).map_or(May::Command, |words| {
-      May::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|craft| !craft.is_empty()))
+    "message" | "answered" | "stop" => May::Speak,
+    "ask" => serde_json::from_str::<Vec<Value>>(said).map_or(May::Command, |words| {
+      May::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|first_programs| !first_programs.is_empty()))
     }),
     _ => May::Command,
   }
 }
 
-/// An event as a mind hears it. The row of a prompt names the person who asked in a sixth word, and here the text names him, so an engine
-/// that an older build gave to a mind takes it as it is.
+/// An event as an agent hears it. The row of an ask names the person who asked in a sixth word, and here the text names him, so an engine
+/// that an older build gave to an agent takes it as it is.
 pub(crate) fn spoken(said: &str) -> Cow<'_, str> {
   match serde_json::from_str::<(String, String, String, String, Value, String)>(said) {
-    Ok((kind, id, shape, text, craft, who)) if kind == "prompt" => Cow::Owned(json!([kind, id, shape, format!("{text}\n[{who} asks]"), craft]).to_string()),
+    Ok((kind, id, answer_type, text, first_programs, who)) if kind == "ask" => Cow::Owned(json!([kind, id, answer_type, format!("{text}\n[{who} asks]"), first_programs]).to_string()),
     _ => Cow::Borrowed(said),
   }
 }
@@ -106,16 +106,16 @@ impl People {
     if who == self.owner { May::Command } else { self.all.get(who).map_or(May::Nothing, |one| one.may) }
   }
 
-  /// Who gets which right, when `by` may give it. A mind does what each speaker asks of it, so it takes rights and gives none: a speaker
+  /// Who gets which right, when `by` may give it. An agent does what each speaker asks of it, so it takes rights and gives none: a speaker
   /// would get more than he has by asking for it.
-  pub(crate) fn gives(&self, by: &str, who: &str, may: &str) -> Answer<(String, May)> {
+  pub(crate) fn gives(&self, by: &str, who: &str, may: &str) -> Outcome<(String, May)> {
     let (who, may) = (person(who)?, May::of(may)?);
-    let mind = !by.starts_with('@');
+    let agent = !by.starts_with('@');
     if who == self.owner {
       Err(format!("{who} owns this machine and all that stands on it, so nobody gives or takes his rights"))
-    } else if !mind && self.may(by) < May::Command {
+    } else if !agent && self.may(by) < May::Command {
       Err(format!("{by} may not change who takes part here"))
-    } else if mind && may > self.may(&who) {
+    } else if agent && may > self.may(&who) {
       Err(format!("only a person gives a right: he types /allow {} {} himself", who.trim_start_matches('@'), may.word()))
     } else {
       Ok((who, may))
@@ -123,7 +123,7 @@ impl People {
   }
 
   /// Whether somebody of this name takes part, or who may have been meant.
-  pub(crate) fn known(&self, who: &str) -> Answer<()> {
+  pub(crate) fn known(&self, who: &str) -> Outcome<()> {
     if self.may(who) > May::Nothing {
       return Ok(());
     }
@@ -185,10 +185,10 @@ mod tests {
   }
 
   #[test]
-  fn a_mind_reads_who_asked() {
-    let row = r#"["prompt","prompt2","str","lunch?",[],"@bob"]"#;
-    assert_eq!(spoken(row), r#"["prompt","prompt2","str","lunch?\n[@bob asks]",[]]"#);
-    for same in [r#"["prompt","main.prompt2","str","lunch?",[]]"#, r#"["say","@bob","","","lunch?"]"#] {
+  fn an_agent_reads_who_asked() {
+    let row = r#"["ask","ask2","str","lunch?",[],"@bob"]"#;
+    assert_eq!(spoken(row), r#"["ask","ask2","str","lunch?\n[@bob asks]",[]]"#);
+    for same in [r#"["ask","main.ask2","str","lunch?",[]]"#, r#"["message","@bob","","","lunch?"]"#] {
       assert_eq!(spoken(same), same);
     }
   }
@@ -213,7 +213,7 @@ mod tests {
   }
 
   #[test]
-  fn a_mind_takes_rights_and_gives_none() {
+  fn an_agent_takes_rights_and_gives_none() {
     let all = people(&[r#"["right","@bob","speak","@ada"]"#]);
     assert_eq!(all.gives("main", "bob", "read"), Ok(("@bob".to_owned(), May::Read)));
     assert!(all.gives("main", "bob", "command").unwrap_err().contains("only a person gives a right"));
@@ -221,9 +221,9 @@ mod tests {
   }
 
   #[test]
-  fn a_prompt_that_runs_code_takes_the_right_of_a_command() {
-    let asks = |shape: &str, craft: Value| needs("prompt", &json!(["prompt", null, shape, "text", craft, "@bob"]).to_string());
+  fn an_ask_that_runs_code_takes_the_right_of_a_command() {
+    let asks = |answer_type: &str, first_programs: Value| needs("ask", &json!(["ask", null, answer_type, "text", first_programs, "@bob"]).to_string());
     assert_eq!(asks("list[str]", json!([])), May::Speak);
-    assert_eq!([asks("str", json!(["close(1)"])), asks("print(1)", json!([])), needs("prompt", "no JSON")], [May::Command; 3]);
+    assert_eq!([asks("str", json!(["close(1)"])), asks("print(1)", json!([])), needs("ask", "no JSON")], [May::Command; 3]);
   }
 }

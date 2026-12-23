@@ -14,7 +14,7 @@ SCRIPT = '''#!/usr/bin/env python3
 import json, os, sys
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
-print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["turns"]), len(words) - 1)]}))
+print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]}))
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
@@ -74,10 +74,10 @@ class Window:
     end = time.monotonic() + wait
     while (left := end - time.monotonic()) > 0: self.read(left)
     return self.text()
-  def guest(self, name):
+  def interpreter(self, name):
     """A window of somebody who is invited, on his own machine."""
     key, his = Link(self.base).person(name)
-    subprocess.run([FURB, "say", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
+    subprocess.run([FURB, "message", f"/invite {name} {key}"], cwd=self.room, env={**os.environ, "FURB_HOME": str(self.base / "home")}, check=True, capture_output=True, timeout=60)
     return Window(self.base, env=his, place=f"far:{self.room}")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
   def daemon(self, must=True):
@@ -97,7 +97,7 @@ class Window:
     os.close(self.fd)
   def said(self, word=4):
     """What people said, or who did, as the log holds it."""
-    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
+    got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from entry where kind = 'message' order by n"], capture_output=True, text=True).stdout
     return [json.loads(line)[word] for line in got.splitlines()]
   def rows(self, ask):
     return subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), ask], capture_output=True, text=True).stdout.splitlines()
@@ -165,7 +165,7 @@ def fill(w, many):
   """Another client says so many things to the people."""
   import socket
   link = socket.socket(socket.AF_UNIX)
-  back = os.getcwd(); os.chdir(w.session()); link.connect("door"); os.chdir(back)
+  back = os.getcwd(); os.chdir(w.session()); link.connect("socket"); os.chdir(back)
   link.sendall(b"".join(json.dumps({"key": f"fill{n}", "to": "", "for": "@people", "say": f"thing **{n}** of many"}).encode() + b"\n" for n in range(many)))
   got = b""
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
@@ -186,8 +186,8 @@ def scrolls(w):
   w.type("\x1b[<64;20;10M" * 3000)
   w.until("thing 0 of many", 10)
 
-def part(w):
-  """A part of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
+def widget(w):
+  """A widget of a kit shows in the open window soon after its file, a fault of it stays its own, and the draft and the caret stay."""
   w.until("● script")
   w.type("a draft\x1b[D\x1b[D")
   w.until("a draft")
@@ -196,14 +196,14 @@ def part(w):
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return column(top, text("MY OWN ROW", style="accent"))\n')
   (kit / "kit.toml").write_text('about = "mine"\ndefault = true\n')
   took = w.until("MY OWN ROW", 3)
-  print(f"    a new part shows after {took * 1000:.0f} ms")
+  print(f"    a new widget shows after {took * 1000:.0f} ms")
   assert took < 0.5, took
   (kit / "window.py").write_text('@wrap("top")\ndef mine(top): return 1 / 0\n')
   w.until("top of mine failed: ZeroDivisionError", 3)
   assert "furb" in w.text() and "a draft" in w.text(), w.text()
-  (kit / "window.py").write_text('@part("foot")\ndef mine(:\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine(:\n')
   w.until("does not run, so the one before stays", 3)
-  (kit / "window.py").write_text('@part("foot")\ndef mine():\n  while True: pass\n')
+  (kit / "window.py").write_text('@widget("foot")\ndef mine():\n  while True: pass\n')
   w.until("computed too long", 20)
   w.type("Z")
   w.until("a draZft", 5)
@@ -223,7 +223,7 @@ def sizes(w):
   assert "hereone" in w.text(), w.text()
 
 def asks(w):
-  """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the shape that was asked for."""
+  """A question takes no key that is being typed. Tab turns the input to it, and its answer comes in the type that was asked for."""
   w.until("● script")
   w.type("Go\r")
   w.until("main asks[^▎]*▎ Shall I")  # the program that asks shows its words before the question stands
@@ -266,16 +266,16 @@ def header(top): return column(top, text(("HEADER", "accent")))              # s
 @wrap("foot")
 def footer(foot): return column(text(f"FOOTER {where.count}"), foot)          # setFooter, setStatus
 @wrap("input")
-def widget(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
+def framed(box): return column(text("ABOVE"), box, text("BELOW"))             # setWidget, setEditorComponent
 @wrap("theme")
 def pink(colors): return colors | {"accent": "#ff00ff"}                       # setTheme
 @wrap("talk")
 def renderer(node, item): return column(node, text("RENDERED"))               # registerMessageRenderer
-@part("act bash")
+@widget("call bash")
 def tool(a): return text("TOOL " + a.words[0])                                # renderCall, renderResult
 @wrap("run")
 def working(node, a): return column(node, text("WORKING"))                    # setWorkingMessage, setWorkingIndicator
-@part("welcome")
+@widget("welcome")
 def hello(): return middle(text("HELLO"))
 @complete("#")
 def issues(word): return [["12-crash", "an issue"], ["13-slow", "another"]]   # addAutocompleteProvider
@@ -328,7 +328,7 @@ def pi(w):
   w.until("RENDERED"); w.until("WORKING"); w.until("TOOL echo hi", 10)
 
 def people(w):
-  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away acts at once, and each
+  """Two people on two machines: each sees who said what, talk between them wakes no model, a right that is taken away calls at once, and each
   window of a person keeps a draft of its own."""
   w.until("● script")
   link = Link(w.base)
@@ -338,17 +338,17 @@ def people(w):
   far = lambda env, *words, say=b"": subprocess.run(["ssh", "far", *words], env={**os.environ, **env}, input=say, capture_output=True, timeout=30)
   got = far(his, "echo a shell", say=b'{"open": "/"}\n')
   assert b"nobody invited bob to /" in got.stdout and b"a shell" not in got.stdout, got
-  assert b"Permission denied" in far(other, "true").stderr, "a key that nobody invited opens the door"
+  assert b"Permission denied" in far(other, "true").stderr, "a key that nobody invited opens the socket"
   bob, two = Window(w.base, env=his, place=f"far:{w.room}"), Window(w.base)
   try:
     bob.until("● script", 20); two.until("● script")
     w.until("@bob is here"); bob.until(f"● {ME}")
-    w.type("/chain reader\r"); w.until("command\\d+|reader")
-    replies = lambda: w.rows("select mind from fact where kind = 'reply' and cause > 0")
+    w.type("/start_agent reader\r"); w.until("command\\d+|reader")
+    replies = lambda: w.rows("select agent from entry where kind = 'reply' and cause > 0")
     for _ in range(600):
-      if w.rows("select 1 from fact where mind = 'reader' and kind = 'born'"): break
+      if w.rows("select 1 from entry where agent = 'reader' and kind = 'created'"): break
       w.rest(0.1)
-    else: raise AssertionError(f"no chain began:\n{w.text()}")
+    else: raise AssertionError(f"no agent began:\n{w.text()}")
     before = replies()
     bob.type("@people lunch?\r")
     w.until(r"@bob to @people"); w.until("lunch\\?")
@@ -360,8 +360,8 @@ def people(w):
     for _ in range(600):
       if len(replies()) > len(before): break
       w.rest(0.1)
-    assert replies()[len(before):] == ["reader"], f"a word to one chain woke {replies()[len(before):]}"
-    assert [json.loads(line)[1::3] for line in w.rows("select said from fact where mind = 'reader' and kind = 'say'")] == [["@bob", "read this"]]
+    assert replies()[len(before):] == ["reader"], f"a word to one agent woke {replies()[len(before):]}"
+    assert [json.loads(line)[1::3] for line in w.rows("select said from entry where agent = 'reader' and kind = 'message'")] == [["@bob", "read this"]]
     bob.type("\x15his"); bob.until("│ his"); bob.rest(0.8)
     for one in w, two, bob: one.kill()
     w.open(); w.until("● script"); two.open(); two.until("● script"); bob.open(); bob.until("│ his", 20)
@@ -376,7 +376,7 @@ def people(w):
     print(f"    a right is gone after {bob.until('invitation to this session ended|nobody invited bob', 5) * 1000:.0f} ms")
     w.rest(1)
     got = far(his, "true", say=json.dumps({"open": str(w.room)}).encode() + b"\n")
-    assert b"nobody invited bob to" in got.stdout, ("a guest comes in again", got)
+    assert b"nobody invited bob to" in got.stdout, ("an interpreter comes in again", got)
   finally:
     for one in bob, two:
       try: one.kill()
@@ -420,21 +420,21 @@ WORDS = {
 await wish("Always write short texts", rule=True)
 await wish("paint it blue")
 await wish("")
-tell("sorted")
+say("sorted")
 ---
 try: await prove("wish1", "test -f a.txt")
-except Refused: tell("no proof yet")
+except Refused: say("no proof yet")
 ---
 await bash("touch a.txt")
 await prove("wish1", "test -f a.txt")
 await wish("")
-tell("proved")
+say("proved")
 ---
-tell("heard")''',
-  "asks": 'one = await prompt(bool, "Shall I?", to="@people")\ntwo = await prompt(typing.Literal["red", "blue"], "Which one?", to="@people")\ntell(f"got {one} and {two}")\nawait bash("sleep 77")',
+say("heard")''',
+  "asks": 'one = await ask(bool, "Shall I?", to="@people")\ntwo = await ask(typing.Literal["red", "blue"], "Which one?", to="@people")\nsay(f"got {one} and {two}")\nawait bash("sleep 77")',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
-SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, part, sizes, asks, signs, people, settings, wishes, pi)}
+SCENARIOS = {f.__name__: f for f in (draft, once, keys, scrolls, widget, sizes, asks, signs, people, settings, wishes, pi)}
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -458,7 +458,7 @@ def main():
     (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n' + off)
     (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
     (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755)
-    (kit / "words").write_text(WORDS.get(name, 'tell("heard")'))
+    (kit / "words").write_text(WORDS.get(name, 'say("heard")'))
     began, w = time.monotonic(), Window(base)
     try: SCENARIOS[name](w); print(f"{name}: holds ({time.monotonic() - began:.1f} s)", flush=True)
     except AssertionError as why: bad += 1; print(f"{name}: FAULT {str(why)[:9000]}", flush=True)

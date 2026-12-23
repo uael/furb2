@@ -12,7 +12,7 @@ n=$(grep -o '\["reply' ask.json | wc -l)
 line=$(sed -n "$((n + 1))p" "$WORDS")
 printf '{"text": %s}\n{"done": {"used": 1000}}\n' "${line:-$(tail -n 1 "$WORDS")}"
 '''
-# A command kills the daemon that started it: the parent of its keeper, which is its own parent.
+# A command kills the daemon that started it: the parent of its supervisor, which is its own parent.
 KILL = """d=$(ps -o ppid= -p $PPID 2>/dev/null || awk '/^PPid/{print $2}' /proc/$PPID/status); kill -9 $d && echo killed >> kills
 sleep 1; echo once >> once"""
 # It writes 2 s after its run is over, and not at a time of its own, since a run on a busy machine can take longer than that.
@@ -69,29 +69,29 @@ def judge(base, where, see):
 
   def text(path): return path.read_text() if path.exists() else None
 
-  work = case(base, "answer", 'await write("out.txt", "hello\\n")\nawait bash("cat out.txt >> more.txt; cat out.txt >> more.txt")\nclose("done")')
+  work = case(base, "answered", 'await write("out.txt", "hello\\n")\nawait bash("cat out.txt >> more.txt; cat out.txt >> more.txt")\nanswer("done")')
   holds(work, run(work), 0, "done\n", "$ cat out.txt")
   if text(work / "more.txt") != "hello\nhello\n": see(f"answer: more.txt holds {text(work / 'more.txt')!r}")
 
-  work = case(base, "killed", f'await bash({KILL!r})\nclose("survived")')
+  work = case(base, "killed", f'await bash({KILL!r})\nanswer("survived")')
   holds(work, run(work), 0, "survived\n")
   if (text(work / "kills"), text(work / "once")) != ("killed\n", "once\n"): see(f"killed: kills {text(work / 'kills')!r}, once {text(work / 'once')!r}")
 
-  work = case(base, "question", 'await prompt(str, "which one?", "@people")')
+  work = case(base, "question", 'await ask(str, "which one?", "@people")')
   holds(work, run(work), 1, err="nobody is there: which one?")
 
-  work = case(base, "unknown", "close(1)")
+  work = case(base, "unknown", "answer(1)")
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
-  work = case(base, "broken", 'close("never")')
-  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_GUEST": "/nowhere"}), 1, err="/nowhere/guest.wasm")
+  work = case(base, "broken", 'answer("never")')
+  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"}), 1, err="/nowhere/interpreter.wasm")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
-  left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
+  left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nanswer("early")')
   holds(left, run(left), 0, "early\n")
   (left / "over").touch()
 
-  cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nclose("never")')
+  cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nanswer("never")')
   client = subprocess.Popen(**where.command(["sh", "-c", f'echo $$ > run.pid; exec "{where.furb}" run --model scripted "the task"'], cut, {"WORDS": str(cut / "words")}), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   for _ in range(600):
     if (cut / "started").exists(): break
@@ -128,30 +128,30 @@ def reached(base, where, see, made):
     try: _, err = client.communicate(timeout=60)
     except subprocess.TimeoutExpired: client.kill(); return see(f"reached: {name} waits on after it was stopped")
     if client.returncode != 1 or "it was stopped" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
-  longs = 'await bash("echo > started; sleep 20; echo > late")\nclose("never")'
+  longs = 'await bash("echo > started; sleep 20; echo > late")\nanswer("never")'
 
-  work, away = made("long", longs), made("away", 'close("begun")')
+  work, away = made("long", longs), made("away", 'answer("begun")')
   client, name = runs(work)
-  wants("a word in its folder", furb(work, "say", "hello"), 1, name, "--in")
+  wants("a word in its folder", furb(work, "message", "hello"), 1, name, "--in")
   wants("the list", furb(away, "sessions"), 0, name, "the task")
-  wants("a name that nobody has", furb(away, "--in", "nobody", "say", "hello"), 1, "nobody", name)
-  wants("a word from another folder", furb(away, "--in", name.split("-")[-1], "say", "a word from afar"), 0)
+  wants("a name that nobody has", furb(away, "--in", "nobody", "message", "hello"), 1, "nobody", name)
+  wants("a word from another folder", furb(away, "--in", name.split("-")[-1], "message", "a word from afar"), 0)
   watch = subprocess.Popen(**where.command([where.furb, "--in", name, "watch"], away, {}), stdout=subprocess.PIPE, text=True)
   seen = ""
   while "a word from afar" not in seen and (line := watch.stdout.readline()): seen += line
   watch.kill(); watch.wait()
   if "a word from afar" not in seen: see(f"reached: who watches from another folder reads {seen[-300:]!r}")
-  wants("the end", furb(away, "--in", name, "stop"), 0, "stopped prompt")
+  wants("the end", furb(away, "--in", name, "stop"), 0, "stopped ask")
   stopped(client, name)
-  wants("a word after its end", furb(away, "--in", name, "say", "too late"), 1, "runs")
+  wants("a word after its end", furb(away, "--in", name, "message", "too late"), 1, "runs")
 
-  early = made("early", 'close("begun")')
-  wants("a command that nobody has, as the first word", furb(early, "say", "/nothing"), 1, "begins", "no command has the name /nothing")
-  wants("the first word of a folder", furb(away, "say", "hello"), 0, "begins")
-  wants("the second word of a folder", furb(away, "say", "hello again"), 0)
+  early = made("early", 'answer("begun")')
+  wants("a command that nobody has, as the first word", furb(early, "message", "/nothing"), 1, "begins", "no command has the name /nothing")
+  wants("the first word of a folder", furb(away, "message", "hello"), 0, "begins")
+  wants("the second word of a folder", furb(away, "message", "hello again"), 0)
   (away / "words").write_text(json.dumps(longs))
   client, name = runs(away)
-  wants("a word beside a run", furb(away, "say", "to the folder"), 0, name, "Others run there")
+  wants("a word beside a run", furb(away, "message", "to the folder"), 0, name, "Others run there")
   wants("the end of the second", furb(work, "--in", name, "stop"), 0, "stopped")
   stopped(client, name)
   end = f'for p in /proc/[0-9]*; do tr "\\0" " " < $p/cmdline | grep -q "serve {base}/[ae]" && kill -9 ${{p#/proc/}}; done; true' if where.box else f"pkill -9 -f 'serve {base}/[ae]'"

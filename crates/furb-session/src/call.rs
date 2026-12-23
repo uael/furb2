@@ -1,29 +1,29 @@
-//! act: what a mind asks of the world. Each act is read from its text once, into a type that needs no second check.
+//! call: what an agent asks of the world. Each call is read from its text once, into a type that needs no second check.
 use furb_config::Wish;
-use furb_machine::files::{Answer, Wanted};
+use furb_machine::files::{Outcome, Wanted};
 use furb_log::kind;
 use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};
 use std::collections::HashMap;
 
-/// Who asked: the prompt or the command whose program ran.
+/// Who asked: the ask or the command whose program ran.
 pub(crate) fn by(said: &str) -> Option<String> {
   serde_json::from_str::<Vec<Value>>(said).ok()?.get(1)?.as_str().map(str::to_owned)
 }
 
 /// Each kind with its words, in the order in which `text/engine.py` and the kits of furb send them. A word that an older engine
 /// does not send comes last and has a default, for a session keeps its engine until its text changes.
-macro_rules! acts {
+macro_rules! calls {
   ($($kind:literal $name:ident { $($(#[$note:meta])* $word:ident: $type:ty),* })*) => {
     $(#[derive(Debug, Deserialize)]
     pub(crate) struct $name { _kind: IgnoredAny, _by: IgnoredAny, $($(#[$note])* pub(crate) $word: $type),* })*
 
     #[derive(Debug)]
-    pub(crate) enum Act { $($name($name)),* }
+    pub(crate) enum Call { $($name($name)),* }
 
-    impl Act {
-      /// An act of a known kind with fitting words, or what its mind reads instead of a result.
-      pub(crate) fn of(said: &str) -> Answer<Self> {
+    impl Call {
+      /// A call of a known kind with fitting words, or what its agent reads instead of a result.
+      pub(crate) fn of(said: &str) -> Outcome<Self> {
         match kind(said) {
           $($kind => serde_json::from_str(said).map(Self::$name).map_err(|why| format!("{} takes other words: {why}", $kind)),)*
           other => Err(format!("nothing here answers {other}")),
@@ -33,19 +33,19 @@ macro_rules! acts {
   };
 }
 
-acts! {
+calls! {
   "bash" Bash { command: String, stdin: String, timeout: Option<f64>, cwd: String }
   "reply" Reply { model: String, same: usize, new: Vec<Box<RawValue>> }
-  "craft" Craft { code: String }
+  "first_programs" FirstPrograms { code: String }
   "read" Read { path: String, cwd: String }
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
-  "prompt" Prompt { to: String, shape: Value, text: Value, craft: Value }
-  "close" Close { id: String, value: Value }
+  "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
+  "answer" Answer { id: String, value: Value }
   "stop" Stop { id: String }
-  "tell" Tell { to: String, about: Value, text: Value }
-  "mind" Mind { name: String, source: String, model: Value, #[serde(default)] given: Value }
-  "minds" Minds {}
+  "say" Say { to: String, about: Value, text: Value }
+  "agent" Agent { name: String, source: String, model: Value, #[serde(default)] given: Value }
+  "agents" Agents {}
   "retire" Retire { name: String }
   "kit" Take { name: String }
   "model" Model { name: String }

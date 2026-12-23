@@ -1,6 +1,6 @@
 //! people: how the rights of a person change in a session that runs, and what ends with them.
 use super::{Name, Session, now};
-use crate::{Fault, Result, act::{self, Act}, people::needs};
+use crate::{Fault, Result, call::{self, Call}, people::needs};
 use furb_log::{Event, kind, who};
 use furb_machine::files::Answer;
 use furb_protocol::{May, Stage};
@@ -48,13 +48,13 @@ impl Session {
     Ok(())
   }
 
-  /// Who gave the command that made an act, when a command did.
-  pub(super) fn author(&self, act: &Name) -> Result<Option<String>> {
-    let row = self.open.get(act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
-    Ok(row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten())
+  /// Who gave the command that made a call, when a command did.
+  pub(super) fn author(&self, call: &Name) -> Result<Option<String>> {
+    let row = self.open.get(call).and_then(|said| call::by(said)?.strip_prefix("command")?.parse().ok());
+    Ok(row.map(|row| self.log.author(&call.0, row)).transpose()?.flatten())
   }
 
-  /// A command that the session does itself, so it acts also while a mind computes or cannot go on: `/allow bob read`.
+  /// A command that the session does itself, so it acts also while an agent computes or cannot go on: `/allow bob read`.
   pub(super) fn ordered(&mut self, event: &Event) -> Result<bool> {
     let Ok((kind, by, line)) = serde_json::from_str::<(String, String, String)>(&event.said) else { return Ok(false) };
     let words: Vec<&str> = line.split_whitespace().collect();
@@ -70,7 +70,7 @@ impl Session {
   }
 
   /// Change what somebody may do, at once, and say what he may do now. A key that the log holds already changes nothing.
-  fn allow(&mut self, by: &str, (name, may): (&str, &str), key: Option<&str>) -> Result<Answer<String>> {
+  fn allow(&mut self, by: &str, (name, may): (&str, &str), key: Option<&str>) -> Result<Outcome<String>> {
     let (name, may) = match self.people.gives(by, name, may) {
       Ok(right) => right,
       Err(why) => return Ok(Err(why)),
@@ -82,7 +82,7 @@ impl Session {
     Ok(Ok(format!("{name} may {} now", self.people.may(&name).word())))
   }
 
-  /// End what somebody has no right to any more: his windows, what his commands and his prompts still do, and each question that waits for him.
+  /// End what somebody has no right to any more: his windows, what his commands and his asks still do, and each question that waits for him.
   fn lost(&mut self, who: &str) -> Result<()> {
     let may = self.people.may(who);
     if may == May::Nothing {
@@ -92,40 +92,40 @@ impl Session {
       }
     }
     if may < May::Speak {
-      let asked: Vec<Name> = self.open.iter().filter(|(_, said)| matches!(Act::of(said), Ok(Act::Prompt(one)) if one.to == who)).map(|(act, _)| act.clone()).collect();
-      for act in asked {
-        self.end(&act, Err(format!("{who} may not answer any more: ask somebody else")), None);
+      let sent: Vec<Name> = self.open.iter().filter(|(_, said)| matches!(Call::of(said), Ok(Call::Ask(one)) if one.to == who)).map(|(call, _)| call.clone()).collect();
+      for call in asked {
+        self.end(&call, Err(format!("{who} may not answer any more: ask somebody else")), None);
       }
     }
-    let mut stops: Vec<Name> = self.log.unfinished(who)?.into_iter().filter(|(_, _, said)| may < needs(kind(said), said)).map(|(mind, name, _)| (mind, name)).collect();
+    let mut stops: Vec<Name> = self.log.unfinished(who)?.into_iter().filter(|(_, _, said)| may < needs(kind(said), said)).map(|(agent, name, _)| (agent, name)).collect();
     if may < May::Command {
-      for act in self.open.keys() {
-        if self.author(act)?.as_deref() == Some(who) {
-          stops.push(act.clone());
+      for call in self.open.keys() {
+        if self.author(call)?.as_deref() == Some(who) {
+          stops.push(call.clone());
         }
       }
     }
-    for (mind, name) in stops {
-      if self.minds.contains_key(&mind) {
-        self.hear(&mind, Event { mind: mind.clone(), said: json!(["stop", name]).to_string(), ..Event::default() });
+    for (agent, name) in stops {
+      if self.agents.contains_key(&agent) {
+        self.receive(&agent, Event { agent: agent.clone(), said: json!(["stop", name]).to_string(), ..Event::default() });
       }
     }
     Ok(())
   }
 
-  /// What an act of a mind asks about the people.
-  pub(super) fn peopled(&mut self, act: &Name, asked: &Act) -> Result<()> {
-    let got = if let Act::Allow(one) = asked {
-      let by = self.author(act)?.unwrap_or_else(|| act.0.clone());
+  /// What a call of an agent asks about the people.
+  pub(super) fn peopled(&mut self, call: &Name, asked: &Call) -> Result<()> {
+    let got = if let Call::Allow(one) = asked {
+      let by = self.author(call)?.unwrap_or_else(|| call.0.clone());
       self.allow(&by, (&one.who, &one.may), None)?
     } else {
       Ok(self.people.list(now()))
     };
-    self.end(act, got.map(Value::String), None);
+    self.end(call, got.map(Value::String), None);
     Ok(())
   }
 
-  /// Why an event of a person counts no more, when he lost its right after he said it and before a mind heard it.
+  /// Why an event of a person counts no more, when he lost its right after he said it and before an agent heard it.
   pub(super) fn denied(&self, event: &Event) -> Option<String> {
     let who = event.key.as_deref().and_then(who)?;
     let may = needs(kind(&event.said), &event.said);

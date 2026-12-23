@@ -7,14 +7,14 @@ async def invite(who, *, may="speak"):
   await allow(name, may)
   return await _keys(name, key, True)
 
-# What follows is in no text that you read at your start. await read("furb:kits/invite/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/invite/agent.py", span()) shows it.
 def _keys(name, key, lets):
   """Look whether these keys can be his, and give them. With lets, let them in and say how he comes: only once he has the right, since a key that no session wants goes."""
   words = name.removeprefix("@"), key, lets
   def made(got):
     if got[0]: raise Refused(got[1].strip())
     return got[1].strip()
-  return act("bash", "python3 -I -", f"{_SCRIPT}\nmain{words!r}", 60, ".", made=made)
+  return call("bash", "python3 -I -", f"{_SCRIPT}\nmain{words!r}", 60, ".", made=made)
 
 _SCRIPT = r'''
 import fcntl, glob, os, pwd, re, socket, sqlite3, subprocess, sys, tempfile, urllib.parse
@@ -25,23 +25,23 @@ home = moved or user + "/.furb"
 file = os.path.realpath(home + "/authorized_keys" if moved else user + "/.ssh/authorized_keys")
 
 def held(line):
-  """The key of a line, and the guest whose it is when furb wrote it."""
+  """The key of a line, and the interpreter whose it is when furb wrote it."""
   key = None if line.lstrip().startswith("#") else re.search(rf"(?:^|\s){KIND}\s+(\S+)", line)
-  guest = re.search(r" furb:(\S+)$", line) if line.startswith("restrict,command=") else None
-  return key and key[2], guest and guest[1]
+  interpreter = re.search(r" furb:(\S+)$", line) if line.startswith("restrict,command=") else None
+  return key and key[2], interpreter and interpreter[1]
 
 def opens(name):
-  """What a login with the key of a guest runs, whatever he asks for: he gets no shell, and his name comes from his key."""
-  words = [(f"{k}=", os.environ[k]) for k in ("FURB_HOME", "FURB_ROOT", "FURB_GUEST") if os.environ.get(k)]
+  """What a login with the key of an interpreter runs, whatever he asks for: he gets no shell, and his name comes from his key."""
+  words = [(f"{k}=", os.environ[k]) for k in ("FURB_HOME", "FURB_ROOT", "FURB_INTERPRETER") if os.environ.get(k)]
   words = [("env", "")] * bool(words) + words + [("", home + "/furb")]
   for _, word in words:
     if re.search(r"['\"\\\n]", word): sys.exit(f"no login can run {word!r}: a path with quotes or a backslash is lost on its way")
   return " ".join(k + f"'{word}'" * bool(word) for k, word in words) + f" door {name}"
 
-def wanted(guest):
+def wanted(interpreter):
   """Whether a session lets him in. One that cannot be read keeps him."""
   for log in glob.glob(glob.escape(home) + "/sessions/*/log"):
-    try: row = sqlite3.connect(f"file:{urllib.parse.quote(log)}?mode=ro", uri=True).execute("select json_extract(said, '$[2]') from fact where mind = '' and kind = 'right' and json_extract(said, '$[1]') = ? order by row desc limit 1", ["@" + guest]).fetchone()
+    try: row = sqlite3.connect(f"file:{urllib.parse.quote(log)}?mode=ro", uri=True).execute("select json_extract(said, '$[2]') from entry where agent = '' and kind = 'right' and json_extract(said, '$[1]') = ? order by row desc limit 1", ["@" + interpreter]).fetchone()
     except sqlite3.Error: return True
     if row and row[0] != "nothing": return True
   return False
@@ -74,19 +74,19 @@ def main(name, given, lets):
     except FileNotFoundError: old = ""
     rows, new = old.removesuffix("\n").split("\n") if old else [], []
     for bare, key in keys.items():
-      at, guest = next(((n, held(row)[1]) for n, row in enumerate(rows, 1) if held(row)[0] == bare), (0, None))
+      at, interpreter = next(((n, held(row)[1]) for n, row in enumerate(rows, 1) if held(row)[0] == bare), (0, None))
       if not at: new.append(f'restrict,command="{opens(name)}" {key} furb:{name}')
-      elif not guest: sys.exit(f"this key opens your whole account already, at {file}:{at}, so who holds it comes in as you. Take that line out first, or take another key of {name}")
-      elif guest != name: sys.exit(f"this key is that of {guest} already, and a key names one person")
+      elif not interpreter: sys.exit(f"this key opens your whole account already, at {file}:{at}, so who holds it comes in as you. Take that line out first, or take another key of {name}")
+      elif interpreter != name: sys.exit(f"this key is that of {interpreter} already, and a key names one person")
     if not keys and all(held(row)[1] != name for row in rows): sys.exit(f"give his public key as well: /invite {name} github:<his name there>, or /invite {name} ssh-ed25519 AAAA...")
     if not lets: return print(*keys.values(), sep="\n")
-    stays = {guest: guest == name or wanted(guest) for guest in {held(row)[1] for row in rows} - {None}}
+    stays = {interpreter: interpreter == name or wanted(interpreter) for interpreter in {held(row)[1] for row in rows} - {None}}
     text = "\n".join([row for row in rows if stays.get(held(row)[1], True)] + new) + "\n"
     if text != old: replace(text)
   host, folder = socket.gethostname(), os.getcwd()
   if (folder + "/").startswith(user + "/"): folder = "~" + folder[len(user):]
   print(f"{name} comes in with:\n    furb {pwd.getpwuid(os.getuid()).pw_name}@{host}:{folder}\n{host} is what this machine calls itself: any name or address by which his machine reaches it works too.")
-  print("He reads all that was said here. A mind does what it is asked with your files and commands, so let only somebody speak whom you trust with them.")
+  print("He reads all that was said here. An agent does what it is asked with your files and commands, so let only somebody speak whom you trust with them.")
   try: socket.create_connection(("127.0.0.1", 22), 1).close()
   except OSError: print("This machine takes no ssh yet. On a Mac: System Settings, General, Sharing, Remote Login. On Linux: sudo systemctl enable --now ssh")
 '''

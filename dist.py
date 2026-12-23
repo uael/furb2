@@ -1,8 +1,8 @@
-"""dist: the folder of furb for Linux on arm64, which stands anywhere: a static program with the guest, the texts and the kits beside it.
+"""dist: the folder of furb for Linux on arm64, which stands anywhere: a static program with the interpreter, the texts and the kits beside it.
 
   python3 dist.py [OUT]    OUT is target/linux when none is named
 
-It builds on a Mac on arm64, as the guest does, with zig for the C of the dependencies."""
+It builds on a Mac on arm64, as the interpreter does, with zig for the C of the dependencies."""
 import os, pathlib, shutil, subprocess, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent
@@ -29,8 +29,8 @@ def tool(name, text):
 def main():
   out = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "target/linux").resolve()
   if out.exists() and not (out / "text/engine.py").exists(): sys.exit(f"{out} holds no folder of furb, so it stays: name another one")
-  guest = pathlib.Path.home() / ".cache/furb-v2/guest"
-  ran("guest/build.sh")
+  interpreter = pathlib.Path.home() / ".cache/furb-v2/interpreter"
+  ran("interpreter/build.sh")
   ran("rustup", "target", "add", "--toolchain", "1.100.1", TARGET)
   under = TARGET.replace("-", "_")
   env = {f"CC_{under}": tool("zig-cc", CC), f"AR_{under}": tool("zig-ar", '#!/bin/sh\nexec zig ar "$@"\n'),
@@ -38,16 +38,16 @@ def main():
   build = ["nice", "-n", "19", *CARGO, "build", "-j", "4", "-p", "furb"]
   with alone():
     ran(*build, "--release", "--target", TARGET, **env)
-    ran(*build)  # the one for this machine, which compiles the guest for the target
+    ran(*build)  # the one for this machine, which compiles the interpreter for the target
 
   new = out.with_name(out.name + ".new")
   if new.exists(): shutil.rmtree(new)
-  files = {name: ROOT / name for name in ran("git", "ls-files", "text", "kits", "guest/kernel.py").splitlines()}
-  files |= {"furb": ROOT / "target" / TARGET / "release/furb", "guest/guest.wasm": guest / "guest.wasm", "guest/library.json": guest / "library.json"}
+  files = {name: ROOT / name for name in ran("git", "ls-files", "text", "kits", "interpreter/kernel.py").splitlines()}
+  files |= {"furb": ROOT / "target" / TARGET / "release/furb", "interpreter/interpreter.wasm": interpreter / "interpreter.wasm", "interpreter/library.json": interpreter / "library.json"}
   for name, source in files.items():
     (new / name).parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(source, new / name)
-  ran(str(ROOT / "target/debug/furb"), "compile", str(new / "guest"), TARGET)
+  ran(str(ROOT / "target/debug/furb"), "compile", str(new / "interpreter"), TARGET)
   if out.exists(): shutil.rmtree(out)
   new.rename(out)
   print(f"{out}: {sum(f.stat().st_size for f in out.rglob('*') if f.is_file()) / 1e6:.1f} MB in {len(files) + 1} files")

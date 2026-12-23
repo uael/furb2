@@ -38,7 +38,7 @@ fn all(home: &Path) -> Vec<One> {
   let mut all: Vec<One> = fs::read_dir(home.join("sessions")).into_iter().flatten().flatten().filter_map(|one| {
     let (at, first) = Log::glance(&one.path().join("log")).ok()?;
     let folder = fs::read_to_string(one.path().join(FOLDER)).ok().map(PathBuf::from);
-    Some(One { name: one.file_name().to_string_lossy().into_owned(), folder, runs: UnixStream::connect(one.path().join("door")).is_ok(), at, first })
+    Some(One { name: one.file_name().to_string_lossy().into_owned(), folder, runs: UnixStream::connect(one.path().join("socket")).is_ok(), at, first })
   }).collect();
   all.sort_by_key(|one| (!one.runs, Reverse(one.at.to_bits())));
   all

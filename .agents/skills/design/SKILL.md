@@ -4,7 +4,7 @@ description: Use when you design, change or judge a part of furb v2, or when one
 ---
 # The design of furb v2
 
-A session is a room. People and chains talk and work in it. A chain is a model with a living Python: each of its replies is a
+A session is a room. People and agents talk and work in it. An agent is a model with a living Python: each of its replies is a
 program, and the names that it binds stay. One daemon owns every session, and each client reads and speaks through one door.
 
 This is the best answer so far to `AGENTS.md`, and nothing more. The criteria hold and the design moves: when a decision keeps one of
@@ -14,10 +14,10 @@ The decisions that could fall first, with what would show it:
 
 | Decision | It falls when | Then |
 |---|---|---|
-| Python in a WebAssembly guest | A session of real size opens slowly after a new guest, many live chains take too much memory, or our own build does not repeat | One native process for each chain |
+| Python in a WebAssembly interpreter | A session of real size opens slowly after a new interpreter, many live agents take too much memory, or our own build does not repeat | One native process for each agent |
 | Each ask sends the whole conversation to the program of Claude | Less than 95% of the input comes from its cache | A provider that keeps its process open |
 | The rules live in Python that the model reads | A model works better on real tasks with a description of the verbs | A shorter text, and the rules in the kernel |
-| The window is a heap of its own | A key needs more than a frame of 16 ms at a real size | A part runs in Rust, and kits fill places |
+| The window is a sandbox of its own | A key needs more than a frame of 16 ms at a real size | A widget runs in Rust, and kits fill places |
 
 Each decision below stands with its options and a weight from 0 to 100. When two options are close, the one that leaves fewer classes of
 bugs possible wins.
@@ -28,147 +28,147 @@ bugs possible wins.
 
 | Option | Weight | Why |
 |---|---|---|
-| **Stock CPython as a WebAssembly guest in the daemon** | 86 | No clock, chance, file or address enters but by a recorded event, so a past word cannot read the present. Words that wait survive a KILL. A copy of a chain takes its running words too. A step that goes wrong is undone. An open runs no past word again. |
-| One native CPython process for each chain, which outlives the daemon | 72 | Native speed. In the sketch, 21 of 27 plain reads gave another value in a new process, so it needs a guard, and the guard had a hole. A lost process runs every past word again. |
-| One native process for each chain, a child of the daemon | 68 | One path for each start, but its cost grows with the past. |
+| **Stock CPython as a WebAssembly interpreter in the daemon** | 86 | No clock, chance, file or address enters but by a recorded event, so a past program cannot read the present. Programs that wait survive a KILL. A copy of an agent takes its running programs too. A step that goes wrong is undone. An open runs no past program again. |
+| One native CPython process for each agent, which outlives the daemon | 72 | Native speed. In the sketch, 21 of 27 plain reads gave another value in a new process, so it needs a guard, and the guard had a hole. A lost process runs every past program again. |
+| One native process for each agent, a child of the daemon | 68 | One path for each start, but its cost grows with the past. |
 | Monty as published | 45 | Parts of Python are missing. |
 | Lua | 30 | Models know Python better [inferred]. |
 
-The price: on one mixed computation, the guest took 82 ms and native Python 36 ms. A word has no compiled package such as numpy.
-A heap loads only in the guest that made it, so a session names its guest by digest and keeps it. It moves to another guest by a
-replay from its first event, when each act comes out equal.
+The price: on one mixed computation, the interpreter took 82 ms and native Python 36 ms. A program has no compiled package such as numpy.
+A sandbox loads only in the interpreter that made it, so a session names its interpreter by digest and keeps it. It moves to another interpreter by a
+replay from its first event, when each call comes out equal.
 
 The project before furb, sabre, also ran stock CPython in WebAssembly with fuel, and left it for Monty. Its interpreter was kept shut by
-patches from inside, where here the host gives each import of the guest. Read that machine before the host of v2 is written.
+patches from inside, where here the host gives each import of the interpreter. Read that machine before the host of v2 is written.
 
 ### 2. The one truth
 
-One SQLite file for each session. Its log holds each event that a chain heard, and each act that this event caused. The pages of a
-heap stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
+One SQLite file for each session. Its log holds each event that an agent heard, and each call that this event caused. The pages of a
+sandbox stand beside it as a cache: they can be thrown away, and a check compares them with the log byte for byte. A long text stands
 once, by its digest. Everything else derives from the log.
 
 The file carries the version of its tables (93). A start brings an older log up in one transaction, and it refuses a log of a newer furb,
 which stays as it is. Refused: to look at each start which column is missing (45), since an older furb then writes into a log that it does
 not understand.
 
-Refused: a heap as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
+Refused: a sandbox as the only truth (20), since nobody can read it. A text file of lines (58), since it has no transaction and no key.
 
 ### 3. A step
 
-An event, the acts that it caused and the state of each open prompt stand in one transaction, or none of them does. The changed pages
-follow when the events since the last save pass a bound, or when the chain rests (88, against 60 for a save at each step).
-What a word does between two awaits is thus one step. When a step runs past its limit or breaks a law of the door, its transaction
-goes back, the log keeps the event as cut, and the chain hears why. The heap then opens again from its pages and the few events after
+An event, the calls that it caused and the state of each open ask stand in one transaction, or none of them does. The changed pages
+follow when the events since the last save pass a bound, or when the agent rests (88, against 60 for a save at each step).
+What a program does between two awaits is thus one step. When a step runs past its limit or breaks a law of the door, its transaction
+goes back, the log keeps the event as cut, and the agent hears why. The sandbox then opens again from its pages and the few events after
 them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
 
-After a cut the same mind goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
-event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only a
-mind that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
+After a cut the same agent goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
+event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only an
+agent that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
 bad event would then cost all that runs. To halt after two tries (10), since one bad wait then ends a session.
 
 Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
 two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
 who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
 
-The collector of Python runs only while code of a program or of a kit runs, never in a loop of the kernel or in `turn()` (88). It runs the
-cleanup of lost programs at any line, and that can start an act in the middle of a loop over the acts. What a program calls copies its list first.
-Refused: such copies alone (50), since the next loop forgets one. No collector (30), since the heap then only grows.
+The collector of Python runs only while code of a program or of a kit runs, never in a loop of the kernel or in `ask_model()` (88). It runs the
+cleanup of lost programs at any line, and that can start a call in the middle of a loop over the calls. What a program calls copies its list first.
+Refused: such copies alone (50), since the next loop forgets one. No collector (30), since the sandbox then only grows.
 
 A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
 Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
 hides one of its parts lies to `stop()` and to a count. A stop of a program that waits for others ends that program alone (90). As asyncio
 has it (35), one stop ended all that it waited for, and the program itself went on.
 
-### 4. The name of an act
+### 4. The name of a call
 
-The place of its row in the log (90). No counter exists, so two acts can never share a name, also across chains and copies.
-Refused: a counter in the heap (70), since a copy repeats it. The word, the task and the place (60), since it is long and only needed
-where words run again.
+The place of its row in the log (90). No counter exists, so two calls can never share a name, also across agents and copies.
+Refused: a counter in the sandbox (70), since a copy repeats it. The word, the task and the place (60), since it is long and only needed
+where programs run again.
 
-An act that makes a mind stays open until the birth of that mind stands in the log, and the birth is the first event that the mind hears.
-A kill between the two brings the birth with the next start, so no copy ever takes itself for its source.
+A call that makes an agent stays open until the creation of that agent stands in the log, and the creation is the first event that the agent hears.
+A kill between the two brings the creation with the next start, so no copy ever takes itself for its source.
 
 ### 5. Where the rules of a session live
 
-In the Python text that the model reads and that runs in its heap (82). A chain can read the rule that wakes it, and change it with no
-build. Rust checks what comes out at the door: each step must give each open prompt exactly one state, and a wait must name its acts.
-Refused: all rules in Rust (68), since chains could then be no kit and each change would need a build. A judge process beside the
-chain (55), since it is one more truth.
+In the Python text that the model reads and that runs in its sandbox (82). An agent can read the rule that wakes it, and change it with no
+build. Rust checks what comes out at the socket: each step must give each open ask exactly one state, and a wait must name its calls.
+Refused: all rules in Rust (68), since agents could then be no kit and each change would need a build. A judge process beside the
+agent (55), since it is one more truth.
 
-**The awareness rule** decides where each piece of code lives. Code that helps a model to understand itself, and that can run in the heap,
+**The awareness rule** decides where each piece of code lives. Code that helps a model to understand itself, and that can run in the sandbox,
 is Python in the text that the model reads. The kernel and Rust keep only what cannot run there, or what would teach a model nothing.
-What code can say, no prose says again: the doctrine holds only the habits that no code can hold.
+What code can say, no prose says again: the instructions hold only the habits that no code can hold.
 
 ### 6. Who speaks next
 
-Each open prompt is exactly one of these: it is due, its word runs, it waits on named acts, or it waits on a person. One function gives
+Each open ask is exactly one of these: it is due, its program runs, it waits on named calls, or it waits on a person. One function gives
 that state after each event. Its result is recorded, and each client shows that value and computes none.
 
 ### 7. What runs outside
 
-A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a keeper runs it: a process of its own that no end of
-the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the keeper
+A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
+the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A keeper
+second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. A supervisor
 that was killed before it wrote down what it began is no gap: it led a session of its own, so the next one finds the command by that.
 
-A stop is a fact before it is done. An act that was told to stop stays open until its job has ended, and a job that has no folder yet never
+A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
 starts, since only the loop of the session starts one, after it read that no stop stands. The log is the truth of a stop, and the mark in
 the folder is its trace: a start of the daemon writes a mark that a kill kept back, and never runs that job.
 
 ### 8. The room
 
-Each message says who said it, to whom it goes, and what it is about: an act, a place in a file, or nothing. The daemon writes the
-author from the connection. The sender names the reader, so people can talk without waking a model, and a chain hears that talk later as
+Each message says who said it, to whom it goes, and what it is about: a call, a place in a file, or nothing. The daemon writes the
+author from the connection. The sender names the reader, so people can talk without waking a model, and an agent hears that talk later as
 one block. A thread is a kit that groups messages by what they are about (89 for the room, 38 for threads in the core).
 
 ### 9. The core and its kits
 
-The core holds words, acts, prompts, crafted first replies, the room and who speaks next. Chains, compaction, memory, skills, each
-provider and each view are kits, and they use the same door as the kit of a stranger. The core answers a prompt with no kit loaded.
+The core holds programs, calls, asks, crafted first replies, the room and who speaks next. Agents, compaction, memory, skills, each
+provider and each view are kits, and they use the same door as the kit of a stranger. The core answers an ask with no kit loaded.
 
 The core names none of them and works without any. A kit is a folder that holds all that it brings, and a built-in kit is no other thing:
 
 | File | What it holds |
 |---|---|
-| `mind.py` | Its code in the Python of each mind, which is also what a model reads of it |
-| `window.py` | Its parts of the window |
+| `agent.py` | Its code in the Python of each agent, which is also what a model reads of it |
+| `window.py` | Its widgets of the window |
 | `skills/` | The texts that a model loads when a task needs them |
-| a program | What answers its acts outside, such as a provider of models |
+| a program | What answers its calls outside, such as a provider of models |
 | `kit.toml` | What it is for, its program and its settings with their defaults |
 | `check.py` | Its laws over random orders of events, with the faults that they must see |
 
-No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another mind asks for a mind.
+No door of the core is made for one kit. A kit that needs files asks for files, and one that needs another agent asks for an agent.
 
-A skill can bring code too. Its frontmatter names a file of its folder under `metadata`, as `furb: code.py`, and reading the skill on a
-chain runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
+A skill can bring code too. Its frontmatter names a file of its folder under `metadata`, as `furb: code.py`, and reading the skill on an
+agent runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
 of skills marks such a skill, so nobody loads code without seeing it. Other programs that read skills should pass over `metadata`.
 
-#### Chains, all of them in the kit `chains`
+#### Agents, all of them in the kit `agents`
 
-His words: "chains are way too poor and just one functions to impl whole chains mechanism looks weird, the impl might havz leaked in the rust
-code, which is bad. where are filters and forks and all superpowers ?" The core knows minds, since it must open, copy and end heaps. What a
-mind is for stands in the kit alone.
+His words: "chains are way too poor and just one functions to impl whole agents mechanism looks weird, the impl might havz leaked in the rust
+code, which is bad. where are filters and forks and all superpowers ?" The core knows agents, since it must open, copy and end sandboxes. What an
+agent is for stands in the kit alone.
 
 | Option | Weight | Why |
 |---|---|---|
-| **A verb for each intent: `chain` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh chain cannot be written. |
-| One `chain(label, source, model, keep, craft)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
-| `consult` with the words of both | 58 | Six words, and each new word of a chain comes twice. It takes a chain instead: `consult(bool, question, fork(keep=...))`. |
-| `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `turns` says each, and a name for it costs tokens in every mind. |
+| **A verb for each intent: `start_agent` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh agent cannot be written. |
+| One `start_agent(label, source, model, keep, first_programs)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
+| `consult` with the words of both | 58 | Six words, and each new word of an agent comes twice. It takes an agent instead: `consult(bool, question, fork(keep=...))`. |
+| `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `history` says each, and a name for it costs tokens in every agent. |
 
 | Power of furb-land | Its place here |
 |---|---|
-| A fork with a filter | `fork(keep=lambda turns: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
-| A fork of another chain | `fork(source="reader")`: one mind reads much, and each fork of it starts from that for the price of a cached read |
-| Setup turns | `craft=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
-| A jump to a fresh chain | `forget(keep, text)` in place: names, prompts and programs stay, so nothing has to move. `handover()` when someone else goes on |
-| Names, and who made it | The name is given once in a session and never again. `minds()` gives the source and the maker |
-| Answers to who asked | `prompt(shape, message, name)`: who waits hears the answer, or that the chain ended or cannot go on |
-| A prompt on another chain with another model | `chain(label, "haiku")`. A fork keeps the model of its source unless told |
-| The past of a chain, also of one that ended | `read("mind:reader", show)` |
+| A fork with a filter | `fork(keep=lambda history: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
+| A fork of another agent | `fork(source="reader")`: one agent reads much, and each fork of it starts from that for the price of a cached read |
+| Setup turns | `first_programs=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
+| A jump to a fresh agent | `forget(keep, text)` in place: names, asks and programs stay, so nothing has to move. `handover()` when someone else goes on |
+| Names, and who made it | The name is given once in a session and never again. `agents()` gives the source and the maker |
+| Answers to who asked | `ask(type, message, name)`: who waits hears the answer, or that the agent ended or cannot go on |
+| An ask on another agent with another model | `start_agent(label, "haiku")`. A fork keeps the model of its source unless told |
+| The past of an agent, also of one that ended | `read("agent:reader", show)` |
 
-A `consult` that is stopped before its chain is born still ends that chain, since nobody else knows its name. `check/apart.py` holds that no
+A `consult` that is stopped before its agent is created still ends that agent, since nobody else knows its name. `check/apart.py` holds that no
 Rust spells a verb of a kit.
 
 ### 10. Providers of models
@@ -179,41 +179,41 @@ after a compaction.
 
 A model that writes on past its program makes up the results that it waits for. The provider ends the reply there, says so in a comment of
 the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
-the doctrine alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
+the instructions alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
-### 11. The door
+### 11. The socket
 
-One socket. A client asks for the facts from a number on, and says events. Fields are only added, an unknown one is ignored, and an
-unknown request is refused alone by its name. No version ends a connection. The door carries facts and never a layout.
+One socket. A client asks for the entries from a number on, and says events. Fields are only added, an unknown one is ignored, and an
+unknown request is refused alone by its name. No version ends a connection. The socket carries entries and never a layout.
 
 ### 12. The window
 
 | Option | Weight | Why |
 |---|---|---|
-| **The window is a heap of its own: its parts are Python, and Rust lays out and draws** | 88 | The parts of furb and those of a kit are the same thing, so a kit can change all that a person sees. A fault ends one step and never the window. A new part needs no build. |
-| A view runs in a copy of the heap of the chain | 64 | It sees the names of the chain, but each key needs a copy and a way through the daemon. |
+| **The window is a sandbox of its own: its widgets are Python, and Rust lays out and draws** | 88 | The parts of furb and those of a kit are the same thing, so a kit can change all that a person sees. A fault ends one step and never the window. A new widget needs no build. |
+| A view runs in a copy of the sandbox of the agent | 64 | It sees the names of the agent, but each key needs a copy and a way through the daemon. |
 | Rust draws the window, and a kit fills named places | 48 | Safe and simple, but each new wish waits for a new place. |
 | Code of the kit runs free in the client, as in Pi | 40 | The most freedom, but a fault stops the window, and a part can reach the whole machine. |
 
-- Each window runs one heap in the guest of decision 1. Its events are the facts of the session, keys, clicks, the size and the time. It
-  gives back a tree of parts, and what the person sends.
+- Each window runs one sandbox in the interpreter of decision 1. Its events are the entries of the session, keys, clicks, the size and the time. It
+  gives back a tree of widgets, and what the person sends.
 - Each part has a public name, also each part of furb. A kit adds one beside it, wraps it, replaces it or hides it, by that name. When two
   kits replace the same part, a stated order decides, and the window names the other.
-- A part can hold keys and state, and it can be a command, a completion, an overlay, a dialog, a theme, the look of an act or a message,
+- A widget can hold keys and state, and it can be a command, a completion, an overlay, a dialog, a theme, the look of a call or a message,
   and the input itself.
 - Rust keeps the layout, the width of a text, the terminal and images. One layout function alone hides rows, and it says how many.
 - Only a step that a key or a click began can send something in the name of the person.
-- A kit has one file for the chain and one for the window, since they run in two heaps. They speak by events, and by nothing else.
+- A kit has one file for the agent and one for the window, since they run in two sandboxes. They speak by events, and by nothing else.
 
 In the input, one sign opens each kind of name, and completes it as it is typed:
 
 | Sign | What it names |
 |---|---|
 | `/` | A command, of furb or of a kit. It acts at once, and no model reads it |
-| `$` | A skill. The chain reads it, with its code, before it answers the message |
-| `@` | A person, a chain, or a file with its lines |
+| `$` | A skill. The agent reads it, with its code, before it answers the message |
+| `@` | A person, an agent, or a file with its lines |
 
-`$` counts only before the name of a skill that the chain can load, so a text such as `$HOME` stays a text.
+`$` counts only before the name of a skill that the agent can load, so a text such as `$HOME` stays a text.
 
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
@@ -221,9 +221,9 @@ The price is about 32 MB for each window.
 
 ### 13. How v2 improves itself
 
-`trial()` plays the log of a real session again on another text, in a heap that is thrown away, with no model and no command. `change()`
-then gives that text to the open session and cuts no word. The kernel changes in an open heap too: `guest/renew.py` comes as an event that a
-kernel of any age takes, and an act under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
+`test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
+then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `interpreter/renew.py` comes as an event that a
+kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
 of the daemon opens a copy of the sessions first, and the last good build stays beside it.
 
 ### 14. What stays out until the core holds
@@ -235,33 +235,33 @@ A shape carries its version from the start, so a reader for an older one has a p
 
 | Option | Weight | Why |
 |---|---|---|
-| **Time is a value of each event, and a deadline is an act** | 91 | The core never reads a clock. A replay gets the same times, and a test moves time by a number. |
+| **Time is a value of each event, and a deadline is a call** | 91 | The core never reads a clock. A replay gets the same times, and a test moves time by a number. |
 | Order alone, with no time in the core | 48 | The purest form. But `sleep`, a timeout and a retry at the reset of a limit then need a timer of their own in each part outside. |
-| The core reads the clock where it needs it | 6 | A past word then reads the present, and a test must wait. |
+| The core reads the clock where it needs it | 6 | A past program then reads the present, and a test must wait. |
 
 Four rules follow:
 
 - Order comes from the row of the log and never from a time, so a clock that moves back changes no order. The daemon gives no event an
   earlier time than the one before it.
-- Only a deadline that a word or a person asked for can wake anything. No rule reads how old a thing is, so silence is never a signal.
+- Only a deadline that a program or a person asked for can wake anything. No rule reads how old a thing is, so silence is never a signal.
 - The limit of a command belongs to its job, which counts only while the machine is awake. A `sleep` names a moment, so it ends when that
   moment has passed, also after the machine slept.
-- The limit of a step is fuel: a count of the instructions that the guest ran, never a time (87, against 62 for a clock of the daemon). A
+- The limit of a step is fuel: a count of the instructions that the interpreter ran, never a time (87, against 62 for a clock of the daemon). A
   busy machine then never cuts a good step, the same step ends at the same instruction on each machine, and a test can bound the work of a
   step by a number. The computation of decision 1 took 1.56 times as long with fuel, and 1.3 times with a clock. The log still says
   that a step was cut, since another version of the engine may count otherwise.
 
-The price: time stands still inside a step. A word that times a loop of its own reads zero, and it measures with a command instead.
+The price: time stands still inside a step. A program that times a loop of its own reads zero, and it measures with a command instead.
 
 ### 16. Compaction
 
 | Option | Weight | Why |
 |---|---|---|
 | **One door in the core, `forget(keep, text)`, and the policy in a kit** | 90 | The past of a model changes in one place only. What people said and what is still open stays by itself, whatever a kit asks. |
-| All of it in a kit, which writes the list of turns | 52 | Each other kit could then change the past too, and nothing guards an open prompt. |
+| All of it in a kit, which writes the list of turns | 52 | Each other kit could then change the past too, and nothing guards an open ask. |
 | All of it in the core | 45 | When to compact and what to keep are matters of taste, and each change would be one of the core. |
 
-The door runs no word and changes no name, act or prompt. Each kit hears that it happened, so memory knows which texts the model no longer
+The socket runs no program and changes no name, call or ask. Each kit hears that it happened, so memory knows which texts the model no longer
 holds. The kit decides when, asks the model what to keep, and has its own parts in the window.
 
 ### 17. When a reply runs
@@ -271,8 +271,8 @@ holds. The kit decides when, asks the model what to keep, and has its own parts 
 | **Each statement runs as soon as it is complete, while the model still writes** | 86 | Commands start early, and a fault stops the reply before the model writes the rest. |
 | The reply runs once it is whole | 64 | Simpler, and a reply with a fault of form runs nothing. But each long reply delays its own work. |
 
-The parser of the guest alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
-reply is cut, its word is exactly the statements that ran, and the model is told where it stopped.
+The parser of the interpreter alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
+reply is cut, its program is exactly the statements that ran, and the model is told where it stopped.
 
 ### 18. Configuration
 
@@ -312,18 +312,18 @@ What the build added:
 - A secret reaches the program of a kit as its place, and only that program reads it. A command that holds the secret itself is refused before
   the log has it. A program or a message that spells a secret out stands in the log, since the log keeps each word: give the place.
 
-### 19. How a mind runs
+### 19. How an agent runs
 
-One loop runs all of a mind, one piece at a time, so between two awaits no other program changes a name. In furb-land the rules below were
+One loop runs all of an agent, one piece at a time, so between two awaits no other program changes a name. In furb-land the rules below were
 spread over local state: 55 repairs concern who speaks next, 10 a wait that cannot end, and 9 a close that ended work.
 
 | Question | Rule | Weight, and the strongest other |
 |---|---|---|
 | A reply | It is a program with a task of its own. It can wait for hours while later replies run beside it | 90. One program at a time (45): the model could answer nobody while it waits |
-| Work in the background | An act starts when it is made. When no program awaits it, its end is told once, as soon as no program of its prompt runs | 80. Told at once (58): a reply is paid for a result that the program was about to await |
-| Who is asked | A prompt with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
+| Work in the background | A call starts when it is made. When no program awaits it, its end is told once, as soon as no program of its ask runs | 80. Told at once (58): a reply is paid for a result that the program was about to await |
+| Who is asked | An ask with news, or one for which nothing runs. One reply at a time, and who was asked last waits longest. A message of a person comes before all | 88. Strict turns (70): a person waits behind the work |
 | A message during work | The model reads it at its next reply, also while programs run. It cuts neither the reply that is written nor a program | 84. Cut the reply (52): what was written is paid and lost. Wait for the programs (10) |
-| A stop | `stop(name)` ends one program or one act. A person can do the same, or stop a whole prompt with all that runs for it | 88. Only a whole prompt (50): a change of course then ends good work too |
+| A stop | `stop(name)` ends one program or one call. A person can do the same, or stop a whole ask with all that runs for it | 88. Only a whole ask (50): a change of course then ends good work too |
 | A close | It is an answer and ends no work. What still runs goes on, and the room hears its end | 86. It ends what was started (40): work that was given away dies |
 | A fault | It ends its program alone, with the line and the cause. Names and other programs stay | 92 |
 | A wait that nothing can end | The program is stopped and told why | 90. Wait for ever (0) |
@@ -333,8 +333,8 @@ spread over local state: 55 repairs concern who speaks next, 10 a wait that cann
 
 What the model must see of this, beside the code itself:
 
-- The last line of each turn names what still runs for that prompt and since when, so it never has to guess or to ask.
-- A path that starts with `furb:` reads any file that furb ships, the kernel too, so a mind can look up each thing that its text leaves out.
+- The last line of each turn names what still runs for that ask and since when, so it never has to guess or to ask.
+- A path that starts with `furb:` reads any file that furb ships, the kernel too, so an agent can look up each thing that its text leaves out.
 - The criterion `self-aware` asks a model about these rules, and a wrong answer is a fault of the text.
 
 Each of these rules stands in the code. `check/orders.py` says which ones the random orders hold.
@@ -346,27 +346,27 @@ A kit can do something else while another kit runs, and that one can be turned o
 | Option | Weight | Why |
 |---|---|---|
 | **A kit asks at the moment of use, as `if "threads" in kits:`, and reaches the other as `kits["threads"].verb`** | 90 | Nothing is stored, so nothing is stale when the other goes, comes back or changes. |
-| A kit hears when another one comes or goes | 74 | Needed only for what stands for long, such as a part of the window. It comes beside the first, as the event `kit`. |
+| A kit hears when another one comes or goes | 74 | Needed only for what stands for long, such as a widget of the window. It comes beside the first, as the event `kit`. |
 | `kit.toml` names what a kit needs, and both go together | 72 | Right for a kit that is nothing without the other. It comes beside the first, as `needs`. |
 | A kit takes a verb of the other when it loads | 12 | It goes on calling a kit that is off. |
 
 What turning a kit off does, in one step:
 
-- Its hooks, its verbs and its parts of the window go. Its programs and its acts are stopped by name, as `stop()` does.
+- Its hooks, its verbs and its widgets of the window go. Its programs and its calls are stopped by name, as `stop()` does.
 - What it kept in `me` stays under its name, so it finds that again when it comes back.
-- Each mind is told in its next turn which verbs are gone. What it read stays in its past.
+- Each agent is told in its next turn which verbs are gone. What it read stays in its past.
 - A kit that needs it goes too, and the person sees that list before he says yes.
-- When two kits answer the same act, the order of the settings decides, and turning one off gives the act to the next.
+- When two kits answer the same call, the order of the settings decides, and turning one off gives the call to the next.
 
 The random orders turn kits on and off in the middle of each walk: every law of the core and of each kit that is on still holds.
 
-`kits.<name>.on` is a setting like any other, so the file, the window, a command and a mind turn a kit on and off by one way. A kit that a
+`kits.<name>.on` is a setting like any other, so the file, the window, a command and an agent turn a kit on and off by one way. A kit that a
 person turned off stays off, also when another one needs it: that other one then goes too, and `furb config` says why. A provider of models
 answers only while its kit is on.
 
 ### 21. One action, two doors
 
-What a person can do, a mind can do, and the other way round. furb-land had verbs for the model, slash commands for the person, keys and
+What a person can do, an agent can do, and the other way round. furb-land had verbs for the model, slash commands for the person, keys and
 clicks for the window, and each list lacked something of the others.
 
 | Option | Weight | Why |
@@ -375,25 +375,25 @@ clicks for the window, and each list lacked something of the others.
 | Two lists, and a check that compares them | 55 | Each action is written twice, and the check comes after the fault. |
 | Commands for people alone | 0 | It is what he refused. |
 
-- `/stop reply12` calls `stop("reply12")`, and `/chain reader source=me` calls `chain("reader", source="me")`. A word takes the type that the
+- `/stop reply12` calls `stop("reply12")`, and `/start_agent reader source=me` calls `start_agent("reader", source="me")`. A word takes the type that the
   signature gives, and the last text takes the rest of the line, so `/bash cargo test` needs no quotes. `/run` takes any Python.
 - A command is an event of the log with its author, and the answer goes to him. The model is told in its next turn what he ran, and is not
   woken by it.
 - A kit adds an action by defining a function. A key, a button and an entry of a menu name that function too, so the window can do nothing
   that has no name.
 - What belongs to furb as a whole, such as `reload`, a model, an account, a setting, a session or an update, is a function as well.
-- A mind can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what a mind
-  does is signed by the mind.
+- An agent can open, arrange and change a window as a person can. One thing stays apart: nobody speaks in the name of another, so what an agent
+  does is signed by the agent.
 - The rights of a person hold for a command as for a message.
 
-The check takes each function that a mind can call, runs it once as a function and once as a command, and compares the events. A function
+The check takes each function that an agent can call, runs it once as a function and once as a command, and compares the events. A function
 with no first line fails, since a person could not be offered it. A word with no type takes the type of its default, else a text.
 
-- An unknown command is refused at the door with the nearest names, so no log holds it and no model reads it.
+- An unknown command is refused at the socket with the nearest names, so no log holds it and no model reads it.
 - A function of a kit whose name begins with `_`, and a hook, is no action.
 - A word that no text can be, such as the show of `read`, is offered through `/run` alone. The check lists each one.
 
-### 22. Files in the hands of a mind
+### 22. Files in the hands of an agent
 
 His words: "I was very pround of furb read Text and write, it something very powerfull and the proof is that every model used it extensively", and
 "cuting stuff from the engine must never been made from real useful capabilities. I prefer a 6k engine at 6 but empowering, than a small dumb
@@ -402,8 +402,8 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
 
 | Option | Weight | Why |
 |---|---|---|
-| **`Text` with its shows in the core** | 95 | The program holds the whole file, and the model reads the lines that it asked for. Each mind has it from its first line. |
-| The same in a kit | 55 | A mind without that kit reads whole files again. |
+| **`Text` with its shows in the core** | 95 | The program holds the whole file, and the model reads the lines that it asked for. Each agent has it from its first line. |
+| The same in a kit | 55 | An agent without that kit reads whole files again. |
 | `print` of a file and `edit(path, pairs)` | 40 | Each look costs the whole file, and no change by lines is possible. |
 
 - A show is a function from the lines to their numbers, so a model writes its own, and `bash(command, show=...)` takes the same ones.
@@ -413,7 +413,7 @@ engine under the wall". In 16,333 programs of models in furb-land from 19 to 22 
   different files run at once.
 - `edit(path, pairs)` is gone: `write((await read(path)).replace(old, new))` does the same in one line, and shows the change.
 - What a program printed stands under the name of its reply, so `forget` can let it go.
-- A low count cuts no power, since a power can be taught badly. The doctrine teaches each one by the moment to use it, and a fresh model on a
+- A low count cuts no power, since a power can be taught badly. The instructions teach each one by the moment to use it, and a fresh model on a
   real task proves that. `check/teach.py` gives such tasks to a model and says which powers it used. It costs real use of that model, so
   `check/all.py` leaves it out.
 
@@ -436,10 +436,10 @@ of its own.
 |---|---|---|
 | `furb-machine` | What furb does on the machine: files that a kill leaves whole, and commands that go on without furb | Stands: `files` and `job` |
 | `furb-log` | The one truth of a session, on the disk | Stands |
-| `furb-agent` | What runs a mind: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Image` and `opened` of session.rs and trial.rs follow |
+| `furb-agent` | What runs an agent: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Snapshot` and `opened` of session.rs and trial.rs follow |
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
-| `furb-protocol` | What a client and a session say to each other, and how a person gets in | door.rs, the connection of talk.rs |
-| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, act.rs, look.rs, people.rs, build.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, the connection of talk.rs |
+| `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, call.rs, look.rs, people.rs, build.rs |
 | `furb-window` | What a person sees | window.rs, draw.rs, term.rs, program.rs |
 | `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
 
@@ -447,12 +447,12 @@ How each ring opens:
 
 | Ring | Way out | Weight, and the strongest other |
 |---|---|---|
-| files and act | `files` has a type of its own for what is sought, and the session fills it from the act | 86. The acts below the files (55): files would then know what a mind says |
-| config and shipped | One crate, since the texts that a mind runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
-| config and act | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
-| door and session | The name of the main mind and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
-| session and trial | What opens a heap goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
-| job and build | A job is given the program of its keeper as a value | 86. The builds below the jobs (60): a job would then know of builds |
+| files and call | `files` has a type of its own for what is sought, and the session fills it from the call | 86. The calls below the files (55): files would then know what an agent says |
+| config and shipped | One crate, since the texts that an agent runs on are those of the kits that the settings turn on | 84. Two crates with the places of furb below both (66) |
+| config and call | `furb-config` has a type of its own for a wish to change a setting | 86. As above (55) |
+| protocol and session | The name of the main agent and what a client can ask to see go to the protocol | 88. A crate for the words that both use (50) |
+| session and trial | What opens a sandbox goes down to `furb-agent`, where both find it | 85. The trial inside the session (62): that crate is the largest already |
+| job and build | A job is given the program of its supervisor as a value | 86. The builds below the jobs (60): a job would then know of builds |
 | window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
 
 - Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
@@ -466,58 +466,58 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The heap of one mind (70): it goes with its session, and no other mind or window reads it |
+| Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The sandbox of one agent (70): it goes with its session, and no other agent or window reads it |
 | Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
-| What may stand there | Only words that a person said, which the kit finds in what the mind read. A person is free | 90. What the mind makes of them (35): his meaning goes with his words |
+| What may stand there | Only words that a person said, which the kit finds in what the agent read. A person is free | 90. What the agent makes of them (35): his meaning goes with his words |
 | What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
-| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the mind (10): this is what made him repeat |
-| What takes it back | His words, or his own `/drop` | 90. A reason of the mind (20) |
-| A message that a mind passed over | It is told once, when the mind comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
-| A mind that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
+| What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the agent (10): this is what made him repeat |
+| What takes it back | His words, or his own `/drop` | 90. A reason of the agent (20) |
+| A message that an agent passed over | It is told once, when the agent comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
+| An agent that rests with open wishes | It is asked once for each state of the list, and `kits.wishes.push` turns that off | 82. Until all are done (30): a wish that waits on a person costs replies without end |
 | A new session in the folder | It is told what is open, what holds always and that more was done, and waits for a word | 80. It goes on by itself (40): opening a window would spend |
-| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what a mind makes of a wish |
+| Its name | `wishes`, with `wish`, `prove`, `drop` and `reopen` | 80. `tasks` (45): asyncio has that word, and a task is what an agent makes of a wish |
 
 - `prove()` with no name runs each kept proof again, and a wish whose proof fails is open again.
-- A file that a person broke by hand is never written over, and the mind and the window say what is wrong in it.
+- A file that a person broke by hand is never written over, and the agent and the window say what is wrong in it.
 - A part `hides` of the window says which acts are housekeeping of a kit, so its own files are no work that a person must look at.
 - `check/ready.py sonnet wishes` shows it on a real model, and `check/window.py wishes` in the window through a lost session.
 
 ### 25. A choice put to people
 
-The kit `choose` does it, through the doors of any kit. It makes no new act: a choice is a prompt to people, so the log, the room, the rights and
-the first right answer are those of each prompt.
+The kit `choose` does it, through the doors of any kit. It makes no new call: a choice is an ask to people, so the log, the room, the rights and
+the first right answer are those of each ask.
 
 | Question | Decision | Weight, and the strongest other |
 |---|---|---|
-| Where the answers stand | In the shape, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
-| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the shape, in the place of the first replies | 85. A new kind of act (30), which Rust would have to know |
+| Where the answers stand | In the type, as `Literal[...] \| str`. Any client can offer them, also one without the kit, and his own words always pass | 85. In the text, as Markdown that the window parses (45) |
+| Where the look of each stands | What it does, its preview, what is recommended and the deadline go beside the type, in the place of the first replies | 85. A new kind of call (30), which Rust would have to know |
 | Several questions | Several calls, awaited together. The window shows all that is open as one card with a tab for each | 90. One call with a list (60): a second form for the same thing |
 | The name | `choose` | 84. `question` (60), a word that the core needs for other things |
 | When the card takes keys | Only after tab or a click. A person who types a message never answers by accident | 95. As soon as it shows (0): it takes keys that he types |
 | What a digit does | It moves, and enter sends. A second click on the same answer sends too | 85. It sends at once (60): a slip cannot be taken back |
-| When an answer goes out | One by one, so the mind goes on with the first at once | 85. All at the end (60) |
-| Nobody answers | The mind waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
+| When an answer goes out | One by one, so the agent goes on with the first at once | 85. All at the end (60) |
+| Nobody answers | The agent waits. With `within`, its recommendation holds after that time, and both sides are told | 80. Always a time limit (30) |
 | Another person was faster | The card stays until he goes on, and says who answered what. The words that he typed become his message | 88. The card goes (20): his next keys land in the message |
 
 ### 26. People
 
 | Decision | Weight | Why, and what lost |
 |---|---|---|
-| **The rights and the presence of people are rows of no mind in the log** | 91 | They act with no heap and no model, for each line of each client, and a restart reads them again. A file beside the log (45) is a second truth. A state of the main mind (20) waits for its step |
+| **The rights and the presence of people are rows of no agent in the log** | 91 | They call with no sandbox and no model, for each line of each client, and a restart reads them again. A file beside the log (45) is a second truth. A state of the main agent (20) waits for its step |
 | **ssh lets a person in, and his key runs `furb door <name>` alone** | 92 | The line in `authorized_keys` has `restrict,command=`, so the machine proves who he is and furb holds no secret. A login of furb (30) and a port of furb (25) are one more thing to keep safe |
-| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what a guest may do in one word. A right for each act (40) is a table that nobody reads |
-| **A mind takes rights and gives none** | 90 | It does what each speaker asks, so a guest would get more than he has by asking for it. Only a command that a person typed gives a right |
-| **First programs and a shape that calls something need the right to command** | 93 | Both run as they stand, with no model between. To refuse them to everybody (35) takes a power from the owner |
-| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his prompts and the questions that wait for him. To let them run out (40) leaves a guest at work who is out |
+| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what an interpreter may do in one word. A right for each call (40) is a table that nobody reads |
+| **An agent takes rights and gives none** | 90 | It does what each speaker asks, so an interpreter would get more than he has by asking for it. Only a command that a person typed gives a right |
+| **First programs and a type that calls something need the right to command** | 93 | Both run as they stand, with no model between. To refuse them to everybody (35) takes a power from the owner |
+| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his asks and the questions that wait for him. To let them run out (40) leaves an interpreter at work who is out |
 | **Who closes his window counts as gone after 10 seconds** | 80 | A link that breaks and comes back says nothing to the room. With no such time (45) each break is two lines |
-| **The row of a prompt names who asked, and the host writes him into the text that the mind hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each mind that an older build began |
+| **The row of an ask names who asked, and the host writes him into the text that the agent hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each agent that an older build began |
 | **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
-| **The session itself takes `/allow <name> <may>`** | 90 | It acts also while a mind computes for a minute. Through the heap of a mind (40) a lost right waits for the end of its step |
+| **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
 | **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb door` asks the log each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
-| **An answer stands in the turn of the mind under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the shape. A note with his name alone (70) loses his words at the next compaction |
+| **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
-A right to speak is worth the account of the owner, since a mind does what it is asked with his files and commands. The invitation says so.
+A right to speak is worth the account of the owner, since an agent does what it is asked with his files and commands. The invitation says so.
 
 ## The ladder of proof
 
@@ -525,39 +525,39 @@ A law is held at the first of these steps that can hold it:
 
 1. No code exists where it could break.
 2. A type, ownership or a token that a use consumes.
-3. One check at the door.
+3. One check at the socket.
 4. A check of each order of events up to a bound, with no process, disk or clock.
 5. The real program with real kills, after the landing.
 
 | Law | Held by | Step |
 |---|---|---|
-| A past word reads nothing of the present | The guest links to no clock, chance or file | 1 |
-| No act starts before it is committed | Only a commit makes `Kept<Act>`, and the World takes it by value | 2 |
-| A heap steps only in a transaction | The step borrows the open transaction | 2 |
+| A past program reads nothing of the present | The interpreter links to no clock, chance or file | 1 |
+| No call starts before it is committed | Only a commit makes `Kept<Call>`, and the World takes it by value | 2 |
+| A sandbox steps only in a transaction | The step borrows the open transaction | 2 |
 | One daemon writes a session | The lock gives the only value that opens the log | 2 |
 | Nobody speaks for another | Only the login makes an author | 2 |
 | The turns that a model read only grow | A list with no way to change its past, but for a compaction | 2 |
 | An event counts once | A unique key of the log | 3 |
-| No open prompt rests in silence | The state of each prompt is parsed at each step, and a wait with no act is refused | 3 |
+| No open ask rests in silence | The state of each ask is parsed at each step, and a wait with no call is refused | 3 |
 | The function of decision 6 gives the right state | Each order of events up to a bound | 4 |
 | The pages equal the log | A replay at each prefix, byte for byte | 4 |
-| A change of the text cuts no word | A change at each prefix of a set of logs | 4 |
+| A change of the text cuts no program | A change at each prefix of a set of logs | 4 |
 | A command runs once, and its stop reaches it | Kills at random moments | 5 |
 | A loss of power loses no committed event | A full sync, tried on a real machine | 5 |
 
 ## Walls
 
 - At most 10,000 lines of Rust that ship, the window included. Tests are counted apart and shown beside them.
-- At most 6,000 tokens (o200k) for the engine with chains, compaction, memory and skills, and 2,000 more for the doctrine.
+- At most 6,000 tokens (o200k) for the engine with agents, compaction, memory and skills, and 2,000 more for the instructions.
 - One command checks everything. It fails past its own bound of work.
 
 ## Order of work
 
-1. The log, the heap, the step, jobs and files in Rust, with a scripted model. The first test kills it at random moments.
+1. The log, the sandbox, the step, jobs and files in Rust, with a scripted model. The first test kills it at random moments.
 2. One provider kit for Claude and a command line. From here v2 edits, checks and commits its own code.
-3. In v2: the check of each order of events, then `trial()` and `change()`.
-4. In v2: chains, compaction, memory and skills as kits.
-5. In v2: people, the door and the window.
+3. In v2: the check of each order of events, then `test_on_past()` and `change()`.
+4. In v2: agents, compaction, memory and skills as kits.
+5. In v2: people, the socket and the window.
 6. In v2: more providers, then other machines.
 
 ## What is shown, and what is not
@@ -567,35 +567,35 @@ starts a claimed job again failed in 2 of 9 rounds, so the test can see that fau
 kills and no fault.
 
 Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, a view, and
-the undo of a step. The library of the guest comes from a build published by one person: v2 must build it from the source of CPython.
+the undo of a step. The library of the interpreter comes from a build published by one person: v2 must build it from the source of CPython.
 
 ## What proved false
 
-- **Who may only speak runs no code.** The first programs of a prompt and a shape that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
-- **One more word at the end of an event hurts nobody.** A mind keeps the engine of the build that began it until it changes, and that engine passed over a prompt with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
+- **Who may only speak runs no code.** The first programs of an ask and a type that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
+- **One more word at the end of an event hurts nobody.** An agent keeps the engine of the build that began it until it changes, and that engine passed over an ask with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
 One entry for each belief that a run or a question overturned: what was believed, what showed it false, what changed.
 
-- **The counter names an act wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. An act now takes its name from its row in the log.
-- **The changed memory of a chain can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
+- **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
+- **The changed memory of an agent can be saved at each step.** To find the changed pages alone took 8 ms. It is now saved after a number of events or at rest.
 - **A clock can bound a step.** Seven runs of one endless loop stopped in seven different states. Fuel stopped each at the same instruction.
 - **A reply can run once it is whole.** This broke a rule of the owner that the design had missed. Each statement now runs as soon as it is complete.
 - **A kit can remember what the model has read.** Random orders broke it three times: after a copy, after a compaction, and when a change was told and its base was gone. The kit now looks at the turns themselves before it trusts what it holds.
-- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `guest/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `tell()`. `check/replies.py` holds it.
+- **A model that is asked for a program alone writes a program alone.** Haiku put a sentence before it, or a stray line such as `= None`, or an indent before all of it, and each cost a reply. `interpreter/kernel.py` now turns such words into comments and moves the program to the left. At the end of a task it wrote words alone, three replies in a row, which the room now says as a `say()`. `check/replies.py` holds it.
 - **A text can tell a model to put what it thinks into comments.** With the line "What you think stands in a comment." Claude refused 13 of 15 asks on Haiku, and none of 45 without it. No text of furb asks a model for its thinking.
-- **Wait for all that a prompt started before it can close.** A close then ends work that was given away. A close is now only an answer.
-- **The core can have a door for each built-in kit.** It had an act for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, a mind and `forget()` serve any kit. `check/apart.py` holds it.
+- **Wait for all that an ask started before it can close.** A close then ends work that was given away. A close is now only an answer.
+- **The core can have a door for each built-in kit.** It had a call for memory, one for skills and one for compaction, so it knew all three. Those doors are gone: files, an agent and `forget()` serve any kit. `check/apart.py` holds it.
 - **The design can stand in Markdown files of its own.** Nothing gives such a file to an agent after a compaction. It now stands in this skill, and the criteria in `AGENTS.md`.
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
-- **A job with no end and a free lock was cut.** Only its keeper was killed: the command went on past its limit while the log said that it had ended. Another keeper now takes over.
-- **An act that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+- **A job with no end and a free lock was cut.** Only its supervisor was killed: the command went on past its limit while the log said that it had ended. Another supervisor now takes over.
+- **A call that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
 - **A step that raises can be answered with a fault in the place of its event.** The fault of a real session lay in what already waited, so each later event failed too, and the session stood still with nothing said. A step now takes away one thing more at each try.
-- **The name of a mind and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
-- **The mind that takes a prompt away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each prompt that its reader heard and no longer names in what it waits for.
-- **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
+- **The name of an agent and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
+- **The agent that takes an ask away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each ask that its reader heard and no longer names in what it waits for.
+- **The door can judge an answer of a person.** It knew no type, so any value passed. The agent that asked now checks it by the same function as `answer()`, and a value that does not fit is a step that is undone.
 - **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.
 - **The last saved pages are what a copy begins from.** They were older when its source was computing. A copy now plays the events after them again, as each open does.
-- **A kit that is off ends when its hooks are gone.** Its programs still ran and its acts still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
+- **A kit that is off ends when its hooks are gone.** Its programs still ran and its calls still came home to nobody. It now ends each of them by name, and the random orders hold it with a planted fault.
 - **All that runs is text for the model.** The code of commands and of kits that come and go took room from what a model must know. It now stands below a line of `text/engine.py`: it runs and changes like the rest, and a model reads it when it asks.
-- **A mind knows what it said.** Its program told a word that a command had printed, and the mind, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
-- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the acts, which started an act and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
-- **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The doctrine now asks what the best person of the craft would want in hand, and a prompt brings each skill that it names with `$`.
+- **An agent knows what it said.** Its program told a word that a command had printed, and the agent, asked for that word, ran the command again: it reads its programs, and a text that one works out stands in none. It now reads such a text in its next turn.
+- **Only the code that we wrote runs in a step.** The collector of Python ran the cleanup of a lost program in the middle of a loop over the calls, which started a call and broke the loop. It now runs under programs and kits alone, and a scene of the random orders collects at each line.
+- **A brief with the code, the bounds and the proof is enough.** The window was built from such a brief and worked, and nobody had designed it by the rules of the craft, since the brief named no skill for that. The instructions teach what the best person of the craft would want in hand, and an ask brings each skill that it names with `$`.

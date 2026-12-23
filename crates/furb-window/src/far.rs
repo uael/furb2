@@ -1,18 +1,18 @@
-//! far: a session on another machine. ssh brings the login, the keys and the encryption. A window speaks through it as through the door of a
-//! session at home, and there `furb door` joins that door to the login.
+//! far: a session on another machine. ssh brings the login, the keys and the encryption. A window speaks through it as through the socket of a
+//! session at home, and there `furb socket` joins that socket to the login.
 use crate::{Far, Fault, Here, Result};
 use serde_json::{Value, json};
 use std::{fs, io::{Read as _, Write as _}, os::{fd::OwnedFd, unix::net::UnixStream}, path::Path, process::{Child, Command, Stdio}};
 
 /// How often a window says that it still stands, in seconds.
 pub(crate) const PING: f64 = 10.0;
-/// What a login that is no guest runs. It has no PATH of a person, so the link that each daemon keeps stands in.
-const REMOTE: &str = r#"exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran on that machine yet: install it there and start it once" >&2; exit 127; }; exec "$f" door'"#;
+/// What a login that is no interpreter runs. It has no PATH of a person, so the link that each daemon keeps stands in.
+const REMOTE: &str = r#"exec sh -c 'f=$(command -v furb) || f=${FURB_HOME:-$HOME/.furb}/furb; [ -x "$f" ] || { echo "no furb ran on that machine yet: install it there and start it once" >&2; exit 127; }; exec "$f" socket'"#;
 
 /// The program that holds the link.
 pub(crate) struct Ssh {
   child: Child,
-  /// Whether the other side has opened its door.
+  /// Whether the other side has opened its socket.
   pub(crate) opened: bool,
 }
 
@@ -62,7 +62,7 @@ impl Far {
   }
 }
 
-/// What the other side says first: that its door is open, or why it stays shut.
+/// What the other side says first: that its socket is open, or why it stays shut.
 pub(crate) fn opened(line: &str) -> Result<(), String> {
   let said: Value = serde_json::from_str(line).map_err(|why| format!("the other machine says what no furb says, {why}: {line:.200}"))?;
   if said.get("opened").is_some() { Ok(()) } else { Err(said.get("why").and_then(Value::as_str).map_or_else(|| line.to_owned(), str::to_owned)) }

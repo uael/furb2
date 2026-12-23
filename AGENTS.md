@@ -2,10 +2,10 @@
 
 A harness in which each reply of a model is a Python program that runs at once, in a session that people and models share.
 
-- `text/` is what each model reads: the engine, which is also the code that runs, and the doctrine. furb sends both, so neither is a note.
-- `guest/` is what runs that code. A model never reads it.
-- `window/window.py` is each part of the window, in Python that Rust draws.
-- `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
+- `text/` is what each model reads: the engine, which is also the code that runs, and the instructions. furb sends both, so neither is a note.
+- `interpreter/` is what runs that code. A model never reads it.
+- `window/window.py` is each widget of the window, in Python that Rust draws.
+- `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
   reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
@@ -19,7 +19,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 These criteria judge furb v2. The design does not: it is the best answer so far, and it may change at any time, also as a whole.
 Only the owner moves a criterion. A bound marked * is a proposal of the agent, and any other comes from the words of the owner.
 
-Each check goes through what a person or a program can reach from outside: the command `furb`, its door and its files. So the same checks
+Each check goes through what a person or a program can reach from outside: the command `furb`, its socket and its files. So the same checks
 judge any other design. A check has a control that must fail. `check/accept.py` runs each check and says what holds. No state is written here.
 
 | Id | What must hold | Measure and bound | Check |
@@ -30,17 +30,17 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | no-lost-word | What a person sent is there once | The link is cut and furb is killed around 1,000* messages: each stands once, and each shows as received within 1 s* | - |
 | never-silent | Nothing stands still without saying why | At each moment each open request names what it waits on, since when, and who can act: 0 exceptions | - |
 | runs-alone | Work goes on for a night with nobody there | 8 hours* with open items, while limits, a lost network, hung replies and kills are injected: every item ends or names who must act | - |
-| no-drift | The same events give the same session | Every session that v2 made of itself plays again with 0 different acts | - |
-| small-text | A model reads little before it starts, and no useful power is ever cut for that | 6,000 tokens for the engine with chains, compaction, memory and skills, and 2,000 for the doctrine | uv run --no-project --with tiktoken python check/size.py |
+| no-drift | The same events give the same session | Every session that v2 made of itself plays again with 0 different calls | - |
+| small-text | A model reads little before it starts, and no useful power is ever cut for that | 6,000 tokens for the engine with agents, compaction, memory and skills, and 2,000 for the instructions | uv run --no-project --with tiktoken python check/size.py |
 | cached | What was read is not paid again | On real work with Claude, 95%* of the input comes from the cache, and the first request of a copy reads its source from there | - |
 | cheaper | v2 does the same work for fewer tokens | 10* real tasks with hidden tests, one model: at least as many solved as Claude Code and Pi, with fewer tokens | - |
 | self-aware | A model understands what runs it | It answers 20* questions on what wakes it, what survives and how to change it: 18* right, with no other text. Of its replies, 2%* at most are refused for a wrong use | - |
-| extend-window | A person changes his own window from inside furb | From the end of the text of the part to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay |uv run --no-project --with pyte python check/window.py part |
+| extend-window | A person changes his own window from inside furb | From the end of the text of the widget to its display: 0.5 s*, with no build and no restart, and the draft and the caret stay |uv run --no-project --with pyte python check/window.py widget |
 | like-pi | A kit can do with the window what an extension of Pi can | Each door of the UI interface of Pi has an example that works here |uv run --no-project --with pyte python check/window.py pi |
 | core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
 | same-power | Everything that a person can do an agent can do, and the other way round | Each action is run once as a function and once as a command, and gives the same events: 0 actions with one door alone | - |
-| no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
-| many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | uv run --no-project --with pyte python check/window.py people |
+| no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, agents and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
+| many-people | Several people work in one session from the start | Two people on two machines and two agents: each author is right, a lost right acts at once, and talk between people wakes no model | uv run --no-project --with pyte python check/window.py people |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
 | improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | - |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |
@@ -52,7 +52,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | takes-over | Each thing that the owner does with furb-land in a week works here | Each use counted in the records of his last seven days has a check that passes, and he works a day in v2 with no need of the old one | - |
 | better-everywhere | It is better than furb-land on every aspect, underneath and as a product | One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses | - |
 | amazes | A person who knows other harnesses is amazed | From the install to the first useful work in 2 minutes* with no guide. Then the owner judges, and people whom he picks | - |
-| looks-right | The window is good to use | The owner accepts each new part on images of a real session | - |
+| looks-right | The window is good to use | The owner accepts each new widget on images of a real session | - |
 
 ## How the design changes
 

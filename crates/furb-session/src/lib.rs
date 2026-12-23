@@ -1,36 +1,36 @@
 //! The loop that owns a session: who may do what in it, and what follows from each thing that happens.
 //!
-//! A *session* is one folder of work in which people and minds act. A *mind* is one model with its living Python, its *heap*. An *event* is
-//! what a mind hears, such as a prompt or the end of a command. An *act* is what it then asks of the world, such as a command, a reply of
-//! its model or a new mind.
+//! A *session* is one folder of work in which people and agents call. An *agent* is one model with its living Python, its *sandbox*. An *event* is
+//! what an agent hears, such as an ask or the end of a command. A *call* is what it then asks of the world, such as a command, a reply of
+//! its model or a new agent.
 //!
 //! # How a session goes on
 //!
 //! One thread runs one loop. It takes one thing that ended at a time, so nothing in a session needs a lock:
-//! 1. A mind that rests takes the next event of its queue, and its heap makes one step.
-//! 2. The log keeps the event with all acts of that step, or none of them.
-//! 3. Only then the acts start, and what clients have not read yet goes to them.
-//! 4. The end of an act is an event for the mind that asked for it.
+//! 1. An agent that rests takes the next event of its queue, and its sandbox makes one step.
+//! 2. The log keeps the event with all calls of that step, or none of them.
+//! 3. Only then the calls start, and what clients have not read yet goes to them.
+//! 4. The end of a call is an event for the agent that asked for it.
 //!
-//! So a kill at any moment loses nothing. The next start reads the log, opens each heap from its saved pages and the events since, and
-//! starts again each act that is still open. A command that ran on in the meantime is found, not run twice.
+//! So a kill at any moment loses nothing. The next start reads the log, opens each sandbox from its saved pages and the events since, and
+//! starts again each call that is still open. A command that ran on in the meantime is found, not run twice.
 //!
 //! # What can go wrong
 //!
-//! - A step that computes too long or fails is undone, and its mind reads why. A mind that cannot step at all stands still, each client is
-//!   told so, and all other minds go on.
-//! - An act that cannot be done ends with the reason, which its mind reads.
+//! - A step that computes too long or fails is undone, and its agent reads why. An agent that cannot step at all stands still, each client is
+//!   told so, and all other agents go on.
+//! - A call that cannot be done ends with the reason, which its agent reads.
 //! - Only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
 
 use compio::net::UnixListener;
-use furb_agent::Guest;
+use furb_agent::Interpreter;
 use furb_config::Shipped;
 use furb_machine::files::Places;
 use std::{io, path::PathBuf, rc::Rc, result};
 
-mod act;
+mod call;
 mod fault;
 mod look;
 mod people;
@@ -45,10 +45,10 @@ pub enum Fault {
   /// The log cannot be read or written.
   #[error(transparent)]
   Log(#[from] furb_log::Fault),
-  /// The log or a mind gave a text that is no JSON.
+  /// The log or an agent gave a text that is no JSON.
   #[error("a text that is no JSON: {0}")]
   Json(#[from] serde_json::Error),
-  /// The box in which minds run failed.
+  /// The box in which agents run failed.
   #[error(transparent)]
   Agent(#[from] furb_agent::Fault),
   /// A text of furb or of a kit cannot be read.
@@ -68,17 +68,17 @@ pub struct Session(session::Session);
 impl Session {
   /// Reads the session that stands in `folder`, or begins one there.
   ///
-  /// `places` says in which folder its minds work, and `shipped` where the texts and the settings of furb stand. Hold the
+  /// `places` says in which folder its agents work, and `shipped` where the texts and the settings of furb stand. Hold the
   /// [lock](furb_protocol::Site::lock) of the session first: two loops on one log would each do what is open.
-  pub fn new(folder: PathBuf, places: Places, shipped: Shipped, guest: Rc<Guest>) -> Result<Self> {
-    session::Session::new(folder, places, shipped, guest).map(Self)
+  pub fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
+    session::Session::new(folder, places, shipped, interpreter).map(Self)
   }
 
-  /// Runs the loop for the clients that come to `door`, until the store fails.
+  /// Runs the loop for the clients that come to `socket`, until the store fails.
   ///
   /// With `once` it also ends when stdin does, which is when the process that started it is gone. Commands of the session can still run
   /// then: end them by [`furb_machine::job::stop_all`].
-  pub async fn live(self, door: UnixListener, once: bool) -> Result<()> {
-    session::live(self.0, door, once).await
+  pub async fn live(self, socket: UnixListener, once: bool) -> Result<()> {
+    session::live(self.0, socket, once).await
   }
 }

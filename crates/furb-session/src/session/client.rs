@@ -11,14 +11,14 @@ pub(crate) struct Client {
   pub(crate) said: Vec<u8>,
   pub(crate) caller: Caller,
   pub(crate) halted: Vec<(String, String)>,
-  /// What it was last told of each mind.
-  pub(crate) minds: BTreeMap<String, Value>,
-  /// What it was last told that each mind waits for.
+  /// What it was last told of each agent.
+  pub(crate) agents: BTreeMap<String, Value>,
+  /// What it was last told that each agent waits for.
   pub(crate) waiting: BTreeMap<String, String>,
-  /// What it was last told that each mind can be told as a command, and at which change of the settings.
+  /// What it was last told that each agent can be told as a command, and at which change of the settings.
   pub(crate) commands: BTreeMap<String, Value>,
   pub(crate) config: u64,
-  /// How far it read along with each act that runs.
+  /// How far it read along with each call that runs.
   pub(crate) flows: BTreeMap<(String, String), u64>,
   /// How far it was told who takes part.
   people: u64,
@@ -28,7 +28,7 @@ pub(crate) struct Client {
 
 impl Client {
   pub(crate) fn new(stream: Rc<UnixStream>, owner: &str) -> Self {
-    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(owner), halted: Vec::new(), minds: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, heard: f64::INFINITY }
+    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(owner), halted: Vec::new(), agents: BTreeMap::new(), waiting: BTreeMap::new(), commands: BTreeMap::new(), config: 0, flows: BTreeMap::new(), people: 0, heard: f64::INFINITY }
   }
 
   pub(crate) fn put(&mut self, value: &Value) {

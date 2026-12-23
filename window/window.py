@@ -1,24 +1,24 @@
 """window: what a person sees of a session, in Python that he can change while it is open.
 
-A part is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
+A widget is a function with a public name that gives what it shows. A kit brings its own from its window.py, by the same doors as furb. Write
 .furb/kits/<name>/window.py in the folder of a session, or ~/.furb/kits/<name>/window.py for all of them, with a kit.toml beside it that holds
-about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb:window/parts.py holds
-the parts of furb: top, room, talk, work, act, requests, runs, questions, notices, list, input, foot, theme and more.
-  @part("clock")       show("clock") now gives what this function gives. The same name again replaces the part.
-  @wrap("top")         takes what the part gives, and gives something around it or in its place. hide("top") shows nothing there.
-  @part("act bash")    the look of one kind of act. "act <kind>" goes before "act".
+about = "what it is for" and default = true. An open window shows it within a second, and each later change too. furb:window/widgets.py holds
+the widgets of furb: top, room, talk, work, call, requests, runs, questions, notices, list, input, foot, theme and more.
+  @widget("clock")       show("clock") now gives what this function gives. The same name again replaces the widget.
+  @wrap("top")         takes what the widget gives, and gives something around it or in its place. hide("top") shows nothing there.
+  @widget("call bash")    the look of one kind of call. "call <kind>" goes before "call".
   @command             a function that a person calls as /name words. Its first line is its help.
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
-  @on("fact")          hears each event of that kind.
+  @on("entry")          hears each event of that kind.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
-A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
+A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
 
 me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
-out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
+out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
-# What a part is made of. Rust lays it out, and it alone knows how wide a text is.
+# What a widget is made of. Rust lays it out, and it alone knows how wide a text is.
 
 def pieces(x):
   """A text, a (text, style) pair or a list of both, as the pieces of one paragraph."""
@@ -36,16 +36,16 @@ def text(*x, lead=None, right=None, **o):
 def nodes(xs): return [text(x) if isinstance(x, (str, tuple)) else x for x in xs if x is not None and x is not False]
 def column(*x, **o): return ["c", o, nodes(x)]
 def row(*x, **o):
-  """Parts side by side: one with w=20 is that wide, one with grow=True takes the rest."""
+  """Widgets side by side: one with w=20 is that wide, one with grow=True takes the rest."""
   return ["r", o, nodes(x)]
 def box(x, title=None, foot=None, **o):
-  """A frame around a part: edge is round, bar or none."""
+  """A frame around a widget: edge is round, bar or none."""
   if title: o["title"] = pieces(title)
   if foot: o["foot"] = pieces(foot)
   return ["b", o, *nodes([x])]
 def middle(x, **o): return ["m", o, *nodes([x])]
 def feed(items, skip=0, **o):
-  """Named parts, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
+  """Named widgets, one under the other, of which the end is seen. Only this hides rows of a list, and skip says how many of the end."""
   return ["f", {**o, "skip": skip}, items]
 def edit(value, caret, **o): return ["e", o, value, caret]
 
@@ -110,15 +110,15 @@ def markdown(said):
 def bring(sort, name, f, wraps=False):
   made.append((loading, sort, name, f, wraps))
   return f
-def part(name): return lambda f: bring("part", name, f)
-def wrap(name): return lambda f: bring("part", name, f, True)
-def hide(name): bring("part", name, lambda *x: None)
+def widget(name): return lambda f: bring("widget", name, f)
+def wrap(name): return lambda f: bring("widget", name, f, True)
+def hide(name): bring("widget", name, lambda *x: None)
 def command(f): return bring("command", f.__name__.strip("_"), f)
 def complete(sign): return lambda f: bring("complete", sign, f)
 def key(*names): return lambda f: [bring("key", n, f) for n in names] and f
 def on(*kinds): return lambda f: [bring("on", k, f) for k in kinds] and f
 
-def sorts(sort): return {name: found[-1][3] for (s, name), found in doors.items() if s == sort}
+def sorts(sort): return {name: found[-1][3] for (s, name), found in brought.items() if s == sort}
 
 def load(name, code):
   """Take the next version of a kit in place of the one before, or none for an empty text. When it raises, the one before stays."""
@@ -135,11 +135,11 @@ def load(name, code):
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
-  doors.clear()
-  for one in made: doors.setdefault(one[1:3], []).append(one)
-  for (sort, what), found in doors.items():
+  brought.clear()
+  for one in made: brought.setdefault(one[1:3], []).append(one)
+  for (sort, what), found in brought.items():
     who = [m[0] for m in found if not m[4] and m[0] != "furb"]
-    if sort == "part" and name in who and len(who) > 1: notice(f"{who[-1]} shows {what} in place of {who[-2]}", "warn")
+    if sort == "widget" and name in who and len(who) > 1: notice(f"{who[-1]} shows {what} in place of {who[-2]}", "warn")
 
 def fault(why):
   where = traceback.extract_tb(why.__traceback__)
@@ -147,8 +147,8 @@ def fault(why):
   return f"{type(why).__name__}: {why}{line}"
 
 def show(name, *x):
-  """What a part shows now, through each kit that wraps it. A part that fails says so once, and the one below it stands in."""
-  layers = doors.get(("part", name), [])
+  """What a widget shows now, through each kit that wraps it. A widget that fails says so once, and the one below it stands in."""
+  layers = brought.get(("widget", name), [])
   def at(i):
     if i < 0: return None
     kit, _, _, f, wraps = layers[i]
@@ -162,15 +162,15 @@ def show(name, *x):
       if kit != "furb": blame("")
   return at(len(layers) - 1)
 
-def has(name): return ("part", name) in doors
+def has(name): return ("widget", name) in brought
 
 class State(dict):
-  """What a part keeps, by name and as an attribute. It takes only what JSON can hold."""
+  """What a widget keeps, by name and as an attribute. It takes only what JSON can hold."""
   __getattr__ = dict.get
   def __setattr__(self, k, v):
     if self.get(k) != v: self[k] = v; me.dirty = True
 def state(name, **first):
-  """The state of a part, which a new version of its code and a restart both find again."""
+  """The state of a widget, which a new version of its code and a restart both find again."""
   one = kept.get(name)
   if not isinstance(one, State): one = kept[name] = State(one or {})
   for k, v in first.items(): one.setdefault(k, v)
@@ -195,7 +195,7 @@ def copy(text):
 def notice(said, style="dim", stay=8):
   """Say something to this person alone, for some seconds."""
   notices[:] = [n for n in notices if n[0] != said][-3:] + [[said, style, me.now + stay]]
-def say(who, said): notice(f"{who}: {said}", "bad")  # the loop of the kernel tells a fault here
+def to_inbox(who, said): notice(f"{who}: {said}", "bad")  # the loop of the kernel tells a fault here
 
 async def run(name, work):
   """What a command or a key began and that waits for something."""
@@ -213,7 +213,7 @@ def press(name, *x):
   """Give a key to the newest dialog, else to each function that asked for it, the newest first, until one takes it. A function of @key("*") gets each key that no other took, with its name."""
   if taker := next((d for d in reversed(dialogs) if getattr(d, "on", True)), None): return call(name, taker, name, *x)
   for asked, *also in (name,), ("*", name):
-    for m in reversed(doors.get(("key", asked), [])):
+    for m in reversed(brought.get(("key", asked), [])):
       if call(name, m[3], *also, *x) is not False: return True
   return False
 
@@ -281,13 +281,13 @@ async def ask(title, value="", lines=False, hint=""):
   """Ask for a text, of several lines when lines is set."""
   return await Dialog(title, None, value, lines, hint).done
 
-# The session, from its facts alone.
+# The session, from its entries alone.
 
-class Act:
-  """Something that a mind did or still does. end is the time of its end, or None."""
+class Call:
+  """Something that an agent did or still does. end is the time of its end, or None."""
   end = value = error = answered = None
-  printed = ""  # what a program printed, or the fault that ended it, once its mind was told
-  def __init__(self, mind, name, kind, by, words, at): self.mind, self.name, self.kind, self.by, self.words, self.at = mind, name, kind, by, words, at
+  printed = ""  # what a program printed, or the fault that ended it, once its agent was told
+  def __init__(self, agent, name, kind, by, words, at): self.agent, self.name, self.kind, self.by, self.words, self.at = agent, name, kind, by, words, at
   @property
   def lasted(self): return (self.end or me.now) - self.at
 
@@ -295,36 +295,36 @@ class Item:
   """One thing in the room: sort is talk, work, ask or note, and key names it for good."""
   def __init__(self, sort, at, key, **o): self.sort, self.at, self.key = sort, at, key; self.__dict__.update(o)
 
-acts, minds, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
-DONE = "tell", "close", "stop", "forget", "craft", "commands"  # what is done once the log holds it
-me.first, me.asking = 0, False  # the oldest fact that is here, and whether older ones are on their way
+calls, agents, asked, waits, live, items, halted, ended, orders = {}, {}, {}, {}, {}, [], [], {}, {}
+DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
+me.first, me.asking = 0, False  # the oldest entry that is here, and whether older ones are on their way
 
-def running(mind=None): return [a for a in acts.values() if a.end is None and mind in (None, a.mind)]
-def questions(): return [a for a in running() if a.kind == "prompt" and a.words[0] in ("@people", "@" + me.who)]
+def running(agent=None): return [a for a in calls.values() if a.end is None and agent in (None, a.agent)]
+def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
 def requests():
-  """Each open request as its mind, its name and the names that it waits on, as the session says them."""
-  return [(mind, id, on) for mind, those in waits.items() for id, on in those.items()]
+  """Each open request as its agent, its name and the names that it waits on, as the session says them."""
+  return [(agent, id, on) for agent, those in waits.items() for id, on in those.items()]
 
 def put(sort, at, key="", **o):
   items.append(Item(sort, at, key or f"own{me.count}.{len(items)}", **o))
   return items[-1]
 
 def work(a, key):
-  """Add an act to what its mind does since it last spoke."""
-  last = minds.setdefault(a.mind, State()).get("work")
-  if not last: last = minds[a.mind]["work"] = put("work", a.at, key, mind=a.mind, acts=[])
-  last.acts.append(a)
+  """Add a call to what its agent does since it last spoke."""
+  last = agents.setdefault(a.agent, State()).get("work")
+  if not last: last = agents[a.agent]["work"] = put("work", a.at, key, agent=a.agent, calls=[])
+  last.calls.append(a)
 
-def talk(mind, at, key, **o):
-  if mind in minds: minds[mind]["work"] = None
+def talk(agent, at, key, **o):
+  if agent in agents: agents[agent]["work"] = None
   return put("talk", at, key, **o)
 
-def over(mind, id, at, value=None, error=None):
-  """An act ended. One that is older than what is here is kept for the day that it comes."""
-  a = acts.get((mind, id))
-  if not a: ended[mind, id] = at, value, error
+def over(agent, id, at, value=None, error=None):
+  """A call ended. One that is older than what is here is kept for the day that it comes."""
+  a = calls.get((agent, id))
+  if not a: ended[agent, id] = at, value, error
   elif a.end is None: a.end, a.value, a.error = at, value, error
-  live.pop((mind, id), None)
+  live.pop((agent, id), None)
 
 def person(said): return next((p for p in me.people if p["name"] == "@" + said.lstrip("@")), None)
 def others(): return [p for p in me.people if p["name"] != "@" + me.who]
@@ -334,82 +334,82 @@ def noted_people(kind, who, what="", by="", *_):
   if kind == "right": return f"{by} ended the invitation of {who}" if what == "nothing" else f"{by} lets {who} {what}"
   if who != "@" + me.who: return f"{who} is here" if kind == "came" else f"{who} left"
 
-def fact(n, mind, row, cause, at, said, cut=None, who=None, **_):
+def entry(n, agent, row, cause, at, said, undone=None, who=None, **_):
   me.n, me.first = max(me.n, n), min(me.first or n, n)
   key, (kind, *w) = f"n{n}", said
-  if not mind:
+  if not agent:
     told = noted_people(kind, *w)
     return told and put("note", at, key, text=told, style="faint")
-  if cut: return put("note", at, key, text=f"a step of {mind} was undone: {short(cut.strip().split(chr(10))[-1])}", style="bad")
+  if undone: return put("note", at, key, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
   if cause:
-    a = acts.setdefault((mind, f"{kind}{row}"), Act(mind, f"{kind}{row}", kind, w[0], w[1:], at))
+    a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
     if kind in DONE: a.end = at
     match kind, w[1:]:
-      case "tell", [to, about, text]:
-        talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about), answers=(mind, about) in orders)
-        if (mind, about) in orders: tell("told", orders[mind, about], text)
-      case "close", [id, value]:
-        if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
-      case "stop", [id]: over(mind, id, at, error="stopped")
-      case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
-      case ("forget" | "craft" | "commands"), _: pass
+      case "say", [to, about, text]:
+        talk(agent, at, key, who=agent, text=text, to=to if (agent, about) not in orders else "", about=orders.get((agent, about), about), answers=(agent, about) in orders)
+        if (agent, about) in orders: emit("told", orders[agent, about], text)
+      case "answer", [id, value]:
+        if (agent, id) in asked and "." not in id and (agent, id) not in calls: talk(agent, at, key, who=agent, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+      case "stop", [id]: over(agent, id, at, error="stopped")
+      case "ask", [to, *_] if to[:1] == "@": put("ask", at, key, call=a)
+      case ("forget" | "first_programs" | "commands"), _: pass
       case _ if a.by:
         work(a, key)
         if kind == "reply":
-          for name, said in w[3]:  # what a program printed or raised comes with the next ask of its mind
-            if name.startswith("from ") and (one := acts.get((mind, name[5:]))): one.printed += said + "\n"
+          for name, said in w[3]:  # what a program printed or raised comes with the next ask of its agent
+            if name.startswith("from ") and (one := calls.get((agent, name[5:]))): one.printed += said + "\n"
     return
   match kind, w:
-    case "say", [who, to, about, text]:
+    case "message", [who, to, about, text]:
       if who[:1] != "@": return
       mine = who == "@" + me.who
-      for m in minds.values(): m["work"] = None
-      talk(None, at, key, who=who, text=text, to=to or (mind if mind != "main" else ""), about=about, mine=mine)
+      for m in agents.values(): m["work"] = None
+      talk(None, at, key, who=who, text=text, to=to or (agent if agent != "main" else ""), about=about, mine=mine)
       if mine: landed(text, at)
     case "command", [who, *_, text]:
-      orders[mind, f"command{row}"] = text
+      orders[agent, f"command{row}"] = text
       talk(None, at, key, who=who, text=text, to="", about="", mine=who == "@" + me.who, plain=True)
       if who == "@" + me.who: landed(text, at)
-    case "prompt", [id, shape, text, *_]:
-      id = id or f"prompt{row}"
-      asked[mind, id] = State(shape=shape, text=text, at=at)
-      if "." not in id and (mind, id) not in acts: talk(None, at, key, who=who or "", text=text, to="", about="", mine=who in (None, "@" + me.who))
+    case "ask", [id, answer_type, text, *_]:
+      id = id or f"ask{row}"
+      asked[agent, id] = State(answer_type=answer_type, text=text, at=at)
+      if "." not in id and (agent, id) not in calls: talk(None, at, key, who=who or "", text=text, to="", about="", mine=who in (None, "@" + me.who))
     case "done", [id, value, error]:
-      over(mind, id, at, value, error)
-    case "answer", [who, id, value, *_]:
-      over(mind, id, at, value)
-      if (mind, id) in acts: acts[mind, id].answered = who
-    case "stop", [id]: over(mind, id, at, error="stopped")
-    case "born", _: minds.setdefault(mind, State())
+      over(agent, id, at, value, error)
+    case "answered", [who, id, value, *_]:
+      over(agent, id, at, value)
+      if (agent, id) in calls: calls[agent, id].answered = who
+    case "stop", [id]: over(agent, id, at, error="stopped")
+    case "created", _: agents.setdefault(agent, State())
 
 def landed(text, at):
   """What this person sent stands in the log now, so it waits no more."""
   sent = next((k for k, p in state("sent").items() if p["text"] == text and at >= p["at"] - 2), None)
   if sent: del state("sent")[sent]; me.dirty = True
 
-def older(facts):
-  """Facts from before what is here. They go to the start, and an act among them runs only when the session said that it is open."""
+def older(entries):
+  """Entries from before what is here. They go to the start, and a call among them runs only when the session said that it is open."""
   me.asking = False
-  if not facts: me.first = 1; return
-  new, works = [*items], {m: s.get("work") for m, s in minds.items()}
-  known = {*acts}
+  if not entries: me.first = 1; return
+  new, works = [*items], {m: s.get("work") for m, s in agents.items()}
+  known = {*calls}
   items.clear()
-  for s in minds.values(): s["work"] = None
-  for f in facts: fact(**f)
-  for m, s in minds.items(): s["work"] = works.get(m)
-  for k in acts.keys() - known:
-    a = acts[k]
+  for s in agents.values(): s["work"] = None
+  for f in entries: entry(**f)
+  for m, s in agents.items(): s["work"] = works.get(m)
+  for k in calls.keys() - known:
+    a = calls[k]
     if a.end is None: a.end, a.value, a.error = ended.pop(k, (a.at, None, None))
   many = len(items)
   items.extend(new)
-  tell("grown", many)
+  emit("grown", many)
 
 def more():
   """Ask for what came before."""
   if me.first > 1 and me.linked and not me.asking: me.asking = True; do("send", {"before": me.first, "most": 400})
 
 class Flow:
-  """What an act that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
+  """What a call that runs wrote so far. For a reply it is the program as its model writes it, and why it waits."""
   def __init__(self): self.raw = self.text = self.waits = ""
   def add(self, name, new):
     if not name.startswith("reply"): self.text = (self.text + new)[-20000:]; return
@@ -428,18 +428,18 @@ def look(**what):
   if me.linked and me.now - one["at"] > 10: one["at"] = me.now; do("send", {"look": key, **what})
   return one["got"]
 
-def tell(kind, *x):
+def emit(kind, *x):
   """Give an event to each function that asked for its kind."""
-  for m in doors.get(("on", kind), []): call(kind, m[3], *x)
+  for m in brought.get(("on", kind), []): call(kind, m[3], *x)
 
 def line(said):
-  """One line of the door."""
+  """One line of the socket."""
   match said:
-    case {"fact": f}: fact(**f)
+    case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: me.who, me.may, me.people = who[1:], may, all_
-    case {"open": facts}:
-      for f in facts: acts.setdefault((f["mind"], f"{f['said'][0]}{f['row']}"), Act(f["mind"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
-    case {"older": facts}: older(facts)
+    case {"open": entries}:
+      for f in entries: calls.setdefault((f["agent"], f"{f['said'][0]}{f['row']}"), Call(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
+    case {"older": entries}: older(entries)
     case {"kept": key, **more}:
       if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
       if one := state("sent").get(key):
@@ -448,18 +448,18 @@ def line(said):
         me.dirty = True
     case {"refused": key, "why": why}:
       one = state("sent").pop(key, None)
-      tell("refused", one, why)
+      emit("refused", one, why)
       notice(f"furb refused it: {why}", "bad", 30)
       me.dirty = True
     case {"waits": now}: waits.update(now)
     case {"halted": now}: halted[:] = now
-    case {"minds": now}:
-      for name, about in now.items(): minds.setdefault(name, State()).update(about)
-    case {"commands": now}: me.commands = {**me.commands, **now}  # each mind tells its own
+    case {"agents": now}:
+      for name, about in now.items(): agents.setdefault(name, State()).update(about)
+    case {"commands": now}: me.commands = {**me.commands, **now}  # each agent tells its own
     case {"config": now}: me.config = now
     case {"seen": key, **got}:
       for kind, value in got.items(): seen[key]["got"] = seen[kind] = value
-    case {"flow": [mind, name, text]}: live.setdefault((mind, name), Flow()).add(name, text)
+    case {"flow": [agent, name, text]}: live.setdefault((agent, name), Flow()).add(name, text)
 
 
 def send(**said):
@@ -473,7 +473,7 @@ def send(**said):
 
 # What comes in, and what goes out.
 
-def hear(kind, *x):
+def receive(kind, *x):
   me.acting = kind in ("key", "type", "paste", "click")
   match [kind, *x]:
     case ["open", about, old]:
@@ -486,7 +486,7 @@ def hear(kind, *x):
     case ["linked"]:
       me.linked, me.why = True, ""
       live.clear(); seen.clear()
-      do("send", {"window": True, "facts": me.n, **({} if me.n else {"last": 400})})
+      do("send", {"window": True, "entries": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]: me.linked, me.why, me.asking = False, why, False
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
@@ -495,12 +495,12 @@ def hear(kind, *x):
     case ["type", said]: press("type", said)
     case ["paste", said]: press("paste", plain(said).replace("\r", "\n"))
     case ["click", name] if name: press("click", name)
-  tell(kind, *x)
+  emit(kind, *x)
 
 def draw():
   notices[:] = [n for n in notices if n[2] > me.now]
   if notices: again(min(n[2] for n in notices) - me.now)
-  tree = show("screen") or text("no part shows a screen")
+  tree = show("screen") or text("no widget shows a screen")
   if (theme := show("theme")) != me.theme:
     me.theme = theme
     do("theme", theme)
