@@ -258,9 +258,14 @@ impl Log {
     agents::agent(&self.db, name)
   }
 
-  /// Keeps a new agent that runs on the texts of `base`. An agent that stands already is left as it is.
-  pub fn create(&self, name: &str, base: &str) -> Result<()> {
-    agents::create(&self.db, name, base)
+  /// Keeps a new agent, and the texts that it begins with under their digest `base`. An agent that stands already is left as it is.
+  pub fn create(&mut self, name: &str, base: &str, texts: &str) -> Result<()> {
+    agents::create(&mut self.db, name, base, texts)
+  }
+
+  /// The texts that an agent began with, by their digest. All that such an agent is comes from them and from its events.
+  pub fn texts(&self, base: &str) -> Result<Option<String>> {
+    agents::texts(&self.db, base)
   }
 
   /// Keeps a new agent that begins as `source` stands now, also while that one takes a step. It gets the saved pages, and
