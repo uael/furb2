@@ -5,8 +5,8 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 ## Commits
 
 - Keep `synchronous = full`. The common advice for WAL is `normal`, which can lose the last commits at a loss of power. A call starts right after its commit, so it would run twice.
-- On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. The log sets it (weight 84, against 72 for a full sync at checkpoints alone, which can lose the last commits, and 35 for none, which can tear the file). At a load of 40, a word of a person is then kept after 24 ms in place of 3, and a write of a program takes 74 ms in place of 44.
-- What an open does, each start does for each agent. `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands still costs a full sync. Without both a start of 12 agents and 1.5 GB took 1.4 s in place of 4.3 with nothing in the memory of the machine, and 0.2 in place of 0.9 with it.
+- On macOS `full` calls `fsync`, which can leave a commit in the cache of the drive. Only `pragma fullfsync = on` makes SQLite use `F_FULLFSYNC`, and it is off by default. The log sets it (weight 84, against 72 for a full sync at checkpoints alone, which can lose the last commits, and 35 for none, which can tear the file).
+- What an open does, each start does for each agent. `max(at)` beside `max(row)` read the whole log, and a `pragma user_version` with the value that stands still costs a full sync. Without both a start of 12 agents and 1.5 GB took 1.4 s in place of 4.3.
 - The files of a job are not synced, so claim no safety from a loss of power for a command.
 
 ## Tables
@@ -18,6 +18,7 @@ Why one agent is one file, what a step keeps and how a call is named stands in t
 - A long answer stands in `long` without the name of its call, which its row keeps (92). With the name in it each equal answer was another text: 245 looks at the same skills made 67 of the 77 MB of one log. One store of texts for all agents of a session (40) takes from a log that it is whole by itself, for a gain of one copy for each agent.
 - `shown` leaves out what a look at files or settings found, and says `left` (90): of 164 MB that a window got at its start 157 were such looks. Another table for them (50) stores a second truth.
 - A test of a change starts from a log that the older build made, and goes through the code that opens a real one.
+- A row and a time name the step of a saved memory and say nothing of what it holds: one changed byte in `pages` gives a wrong answer with no fault.
 
 ## From outside the daemon
 
@@ -39,7 +40,7 @@ A log that another program wrote over, cut or deleted, or that the disk damaged,
 | When a copy counts as a spare | Once another thread has read it whole. So damage is found while an older good one stands | 92. Untested (20): both spares are copies of the damage |
 | Who finds the damage | One function reads the log whole when something went wrong, at a start or as the loop ends, and gives a damaged one another name. Nothing else happens then: from there a damaged log is a log that is gone, and an open knows that one case | 90. To repair at each place that reads (40): each has an order of its own that a kill can cut |
 | How the agent hears of it | By an event with the name of the lost log as its key, so it comes once. It names what was set aside, what people said since and which jobs ran since | 90. A row written into the spare (35): it plays again as no step |
-| How no name is given twice | The row of that event is a million on. The jobs, the other agents and the windows know names from after the copy | 92. To search the jobs for the highest one (50): other agents hold names too |
+| How no name is given twice | The row of that event is a million on. Two losses that go on from the same spare get the same million, so the second one can take an old job for its own: play both with different commands | 92. To search the jobs for the highest one (50): other agents hold names too |
 | A command that the spare holds as open, with no folder of its job | It ends with the reason that nobody knows whether it ran | 85. To run it (10): it can be done twice |
 | What a person said since the copy | In `words.jsonl`, one line for each word before the log keeps it | 88. In the spares alone (30): ten minutes of his words are gone |
 | An agent that is deleted | Its folder goes to `.gone` in one step, and is deleted there | 90. Deleted in its place (15): a kill half way leaves spares with no log, and it comes back |

@@ -80,9 +80,9 @@ def goes(folder):
 
 @functools.cache
 def sweep(base):
-  """Take away what each run of a check left here: its folder is the pid of a process that is gone. An hour is enough to read what broke."""
+  """Take away what each run of a check left here: its folder begins with the pid of a process that is gone, as 4711 or 4711-moves. An hour is enough to read what broke."""
   for old in base.glob("[0-9]*"):
-    try: os.kill(int(old.name), 0)
+    try: os.kill(int(old.name.partition("-")[0]), 0)
     except ProcessLookupError:
       with contextlib.suppress(OSError):
         if time.time() - old.stat().st_mtime > 3600: shutil.rmtree(old, ignore_errors=True)
@@ -202,7 +202,9 @@ class Session:
         fault = f". Its last look failed: {why}"  # right while a log begins, and else a fault of the check itself
       if self.daemon.poll() is not None: break
       time.sleep(0.01)
-    try: left = self.rows("select name from call")
+    try:
+      left = [name for name, in self.rows("select name from call order by row")]
+      left = ", ".join(left[:5]) + (f" and {len(left) - 5} more" if len(left) > 5 else "")
     except sqlite3.OperationalError as why: left = why  # a daemon that ended before it made its log: what it wrote is the reason
     raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {left}")
 
@@ -348,7 +350,7 @@ def swept():
   gone, base = subprocess.Popen(["true"]), TMP / f"furb-swept-{os.getpid()}"
   gone.wait()
   late = subprocess.Popen(["true"]); late.wait()
-  for pid, age in (gone.pid, 4000), (late.pid, 0), (os.getpid(), 4000):
+  for pid, age in (gone.pid, 4000), (f"{gone.pid}-moves", 4000), (late.pid, 0), (os.getpid(), 4000):
     (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
   sweep(base)
   left = {one.name for one in base.iterdir()}

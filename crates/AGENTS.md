@@ -40,8 +40,8 @@ How each ring opens. Those of the trial and of the build come with these parts:
 | window and main | The window is given where its session stands as a value | 85. The places of furb in a crate below both (60) |
 
 - One `Fault` of `furb-machine` serves each crate: words for a person, with the name of the crate that failed. Where a caller reacts, the case has a
-  type of its own, as `Stopped` of `furb-agent`. Before, each crate had a small error of its own (82), since one error for all at the bottom (58)
-  brings SQLite into each crate and tells no reader what can fail. A text brings nothing in, and seven files and `thiserror` went.
+  type of its own, as `Stopped` of `furb-agent`. A small error of its own for each crate (82) takes
+  seven files more, and one type for all errors at the bottom (58) brings SQLite into each crate.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
 
 - Others have open edits in the same tree, and a warning in one of their crates ends your build. `CARGO_BUILD_WARNINGS=warn cargo build -q -p furb` builds all the same, for a try alone. Play clippy on your own crates by `-p`.
@@ -88,5 +88,4 @@ three calls of a message, and nearly each one of a key, are in the crates of oth
   setting, so a bound (52) would fail for changes that waste nothing.
 - `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
   a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
-- A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
-  arrive at once, so the count was 21 or 24 by chance.
+- A round of a message waits for the answer to its own line. To wait for any entry made the count 21 or 24 by chance.
