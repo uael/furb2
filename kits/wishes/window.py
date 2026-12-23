@@ -39,6 +39,19 @@ def sorts(node, i):
   a = i.call
   return None if a.value and not a.error and not programs.get((a.agent, a.name)) and re.fullmatch(r"\s*(\w+ = )?(await )?prove\([^\n]*\)\s*", str(a.value[0])) else node
 
+def holders(r): return r.get("with") or [r["agent"]]
+
+def works_(name): return name in living() and bool(running(name) or any((name, id) in asked for id in waits.get(name, {})))
+
+def nobody(r):
+  """Whether an open wish has nobody: each agent that had it ended or rests. main hears of all that comes back, so what stands with it is not lost."""
+  return r["state"] == "open" and not any(name == "main" or works_(name) for name in holders(r))
+
+def has(r):
+  """Who has an open wish, at the right of its row."""
+  start = f", after {short(r['after'], 30)}" if r.get("after") else ""
+  return (f"  nobody{start}  ", "") if nobody(r) else (f"  {', '.join(holders(r))}{start}  ", "dim")
+
 def of(state): return [r for r in those() if r["state"] == state]
 
 def says(i, r): return i.who[:1] == "@" and not getattr(i, "plain", False) and any(all(p.strip() in flat(i.text) for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))
@@ -54,7 +67,8 @@ def line(below):
   open_ = of("open")
   if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
   if not open_ or panel in dialogs or len(open_) == 1 and heard(open_[0]): return below
-  return column(below, "", text((f"{len(open_)} open  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", "accent"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
+  alone = sum(map(nobody, open_)) if me.width >= 80 else 0
+  return column(below, "", text((f"{len(open_)} open" + f", {alone} with nobody" * bool(alone) + "  ", "dim"), *inline(flat(open_[-1]["words"]), "faint"), lead=("  ☐ ", "accent"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
 
 @wrap("talk")
 def became(node, i):
@@ -81,10 +95,11 @@ def whole(room):
   for n, r in enumerate(rows[lo:lo + high], lo):
     on, (sign, look_) = n == own.pick, SIGNS[r["state"]]
     how = r.get("proof") or r.get("saw") or ""
-    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=("" if on else short(how, 40) + "  ", "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
+    shown.append(text(*inline(flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=has(r) if r["state"] == "open" else ("" if on else short(how, 40) + "  ", "faint"), cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
     shown += [text(*inline(flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
-    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
+    shown.append(text((f"{r['id']}, {r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', done by ' * bool(r['state'] == 'done' and r.get('with'))}{' and '.join(r.get('with', [])) * (r['state'] == 'done')}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
+    if r["state"] == "open": shown.append(text((", ".join(f"{name} {'works on it' if works_(name) else 'rests' if name in living() else 'has ended'}" for name in holders(r)) + f", and it begins after {r.get('after')}" * bool(r.get("after")), "dim"), lead="   ", most=2))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
   return column(paged(column(text(("Wishes  ", "bold"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
