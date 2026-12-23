@@ -577,7 +577,9 @@ def noted(i): return text((i.text, i.style), lead="  ")
 
 def going(asks=False):
   """The calls that run, with those that wait for an answer when asks is set."""
-  return [a for a in running() if (asks or a.kind != "ask") and not show("hides", a)]
+  return [a for a in seen_running() if asks or a.kind != "ask"]
+@once
+def seen_running(): return [a for a in running() if not show("hides", a)]  # each agent of the list asks for it, and each kit has a say on each call
 
 def works(): return going() or requests()  # between two replies nothing runs for a moment, and the request is still open
 

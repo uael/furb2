@@ -387,6 +387,15 @@ me.last, me.first, me.asking = {}, {}, False  # of each agent the last row that 
 me.empty = 0  # how many answers in a row brought nothing older to the view
 
 unended = []  # the calls that run, so that no frame looks at all that ever ran
+def once(f):
+  """What many widgets of one frame ask, worked out at the first question of that frame. With no frame under way it is worked out each time."""
+  def got():
+    if me.frame is None: return f()
+    if f not in me.frame: me.frame[f] = f()
+    return me.frame[f]
+  return got
+me.frame = None
+
 def running(agent=None):
   unended[:] = [a for a in unended if a.end is None]
   return [a for a in unended if agent in (None, a.agent)]
@@ -394,6 +403,7 @@ def begins(agent, name, *x):
   """The call of that name, a new one the first time that something tells of it."""
   if (agent, name) not in calls: calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
   return calls[agent, name]
+@once
 def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
 def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
@@ -722,6 +732,10 @@ def laid(those):
     if (at := me.at.get(key)) is not None: heights[at] = rows
 
 def draw():
+  me.frame = {}
+  try: return drawn()
+  finally: me.frame = None
+def drawn():
   notices[:] = [n for n in notices if n[2] > me.now]
   if notices: again(min(n[2] for n in notices) - me.now)
   known = {n[0] for n in notices}

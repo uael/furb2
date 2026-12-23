@@ -2,6 +2,7 @@
 
   uv run -q --no-project check/smooth.py              each turn alone, in a short session and in a long one: these laws, which hold on a busy machine too
       cost   the processor time of a turn: at most MOST, and in the long session hardly more than in the short one
+      crowd  the same MOST beside many agents and many commands that run
       even   each turn moves the text by as many rows as the others
       waste  a frame changes something, and one input draws one frame
       rest   once the hand stops nothing moves
@@ -26,6 +27,7 @@ import eye, motion
 MOST = 8.0  # milliseconds of a processor for one turn, on the build that each landing makes: a display of 120 Hz shows a picture every 8.3
 GROWS = 1.5  # how much more a turn may cost in the long session
 SHORT, LONG = 40, 700  # turns of a session
+AGENTS, RUNS = 12, 60  # the crowd: agents that rest, and commands that run
 SIZE = 200, 57
 window = eye.windows()
 END = b"\x1b[?2026l"
@@ -44,6 +46,9 @@ def f{turn}(a, b):
 ```""")
   if turn %% 10 == 0: await bash(f"echo the command of {turn}")
 say("ALL IS" + " SAID")'''
+CROWD = f'''
+for n in range({AGENTS}): await start_agent(f"hand{{n}}")
+for _ in range({RUNS}): bash("cat ../hold", timeout=3600)'''
 STREAM = "\n---\n# slowly\nsay(" + repr("\n\n".join(f"Part {n} of the stream tells of the harbor, and of what stands behind it at number {n * n}." for n in range(1, 60))) + ")"
 
 def used(pid):
@@ -51,15 +56,21 @@ def used(pid):
   *_, minutes, seconds = ("0:" + subprocess.run(["ps", "-o", "cputime=", "-p", str(pid)], capture_output=True, text=True).stdout.strip()).split(":")
   return int(minutes) * 60 + float(seconds)
 
-def opened(turns, size, planted=""):
+def opened(turns, size, planted="", crowd=False):
   base = window.stage("smooth")
-  (base / "home/kits/script/words").write_text(TURNS % turns + STREAM)
+  os.mkfifo(base / "hold")  # each command of the crowd waits at it until freed() opens it
+  (base / "home/kits/script/words").write_text(CROWD * crowd + "\n" + TURNS % turns + STREAM)
   if planted:
     (kit := base / "home/kits/zz").mkdir()
     (kit / "window.py").write_text(planted); (kit / "kit.toml").write_text('about = "a planted fault"\ndefault = true\n')
   w = window.Window(base, *size)
   w.until("● script"); w.type("go\r"); w.until("ALL IS SAID"); w.rest(1.5)
   return w
+
+def freed(w):
+  """Let the commands of the crowd end, which outlive a daemon, and then the session."""
+  hold = os.open(w.base / "hold", os.O_RDWR); time.sleep(0.2); os.close(hold)
+  w.over()
 
 def turned(w, many, key):
   """Each input alone, and the frames that it brings: (milliseconds of a processor for each, how far the text went at each, frames that changed nothing, frames after the last)."""
@@ -77,29 +88,34 @@ def turned(w, many, key):
   w.rest(0.5); frames, _ = film.cut(); w.film = None
   return cost, went, waste, sum(a.texts != b.texts for a, b in zip(frames, frames[1:]))
 
-def judged(planted=""):
-  """Plays both sessions, and gives the laws that broke."""
+def judged(planted="", plays=((SHORT, False), (LONG, False), (SHORT, True))):
+  """Plays the sessions, each as its turns and whether a crowd is there, and gives the laws that broke."""
   broken, costs = [], []
-  for turns in SHORT, LONG:
-    w = opened(turns, SIZE, planted)
+  for turns, crowd in plays:
+    w = opened(turns, SIZE, planted, crowd)
     try:
       turned(w, 10, UP)  # what is drawn for the first time costs more
       rounds = [turned(w, 20, UP) for _ in range(3)]
-    finally: w.over()
+    finally: freed(w)
     cost, went = min(one[0] for one in rounds), sum((one[1] for one in rounds), [])  # what other work adds to a round is no cost of a turn
     waste, late = (sum(one[at] for one in rounds) for at in (2, 3))
-    costs.append(cost)
+    if not crowd: costs.append(cost)
     usual = statistics.mode(went)
-    print(f"  {turns} turns at {SIZE[0]}x{SIZE[1]}: {cost:.1f} ms of a processor for each turn of the wheel, {usual} rows down at each, {waste} frames too many, {late} after the last")
+    print(f"  {turns} turns{f', {AGENTS} agents and {RUNS} commands' * crowd} at {SIZE[0]}x{SIZE[1]}: {cost:.1f} ms of a processor for each turn of the wheel, {usual} rows down at each, {waste} frames too many, {late} after the last")
+    if crowd:  # its spinner and its seconds move by themselves, so the laws on what moves say nothing here
+      if cost > MOST: broken.append(f"crowd: a turn takes {cost:.1f} ms of a processor beside {AGENTS} agents and {RUNS} commands, and {MOST:.0f} are there")
+      continue
     if not usual or sum(far != usual for far in went) > len(went) // 20: broken.append(f"even: the text went {sorted(set(went))} rows at a turn, and {usual} is usual")
     if waste: broken.append(f"waste: {waste} frames for {len(went)} turns changed nothing or came beside another")
     if late: broken.append(f"rest: the text moves {late} times after the last turn")
+  if not costs: return broken
   if costs[1] > MOST: broken.append(f"cost: a turn takes {costs[1]:.1f} ms of a processor, and {MOST:.0f} are there")
   if costs[1] > costs[0] * GROWS + 0.5: broken.append(f"cost: a turn takes {costs[0]:.1f} ms with {SHORT} turns and {costs[1]:.1f} with {LONG}, so it grows with the past")
   return broken
 
 PLANTS = {
   "cost": '@wrap("top")\ndef _(top):\n  sum(len(i.key) for _ in range(100) for i in items)\n  return top\n',
+  "crowd": '@wrap("top")\ndef _(top):\n  for _ in [*agents] * 4: [a for a in running() if not show("hides", a)]\n  return top\n',
   "even": 'count = [0]\n@on("wheel")\ndef _(*_):\n  count[0] += 1\n  if count[0] % 3 == 0: press("wheelup")\n',
   "waste": 'late = [0.0]\n@on("wheel")\ndef _(*_): late[0] = me.now + 0.004\n@wrap("foot")\ndef _(foot):\n  if late[0] > me.now: again(0.004)\n  return column(foot) if late[0] > me.now else text("after")\n',
   "rest": 'left = [0]\n@on("wheel")\ndef _(*_): left[0] = 8\n@wrap("top")\ndef _(top):\n  if left[0]:\n    left[0] -= 1; again(0.05)\n    if left[0] < 6: brought["key", "wheelup"][-1][3]()\n  return top\n',
@@ -165,7 +181,7 @@ def main(words):
   if words[:1] == ["--control"]:
     bad = []
     for law, planted in PLANTS.items() if len(words) < 2 else [(words[1], PLANTS[words[1]])]:
-      seen = [one for one in judged(planted) if one.startswith(law + ":")]
+      seen = [one for one in judged(planted, ((SHORT, law == "crowd"), (LONG, False))[:1 if law == "crowd" else 2]) if one.startswith(law + ":")]
       print(f"{law}: " + (f"sees what was planted: {seen[0][:120]}" if seen else "NOT SEEN, what was planted"), flush=True); bad += [law] * (not seen)
     return bool(bad)
   if words[:1] == ["--pace"]:
