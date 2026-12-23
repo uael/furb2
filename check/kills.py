@@ -29,7 +29,11 @@ def accounts(home, model):
   """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
   check ever takes the login that happens to stand on the machine."""
   if not (mine := os.environ.get("FURB_ACCOUNTS")): sys.exit("this asks a real model: let FURB_ACCOUNTS name a furb.toml with the accounts that it may use")
-  rest = re.sub(r"(?m)^model\s*=.*\n", "", pathlib.Path(mine).expanduser().read_text())
+  text = pathlib.Path(mine).expanduser().read_text()
+  import tomllib  # Python 3.9 has none, and only a check with a real model needs it
+  its = tomllib.loads(text).get("kits", {}).get("claude", {}).get("accounts", [])
+  if not its or not all(one.get("token") for one in its): sys.exit(f"{mine} must name accounts of Claude, each with its token: with none, or with one that has no token, furb takes the login of the machine")
+  rest = re.sub(r"(?m)^model\s*=.*\n", "", text)
   (home / "furb.toml").write_text(f"model = {json.dumps(model)}\n{rest}")
 
 class Session:
