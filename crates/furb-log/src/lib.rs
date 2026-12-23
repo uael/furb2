@@ -173,7 +173,8 @@ pub fn kind(said: &str) -> &str {
 }
 
 impl Log {
-  /// Opens the log in this file, and makes it when there is none. A log of an older furb gets what it lacks.
+  /// Opens the log in this file, and makes it when there is none. A log of an older furb gets what it lacks. One that a newer furb
+  /// changed is refused and stays as it is.
   pub fn open(path: &Path) -> Result<Self> {
     tables::open(path)
   }
