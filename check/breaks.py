@@ -658,6 +658,39 @@ answer(await fork('kid', keep=[]))""")
   law(not s.rows("select 1 from agent where name = 'bad'"), "a filter that fails left an agent")
 
 @case
+def streamed(s):
+  """A statement waited for the end of its reply, ran again after a kill, or ran while the one before it still waited."""
+  (s.folder / "h/kits/scripted/words").write_text("""await bash('echo one >> effect')
+\fawait bash('echo two >> effect; while ! test -f gate; do sleep 0.01; done')
+await bash('echo three >> effect')
+\fanswer(str(await read('effect')))
+---
+await bash('echo four >> effect')
+x = = 1
+\fawait bash('echo never >> effect')
+---
+answer('mended')""")
+  writes = lambda: any(name.startswith("reply") for _, name in s.calls())
+  id = s.ask("a")
+  s.until("first statement", 20, lambda: s.file("effect") == "one\n")
+  law(writes(), "the first statement ran, and its reply had ended")
+  s.again()
+  (s.folder / "go0.1").touch()
+  s.until("second statement", 20, lambda: s.file("effect") == "one\ntwo\n")
+  law(writes(), "the second statement ran, and its reply had ended")
+  s.again()
+  (s.folder / "go0.2").touch()
+  s.until("end of the reply", 20, lambda: not writes())
+  law(s.file("effect") == "one\ntwo\n", "a statement ran before the one that it follows had ended:", s.file("effect"))
+  (s.work / "gate").touch()
+  law(s.answer(id) == "one\ntwo\nthree\n", "the reply saw", s.said("answer"))
+  s.rest()
+  law(s.answer(s.ask("b")) == "mended", "after a fault of form its model was not asked again:", s.said("answer"))
+  s.rest()
+  law(s.file("effect") == "one\ntwo\nthree\nfour\n", "with a fault after the fourth statement the effects are", s.file("effect"))
+
+
+@case
 def setup(s):
   """An agent was asked before the programs of its setup had ended, and a copy of another agent took the model of who made it."""
   got = s.answer(s.ask("a", """kid = await start_agent('kid', model='scripted/kid', first_programs=["await bash('sleep 0.3; echo made > made')\\nready = 7"])

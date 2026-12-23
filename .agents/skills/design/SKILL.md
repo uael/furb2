@@ -228,6 +228,16 @@ In the input, one sign opens each kind of name, and completes it as it is typed:
 
 `$` counts only before the name of a skill that the agent can load, so a text such as `$HOME` stays a text.
 
+A widget can start a program of its kit beside the window, where the person sits, since his microphone is there and the session can run
+elsewhere (88). Refused: a job of the session (50), which runs on the machine of the session. Both speak in lines of JSON, and the end of what
+it reads ends it. While it says that it is busy, no newer furb cuts it. A kit that came with a folder starts one only once the person turned
+it on for that folder (86), since a folder that he only opened would else hear him.
+
+Dictation is a kit on that door. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
+to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
+`local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
+at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing.
+
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
 The price is about 32 MB for each window.
@@ -293,8 +303,15 @@ holds. The kit decides when, asks the model what to keep, and has its own parts 
 | **Each statement runs as soon as it is complete, while the model still writes** | 86 | Commands start early, and a fault stops the reply before the model writes the rest. |
 | The reply runs once it is whole | 64 | Simpler, and a reply with a fault of form runs nothing. But each long reply delays its own work. |
 
-The parser of the interpreter alone says that a statement is complete. Each statement is an event of its own, committed before it runs. When a
-reply is cut, its program is exactly the statements that ran, and the model is told where it stopped.
+The parser of the interpreter alone says that a statement is complete (95): furb brings only the whole lines that came since (85), up to the
+last one at the left edge that stands in no triple quote. One with a body, such as `if`, waits for the line that begins the next statement,
+since an `else` can follow. The event carries its text and its place in the reply (88). All the text each time (30) grows with its square, and
+a count of parts (70) cannot tell that one was lost. An event is committed with the effects of its step, so a restart goes on from the last
+place, and no statement runs twice.
+
+The statements of a reply are one program, so an `await` that waits holds back those after it. A fault stops the model at once (88): letting it
+write on (30) pays for a text that never runs. The turn then holds exactly what ran. Once a reply is whole, its turn never changes (always
+cutting it to what ran: 20), since the model may have read it already, and its provider holds it in the cache.
 
 ### 18. Configuration
 
