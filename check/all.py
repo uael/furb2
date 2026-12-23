@@ -46,8 +46,8 @@ def build():
   return ["furb does not build: read lint"] if bad or ran("target/debug/furb", "config", "--schema")[0] else []
 
 def tests():
-  """The tests of the crate, those that count what a path takes from the global allocator among them."""
-  with alone(): code, out = ran(*CARGO, "test", "-q", "-j", "4", "-p", "furb")
+  """The tests of the crates, those that count what a path takes from the global allocator among them."""
+  with alone(): code, out = ran(*CARGO, "test", "-q", "-j", "4", "--workspace")
   return [out[-3000:]] if code else []
 
 def built():

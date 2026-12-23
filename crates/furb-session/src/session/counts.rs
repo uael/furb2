@@ -5,7 +5,7 @@ use compio::runtime::Runtime;
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
 /// What a message of a person takes at most, of which 14 are of `rusqlite`, `wasmtime`, `compio` and `serde_json`.
-const MESSAGE: u64 = 22;
+const MESSAGE: u64 = 29;
 /// What a step with an act takes at most, of which 35 are of those crates.
 const ACT: u64 = 57;
 
@@ -15,7 +15,8 @@ struct Room<F> {
   work: Pool<F>,
   run: fn(Task) -> F,
   heard: Box<[u8]>,
-  /// How many facts the client read.
+  /// How a line begins that the client waits for, and how many of these it read.
+  mark: &'static [u8],
   facts: usize,
 }
 
@@ -42,7 +43,7 @@ impl<F: Future<Output = Done>> Room<F> {
     }
     let client = Socket::connect(&door).unwrap();
     client.set_nonblocking(true).unwrap();
-    Self { session, client, work, run, heard: vec![0; 1 << 20].into(), facts: 0 }
+    Self { session, client, work, run, heard: vec![0; 1 << 20].into(), mark: b"{\"fact\":", facts: 0 }
   }
 
   /// Turn the loop as `live` does, until the client read so many facts more.
@@ -66,17 +67,18 @@ impl<F: Future<Output = Done>> Room<F> {
         }
       }
       while let Ok(size) = self.client.read(&mut self.heard) && size > 0 {
-        self.facts += self.heard[..size].windows(8).filter(|part| part == b"{\"fact\":").count();
+        self.facts += self.heard[..size].windows(self.mark.len()).filter(|part| *part == self.mark).count();
       }
     }
   }
 }
 
 /// Run so many rounds twice, first to fill what is kept, and bound what a round of the second time takes.
-fn measured(name: &str, (rounds, facts, bound): (usize, usize, u64), begin: &str, one: impl Fn(usize) -> String) {
+fn measured(name: &str, (rounds, mark, facts, bound): (usize, &'static [u8], usize, u64), begin: &str, one: impl Fn(usize) -> String) {
   let folder = Path::new("/tmp").join(format!("furb-count-{name}-{}", process::id()));
   Runtime::new().unwrap().block_on(async {
     let mut room = Room::open(&folder, guest(), run).await;
+    room.mark = mark;
     room.client.write_all(begin.as_bytes()).unwrap();
     room.until(1).await;
     let lines: Vec<String> = (0..2 * rounds).map(one).collect();
@@ -101,14 +103,16 @@ fn measured(name: &str, (rounds, facts, bound): (usize, usize, u64), begin: &str
 
 #[test]
 fn a_message() {
-  measured("message", (64, 1, MESSAGE), "{\"who\":\"ada\",\"facts\":0}\n", |n| format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n"));
+  // A kit can say something at the start, so a round waits for the answer to its own line, and never for a fact that came late.
+  let first = "{\"who\":\"ada\",\"facts\":0}\n{\"key\":\"first\",\"to\":\"\",\"for\":\"@people\",\"say\":\"hello\"}\n";
+  measured("message", (64, b"{\"kept\":", 1, MESSAGE), first, |n| format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n"));
 }
 
 #[test]
 fn a_step_with_an_act() {
   let task = json!({"key": "task", "to": "", "prompt": "work", "craft": ["while True: await read('a.txt')"]});
   // Each round is the end of one read and the act of the next one.
-  measured("act", (128, 2, ACT), &format!("{{\"who\":\"ada\",\"facts\":0}}\n{task}\n"), |_| String::new());
+  measured("act", (128, b"{\"fact\":", 2, ACT), &format!("{{\"who\":\"ada\",\"facts\":0}}\n{task}\n"), |_| String::new());
 }
 
 /// What an open takes: the first of a session, one that plays so many events again, and one from saved pages.

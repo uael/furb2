@@ -5,8 +5,9 @@ mod counts;
 mod draw;
 mod term;
 
-use crate::{Here, arena::Arena, config::{Config, Stamp, stamp}, fault::{Fault, Result}, shipped::Shipped, talk, tree::Tree};
+use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
 use bumpalo::Bump;
+use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Guest, Heap, Stopped};
 use furb_machine::files;
 use futures_executor::block_on;
@@ -41,6 +42,9 @@ struct Texts {
   base: String,
   kits: BTreeMap<String, String>,
 }
+
+/// A file with its mark.
+type Stamp = (PathBuf, Mark);
 
 /// What the parts ask of the window: a kind and two words, of which some are null.
 type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
@@ -81,7 +85,7 @@ enum Goes {
 }
 
 struct Window<'a> {
-  here: &'a Here,
+  here: &'a Here<'a>,
   guest: Guest,
   heap: Heap,
   texts: Texts,
@@ -130,8 +134,13 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
+/// The settings, as the files say them now.
+fn settings(here: &Here<'_>) -> Config {
+  Config::read(here.shipped, here.places, &Known::new())
+}
+
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
-fn texts(here: &Here, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
+fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
   let base = ["guest/kernel.py", "window/kernel.py", "window/window.py", "window/parts.py"].map(|name| here.shipped.root.join(name));
   let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
   let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
@@ -141,7 +150,7 @@ fn texts(here: &Here, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
 }
 
 /// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
-fn fresh(here: &Here, guest: &Guest, texts: &Texts) -> Result<Heap> {
+fn fresh(here: &Here<'_>, guest: &Guest, texts: &Texts) -> Result<Heap> {
   let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
   let image = match fs::read(&path) {
     Ok(image) => image,
@@ -155,18 +164,18 @@ fn fresh(here: &Here, guest: &Guest, texts: &Texts) -> Result<Heap> {
 }
 
 /// What the parts kept when they last ran, or nothing.
-fn old(here: &Here, kept: &str) -> Box<RawValue> {
-  fs::read(here.session.join(kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_else(|| RawValue::NULL.to_owned())
+fn old(here: &Here<'_>, kept: &str) -> Box<RawValue> {
+  fs::read(here.site.session.join(kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_else(|| RawValue::NULL.to_owned())
 }
 
 /// Open the window of a folder, until the person closes it.
-pub(crate) fn open(here: &Here) -> Result<()> {
-  let config = here.config();
+pub(crate) fn open(here: &Here<'_>) -> Result<()> {
+  let config = settings(here);
   let (texts, stamps) = texts(here, &config)?;
   let term = Term::enter()?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
-  let guest = here.guest()?;
+  let guest = Guest::new(here.guest, here.cache)?;
   let heap = fresh(here, &guest, &texts)?;
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
@@ -206,13 +215,13 @@ fn again() -> Result<()> {
 }
 
 /// Try to reach the daemon, and start one when none answers. It gives what the parts must hear.
-fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
+fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
   let Link::Down { child, next } = link else { return None };
   if *next > now {
     return None;
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.door()) && stream.set_nonblocking(true).is_ok() {
+  if let Ok(stream) = UnixStream::connect(here.site.door()) && stream.set_nonblocking(true).is_ok() {
     *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
     return Some(json!(["linked"]).to_string());
   }
@@ -223,7 +232,7 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
       Ok(Some(_)) | Err(_) => Some(()),
     },
   };
-  let started = talk::start(here);
+  let started = here.site.start();
   let why = match (&started, ended) {
     (Err(why), _) => Some(why.to_string()),
     (Ok(_), Some(())) => Some(last(here)),
@@ -237,15 +246,15 @@ fn join(here: &Here, link: &mut Link, now: f64) -> Option<String> {
 }
 
 /// What a daemon that ended wrote last.
-fn last(here: &Here) -> String {
-  let said = fs::read_to_string(here.session.join("daemon.log")).unwrap_or_default();
+fn last(here: &Here<'_>) -> String {
+  let said = fs::read_to_string(here.site.session.join("daemon.log")).unwrap_or_default();
   said.lines().last().map_or_else(|| "the daemon ended and said nothing".to_owned(), |line| format!("the daemon ended: {line}"))
 }
 
 impl Window<'_> {
   /// Give a new heap what it needs before its first frame.
   fn begin(&mut self, old: &RawValue) -> Result<()> {
-    let folder = self.here.folder.strip_prefix(&self.here.home).map_or_else(|_| self.here.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
+    let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A heap counts what it sends from one, so each heap needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
     (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
@@ -410,7 +419,7 @@ impl Window<'_> {
     if !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
       return Ok(());
     }
-    let config = self.here.config();
+    let config = settings(self.here);
     let new = match texts(self.here, &config) {
       Ok((new, stamps)) => {
         (self.config, self.stamps) = (config, stamps);
@@ -540,7 +549,7 @@ impl Window<'_> {
   fn keep(&mut self, now: f64) -> Result<()> {
     if self.due <= now && self.due.is_finite() {
       self.due = f64::INFINITY;
-      let path = self.here.session.join(&self.kept);
+      let path = self.here.site.session.join(&self.kept);
       files::replace(&path, self.state.as_bytes()).map_err(Fault::at(&path))?;
     }
     Ok(())

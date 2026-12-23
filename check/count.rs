@@ -84,7 +84,7 @@ pub(crate) fn told(name: &str, rounds: u64) {
   for (size, trace) in FOUND.take() {
     let said = trace.to_string();
     let lines: Vec<&str> = said.lines().map(str::trim).collect();
-    let own = lines.iter().position(|line| line.split_once(": ").is_some_and(|(_, name)| name.trim_start_matches('<').starts_with("furb") && !name.contains("furb::count::"))).unwrap_or(lines.len() - 1);
+    let own = lines.iter().position(|line| line.split_once(": ").is_some_and(|(_, name)| name.trim_start_matches('<').starts_with("furb") && !name.contains("::count::"))).unwrap_or(lines.len() - 1);
     let through = lines[..own].iter().rev().filter_map(|line| line.split_once(": ").filter(|(at, _)| at.parse::<u32>().is_ok())).map(|(_, name)| name.trim_start_matches('<').split("::").next().unwrap_or(name)).find(|name| !["core", "std", "alloc", "__rustc", "furb"].contains(name) && !name.contains([' ', '[', '(', '&'])).unwrap_or("");
     let place = lines.get(own + 1).map_or("", |line| line.rsplit("crates/").next().unwrap_or(line).trim_start_matches("at ./src/"));
     let one = places.entry(format!("{place:<28} {through}")).or_default();

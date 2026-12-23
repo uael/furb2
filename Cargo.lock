@@ -710,20 +710,16 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 name = "furb"
 version = "0.1.0"
 dependencies = [
- "bumpalo",
  "compio",
  "furb-agent",
- "furb-log",
+ "furb-config",
  "furb-machine",
- "futures-executor",
- "futures-util",
- "rustix",
+ "furb-protocol",
+ "furb-session",
+ "furb-window",
  "serde",
  "serde_json",
  "thiserror",
- "toml_edit",
- "unicode-segmentation",
- "unicode-width",
 ]
 
 [[package]]
@@ -736,6 +732,16 @@ dependencies = [
  "serde_json",
  "thiserror",
  "wasmtime",
+]
+
+[[package]]
+name = "furb-config"
+version = "0.1.0"
+dependencies = [
+ "furb-machine",
+ "serde_json",
+ "thiserror",
+ "toml_edit",
 ]
 
 [[package]]
@@ -759,6 +765,50 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+]
+
+[[package]]
+name = "furb-protocol"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "furb-session"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-agent",
+ "furb-config",
+ "furb-log",
+ "furb-machine",
+ "furb-protocol",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "furb-window"
+version = "0.1.0"
+dependencies = [
+ "bumpalo",
+ "furb-agent",
+ "furb-config",
+ "furb-machine",
+ "furb-protocol",
+ "futures-executor",
+ "rustix",
+ "serde",
+ "serde_json",
+ "thiserror",
+ "unicode-segmentation",
+ "unicode-width",
 ]
 
 [[package]]

@@ -1,5 +1,5 @@
 //! term: the terminal of the person. It is raw while the window is open and as it was afterwards, and its bytes become keys with names.
-use crate::{arena::{Arena, List}, fault::{Fault, Result}};
+use crate::{Fault, Result, arena::{Arena, List}};
 use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termios}};
 use std::{borrow::Cow, fmt, io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 

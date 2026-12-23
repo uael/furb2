@@ -1,0 +1,268 @@
+//! Each setting and each kit of furb, and the texts that they give a mind to run on.
+//!
+//! A *setting* has a key, such as `model`. Its value comes from a line of a `furb.toml`, or it is the default. A *kit* is a folder that adds
+//! something to furb: code for each mind, a part of the window, or a program that asks models. A *mind* is one model with its living
+//! Python, and that Python runs on *texts*: the kernel, the engine, and the code of each kit that is on.
+//!
+//! # From the files to a mind
+//!
+//! 1. [`Shipped`] says where furb, its home and the settings of the person stand.
+//! 2. [`Config::read`] reads each file of settings and each kit. A line that cannot be is told as wrong, and all others hold.
+//! 3. [`Shipped::texts`] gives what a new mind runs on under these settings, and [`Shipped::system`] what its model reads first.
+//! 4. [`Config::stale`] says when a file changed. [`Config::again`] then reads them anew, and [`Config::changes`] gives what is now another.
+//!
+//! # Which value holds
+//!
+//! The file of the person holds over a default, that of the project over it, and over both what the person says for this one folder. A
+//! model on the command line holds over them all. Kits stand in the project, in the home of furb and in furb itself. Of two with one name,
+//! the first of these places wins.
+//!
+//! A secret never stands in a setting. Its value names the file, the variable or the keychain that holds it.
+
+use furb_machine::files::{Answer, Places};
+use serde_json::Value;
+use std::{collections::BTreeMap, path::{Path, PathBuf}, result};
+
+mod config;
+mod fault;
+mod shipped;
+
+/// Why a text of furb or of a kit cannot be read, in words for a person.
+#[derive(Debug, thiserror::Error)]
+#[error("{0}")]
+pub struct Fault(String);
+
+/// What a file of furb gives, or why it cannot.
+pub type Result<T> = result::Result<T, Fault>;
+
+/// Where furb stands, and what the command line says of it.
+#[derive(Clone, Debug)]
+pub struct Shipped {
+  /// The folder with `text`, `guest` and `kits`.
+  pub root: PathBuf,
+  /// The folder of the person, where sessions, images and his own kits stand.
+  pub home: PathBuf,
+  /// The file with the settings of the person.
+  pub mine: PathBuf,
+  /// The model that the command line gives for one run, over each file.
+  pub model: Option<String>,
+}
+
+/// Each setting with its value, and each kit, as the files said them when they were read.
+#[derive(Clone, Debug)]
+pub struct Config(config::Config);
+
+/// A kit, as its `kit.toml` describes it.
+#[derive(Clone, Debug)]
+pub struct Kit {
+  /// Its name, which is that of its folder.
+  pub name: String,
+  /// Its folder.
+  pub folder: PathBuf,
+  /// The kits without which it cannot run.
+  pub needs: Vec<String>,
+  /// The models for which it answers. One that ends with `*` stands for each model that begins so.
+  pub models: Vec<String>,
+  /// The program in its folder that asks these models.
+  pub program: String,
+  about: String,
+  default: bool,
+  settings: Vec<config::Setting>,
+}
+
+/// What somebody wants a setting to be.
+#[derive(Debug)]
+pub struct Wish {
+  /// The key, such as `kits.<name>.on`.
+  pub key: String,
+  /// The value. A text is read as a person types it, and `default` takes the setting back.
+  pub value: Value,
+  /// Where it goes: `mine` is the file of the person, `here` the part of that file for this folder, and `project` the file of the project.
+  /// Nothing stands for the place where it counts.
+  pub place: String,
+}
+
+/// The value of each setting as the log of a session last said it, with the file and the line that gave it.
+pub type Known = BTreeMap<String, (Value, Option<(String, usize)>)>;
+
+/// What tells a file from the same one after a change: when it changed, its size and its place on the disk. Nothing when none stands there.
+pub type Mark = Option<(i64, i64, u64, u64)>;
+
+/// The code of a kit for a mind: the name of the kit, the code, and the settings of the kit.
+pub type Run = (String, String, Value);
+
+/// What a mind runs on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Texts {
+  /// The code that steps the engine.
+  pub kernel: String,
+  /// The code that the model reads and calls.
+  pub engine: String,
+  /// The code of each kit, in the order in which they run.
+  pub kits: Vec<Run>,
+}
+
+/// What a wrong name may have meant, as the end of a sentence: `. Did you mean model?`, or nothing when no known name is near.
+pub fn near<'a>(name: &str, known: impl Iterator<Item = &'a str>) -> String {
+  config::near(name, known)
+}
+
+/// The mark of a file as it stands now. Take it before you read the file, so a change in between shows later.
+pub fn stamp(path: &Path) -> Mark {
+  config::stamp(path)
+}
+
+/// The text that gives a mind that lives already another kernel. The mind hears it as it hears another engine.
+pub fn renewal(kernel: &str) -> String {
+  shipped::renewal(kernel)
+}
+
+/// What a kit brings to a mind, or nothing when it brings no code.
+pub fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
+  shipped::run(config, kit)
+}
+
+/// Reading the settings.
+impl Config {
+  /// Reads all files. Where one says what cannot be, its last good value in `known` stays.
+  pub fn read(shipped: &Shipped, places: &Places, known: &Known) -> Self {
+    Self(config::Config::read(shipped, places, None, known))
+  }
+
+  /// Reads all files anew. A kit whose `kit.toml` is wrong now stays as it was in these settings.
+  #[must_use]
+  pub fn again(&self, shipped: &Shipped, places: &Places, known: &Known) -> Self {
+    Self(config::Config::read(shipped, places, Some(&self.0), known))
+  }
+
+  /// The same settings, once the home of furb holds their JSON Schema, by which an editor completes the file of the person. A schema that
+  /// cannot be written is told among what is wrong, and stops nothing.
+  #[must_use]
+  pub fn kept(self, shipped: &Shipped, places: &Places) -> Self {
+    Self(self.0.kept(shipped, places))
+  }
+
+  /// Whether a file or a folder changed since it was read.
+  pub fn stale(&self) -> bool {
+    self.0.stale()
+  }
+
+  /// Each setting that is not what `known` says, by its key, with the event that tells it to a session. `known` then holds the new values.
+  pub fn changes(&self, known: &mut Known) -> Vec<(String, Value)> {
+    self.0.changes(known)
+  }
+}
+
+/// Values, and who may change them.
+impl Config {
+  /// The value of a setting that is a text, or an empty one.
+  pub fn text(&self, key: &str) -> &str {
+    self.0.text(key)
+  }
+
+  /// Each setting for a person, with what it does and the line that gives it, or only those under a key. What is wrong stands at the end.
+  pub fn told(&self, which: &str) -> Answer<String> {
+    self.0.told(which)
+  }
+
+  /// All settings and all that is wrong, as a session gives them to a window.
+  pub fn said(&self) -> Value {
+    self.0.said()
+  }
+
+  /// A JSON Schema of `furb.toml` with each key that these kits have.
+  pub fn schema(&self) -> Value {
+    self.0.schema()
+  }
+
+  /// The value that a person means by what he typed, or why the setting cannot be that. Nothing stands for the default.
+  pub fn wants(&self, key: &str, said: &Value) -> Answer<Option<Value>> {
+    self.0.wants(key, said)
+  }
+
+  /// Writes a setting into the file where it counts, and tells the file, the line, the old value and the new one. All else in that file
+  /// stays as it stands. These settings do not change: read them [`again`](Self::again).
+  pub fn set(&self, shipped: &Shipped, places: &Places, wish: &Wish) -> Answer<String> {
+    self.0.set(shipped, places, wish)
+  }
+}
+
+/// Kits.
+impl Config {
+  /// The kit of this name, also one that is off.
+  pub fn kit(&self, name: &str) -> Option<&Kit> {
+    self.0.kit(name)
+  }
+
+  /// Whether the kit of this name is on.
+  pub fn runs(&self, kit: &str) -> bool {
+    self.0.runs(kit)
+  }
+
+  /// The kits that are on, in the order in which they run.
+  pub fn running(&self) -> impl Iterator<Item = &Kit> {
+    self.0.running()
+  }
+
+  /// A kit that a mind takes by itself, or why it cannot, such as that a person turned it off.
+  pub fn wanted(&self, name: &str) -> Answer<&Kit> {
+    self.0.wanted(name)
+  }
+
+  /// The value of each setting of a kit, by its name without that of the kit.
+  pub fn given(&self, kit: &Kit) -> Value {
+    self.0.given(kit)
+  }
+
+  /// Each model that a kit answers for, and what that kit still lacks before it can.
+  pub fn models(&self, home: &Path) -> Value {
+    self.0.models(home)
+  }
+}
+
+impl Kit {
+  /// Whether this kit answers for a model, such as `opus/high`.
+  pub fn answers(&self, model: &str) -> bool {
+    config::answers(self, model)
+  }
+}
+
+impl Shipped {
+  /// What a mind runs on under these settings.
+  pub fn texts(&self, config: &Config) -> Result<Texts> {
+    shipped::texts(self, config)
+  }
+
+  /// What each kit that is on brings to a window: its name and its code.
+  pub fn windows(config: &Config) -> Result<Vec<(String, String)>> {
+    shipped::windows(config)
+  }
+
+  /// What the model of a mind reads before its turns: how to work here, and the code that runs under it. A kit that the mind took by itself
+  /// stands in its turns, so taking one leaves the start of each request as it was.
+  pub fn system(&self, config: &Config, texts: &Texts) -> Result<String> {
+    shipped::system(self, config, texts)
+  }
+}
+
+impl Texts {
+  /// The texts as JSON, which is how the guest takes them.
+  pub fn said(&self) -> String {
+    shipped::said(self)
+  }
+
+  /// The digest of these texts, which names the image that they give.
+  pub fn digest(&self) -> String {
+    shipped::digest(self)
+  }
+
+  /// The texts that [`said`](Self::said) gave.
+  pub fn of(said: &str) -> Result<Self> {
+    shipped::of(said)
+  }
+
+  /// Makes of these texts those that hold after an event of a mind. Most events change none.
+  pub fn after(&mut self, said: &str) -> Result<()> {
+    shipped::after(self, said)
+  }
+}

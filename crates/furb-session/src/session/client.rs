@@ -1,0 +1,78 @@
+//! client: what a session keeps of one connection. What is told once is told again only when it changed.
+use compio::net::UnixStream;
+use furb_protocol::{Caller, KEPT};
+use serde::{Serialize, Serializer};
+use serde_json::json;
+use std::{collections::BTreeMap, io::Write as _, rc::Rc};
+
+pub(crate) struct Client {
+  pub(crate) stream: Rc<UnixStream>,
+  pub(crate) sending: bool,
+  pub(crate) said: Vec<u8>,
+  pub(crate) caller: Caller,
+  pub(crate) halted: Vec<(String, String)>,
+  /// How much it was told of what no row holds: each `News` with a higher number is new to it.
+  pub(crate) heard: u64,
+  pub(crate) config: u64,
+  /// How far it read along with each act that runs.
+  pub(crate) flows: BTreeMap<(String, String), u64>,
+}
+
+/// What a session last said of something, with a number that grows at each change of anything.
+pub(crate) struct News<T> {
+  pub(crate) n: u64,
+  pub(crate) now: T,
+}
+
+/// A table of one name.
+pub(crate) struct One<'a, T>(pub(crate) &'a str, pub(crate) T);
+
+impl<T: Serialize> Serialize for One<'_, T> {
+  fn serialize<S: Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+    to.collect_map([(self.0, &self.1)])
+  }
+}
+
+/// The JSON of an event, in one text of its own, since the log and the mind take it later.
+pub(crate) fn said(words: &impl Serialize) -> String {
+  serde_json::to_string(words).unwrap_or_default()
+}
+
+/// Write a value as a line.
+pub(crate) fn line(to: &mut Vec<u8>, value: &impl Serialize) {
+  // A value that is no JSON would leave a torn line, and none that is given here is one: each has texts as keys.
+  let _whole = serde_json::to_writer(&mut *to, value);
+  to.push(b'\n');
+}
+
+impl Client {
+  pub(crate) fn new(stream: Rc<UnixStream>) -> Self {
+    Self { stream, sending: false, said: Vec::new(), caller: Caller::new(), halted: Vec::new(), heard: 0, config: 0, flows: BTreeMap::new() }
+  }
+
+  pub(crate) fn put(&mut self, value: &impl Serialize) {
+    line(&mut self.said, value);
+  }
+
+  /// What was sent leaves its room to what is said next.
+  pub(crate) fn sent(&mut self, mut bytes: Vec<u8>) {
+    self.sending = false;
+    if self.said.is_empty() {
+      bytes.clear();
+      bytes.shrink_to(KEPT);
+      self.said = bytes;
+    }
+  }
+
+  /// Say that the log holds what it sent.
+  pub(crate) fn keep(&mut self, key: &str, n: i64, row: i64) {
+    // Memory takes each write, and a text is always JSON.
+    self.said.extend_from_slice(br#"{"kept":"#);
+    let _key = serde_json::to_writer(&mut self.said, key);
+    let _rest = writeln!(self.said, r#","n":{n},"row":{row}}}"#);
+  }
+
+  pub(crate) fn refuse(&mut self, key: &str, why: &str) {
+    self.put(&json!({"refused": key, "why": why}));
+  }
+}
