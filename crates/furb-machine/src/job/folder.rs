@@ -4,43 +4,33 @@
 //! |---|---|
 //! | `job.json` | The `Spec` |
 //! | `lock` | Whoever holds its lock is the supervisor, so a free lock says that none lives |
-//! | `claim` | A `Claim`: a supervisor began. It stands before the command starts, so a folder without it never ran anything |
+//! | `claim` | A supervisor began: its id, and then that of the command. A folder without this file never ran anything |
 //! | `alive` | Each process of the command holds its lock, so a free one says that nothing of it runs |
 //! | `stop` | The job must end. It is empty |
 //! | `supervisor` | What a supervisor wrote to stderr |
-//! | `end` | An `Ending`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
+//! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 
-use crate::{files::replace, job::{End, How, Supervisor, Spec, output::output}};
+use crate::{files::replace, held, job::{End, Supervisor, Spec, output::output}};
 use compio::runtime::spawn_blocking;
-use puns::{Pun, num::{i32le, u32le}};
 use rustix::{io::Errno, process::{Pid, Signal, kill_process}};
-use std::{fs, io::{self, Write as _}, path::Path, process};
+use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
 
-/// So many keepers of one job may be killed before its end is given up.
+/// So many supervisors of one job may be killed before its end is given up.
 const SUPERVISORS: u8 = 5;
 
-/// The first version of the file `claim`.
-#[derive(Pun, Clone, Copy, Debug)]
-#[repr(C)]
-pub(crate) struct Claim {
-  pub(crate) supervisor: u32le,
-  /// The process group of the command, or 0 as long as none was written down.
-  pub(crate) group: u32le,
+/// Where a claim holds the id of the supervisor, and where that of the command, which leads the process group of all that it starts.
+pub(crate) const SUPERVISOR: u64 = 0;
+pub(crate) const GROUP: u64 = 4;
+
+/// An id out of a claim, or nothing as long as it was not written.
+pub(crate) fn pid(claim: &File, at: u64) -> Option<Pid> {
+  let mut bytes = [0; 4];
+  claim.read_exact_at(&mut bytes, at).ok()?;
+  Pid::from_raw(i32::from_le_bytes(bytes))
 }
 
-/// The first version of the file `end`.
-#[derive(Pun, Clone, Copy, Debug)]
-#[repr(C)]
-pub(crate) struct Ending {
-  how: How,
-  left: bool,
-  code: i32le,
-}
-
-impl From<End> for Ending {
-  fn from(End { how, left, code }: End) -> Self {
-    Self { how, left, code: code.into() }
-  }
+pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
+  fs::OpenOptions::new().append(true).create(true).open(folder.join(name))
 }
 
 pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::Result<()> {
@@ -62,12 +52,13 @@ pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::R
 pub(crate) async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> {
   for _ in 0..SUPERVISORS {
     let (place, supervisor) = (folder.to_path_buf(), supervisor.clone());
-    let end = spawn_blocking(move || start(&place, &supervisor).and_then(|started| watch(&place, started))).await.map_err(|why| format!("{why:?}"))?;
+    let end = spawn_blocking(move || waited(&place, &supervisor)).await.map_err(|why| format!("{why:?}"))?;
     if let Some(end) = end.map_err(|why| format!("{}: {why}", folder.display()))? {
       return Ok(end);
     }
   }
-  Err(format!("{SUPERVISORS} keepers of it ended before it did, so a part of it may still run: {}\n{}", folder.display(), output(&folder.join("supervisor")).text))
+  let said = output(&folder.join("supervisor")).text;
+  Err(format!("{SUPERVISORS} supervisors of it ended before it did, so a part of it may still run: {}\n{said}", folder.display()))
 }
 
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {
@@ -76,15 +67,21 @@ pub(crate) fn stop(folder: &Path) -> io::Result<()> {
   }
   // The mark stands before the signal, so a supervisor that has not begun yet reads it.
   replace(&folder.join("stop"), b"")?;
-  let Ok(bytes) = fs::read(folder.join("claim")) else { return Ok(()) };
-  if !free(folder, "lock")? && let Ok(claim) = puns::from_bytes::<Claim>(&bytes) && let Some(supervisor) = pid(claim.supervisor.get()) {
-    // A claim of a supervisor that was killed stands until the next one wrote its own, and that one reads the mark after it.
+  let Ok(claim) = File::open(folder.join("claim")) else { return Ok(()) };
+  // A claim of a supervisor that was killed stands until the next one wrote its own, and that one reads the mark after it.
+  if held(&folder.join("lock"))?.is_none() && let Some(supervisor) = pid(&claim, SUPERVISOR) {
     match kill_process(supervisor, Signal::TERM) {
       Ok(()) | Err(Errno::SRCH) => {}
       Err(why) => return Err(why.into()),
     }
   }
   Ok(())
+}
+
+pub(crate) fn clear(folder: &Path) -> io::Result<()> {
+  // Both locks are held until the folder is gone, so no supervisor begins in it meanwhile.
+  let (lock, alive) = (held(&folder.join("lock"))?, held(&folder.join("alive"))?);
+  if lock.is_some() && alive.is_some() { fs::remove_dir_all(folder) } else { Ok(()) }
 }
 
 pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
@@ -96,56 +93,27 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
     stop(folder)?;
   }
   for folder in &folders {
-    watch(folder, start(folder, supervisor)?)?;  // a supervisor that was killed gets one more, which reads the stop
+    waited(folder, supervisor)?;  // a job whose supervisor was killed gets one more, which reads the stop
   }
   Ok(())
 }
 
-/// Start a supervisor, unless one runs or the job has its end. It gets the lock as its stdin, so no moment exists at which nobody holds it.
-#[expect(clippy::disallowed_methods, reason = "the supervisor is waited for by a thread of the pool, after it gave back the lock")]
-fn start(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<process::Child>> {
-  let lock = lock(folder, "lock")?;
-  match lock.try_lock() {
-    Ok(()) => {}
-    Err(fs::TryLockError::WouldBlock) => return Ok(None),
-    Err(fs::TryLockError::Error(why)) => return Err(why),
+/// Starts a supervisor, unless one runs or the job is over, and waits until none runs. It gives nothing when that one was killed.
+#[expect(clippy::disallowed_methods, reason = "this waits for the supervisor on a thread of the pool, after it gave back the lock")]
+fn waited(folder: &Path, supervisor: &Supervisor) -> io::Result<Option<End>> {
+  let mut own = None;
+  if let Some(lock) = held(&folder.join("lock"))? && !folder.join("end").exists() {
+    let log = open(folder, "supervisor")?;
+    // It gets the lock as its stdin, so no moment exists at which nobody holds it.
+    own = Some(process::Command::new(&supervisor.0).arg("keep").arg(folder).stdin(lock).stdout(process::Stdio::null()).stderr(log).spawn()?);
   }
-  if folder.join("end").exists() {
-    return Ok(None);
-  }
-  let log = fs::OpenOptions::new().append(true).create(true).open(folder.join("supervisor"))?;
-  process::Command::new(&supervisor.0).arg("keep").arg(folder).stdin(lock).stdout(process::Stdio::null()).stderr(log).spawn().map(Some)
-}
-
-/// Wait until nobody holds the lock, then read the end, which no supervisor that was killed has written.
-fn watch(folder: &Path, started: Option<process::Child>) -> io::Result<Option<End>> {
-  lock(folder, "lock")?.lock()?;
-  if let Some(mut supervisor) = started {
-    supervisor.wait()?;
+  open(folder, "lock")?.lock()?;
+  if let Some(mut own) = own {
+    own.wait()?;
   }
   match fs::read(folder.join("end")) {
-    Ok(bytes) => {
-      let end = puns::from_bytes::<Ending>(&bytes).map_err(|why| io::Error::other(format!("the file end: {why:?}")))?;
-      Ok(Some(End { how: end.how, left: end.left, code: end.code.get() }))
-    }
+    Ok(bytes) => Ok(Some(*puns::from_bytes::<End>(&bytes).map_err(|why| io::Error::other(format!("the file end: {why:?}")))?)),
     Err(why) if why.kind() == io::ErrorKind::NotFound => Ok(None),
     Err(why) => Err(why),
   }
-}
-
-pub(crate) fn lock(folder: &Path, name: &str) -> io::Result<fs::File> {
-  fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join(name))
-}
-
-/// Whether nobody holds a lock.
-pub(crate) fn free(folder: &Path, name: &str) -> io::Result<bool> {
-  match lock(folder, name)?.try_lock() {
-    Ok(()) => Ok(true),
-    Err(fs::TryLockError::WouldBlock) => Ok(false),
-    Err(fs::TryLockError::Error(why)) => Err(why),
-  }
-}
-
-pub(crate) fn pid(raw: u32) -> Option<Pid> {
-  i32::try_from(raw).ok().and_then(Pid::from_raw)
 }

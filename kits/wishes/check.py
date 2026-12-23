@@ -12,8 +12,13 @@ PATH = ".furb/wishes/list.toml"
 # For check/commands.py: what stands before each command, the words that fit, and those that an agent cannot leave out though a person can.
 BEGUN = "await wish('hello')"
 OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1")}
+LINES = {
+  "/wish a red door": {"words": "a red door"}, "/drop wish3 not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3 why=not blue": {"id": "wish3", "why": "not blue"}, "/drop wish3": {"id": "wish3"},
+  "/reopen wish3 it broke again": {"id": "wish3", "why": "it broke again"}, "/prove wish3 test -f door": {"id": "wish3", "command": "test -f door"},
+}
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
+  ("a wish that comes while it is proved is done with no proof", '  r = _named(_rows(await _load()), id)\n', '  r = next((r for r in _rows(await _load()) if r["id"] == _id(id)), None)\n  if not r: return await _set(id, "done")\n'),
   ("an agent makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a command of a person is taken for one of an agent", 'getattr(asking.get(), "who", "")', 'getattr(running.get(program.get()), "who", "")'),
   ("an agent drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
@@ -39,7 +44,7 @@ def laws(walk):
   law(not faults, "wishes", "a hook fails:", faults)
   law(len(now) == len(rows(walk)), "wishes", "two have one name", [r["id"] for r in rows(walk)])
   law(not was.keys() - now.keys(), "wishes", "gone from the list are", was.keys() - now.keys())
-  heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "message"] + [e[2] for e in walk.told if e[0] == "command"]]
+  heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "message"] + [e[2] for e in walk.told if e[0] == "command"] + [str(e[3]) for e in walk.told if e[0] == "answered"]]
   spoke = lambda words: any(all(p.strip() in text for p in words.split("…")) for text in heard)
   for id, r in now.items():
     law(r.get("source") or spoke(r["words"]), "wishes", "nobody said", r["words"])
@@ -157,7 +162,7 @@ def owns(texts, Walk):
   w.does("await drop('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
   w.command("/reopen wish1"); w.settle(); w.command("/drop wish1 not blue"); w.settle()
-  if rows(w)[0]["state"] != "dropped": return f"a command of a person is no word of his: {rows(w)}"
+  if (rows(w)[0]["state"], rows(w)[0].get("why")) != ("dropped", "not blue"): return f"a command of a person is no word of his, or loses his reason: {rows(w)}"
   for words, held in ("a door … in blue", 2), ("a red door", 2):
     if not w.replies_open(): w.say(""); w.settle()
     w.give(w.reply(), [f"await wish({words!r}, source='voice.txt')", 100])
@@ -186,4 +191,12 @@ def broken(texts, Walk):
   w.does("await wish('message 0')")
   if [(r["id"], r["words"]) for r in rows(w)] != [("wish1", "by hand"), ("wish2", "message 0")]: return f"a wish that was written by hand: {rows(w)}"
 
-SCENES = {"a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+def raced(texts, Walk):
+  """A person proves a wish before the list holds it. It is refused, and never done with nothing that shows it."""
+  w = _begun(texts, Walk)
+  w.command("/prove wish1"); [name] = [n for n, a in w.open.items() if a[0] == "files" and str(a[1]).startswith("command")]; got = w.good("files", w.open[name][2])
+  w.disk[PATH] = '[[wish]]\nid = "wish1"\nwords = "by hand"\n'; w.told.append(("message", "@ada", "", "", "by hand"))
+  w.give(name, got); w.settle()
+  if [r["state"] for r in rows(w)] != ["open"]: return f"the wish that nothing proved is {rows(w)}"
+
+SCENES = {"a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

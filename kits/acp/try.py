@@ -8,7 +8,7 @@ Run it with no argument. It also runs the cases on copies with a planted fault, 
 # when = "after"
 # reads = ["kits/acp"]
 # ///
-import json, os, signal, subprocess, sys, tempfile, time
+import json, os, re, signal, subprocess, sys, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -92,8 +92,11 @@ while True:
   if id is not None:
     say(id=id, result=result)
 '''
-FIRST = [['start', 'How furb works'], ['ask1', '@you asks: Do it\n[answer with str]'], ['turn', 'ask1 is asked']]
-MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', '@you asks: Again\n[answer with str]'], ['turn', 'ask2 is asked']]
+# The engine says how an ask reads: with a copy of its words here, all cases held while acp.py no longer knew an ask.
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '../../text/engine.py'), encoding='utf-8') as file:
+  ASKED = re.search(r'f"(\{text\}.*?\{answer_type\}\])"', file.read())[1].replace('\\n', '\n')
+FIRST = [['start', 'How furb works'], ['ask1', ASKED.format(text='Do it', who='@you', answer_type='str')], ['turn', 'ask1 is asked']]
+MORE = FIRST + [['first_programs1', "answer('The answer')"], ['ask2', ASKED.format(text='Again', who='@you', answer_type='str')], ['turn', 'ask2 is asked']]
 
 
 class Place:
@@ -215,7 +218,7 @@ def faults(place):
 def answer_types(place):
   for answer_type, said, want in (('list[str]', '```json\n["a"]\n```', "answer(['a'])"), ('bool', 'true', 'answer(True)'), ('bool | None', 'None', 'answer(None)'),
       ("Literal['a', 'b']", 'a', "answer('a')"), ('int', 'I cannot say', "answer('I cannot say')")):
-    text, _, _, why = place.ask('json ' + said, [['ask1', 'Say\n[answer with %s]' % answer_type], ['turn', 'ask1 is asked']])
+    text, _, _, why = place.ask('json ' + said, [['ask1', ASKED.format(text='Say', who='@you', answer_type=answer_type)], ['turn', 'ask1 is asked']])
     assert text == want and ' %s' % answer_type in place.read(), (answer_type, text, why)
   assert place.ask('plain', [['from @you', 'Hello']])[0] == "say('The answer')"
 

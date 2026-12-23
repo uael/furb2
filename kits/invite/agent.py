@@ -17,7 +17,7 @@ def _keys(name, key, lets):
   return call("bash", "python3 -I -", f"{_SCRIPT}\nmain{words!r}", 60, ".", made=made)
 
 _SCRIPT = r'''
-import fcntl, glob, os, pwd, re, socket, sqlite3, subprocess, sys, tempfile, urllib.parse
+import fcntl, glob, json, os, pwd, re, socket, subprocess, sys, tempfile
 
 KIND = r"(ssh-ed25519|ssh-rsa|ecdsa-sha2-nistp(?:256|384|521)|sk-ssh-ed25519@openssh\.com|sk-ecdsa-sha2-nistp256@openssh\.com)"
 user, moved = os.path.expanduser("~"), os.environ.get("FURB_HOME")  # FURB_HOME moves all that furb keeps, so a check never touches the logins of the person
@@ -40,10 +40,11 @@ def opens(name):
 
 def wanted(guest):
   """Whether a session lets him in. One that cannot be read keeps him."""
-  for log in glob.glob(glob.escape(home) + "/sessions/*/log"):
-    try: row = sqlite3.connect(f"file:{urllib.parse.quote(log)}?mode=ro", uri=True).execute("select json_extract(said, '$[2]') from entry where agent = '' and kind = 'right' and json_extract(said, '$[1]') = ? order by row desc limit 1", ["@" + guest]).fetchone()
-    except sqlite3.Error: return True
-    if row and row[0] != "nothing": return True
+  for path in glob.glob(glob.escape(home) + "/sessions/*/people.json"):
+    try:
+      with open(path) as said: people = json.load(said)["people"]
+    except (OSError, ValueError, KeyError): return True
+    if "@" + guest in people: return True
   return False
 
 def github(account):

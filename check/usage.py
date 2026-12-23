@@ -71,7 +71,7 @@ def said(place):
   words = ["say", "what", "does", "--help", "do"]
   code, out, err = place.furb([FURB], *words)
   if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
-  db = sqlite3.connect(place.place / "log")
+  db = sqlite3.connect(place.place / "main/log")
   try: kept = db.execute("select count(*) from entry where kind = 'message' and said like '%what does --help do%'").fetchone()[0]
   finally: db.close()
   return [] if kept == 1 else [f"furb {' '.join(words)}: the text stands {kept} times in the log"]

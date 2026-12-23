@@ -7,9 +7,10 @@
 //! # From a snapshot to a step
 //!
 //! 1. [`Interpreter::new`] compiles the interpreter once for the whole process.
-//! 2. [`Interpreter::open`] makes a [`Sandbox`] from a *snapshot*: a file with the memory of an agent that has heard nothing yet.
-//! 3. [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
-//! 4. [`Sandbox::memory`] is the whole state of the agent. [`Sandbox::part`] brings back a part of it that was saved.
+//! 2. [`Interpreter::boot`] gives the memory of an agent that has heard nothing yet. Such a copy of a memory is a *snapshot*.
+//! 3. [`Interpreter::wake`] makes a [`Sandbox`] from a snapshot, and [`Interpreter::open`] from one in a file, which it makes when it is missing.
+//!    [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
+//! 4. [`Sandbox::memory`] is the whole state of the agent, so a copy of it is the next snapshot.
 //!
 //! # The same events give the same memory
 //!
@@ -28,6 +29,18 @@ mod host;
 
 /// The compiled interpreter, from which each sandbox is made.
 pub struct Interpreter(host::Interpreter);
+
+/// What [`Interpreter::open`] makes a sandbox from.
+pub struct Start<'a> {
+  /// The file of the snapshot. Its name must change with `texts` and with [`Interpreter::name`].
+  pub snapshot: &'a Path,
+  /// The texts that the snapshot comes from, as [`Interpreter::boot`] takes them.
+  pub texts: &'a str,
+  /// The bytes for which the memory has room at least, so that [`Sandbox::put`] can bring back what stood after the snapshot.
+  pub size: usize,
+  /// The number of the agent from which its random numbers come.
+  pub chance: i64,
+}
 
 /// The living Python of one agent.
 pub struct Sandbox(sandbox::Sandbox);
@@ -87,13 +100,21 @@ impl Interpreter {
     self.0.name()
   }
 
-  /// A sandbox that goes on from the snapshot in the file `path`, which is read straight into its memory. The name of the file must change
-  /// with `texts` and with [`Interpreter::name`].
+  /// The snapshot of an agent that has heard nothing yet. `texts` is the JSON `[kernel, engine, [[name, text], ...]]`, with one pair for each kit.
+  pub async fn boot(&self, texts: &str) -> Result<Vec<u8>, Fault> {
+    self.0.boot(texts).await
+  }
+
+  /// A sandbox that goes on from a snapshot. `chance` is the number of the agent from which its random numbers come.
+  pub async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox, Fault> {
+    self.0.wake(snapshot, chance).await.map(Sandbox)
+  }
+
+  /// A sandbox that goes on from the snapshot in a file, which is read straight into its memory.
   ///
-  /// The file is only a cache. When it is missing or damaged, the snapshot is made again from `texts` and kept there. They are the JSON
-  /// `[kernel, engine, [[name, text], ...]]`, with one pair for each kit. `chance` is the number of the agent from which its random numbers come.
-  pub async fn open(&self, path: &Path, texts: &str, chance: i64) -> Result<Sandbox, Fault> {
-    self.0.open(path, texts, chance).await.map(Sandbox)
+  /// The file is only a cache. When it is missing or damaged, the snapshot is made again, as [`Interpreter::boot`] does, and kept there.
+  pub async fn open(&self, from: &Start<'_>) -> Result<Sandbox, Fault> {
+    self.0.open(from).await.map(Sandbox)
   }
 }
 
@@ -110,9 +131,9 @@ impl Sandbox {
     self.0.said()
   }
 
-  /// The part of the memory from byte `at` on, to bring saved bytes back there. A memory that is too small grows until it holds that part.
-  pub fn part(&mut self, at: usize, size: usize) -> Result<&mut [u8], Fault> {
-    self.0.part(at, size)
+  /// Puts saved bytes back at their place in the memory.
+  pub fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
+    self.0.put(at, bytes)
   }
 
   /// The whole memory of the agent.

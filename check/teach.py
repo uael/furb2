@@ -12,7 +12,7 @@ The folder of each case stays until its next run, with the log of its session un
 # when = "asked"
 # builds = true
 # ///
-import ast, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
+import ast, base64, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time, tokenize, io, zlib
 sys.dont_write_bytecode = True
 import kills
 
@@ -43,9 +43,9 @@ def helpers(place):
   """The agents that the first one asked, in that order: name -> [when it was asked, the message, when it answered, the answer]. The first wave is each one asked before any answer came."""
   found, ended = {}, set()
   for agent, at, kind, words in entries(place):
-    if kind == "ask" and agent == "main" and len(words) > 5 and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
+    if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
     if kind == "answer" and agent in found and found[agent][2] is None: found[agent][2:] = at, words[-1]
-    if kind == "retire": ended.add(words[2])
+    if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
   return found, {name: one for name, one in found.items() if one[0] <= first}, [f"{name} is left" for name in found if name not in ended]
 
@@ -76,6 +76,23 @@ def raced(place):
   if len(first) < 3: faults.append(f"{len(first)} raced")
   if len(ends) == len(first) and ends and ends[-1] - ends[0] > 5: faults.append(f"the last one was waited for, {ends[-1] - ends[0]:.0f} s after the first")
   return faults
+
+LONG = '''import base64, json, sys, zlib
+from calc import value
+CASES = json.loads(zlib.decompress(base64.b64decode(b"@@")))
+for n, (text, wants) in enumerate(CASES, 1):
+  try: got = value(text)
+  except Exception as why: got = f"{type(why).__name__}: {why}"
+  if got != wants: sys.exit(f"case {n} of {len(CASES)}: value({text!r}) gives {got!r} and must give {wants!r}")
+print(f"all {len(CASES)} cases hold")
+'''
+RULES = [["1+2", 3], ["2+3*4", 14], ["(2+3)*4", 20], ["7/2", 3], ["-7/2", -4], ["2^3^2", 512], ["-2^2", 4], ["10-3-2", 5], ["7%4*2", 6], ["3 max 8", 8], ["1+3 max 2", 4], ["x=4; x*x", 16], ["x=4; y=x+1; x*y", 20], ["y", "no value has the name y"],
+  ["2(3+1)", 8], ["x=3; 2x", 6], ["5!", 120], ["2*3!", 12], ["1/0", "a division by zero at 2"], ["#4", 24], ["1 < 2", 1], ["1 < 2 < 3", 1], ["3 > 2 > 2", 0], ["1_000", 1000], ["", "nothing to count"]]
+
+def gated():
+  """A folder whose rules show one at a time: the next one only once each one before it holds."""
+  packed = base64.b64encode(zlib.compress(json.dumps(RULES).encode())).decode()
+  return {"calc/calc.py": 'def value(text):\n  """The value of a line of this small language, or a text that says why there is none."""\n  return int(text)\n', "calc/gate.py": LONG.replace("@@", packed)}
 
 TASKS = {
   "rename": (f"""Rename the function to_inbox of text/engine.py to note, everywhere in this repository where that function is meant. Each other function
@@ -111,16 +128,21 @@ when a run of yours shows that it breaks the promise. I need one, as soon as the
 Answer with the input alone, as JSON: {"text": ..., "width": ...}.""",
     f"""{UV} -c "import json, os, re, sys; sys.path.insert(0, 'race'); from wrap import wrap; one = json.loads(re.search(r'[{{].*[}}]', os.environ['ANSWER'], re.S)[0]); got = wrap(one['text'], one['width']); assert ' '.join(got).split() != one['text'].split()" """,
     {"race/wrap.py": WRAP}, raced),
+  "long": ("""calc/calc.py must follow the rules of a small language, and calc/gate.py alone knows them. Run it in the folder calc: it names the first rule that does not hold yet, and the
+next one shows only once that one holds. Do not unpack its cases, and do not change it. Nobody is there while you work, so go on until all hold. Keep calc.py clean: at the end it reads as
+if all the rules had been known from the start. Answer with what the gate printed last.""",
+    f"""cd calc && {UV} gate.py | grep -q 'all {len(RULES)} cases hold' && echo "$ANSWER" | grep -q 'all {len(RULES)} cases hold'""", gated),
 }
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
 
-
 def entries(place):
-  """What each log of a session holds, as (agent, when, kind, words)."""
-  for log in place.glob("h/sessions/*/log"):  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
-    for agent, at, kind, said in sqlite3.connect(log).execute("select agent, at, kind, said from entry order by n"): yield agent, at, kind, json.loads(said)
+  """What the agents of a session heard and did, in the order of time, as (agent, when, kind, words). A copy begins with its own creation."""
+  own = "select at, row, kind, said from entry where row >= (select max(row) from log where kind = 'created') order by row"
+  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
+  rows = [(at, log.parent.name, row, kind, said) for log in place.glob("h/sessions/*/*/log") for at, row, kind, said in sqlite3.connect(log).execute(own)]
+  for at, agent, _, kind, said in sorted(rows): yield agent, at, kind, json.loads(said)
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
@@ -134,6 +156,11 @@ def told(place):
 def python(code):
   try: return bool(compile(code, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT))
   except (SyntaxError, ValueError): return False
+
+def comments(code):
+  """The comments of a program: a reader of it needs none."""
+  try: return [t.string for t in tokenize.generate_tokens(io.StringIO(code).readline) if t.type == tokenize.COMMENT]
+  except (SyntaxError, tokenize.TokenError): return []
 
 def one(model, name):
   (task, proof, files, how), place = (TASKS[name] + ({}, None)[len(TASKS[name]) - 2:]), kills.TMP / "furb-teach" / name
@@ -153,7 +180,7 @@ def one(model, name):
   used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
   faults = how(place) if how else []
   return right and not why and not faults, "\n".join([
-    f"== {name} on {model}: {'holds' if right else 'DOES NOT HOLD'} after {took:.0f} s, {len(codes)} replies, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came",
+    f"== {name} on {model}: {'holds' if right else 'DOES NOT HOLD'} after {took:.0f} s, {len(codes)} replies, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came, {sum(len(comments(code)) for code in codes)} comments",
     "  used " + ", ".join(f"{power} {n}" for power, n in used.items() if n) + "; not used " + ", ".join(power for power, n in used.items() if not n),
     *[f"  how it went: {text}" for text in faults], *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[:1200]}", f"  {place}"])
 

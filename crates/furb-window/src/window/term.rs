@@ -291,7 +291,7 @@ mod tests {
   use bumpalo::Bump;
 
   fn all(mut bytes: &'static [u8]) -> (Vec<Input<'static>>, usize) {
-    let (mut got, arena) = (Vec::new(), Arena(Box::leak(Box::new(Bump::new()))));
+    let (mut got, arena) = (Vec::new(), Arena::of(Box::leak(Box::new(Bump::new()))));
     while let Some((input, size)) = next(bytes, arena) {
       got.push(input);
       bytes = &bytes[size..];

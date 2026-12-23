@@ -1,6 +1,6 @@
 """rewind in the window: /rewind, or esc twice while nothing runs, takes a message back, with the files as they stood. What was left folds into one line."""
 draft, held = state("draft", text="", caret=0), state("aside")
-moments, places, backs, firsts = {}, {}, {}, {}  # what people said, by agent and row, the agent and the row of each entry, each going back of an agent, and the first item of what was left
+moments, backs, firsts = {}, {}, {}  # what people said, by agent and row, each going back of an agent, and the first item of what was left
 pressed = types.SimpleNamespace(at=0.0)
 
 @on("line")
@@ -8,11 +8,10 @@ def heard(said):
   if "older" in said: firsts.clear()
   for f in [said["entry"]] if "entry" in said else said.get("older") or []:
     agent, row, words = f["agent"], f["row"], f["said"]
-    places[f"n{f['n']}"] = agent, row
-    if f["cause"] or f.get("cut"): continue
+    if f["cause"] or f.get("undone"): continue
     match words:
       case ["message", who, to, about, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
-      case ["ask", id, _, text, *_] if "." not in (id or ""): moments.setdefault((agent, row), (f["at"], "", text, False))
+      case ["ask", _, _, text, _, who] if who[:1] == "@": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row); firsts.clear()
 
 def left(agent):
@@ -26,8 +25,8 @@ def left(agent):
 
 def aside(i):
   """The rows of which an item is one, when its agent went back from them."""
-  agent, row = places.get(i.key, ("", 0))
-  return next(((agent, *one) for one in left(agent) if one[0] <= row <= one[1]), None)
+  agent, _, row = i.key.rpartition(".")
+  return next(((agent, *one) for one in left(agent) if one[0] <= int(row) <= one[1]), None)
 
 def folded(below, i):
   """What was left stands as one line, which a click opens."""
@@ -43,7 +42,7 @@ def folded(below, i):
   if held.get(name): return below
   me.laid[i.key] = 0
 
-for sort in "talk", "work", "ask", "note": wrap(sort)(folded)
+for sort in "talk", "program", "ask", "note": wrap(sort)(folded)
 
 @wrap("hides")
 def keeps(below, a):
@@ -71,12 +70,12 @@ async def rewind(line=""):
   if line: send(command=f"/rewind {line}", to="main"); return
   while True:
     those = [Moment(*at, *said) for at, said in sorted(moments.items(), key=lambda m: -m[1][0]) if not any(lo <= at[1] <= hi for lo, hi, _ in left(at[0]))]
-    older = [OLDER] if me.first > 1 else []
+    older = [OLDER] if behind() else []
     if not those + older: return notice("nothing was said yet", "warn")
     one = await choose("Go back to before", those + older)
     if one is None: return
     if one != OLDER: break
-    first = me.first
+    first = {**me.first}
     more()
     while me.first == first and me.linked: await asyncio.sleep(0.1)
   how = await choose(f"Take back, from {short(one.text, 40)}", [*HOW])

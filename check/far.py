@@ -55,7 +55,7 @@ class Machine:
     if stays: run.stdin.write(say); run.stdin.flush(); time.sleep(stays); say = ""
     told = run.communicate(say, timeout=60)[0]
     return run.returncode, told
-  def said(self): return [json.loads(line) for line in self.ada("sqlite3 -readonly ~/.furb/sessions/*/log \"select said from entry where kind = 'message' order by n\"").splitlines()]
+  def said(self): return [json.loads(line) for line in self.ada("sqlite3 -readonly ~/.furb/sessions/*/main/log \"select said from entry where kind = 'message' order by row\"").splitlines()]
   def until(self, sought, wait, *windows):
     """The seconds until the people of the session are told so. The windows are read meanwhile, since one whose screen takes nothing stands still."""
     began = time.monotonic()
@@ -84,7 +84,7 @@ def judge(m):
   code, told = m.ssh("bob", "-o", "ExitOnForwardFailure=yes", "-R", "0:127.0.0.1:22", "box", say='{"open": "/etc"}\n')
   assert "forwarding failed" in told, told
   assert "Permission denied" in m.ssh("eve", "box", "true")[1], "a key that nobody invited opens the door"
-  code, told = m.ssh("bob", "box", say='{"open": "room"}\n{"login": "ada"}\n{"key": "k", "who": "@ada", "say": "I am ada"}\n{"entries": 0}\n', stays=3)
+  code, told = m.ssh("bob", "box", say='{"open": "room"}\n{"login": "ada"}\n{"key": "k", "who": "@ada", "say": "I am ada"}\n{"entries": {}}\n', stays=3)
   assert "only a login says who somebody is" in told, told
   assert [one[1] for one in m.said() if one[4] == "I am ada"] in ([], ["@bob"]), m.said()
 

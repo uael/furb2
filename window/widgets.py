@@ -68,20 +68,21 @@ where = types.SimpleNamespace(at=None, skip=0)  # the last item that is seen and
 @widget("room")
 def room():
   sent = [Item("talk", p["at"], k, who="@" + me.who, text=p["text"], to="", about="", mine=True, got=p["got"]) for k, p in state("sent").items() if p["text"]]
-  if not items and not sent and me.first <= 1: return show("welcome")
+  if not items and not sent and not behind(): return show("welcome")
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height: more()
-  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and me.first > 1 else []
+  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, total]} if total > high and items else {}
   return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
 
 @on("grown")
-def grown(many):
-  if where.at is not None: where.at += many
-  if now.seek and now.looks: find(1)
+def grown(many, place):
+  """So many things came at this place. None says that all of a past that was asked for is here."""
+  if where.at is not None and place <= where.at: where.at += many
+  if not many and now.seek and now.looks: find(1)
 
 def hold(which):
   """Keep the first row of an item where it stands while it grows or shrinks."""
@@ -338,7 +339,10 @@ def label(a):
     case "files", [paths, *_]: return [("look at ", "dim"), short(", ".join(paths))]
     case "reply", [model, *_]: return [f"{a.agent} writes", (f" with {model}", "dim")]
     case "ask", [to, answer_type, asked, *_]: return [(f"ask {'itself' if to == a.agent else to.lstrip('@')} ", "dim"), short(asked)]
-    case "agent", [name, *_]: return [("start ", "dim"), name]
+    case "talk", [to, {"begin": how}]: return [(f"copy {how['source']} as " if how.get("source") else "start ", "dim"), a.value if isinstance(a.value, str) else to]
+    case "talk", [to, {"end": _}]: return [("end ", "dim"), to]
+    case "talk", [to, {"look": _}]: return [("look at ", "dim"), to or "the agents"]
+    case "talk", [to, *_]: return [("talk to ", "dim"), to]
   return [(a.kind + " ", "dim"), short(" ".join(map(str, a.words)))]
 
 def sign(a):
@@ -507,7 +511,7 @@ def picks(a):
   """What a question lets choose from, as [text, value]."""
   answer_type = a.words[1]
   if answer_type == "bool": return [["yes", True], ["no", False]]
-  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\]", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
+  if m := re.fullmatch(r"(?:typing\.)?Literal\[(.*)\](?: \| str)?", answer_type): return [[str(v), v] for v in ast.literal_eval(f"[{m[1]}]")]
   return []
 
 def chosen(a, value): return next((t for t, v in picks(a) if v == value), short(value))
@@ -517,6 +521,7 @@ def meant(a, said):
   answer_type, said, those = a.words[1], said.strip(), picks(a)
   if those:
     near = [v for i, (t, v) in enumerate(those) if said == str(i + 1) or t.lower() == said.lower()] or [v for t, v in those if said and t.lower().startswith(said.lower())]
+    if not near and answer_type.endswith("| str"): return said
     if len(near) != 1: raise ValueError("choose " + ", ".join(t for t, _ in those))
     return near[0]
   if answer_type == "str": return said
@@ -830,7 +835,7 @@ def find(step):
       where.at, where.skip, now.looks = at, 0, False
       if items[at].sort == "program": folds[items[at].key] = "whole"
       return
-  now.looks = step > 0 and me.first > 1
+  now.looks = step > 0 and bool(behind())
   if now.looks: more()
   else: notice(f"nothing {'older' if step > 0 else 'newer'} holds {now.seek}", "warn", 3)
 

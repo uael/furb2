@@ -4,7 +4,7 @@ use bumpalo::{Bump, collections};
 use std::{alloc::{AllocError, Allocator, Layout}, fmt::{self, Write as _}, ptr::NonNull};
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Arena<'a>(pub(crate) &'a Bump);
+pub(crate) struct Arena<'a>(&'a Bump);
 
 /// A list that lives as long as the step does.
 pub(crate) type List<'a, T> = Vec<T, Arena<'a>>;
@@ -21,6 +21,10 @@ unsafe impl Allocator for Arena<'_> {
 }
 
 impl<'a> Arena<'a> {
+  pub(crate) fn of(bump: &'a Bump) -> Self {
+    Self(bump)
+  }
+
   pub(crate) fn list<T>(self) -> List<'a, T> {
     Vec::new_in(self)
   }

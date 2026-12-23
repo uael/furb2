@@ -1,10 +1,11 @@
 """apart.py: the core names no kit. It exits 1 on a hit.
+It names no second agent either: one log is one agent, and a kit alone knows several.
 
 What an agent runs, the instructions, the kernel and the orders hold no name of a kit in any form, and call no verb that a kit binds. In Rust and in the
 window a word such as `start_agent` or `memory` has other meanings, so there a name counts where it is a value: a whole text between quotes, or a
 setting of a kit. In the code of the window each name that it does not bind itself counts: a kit offers its verbs itself. A call such as `agent`
 is a door of the core: any kit may send it, and `text/engine.py` stays right without the kit that does.
-The control plants each name and each verb in each form: each one must be seen."""
+The control plants each name and each verb in each form, and each form of a second agent: each one must be seen."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.apart]
@@ -19,17 +20,25 @@ agents = sorted((root / "kits").glob("*/agent.py"))
 words = [root / name for name in ("text/engine.py", "text/instructions.md", "interpreter/kernel.py", "check/orders.py")]
 window = sorted(root.glob("window/*.py"))
 rust = sorted(root.glob("crates/**/*.rs"))
-verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_"]
-open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_"]
+core = {d.name for d in ast.parse(words[0].read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))}  # a kit can say such a verb again for more, as the cost of all agents, and the core keeps its own
+FIELDS = {"agents"}  # a field of the protocol has the name of this verb, so Rust says it between quotes and calls no kit
+verbs = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and d.name not in core]
+open_ = [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and not d.decorator_list and d.name[0] != "_" and d.name not in core]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
 OTHER = {("crates/furb-agent/src/host.rs", '"memory"'): "the memory of a WebAssembly module"}
 if len(agents) < 2 or not window or len(rust) < 10 or not verbs: sys.exit("FAULT no kits or no files found")
 
 names = [k for k in kits if k != OURS]
+# A second agent, as the engine or the log would name it. The table `life` of a log has one row, for the agent whose log it is.
+SECOND = {
+  "text/engine.py": (r"\b(create_agent|retire|parent|minds)\b|\bagents\(", ["def create_agent(name):", "retire(name)", "parent", "minds", "await agents()"]),
+  "crates/furb-log/src/*.rs": (r"\bagent: &?[a-zA-Z]+\b[^.]*[,;)]|\bagent text\b|\bagent\b *(=|!=|in) *[?('{]|[(, ]agent, (row|name|key|kind|k|path|model|said)\b|\b(parent|minds)\b|\bfn (agents|retire|kin)\b",
+    ["pub fn last(&self, agent: &str) -> i64", "  pub agent: String,", "agent text not null", "where agent = ?1", "select agent, name from call", "unique(agent, row)", "parent text", "pub fn agents(&self)", "fn retire("]),
+}
 own = {getattr(d, "name", getattr(d, "id", "")) for p in window for d in ast.walk(ast.parse(p.read_text())) if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) or isinstance(d, ast.Name) and isinstance(d.ctx, ast.Store)}
 foreign, others = [k for k in names if k not in own], [v for v in open_ if v not in own]
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in names), OURS, "|".join(verbs)), re.I)
-valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *open_]), "|".join(kits)))
+valued = re.compile(r"""(["'`])(%s)\1|\bkits[./](%s)\b""" % ("|".join([*names, *(k.removesuffix("s") for k in names), *(v for v in open_ if v not in FIELDS)]), "|".join(kits)))
 offered = re.compile(r"\b(%s)s?\b|\b(%s)\b|\bkits[./](%s)\b" % ("|".join(k.removesuffix("s") for k in foreign), "|".join(others), "|".join(kits)), re.I)
 
 def lines(p): return enumerate(p.read_text().splitlines(), 1)
@@ -50,7 +59,14 @@ def hits(paths, form, parts=lines):
 
 found = [*hits(words, named), *hits(rust, valued), *hits(window, offered, code)]
 missed = [plant for plant in [*names, f"kits/{OURS}"] + [f"{v}()" for v in verbs] if not named.search(f"  x = {plant}")]
-missed += [plant for plant in [f'"{k}"' for k in names + open_] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
+missed += [plant for plant in [f'"{k}"' for k in names + [v for v in open_ if v not in FIELDS]] + [f"kits.{k}.on" for k in kits] if not valued.search(f"  x = {plant};")]
 missed += [plant for plant in foreign + others + [f"kits.{k}.on" for k in kits] if not offered.search(f"  x = {plant}")]
-print(*(f"FAULT the core names a kit: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
+holds = 0
+for where, (form, plants) in SECOND.items():
+  files = sorted(root.glob(where))
+  if not files: sys.exit(f"FAULT no file is {where}")
+  holds += len(files)
+  found += [f"{p.relative_to(root)}:{n}: it names a second agent: {line.strip()[:110]}" for p in files for n, line in lines(p) if re.search(form, line)]
+  missed += [f"{where}: {plant}" for plant in plants if not re.search(form, plant)]
+print(*(f"FAULT the core names a kit or a second agent: {hit}" for hit in found), *(f"FAULT not seen: {m}" for m in missed), f"{len(words)} files of the core, {len(rust)} of Rust and {len(window)} of the window, {len(kits)} kits, {len(verbs)} verbs, {holds} files that hold one agent, {len(found)} hits", *["the control is seen: each name and each verb, planted"] * (not missed), sep="\n")
 sys.exit(bool(found or missed))

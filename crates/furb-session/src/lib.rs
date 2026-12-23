@@ -24,6 +24,9 @@
 //! - When the folder of the session is moved or deleted the loop ends, since nobody would find there what it keeps.
 //! - Beside that only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!
+//! Who may do what stands in one file beside the agents, `people.json`, and each line of each client is held against it. So a right counts at once,
+//! whatever an agent does then.
+//!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
 
 use compio::net::UnixListener;
@@ -33,13 +36,17 @@ use furb_machine::files::Places;
 use std::{io, path::PathBuf, rc::Rc, result};
 
 mod call;
+mod client;
+mod disk;
 #[path = "../../count.rs"]
 mod count;
 mod fault;
+mod host;
 mod look;
 mod people;
 mod pool;
 mod session;
+mod work;
 
 /// Why a session cannot begin or go on, in words for a person.
 #[derive(Debug, thiserror::Error)]
@@ -67,8 +74,8 @@ pub enum Fault {
 /// What a session gives, or why it cannot go on.
 pub type Result<T, E = Fault> = result::Result<T, E>;
 
-/// A session, read from its log. Nothing of it runs before [`live`](Self::live).
-pub struct Session(session::Session);
+/// A session, read from the logs of its agents. Nothing of it runs before [`live`](Self::live).
+pub struct Session(host::Host);
 
 impl Session {
   /// Reads the session that stands in `folder`, or begins one there.
@@ -76,7 +83,7 @@ impl Session {
   /// `places` says in which folder its agents work, and `shipped` where the texts and the settings of furb stand. Hold the
   /// [lock](furb_protocol::Site::lock) of the session first: two loops on one log would each do what is open.
   pub fn new(folder: PathBuf, places: Places, shipped: Shipped, interpreter: Rc<Interpreter>) -> Result<Self> {
-    session::Session::new(folder, places, shipped, interpreter).map(Self)
+    host::Host::new(folder, places, shipped, interpreter).map(Self)
   }
 
   /// Runs the loop for the clients that come to `socket`, until the store fails.
@@ -84,6 +91,6 @@ impl Session {
   /// With `once` it also ends when stdin does, which is when the process that started it is gone. Commands of the session can still run
   /// then: end them by [`furb_machine::job::stop_all`].
   pub async fn live(self, socket: UnixListener, once: bool) -> Result<()> {
-    session::live(self.0, socket, once).await
+    host::live(self.0, socket, once).await
   }
 }

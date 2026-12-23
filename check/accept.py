@@ -1,6 +1,6 @@
 """accept.py [ID...] [--paid]: run the check of each criterion of AGENTS.md, say what holds, and keep it as a proof of this tree. It exits 1 on a fault.
-accept.py --ready: is each criterion proved on this very tree? It runs nothing. It exits 1 while one has no proof, and check/land.py asks it before
-it moves the tag `ready`. cargo xtask check is the quick one of each change, and says nothing of the criteria.
+accept.py --ready: is each criterion proved on this very tree? It runs nothing, and exits 1 while one has no proof. No landing waits for it: a criterion that
+breaks is work for the owner of the part. cargo xtask check is the quick one of each change, and says nothing of the criteria.
 
 The column Check holds a command. It exits 0 when the criterion holds, and says in a line that its control is seen, since a check that never
 failed shows nothing. It says a fault in a line with FAULT. `paid: <command>` costs a model and runs only with --paid. `asked: <command>`

@@ -4,14 +4,17 @@ each way to write its command, on every kit, and all must send the same events a
   uv run --no-project -p 3.15 python -B check/commands.py
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
-words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit."""
+words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit.
+
+Which words a line means, no type can say. So LINES holds what a person types with no name before it, and what each word of the function must get. A
+function with several words that has no such line is a fault."""
 # /// script
 # requires-python = "==3.15.*"
 # [tool.furb.commands]
 # when = "change"
 # reads = ["text", "interpreter/kernel.py", "interpreter/renew.py", "kits"]
 # ///
-import inspect, json, multiprocessing, os, re, sys, typing
+import functools, inspect, json, multiprocessing, os, re, sys, typing
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
@@ -24,6 +27,12 @@ for check in CHECKS.values(): OURS |= getattr(check, "WORDS", {})
 NOT = {"show"}  # it is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("answer", "id")}  # write(text) takes a Text that a program holds, and answer(value) the ask of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
+LINES = {
+  "/bash grep -c red *.txt": {"command": "grep -c red *.txt"}, "/read my notes.md": {"path": "my notes.md"}, "/write notes.txt a red  door": {"path": "notes.txt", "text": "a red  door"},
+  "/ask str which door is it": {"answer_type": "str", "message": "which door is it"}, "/ask to=bob str which door": {"to": "bob", "answer_type": "str", "message": "which door"}, "/answer the red one": {"value": "the red one"},
+  "/files a.txt b.txt": {"paths": ["a.txt", "b.txt"]}, "/forget [] the red one": {"keep": [], "text": "the red one"}, "/say the red one": {"text": "the red one"}, "/config kits.x.y some words": {"key": "kits.x.y", "value": "some words"}, "/config kits.x.y": {"key": "kits.x.y"}, "/config kits.x.y value=some words": {"key": "kits.x.y", "value": "some words"},
+}
+for one in CHECKS.values(): LINES |= getattr(one, "LINES", {})
 PROGRAM = """
 import inspect
 try:
@@ -95,37 +104,53 @@ def cases(walk, name, f):
     bare = [k for k in must if (name, k) not in ALWAYS and (" " not in every[k][1][0] or k == [*must][-1])]  # of two texts with no name only the last can hold a space
     if bare: yield " ".join([f"/{name}", *(tight(k, said) for k, (said, _) in words.items() if k not in bare), *(words[k][0] for k in bare)]), words
 
-def faults(texts):
-  walk, bad, seen = begun(texts), [], Counter()
+def reached(walk, line):
+  """What the function of a line would get, without its call."""
+  (name, _, rest), all_, got = line[1:].partition(" "), walk.furb._actions, {}
+  walk.furb._actions = lambda: {name: functools.wraps(all_()[name])(lambda **words: got.update(words))}
+  try: walk.furb._call(name, rest)
+  except walk.furb.Refused as why: return str(why)
+  finally: walk.furb._actions = all_
+  return got
+
+def faults(texts, seen):
+  """Each fault as it is found, so a planted one ends its search at the first."""
+  walk = begun(texts)
+  yield from [f"{line} gives {got}, and it means {words}" for line, words in LINES.items() if (got := reached(walk, line)) != words]
+  several = {n for n, f in walk.furb._actions().items() if any(kind in (str, int, float) and p.kind is not p.KEYWORD_ONLY for p, kind in walk.furb._words(f)[1:])}
+  yield from [f"no line of LINES says which words of /{name} go where" for name in sorted(several - {line[1:].split()[0] for line in LINES})]
   for name, f in walk.furb._actions().items():
-    if not (inspect.getdoc(f) or "").strip(): bad.append(f"{name} has no first line, so nobody could be offered it")
+    if not (inspect.getdoc(f) or "").strip(): yield f"{name} has no first line, so nobody could be offered it"
     ends, end = [], ""
     for line, words in cases(walk, name, f):
       try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
-      except Broken as why: bad.append(f"{line}: {why}"[:700]); continue
+      except Broken as why: yield f"{line}: {why}"[:700]; continue
       seen[how] += 1; ends.append(how)
-      if how in ("breaks", "never ends"): bad.append(f"{name}(**{words}) {how}: {end[:200]}")
-      elif came != sent: bad.append(f"{line} sends {came}, and the function sends {sent}"[:700])
-      elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): bad.append(f"{line} is answered {answers}, and the function {how} with {end!r}"[:700])
-    if "ends" not in ends: bad.append(f"{name} never comes to a good end: {end[:200]}")
-  return bad, seen, len(walk.furb._actions())
+      if how in ("breaks", "never ends"): yield f"{name}(**{words}) {how}: {end[:200]}"
+      elif came != sent: yield f"{line} sends {came}, and the function sends {sent}"[:700]
+      elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): yield f"{line} is answered {answers}, and the function {how} with {end!r}"[:700]
+    if "ends" not in ends: yield f"{name} never comes to a good end: {end[:200]}"
+  seen["functions"] = len(walk.furb._actions())
 
 PLANTS = [
   ("a word with = is lost", "    given[m[1]] = m[2]\n", "    pass\n"), ("a type is not taken", "  if kind is str: return said\n", "  return said\n"),
-  ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", "rest.split(None, len(takes) - 1)", "rest[:3].split(None, len(takes) - 1)"),
+  ("a list stays a text", '  if kind is list and said[:1] != "[": return said.split()\n', ""), ("the rest is cut", 'else (rest.removeprefix(', 'else (rest[:3].removeprefix('),
+  ("the text of a file goes into its name", " or q.default is None and k is str", ""), ("a name takes the words after it", '"id", "to", "name", "key", "label"', ""), ("a text gives words away", "(t in (bool, int, float) or p.name in", "(True or p.name in"),
+  ("a number takes the words after it", "t in (bool, int, float) or ", ""), ("the last word keeps its name", '.removeprefix(p.name + "=")', ""),
   ("a function has no first line", '  """Take furb and its kits as their files are now. Work goes on."""\n', ""), ("the answer is lost", "    told = \"\" if got is None", "    told = \"\" if got is not None"),
 ]
 
 def one(plant):
   """The faults of the text as it stands, or whether a planted one is seen, in a process of its own."""
-  if plant is None: return faults(TEXTS)
+  if plant is None: return [*faults(TEXTS, seen := Counter())], seen
   name, old, new = plant
   if TEXTS["engine"].count(old) != 1: return f"planted: {name}: its place is gone"
-  return None if faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)})[0] else f"planted: {name}: NOT SEEN"
+  return None if any(faults({**TEXTS, "engine": TEXTS["engine"].replace(old, new)}, Counter())) else f"planted: {name}: NOT SEEN"
 
 if __name__ == "__main__":
   sys.unraisablehook = lambda *_: None
-  with multiprocessing.get_context("fork").Pool() as pool: (bad, seen, count), *missed = pool.map(one, [None, *PLANTS], 1)
+  with multiprocessing.get_context("fork").Pool() as pool: (bad, seen), *missed = pool.map(one, [None, *PLANTS], 1)
+  count = seen.pop("functions", 0)
   if count < 10 or seen["ends"] < count: bad.append(f"only {count} functions and {dict(seen)}")
   missed = [line for line in missed if line]
   print(f"{len(bad)} faults: {count} functions, and their programs: {dict(seen)}", *bad[:12], *missed, sep="\n")

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
-# requires-python = ">=3.12"
-# dependencies = ["aiohttp", "numpy", "silero-vad-lite"]
+# requires-python = ">=3.12,<3.15"
+# dependencies = ["aiohttp", "huggingface-hub", "numpy", "onnxruntime", "segno", "silero-vad-lite"]
 # ///
 """voice: a person talks with a session from his phone. agent.py starts it: voice.py <folder of the session> <folder of the work> <furb> <agent>
 
@@ -16,7 +16,7 @@ from array import array
 from collections import deque
 from dataclasses import dataclass
 
-import aiohttp
+import aiohttp, segno
 from aiohttp import web
 
 sys.dont_write_bytecode = True
@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 import sound, terms
 from ears import QUIET, Ears
 from room import Room
+from turn import Turn
 
 MARIE, INWORLD = "mistralai/voxtral-mini-tts-3-1", "inworld/inworld-tts-2-flash"
 # The page shows these, by name. The first one is the voice until he takes another.
@@ -35,6 +36,10 @@ VOICES = {
 # His turn ends after this quiet, in seconds, and after the longer one when he stopped in the middle of a phrase. Of 51 pauses under 5 s that he
 # made, 42 were shorter than the first one.
 SHORT, LONG = 1.8, 2.5
+# How likely turn.py must find it by his voice that he finished for his words to go at once, and below what he has the longer quiet. Of 283 pauses
+# in French of its test set, FINISHED cut 5, and it found 83 of 100 finished sentences. heard.jsonl holds what it found for each piece, as turn, and
+# the quiet before the piece, as after: a high turn before an after under 2.5 is a pause that it took for an end.
+FINISHED, UNFINISHED = 0.97, 0.5
 OPEN = set("euh hum et mais que qui de du des le la les un une donc alors pour si ou parce a en dans avec je tu il elle on ce cette mon ma mes "
   "um uh and but the an to of so because or if with my".split())
 NOISES = "euh", "hum", "hmm", "mm", "mmm", "ah", "eh", "oh", "uh", "um", "heu", "hm"
@@ -60,6 +65,13 @@ def spoken(text):
   """A text as it is read aloud: with no mark of Markdown and no address."""
   text = re.sub(r"https?://\S+", "", re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text))
   return re.sub(r"[`*_#>|]+", " ", text).strip()
+
+
+def code(url):
+  """An address for the camera of a phone, as text. The light parts are drawn, so it reads right on a dark screen, and a camera takes the other way too."""
+  rows = [[not dark for dark in row] for row in segno.make(url, error="l").matrix_iter(border=2)]
+  rows += [[True] * len(rows[0])] * (len(rows) % 2)
+  return "\n".join("".join(" ▄▀█"[2 * high + low] for high, low in zip(*pair)) for pair in zip(rows[::2], rows[1::2]))
 
 
 class Store:
@@ -241,7 +253,7 @@ def secret(place):
     keychain = ["security", "find-generic-password", "-w", "-s", place.get("keychain", "")]
     found = subprocess.run(["cat", os.path.expanduser(place["file"])] if "file" in place else keychain, capture_output=True, text=True).stdout
   if not found.strip():
-    raise ValueError(f"no key of OpenRouter in {json.dumps(place)}: /config kits.openrouter.key says where it stands")
+    raise ValueError(f"no key of OpenRouter in {json.dumps(place)}: /config kits.openai.services says where it stands, in the service openrouter")
   return found.strip()
 
 
@@ -254,8 +266,9 @@ class Speech:
 
   def post(self, path, body, **late):
     config = self.room.config
-    url = config.get("kits.voice.url") or config.get("kits.openrouter.url") or "https://openrouter.ai/api/v1"
-    head = {"Authorization": "Bearer " + secret(config.get("kits.openrouter.key") or {"env": "OPENROUTER_API_KEY"})}
+    own = next((one for one in config.get("kits.openai.services") or [] if one.get("name") == "openrouter"), {})
+    url = config.get("kits.voice.url") or own.get("url") or "https://openrouter.ai/api/v1"
+    head = {"Authorization": "Bearer " + secret(own.get("key") or {"env": "OPENROUTER_API_KEY"})}
     return self.client.post(url.rstrip("/") + path, json=body, headers=head, timeout=aiohttp.ClientTimeout(sock_connect=10, **late))
 
   async def surely(self, work, what):
@@ -350,6 +363,7 @@ class Talk:
     self.queue, self.mouth, self.owed, self.missed = deque(), None, {}, []  # owed is what he did not hear yet, by its entry
     self.aloud, self.until, self.due = set(), 0, 0  # the words that sound now and until when, and when the next sound of work may come
     self.sounds, self.sung, self.broke = None, 0, 0  # the entry that sounds now, its seconds that left, and when he last began to speak
+    self.after = 0  # the quiet before what he says now
 
   @property
   def voice(self):
@@ -366,6 +380,15 @@ class Talk:
   def hears_him(self):
     """Whether he speaks, or said what is not written down yet."""
     return self.ears.speaks or any(one.text is None for one in self.pieces)
+
+  async def tunes(self):
+    """The model that hears the end of a turn comes from the network once. Until it is there, the quiet and his words alone tell it."""
+    while not self.ears.turn:
+      try:
+        self.ears.turn = await asyncio.to_thread(Turn)
+      except Exception as why:  # whatever keeps it away must not stop the talk
+        print(f"the end of his turn is told by the quiet alone: {type(why).__name__} {why}", file=sys.stderr, flush=True)
+        await asyncio.sleep(60)
 
   async def hear(self):
     while True:
@@ -392,28 +415,31 @@ class Talk:
     for found in self.ears.hear(pcm):
       if found is True:
         self.broke = time.monotonic()
+        self.after = self.broke - self.ended if self.ended else 0
         self.began = self.aloud if not self.behind and time.monotonic() < self.until + 2 else set()
         if not self.behind:
           self.phone.tell(is_="hears")  # the voice only pauses: a noise lets it go on from there, and words of his end it
       else:
         self.ended = time.monotonic()
-        self.pieces.append(Piece(found[0], self.fed, found[1], self.began))
+        self.pieces.append(Piece(found[0], self.fed, {**found[1], "after": round(self.after, 1)}, self.began))
         self.waits.put_nowait(self.pieces[-1])
         self.phone.tell(is_="writes")
 
   def patience(self):
     """How long he may be quiet after a piece before it goes to the agent. A full stop tells nothing, since the model of speech closes each piece
-    with one, but a piece that ends in the middle of a phrase does."""
-    text = self.pieces[-1].text
-    return (LONG if re.search(r"(\.\.\.|…|,)$", text) or (plain(text) or [""])[-1] in OPEN else SHORT) - QUIET
+    with one, but a piece that ends in the middle of a phrase does, and his voice tells the rest."""
+    text, turn = self.pieces[-1].text, self.pieces[-1].about["turn"]
+    if re.search(r"(\.\.\.|…|,)$", text) or (plain(text) or [""])[-1] in OPEN or turn is not None and turn < UNFINISHED:
+      return LONG - QUIET
+    return SHORT - QUIET if turn is None or turn <= FINISHED else 0
 
   async def write(self):
     """Write down each piece in its turn."""
     while True:
-      piece = await self.waits.get()
+      piece, began = await self.waits.get(), time.monotonic()
       text = await self.speech.words(piece, [*self.talk])
       with open(self.kept / "heard.jsonl", "a") as file:  # read it first when he was heard wrong
-        file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
+        file.write(json.dumps({"at": time.time(), "said": text, **piece.about, "took": round(time.monotonic() - began, 2), "aloud": bool(piece.echo)}, ensure_ascii=False) + "\n")
       if self.noise(text, piece.echo):
         self.pieces.remove(piece)
         if not self.hears_him:
@@ -463,7 +489,7 @@ class Talk:
     """He heard these entries. Each start reads the log from the first one that he did not."""
     for n in told:
       self.owed.pop(n, None)
-    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last
+    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)
 
   def hush(self):
     """He speaks over the voice: it stops at once, and the agent learns what he did not hear. The page shows it all."""
@@ -512,6 +538,8 @@ class Talk:
       await self.room.changed.wait()
       self.room.changed.clear()
       room = self.room
+      if self.phone.here:
+        room.passes()
       why = next(iter(room.why.values()), None)
       await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
 
@@ -548,14 +576,16 @@ class Site:
   def tell(self, text):
     """Say where the page stands, or what keeps it away: /voice reads this."""
     (self.talk.kept / "open").write_text(text)
-    print(text, flush=True)
+    print(text.partition("\n")[0], flush=True)
 
   async def serve(self):
     app = web.Application(middlewares=[self.guard])
     app.router.add_get("/", self.page)
     app.router.add_get("/live", self.live)
     app.router.add_get("/worker.js", lambda _: self.file("worker.js"))
+    app.router.add_get("/typing.m4a", lambda _: self.file("typing.m4a"))
     app.router.add_get("/phrases/{name}", self.phrases)
+    app.router.add_post("/answer/{agent}/{name}", self.answer)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     while True:
@@ -582,7 +612,8 @@ class Site:
           own = state["Self"]
           self.name, self.owner = own["DNSName"].rstrip("."), state["User"][str(own["UserID"])]["LoginName"]
           self.serving = await asyncio.create_subprocess_exec(program, "serve", f"--https={self.port}", local, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-          self.tell(f"Open https://{self.name}:{self.port} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}")
+          url = f"https://{self.name}:{self.port}"
+          self.tell(f"Open {url} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}\n\n{code(url)}")
           why = "Tailscale says: " + (await self.serving.communicate())[0].decode(errors="replace").strip()[-300:]
       self.tell(f"The page stands on this machine alone, at {local}. To reach it from your phone, {why}" if not self.name else f"{why}\nIt is asked again.")
       await asyncio.sleep(10)
@@ -600,7 +631,7 @@ class Site:
 
   @staticmethod
   async def file(name):
-    return web.FileResponse(HERE / name, headers={"Cache-Control": "no-store"})
+    return web.FileResponse(HERE / name, headers={"Cache-Control": "no-cache"})
 
   @staticmethod
   def version():
@@ -615,6 +646,10 @@ class Site:
     if request.match_info["name"] not in VOICES:
       raise web.HTTPNotFound
     return web.json_response(await self.talk.speech.phrases(request.match_info["name"]))
+
+  async def answer(self, request):
+    about = request.match_info
+    return web.Response(text=await self.talk.room.answers(about["agent"], about["name"], await request.text()))
 
   async def live(self, request):
     socket = web.WebSocketResponse(max_msg_size=1 << 20)
@@ -676,7 +711,7 @@ async def main():
     jobs.create_task(talk.room.live())
     await talk.room.known.wait()
     site = Site(talk)
-    for job in talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
+    for job in talk.tunes(), talk.hear(), talk.write(), talk.speak(), talk.shows(), talk.pulse(), talk.phone.pump(), talk.phone.beat(), site.serve(), renews(site):
       jobs.create_task(job)
 
 

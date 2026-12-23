@@ -74,10 +74,13 @@ def _open():
   try: return {r["id"] for r in _rows(_own["text"]) if r["state"] == "open" and r["agent"] == me.name}
   except Refused: return set()
 
+def _named(rows, id):
+  if r := next((r for r in rows if r["id"] == _id(id)), None): return r
+  raise Refused(f"no wish is named {id}. Open: {', '.join(r['id'] for r in rows if r['state'] == 'open') or 'none'}")
+
 async def _set(id, state, **more):
   def put(rows):
-    r = next((r for r in rows if r["id"] == _id(id)), None)
-    if not r: raise Refused(f"no wish is named {id}. Open: {', '.join(r['id'] for r in rows if r['state'] == 'open') or 'none'}")
+    r = _named(rows, id)
     r.pop("why", None)
     r.update({"state": "rule" if r["state"] == "rule" and state == "done" else state, **{k: v for k, v in more.items() if v}, "changed": int(loop().time())})
     return r["id"], _line(r)
@@ -112,8 +115,7 @@ def _proof(command, cwd):
 async def prove(id="", command=""):
   """End a wish by a command that shows it done: only exit 0 does, and the list keeps the command. With no command the person who wished is asked, and his own /prove is his word. With no id each proof runs again, and a wish whose proof fails is open again."""
   if not id: return await _again()
-  r = next((r for r in _rows(await _load()) if r["id"] == _id(id)), None)
-  if not r: return await _set(id, "done")
+  r = _named(_rows(await _load()), id)
   who, cwd = _person() or r["who"], me.cwd
   if command: saw = (await _proof(command, cwd)).strip()[-400:] or "exit 0"
   elif _person() or await ask(bool, f"Is this done? {r['words']}", who): saw = f"{who} says so"

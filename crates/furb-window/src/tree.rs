@@ -8,8 +8,7 @@ use std::{fmt, result};
 pub(crate) enum Tree<'a> {
   Nothing,
   Yes(bool),
-  /// A number, which is none below zero.
-  Size(usize),
+  Number(f64),
   Text(&'a str),
   List(&'a [Self]),
   Table(&'a [(&'a str, Self)]),
@@ -46,8 +45,9 @@ impl<'a> Tree<'a> {
     matches!(self, Self::Yes(true))
   }
 
+  #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a size is small, and one below zero is none")]
   pub(crate) fn size(self) -> usize {
-    if let Self::Size(size) = self { size } else { 0 }
+    if let Self::Number(size) = self { size as usize } else { 0 }
   }
 }
 
@@ -77,17 +77,18 @@ impl<'a> Visitor<'a> for Within<'a> {
     Ok(Tree::Yes(yes))
   }
 
-  #[expect(clippy::cast_possible_truncation, clippy::cast_sign_loss, reason = "a size is small")]
-  fn visit_f64<E: Error>(self, size: f64) -> result::Result<Tree<'a>, E> {
-    Ok(Tree::Size(size as usize))
+  fn visit_f64<E: Error>(self, number: f64) -> result::Result<Tree<'a>, E> {
+    Ok(Tree::Number(number))
   }
 
-  fn visit_u64<E: Error>(self, size: u64) -> result::Result<Tree<'a>, E> {
-    Ok(Tree::Size(usize::try_from(size).unwrap_or(usize::MAX)))
+  #[expect(clippy::cast_precision_loss, reason = "a number of a widget is far below 2^53")]
+  fn visit_u64<E: Error>(self, number: u64) -> result::Result<Tree<'a>, E> {
+    Ok(Tree::Number(number as f64))
   }
 
-  fn visit_i64<E: Error>(self, _below: i64) -> result::Result<Tree<'a>, E> {
-    Ok(Tree::Size(0))
+  #[expect(clippy::cast_precision_loss, reason = "a number of a widget is far below 2^53")]
+  fn visit_i64<E: Error>(self, number: i64) -> result::Result<Tree<'a>, E> {
+    Ok(Tree::Number(number as f64))
   }
 
   fn visit_borrowed_str<E: Error>(self, text: &'a str) -> result::Result<Tree<'a>, E> {

@@ -4,8 +4,6 @@ use crate::{Fault, Said, Stopped, exports::{Export, Exports, Host}, fault::inter
 use std::{io::{Cursor, Write as _}, ops::Range};
 use wasmtime::Store;
 
-const WASM_PAGE: usize = 1 << 16;
-
 pub(crate) struct Sandbox {
   pub(crate) fuel: u64,
   pub(crate) store: Store<Host>,
@@ -26,11 +24,8 @@ impl Sandbox {
     self.exports.memory.data(&self.store)
   }
 
-  /// A part of its memory, which grows until it holds that part.
-  pub(crate) fn part(&mut self, at: usize, size: usize) -> Result<&mut [u8], Fault> {
-    let more = (at + size).saturating_sub(self.memory().len()).div_ceil(WASM_PAGE);
-    self.exports.memory.grow(&mut self.store, more as u64).map_err(interpreter)?;
-    self.exports.memory.data_mut(&mut self.store).get_mut(at..at + size).ok_or_else(|| interpreter("no such place"))
+  pub(crate) fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
+    self.exports.memory.write(&mut self.store, at, bytes).map_err(interpreter)
   }
 
   pub(crate) fn said(&self) -> Result<Said<'_>, Stopped> {

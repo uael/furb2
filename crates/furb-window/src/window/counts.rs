@@ -20,7 +20,7 @@ impl Parts {
   /// As `Window::step` does it.
   fn step(&mut self, typed: &str) -> usize {
     self.bump.reset();
-    let arena = Arena(&self.bump);
+    let arena = Arena::of(&self.bump);
     mem::swap(&mut self.next, &mut self.events);
     if !typed.is_empty() {
       self.events.add(&("type", typed)).unwrap();
@@ -36,8 +36,7 @@ impl Parts {
     }
     let size = self.painter.frame(Tree::of(arena.copy(said.waits.get()), arena).unwrap(), (100, 30), arena).unwrap().len();
     if let Some(news) = self.painter.news() {
-      self.next.0.push(b',');
-      self.next.0.extend_from_slice(news);
+      self.next.made(&[news]);
     }
     size
   }
@@ -50,9 +49,7 @@ fn a_key() {
   let text = |name: &str| fs::read_to_string(root.join(name)).unwrap();
   let interpreter = Interpreter::new(&home.join("interpreter"), &home).unwrap();
   let base = json!([text("interpreter/kernel.py") + &text("window/kernel.py"), text("window/window.py"), []]).to_string();
-  let path = env::temp_dir().join(format!("furb-count-key-{}", process::id()));
-  let sandbox = block_on(interpreter.open(&path, &base, 0)).unwrap();
-  fs::remove_file(&path).unwrap();
+  let sandbox = block_on(interpreter.wake(&block_on(interpreter.boot(&base)).unwrap(), 0)).unwrap();
   let mut parts = Parts { sandbox, painter: Painter::default(), row: 0, bump: Bump::new(), next: Events::default(), events: Events::default() };
   parts.next.add(&("open", json!({"id": "x", "folder": "~/room", "offset": 0, "width": 100, "height": 30}), ())).unwrap();
   parts.next.add(&("kit", "furb", text("window/widgets.py"), 0)).unwrap();

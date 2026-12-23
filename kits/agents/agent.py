@@ -18,30 +18,62 @@ async def consult(answer_type, message, who=""):
   finally: created.add_done_callback(_ended)
 
 async def handover(label="work", keep=None):
-  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours."""
+  """Hand each ask that you owe to a fork, so that you are free to talk. Its answers are yours. Do so when the room gives you work of more than a few replies."""
   name = await fork(label, keep)
   for p in [*asks.values()]:
     if p.id not in ("room", "setup"): loop().create_task(_hand(p, name))
   return name
 
+def pause(name=""):
+  """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on."""
+  return _pause(name, "/pause")
+
+def wake(name=""): return _pause(name, "/wake")
+
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
+async def agents(ended=False):
+  """Each agent of the session: who made it, its model, what it read and spent, and what each of its asks waits for. With ended also those whose past alone stands."""
+  return [one for one in await talk("", look="", agents=True) if ended or not one.get("ended")]
+
+def retire(name, delete=False):
+  """End an agent. Its past stays, await read("agent:judge", span(-40)), unless you delete it."""
+  return talk(name, end="delete" if delete else "keep")
+
+async def cost():
+  """What each agent of the session spent on each model, in tokens."""
+  return {one["name"]: one["spent"] for one in await agents(ended=True)}
+
 _cuts = vars(me).setdefault("cuts", {})
+
+def _pause(name, command):
+  """A pause is a question to people that holds the next reply, so the window shows who is paused, since when, and that anyone can end it."""
+  if name not in ("", me.name): return talk(name, command=command)
+  held = (a := getattr(me, "paused", None)) and not a.done()
+  if held and command == "/wake": a.cancel()
+  if not held and command == "/pause":
+    me.paused = ask(None, f"{me.name} is paused, and /wake goes on. Answer to wake it", "@people")
+    me.paused.before_reply = True
 
 def _begin(label, source, model, keep, first_programs):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""
-  given = {"first_programs": [*first_programs]} if first_programs else {}
+  if keep is not None and source != me.name:
+    if callable(keep): raise Refused("a function picks from your own past alone. Of another agent name the parts: keep=['ask12', 'reply14'], or cut there: first_programs=[\"forget(lambda history: history[:40], '')\"]")
+    first_programs, keep = [f"forget({[*keep]!r}, '')", *first_programs], None
+  given = {"by": me.name} | ({"first_programs": [*first_programs]} if first_programs else {})
   if keep is not None:
-    if source != me.name: raise Refused("keep picks from your own past. A copy of another agent cuts its own: first_programs=[\"forget(lambda history: history[:40], '')\"]")
     own = {id(t) for t in _picked(keep)}
     given["cut"] = next(f"{n}" for n in range(len(_cuts) + 1) if f"{n}" not in _cuts)
     _cuts[given["cut"]] = [t for t in history if id(t) not in own]
-  return create_agent(label, source, model, given or None, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
+  begin = {"model": model or ("" if source else me.model), "given": given, "source": source, "row": loop().row if source == me.name else 0}  # a copy of you is you at the end of this step, and of another one as it stands
+  return talk(label, begin=begin, made=lambda name: (_cuts.pop(given.get("cut"), None), name)[1])
 
 @on("created")
 def _begun(*_):
   """A copy lets go of what its source left out for it, before anybody asks it."""
+  me.paused = None
   cut = {id(t) for t in _cuts.get(getattr(me, "given", {}).get("cut"), ())}
   _cuts.clear()
+  if (own := settings["first_programs"]) and "by" not in me.given: receive("ask", "setup", "None", "Your setup, by the settings.", [*own, "answer()"], me.name)
   if cut: _leave([t for t in history if id(t) not in cut], f"{len(cut)} parts of this past were left out for you. The names that were bound in them still stand.")
 
 def _ended(created):

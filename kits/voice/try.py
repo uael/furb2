@@ -5,6 +5,8 @@ the person, and stand-ins write down what he says, read aloud, answer in the pla
   uv run kits/voice/try.py               each case, then each planted fault, which its case must see
   uv run kits/voice/try.py over lost     some cases by name, with no planted fault
   uv run kits/voice/try.py over+         a case with the faults that are planted for it: what to run after a change of either
+  uv run kits/voice/try.py real          a talk in French with Sonnet as the voice and as the agent that works, by the accounts of tmp/furb-accounts:
+                                         what the rules of agent.py make of a real model, and after how many seconds he hears it
   uv run kits/voice/try.py page [folder] the page itself in real browsers that hear speech, with a model on this Mac that writes the words down:
                                          2 GB, and pictures in the folder
 
@@ -20,8 +22,12 @@ iPhone gives and takes its microphone, and Tailscale itself."""
 # when = "asked"
 # builds = true
 # args = ["page"]
+# [tool.furb.voice-real]
+# when = "asked"
+# builds = true
+# args = ["real"]
 # ///
-import getpass, array, asyncio, contextlib, json, math, os, pathlib, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
+import array, asyncio, contextlib, getpass, json, math, os, pathlib, re, shutil, signal, socket, sqlite3, struct, subprocess, sys, time, uuid, wave
 
 import aiohttp
 from aiohttp import web
@@ -117,22 +123,24 @@ class Services:
 class Yard:
   """A session of its own with the kit on, and all that stands around it."""
 
-  def __init__(self, name, texts, voice, main=(), plant=None, model=None):
+  def __init__(self, name, texts, voice, main=(), plants=(), model=None, real=False):
     self.base, self.port, self.services = BASE / name, free(), Services(texts, model)
     self.room, self.home, kit = self.base / "room", self.base / "h", self.base / "h/kits/voice"
     shutil.copytree(HERE, kit, ignore=shutil.ignore_patterns("__pycache__"))
     for path in self.room, self.base / "bin", self.home / "kits/scripted":
       path.mkdir(parents=True)
-    if plant:
-      file, old, new = plant
+    for file, old, new in plants:
       (kit / file).write_text((kit / file).read_text().replace(old, new))
     shutil.copy(ROOT / "check/scripted/kit.toml", self.home / "kits/scripted")
     (self.home / "kits/scripted/words.json").write_text(json.dumps({"voice": voice, "main": main}))
     for path, text in (self.home / "kits/scripted/script.py", SCRIPT), (self.base / "bin/tailscale", TAILSCALE):
       path.write_text(text)
       path.chmod(0o755)
-    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
-      f'kits.voice.url = "http://127.0.0.1:{self.services.port}"\nkits.openrouter.key = {{ env = "FAKE_KEY" }}\n')
+    (self.home / "furb.toml").write_text(f'model = "scripted"\nkits.scripted.on = true\nkits.choose.on = true\nkits.voice.on = true\nkits.voice.model = "scripted"\nkits.voice.port = {self.port}\n'
+      f'kits.voice.url = "http://127.0.0.1:{self.services.port}"\nkits.openai.services = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
+    if real:
+      (self.home / "furb.toml").write_text((TMP / "furb-accounts/furb.toml").read_text() + f'\n[kits.voice]\non = true\nport = {self.port}\n'
+        f'url = "http://127.0.0.1:{self.services.port}"\n[kits.openai]\nservices = [{{ name = "openrouter", key = {{ env = "FAKE_KEY" }} }}]\n')
     self.env = {**os.environ, "FURB_HOME": str(self.home), "FURB_ROOT": str(ROOT), "FAKE_KEY": "fake", "USER": "ada", "LOGNAME": "ada", "PATH": f"{self.base / 'bin'}:{os.environ['PATH']}"}
 
   async def __aenter__(self):
@@ -170,10 +178,15 @@ class Yard:
   def furb(self, *words):
     return subprocess.run([FURB, *words], cwd=self.room, env=self.env, capture_output=True, text=True, timeout=60).stdout
 
-  def log(self, kind, cause=False):
-    """The words of each entry of a kind of the agent that speaks: what it heard, or with cause what it did."""
-    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'log'}?mode=ro", uri=True)) as db:
-      rows = db.execute("select said from entry where agent = 'voice' and kind = ? and (cause > 0) = ? and undone is null order by n", [kind, cause])
+  def told(self):
+    """Up to which entry the server is done with the log, once it took something that the agent said."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / 'voice/kept.db'}?mode=ro", uri=True)) as db:
+      return json.loads((db.execute("select value from one where name = 'told'").fetchone() or ["0"])[0])
+
+  def log(self, kind, cause=False, agent="voice"):
+    """The words of each entry of a kind of an agent: what it heard, or with cause what it did."""
+    with contextlib.closing(sqlite3.connect(f"file:{self.session / agent / 'log'}?mode=ro", uri=True)) as db:
+      rows = db.execute("select said from entry where kind = ? and (cause > 0) = ? and undone is null order by row", [kind, cause])
       return [json.loads(said)[1:] for said, in rows]
 
 
@@ -263,12 +276,20 @@ async def answers(yard, phone):
   assert len(yard.services.read) == 1, "the answer is read twice"
 
 
+async def quick(yard, phone):
+  """When his voice and his words both say that he finished, his message goes at once, with no wait for a longer quiet: here that one is a minute, so
+  a slow machine changes nothing."""
+  await phone.speak(speech("Please count all the files of the project."))
+  await until("his words, before the longer quiet", lambda: phone.told("sent"), 30)
+
+
 async def pauses(yard, phone):
-  """What he says with a pause inside is one message, and gets one answer."""
+  """What he says with a pause in the middle of a phrase is one message, and gets one answer. His voice alone would end it: the voices of `say`
+  sound finished at each pause."""
   one, two = speech("Count the files of the project."), speech("Then run all the tests.")
   await phone.speak(one + bytes(44800) + two)  # 1.4 s
   await until("the voice", lambda: phone.told("rests"))
-  assert [one[3] for one in yard.log("message")] == ["Count the files. Then run the tests."], yard.log("message")
+  assert [one[3] for one in yard.log("message")] == ["Count the files and then run the tests."], yard.log("message")
   assert phone.texts("furb") == ["Both are done."], phone.texts("furb")
 
 
@@ -297,6 +318,30 @@ async def over(yard, phone):
   await until("the next answer", lambda: "I stop." in phone.texts("furb") and phone.told("rests"))
   about = yard.log("message")[1][2]
   assert about.startswith('voice, before he heard: "') and "month 1 the" not in about and "month 5 the" in about, about
+
+
+async def asked(yard, phone):
+  """Another agent needs his decision: he hears the question, and his next words answer it, in the type that was asked. Nothing answers before him."""
+  await phone.speak(speech("Please clean the folder of the project."))
+  await until("the question", lambda: "May I delete the old file?" in phone.texts("furb"))
+  await asyncio.sleep(3)
+  assert not yard.log("answered", agent="main"), "the question is answered and he said nothing"
+  await phone.speak(speech("Yes, you can delete it now."))
+  await until("what came of it", lambda: "It is gone." in phone.texts("furb"))
+  assert [words[2] for words in yard.log("answered", agent="main")] == [True], yard.log("answered", agent="main")
+  assert "Not given" in yard.log("say", True)[2][3] and "His answer is given." in yard.log("say", True)[3][3], yard.log("say", True)
+
+
+async def chosen(yard, phone):
+  """Another agent lets him choose: the voice knows what each answer does, which one is recommended and until when he can say another one."""
+  await phone.speak(speech("Please pick a store for the project."))
+  await until("the question", lambda: "Files or a table?" in phone.texts("furb"))
+  text = next(words[3] for words in yard.log("message") if words[2].startswith("question"))
+  assert "- files (recommended): a person can read them\n- table: fast with many rows\nWhen he says nothing, files holds at " in text, text
+  assert any(time.strftime("holds at %H:%M.", time.localtime(time.time() + 3600 - late)) in text for late in range(0, 300, 60)), text
+  await phone.speak(speech("Take the table for this one."))
+  await until("what came of it", lambda: "It is the table." in phone.texts("furb"))
+  assert [words[2] for words in yard.log("answered", agent="main")] == ["table"], yard.log("answered", agent="main")
 
 
 async def lost(yard, phone):
@@ -339,6 +384,7 @@ async def typed(yard, phone):
   reader, writer = await asyncio.open_unix_connection(yard.session / "socket")
   writer.write(b'{"key": "k", "to": "voice", "say": "How many files?"}\n')
   await until("an answer", lambda: yard.log("say", True))
+  await until("the server to read it", yard.told)  # it is read aloud to who is in a call by then
   await phone.call()
   await asyncio.sleep(3)
   writer.close()
@@ -357,7 +403,7 @@ async def stranger(yard, phone):
     async with phone.http.get(f"http://127.0.0.1:{yard.port}/", headers=heads) as got:
       assert got.status == wants, f"{heads} gets {got.status}"
   told = yard.furb("say", "/voice")
-  assert f"https://mac.tail.ts.net:{yard.port}" in told and "ada@example.com" in told, told
+  assert told.startswith(f"Open https://mac.tail.ts.net:{yard.port}") and "ada@example.com" in told and told.count("█▀") > 5, told
 
 
 async def off(yard, phone):
@@ -365,7 +411,7 @@ async def off(yard, phone):
   await until("Tailscale", (yard.base / "bin/serving").exists)
   serving = int((yard.base / "bin/serving").read_text())
   window = await asyncio.open_unix_connection(yard.session / "socket")  # with nobody there, furb looks for new settings once a minute
-  window[1].write(b'{"entries": 0, "last": 0}\n')
+  window[1].write(b'{"entries": {}, "last": 0}\n')
   yard.furb("config", "kits.voice.on", "false")
   await until("the end of the page", lambda: not yard.stands(), 20)
   await until("the end of its place in the network", lambda: subprocess.run(["kill", "-0", str(serving)], capture_output=True).returncode, 5)
@@ -381,22 +427,32 @@ async def off(yard, phone):
 
 
 FILES = ['say("There are forty two files.")']
+GIVE = 'got = await bash(re.search(r"curl [^\\"]+", [text for name, text in history if "about question" in name][-1])[0], "true")\n'
 CASES = {  # each with what is written down, and the programs of the agent that speaks and of the main one
-  answers: (["Count the files."], FILES), pauses: (["Count the files.", "Then run the tests."], ['say("Both are done.")']),
+  answers: (["Count the files."], FILES), quick: (["Count the files."], FILES), pauses: (["Count the files and", "then run the tests."], ['say("Both are done.")']),
   works: (["Count the files.", "How are you?"], ['say("I count them.")\nask(str, "count the files", "main")', 'say("Very well.")', 'say("There are forty two.")'], ['await bash("sleep 18")\nanswer("42")']),
+  asked: (["Clean the folder.", "Yes."], ['say("I look.")\nask(str, "clean the folder", "main")', 'say("May I delete the old file?")\n' + GIVE + 'say(got, "main")',
+    GIVE + 'say(got, "main")', 'say("It is gone.")'], ['answer(str(await ask(bool, "May I delete `old.csv`?", "@people")))']),
+  chosen: (["Pick a store.", "The table."], ['say("I look.")\nask(str, "pick a store", "main")', 'say("Files or a table?")', GIVE.replace('"true"', "'\"table\"'") + 'say(got, "main")', 'say("It is the table.")'],
+    ['answer(await choose("Which store?", {"files": "a person can read them", "table": "fast with many rows"}, best="files", within=3600))']),
   over: (["Tell me the story.", "Stop now."], [f"say({STORY!r})", 'say("I stop.")']), lost: (["Count the files."] * 3, FILES),
   away: (["Count the files."], ['await bash("sleep 2")\n' + FILES[0]]), typed: ([], FILES), stranger: ([], []), off: (["Count the files."], FILES),
 }
+SET = {quick: [("voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 60, 60")]}  # what a case changes in the kit
 PLANTS = [
-  (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last', 'self.store["told"] = 1'),
+  (answers, "voice.py", 'self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)', 'self.store["told"] = 1'),
+  (quick, "voice.py", "FINISHED, UNFINISHED = 0.97, 0.5", "FINISHED, UNFINISHED = 2, 0.5"),
   (pauses, "voice.py", "SHORT, LONG = 1.8, 2.5", "SHORT, LONG = 0.9, 0.9"),
   (works, "room.py", 'return any(self.open[name][0] != "ask"', 'return True or any(self.open[name][0] != "ask"'),
   (works, "room.py", "waited + own + replies if", "own + replies if"),
+  (asked, "room.py", 'if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):', "if False:"),
+  (asked, "voice.py", "        room.passes()\n", "        pass\n"),
+  (chosen, "room.py", "in said.get(\"looks\", {}).items()", "in ()"),
   (over, "voice.py", "    while (left := self.until - time.monotonic()) > 0:\n", "    while False:\n"),
   (over, "voice.py", "    self.missed += filter(None, self.owed.values())\n", ""),
   (lost, "voice.py", 'folder / "kept.db"', '":memory:"'),
   (lost, "agent.py", "    await asyncio.sleep(wait)\n", "    return\n"),
-  (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.last", "self.room.last"),
+  (away, "voice.py", "min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)", "self.room.rows.get(self.room.agent, 0)"),
   (typed, "voice.py", '(self.store["spoken"] or self.phone.here)', "True"),
   (stranger, "voice.py", "or login != self.owner", ""),
   (stranger, "voice.py", 'head.get("Origin", "//" + host).partition("//")[2] != host', "False"),
@@ -408,8 +464,8 @@ PLAYED = """window.played = [];
 for (const node of [AudioBufferSourceNode, OscillatorNode]) {
   const start = node.prototype.start;
   node.prototype.start = function (...given) {
-    const kind = this.buffer ? { 24000: "voice", 22050: "lost", 22000: "back", 21000: "stuck" }[this.buffer.sampleRate] : "soft";
-    if (kind) played.push([kind, this.buffer?.duration ?? 0]);
+    const kind = { 24000: "voice", 22050: "lost", 22000: "back", 21000: "stuck" }[this.buffer?.sampleRate] ?? "soft";
+    played.push([kind, this.buffer?.duration ?? 0]);
     return start.apply(this, given);
   };
 }"""
@@ -503,6 +559,7 @@ async def seen(yard, browser, talk, folder, webkit):
     await sounds("voice")
     await page.evaluate("phone(true)")
     await state("Paused")
+    assert await page.evaluate("document.querySelector('#out').srcObject === null"), "a paused page keeps the sound of the phone"
     await shot("call")
     await page.evaluate("phone(false)")
     await asyncio.sleep(1)
@@ -513,6 +570,7 @@ async def seen(yard, browser, talk, folder, webkit):
     await state("Hearing you")
     await says("I count them.")
     await sounds("soft")
+    assert await page.evaluate("!document.querySelector('#out').paused && call.plays"), "the voice does not play as a stream, so an iPhone would hear it"
     await shot("works")
     await says("There are forty two.")
     network.turn(False)
@@ -562,10 +620,83 @@ async def pages(folder):
   print(f"pictures: {folder}")
 
 
+async def real():
+  """A talk in French with a real model. What it says is judged by laws, and told whole with its seconds, for a person to judge."""
+  async with Yard("real", [], [], real=True) as yard:
+    for n in range(3):
+      (yard.room / f"part{n}.csv").write_text("name,age\nada,36\n")
+    phone, start, sound_of = Phone(yard), time.monotonic(), speech("Please look at this folder and tell me about it.")
+    await phone.call()
+
+    async def tells(text, what, most):
+      """He says a text. Gives what the voice says next, and after how many seconds."""
+      yard.services.texts.append(text)
+      sent, known = len(phone.told("sent")), len(phone.texts("furb"))
+      await phone.speak(sound_of, 2.5)
+      await until("his words", lambda: len(phone.told("sent")) > sent)
+      at = [at for at, event in phone.events if event["is_"] == "sent"][-1]
+      if what:
+        await until(what, lambda: len(phone.texts("furb")) > known, most)
+        return phone.texts("furb")[known], [at for at, event in phone.events if event["is_"] == "furb"][known] - at
+
+    works = lambda: len(yard.log("ask", True)) > sum(words[0].startswith("ask") for words in yard.log("done"))
+    faults = []
+    try:
+      first, late = await tells("Salut, tu peux me dire combien il y a de fichiers dans ce dossier ?", "a first answer", 90)
+      faults += [f"it answers late: {first} after {late:.1f} s"] * (late > 20)
+      await until("the count", lambda: any("3" in one or "trois" in one.lower() for one in phone.texts("furb")), 60)
+      known = len(phone.texts("furb"))
+      await tells("Attends, je cherche un truc, dis rien.", None, 0)
+      await asyncio.sleep(12)
+      faults += [f"it speaks while he looks for something: {phone.texts('furb')[known:]}"] * (len(phone.texts("furb")) > known)
+      first, late = await tells("Écris-moi un module Python qui lit ces fichiers et calcule l'âge moyen, avec des tests complets, et lance-les.", "what begins", 90)
+      await until("the work in other hands", lambda: yard.log("ask", True), 30)
+      faults += [f"what begins comes late: {late:.1f} s"] * (late > 20)
+      first, late = await tells("Et au fait, c'est quoi la capitale de l'Australie ?", "an answer beside the work", 90)
+      faults += [f"no quick answer beside the work: {first} after {late:.1f} s"] * ("canberra" not in first.lower() or late > 20)
+      known = len(phone.texts("furb"))
+      await tells("D'accord, merci.", None, 0)
+      await asyncio.sleep(12)
+      faults += [f"it answers a thank you: {phone.texts('furb')[known:]}"] * (works() and len(phone.texts("furb")) > known)
+      await until("the end of the work", lambda: not works(), 400)
+      await until("what came of it", lambda: len(phone.texts("furb")) > known, 60)
+      known = len(phone.texts("furb"))
+      yard.furb("say", 'Ask me with ask(bool, "May I delete part2.csv?", "@people"), and do what the answer says.')
+      await until("the question", lambda: len(phone.texts("furb")) > known, 90)
+      await tells("Oui, vas-y, supprime-le.", None, 0)
+      await until("his answer", lambda: yard.log("answered", agent="main"), 60)
+      faults += [f"his answer is {yard.log('answered', agent='main')}"] * (yard.log("answered", agent="main")[0][2] is not True)
+      await until("the end of the file", lambda: not (yard.room / "part2.csv").exists(), 60)
+      await asyncio.sleep(8)
+    except AssertionError as why:
+      faults.append(str(why))
+    await phone.drop()
+    for at, event in phone.events:
+      if event["is_"] in ("sent", "furb"):
+        print(f"{at - start:6.1f} s  {'he   ' if event['is_'] == 'sent' else 'voice'}  {event['text']}")
+    faults += [f"he says tu, and it says vous: {text}" for text in phone.texts("furb") if "vous" in text.lower()]
+    for text in phone.texts("furb"):
+      faults += [f"it begins with a word that says nothing: {text}"] * bool(re.match(r"(d'accord|ok|okay|très bien|ça marche|compris|noté|parfait)\b", text.lower().replace("’", "'")))
+      faults += [f"not made to be heard: {text}"] * (len(text) > 350 or any(mark in text for mark in ("`", "http", "/", "**", "\n-", "main")))
+    faults += [f"it raises: {text[-600:]}" for text in {words[-1] for words in yard.log("say", True) if "Traceback" in str(words[-1])}]
+  print("\n".join(faults) or "real: holds")
+  return bool(faults)
+
+
+def past(base):
+  """What the server of the page printed last, and what each agent heard, said, asked and ran, for who repairs a case that broke."""
+  lines = [f"  the server: {path.read_text()[-600:].strip()}" for path in (base / "h/sessions").glob("*/voice/jobs/*/out")]
+  for path in sorted(path for path in (base / "h/sessions").rglob("log") if path.is_file()):
+    with contextlib.suppress(sqlite3.Error), contextlib.closing(sqlite3.connect(f"file:{path}?mode=ro", uri=True)) as db:
+      rows = db.execute("select said from entry where kind in ('message', 'say', 'ask', 'answered', 'bash', 'stop') or kind = 'done' and said like '%raceback%' order by at desc, row desc limit 16")
+      lines += [f"  {path.parent.name[-12:]}: {said[:260]}" for said, in rows][::-1]
+  return "\n".join(lines)
+
+
 async def played(case, name, plant=None):
   """Play a case, and give why it broke."""
   try:
-    async with Yard(name, *CASES[case], plant=plant) as yard:
+    async with Yard(name, *CASES[case], plants=[*SET.get(case, ()), *[plant] * bool(plant)]) as yard:
       phone = Phone(yard)
       await phone.call()
       try:
@@ -584,6 +715,9 @@ async def main(names):
     return f"no case {sorted(wrong)}: they are {[*known]}"
   if gone := [old for _, file, old, _ in PLANTS if (HERE / file).read_text().count(old) != 1]:
     return f"the place of these planted faults is gone: {gone}"
+  other = HERE.parent / "dictation/terms.py"  # each kit can stand alone, so both hold it
+  if other.exists() and other.read_text() != (HERE / "terms.py").read_text():
+    return "terms.py is not the one of the kit dictation: a change of one belongs into both"
   few, bad = asyncio.Semaphore(5), 0
 
   async def one(case, name, plant=None):
@@ -594,11 +728,13 @@ async def main(names):
     bad += not good
     label = f"planted in {plant[0]}: {plant[2].strip()[:60] or 'nothing'!r}" if plant else "holds" if good else why
     print(f"{case.__name__}: {label}{'' if good or not plant else ' IS NOT SEEN'} ({time.monotonic() - began:.1f} s)", flush=True)
+    if why and not plant:
+      print(past(BASE / name), flush=True)
 
   await asyncio.gather(*[one(known[name], name) for name in names or known])
   await asyncio.gather(*[one(case, f"plant{at}", plant) for at, (case, *plant) in enumerate(plants)])
-  if not bad:
-    shutil.rmtree(BASE)
+  while not bad and BASE.exists():  # a program that a killed session left can still write there
+    shutil.rmtree(BASE, ignore_errors=True)
   return f"{bad} faults, see {BASE}" if bad else 0
 
 
@@ -608,4 +744,4 @@ if __name__ == "__main__":
   BASE.mkdir(parents=True)
   if "page" in sys.argv:
     sys.exit(asyncio.run(pages(pathlib.Path(sys.argv[2] if sys.argv[2:] else BASE / "pictures"))))
-  sys.exit(asyncio.run(main(sys.argv[1:])))
+  sys.exit(asyncio.run(real() if "real" in sys.argv else main(sys.argv[1:])))

@@ -1,0 +1,44 @@
+//! past: what an agent has read and done, as a text.
+use super::Session;
+use crate::Result;
+use furb_log::kind;
+use serde_json::Value;
+
+impl Session {
+  /// What its model has read and written, one part after the other, also when it has ended. With a row it is the longest text of that row.
+  pub(crate) fn past(&self, row: i64) -> Result<Option<String>> {
+    if row > 0 {
+      return Ok(self.log.said(row)?.map(|said| serde_json::from_str(&said)).transpose()?.map(|said| longest(&said)));
+    }
+    let mut parts = Vec::new();
+    for turn in self.log.sent(None)? {
+      let (part, said): (String, String) = serde_json::from_str(turn.get())?;
+      parts.push(format!("#{part}\n{said}\n\n"));
+    }
+    for (row, said) in self.log.since()? {
+      parts.push(plain(row, &said)?);
+    }
+    Ok(Some(parts.concat()))
+  }
+}
+
+/// One row of the log as a person reads it: its name, then each word of it that says something.
+fn plain(row: i64, said: &str) -> Result<String> {
+  let words: Vec<Value> = serde_json::from_str(said)?;
+  let text = |word: &Value| word.as_str().map_or_else(|| word.to_string(), str::to_owned);
+  let part = match (kind(said), words.get(1).and_then(Value::as_str), words.get(2).and_then(|got| got.get(0))) {
+    ("done", Some(name), Some(Value::String(reply))) if name.starts_with("reply") => format!("#{name}\n{reply}"),
+    ("done", Some(name), _) => format!("#{name} ended\n{}", words.iter().skip(2).filter(|word| !word.is_null()).map(text).collect::<Vec<_>>().join("\n")),
+    (kind, ..) => format!("#{kind}{row}\n{}", words.iter().skip(1).filter(|word| !word.is_null() && *word != "").map(text).collect::<Vec<_>>().join("\n")),
+  };
+  Ok(part + "\n\n")
+}
+
+/// The longest text in the words of a row: what a person said, or what a command wrote.
+fn longest(said: &Value) -> String {
+  match said {
+    Value::String(text) => text.clone(),
+    Value::Array(words) => words.iter().map(longest).max_by_key(String::len).unwrap_or_default(),
+    Value::Null | Value::Bool(_) | Value::Number(_) | Value::Object(_) => String::new(),
+  }
+}
