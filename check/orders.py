@@ -309,7 +309,7 @@ class Walk:
     """An agent asks for a kit: it comes as an event, and then the call ends."""
     code = {**{n: TEXTS[n] for n in LATER}, "extra": EXTRA}.get(name)
     if not code: return self.give(call, None, "there is none")
-    self.step("kit", name, code, {}); self.give(call, True)
+    self.step("kit", name, code, GIVEN.get(name, {})); self.give(call, True)
 
   def done(self, event):
     if event[0] == "done" and self.open.pop(event[1], None) is None: return
@@ -436,7 +436,7 @@ class Walk:
       self.law(self.replies - before <= most, "end", "after", most, "replies still open are", {n: a[:2] for n, a in self.open.items()})
       if name := first(lambda n, kind, *_: kind == "reply"):
         by = self.open[name][1]
-        self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer(0)", 100])
+        self.give(name, ["say('noted')" if by not in self.answer_types else "answer([[], 'in short'])" if self.answer_types[by].startswith("tuple") else "answer([])" if self.answer_types[by].startswith("list") else "answer(0)", 100])
       elif name := first(lambda n, *a: agent(n, *a) and n not in self.given): self.given.add(name); self.step("ask", name, *self.open[name][2][1:])
       elif name := first(lambda n, kind, *_: kind == "kit"): self.takes(name, self.open[name][2][0])
       elif name := first(lambda n, *a: not agent(n, *a)): self.give(name, self.good(self.open[name][0], self.open[name][2]))

@@ -21,13 +21,13 @@ LOAD = """import os, sys, time
 os.nice(19)
 end, parent = time.monotonic() + float(sys.argv[1]), int(sys.argv[2])
 while time.monotonic() < end and os.getppid() == parent: pass"""
-WORK = re.compile(r"\bslot\.py (?!--queue)|\bxtask check\b|\bcargo (build|test|clippy|doc|check)\b")
+WORK = re.compile(r"\S*[Pp]ython\S* (-\S+ )*\S*slot\.py (?!--queue)|\S*xtask check\b|\S*cargo\S* .*\b(build|test|clippy|doc|xtask)\b")
 
 def others(rows, me):
   """The commands of others that check, build or wait for a place, among rows of (pid, parent, command)."""
   parents, mine = {pid: parent for pid, parent, _ in rows}, {me}
   while (me := parents.get(me, 0)) > 1: mine.add(me)
-  return [command for pid, parent, command in rows if WORK.search(command) and not {pid, parent} & mine]
+  return [command for pid, parent, command in rows if WORK.match(command) and not {pid, parent} & mine]
 
 def rows():
   told = subprocess.run(["ps", "-axwwo", "pid=,ppid=,command="], capture_output=True, text=True, errors="replace").stdout

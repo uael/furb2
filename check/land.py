@@ -47,7 +47,7 @@ def prove(whole):
   code, out = ran("cargo", "xtask", "check", *["--all"] * whole)
   print(out.rstrip(), flush=True)
   if not code: return
-  for name in re.findall(r"(?m)^(\w+): fails \(", out):
+  for name in re.findall(r"(?m)^(\w+): fails", out):
     again = ran("cargo", "xtask", "check", name)[0]
     print(f"{name}, once more by itself: {'fails again' if again else 'holds, so chance or a busy machine broke it: a race of furb, or a bound of the check that is too close'}", flush=True)
   sys.exit("nothing moved: a check does not hold")
