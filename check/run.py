@@ -12,7 +12,7 @@ n=$(grep -o '\["reply' ask.json | wc -l)
 line=$(sed -n "$((n + 1))p" "$WORDS")
 printf '{"text": %s}\n{"done": {"used": 1000}}\n' "${line:-$(tail -n 1 "$WORDS")}"
 '''
-# A command kills the daemon that started it: the parent of its keeper, which is its own parent.
+# A command kills the daemon that started it: the parent of its supervisor, which is its own parent.
 KILL = """d=$(ps -o ppid= -p $PPID 2>/dev/null || awk '/^PPid/{print $2}' /proc/$PPID/status); kill -9 $d && echo killed >> kills
 sleep 1; echo once >> once"""
 # It writes 2 s after its run is over, and not at a time of its own, since a run on a busy machine can take longer than that.
@@ -69,32 +69,32 @@ def judge(base, where, see):
 
   def text(path): return path.read_text() if path.exists() else None
 
-  work = case(base, "answer", 'await write("out.txt", "hello\\n")\nawait bash("cat out.txt >> more.txt; cat out.txt >> more.txt")\nclose("done")')
+  work = case(base, "answered", 'await write("out.txt", "hello\\n")\nawait bash("cat out.txt >> more.txt; cat out.txt >> more.txt")\nanswer("done")')
   holds(work, run(work), 0, "done\n", "$ cat out.txt")
   if text(work / "more.txt") != "hello\nhello\n": see(f"answer: more.txt holds {text(work / 'more.txt')!r}")
 
-  work = case(base, "killed", f'await bash({KILL!r})\nclose("survived")')
+  work = case(base, "killed", f'await bash({KILL!r})\nanswer("survived")')
   holds(work, run(work), 0, "survived\n")
   if (text(work / "kills"), text(work / "once")) != ("killed\n", "once\n"): see(f"killed: kills {text(work / 'kills')!r}, once {text(work / 'once')!r}")
 
-  work = case(base, "question", 'await prompt(str, "which one?", "@people")')
+  work = case(base, "question", 'await ask(str, "which one?", "@people")')
   holds(work, run(work), 1, err="nobody is there: which one?")
 
-  work = case(base, "refused", 'close(Refused("there is no such door"))')
+  work = case(base, "refused", 'answer(Refused("there is no such door"))')
   holds(work, run(work), 1, err="there is no such door")
 
-  work = case(base, "unknown", "close(1)")
+  work = case(base, "unknown", "answer(1)")
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
-  work = case(base, "broken", 'close("never")')
-  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_GUEST": "/nowhere"}), 1, err="/nowhere/guest.wasm")
+  work = case(base, "broken", 'answer("never")')
+  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"}), 1, err="/nowhere/interpreter.wasm")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
-  left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
+  left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nanswer("early")')
   holds(left, run(left), 0, "early\n")
   (left / "over").touch()
 
-  cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nclose("never")')
+  cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nanswer("never")')
   client = subprocess.Popen(**where.command(["sh", "-c", f'echo $$ > run.pid; exec "{where.furb}" run --model scripted "the task"'], cut, {"WORDS": str(cut / "words")}), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   for _ in range(600):
     if (cut / "started").exists(): break

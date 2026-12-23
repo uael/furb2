@@ -32,8 +32,8 @@ def sent(folder, without=(), more=()):
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
   words = WORDS.format(folder.replace('/later', ''))
-  turns = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', words], *more]
-  said, account = claude.messages(turns), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
+  history = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', words], *more]
+  said, account = claude.messages(history), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
   os.environ['WIRE_TOKEN'] = 'none'
   env = Accounts(MODEL, {'accounts': [account]}, '', said).environment(account)
   env.update(CLAUDE_CONFIG_DIR=os.path.join(folder, 'config'), ANTHROPIC_BASE_URL='http://127.0.0.1:%d' % server.server_port)

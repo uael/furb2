@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Turns an ask of a mind into a reply of a model of any service that speaks as OpenAI does: it reads ask.json and writes JSON lines, text,
+"""Turns an ask of an agent into a reply of a model of any service that speaks as OpenAI does: it reads ask.json and writes JSON lines, text,
 waits, and done at the end. A model is named <service>/<model>, and an effort can follow. OpenRouter is known, as openrouter/<maker>/<model>, and
 the maker can be left out when one model alone has that name. The setting `services` names each other one. The same turns always give the same
 bytes, so the host of the model reads them from its cache.
@@ -24,7 +24,7 @@ KEEPS = 300  # how long Claude keeps what it cached, in seconds. No other host s
 STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.local/state'), 'furb', 'openai')
 THOUGHTS = os.path.join(STATE, 'thoughts')
 ROUTER = {'name': 'openrouter', 'url': 'https://openrouter.ai/api/v1', 'key': {'env': 'OPENROUTER_API_KEY'}}
-HEAD = re.compile(r'^#(?=@|(prompt|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -33,7 +33,7 @@ TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs 
 WHOLE = re.compile(r'(?:[^"\\]|\\[^u]|\\u(?![dD][89abAB])[0-9a-fA-F]{4}|\\u[dD][89abAB]..\\u[0-9a-fA-F]{4})*')
 
 
-def say(**line):
+def to_inbox(**line):
   print(json.dumps(line), flush=True)
 
 
@@ -41,11 +41,11 @@ class Fault(Exception):
   """The class of what went wrong, then why, then when a limit ends, in seconds since the epoch."""
 
 
-def tidy(*acts):
+def tidy(*calls):
   """Do what follows a whole reply, or stands beside one. It was paid, so nothing that fails here may lose it: that is noted alone."""
-  for act in acts:
+  for call in calls:
     try:
-      act()
+      call()
     except Exception as no:
       print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
 
@@ -76,7 +76,7 @@ def keychain(name, say=None):
       return child.communicate(timeout=most)[0].decode()
     except subprocess.TimeoutExpired:
       if most == 1:
-        say(waits='The keychain of this machine asks you whether the key %s may be read' % name, until=time.time() + 60)
+        to_inbox(waits='The keychain of this machine asks you whether the key %s may be read' % name, until=time.time() + 60)
   child.kill()
   raise Fault('needs a person', 'the keychain did not give %s. Allow `security` to read it' % name)
 
@@ -100,7 +100,7 @@ def secret(service, say=None):
 def thoughts(name, ask):
   """For each place in the turns, the file of what this model thought when it replied there. The last is the place of the reply that comes."""
   sofar, made = hashlib.sha256(json.dumps([name, ask['system']]).encode()), []
-  for turn in ask['turns'] + [None]:
+  for turn in ask['history'] + [None]:
     made.append(os.path.join(THOUGHTS, sofar.hexdigest()[:32]))
     sofar.update(json.dumps(turn).encode())
   return made
@@ -127,13 +127,13 @@ def save(path, value):
 def messages(ask, calls, places=()):
   """The system text, then the turns, with what stands together in one message. A reply or a crafted one is of the model, as text or as a call,
   with what it thought before it."""
-  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'craft')) else 'user'
-  made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['turns'][-1]) == 'assistant'
+  whose = lambda turn: 'assistant' if turn[0].startswith(('reply', 'first_programs')) else 'user'
+  made, more = [{'role': 'system', 'content': ask['system']}] * bool(ask['system']), whose(ask['history'][-1]) == 'assistant'
   at = 0
-  for role, turns in itertools.groupby(ask['turns'] + [['go on', '']] * more, whose):
-    turns = [*turns]
-    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in turns)
-    kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(turns)
+  for role, history in itertools.groupby(ask['history'] + [['go on', '']] * more, whose):
+    history = [*history]
+    text = '\n\n'.join((text.strip() and text or 'pass') if role == 'assistant' else '#%s\n%s' % (name, HEAD.sub(' #', text)) for name, text in history)
+    kept, at = load(places[at]) if places and role == 'assistant' else {}, at + len(history)
     if calls and role == 'assistant':
       call = {'id': kept.get('id') or 'call_%d' % len(made), 'type': 'function', 'function': {'name': 'python', 'arguments': json.dumps({'program': text})}}
       made.append({'role': role, 'content': None, 'tool_calls': [call]})
@@ -147,7 +147,7 @@ def messages(ask, calls, places=()):
 
 
 # Results come from the world alone, and furb has no tools. A model that writes on past its program makes both up, so its reply ends there.
-MADE_UP = re.compile(r'^(?:(#(?:reply|craft)\d+)|#(?:(?:from )?(?:bash|read|write|files|prompt|reply|craft|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
+MADE_UP = re.compile(r'^(?:(#(?:reply|first_programs)\d+)|#(?:(?:from )?(?:bash|read|write|files|ask|reply|first_programs|command)\d+|turn|go on)|</?(?:antml:)?(?:function|tool)_(?:result|output)s?\b.*|(<(?:antml:)?invoke name="(?!python).*))$', re.M)
 # A comment, or a text of a program. The second group of a long one is empty when it is still open.
 TEXTS = re.compile(r'''#[^\n]*|("""|\'\'\')(?:\\.|(?!\1).)*(\1|\Z)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*\'''', re.S)
 
@@ -198,7 +198,7 @@ class Reply:
     piece, self.over = whole[len(self.text):at] + instead, bool(instead)
     if piece:
       self.sent, self.text = True, self.text + piece
-      say(text=piece)
+      to_inbox(text=piece)
 
 
 def joined(blocks, piece):
@@ -240,7 +240,7 @@ def listen(called, request, calls, quiet, stall):
       if told == 'quiet':
         raise Fault('cut' if reply.sent else 'hangs', 'the model said nothing for %d seconds' % stall)
       told = 'quiet'
-      say(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
+      to_inbox(waits='The model has said nothing for %d seconds. It is asked again then' % quiet, until=heard + stall)
       continue
     if isinstance(line, Exception):
       raise Fault('cut', ENDS[None]) if reply.sent else line
@@ -265,7 +265,7 @@ def listen(called, request, calls, quiet, stall):
         reply.add(delta.get('content') or '')
       if any(delta.get(one) for one in ('reasoning', 'reasoning_content', 'reasoning_details')) and told != 'thinks':
         told = 'thinks'
-        say(waits='The model thinks', until=None)
+        to_inbox(waits='The model thinks', until=None)
     if reply.over:  # what it used stays unknown, since OpenRouter says that at the end alone
       why = 'stop'
       break
@@ -311,7 +311,7 @@ def window(name, service, heads):
 
 
 def attempt(ask, settings):
-  """Ask once, and give the end of the reply with what its thought is kept by. The name of the mind and its first turn keep a conversation on
+  """Ask once, and give the end of the reply with what its thought is kept by. The name of the agent and its first turn keep a conversation on
   the host that holds its cache."""
   service = serves(ask['model'], settings)
   key, url, router = secret(service, say), service['url'], service['name'] == 'openrouter'
@@ -329,7 +329,7 @@ def attempt(ask, settings):
     body = {'model': name, 'messages': messages(ask, calls, places), 'stream': True,
       'tools': calls and [TOOL], 'tool_choice': calls and {'type': 'function', 'function': {'name': 'python'}}}
     body.update({'usage': {'include': True}, 'reasoning': effort and {'effort': effort}, 'provider': settings['hosts'] and {'order': settings['hosts'], 'allow_fallbacks': False}, 'cache_control': claude and {'type': 'ephemeral'},
-      'session_id': hashlib.sha256(json.dumps([ask.get('mind'), ask['system'], ask['turns'][:1]]).encode()).hexdigest()} if router else {'stream_options': {'include_usage': True}, 'reasoning_effort': effort})
+      'session_id': hashlib.sha256(json.dumps([ask.get('agent'), ask['system'], ask['history'][:1]]).encode()).hexdigest()} if router else {'stream_options': {'include_usage': True}, 'reasoning_effort': effort})
     body = json.dumps({key: value for key, value in body.items() if value}).encode()
     try:
       used, thought = listen(service['called'], urllib.request.Request(url + '/chat/completions', body, heads), calls, settings['quiet'], settings['stall'])
@@ -380,12 +380,12 @@ def main():
     if kind not in AGAIN:
       sys.exit('%s: %s' % (kind, why))
     if kind == 'cut':
-      say(again=True)
+      to_inbox(again=True)
     until = max(until, time.time() + min(60, 2 ** tries))
-    say(waits='%s: %s. It is asked again then' % (kind, why), until=until)
+    to_inbox(waits='%s: %s. It is asked again then' % (kind, why), until=until)
     while time.time() < until:  # the clock of the wall also passes while the machine sleeps
       time.sleep(min(20, max(0.05, until - time.time())))
-  say(done=done)
+  to_inbox(done=done)
   tidy(keep)
 
 

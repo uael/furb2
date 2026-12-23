@@ -1,2 +1,2 @@
 about = "Puts a choice to people: options with what each one does, a preview, one or several answers, and words of their own."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start

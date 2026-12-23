@@ -11,12 +11,12 @@ from orders import CHECKS, LATER, TEXTS, Broken, Walk
 
 ANY = {str: ("some", "some"), bool: ("yes", True), int: ("3", 3), float: ("2.5", 2.5), list: ("a b", ["a", "b"])}
 OURS = {  # what is written, and what the function takes: a text stands for the name of what runs in the walk
-  ("prompt", "shape"): ("int", "int"), ("prompt", "craft"): ("['close(7)']", ["close(7)"]), ("close", "value"): ("7", 7), ("close", "id"): "prompt", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
-  ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("tell", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
+  ("ask", "answer_type"): ("int", "int"), ("ask", "first_programs"): ("['answer(7)']", ["answer(7)"]), ("answer", "value"): ("7", 7), ("answer", "id"): "ask", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
+  ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("say", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
 }
 for check in CHECKS.values(): OURS |= getattr(check, "WORDS", {})
 NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
-ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
+ALWAYS = {("write", "text"), ("answer", "id")}  # write(text) takes a Text that a program holds, and answer(value) the ask of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
 PROGRAM = """
 import inspect
@@ -29,40 +29,40 @@ except Exception as why: ended = ["breaks", repr(why)]
 """
 
 def begun(texts):
-  """A mind at rest on every kit, with an act that runs, an open prompt, and the reply that is asked for it."""
+  """An agent at rest on every kit, with a call that runs, an open ask, and the reply that is asked for it."""
   walk = Walk(texts, [n for n in texts if n != "engine"])
   walk.sent, inner = [], walk.kernel.step
   def step(data):
-    got = inner(data); walk.sent += json.loads(got)["acts"]
+    got = inner(data); walk.sent += json.loads(got)["calls"]
     return got
   walk.kernel.step = step
-  walk.step("say", "@ada", "", "", "hello"); settle(walk, ())
+  walk.step("message", "@ada", "", "", "hello"); settle(walk, ())
   walk.give(reply(walk), ["\n".join(["lasts = bash('lasts')", *(one.BEGUN for one in walk.checks if hasattr(one, "BEGUN"))]), 100])
-  walk.step("prompt", f"prompt{walk.rows + 1}", "int", "from a person", [])
-  walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "prompt": [*walk.shapes][0]}
+  walk.step("ask", f"ask{walk.rows + 1}", "int", "from a person", [])
+  walk.own = {"bash": next(n for n, a in walk.open.items() if a[2] == ["lasts", "", 600, "."]), "ask": [*walk.answer_types][0]}
   settle(walk, walk.own.values()); walk.sent.clear()
   return walk
 
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
 def settle(walk, keep):
-  """End each act but a reply, and let the clock run."""
+  """End each call but a reply, and let the clock run."""
   for _ in range(40):
     for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
-      elif kind == "prompt": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
+      elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return
   raise Exception(f"these never end: {walk.open}")
 
 def came(walk, own):
-  """What was sent, with no name of the program, of its prompt, or of a row, and without what replies and commands alone bring.
+  """What was sent, with no name of the program, of its ask, or of a row, and without what replies and commands alone bring.
   A command can come while a reply is asked, and a program cannot, so the stop of that reply is no difference of the two doors. Nor is the
   size of the program itself, which stands in the past while a command does not."""
-  one = lambda e: re.sub(r"\bit [\d,]+, ", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["prompt"], None) else e[1], *e[2:]]).replace(own, "it")))
-  return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["tell", "@ada", own]]
+  one = lambda e: re.sub(r"\bit [\d,]+, ", "", re.sub(r"\b([a-z]+)\d+\b", r"\1", json.dumps([e[0], "" if e[1] in (own, "room", walk.own["ask"], None) else e[1], *e[2:]]).replace(own, "it")))
+  return [one(e) for e in walk.sent if e[0] not in ("reply", "commands") and not (e[0] == "stop" and e[2].startswith("reply")) and e[:1] + e[2:4] != ["say", "@ada", own]]
 
 def called(texts, name, words):
   walk = begun(texts); own = reply(walk)
@@ -98,7 +98,7 @@ def faults(texts):
       seen[how] += 1; ends.append(how)
       if how in ("breaks", "never ends"): bad.append(f"{name}(**{words}) {how}: {end[:200]}")
       elif came != sent: bad.append(f"{line} sends {came}, and the function sends {sent}"[:700])
-      elif len(answers) != 1 or not answers[0].endswith(walk.furb.cut(end, 2000).strip() or "done"): bad.append(f"{line} is answered {answers}, and the function {how} with {end!r}"[:700])
+      elif len(answers) != 1 or not answers[0].endswith(walk.furb.shorten(end, 2000).strip() or "done"): bad.append(f"{line} is answered {answers}, and the function {how} with {end!r}"[:700])
     if "ends" not in ends: bad.append(f"{name} never comes to a good end: {end[:200]}")
   return bad, seen, len(walk.furb._actions())
 

@@ -1,5 +1,5 @@
 about = "Any model of OpenRouter with your key there, and of each other service that speaks as OpenAI does, such as one on a machine of yours."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [provider]
 models = ["openrouter/*"]

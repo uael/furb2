@@ -1,4 +1,4 @@
-//! shipped: what furb is made of beside this program: the texts that a mind runs on, of furb and of the kits that run.
+//! shipped: what furb is made of beside this program: the texts that an agent runs on, of furb and of the kits that run.
 use crate::{Config, Fault, Kit, Result, Run, Shipped, Texts};
 use furb_machine::files;
 use serde_json::{Value, json};
@@ -9,9 +9,9 @@ const REST: &str = "\n# What follows is in no text";
 
 /// The first line of a text that brings another kernel. A log keeps such texts, so it never changes.
 const KERNEL: &str = "# furb: another kernel\n";
-const RENEW: &str = include_str!("../../../guest/renew.py");
+const RENEW: &str = include_str!("../../../interpreter/renew.py");
 
-/// The text that gives an open heap another kernel. It comes as one of the engine does, which a kernel of any age takes.
+/// The text that gives an open sandbox another kernel. It comes as one of the engine does, which a kernel of any age takes.
 pub(crate) fn renewal(kernel: &str) -> String {
   format!("{RENEW}_renew({})\n", json!(kernel))
 }
@@ -20,7 +20,7 @@ fn text(path: &Path) -> Result<String> {
   fs::read_to_string(path).map_err(Fault::at(path))
 }
 
-/// As the guest takes them, which is also what names the image that they give.
+/// As the interpreter takes them, which is also what names the snapshot that they give.
 pub(crate) fn said(texts: &Texts) -> String {
   json!([texts.kernel, texts.engine, texts.kits]).to_string()
 }
@@ -35,7 +35,7 @@ pub(crate) fn of(said: &str) -> Result<Texts> {
   Ok(Texts { kernel, engine, kits: kits.iter().map(|kit| (word(kit, 0), word(kit, 1), kit.get(2).cloned().unwrap_or_default())).collect() })
 }
 
-/// The same texts after an event of a mind that changed one of them.
+/// The same texts after an event of an agent that changed one of them.
 pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   let words: Vec<Value> = serde_json::from_str(said)?;
   match words.as_slice() {
@@ -62,15 +62,15 @@ pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   Ok(())
 }
 
-/// What a kit brings to a mind on a model, when it brings something.
+/// What a kit brings to an agent on a model, when it brings something.
 pub(crate) fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
-  let path = kit.folder.join("mind.py");
+  let path = kit.folder.join("agent.py");
   if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit, model)))) } else { Ok(None) }
 }
 
 pub(crate) fn texts(shipped: &Shipped, config: &Config, model: &str) -> Result<Texts> {
   let kits = config.running().filter_map(|kit| run(config, kit, model).transpose()).collect::<Result<_>>()?;
-  Ok(Texts { kernel: text(&shipped.root.join("guest/kernel.py"))?, engine: text(&shipped.root.join("text/engine.py"))?, kits })
+  Ok(Texts { kernel: text(&shipped.root.join("interpreter/kernel.py"))?, engine: text(&shipped.root.join("text/engine.py"))?, kits })
 }
 
 /// The parts that each kit brings to a window.
@@ -79,12 +79,12 @@ pub(crate) fn windows(config: &Config) -> Result<Vec<(String, String)>> {
   kits.map(|(name, path)| Ok((name, text(&path)?))).collect()
 }
 
-/// What each model reads before its turns: how to work here, and the code that runs under it. A kit that a mind took by itself
+/// What each model reads before its turns: how to work here, and the code that runs under it. A kit that an agent took by itself
 /// stands in its turns, so taking one leaves the start of each request as it was.
 pub(crate) fn system(shipped: &Shipped, config: &Config, texts: &Texts) -> Result<String> {
-  let doctrine = text(&shipped.root.join("text/doctrine.md"))?;
+  let instructions = text(&shipped.root.join("text/instructions.md"))?;
   let kits = texts.kits.iter().filter(|(name, ..)| config.runs(name)).map(|(name, code, _)| (name.as_str(), code.as_str()));
   let codes = [("furb", texts.engine.as_str())].into_iter().chain(kits);
   let read = |code: &str| code.split_once(REST).map_or(code, |(read, _)| read).to_owned();
-  Ok([doctrine].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
+  Ok([instructions].into_iter().chain(codes.map(|(name, code)| format!("\n# {name}\n\n{}\n", read(code)))).collect())
 }

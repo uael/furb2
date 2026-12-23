@@ -1,10 +1,10 @@
 about = "When your past grows too long, you choose what stays of it."
-default = true  # whether each mind runs it from its start
+default = true  # whether each agent runs it from its start
 
 [settings.limit]
 type = "number"
 default = 300000
-about = "How many tokens a chain reads before it lets go of a part, or 0.6 of what its model can read when that is less"
+about = "How many tokens an agent reads before it lets go of a part, or 0.6 of what its model can read when that is less"
 
 [settings.keep]
 type = "number"
@@ -14,4 +14,4 @@ about = "How many tokens the first request after that may read, with what each r
 [settings.rest]
 type = "number"
 default = 150000
-about = "From how many tokens on a chain at rest lets go of a part before its cache ends, since its next request would write all of it again"
+about = "From how many tokens on an agent at rest lets go of a part before its cache ends, since its next request would write all of it again"

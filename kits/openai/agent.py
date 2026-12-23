@@ -1,6 +1,6 @@
 """openai: the models of OpenRouter, and of each other service that speaks as OpenAI does."""
 
-# What follows is in no text that you read at your start. await read("furb:kits/openai/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/openai/agent.py", span()) shows it.
 
 @on("kit")
 def _served(name, *_):

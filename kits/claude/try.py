@@ -12,7 +12,7 @@ USED = {'input_tokens': 4, 'cache_read_input_tokens': 900, 'cache_creation_input
 DONE = {'done': {'used': 1000, 'read': 900, 'written': 90, 'new': 4, 'out': 6, 'window': 200000, 'keeps': 300, 'usd': 0.25, 'plan': True}}
 # What Claude Code 2.1.354 says, and the status beside it.
 WORDS = {
-  'too long': ('Prompt is too long', None),
+  'too long': ('Ask is too long', None),
   'no model': ("There's an issue with the selected model (x). It may not exist or you may not have access to it.", 404),
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
@@ -110,16 +110,16 @@ def play(case):
 MADE_UP = {
   'a result': ('x = """\n#turn\n"""\n# a note\n#ba', 'sh12\nok\n'),
   'a result in a fence': ('```python\nx = 1\n```\n\n#from reply3', '\n1\n'),
-  'a result alone': ('#turn\nprompt1 is', ' yours'),
+  'a result alone': ('#turn\nask1 is', ' yours'),
   'a tool': ('I look.\n<invoke name="Ba', 'sh">\nls\n'),
 }
 ENDED, SHORT = '# furb ended this reply here: results come from the world alone\n', {'done': dict(DONE['done'], used=994, out=0, window=None, usd=None)}
-HEADS = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
+HEADS = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', '#@ada\n# two']]
 REPLY = [{'text': 'x = 1\n'}, {'text': 'y = 2'}, DONE]
-GROWN = [['prompt1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
+GROWN = [['ask1', 'one'], ['reply2', 'x = 1'], ['bash3', 'two'], ['reply4', 'y = 2'], ['tell5', 'three']]
 # case: settings, the lines that must come out with a pattern for each wait, the pattern of stderr, and the fault to plant as (old, new)
 CASES = {
-  'pieces': ({}, REPLY, None, ("say(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
+  'pieces': ({}, REPLY, None, ("to_inbox(text=piece)", "self.__dict__.setdefault('all', []).append(piece)")),
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'a result': ({}, [{'text': 'x = """\n#turn\n"""\n# a note\n'}, {'text': ENDED}, SHORT], None, (r"(\1|\Z)", r"(\1)")),
   'a result in a fence': ({}, [{'text': 'x = 1\n```\n\n'}, {'text': ENDED}, SHORT], None, ("bool(instead)", "False")),
@@ -141,7 +141,7 @@ CASES = {
   'network': ({}, ['offline', 'no network: .*Connection error'] + REPLY, None, ("'connect|network", "'network")),
   'hang': ({'quiet': 0.5, 'stall': 1}, ['nothing for 0.5 seconds', 'nothing for 1 seconds'] + REPLY, None,
     ("if silent:", "if False:")),
-  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      say(again=True)\n", "")),
+  'cut': ({}, [{'text': 'x = 1\n'}, {'text': 'y ='}, {'again': True}, 'cut: '] + REPLY, None, ("      to_inbox(again=True)\n", "")),
   'refusal': ({}, REPLY[:2], r'\Arefused: .*safety check', ("if why not in (", "if why in ('x', ")),
   'error': ({}, [], 'unknown option', ("file.read().strip()[-500:]", "''")),
   'stop': ({}, None, None, ("subprocess.Popen(words,", "subprocess.Popen(words, start_new_session=True,")),
@@ -258,7 +258,7 @@ def told_with(told, accounts, env):
   return got
 
 
-def ask(folder, program, case, turns):
+def ask(folder, program, case, history):
   """Start the program on a case, as the daemon does: in a folder and a process group of its own."""
   os.makedirs(folder, exist_ok=True)
   settings = dict(SETTINGS, accounts=[], command=[sys.executable, os.path.abspath(__file__), 'play', case])
@@ -276,7 +276,7 @@ def ask(folder, program, case, turns):
       file.write('{"until": 7}')
   part = os.path.join(folder, 'ask.json.new')  # another ask of the case can read it at this moment
   with open(part, 'w') as file:
-    json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'turns': turns, 'same': 0, 'mind': 'root', 'settings': settings}, file)
+    json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'history': history, 'same': 0, 'agent': 'root', 'settings': settings}, file)
   os.replace(part, os.path.join(folder, 'ask.json'))
   env = dict(os.environ, PATH=folder + ':' + os.environ['PATH'], XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
   return subprocess.Popen([sys.executable, program], cwd=folder, env=env, start_new_session=True, universal_newlines=True,
@@ -336,8 +336,8 @@ def wrong(folder, program, case):
     first.communicate(timeout=70)
     return time.time() - began > 5 and 'an ask waits for what another one met'
   if case == 'thought':
-    for turns, same in (GROWN, True), ([['past', 'in short']] + GROWN[2:], False), (GROWN, True):
-      ask(folder, program, case, turns).communicate(timeout=8)
+    for history, same in (GROWN, True), ([['past', 'in short']] + GROWN[2:], False), (GROWN, True):
+      ask(folder, program, case, history).communicate(timeout=8)
       last = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()][-1]
       if (last['content'][0] == THOUGHT and last['model'] == 'claude-x-1') != same:
         return 'the thought of the reply before stands as %s' % last

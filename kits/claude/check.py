@@ -9,7 +9,7 @@ PLANTS = [
 
 def falls(texts, Walk):
   w = Walk(texts, ["claude"]); w.furb.kits["claude"].settings = {"fallback": "other"}
-  w.step("prompt", "prompt9", "int", "work", [])
+  w.step("ask", "ask9", "int", "work", [])
   reply = lambda: next((n, a[2][0]) for n, a in w.open.items() if a[0] == "reply")
   seen = []
   def give(*x): name, model = reply(); seen.append(model); w.give(name, *x)
@@ -22,7 +22,7 @@ def joins(texts, Walk):
   """A person gives another account while a reply waits: it is asked again at once, and no other setting does that. The model that gave way comes back then too."""
   w = Walk(texts, ["claude"]); given = lambda **settings: w.step("kit", "claude", texts["claude"], settings)
   asked = lambda: [(n, a[2][0]) for n, a in w.open.items() if a[0] == "reply"]
-  given(accounts=["a"]); w.step("set", "model", "opus", None, None, None); w.step("prompt", "prompt9", "int", "work", [])
+  given(accounts=["a"]); w.step("set", "model", "opus", None, None, None); w.step("ask", "ask9", "int", "work", [])
   first = asked(); given(accounts=["a"], quiet=5)
   if asked() != first: return "another setting asked again"
   given(accounts=["a", "b"], fallback="other"); [(name, model)] = asked()

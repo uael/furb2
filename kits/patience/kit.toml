@@ -1,7 +1,7 @@
-about = "Asks a mind that waits long on what runs whether that is right, so that no work stands still in silence."
-default = true  # whether each mind runs it from its start
+about = "Asks an agent that waits long on what runs whether that is right, so that no work stands still in silence."
+default = true  # whether each agent runs it from its start
 
 [settings.minutes]
 type = "number"
 default = 15
-about = "After how many minutes of waiting a mind is asked. Each answer that brings nothing new doubles it, up to eight times"
+about = "After how many minutes of waiting an agent is asked. Each answer that brings nothing new doubles it, up to eight times"

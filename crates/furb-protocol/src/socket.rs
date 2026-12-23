@@ -1,4 +1,4 @@
-//! door: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
+//! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
 use crate::{Asked, Caller, Look, MAIN};
 use compio::{BufResult, io::{AsyncRead as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::Deserialize;
@@ -10,7 +10,7 @@ const MOST: usize = 32 << 20;
 #[derive(Deserialize)]
 struct Line {
   who: Option<String>,
-  facts: Option<i64>,
+  entries: Option<i64>,
   last: Option<i64>,
   before: Option<i64>,
   most: Option<i64>,
@@ -26,12 +26,12 @@ struct Line {
   #[serde(default)]
   about: String,
   say: Option<String>,
-  prompt: Option<String>,
+  ask: Option<String>,
   command: Option<String>,
   #[serde(default)]
-  shape: String,
+  answer_type: String,
   #[serde(default)]
-  craft: Vec<String>,
+  first_programs: Vec<String>,
   stop: Option<String>,
   answer: Option<String>,
   #[serde(default)]
@@ -44,7 +44,7 @@ impl Caller {
     if let Some(who) = &line.who {
       self.who = format!("@{}", who.trim_start_matches('@'));
     }
-    if let Some(from) = line.facts {
+    if let Some(from) = line.entries {
       (self.from, self.last) = (Some(from), line.last);
     }
     if let Some(before) = line.before {
@@ -60,17 +60,17 @@ impl Caller {
       return Ok(Asked::Look { key, look });
     }
     let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, prompt, command, shape, craft, stop, answer, value, .. } = line;
-    if key.is_empty() && [&say, &prompt, &command, &stop, &answer].iter().any(|one| one.is_some()) {
+    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
+    if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name, key, value });
     }
     let words = if let Some(text) = say {
-      vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
-    } else if let Some(text) = prompt {
-      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
+      vec![json!("message"), json!(self.who), json!(reader), json!(about), json!(text)]
+    } else if let Some(text) = ask {
+      vec![json!("ask"), Value::Null, json!(if answer_type.is_empty() { "str" } else { &answer_type }), json!(text), json!(first_programs)]
     } else if let Some(text) = command {
       vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {

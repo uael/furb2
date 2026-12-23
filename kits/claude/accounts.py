@@ -38,11 +38,11 @@ def load(path, other=None):
     return other
 
 
-def tidy(*acts):
+def tidy(*calls):
   """Do what follows a whole reply, or stands beside one. It was paid, so nothing that fails here may lose it: that is noted alone."""
-  for act in acts:
+  for call in calls:
     try:
-      act()
+      call()
     except Exception as no:
       print('note: %s: %s' % (type(no).__name__, no), file=sys.stderr)
 
@@ -169,7 +169,7 @@ class Accounts:
         fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
         break
       except BlockingIOError:
-        told = told or say(waits='Another mind begins with the same text, so this one waits for its first words and reads the text from the cache', until=until) or True
+        told = told or say(waits='Another agent begins with the same text, so this one waits for its first words and reads the text from the cache', until=until) or True
         time.sleep(0.05)
     return begun
 
