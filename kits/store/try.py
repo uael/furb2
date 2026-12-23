@@ -105,14 +105,78 @@ def newer(at):
   assert (at.home / 'kits/notes/kit.toml').read_text() == KIT + '# new\n', 'the old text stands there'
 
 
+LONG = ''.join('line %d\n' % n for n in range(20))
+
+
 def a_change_of_yours(at):
+  """What he wrote stays on top of what is new, twice, and as he left it: not committed."""
+  at.runs('install', at.commit('notes', {'kit.toml': KIT, 'more': LONG}))
+  here = at.home / 'kits/notes'
+  (here / 'more').write_text(LONG.replace('line 3\n', 'mine\n'))
+  (here / 'own').write_text('new')
+  for n, word in enumerate(('second', 'third'), 10):
+    at.commit('notes', {'more': LONG.replace('line 10\n', 'theirs %d\n' % n)}, word)
+    at.runs('upgrade', says=[word, 'keeps your change in more'])
+    said = (here / 'more').read_text()
+    assert 'mine\n' in said and 'theirs %d\n' % n in said and (here / 'own').read_text() == 'new', said
+  assert at.git(here, 'status', '--porcelain').split() == ['M', 'more', '??', 'own'] and at.git(here, 'log', '-1', '--format=%s') == 'third', at.git(here, 'status')
+  at.runs('upgrade', says=['is at its newest commit', 'keeps your change in more'])
+
+
+def a_change_taken_back(at):
+  """A file with the words of before and another time is no change of his."""
+  at.runs('install', at.commit('notes', {'kit.toml': KIT, 'more': LONG}))
+  (at.home / 'kits/notes/more').write_text('mine')
+  (at.home / 'kits/notes/more').write_text(LONG)
+  os.utime(str(at.home / 'kits/notes/more'), (1, 1))
+  at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
+  assert 'keeps your change' not in at.runs('upgrade', says=['second']), 'a change that is gone is told'
+
+
+def the_same_lines(at):
+  """Where both changed one line nothing moves, and the others are renewed."""
   for name in 'notes', 'other':
-    at.runs('install', at.commit(name, {'kit.toml': KIT, 'more': 'a'}))
-    at.commit(name, {'more': 'b'}, 'second')
-  (at.home / 'kits/notes/kit.toml').write_text('mine')
-  at.runs('upgrade', 'notes', code=1, says=['a change of yours'])
-  at.runs('upgrade', says=['notes: it holds a change of yours', 'other has these new commits'])
-  assert (at.home / 'kits/notes/kit.toml').read_text() == 'mine', 'the change is lost'
+    at.runs('install', at.commit(name, {'kit.toml': KIT, 'more': 'a\n'}))
+    at.commit(name, {'more': 'b\n'}, 'second')
+  here = at.home / 'kits/notes'
+  (here / 'more').write_text('mine\n')
+  was = at.git(here, 'rev-parse', 'HEAD')
+  at.runs('upgrade', 'notes', code=1, says=['the same lines as you in more', 'git merge origin/main'])
+  at.runs('upgrade', says=['notes: what is new changes', 'other has these new commits'])
+  assert ((here / 'more').read_text(), at.git(here, 'rev-parse', 'HEAD')) == ('mine\n', was), (here / 'more').read_text()
+
+
+def his_own_commit(at):
+  """What he committed stays a commit of his, beside what he only wrote."""
+  at.runs('install', at.commit('notes', {'kit.toml': KIT, 'more': LONG}))
+  here = at.home / 'kits/notes'
+  (here / 'more').write_text(LONG.replace('line 3\n', 'mine\n'))
+  at.git(here, 'commit', '--quiet', '-am', 'of mine')
+  (here / 'more').write_text(LONG.replace('line 3\n', 'mine\n').replace('line 17\n', 'written\n'))
+  at.commit('notes', {'more': LONG.replace('line 10\n', 'theirs\n')}, 'second')
+  at.runs('upgrade', says=['second', 'keeps your change in more'])
+  said, log = (here / 'more').read_text(), at.git(here, 'log', '--format=%s').split('\n')
+  assert all(one in said for one in ('mine\n', 'written\n', 'theirs\n')) and {'of mine', 'second'} <= set(log) and at.git(here, 'status', '--porcelain') == 'M more', (said, log)
+
+
+def written_anew(at):
+  """A history that its owner wrote anew is taken for no change of his, at the second try too."""
+  notes = at.commit('notes', {'kit.toml': KIT, 'more': 'a\n'})
+  at.runs('install', notes)
+  at.git(notes, 'commit', '--quiet', '--amend', '-m', 'another first')
+  for _ in range(2):
+    at.runs('upgrade', 'notes', code=1, says=['git merge: '])
+
+
+def cut_short(at):
+  """A kill in the middle leaves his change where git keeps it, and the next upgrade says where."""
+  at.runs('install', at.commit('notes', {'kit.toml': KIT, 'more': LONG}))
+  here = at.home / 'kits/notes'
+  (here / 'more').write_text('mine\n')
+  at.git(here, 'update-ref', 'MERGE_AUTOSTASH', at.git(here, 'stash', 'create'))
+  at.git(here, 'checkout', '--quiet', '.')
+  at.commit('notes', {'kit.toml': KIT + '# new\n'}, 'second')
+  at.runs('upgrade', code=1, says=['git stash apply'])
 
 
 def gone_upstream(at):
@@ -182,8 +246,13 @@ CASES = {
   a_kit_of_yours: [("if (link.exists() or link.is_symlink()) and not", "if False and not"), ("if name and name not in links:", "if False:")],
   a_version: [("git('checkout', '--quiet', version, at=clone)", "pass"), ("if stands_at(clone) == was:", "if False:"), ("if version.startswith('-'):", "if False:")],
   a_version_that_fits_not: [("git('checkout', '--quiet', was, at=clone)", "pass"), ("version and others and print(", "None and print(")],
-  newer: [("git('pull', '--quiet', '--ff-only', at=clone)", "git('fetch', '--quiet', at=clone)")],
-  a_change_of_yours: [("if git('status', '--porcelain', '--untracked-files=no', at=clone):", "if False:"), ("if faults and len(faults) == len(clones):", "if faults:")],
+  newer: [("news and renew(clone, was, new)", "None")],
+  a_change_of_yours: [("'--ff-only', '--autostash', new", "'--ff-only', new"), ("mine and print('%s keeps", "None and print('%s keeps")],
+  a_change_taken_back: [("git('update-index', '-q', '--refresh', at=clone, ok=(0, 1))", "pass")],
+  the_same_lines: [("written and joined(new, written, clone)", "None"), ("if faults and len(faults) == len(clones):", "if faults:")],
+  his_own_commit: [("ok=(0, 1)) != was:", "ok=(0, 1)) == '':")],
+  written_anew: [("git('merge-base', '--fork-point', '@{upstream}', at=clone, ok=(0, 1)) != was", "git('rev-list', '@{upstream}..HEAD', at=clone)")],
+  cut_short: [("  if cut:", "  if False:")],
   gone_upstream: [("(KITS / one / 'kit.toml').exists() or", "True or")],
   uninstalls: [("if one != name and clone_of(link) == clone]", "if False]"), ("others or mine or shutil.rmtree", "True or shutil.rmtree")],
   a_commit_of_yours: [(" or git('log', '--oneline', '--branches', '--not', '--remotes', at=clone)", "")],

@@ -40,17 +40,22 @@ async def _ends(name, key, folder, there):
   await reload()
   return f"The kit {name} is off. Its text stays in {folder}, and make_kit({name!r}) with its code brings it back."
 
+async def _refused(name):
+  """Why this kit, or one of all, does not run, once each agent of the session tried it."""
+  return "\n".join(one for one in (await reload()).split("\nnot taken: ")[1:] if one.startswith(f"the kit {name}:" if name else "the kit "))
+
 async def install(repository, kit="", version=""):
   """Bring a kit from a repository, as owner/repo or any address of git, and turn it on. kit names one of several there, and version a branch, a tag or a commit."""
   name = (await _store("install", repository, kit and "--kit=" + kit, version and "--version=" + version)).lines[-1].split()[0]
   await config(f"kits.{name}.on", "yes")
+  if why := await _refused(name): raise Refused(f"The kit {name} is there and does not run: {why}\n/upgrade {name} takes a repaired one, and /uninstall {name} takes it away.")
   return f"The kit {name} runs from now on. /uninstall {name} takes it away."
 
 async def upgrade(name=""):
-  """Take the newest commit of an installed kit, or of each, and tell what changed."""
-  await _store("upgrade", name)
-  await reload()
-  return "What is new runs from now on."
+  """Take the newest commit of an installed kit, or of each, and tell what changed. What you changed in it stays on top."""
+  said = await _store("upgrade", name)
+  if why := await _refused(name): raise Refused(f"{said.strip()}\nWhat is new does not run, so the text before it runs on: {why}")
+  return f"{said.strip()}\nWhat is new runs from now on."
 
 async def uninstall(name):
   """Turn an installed kit off and take it away. Its settings stay in furb.toml."""

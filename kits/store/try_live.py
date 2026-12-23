@@ -18,6 +18,8 @@ KIT = 'about = "Greets."\n'
 AGENT = 'def hail(who: str):\n  """Greet somebody."""\n  return "%s " + who\n'
 PLANTED = {
   'the kit is not turned on': ('  await config(f"kits.{name}.on", "yes")\n', ''),
+  'it is told before the kit runs': ('  if why := await _refused(name): raise Refused(f"The kit', '  if why := "": raise Refused(f"The kit'),
+  'one that does not run is told as new': ('  if why := await _refused(name): raise Refused(f"{said', '  await reload()\n  if why := "": raise Refused(f"{said'),
   'the clone stays old': ('await _store("upgrade", name)', 'await _store("holds", name)'),
   'the kit is not taken away': ('  await _store("uninstall", name)\n', ''),
 }
@@ -27,10 +29,10 @@ def plays(s):
   """What does not hold, or nothing."""
   notes = s.folder / 'furb-hails'
 
-  def commit(word):
+  def commit(word, code=AGENT):
     notes.mkdir(exist_ok=True)
     (notes / 'kit.toml').write_text(KIT)
-    (notes / 'agent.py').write_text(AGENT % word)
+    (notes / 'agent.py').write_text(code % word)
     (notes / '.git').exists() or subprocess.run(['git', 'init', '--quiet', '-b', 'main'], cwd=str(notes), env=s.env, check=True)
     for words in ('add', '-A'), ('-c', 'user.name=ada', '-c', 'user.email=ada@example.com', 'commit', '--quiet', '-m', 'say ' + word):
       subprocess.run(['git', *words], cwd=str(notes), env=s.env, check=True)
@@ -43,8 +45,8 @@ def plays(s):
   commit('hello')
   got = s.command('/install %s' % notes)
   law('The kit hails runs' in got, '/install', got)
+  law((got := s.command('/hail ada')) == 'hello ada', '/hail right after /install', got)
   s.wait('its verb after /install', WITHIN, lambda: 'hail' in s.can)
-  law((got := s.command('/hail ada')) == 'hello ada', '/hail', got)
   s.end()
   s.open()
   law((got := s.command('/hail ada')) == 'hello ada', '/hail after a kill', got)
@@ -53,6 +55,21 @@ def plays(s):
   got = s.command('/upgrade hails')
   law('runs from now on' in got, '/upgrade', got)
   law((got := s.command('/hail ada')) == 'good day ada', '/hail after /upgrade', got)
+  mine = s.folder / 'h/kits/hails/agent.py'
+  mine.write_text('def bye(who: str):\n  return "bye " + who\n\n\n' + mine.read_text())
+  commit('good evening')
+  got = s.command('/upgrade hails')
+  law('keeps your change in agent.py' in got, '/upgrade over his change says', got)
+  law((got := s.command('/hail ada')) == 'good evening ada', '/hail after /upgrade over his change', got)
+  law((got := s.command('/bye ada')) == 'bye ada', 'his change after /upgrade', got)
+  mine.write_text(AGENT % 'good evening')
+  commit('broken', 'raise ValueError("%s")\n')
+  got = s.command('/upgrade hails')
+  law('does not run' in got and 'broken' in got, '/upgrade to one that does not run', got)
+  law((got := s.command('/hail ada')) == 'good evening ada', '/hail after a newer one that does not run', got)
+  commit('good night')
+  law('runs from now on' in (got := s.command('/upgrade hails')), '/upgrade to the repaired one', got)
+  law((got := s.command('/hail ada')) == 'good night ada', '/hail after the repair', got)
   law('hails' in (got := s.command('/install %s' % notes)), '/install once more', got)
   got = s.command('/uninstall hails')
   law('The kit hails is gone' in got, '/uninstall', got)
@@ -66,7 +83,8 @@ def plays(s):
 
 
 def fails(name=''):
-  s = Open(name.replace(' ', '-') or 'right')
+  # Not by the words of the fault: a socket takes a path of 104 bytes on macOS, and a daemon that cannot open one shows no fault.
+  s = Open('store%d' % [*PLANTED, ''].index(name))
   try:
     if name:
       # A kit in the home of a person takes the place of the one that comes with furb.
@@ -76,8 +94,10 @@ def fails(name=''):
       assert text.count(good) == 1, 'the fault has no place to stand'
       (copy / 'agent.py').write_text(text.replace(good, wrong))
     plays(s)
+  except AssertionError as why:
+    return str(why)
   except Exception as why:
-    return '%s: %s' % (type(why).__name__, why)
+    return 'it did not play: %s: %s' % (type(why).__name__, why)
   finally:
     if hasattr(s, 'daemon'):
       s.daemon.kill()
@@ -88,7 +108,7 @@ def fails(name=''):
 def main():
   with ThreadPoolExecutor(4) as pool:
     right, *seen = pool.map(fails, ['', *PLANTED])
-  bad = [right] * bool(right) + ['the planted fault is not seen: ' + name for name, why in zip(PLANTED, seen) if not why]
+  bad = [right] * bool(right) + ['the planted fault is not seen: %s %s' % (name, why or '') for name, why in zip(PLANTED, seen) if not why or why.startswith('it did not play')]
   print('1 session, %d planted faults, %d do not hold' % (len(PLANTED), len(bad)), *bad, *(['seen: %s' % why[:200] for why in seen if why] if '-v' in sys.argv else []), sep='\n')
   return bool(bad)
 

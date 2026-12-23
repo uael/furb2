@@ -6,7 +6,9 @@ A number behind a way is its weight, and the skill `design` says how one is take
 |---|---|---|
 | A kit of a stranger | `/install owner/repo` clones its repository into the home of furb, links its folder into `kits/` and turns it on in the open session | 90. A copy of the folder (55): nobody can say which commit runs, or what you changed in it. A registry (30): one more service, for what git does |
 | Its version | The commit of the clone runs until `/upgrade`, and a version that you named stays | 92. The newest at each start (15): code that nobody asked for runs with your rights |
-| Your change in a clone | `/upgrade` leaves it alone and says so, and `/uninstall` keeps the clone | 95. Throw it away (0) |
+| Your change in a clone | `/upgrade` puts it on top of what is new, as a commit where it was one and else as not committed. Whether that goes is worked out before a file moves, so where both changed the same lines the version of before runs on and the refusal names them. `/uninstall` keeps the clone | 92. Leave the clone alone (50): who changes one word gets no newer kit again. Rebase his commits (60): a commit that he pushed elsewhere gets another name. Leave the marks of a conflict in the files (5): the kit then runs no more |
+| When `/install` and `/upgrade` answer | Once each agent of the session tried the text: it runs, or the answer says why not and the text before it runs on | 92. Once the setting is written (35): the kit runs up to two seconds later, `/hail` typed in between was no command, and a kit that cannot run was told as running |
+| An upgrade that a kill cuts | git keeps his change as `MERGE_AUTOSTASH`, and the next one says how it comes back | 80. Put it back at once (62): he may have written there since |
 | The name of a kit that comes with furb | The installed one takes its place, and `/install` says so | 82. Refuse it (50): a stranger could then not replace what is built in |
 | Trust | `/install` says that the program of the kit runs with your rights. A sandbox for it waits, as the skill `design` says of what stays out | 75 |
 

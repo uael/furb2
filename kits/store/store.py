@@ -15,12 +15,14 @@ KITS, REPOS = HOME / 'kits', HOME / 'repos'
 OWN = pathlib.Path(__file__).resolve().parents[1]  # the kits that came with furb
 
 
-def git(*words, at=None):
+def git(*words, at=None, ok=(0,)):
   # No git may ask for a password here, since nobody could answer.
   if at and not at.is_dir():
     sys.exit('%s is gone: uninstall what came from it, then install it again' % at)
-  ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT='0'))
-  if ran.returncode:
+  # What is written here, to put his change on a newer commit, bears no name of his.
+  who = dict(GIT_AUTHOR_NAME='furb', GIT_AUTHOR_EMAIL='furb@localhost', GIT_COMMITTER_NAME='furb', GIT_COMMITTER_EMAIL='furb@localhost')
+  ran = subprocess.run(['git', *map(str, words)], cwd=at, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT='0', **who))
+  if ran.returncode not in ok:
     sys.exit('git %s: %s' % (words[0], ran.stderr.strip()[-600:]))
   return ran.stdout.strip()
 
@@ -111,6 +113,28 @@ def install(repository, kit, version):
   print('%s stands in %s' % (name, link))
 
 
+def joined(new, mine, clone):
+  """The tree that holds what both commits changed. Nothing of the clone moves, so where both changed the same lines the version of before runs on."""
+  tree, *files = git('merge-tree', '--write-tree', '--name-only', '--no-messages', new, mine, at=clone, ok=(0, 1)).split('\n')
+  if files:
+    sys.exit('what is new changes the same lines as you in %s, so the version of before runs on with your change. In %s commit yours, then git merge %s and settle these lines' % (', '.join(files), clone, git('rev-parse', '--abbrev-ref', '@{upstream}', at=clone)))
+  return tree
+
+
+def renew(clone, was, new):
+  """Moves a clone to the commit `new`, with what he committed there and what he only wrote on top of it."""
+  cut = git('rev-parse', '--quiet', '--verify', 'MERGE_AUTOSTASH', at=clone, ok=(0, 1))
+  if cut:
+    sys.exit('an upgrade was cut before it put your change back. In %s run git stash apply %s, then git update-ref -d MERGE_AUTOSTASH' % (clone, cut[:9]))
+  # A history that was written anew there is no change of his: the fork point knows each commit that the branch once had.
+  if git('merge-base', '--fork-point', '@{upstream}', at=clone, ok=(0, 1)) != was:
+    new = git('commit-tree', joined(new, was, clone), '-p', was, '-p', new, '-m', 'Take what is new', at=clone)
+  git('update-index', '-q', '--refresh', at=clone, ok=(0, 1))  # a change that he took back has another time, and stash ends with 1 on it
+  written = git('stash', 'create', at=clone)
+  written and joined(new, written, clone)
+  git('merge', '--quiet', '--ff-only', '--autostash', new, at=clone)
+
+
 def upgrade(name):
   clones, faults = {}, []
   for one, link in installed(name).items():
@@ -119,17 +143,19 @@ def upgrade(name):
     names = ', '.join(names)
     try:
       was = git('rev-parse', 'HEAD', at=clone)
-      if git('status', '--porcelain', '--untracked-files=no', at=clone):
-        sys.exit('it holds a change of yours: commit it or take it back in %s' % clone)
       if stands_at(clone) == was:
         print('%s stays at %s, the version that you named' % (names, was[:7]))
         continue
-      git('pull', '--quiet', '--ff-only', at=clone)
+      git('fetch', '--quiet', 'origin', at=clone)
+      new = git('rev-parse', '@{upstream}', at=clone)
+      news = git('log', '--format=  %h %s', was + '..' + new, at=clone)
+      news and renew(clone, was, new)
+      mine = git('diff', '--name-only', new, at=clone).split()
     except SystemExit as no:
       faults.append('%s: %s' % (names, no))
       continue
-    news = git('log', '--format=  %h %s', was + '..HEAD', at=clone)
-    print('%s %s' % (names, 'has these new commits:\n' + news if news else 'is at its newest commit, ' + was[:7]))
+    print('%s %s' % (names, 'has these new commits:\n' + news if news else 'is at its newest commit, ' + new[:7]))
+    mine and print('%s keeps your change in %s' % (names, ', '.join(mine)))
     for one in names.split(', '):
       (KITS / one / 'kit.toml').exists() or print('%s is no longer in its repository, so it runs no more: /uninstall %s' % (one, one))
   if faults and len(faults) == len(clones):
