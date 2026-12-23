@@ -9,7 +9,8 @@
 //! # What a client reads
 //!
 //! Each agent has a log of its own, whose rows it numbers. A client says `{"entries": {agent: row}}` to read the rows after those, then each new
-//! one as it comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. An
+//! one as it comes, as `{"entry": {"agent": a, "row": r, "cause": c, "at": t, "said": [..], "undone": why}}`. A
+//! long look at files or at the settings comes without what it found, and `"left": n` beside it says how many bytes that is, for a look at that row. An
 //! agent that it does not name is read from its creation on, and so is each new one. With `"last": m` those that work begin at most m
 //! rows before their end and those that rest at their end, but main always gives its last rows. Then `{"open": [entries]}` with the row of each
 //! open call comes first. `{"to": agent, "before": row, "most": m}` is answered once, by `{"older": [entries], "agent": agent}`, the last m rows
@@ -28,6 +29,7 @@
 //! `source`, `by`, `model`, `used`, `window`, `spent`, `at`, the time of its last row, `size` in bytes, how many calls are `open`, `asks` as
 //! `{ask: {"text", "who", "waits"}}`, `halted` and `ended`. `{"look": k, "to": agent, "past": 0}` gives all that its model read and wrote, as
 //! `{"seen": k, "past": text}`. With the number of a row in the place of 0 it gives the longest text in that row, such as what a command wrote.
+//! With `"upto": row` beside the 0 it is the past as it stood at that row, with what the agent let go of since then.
 //! `{"look": k, "to": agent, "context": true}` gives what its model reads, in bytes, as `{"agent": a, "system": [[name, size]], "turns": [[name,
 //! size]], "cut": c}`: what stands before its turns, its turns by their names, and whether it let go of a part of them since its last reply.
 //!
@@ -199,7 +201,8 @@ pub enum What<'a> {
   /// How much of what the model of the agent reads is what.
   Context,
   /// With 0 all that the model of the agent read and wrote, and with the number of a row the longest text in that row.
-  Past(i64),
+  /// A second row is the one up to which that past counts, so what the agent let go of since then stands there too.
+  Past(i64, Option<i64>),
   /// A new agent.
   Begin(Begin),
   /// The end of the agent, and whether its files go too.

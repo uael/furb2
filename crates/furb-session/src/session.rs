@@ -785,7 +785,8 @@ impl Session {
     if says.iter().any(|call| kind(call.get()) == "commands") {
       self.commands.note(self.log.commands()?.unwrap_or_default(), &mut self.news);
     }
-    let another = (matches!(kind(&event.said), "created" | "done" | "set" | "back") || says.iter().any(|call| kind(call.get()) == "reply")) && self.know()?;
+    let works = event.key.as_deref().is_some_and(|key| key.starts_with("done reply") || key.starts_with("done model"));
+    let another = (works || matches!(kind(&event.said), "created" | "set" | "back") || says.iter().any(|call| kind(call.get()) == "reply")) && self.know()?;
     (self.row, self.at, self.clock) = (step.row + i64::try_from(says.len()).unwrap_or(0), step.at, clock);
     if event.key.as_ref() == Some(&self.made) {
       self.born = Some(step.row);
@@ -990,8 +991,9 @@ impl Session {
       Ok(Call::Reply(one)) => return self.reply(call, one),
       Ok(Call::Read(one)) => match one.path.strip_prefix("agent:") {
         Some(path) => {
-          let (to, row) = path.rsplit_once('/').and_then(|(name, row)| Some((name, row.parse().ok().filter(|row| *row > 0)?))).unwrap_or((path, 0_i64));
-          self.speak(call, self.name.to_string(), json!({"look": "", "to": to, "past": row}));
+          let place = |sign| path.rsplit_once(sign).and_then(|(name, row)| Some((name, row.parse::<i64>().ok().filter(|row| *row > 0)?)));
+          let (to, row, upto) = place('/').map(|(to, row)| (to, row, None)).or_else(|| place('@').map(|(to, row)| (to, 0, Some(row)))).unwrap_or((path, 0, None));
+          self.speak(call, self.name.to_string(), json!({"look": "", "to": to, "past": row, "upto": upto}));
           return Ok(());
         }
         None => Want::Do(Task::Read { call, places, path: one.path, cwd: one.cwd }),

@@ -140,6 +140,7 @@ held = [
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 1 << 20;" },
   { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 4 << 20;" },
   { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },
+  { law = "What an agent let go of can still be read, as its past stood at a row.", case = "check/breaks.py earlier", at = "crates/furb-session", line = "self.log.sent(upto.map(|row| row.saturating_add(1)))?", instead = "self.log.sent(None)?" },
   { law = "What was printed leaves with the past.", case = "check/orders.py what was printed stays for ever" },
 ]
 gap = [

@@ -5,19 +5,22 @@ use furb_log::kind;
 use serde_json::{Value, json};
 
 impl Session {
-  /// What its model has read and written, one part after the other, also when it has ended. With a row it is the longest text of that row.
-  pub(crate) fn past(&self, row: i64) -> Result<Option<String>> {
+  /// What its model has read and written, one part after the other, also when it has ended. With a row it is the longest text of that row. `upto` names
+  /// the row up to which its past counts, so what it let go of since then stands there too.
+  pub(crate) fn past(&self, row: i64, upto: Option<i64>) -> Result<Option<String>> {
     if row > 0 {
       return Ok(self.log.said(row)?.map(|said| longest(&read(&said))));
     }
     let mut parts = Vec::new();
-    for turn in self.log.sent(None)? {
+    for turn in self.log.sent(upto.map(|row| row.saturating_add(1)))? {
       if let Ok((part, said)) = serde_json::from_str::<(String, String)>(turn.get()) {
         parts.push(format!("#{part}\n{said}\n\n"));
       }
     }
-    for (row, said) in self.log.since()? {
-      parts.push(plain(row, &said));
+    if upto.is_none() {
+      for (row, said) in self.log.since()? {
+        parts.push(plain(row, &said));
+      }
     }
     Ok(Some(parts.concat()))
   }

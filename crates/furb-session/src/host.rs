@@ -383,8 +383,8 @@ impl Host {
         return self.put(client, &context.map_or_else(|| refused(&key, &none(&to)), |context| json!({"seen": key, "context": context}).to_string()));
       }
       What::People => return self.put(client, &json!({"seen": key, "people": self.people.all()}).to_string()),
-      What::Past(row) => {
-        let past = self.agents.get(&*to).map(|session| session.past(row)).transpose()?.flatten();
+      What::Past(row, upto) => {
+        let past = self.agents.get(&*to).map(|session| session.past(row, upto)).transpose()?.flatten();
         return self.put(client, &past.map_or_else(|| refused(&key, &if row == 0 { none(&to) } else { format!("{to} has no row {row}") }), |past| json!({"seen": key, "past": past}).to_string()));
       }
       What::Older(before, most) => return older(one, (&to, self.agents.get(&*to)), before, most),

@@ -29,6 +29,7 @@ struct Line<'a> {
   last: Option<i64>,
   before: Option<i64>,
   past: Option<i64>,
+  upto: Option<i64>,
   agents: Option<IgnoredAny>,
   people: Option<IgnoredAny>,
   context: Option<IgnoredAny>,
@@ -138,7 +139,7 @@ impl Caller {
         _ if line.agents.is_some() => What::Agents,
         _ if line.people.is_some() => What::People,
         _ if line.context.is_some() => What::Context,
-        (Some(row), ..) => What::Past(row),
+        (Some(row), ..) => What::Past(row, line.upto),
         // The files of the owner are open to who could read them with a command as well.
         (_, Some(patterns), _) => What::Look(Look::Files(if may < May::Command { Vec::new() } else { patterns }, most)),
         (_, _, Some(word)) => What::Look(Look::Paths(word)),
