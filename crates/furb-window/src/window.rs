@@ -1,6 +1,5 @@
 //! window: what a person sees when he types `furb`. Its widgets are Python in a sandbox of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
-#[cfg(test)]
 mod counts;
 mod draw;
 mod lines;

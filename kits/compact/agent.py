@@ -2,7 +2,7 @@
 
 async def compact():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
-  me.compact = asyncio.current_task()
+  me.compact, me.floor = asyncio.current_task(), me.used * 1.15
   await _before()
   forget(*_fitting(*await ask(tuple[list[str], str], _question())))
 
@@ -40,23 +40,24 @@ async def _before():
     except Exception as e: to_inbox("compact", f"{f.__module__} asked nothing: {e!r}")
 
 def _due(size):
-  """Whether the past is longer than this, and no choice is under way."""
-  return me.used > size and (not (one := getattr(me, "compact", None)) or one.done())
+  """Whether the past is longer than this and than what a choice left or a person stopped, and no choice is under way."""
+  return me.used > max(size, getattr(me, "floor", None) or 0) and (not (one := getattr(me, "compact", None)) or one.done())
 
 @on("forget")
 def _held():
   """What programs bound outlives the text that made it, so the newest list of it stands behind each compaction."""
+  me.floor = None  # the next answer says how much stayed
   given = {*globals(), *(k for one in kits.values() for k in getattr(one, "__all__", ()))}
-  own = {k: v for k, v in names.items() if k[0] != "_" and k not in given and not isinstance(v, types.ModuleType) and getattr(v, "__module__", names["__name__"]) == names["__name__"]}
+  own = {k: v for k, v in names.items() if k[0] != "_" and k not in given and not isinstance(v, types.ModuleType) and getattr(v, "id", "") != k and getattr(v, "__module__", names["__name__"]) == names["__name__"]}
   size = lambda v: f", {len(v)}" if isinstance(v, (str, bytes, list, tuple, dict, set)) else ""
   told = [k + str(inspect.signature(v)) if isinstance(v, types.FunctionType) else f"{k} ({type(v).__name__}{size(v)})" for k, v in own.items()]
   for those in history, inbox: those[:] = [t for t in those if t[0] != "names"]
   kept = told[-200:]
   while sum(map(len, kept)) + 2 * len(kept) > 4000: kept.pop(0)
-  if own: to_inbox("names", f"Your programs bound these, and they still stand: {'; '.join(kept)}" + f"; and {len(told) - len(kept)} older" * (len(told) > len(kept)))
+  if own: to_inbox("names", f"Your programs bound these, and they still stand. print(inspect.getsource(name)) shows a def whole: {'; '.join(kept)}" + f"; and {len(told) - len(kept)} older" * (len(told) > len(kept)))
 
 @on("created")
-def _begun(*_): me.compact = None  # a copy has none of the programs of its source
+def _begun(*_): me.compact, me.floor = None, 0  # a copy has none of the programs of its source
 
 @on("call")
 def _asked(kind, *_):
@@ -73,7 +74,9 @@ async def _grown(id, value=None, error=None):
   replies = sum(name.startswith("reply") for name, _ in history)
   if id.startswith("reply") and isinstance(value, list) and replies == 1 and history[0][0] != "past": me.base = value[1]  # what each request begins with
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
-  if spent is not None: me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
+  if spent is not None:
+    me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
+    if getattr(me, "floor", 0) is None: me.floor = me.used * 1.15
   if id.startswith("reply") and error and error.startswith("too long"):
     me.over = getattr(me, "over", 0) + 1
     last = history[max(0, len(history) - 6 // me.over ** 2):]

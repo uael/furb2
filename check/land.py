@@ -1,4 +1,4 @@
-"""land.py BRANCH... | --after | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check.
+"""land.py BRANCH... | --after | --look [BRANCH...]: the one way into main. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest there is, and whole at each moment. A conflict or a build that fails moves nothing, and says where.
 
@@ -11,6 +11,7 @@ changed since it last held on main: the owner of that repairs it. When all hold,
 # [tool.furb]  # no check: a person or a program calls it
 # ///
 import fcntl, pathlib, re, subprocess, sys
+from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import TMP
 
@@ -63,6 +64,7 @@ def land(branches):
   if code: sys.exit(f"nothing moved: it does not build\n{out.strip()[-6000:]}")
   built, ready = TREE / "target/debug/furb", ROOT / "target/ready/furb"
   must(built, "--help")  # macOS reads a new program whole before its first run
+  before = must("git", "rev-parse", "main", at=ROOT)
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
   ready.parent.mkdir(parents=True, exist_ok=True)
   must("cp", "-c", built, ready.with_name("new"))
@@ -70,7 +72,19 @@ def land(branches):
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
   must("git", "push", "-q", "origin", "main", at=ROOT)
-  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT))
+  print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), flush=True)
+  lock.close()
+  struck(before)
+
+def struck(before):
+  """Name each open branch that conflicts with main where it did not with main of before, once for all branches that hold it: they wait behind it. Who landed tells its owner."""
+  heads = must("git", "for-each-ref", "--no-merged", "main", "--format=%(refname:lstrip=2)", "refs/heads", at=ROOT).split()
+  with ThreadPoolExecutor() as pool: files = dict(zip(heads, pool.map(lambda name: sorted({*clash(name, "main")} - {*clash(name, before)}), heads)))
+  hit = [name for name in heads if files[name]]
+  behind = {name: [other for other in heads if other != name and not ran("git", "merge-base", "--is-ancestor", f"refs/heads/{name}", f"refs/heads/{other}", at=ROOT)[0]] for name in hit}
+  for n, name in enumerate(hit):
+    if any(name in behind[other] and (other not in behind[name] or m < n) for m, other in enumerate(hit)): continue  # told with the one that it holds
+    print(f"{name} conflicts with main since this landing, in {len(files[name])} files: {' '.join(files[name][:8])}{' ...' * (len(files[name]) > 8)}" + f"\n  behind it: {' '.join(behind[name])}" * bool(behind[name]))
 
 def after():
   """Play all checks on main, and say of each fault since when it stands."""

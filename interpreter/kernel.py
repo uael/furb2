@@ -123,7 +123,7 @@ def leave(text, own=lambda context: context.get(program, "")):
     if t.id in furb.calls: furb.calls[t.id].cancel()  # nothing runs what its model still writes
     if who := t.by.who:
       back = furb.asking.set(t.by); furb.say(f"{text}\nSo this command was let go", who, t.id); furb.asking.reset(back)
-    furb.wake(t.by)
+    furb._wake(t.by)
 
 def rest():
   """Run all that can run. A program that nothing can wake is stopped, and its cleanup can wait for nothing too, so this asks again. One that goes on after three stops is let go."""
@@ -176,7 +176,7 @@ def undone(text, which=None):
       if a.by:
         for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
     furb.asks["room"].unread = True
-    for p in [*furb.asks.values()]: furb.wake(p)
+    for p in [*furb.asks.values()]: furb._wake(p)
 
 def back(to, model, stands, given):
   """The agent is again what it was before that row of its log, and hears so here. Its programs of that time are let go, and what a kit does goes on. A call or an ask that still stands outside goes on, and one that ended since is over. The model is the one that it had last."""
