@@ -169,7 +169,7 @@ def play(seconds, seed):
         time.sleep(0.2)
         for claim in (s.place / "main/jobs").glob("bash*/claim"):
           if (claim.parent / "end").exists(): continue
-          try: os.kill(struct.unpack("<II", claim.read_bytes())[0], signal.SIGKILL); met["a supervisor dies"] += 1
+          try: os.kill(struct.unpack_from("<II", claim.read_bytes())[0], signal.SIGKILL); met["a supervisor dies"] += 1
           except (ProcessLookupError, struct.error): pass
       time.sleep(chance.uniform(0, 0.25))
       if n % 6 == 0:

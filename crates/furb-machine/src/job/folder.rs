@@ -4,29 +4,39 @@
 //! |---|---|
 //! | `job.json` | The `Spec` |
 //! | `lock` | Whoever holds its lock is the supervisor, so a free lock says that none lives |
-//! | `claim` | A supervisor began: its id, and then that of the command. A folder without this file never ran anything |
-//! | `alive` | Each process of the command holds its lock, so a free one says that nothing of it runs |
+//! | `claim` | A supervisor began: its id, then that of the command and its birth. A folder without this file never ran anything |
+//! | `alive` | Each process of the command holds its lock, unless it closed what it inherited. So one that is held says that a part of it runs |
 //! | `stop` | The job must end. It is empty |
 //! | `supervisor` | What a supervisor wrote to stderr |
 //! | `end` | An `End`: the job is over. A free `lock` with no `end` says that the supervisor was killed |
 
-use crate::{files::replace, held, job::{End, Supervisor, Spec, output::output}};
+use crate::{files::replace, held, job::{End, Supervisor, Spec, output::output, processes::Leader}};
 use compio::runtime::spawn_blocking;
-use rustix::{io::Errno, process::{Pid, Signal, kill_process}};
+use rustix::process::{Pid, test_kill_process_group};
 use std::{fs::{self, File}, io::{self, Write as _}, os::unix::fs::FileExt as _, path::Path, process};
 
 /// So many supervisors of one job may be killed before its end is given up.
 const SUPERVISORS: u8 = 5;
 
-/// Where a claim holds the id of the supervisor, and where that of the command, which leads the process group of all that it starts.
+/// Where a claim holds the id of the supervisor, that of the command, which leads the process group of all that it starts, and the birth of the command.
 pub(crate) const SUPERVISOR: u64 = 0;
 pub(crate) const GROUP: u64 = 4;
+pub(crate) const BORN: u64 = 8;
 
-/// An id out of a claim, or nothing as long as it was not written.
-pub(crate) fn pid(claim: &File, at: u64) -> Option<Pid> {
-  let mut bytes = [0; 4];
-  claim.read_exact_at(&mut bytes, at).ok()?;
-  Pid::from_raw(i32::from_le_bytes(bytes))
+/// The command out of a claim, or nothing as long as it did not begin.
+pub(crate) fn leader(claim: &File) -> Option<Leader> {
+  let (mut id, mut born) = ([0; 4], [0; 8]);
+  claim.read_exact_at(&mut id, GROUP).ok()?;
+  // A claim of an older build ends before the birth.
+  let born = claim.read_exact_at(&mut born, BORN).map_or(0, |()| u64::from_le_bytes(born));
+  Some(Leader { id: Pid::from_raw(i32::from_le_bytes(id))?, born })
+}
+
+/// Whether something still runs of a command that ended, in its group or elsewhere.
+pub(crate) fn left(folder: &Path) -> io::Result<bool> {
+  let group = File::open(folder.join("claim")).ok().and_then(|claim| leader(&claim));
+  // The system gives the number to nobody else while the group has a member, so another process with it says that none is left.
+  Ok(group.is_some_and(|one| test_kill_process_group(one.id).is_ok() && !one.replaced()) || held(&folder.join("alive"))?.is_none())
 }
 
 pub(crate) fn open(folder: &Path, name: &str) -> io::Result<File> {
@@ -50,38 +60,29 @@ pub(crate) fn make(folder: &Path, spec: &Spec, files: &[(&str, &[u8])]) -> io::R
 }
 
 pub(crate) async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> {
-  for _ in 0..SUPERVISORS {
-    let (place, supervisor) = (folder.to_path_buf(), supervisor.clone());
-    let end = spawn_blocking(move || waited(&place, &supervisor)).await.map_err(|why| format!("{why:?}"))?;
-    if let Some(end) = end.map_err(|why| format!("{}: {why}", folder.display()))? {
-      return Ok(end);
-    }
-  }
-  let said = output(&folder.join("supervisor")).text;
-  Err(format!("{SUPERVISORS} supervisors of it ended before it did, so a part of it may still run: {}\n{said}", folder.display()))
+  let (place, supervisor) = (folder.to_path_buf(), supervisor.clone());
+  let end = spawn_blocking(move || ended(&place, &supervisor)).await.map_err(|why| format!("{why:?}"))?;
+  end.map_err(|why| format!("{}: {why}", folder.display()))
 }
 
+/// Whether a job stands there. A removal takes this file first, so what a kill left of one is none.
+fn stands(folder: &Path) -> bool { folder.join("job.json").exists() }
+
 pub(crate) fn stop(folder: &Path) -> io::Result<()> {
-  if !folder.exists() || folder.join("end").exists() {
-    return Ok(());
-  }
-  // The mark stands before the signal, so a supervisor that has not begun yet reads it.
-  replace(&folder.join("stop"), b"")?;
-  let Ok(claim) = File::open(folder.join("claim")) else { return Ok(()) };
-  // A claim of a supervisor that was killed stands until the next one wrote its own, and that one reads the mark after it.
-  if held(&folder.join("lock"))?.is_none() && let Some(supervisor) = pid(&claim, SUPERVISOR) {
-    match kill_process(supervisor, Signal::TERM) {
-      Ok(()) | Err(Errno::SRCH) => {}
-      Err(why) => return Err(why.into()),
-    }
-  }
-  Ok(())
+  if stands(folder) && !folder.join("end").exists() { replace(&folder.join("stop"), b"") } else { Ok(()) }
 }
 
 pub(crate) fn clear(folder: &Path) -> io::Result<()> {
-  // Both locks are held until the folder is gone, so no supervisor begins in it meanwhile.
-  let (lock, alive) = (held(&folder.join("lock"))?, held(&folder.join("alive"))?);
-  if lock.is_some() && alive.is_some() { fs::remove_dir_all(folder) } else { Ok(()) }
+  // The lock is held until the folder is gone, so no supervisor begins in it meanwhile.
+  let lock = held(&folder.join("lock"))?;
+  if lock.is_some() && !left(folder)? { removed(folder) } else { Ok(()) }
+}
+
+fn removed(folder: &Path) -> io::Result<()> {
+  if stands(folder) {
+    fs::remove_file(folder.join("job.json"))?;
+  }
+  fs::remove_dir_all(folder)
 }
 
 pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
@@ -89,7 +90,9 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
     return Ok(());
   }
   let at = |folder: &Path, why: &io::Error| io::Error::new(why.kind(), format!("{}: {why}", folder.display()));
-  let folders = fs::read_dir(jobs)?.map(|one| one.map(|one| one.path())).collect::<io::Result<Vec<_>>>()?;
+  let mut folders = fs::read_dir(jobs)?.map(|one| one.map(|one| one.path())).collect::<io::Result<Vec<_>>>()?;
+  // One that a kill left half made never ran.
+  folders.retain(|one| stands(one) && one.extension().is_none_or(|end| end != "new"));
   let (mut asked, mut got) = (Vec::with_capacity(folders.len()), Ok(()));
   for folder in folders {
     match stop(&folder) {
@@ -99,20 +102,31 @@ pub(crate) fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> {
     }
   }
   for folder in asked {
-    // A job whose supervisor was killed gets one more, which reads the stop.
-    got = got.and(waited(&folder, supervisor).map(drop).map_err(|why| at(&folder, &why)));
+    got = got.and(ended(&folder, supervisor).map(drop).map_err(|why| at(&folder, &why)));
   }
   got
 }
 
-/// A folder that a kill left half removed gives no end. Nothing of its job runs then, since the removal began after the end.
 pub(crate) fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> {
   if !folder.exists() {
     return Ok(());
   }
-  stop(folder)?;
-  waited(folder, supervisor)?;
-  fs::remove_dir_all(folder)
+  if stands(folder) {
+    stop(folder)?;
+    ended(folder, supervisor)?;
+  }
+  removed(folder)
+}
+
+/// Waits for the end of a job. When its supervisor was killed, the next one goes on.
+fn ended(folder: &Path, supervisor: &Supervisor) -> io::Result<End> {
+  for _ in 0..SUPERVISORS {
+    if let Some(end) = waited(folder, supervisor)? {
+      return Ok(end);
+    }
+  }
+  let said = output(&folder.join("supervisor")).text;
+  Err(io::Error::other(format!("{SUPERVISORS} supervisors of it ended before it did, so a part of it may still run\n{said}")))
 }
 
 /// Starts a supervisor, unless one runs or the job is over, and waits until none runs. It gives nothing when that one was killed.

@@ -440,7 +440,7 @@ def supervisor(s):
     id = s.ask(key, word.format(n=key, long=long, more=more))
     s.until("command", 20, lambda: s.file(key))
     job = next(p for p in s.jobs.iterdir() if f"> {key};" in (p / "job.json").read_text())
-    supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
+    supervisor, group = struct.unpack_from("<II", (job / "claim").read_bytes())
     law(group, "the claim names no group")
     os.kill(supervisor, signal.SIGKILL)
     return id, group
@@ -459,7 +459,7 @@ def orphan(s):
     id = s.ask(key, f"try: got = str(await bash('echo ready > {key}; sleep 6; echo late > {key}.late'{more}))\nexcept (Refused, asyncio.CancelledError) as why: got = str(why)\nanswer(got)")
     s.until("command", 20, lambda: s.file(key))
     job = next(p for p in s.jobs.iterdir() if f"> {key};" in (p / "job.json").read_text())
-    supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
+    supervisor, group = struct.unpack_from("<II", (job / "claim").read_bytes())
     s.end(); os.kill(supervisor, signal.SIGKILL)
     s.begin_again()
     return id, group
@@ -1314,7 +1314,7 @@ def unbegun(s):
   id = s.ask("a", "try: await bash('echo ran >> ran; sleep 60'); got = 'ended'\nexcept Refused as why: got = str(why)\nanswer(got)")
   s.until("command", 20, lambda: s.file("ran"))
   [job] = [p for p in s.jobs.iterdir() if ">> ran" in (p / "job.json").read_text()]
-  supervisor, group = struct.unpack("<II", (job / "claim").read_bytes())
+  supervisor, group = struct.unpack_from("<II", (job / "claim").read_bytes())
   s.end(); os.kill(supervisor, signal.SIGKILL); os.killpg(group, signal.SIGKILL)
   (s.work / "ran").unlink(); (job / "out").write_bytes(b""); (job / "claim").write_bytes(struct.pack("<II", supervisor, 0))  # as that moment leaves it
   s.begin_again()
@@ -1465,7 +1465,7 @@ def over(s):
   s.daemon.kill(); s.daemon.wait()
   for claim in s.place.glob("*/jobs/*/claim"):
     if (claim.parent / "end").exists() or claim.stat().st_size < 8: continue  # a kill can come before its supervisor wrote it
-    supervisor, group = struct.unpack("<II", claim.read_bytes())
+    supervisor, group = struct.unpack_from("<II", claim.read_bytes())
     for end, which in (os.kill, supervisor), (os.killpg, group):
       with contextlib.suppress(ProcessLookupError, PermissionError): which and end(which, signal.SIGKILL)
 

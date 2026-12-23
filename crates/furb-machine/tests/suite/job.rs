@@ -1,0 +1,119 @@
+//! Jobs whose supervisor this program is itself, so each end is the one that a session would hear.
+
+use crate::place;
+use compio::runtime::Runtime;
+use furb_machine::job::{self, How, Spec, Supervisor};
+use rustix::process::{Pid, Signal, kill_process, test_kill_process};
+use std::{env, fs, io::Write as _, os::unix::{fs::PermissionsExt as _, process::CommandExt as _}, path::{Path, PathBuf}, process::Command, thread, time::Duration};
+
+/// No test, but the supervisor of each: `<this program> keep <folder>` runs only what has `keep` in its name.
+#[test]
+fn keep() {
+  if env::args().nth(1).as_deref() == Some("keep") {
+    Runtime::new().unwrap().block_on(job::keep(Path::new(&env::args().nth(2).unwrap()))).unwrap();
+  }
+}
+
+fn own() -> Supervisor { Supervisor(env::current_exe().unwrap()) }
+
+/// The limit ends the wait for a command that a fault let go on: some last 600 s.
+fn made(folder: &Path, command: &str, more: impl FnOnce(&mut Spec)) -> PathBuf {
+  let program = ["bash", "-c", command].map(str::to_owned).to_vec();
+  let mut spec = Spec { program, cwd: folder.into(), env: Vec::new(), timeout: Some(30.0), memory: None, apart: false };
+  more(&mut spec);
+  let job = folder.join("jobs/one");
+  job::make(&job, &spec, &[]).unwrap();
+  job
+}
+
+fn ran(job: &Path) -> job::End { Runtime::new().unwrap().block_on(job::run(job, &own())).unwrap() }
+
+/// A busy machine never meets this bound.
+fn until<T>(what: &str, look: impl Fn() -> Option<T>) -> T {
+  (0..3000).find_map(|_| look().or_else(|| { thread::sleep(Duration::from_millis(20)); None })).unwrap_or_else(|| panic!("no {what}"))
+}
+
+fn number(path: &Path) -> Option<Pid> { Pid::from_raw(fs::read_to_string(path).ok()?.strip_suffix('\n')?.parse().ok()?) }
+fn supervisor(job: &Path) -> Option<Pid> { Pid::from_raw(i32::from_le_bytes(*fs::read(job.join("claim")).ok()?.first_chunk()?)) }
+fn gone(id: Pid) -> Option<()> { test_kill_process(id).is_err().then_some(()) }
+
+/// A command that closed what it inherited was called dead as soon as its supervisor was killed, and no stop reached it.
+#[test]
+fn one_that_closed_all_lives_while_its_leader_does() {
+  let folder = place("closed");
+  let job = made(&folder, "for n in {3..255}; do eval \"exec $n>&-\"; done; echo $$ > new; mv new began; while :; do sleep 600; done", |_| {});
+  let waits = thread::spawn({ let job = job.clone(); move || ran(&job) });
+  let leader = until("command", || number(&folder.join("began")));
+  let first = supervisor(&job).unwrap();
+  kill_process(first, Signal::KILL).unwrap();
+  until("second supervisor", || supervisor(&job).filter(|now| *now != first));
+  job::stop(&job).unwrap();
+  assert_eq!(waits.join().unwrap().how, How::Stopped, "a stop after its supervisor was killed");
+  until("end of the command", || gone(leader));
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// After a restart of the machine the number of a command can belong to a stranger, who was then waited for and ended.
+#[test]
+fn a_stranger_with_its_number_is_left_alone() {
+  let folder = place("stranger");
+  let job = made(&folder, "true", |spec| spec.timeout = Some(0.1));
+  let mut stranger = Command::new("sleep").arg("600").process_group(0).spawn().unwrap();
+  let claim = [&1_u32.to_le_bytes()[..], &stranger.id().to_le_bytes(), &1_u64.to_le_bytes()].concat();
+  fs::write(job.join("claim"), claim).unwrap();
+  let end = ran(&job);
+  assert_eq!((end.how, end.left), (How::Lost, false));
+  assert!(stranger.try_wait().unwrap().is_none(), "the stranger was ended");
+  stranger.kill().unwrap();
+  stranger.wait().unwrap();
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// One command took all the memory of a machine, which then went down. Most of it was held by programs that had left its process group.
+#[test]
+fn what_it_started_elsewhere_counts_and_ends_with_it() {
+  let folder = place("memory");
+  let holds = "import os, time; all = bytearray(os.urandom(1 << 20) * 300); open('new', 'w').write(f'{os.getpid()}\\n'); os.rename('new', 'holds'); time.sleep(600)";
+  fs::write(folder.join("holds.py"), holds).unwrap();
+  // The holder is born in the other group, so no look ever finds it in that of the command.
+  let leaves = "import os, subprocess; os.setsid(); subprocess.run(['python3', 'holds.py'])";
+  let job = made(&folder, &format!("python3 -c \"{leaves}\" & sleep 600"), |spec| spec.memory = Some(0.002));
+  let end = ran(&job);
+  let said = job::output(&job.join("out")).text;
+  assert_eq!(end.how, How::Memory, "{said}");
+  assert!(said.trim_end().lines().last().unwrap().contains("ython"), "it names the largest: {said}");
+  if let Some(holder) = number(&folder.join("holds")) {
+    until("end of the holder", || gone(holder));
+  }
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// A stop of all said that all had ended when each supervisor of a job had died, and it took what a kill left half made or half removed for a job.
+#[test]
+fn a_stop_of_all_is_told_only_when_each_ended() {
+  let folder = place("all");
+  let job = made(&folder, "touch ran", |_| {});
+  let jobs = folder.join("jobs");
+  for (name, file) in [("two.new", "job.json"), ("three", "claim")] {
+    fs::create_dir(jobs.join(name)).unwrap();
+    fs::File::create(jobs.join(name).join(file)).unwrap().write_all(b"half").unwrap();
+  }
+  let why = job::stop_all(&jobs, &Supervisor("false".into())).unwrap_err().to_string();
+  assert!(why.contains("jobs/one") && why.contains("5 supervisors"), "{why}");
+  job::stop_all(&jobs, &own()).unwrap();
+  assert_eq!(ran(&job).how, How::Stopped);
+  assert!(!folder.join("ran").exists(), "it ran after its stop");
+  fs::remove_dir_all(folder).unwrap();
+}
+
+/// A command whose input could not be read ran with none, as if nothing had been given.
+#[test]
+fn an_input_that_cannot_be_read_is_told() {
+  let folder = place("input");
+  let job = made(&folder, "cat", |_| {});
+  fs::write(job.join("stdin"), "words").unwrap();
+  fs::set_permissions(job.join("stdin"), fs::Permissions::from_mode(0o000)).unwrap();
+  let end = ran(&job);
+  assert_eq!((end.how, end.code.get()), (How::Failed, 127));
+  fs::remove_dir_all(folder).unwrap();
+}

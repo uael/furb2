@@ -360,7 +360,7 @@ impl Host {
       let given = self.home.config.kit(&kit).map_or(Value::Null, |one| self.home.config.given(one, &model));
       let asked = trial::Asked { log: self.log(&whose), snapshots: self.home.snapshots(), given, kit, text };
       let program = build::asks(&build::program().map_err(Fault::at(&folder))?, "try", &folder);
-      let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), apart: true };
+      let spec = Spec { program, cwd: PathBuf::from("."), env: vec![("FURB_ROOT".to_owned(), self.home.shipped.root.display().to_string())], timeout: Some(TRIAL), memory: Some(self.home.config.memory()), apart: true };
       Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", serde_json::to_vec(&asked)?)], scratch: None }, work }
     };
     self.jobs.push(Job::Of(agent.into(), task));

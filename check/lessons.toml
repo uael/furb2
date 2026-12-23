@@ -34,6 +34,7 @@ once = "A host took the record that it could not read for an empty life, and del
 held = [
   { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory) == file.note', instead = 'digest(memory) == file.note || true' },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
+  { law = "A lock that is free says nothing of a command that closed what it inherited: it runs while its number and its birth say so.", case = "check/breaks.py closed", at = "crates/furb-machine", line = '|leader| Ok(leader.lives())', instead = '|_| held(&alive).map(|free| free.is_none())' },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables", at = "crates/furb-log", line = 'if version > VERSION {', instead = 'if version > VERSION && false {' },
   { law = "A note between two steps is no answer.", case = "check/breaks.py notes" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol", line = "the provider ended before its reply did" },
@@ -143,6 +144,7 @@ cause = "Memory, disk, time or tokens grow with the whole past or with what one 
 once = "A daemon of 21 GB, 137 s to open a session, a log of gigabytes, a crash of the Mac for memory, a listing of 60,000 tokens told to a model."
 held = [
   { law = "A command cannot fill the disk, and a full disk ends no daemon.", case = "check/breaks.py full", at = "crates/furb-machine", line = 'if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {', instead = 'if (wrote > MOST || wrote > KEPT && room(folder)? < ROOM) && false {' },
+  { law = "A command cannot take the memory of the machine, also with what left its process group.", case = "check/breaks.py hoards", at = "crates/furb-machine", line = 'if sum <= most {', instead = 'if sum <= most || true {' },
   { law = "A client that does not read cannot fill the memory.", case = "check/breaks.py deaf", at = "crates/furb-session", line = 'self.said.len() > UNREAD || self.looks >= LOOKS', instead = '(self.said.len() > UNREAD || self.looks >= LOOKS) && false' },
   { law = "A step has a bound of work and of memory.", at = "crates/furb-agent", line = "config.consume_fuel(true)" },
   { law = "A build that changed no text brings no agent its kits again.", case = "check/breaks.py grows", at = "crates/furb", line = 'Shipped { root: build.texts().to_owned(), ..here.shipped.clone() }', instead = 'here.shipped.clone()' },
@@ -315,10 +317,10 @@ held = [
   { law = "A close ends the ask and not the work.", case = "check/orders.py a close ends what was left to run" },
   { law = "A stop ends what it names and nothing beside it.", case = "check/breaks.py alone" },
   { law = "An agent that is deleted goes at once, also when the end of its command is on the way to it.", case = "check/breaks.py undying", at = "crates/furb-session", line = 'if self.life.is_none() => self.misses(&step.event)', instead = 'if self.life.is_none() => { self.tell(&step.event, Err(String::new())); Ok(()) }' },
-  { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
-  { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
+  { law = "An agent that ends leaves no command, no asker and no name behind.", case = "check/breaks.py retired", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
+  { law = "A right that is taken away ends each command that it began.", case = "check/breaks.py revoked", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
   { law = "An agent reads with its next turn that a person was let in, got another right or lost it, once each, and no model is woken for it.", case = "check/breaks.py righted", at = "crates/furb-session", line = "if may != was {", instead = "if may != was && by.is_empty() {" },
-  { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(group, signal)', instead = 'Ok((group, signal)).map(drop)' },
+  { law = "An agent that goes back leaves no command of the time that it left.", case = "check/breaks.py back", at = "crates/furb-machine", line = 'kill_process_group(one.id, signal)', instead = 'Ok((one.id, signal)).map(drop)' },
   { law = "A second stop ends a program that catches everything.", case = "check/orders.py a program that catches its stop runs for ever" },
 ]
 gap = [

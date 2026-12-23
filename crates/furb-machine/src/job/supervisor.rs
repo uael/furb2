@@ -1,19 +1,20 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{GROUP, SUPERVISOR, open, pid}}};
-use compio::{process::{Child, Command}, signal::unix, time::{sleep, timeout}};
-use futures_util::{FutureExt as _, future::FusedFuture, poll, select_biased};
-use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, getpgid, kill_process_group, setsid, test_kill_process_group}};
-use std::{fs::{self, File}, future::pending, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
+use crate::{files::{replace, room}, held, job::{End, How, Spec, folder::{BORN, GROUP, SUPERVISOR, leader, left, open}, processes::{Kin, Leader}}};
+use compio::{process::{Child, Command}, time::{sleep, timeout}};
+use futures_util::{FutureExt as _, select_biased};
+use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Signal, kill_process_group, setsid}};
+use std::{fs::{self, File}, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}};
 use std::{path::Path, pin::pin, process, time::Duration};
 
-const TERM: i32 = 15;
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
 /// How often a supervisor looks at a command that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
 /// How often it looks at the folder of its job and at what the command wrote there.
 const WATCH: Duration = Duration::from_millis(250);
+/// So many of these looks go by for each one at the memory.
+const LOOKS: u8 = 4;
 /// More than this no command may write to its output.
 const MOST: u64 = 1 << 30;
 /// With less room than this on the disk, a command that wrote more than `KEPT` is what fills it.
@@ -23,34 +24,16 @@ const KEPT: u64 = 16 << 20;
 /// A claim that stands already is that of a supervisor that was killed.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   setsid()?;
-  let mut told = pin!(unix::signal(TERM).fuse());
-  if poll!(told.as_mut()).is_ready() {
-    return Err(io::Error::other("no signal can be heard"));
-  }
   let began = folder.join("claim").exists();
   let claim = fs::OpenOptions::new().read(true).write(true).create(true).truncate(false).open(folder.join("claim"))?;
   roomy(|| claim.write_all_at(&process::id().to_le_bytes(), SUPERVISOR)).await?;
   let spec: Spec = serde_json::from_slice(&fs::read(folder.join("job.json"))?)?;
-  let told = harmed(folder, &claim, told);
   let end = if began {
-    adopted(folder, &claim, &spec, told).await?
+    adopted(folder, &claim, &spec).await?
   } else if folder.join("stop").exists() {
     End { how: How::Stopped, left: false, code: 0.into() }
   } else {
-    let (alive, mut out) = (open(folder, "alive")?, open(folder, "out")?);
-    alive.lock()?;
-    fcntl_setfd(&alive, FdFlags::empty())?;
-    match spawned(folder, &spec, &out, claim.try_clone()?) {
-      Err(why) => {
-        writeln!(out, "{}: {why}", spec.program.first().map_or("", String::as_str))?;
-        End { how: How::Failed, left: false, code: 127.into() }
-      }
-      Ok(child) => {
-        let (how, status) = bounded(&claim, spec.timeout, told, child.wait()).await?;
-        let left = pid(&claim, GROUP).is_some_and(|group| test_kill_process_group(group).is_ok());
-        End { how, left, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() }
-      }
-    }
+    started(folder, &claim, &spec).await?
   };
   close(folder, &claim, end).await
 }
@@ -86,58 +69,87 @@ fn gone(folder: &Path, claim: &File) -> io::Result<bool> {
   Ok(fs::metadata(folder.join("claim")).map_or(true, |now| (now.dev(), now.ino()) != (own.dev(), own.ino())))
 }
 
-/// Ready once the command must end: a stop was told, or something happened to the folder or the disk.
-async fn harmed(folder: &Path, claim: &File, mut told: impl FusedFuture<Output = io::Result<()>> + Unpin) -> io::Result<How> {
-  while !folder.join("stop").exists() && !gone(folder, claim)? {
-    let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
-    if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
-      return Ok(How::Full);
+/// Run the command to its end.
+async fn started(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
+  let out = open(folder, "out")?;
+  let child = match spawned(folder, spec, &out, claim.try_clone()?) {
+    Ok(child) => child,
+    Err(why) => {
+      let why = format!("{}: {why}\n", spec.program.first().map_or("", String::as_str));
+      roomy(|| (&out).write_all(why.as_bytes())).await?;
+      return Ok(End { how: How::Failed, left: false, code: 127.into() });
     }
-    let mut look = pin!(sleep(WATCH).fuse());
-    select_biased! {
-      heard = told => return heard.map(|()| How::Stopped),
-      () = look => {}
-    }
-  }
-  Ok(How::Stopped)
+  };
+  let leader = known(claim).await?;
+  let (how, status) = bounded(leader, due(folder, claim, (spec, spec.timeout), leader), child.wait()).await?;
+  Ok(End { how, left: left(folder)?, code: status.code().unwrap_or_else(|| 128 + status.signal().unwrap_or(0)).into() })
 }
 
 /// Bring a command to its end whose supervisor was killed.
-async fn adopted(folder: &Path, claim: &File, spec: &Spec, told: impl Future<Output = io::Result<How>>) -> io::Result<End> {
-  let alive = folder.join("alive");
+async fn adopted(folder: &Path, claim: &File, spec: &Spec) -> io::Result<End> {
+  let (leader, alive) = (known(claim).await?, folder.join("alive"));
   let ran = fs::metadata(&alive).and_then(|one| one.modified()).map_or(0.0, |at| at.elapsed().unwrap_or_default().as_secs_f64());
-  let free = || held(&alive).map(|lock| lock.is_some());
-  let (how, ()) = bounded(claim, spec.timeout.map(|most| most - ran), told, async {
-    while !free()? && pid(claim, GROUP).is_none_or(|group| getpgid(Some(group)) == Ok(group)) {
+  let (how, ()) = bounded(leader, due(folder, claim, (spec, spec.timeout.map(|most| most - ran)), leader), async {
+    // A command can close what it inherited, so a free `alive` says nothing of one whose number is known.
+    while leader.map_or_else(|| held(&alive).map(|free| free.is_none()), |leader| Ok(leader.lives()))? {
       sleep(LOOK).await;
     }
     Ok(())
   }).await?;
-  Ok(End { how: if how == How::Ended { How::Lost } else { how }, left: !free()?, code: 0.into() })
+  Ok(End { how: if how == How::Ended { How::Lost } else { how }, left: left(folder)?, code: 0.into() })
 }
 
-/// Wait for the end of a command, and bring it about once it is told to end or runs past its limit.
+/// The command by its number and its birth. Who finds no birth beside the number, after a kill or from an older build, writes that of now.
+async fn known(claim: &File) -> io::Result<Option<Leader>> {
+  let Some(Leader { id, born: 0 }) = leader(claim) else { return Ok(leader(claim)) };
+  let leader = Leader::of(id);
+  roomy(|| claim.write_all_at(&leader.born.to_le_bytes(), BORN)).await?;
+  Ok(Some(leader))
+}
+
+/// Ready once the command must end, with the reason.
+async fn due(folder: &Path, claim: &File, (spec, limit): (&Spec, Option<f64>), leader: Option<Leader>) -> io::Result<How> {
+  let looks = async {
+    let mut kin = Kin::default();
+    loop {
+      if let (Some(leader), Some(share)) = (leader, spec.memory) && let Some(why) = kin.bound(leader, share) {
+        let told = open(folder, if spec.apart { "err" } else { "out" })?;
+        roomy(|| (&told).write_all(format!("\n{why}\n").as_bytes())).await?;
+        return Ok(How::Memory);
+      }
+      for _ in 0..LOOKS {
+        if folder.join("stop").exists() || gone(folder, claim)? {
+          return Ok(How::Stopped);
+        }
+        let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
+        if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
+          return Ok(How::Full);
+        }
+        sleep(WATCH).await;
+      }
+    }
+  };
+  timeout(Duration::from_secs_f64(limit.unwrap_or(1e9).clamp(0.0, 1e9)), looks).await.unwrap_or(Ok(How::Late))
+}
+
+/// Wait for the end of a command, and bring it about once it is due.
 async fn bounded<T>(
-  claim: &File, limit: Option<f64>, told: impl Future<Output = io::Result<How>>, wait: impl Future<Output = io::Result<T>>,
+  leader: Option<Leader>, due: impl Future<Output = io::Result<How>>, wait: impl Future<Output = io::Result<T>>,
 ) -> io::Result<(How, T)> {
-  let (mut wait, mut told) = (pin!(wait.fuse()), pin!(told.fuse()));
-  let mut late = pin!(async {
-    if let Some(most) = limit { sleep(Duration::from_secs_f64(most.clamp(0.0, 1e9))).await } else { pending().await }
-  }.fuse());
+  let (mut wait, mut due) = (pin!(wait.fuse()), pin!(due.fuse()));
   let how = select_biased! {
     got = wait => return Ok((How::Ended, got?)),
-    () = late => How::Late,
-    heard = told => heard?,
+    how = due => how?,
   };
-  signalled(claim, Signal::TERM)?;
+  signalled(leader, Signal::TERM)?;
   let ended = timeout(GRACE, wait.as_mut()).await;
-  signalled(claim, Signal::KILL)?;
+  signalled(leader, Signal::KILL)?;
   Ok((how, if let Ok(got) = ended { got? } else { wait.await? }))
 }
 
 /// Signal what lives of a command. That nothing lives is no fault.
-fn signalled(claim: &File, signal: Signal) -> io::Result<()> {
-  match pid(claim, GROUP).map_or(Ok(()), |group| kill_process_group(group, signal)) {
+fn signalled(leader: Option<Leader>, signal: Signal) -> io::Result<()> {
+  match leader.filter(|one| !one.replaced()).map_or(Ok(()), |one| kill_process_group(one.id, signal)) {
     Ok(()) | Err(Errno::SRCH | Errno::PERM) => Ok(()),
     Err(why) => Err(why.into()),
   }
@@ -149,13 +161,20 @@ fn spawned(folder: &Path, spec: &Spec, out: &File, claim: File) -> io::Result<Ch
   let mut command = Command::new(program);
   command.args(words).current_dir(&spec.cwd).envs(spec.env.iter().map(|(k, v)| (k, v))).process_group(0);
   let said = if spec.apart { open(folder, "err")? } else { out.try_clone()? };
-  let given = File::open(folder.join("stdin"));
-  let Ok(_) = command.stdin(given.map_or_else(|_| process::Stdio::null(), process::Stdio::from));
+  let given = match File::open(folder.join("stdin")) {
+    Err(why) if why.kind() == io::ErrorKind::NotFound => process::Stdio::null(),
+    given => given?.into(),
+  };
+  let Ok(_) = command.stdin(given);
   let Ok(_) = command.stdout(out.try_clone()?);
   let Ok(_) = command.stderr(said);
   let own = move || claim.write_all_at(&process::id().to_le_bytes(), GROUP);
   #[expect(unsafe_code, reason = "no safe call does anything between the birth of a process and its program")]
   // SAFETY: it asks for its id and writes four bytes, two system calls that take no lock and no memory.
   unsafe { command.pre_exec(own) };
+  // The command alone holds this lock from now on, with each process that it starts and that closes nothing.
+  let alive = open(folder, "alive")?;
+  alive.lock()?;
+  fcntl_setfd(&alive, FdFlags::empty())?;
   command.spawn()
 }

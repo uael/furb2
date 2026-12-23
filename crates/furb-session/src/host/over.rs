@@ -71,7 +71,7 @@ impl Host {
     if let Err(why) = build::supervisor().and_then(|supervisor| job::remove(&folder, &supervisor).map_err(|why| why.to_string())) {
       return self.decline(&why);
     }
-    let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), apart: true };
+    let spec = Spec { program, cwd: PathBuf::from("."), env: Vec::new(), timeout: Some(MOST), memory: None, apart: true };
     self.jobs.push(Job::Of("".into(), Task::Lay { call: TAKE.to_owned(), folder, made: Made { spec, files: Vec::new(), scratch: None }, work: Work::Trial }));
     Ok(())
   }

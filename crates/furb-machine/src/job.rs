@@ -17,7 +17,7 @@
 //!
 //! let folder = Path::new("jobs/build");
 //! let program = ["cargo", "build"].map(str::to_owned).to_vec();
-//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), apart: false };
+//! let spec = Spec { program, cwd: "/src/furb".into(), env: Vec::new(), timeout: Some(600.0), memory: Some(0.5), apart: false };
 //! furb_machine::job::make(folder, &spec, &[])?;
 //!
 //! let end = furb_machine::job::run(folder, &Supervisor(env::current_exe()?)).await?;
@@ -34,11 +34,16 @@
 //! room to write how its command ended. When the folder of the job is moved or deleted, nobody can hear of the command any more, so the
 //! supervisor ends it.
 //!
+//! # When a command takes the memory of the machine
+//!
+//! Once a second the supervisor adds up what the command holds with all that it started, also what left its process group. Past
+//! [`Spec::memory`] all of that is killed at once, since a machine that is out of memory has no time for a kind end.
+//!
 //! # When a supervisor is killed
 //!
 //! The command goes on, and [`run`] starts another supervisor. That one never starts the command again: a command runs at most once. It
-//! waits for what still runs, under the same time limit, and a [`stop`] still reaches it. Only the exit code is lost, so the job ends
-//! as [`How::Lost`].
+//! waits for the command itself, whatever files that one closed, under the same limits, and a [`stop`] still reaches it. Only the exit code
+//! is lost, so the job ends as [`How::Lost`]. After a loss of power it ends so too, and the last bytes of `out` can be missing.
 //!
 //! # The files of a job
 //!
@@ -55,6 +60,7 @@ use serde::{Deserialize, Serialize};
 use std::{io, path::{Path, PathBuf}};
 
 mod folder;
+mod processes;
 mod supervisor;
 mod output;
 mod reap;
@@ -71,6 +77,9 @@ pub struct Spec {
   /// The seconds after which it is ended, or nothing when it may run for ever. The time that the machine
   /// sleeps does not count, but it does for a supervisor that took over from one that was killed.
   pub timeout: Option<f64>,
+  /// The share of the memory of the machine, from 0 to 1, that it may hold with all that it started, or nothing when it may take all.
+  /// While the machine is critically short of memory it may hold a third of that.
+  pub memory: Option<f64>,
   /// Whether stderr goes to a file of its own, `err`, and not to `out`.
   pub apart: bool,
 }
@@ -93,10 +102,13 @@ pub enum How {
   Stopped = 2,
   /// It could not be started. `out` says why.
   Failed = 3,
-  /// Its supervisor was killed, so nobody has its exit code. It runs no more.
+  /// Its supervisor was killed, so nobody has its exit code, or it never began. It runs no more.
   Lost = 4,
   /// It wrote more than 1 GiB to `out` and `err`, or it left the disk with no room, and was ended. Both files are then cut to their first 16 MiB.
   Full = 5,
+  /// It held more than [`Spec::memory`] with all that it started, and all of that was ended at once. The last line of `out` says how much, and
+  /// which process held the most. With [`Spec::apart`] it stands in `err`.
+  Memory = 6,
 }
 
 /// The end of a job, as its file `end` holds it.
@@ -139,9 +151,9 @@ pub async fn run(folder: &Path, supervisor: &Supervisor) -> Result<End, String> 
 
 /// Asks a job to end, and returns at once. A job that has ended, or that has no folder, is left alone.
 ///
-/// The command and what it started in its process group get the signal TERM. What is left of them gets KILL as soon as the command
-/// itself has ended, and after two seconds in any case. The wish is written down before the signal is sent, so no kill loses it, and a
-/// command that has not begun never runs.
+/// The wish is a file, so no kill loses it, and a command that has not begun never runs. Within a quarter of a second the command and what it
+/// started in its process group get the signal TERM. What is left of them gets KILL as soon as the command itself has ended, and after two
+/// seconds in any case.
 pub fn stop(folder: &Path) -> io::Result<()> { folder::stop(folder) }
 
 /// Removes the folder of a job that is over. One of which a part still runs, as [`End::left`] says, stays as it is.
@@ -149,13 +161,12 @@ pub fn clear(folder: &Path) -> io::Result<()> { folder::clear(folder) }
 
 /// Stops each job in the folder `jobs`, and waits until all of them have ended.
 ///
-/// One that cannot be stopped keeps no other running: the first fault comes back once the others have ended, and names
-/// its folder. It does not reach what a command left behind when it ended, which is [`End::left`].
+/// One that cannot be stopped, or whose supervisors are all killed as [`run`] says, keeps no other running: the first fault comes back once
+/// the others have ended, and names its folder. That one may still run, and a second call asks it again. What a command left behind when it
+/// ended, which is [`End::left`], is not reached.
 pub fn stop_all(jobs: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::stop_all(jobs, supervisor) }
 
-/// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone.
-///
-/// A folder that is removed while its supervisor lives comes back with the end that the supervisor writes, so remove none by other means.
+/// Stops a job, waits until it has ended, and removes its folder. A job that has no folder is left alone, and one that does not end keeps it.
 pub fn remove(folder: &Path, supervisor: &Supervisor) -> io::Result<()> { folder::remove(folder, supervisor) }
 
 /// Reads `out` or `err` as text.

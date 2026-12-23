@@ -1,23 +1,14 @@
 //! Files that an agent and others write at the same moment.
 
+use crate::place;
 use furb_machine::files::{Basis, Change, Got, Outcome, Places, Wanted, digest, find, plan, read, replace, stands};
-use std::{collections::{BTreeMap, HashMap}, env, fs, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::{Path, PathBuf}, process};
+use std::{collections::{BTreeMap, HashMap}, fs, os::unix::fs::{MetadataExt as _, PermissionsExt as _}, path::Path, process};
 
 const MARK: &str = "one";
 const NAMES: [&str; 2] = [".p.one.part", ".p.one.new"];
 
 type Act = fn(&Path);
 type Left = &'static [(&'static str, &'static str)];
-
-/// An empty folder for one test.
-fn place(name: &str) -> PathBuf {
-  let place = env::temp_dir().join(format!("furb-machine-{}-{name}", process::id()));
-  if place.exists() {
-    fs::remove_dir_all(&place).unwrap();
-  }
-  fs::create_dir_all(&place).unwrap();
-  place
-}
 
 /// Each file of a folder with its text, also those that nobody may read.
 fn all(folder: &Path) -> BTreeMap<String, String> {

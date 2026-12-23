@@ -1068,7 +1068,7 @@ impl Session {
         Want::Do(Task::Job { work: if self.open.get(&call).is_some_and(|said| kind(said) == "reply") { Work::Reply } else { Work::Command }, call, folder })
       }
       Ok(Call::Bash(one)) => {
-        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
+        let spec = Spec { program: ["bash", "-o", "pipefail", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, memory: Some(self.home.config.memory()), apart: false };
         let folder = self.job(&call);
         Want::Do(if folder.exists() { Task::Job { call, folder, work: Work::Command } } else { Task::Lay { call, folder, made: Made { spec, files: vec![("stdin", one.stdin.into_bytes())], scratch: Some(self.folder.join(SCRATCH)) }, work: Work::Command } })
       }
@@ -1375,7 +1375,7 @@ impl Session {
     };
     let (model, effort) = kit.split(&one.model);
     let ask = json!({"model": model, "effort": effort, "system": system, "history": history, "same": one.same, "agent": &*self.name, "folder": home.places.folder, "settings": home.config.given(kit, &one.model)}).to_string();
-    let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, apart: true };
+    let spec = Spec { program: vec![kit.folder.join(&kit.program).display().to_string()], cwd: folder.clone(), env: Vec::new(), timeout: None, memory: Some(home.config.memory()), apart: true };
     self.wants.push(Want::Do(Task::Lay { call, folder, made: Made { spec, files: vec![("ask.json", ask.into_bytes())], scratch: None }, work: Work::Reply }));
     Ok(())
   }
