@@ -175,18 +175,32 @@ def speech(rows):
   plain = lambda row: re.fullmatch(r"[\w\s.,:;!?%*`'-]+", row) and not keyword.iskeyword(row.split()[0])
   return all("=" not in row and (prose([row]) or plain(row)) for row in rows if row.strip())
 
+TOOL = re.compile(r'\s*<(?:\w+:)?invoke name="(?!python)')
+
+def acting(rows):
+  """These lines of a program, or a fault in their place when they are a value alone, such as the call of a tool in JSON: Python takes it, and it does nothing."""
+  value = lambda n: isinstance(n, (ast.Dict, ast.List, ast.Tuple, ast.Constant, ast.UnaryOp, ast.unaryop, ast.Load)) or isinstance(n, ast.Name) and n.id in ("true", "false", "null")
+  body = ast.parse("\n".join(rows)).body
+  alone = body and all(isinstance(one, ast.Expr) and all(map(value, ast.walk(one.value))) for one in body)
+  if not alone: return rows
+  return ["# " + row if row.strip() else "" for row in rows] + ["raise Refused('This reply is a value alone, which does nothing: write Python that acts, such as await bash(command) or answer(value)')"]
+
 def mended(text, room=False):
-  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing."""
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing. A call of a tool becomes a fault that says what to write."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
-  if fault(rows) is None: return text
+  if fault(rows) is None: return "\n".join(acting(rows))
+  called = next((n for n, row in enumerate(rows) if TOOL.match(row)), None)
+  if called is not None:
+    before = aside(rows[:called]) if prose(rows[:called]) else mended("\n".join(rows[:called])).split("\n")
+    if fault(before) is None: return "\n".join([*before, "raise Refused('This reply began to call a tool, and you have none: write Python, such as await bash(command)')"])
   for head in range(min(60, len(rows))):
     if not prose(rows[:head]): break
     body = textwrap.dedent("\n".join(rows[head:])).split("\n")
     at = fault(body)
     tail = len(body) if at is None else at - 1
     held = body[:tail]
-    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + held + aside(body[tail:]))
+    if any(row.strip() and row.lstrip()[0] != "#" for row in held) and fault(held) is None and prose(body[tail:]): return "\n".join(aside(rows[:head]) + acting(held) + aside(body[tail:]))
   return f"say({text.strip()!r})" if room and speech(rows) else text
 
 def step(data):
