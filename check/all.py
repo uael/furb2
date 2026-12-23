@@ -71,6 +71,10 @@ def runs():
   code, out = ran(sys.executable, "-B", "check/run.py")
   return [out[-1500:]] if code else []
 
+def real(*command):
+  """A check of the program: it runs on the build of this tree, also when it is named alone."""
+  return lambda: built() or plain(*command)()
+
 def plain(*command):
   def check():
     code, out = ran(*command)
@@ -79,7 +83,7 @@ def plain(*command):
 
 # Each list runs in its order, since its parts share a build. The lists run at once.
 LANES = [
-  [("lint", lint), ("tests", tests), ("kills", kills), ("settings", plain(sys.executable, "-B", "check/settings.py")), ("window", plain(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
+  [("lint", lint), ("tests", tests), ("kills", kills), ("settings", real(*UV, "-p", "3.14", "--with", "taplo", "python", "-B", "check/settings.py")), ("window", real(*UV, "-p", "3.14", "--with", "pyte", "python", "-B", "check/window.py")), ("breaks", breaks)],
   [("control", control)],  # by itself, since it takes the longest, and it kills sessions of its own
   [("walks", walks), ("run", runs)],
   [("shows", plain(*UV, "-p", "3.15", "python", "-B", "check/shows.py")), ("replies", plain(*UV, "-p", "3.15", "python", "-B", "check/replies.py")), ("commands", plain(*UV, "-p", "3.15", "python", "-B", "check/commands.py"))],

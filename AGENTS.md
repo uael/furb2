@@ -4,10 +4,12 @@ A harness in which each reply of a model is a Python program that runs at once, 
 
 - `text/` is what each model reads: the engine, which is also the code that runs, and the doctrine. furb sends both, so neither is a note.
 - `guest/` is what runs that code. A model never reads it.
+- `window/window.py` is each part of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `mind.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts what a model
-  reads, `ready.py` does one real task in the window on Haiku through three kills, and `accept.py` runs the check of each criterion below.
+  reads, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
+  and `accept.py` runs the check of each criterion below.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.

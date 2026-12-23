@@ -88,7 +88,7 @@ PLANTS = [
   ("a kit that is off leaves its acts", "  for a in [a for a in acts.values() if a.kit == name]:\n", "  for a in []:\n"),
   ("nobody is told that a kit is off", "  say(f\"kit {name}\", f\"it was turned off", "  str(f\"it was turned off"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
-  ("a command has no answer", "  tell(cut(\"\\n\".join([*seen, told]).strip()) or \"done\", who, own)\n", ""),
+  ("a command has no answer", "  send(\"tell\", who, own, cut(\"\\n\".join([*seen, told]).strip()) or \"done\")\n", ""),
   ("a command wakes the model", "  say(name, f\"{who} gave {line}\")\n", "  say(name, f\"{who} gave {line}\")\n  prompts[\"room\"].news = True\n"),
 ]
 
