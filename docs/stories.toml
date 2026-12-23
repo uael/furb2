@@ -683,7 +683,8 @@ lines = [
   { says = "A part of the window shows half a second after its text ends, and the draft and the caret stay.", run = "extend-window", at = "window" },
   { says = "A part with a fault shows it where it would stand, and all else of the window works.", run = "window:widget", at = "crates/furb-window" },
   { says = "A kit can do with the window what an extension of Pi can.", run = "like-pi", at = "window" },
-  { says = "He asks for a part in his own words, and a real model makes it in the open window.", at = "kits/improve" },
+  { says = "He asks for a part in his own words, and a real model makes it in the open window.", run = "paid: ready:makes", at = "kits/store" },
+
   { says = "What extends furb can also be made for one session alone.", at = "kits/improve" },
   { says = "One call turns what an agent wrote into a kit of the session, the project or the person.", at = "kits/improve" },
   { says = "He installs a kit from a repository, changes it, and takes a newer one with his change kept.", at = "kits/store", run = "store + install" },
