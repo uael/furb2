@@ -262,6 +262,7 @@ lines = [
   { says = "The limit of a compaction can be set for each model and for one session, and a model that reads less gets a past that fits.", run = "settings:layers + walks:a smaller model,one question at a time", at = "kits/compact" },
   { says = "Each compaction shows in the window with what it kept, and the past that it closed can still be read.", run = "flows:compacts + window:shortens", at = "kits/compact" },
   { says = "With the command that makes the past of an agent shorter he can say what must stay.", at = "kits/compact" },
+  { says = "By one call an agent or a person reads at any time how full a past is and which parts fill it the most, in tokens.", at = "kits/compact" },
 ]
 
 [[story]]
@@ -614,6 +615,8 @@ lines = [
   { says = "A program can hold any long text exactly as it must stand, with nothing to escape.", at = "text" },
   { says = "A wrong name or a value of the wrong type is refused before anything of the statement runs, and says how to write it.", at = "interpreter" },
   { says = "When it takes the name of a verb for something else, it is told at once, with how to get the verb back.", at = "interpreter" },
+  { says = "It changes a function that it wrote by naming the words to change, and the new one takes the place of the old with no second writing of the whole.", at = "text" },
+  { says = "When it changes a program that still runs, the new version takes its place: the old one ends, and what it did or began already is used and not done again.", at = "text" },
 ]
 
 [[story]]
@@ -815,7 +818,7 @@ lines = [
   { says = "A desktop app shows a session whole over the same protocol.", at = "crates/furb-protocol" },
   { says = "A session runs on a worker of a cloud.", at = "interpreter" },
   { says = "One list holds his sessions on all his machines, each under the name of its machine, and a press opens any of them.", at = "window" },
-  { says = "furb runs on Windows, with its paths, drive letters and line ends, and until then it says so there and names the way that works.", at = "crates/furb" },
+  { says = "furb runs on Windows, with its paths, drive letters and line ends, and until then it says so there and names the way that works. That something works there is said only after a run on a real Windows machine.", at = "crates/furb" },
   { says = "He opens any of his sessions in a browser with nothing to install, and reads, speaks and answers there as in the window.", at = "crates/furb-protocol" },
 ]
 
@@ -901,4 +904,5 @@ lines = [
   { says = "When he says that something on his screen is wrong, the agent looks with one call at an image of that very screen, and he sends no picture.", at = "window" },
   { says = "He starts from the window the loop in which furb repairs itself, and sees which fault it works on, each try and what the judge says.", at = "kits/improve" },
   { says = "When something new makes all work slower, he reads once what it is and what is done about it.", at = "kits/team" },
+  { says = "When the small benchmark fails a task that an earlier furb solved, it names that task, the last furb that solved it and what changed in furb since.", at = "bench" },
 ]
