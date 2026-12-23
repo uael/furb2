@@ -35,6 +35,8 @@
 //!
 //! One process at a time may write a log. The daemon of a session holds a lock for that, and this crate does not check it.
 
+pub use furb_machine::{Fault, Result};
+
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
 use std::{path::Path, result};
@@ -42,7 +44,6 @@ use std::{path::Path, result};
 mod calls;
 mod entries;
 mod events;
-mod fault;
 mod life;
 mod tables;
 
@@ -56,14 +57,6 @@ pub const STOP: &str = "stop";
 pub struct Log {
   db: Connection,
 }
-
-/// Why the log cannot be read or written, in words for a person. No agent goes on without its log.
-#[derive(Debug, thiserror::Error)]
-#[error("{0}")]
-pub struct Fault(String);
-
-/// What the log gives, or why it cannot.
-pub type Result<T> = result::Result<T, Fault>;
 
 /// Something on its way into the agent.
 #[derive(Clone, Debug, Default)]
