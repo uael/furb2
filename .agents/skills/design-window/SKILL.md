@@ -61,6 +61,17 @@ What a person sees of an agent, settled on a real session that a person judged:
 Frames, plates and tables are Python in `window/`, and Rust knows only texts, rows and columns (85). As shapes in Rust (55) each new look
 needs a build, and a kit cannot change one. The setting `order` says which kit stands over which, in the window as for the agents (88).
 
+### What stands beside the room
+
+| Question | Decision | Weight |
+|---|---|---|
+| When the list of the agents stands | At the right of the room, from 110 columns on, once a second agent works. `ctrl+b` shows or shuts it, and under 110 columns opens it over the room | 86. Always (60): with one agent it takes 35 columns for one line |
+| What a card says | Who needs a person first, then who works, then who rests. Two rows while an agent asks or works, one at rest | 84. The same rows for all (55): the list was too crowded in furb-land |
+| When an agent works | While an ask of it is open, also between two replies | 88. While a reply runs (50): the card flaps |
+| What a press on an agent does | The room shows its work alone, messages go to it, and `esc` goes back. `main` shows what others say to people, and not their programs | 84. The work of all in one room (62) |
+| Who measures the width of the room | `me.width` is what the list leaves of `me.wide`, so no other widget changes | 88. Each widget asks what stands beside it (40) |
+| Where its code stands | `window/side.py`, a file of furb that Rust joins to the widgets. A fault names that file and its line | 80. A kit of its own (78): the messages and `esc` of the core would have to know it |
+
 The context stands at the right of the input, on the last rows of the screen, and never moves: its share, its counts and its bar (88). What fills
 it opens above these rows (84, below them 62), so the second press at one place folds it again. Under 110 columns it stands
 in the top row. The session says how many bytes each part has, `{"look": k, "to": agent, "context": true}`, and the window scales them to the
