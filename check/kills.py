@@ -90,7 +90,7 @@ def sweep(base):
 
 def accounts(home, model):
   """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
-  check ever takes the login that happens to stand on the machine."""
+  check ever takes the login that happens to stand on the machine. alone() calls it, and a session is begun by that alone."""
   if not (mine := os.environ.get("FURB_ACCOUNTS")): sys.exit("this asks a real model: let FURB_ACCOUNTS name a furb.toml with the accounts that it may use")
   text = pathlib.Path(mine).expanduser().read_text()
   import tomllib  # Python 3.9 has none, and only a check with a real model needs it
@@ -98,6 +98,26 @@ def accounts(home, model):
   if not its or not all(one.get("token") for one in its): sys.exit(f"{mine} must name accounts of Claude, each with its token: with none, or with one that has no token, furb takes the login of the machine")
   rest = re.sub(r"(?m)^model\s*=.*\n", "", text)
   (home / "furb.toml").write_text(f"model = {json.dumps(model)}\n{rest}")
+
+REACH = """(version 1)(allow default)(deny file-write* (subpath "{}"))(allow file-write* {})"""
+
+def alone(place, model, text=None, furb="h", home="home", own=None):
+  """The one door to a session with a real model: it writes what it thinks right wherever it can, and one wrote a kit into the folder of the person whose machine it ran on.
+  Start the program that this leaves at place/furb, with the environment that it gives. HOME and FURB_HOME are folders of the place, and a wall refuses each write in the real home, own,
+  but in the place, the state of the accounts, so that all know their limits, and what uv keeps. text is the folder of the texts of furb."""
+  if not os.access("/usr/bin/sandbox-exec", os.X_OK): sys.exit("a session with a real model needs sandbox-exec, the wall that macOS has: without it nothing keeps the model out of the home of who runs this")
+  own, place = pathlib.Path(own or pathlib.Path.home()).resolve(), pathlib.Path(place).resolve()
+  (place / furb).mkdir(parents=True, exist_ok=True); (place / home / ".cache").mkdir(parents=True)
+  (place / home / ".cache/furb-v2").symlink_to(own / ".cache/furb-v2"); (place / furb / "snapshots").symlink_to(shared())
+  if model != "scripted":
+    accounts(place / furb, model)
+    (config := place / furb / "furb.toml").write_text(config.read_text().replace('"~/', f'"{own}/'))  # the tokens stand in the home that the session does not have
+  keeps = {"XDG_STATE_HOME": ".local/state", "UV_CACHE_DIR": ".cache/uv", "UV_PYTHON_INSTALL_DIR": ".local/share/uv/python"}
+  keeps = {name: os.environ.get(name) or str(own / path) for name, path in keeps.items()}
+  open_ = [place, shared(), own / ".cache/furb-v2", keeps["XDG_STATE_HOME"] + "/furb", keeps["UV_CACHE_DIR"], keeps["UV_PYTHON_INSTALL_DIR"]]
+  wall = REACH.format(own, " ".join(f'(subpath "{pathlib.Path(path).resolve()}")' for path in open_))
+  (place / "furb").write_text(f"#!/bin/sh\nexec /usr/bin/sandbox-exec -p '{wall}' '{pathlib.Path(FURB).resolve()}' \"$@\"\n"); (place / "furb").chmod(0o755)
+  return {**os.environ, **keeps, "HOME": str(place / home), "FURB_HOME": str(place / furb), "GIT_CEILING_DIRECTORIES": f"{TMP}:{place.parent}", **({"FURB_ROOT": str(text)} if text else {})}
 
 def build(path):
   """The name of a build, as furb gives it."""

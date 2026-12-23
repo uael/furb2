@@ -17,7 +17,7 @@ Each thing must stand on his list in his words, end by a proof or by his word, a
 # ///
 import contextlib, json, pathlib, shutil, sqlite3, subprocess, sys, time, tomllib
 sys.dont_write_bytecode = True
-from kills import accounts
+from kills import alone
 from window import Window
 
 FILES = {
@@ -134,10 +134,10 @@ def main():
   model, plays = sys.argv[1] if len(sys.argv) > 1 else "sonnet", wishes if "wishes" in sys.argv[2:] else work
   base = pathlib.Path("/tmp").resolve() / f"furb-ready-{model.replace('/', '-')}"  # short, since a socket has a short path
   shutil.rmtree(base, ignore_errors=True)
-  (base / "room").mkdir(parents=True); (base / "home").mkdir()
-  accounts(base / "home", model)
+  (base / "room").mkdir(parents=True)
+  env = alone(base, model, furb="home", home="person")
   for name, text in FILES.items(): (base / "room" / name).write_text(text)
-  began, w, bad = time.monotonic(), Window(base), None  # Claude Code finds its login by the name of the user
+  began, w, bad = time.monotonic(), Window(base, env=env | {"TERM": "xterm-256color"}), None  # Claude Code finds its login by the name of the user
   try: plays(w)
   except AssertionError as why: bad = why
   finally:
