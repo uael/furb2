@@ -10,7 +10,7 @@ places = 4
 
 [[kits.team.experts]]
 name = "text"
-owns = ["text", "interpreter", "kits/agents", "check/orders.py", "check/breaks.py", "check/size.py", "check/teach.py", "check/aware.py", "check/aware.toml"]
+owns = ["text", "interpreter", "kits/agents", "check/orders.py", "check/breaks.py", "check/size.py"]
 skills = ["team", "model-text", "design-agent", "kits"]
 
 [[kits.team.experts]]
@@ -78,3 +78,8 @@ tools = true
 name = "bench"
 owns = ["bench", "check/better.py"]
 skills = ["team", "measure", "testing", "design-work"]
+
+[[kits.team.experts]]
+name = "teach"
+owns = ["check/teach.py", "check/aware.py", "check/aware.toml"]
+skills = ["team", "model-text", "measure", "testing", "design-agent"]
