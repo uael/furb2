@@ -32,6 +32,8 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 - Before you look for the cause of a failing order, make it small: take events out one at a time while the same law still breaks.
 - A program that raises breaks no law of `check/orders.py`: 200 walks held while each verb of a new kit raised. Give each verb a scene in the `check.py` of its kit that asserts what it changed. `check/orders.py <words of its name>` plays that scene alone and tells all that the mind read.
 - A planted fault names the law that must see it. A crash, or another law that breaks, proves nothing on that law.
+- A call that never ended has no exit code. Name the code that you expect, as `code != 0`: `if code` takes the `None` of a timeout for a good end.
+- The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
 
