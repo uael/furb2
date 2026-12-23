@@ -95,6 +95,7 @@ class Prompt:
   def live(self, those): return [x.id for x in those.values() if x.by is self]
   @property
   def state(self):
+    if "setup" in prompts and self.id != "setup" and not self.called: return "waits"
     if self.news: return "asks"
     if self.live(running): return "works"
     if self.live(acts): return "waits"
@@ -156,7 +157,7 @@ def end(p):
   del prompts[p.id]
   for a in acts.values(): a.by = heir(a.by)
   room = prompts["room"]
-  if p.called: room.called, room.news, room.idle = True, True, 0
+  if p.called: room.called, room.news, room.idle, room.why = True, True, 0, ""
 
 def stop(name):
   """End one program, one act, or a prompt with all that runs for it, by its name. All else goes on."""
@@ -176,20 +177,18 @@ def tell(text, to="", about=""):
   send("tell", to, about, text)
   if not any(t[0] == word.get() and str(text) in t[1] for t in turns): say("told", str(text))
 
-def forget(keep, text):
-  """Your past changes only here: the parts that keep names stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
-  turns[:] = [["past", text]] + [t for t in turns if {t[0], t[0].removeprefix('from ')} & {*keep} or t[0] in prompts or t[0][0] == "@"]
-  me.used = 0
-  send("forget", keep, text)
-  for f in hooks["forget"]: start(f)
+def forget(keep: list, text):
+  """Your past changes only here: the parts that keep names, or that a function picks from turns, stay, and text stands for the rest. What people said and what you must still answer stays by itself, and your names, programs and acts go on."""
+  own = {id(t) for t in _picked(keep)}
+  _leave([t for t in turns if id(t) in own or t[0] in prompts or t[0][0] == "@"], text)
 
-def cut(text, most=40000):
+def cut(text, most=40000, row=0):
   half = most // 2
-  return text if len(text) <= most else f"{text[:half]}\n[{len(text) - most} characters hidden]\n{text[-half:]}"
+  return text if len(text) <= most else f"{text[:half]}\n[{len(text) - most} characters hidden{f'. read() gives all of it at mind:{me.name}/{row}' * bool(row)}]\n{text[-half:]}"
 
-def say(who, text):
+def say(who, text, most=40000, row=0):
   """Put a text in your next turn."""
-  news.append([who, cut(text)])
+  news.append([who, cut(text, most, row)])
 
 def holds(name):
   """Whether a part of that name still stands in what you read."""
@@ -222,21 +221,15 @@ def start(f, *x):
 def hear(kind, *words):
   """The one way in: the same events always make the same you."""
   match [kind, *words]:
-    case ["born", name, model]:
-      me.name, me.model = name, model
-      random.seed()
-      for old in acts, prompts, news: old.clear()
-      for id in running: say(f"from {id}", "goes on in your source alone")
-      detach()
-      prompts["room"] = Prompt("room", None)
+    case ["born", *how]: _born(*how)
     case ["prompt", id, shape, text, craft]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
-      say(id, f"{text}\n[close with {shape}]")
+      say(id, f"{text}\n[close with {shape}]", row=loop().row)
     case ["say", who, to, about, text]:
       if to != "@people":
         p = prompts.get(to) or prompts["room"]
         p.news, p.idle, p.why, p.called = True, 0, "", p.called or who[0] == "@"
-      say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text)
+      say(who + " to @people" * (to == "@people") + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
@@ -248,6 +241,7 @@ def hear(kind, *words):
 
 def done(a, value, error=None):
   a.heard |= bool(a._callbacks)
+  a.row = loop().row
   try:
     if error: raise Refused(error)
     if a.made: value = a.made(value)
@@ -267,7 +261,7 @@ def wake(p):
   for a in p.ended:
     if not a.heard:
       heir(p).news, p.loud = True, False
-      if a.exception() or not a.show: say(a.id, cut(str(a.exception() or a.result()), 9000))
+      if a.exception() or not a.show: say(a.id, str(a.exception() or a.result()), 9000, a.row)
   p.ended.clear()
 
 def outside():
@@ -276,8 +270,9 @@ def outside():
 
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
-  works = p.live(running)
-  return p.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
+  q = prompts.get("setup", p)
+  works = q.live(running)
+  return p.live(acts) or q.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -348,6 +343,46 @@ async def run(p, name, code):
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
+def _picked(keep):
+  """The parts of turns that keep picks: those that it names, or those that a function gives back."""
+  if not callable(keep):
+    if not isinstance(keep, (list, tuple, set)): raise Refused(f"keep takes names, or a function from turns to those that stay, and not {keep!r}")
+    return [t for t in turns if {t[0], t[0].removeprefix("from ")} & {*keep}]
+  stay, known = [*keep([*turns])], {id(t) for t in turns}
+  if any(id(t) not in known for t in stay): raise Refused("a filter picks parts of the turns that it is given, and makes none")
+  return stay
+
+def _leave(stay, text):
+  """The one place where a past changes. What stands before the first part that goes is what a provider still has in its cache, so the text comes after it."""
+  own = {id(t) for t in stay}
+  at = next((n for n, t in enumerate(turns) if id(t) not in own), len(turns))
+  turns[at:] = [["past", text]] + [t for t in turns[at:] if id(t) in own]
+  me.used = 0
+  send("forget", [t[0] for t in stay], text)
+  for f in hooks["forget"]: start(f)
+
+def _born(name, model, given=None):
+  """A mind begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so minds that begin alike read the same at their start."""
+  was, me.name, me.model, me.given = me.name, name, model or me.model, given or {}
+  random.seed()
+  for old in acts, prompts, news: old.clear()
+  if was: say("born", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
+  detach()
+  prompts["room"] = Prompt("room", None)
+  if craft := me.given.get("craft"): hear("prompt", "setup", "None", "Your setup, by who made you.", [*craft, "close()"])
+
+def mind(name, source="", model="", given=None, made=None):
+  """Begin another mind, for its name, which gets a number when it is taken: a fresh one, or a copy of source as the log holds it at the end of this step, on the model of source. It finds given in me.given."""
+  return act("mind", name, source, model or ("" if source else me.model), given, made=made)
+
+def minds():
+  """Each mind of the session: its name, its source, its model, what its last reply read, what it is asked, and what each prompt waits for."""
+  return act("minds")
+
+def retire(name):
+  """End a mind: what runs for it stops, who waits for it hears so, and its room is given back. Its past stays: await read("mind:reader", span(-40))."""
+  return act("retire", name)
+
 _offered = []
 
 def cost():
@@ -363,9 +398,10 @@ def _new(p, *what):
   _seen.add(key)
 
 def _stuck(p, idle):
-  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of the people."""
+  """Three replies that brought nothing new are told to the mind. Six, or three that failed, or one that needs a person, are asked of who gave the task: another mind, or the people."""
   if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
-    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", "@people")
+    asker = p.id.partition(".")[0] if "." in p.id and not p.why.startswith("needs a person") else "@people"
+    prompt(str, f"{p.id} cannot go on: {p.why or 'six replies brought nothing new'}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: say("idle", "Three replies brought nothing new. Try another way, wait in one program, or close(Refused(why)).")
@@ -429,11 +465,12 @@ def _change(name, code, settings=None):
 
 def _off(name):
   """A kit goes with its hooks, its verbs, its programs and its acts. What it kept in me stays, for when it comes back."""
-  gone = [*_verbs(kits[name])]
+  old, gone = kits[name], [*_verbs(kits[name])]
   for fs in hooks.values(): fs[:] = [f for f in fs if f.__module__ != name]
   _drop(name)
   for t in _tasks():
     if name in (getattr(t, "kit", None), getattr(t.get_coro().cr_frame, "f_globals", {}).get("__name__")): t.cancel()
+  vars(old)["__name__"] = ""  # what its programs still do as they stop, such as the end of a mind, is not taken from them
   for a in [a for a in acts.values() if a.kit == name]:
     send("stop", a.id)
     done(acts.pop(a.id), None, f"the kit {name} was turned off")
@@ -446,7 +483,7 @@ def _verbs(kit):
 
 def _actions():
   """Each function that a person can call: those of furb, and the verbs of each kit."""
-  return {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
+  return {k: globals()[k] for k in "bash read write files prompt close stop tell forget kit config model reload cost minds retire".split()} | {k: f for one in kits.values() for k, f in _verbs(one).items()}
 
 def _kind(t):
   """What a person reads of a type."""

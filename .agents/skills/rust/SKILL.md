@@ -58,7 +58,8 @@ A person reads this code, not only an agent. He opens a crate at its `lib.rs`, a
 - The private module is a child of the contract, so it reaches the private fields of a contract type. Never widen a field for it.
 - The contract holds all that a caller must know, once: what a thing is for, its rules, what comes first, what an error means, with a link to each item that it names. What only its maker must know stands in the private module.
 - Write it for a person: first what it is for, then how it behaves, with one word for one thing, and a real example where the signature leaves a doubt.
-- What no other crate uses is not public. The compiler names no unused public item, so look for them.
+- What no other crate uses is not public.
+- `check/contracts.py` holds the rules on `pub`, on `pub use`, on bodies and on unused items, and `check/all.py docs` each link and example. Whether a person understands the text, only a fresh reader shows: give one the `lib.rs` alone, and ask what a user would ask.
 
 ```rust
 //! Commands that outlive the daemon that started them.
@@ -67,7 +68,7 @@ A person reads this code, not only an agent. He opens a crate at its `lib.rs`, a
 
 mod keeper;
 
-/// Asks the job in `folder` to stop. It stays open until [`end`] gives its end.
+/// Asks the job in `folder` to stop. It stays open until [`run`] gives its end.
 pub fn stop(folder: &Path) -> io::Result<()> {
     keeper::stop(folder)
 }
