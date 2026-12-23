@@ -14,6 +14,7 @@ Each scenario starts the real `furb` in a folder of its own, with a script in pl
 # ///
 import base64, concurrent.futures, fcntl, getpass, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
+import motion
 
 from kills import ROOT
 FURB = pathlib.Path(os.environ.get("FURB_BIN", ROOT / "target/debug/furb"))
@@ -22,10 +23,14 @@ LAST = 15 if sys.argv[-1][-1:] == "!" else 90  # seconds that a wait may take be
 STILL = 300  # seconds that a whole scenario may take, since a call that blocks meets no bound of a wait
 FREE = os.getloadavg()[0] < os.cpu_count()  # a time is judged only where a core is free, and told everywhere
 SCRIPT = '''#!/usr/bin/env python3
-import json, os, sys
+import json, os, sys, time
 ask = json.load(open("ask.json"))
 words = open(os.path.join(os.path.dirname(os.path.abspath(sys.argv[0])), "words")).read().split("\\n---\\n")
-print(json.dumps({"text": words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]}))
+text = words[min(sum(name.startswith("reply") for name, _ in ask["history"]), len(words) - 1)]
+if text.startswith("# slowly\\n"):  # as a model writes, a few letters at a time
+  text = text[9:]
+  for at in range(0, len(text), 8): print(json.dumps({"text": text[at:at + 8]}), flush=True); time.sleep(0.02)
+else: print(json.dumps({"text": text}))
 print(json.dumps({"done": {"used": 1000}}))
 '''
 
@@ -42,7 +47,7 @@ OPEN = {}  # each window that runs, by the terminal that shows it
 
 class Window:
   """A window in a terminal of so many columns and rows, on a session of its own."""
-  paper, raw = None, b""
+  paper, raw, film = None, b"", None
   def __init__(self, base, wide=100, high=30, env={}, place=None):
     self.base, self.size = base, (wide, high)
     self.room, self.env, self.words, self.furb = base / "room", env, ["furb", *[place] * bool(place)], base / "furb" if (base / "furb").exists() else FURB
@@ -73,11 +78,13 @@ class Window:
       one = OPEN[fd]; one.modes = one.modes or got
       one.raw += got
       if one.paper and b"]11;?" in got: os.write(fd, f"\x1b]11;rgb:{'/'.join(one.paper[i:i + 2] * 2 for i in (1, 3, 5))}\x07".encode())
+      if one.film: one.film.take(got); continue
       one.stream.feed(re.sub(rb"\x1b\[[<>=?][\d;]*[a-zA-Z]", b"", got))
     return self.fd in ready
   def type(self, text):
     """Give keys, and read while they wait: a window whose output nobody takes takes no key either, so a write that blocked here would wait for ever."""
     keys = text.encode()
+    if self.film: self.film.key(text)
     while keys:
       try: keys, wait = keys[os.write(self.fd, keys[:512]):], 0
       except BlockingIOError: wait = 0.01
@@ -116,6 +123,7 @@ class Window:
     """What the window gave to the clipboard last."""
     got = re.findall(rb"\x1b\]52;c;([^\x07]*)\x07", self.raw)
     return base64.b64decode(got[-1]).decode() if got else None
+  def fill(self, many): fill(self, many)
   def frames(self): return self.raw.count(b"\x1b[?2026h")
   def session(self): return pathlib.Path(glob.glob(str(self.base / "home/sessions/*"))[0])
   def daemon(self):
@@ -853,6 +861,7 @@ say("heard")''',
   "pi": 'print(await bash("echo hi"))\nawait bash("sleep 2")\n---\nawait bash("sleep 1")',
 }
 SCENARIOS = {f.__name__: f for f in (rewinds, draft, once, speaks, promises, keys, scrolls, pasted, widget, sizes, asks, signs, people, settings, wishes, pi, mouse, copies, tall, order, codes, draws, colors, beside, trust, newer)}
+for name, play in motion.SCENARIOS.items(): SCENARIOS[name], WORDS[name], PLANTS[name] = lambda w, play=play: play(w, FREE), motion.WORDS.get(name, 'say("heard")'), motion.PLANTS[name][1]
 BARE = {"asks"}  # what the core shows with no kit, where one shows it in its own way
 for path in sorted(ROOT.glob("kits/*/check.py")):  # what a kit shows is checked by its own
   exec(compile(path.read_text(), str(path), "exec"), kit := {})
@@ -916,8 +925,9 @@ def main():
       bad += planted
       print(f"{name}: " + ("NOT SEEN, what was planted" if planted else f"holds ({time.monotonic() - began:.1f} s)"), flush=True)
     except AssertionError as why:
-      bad += not planted
-      print(f"{name}: sees what was planted: {str(why).splitlines()[0][:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
+      sees = motion.PLANTS[name][0] if planted and name in motion.PLANTS else ""
+      bad += not planted or not any(line.startswith(sees) for line in str(why).split("\n"))
+      print(f"{name}: sees what was planted: {next((line for line in str(why).splitlines() if line.startswith(sees)), "ANOTHER FAULT ALONE, " + str(why))[:120]}" if planted else f"{name}: FAULT {str(why)[:3000]}", flush=True)
     except Still as why:
       bad += 1
       print(f"{name}: FAULT {why}", flush=True)
