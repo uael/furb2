@@ -20,10 +20,10 @@ def play(folder):
   words, sky = sys.argv, json.loads((folder / "sky").read_text())
   with open(folder / "met", "a") as met: met.write(sky + "\n")
   tell = lambda **event: print(json.dumps(event), flush=True)
-  fails = lambda why, status=None: say(type="result", is_error=True, result=why, api_error_status=status)
+  fails = lambda why, status=None: tell(type="result", is_error=True, result=why, api_error_status=status)
   if sky == "both" or sky == "limit" and os.environ["CLAUDE_CODE_OAUTH_TOKEN"] == "a":
     window = {"status": "rejected", "resetsAt": int(time.time()) + 2}
-    say(type="rate_limit_event", rate_limit_info={**window, "unifiedWindows": {"five_hour": window}})
+    tell(type="rate_limit_event", rate_limit_info={**window, "unifiedWindows": {"five_hour": window}})
     return fails("You have hit your limit")
   if sky == "offline": return fails("API Error: Connection error.")
   if sky == "busy": return fails("API Error: 529", 529)
@@ -36,13 +36,13 @@ def play(folder):
   code = f"""n{item[1]} = globals().get("n{item[1]}", 0) + 1
 try: await bash(f"sleep 0.1; echo {item[1]}.{{n{item[1]}}} >> out.txt") if n{item[1]} < 4 else answer({int(item[1]) * 7}, "{whose}")
 except Refused: await bash(f"grep -qx {item[1]}.{{n{item[1]}}} out.txt || echo {item[1]}.{{n{item[1]}}} >> out.txt")""" if item else "say('I read it')"
-  stream = lambda **event: say(type="stream_event", event=event)
+  stream = lambda **event: tell(type="stream_event", event=event)
   stream(type="message_start", message={"usage": {"input_tokens": 9}})
   for piece in (code[:40], code[40:]):
     stream(type="content_block_delta", delta={"type": "text_delta", "text": piece})
     if sky == "cut": return
   stream(type="message_delta", delta={"stop_reason": "end_turn"}, usage={"output_tokens": 6})
-  say(type="result", is_error=False, total_cost_usd=0.01, modelUsage={"m": {"contextWindow": 200000}})
+  tell(type="result", is_error=False, total_cost_usd=0.01, modelUsage={"m": {"contextWindow": 200000}})
 
 if sys.argv[1:2] == ["play"] and sys.argv[-1] == "status": sys.exit(print("{}"))
 if sys.argv[1:2] == ["play"]: sys.exit(play(pathlib.Path(sys.argv[2])))
@@ -75,7 +75,7 @@ stall = {quiet + 1.5}
     """Say all that was said once more, as a client does after each start, and give the connection."""
     link = socket.socket(socket.AF_UNIX)
     try:
-      link.connect(str(self.place / "door"))
+      link.connect(str(self.place / "socket"))
       link.sendall("".join(json.dumps(line) + "\n" for line in [{"who": "abel"}, *self.lines]).encode())
       return link
     except OSError: link.close()
@@ -116,7 +116,7 @@ stall = {quiet + 1.5}
     keepers = {pid: command for pid, _, command in table if f" keep {self.place}" in command or " keep " in command and str(self.place) in command}
     asks = [pid for pid, over, _ in table if ".reply" in keepers.get(over, "")]
     kind = self.chance.choice(["daemon", "supervisor", "asks the model"])
-    if kind == "daemon": self.end(); self.start(); self.until("door", 60, self.say).close()  # as a client does
+    if kind == "daemon": self.end(); self.start(); self.until("socket", 60, self.say).close()  # as a client does
     elif some := {"supervisor": [*keepers], "asks the model": asks}[kind]:
       try: os.kill(int(self.chance.choice(some)), signal.SIGKILL)
       except ProcessLookupError: return
@@ -136,7 +136,7 @@ stall = {quiet + 1.5}
     agents, began, sky, blow = ["main", "east", "west"], time.monotonic(), 0, 2
     self.lines = [{"key": f"created {name}", "to": "main", "command": f"/start_agent {name}"} for name in agents[1:]]
     self.start()
-    self.until("door", 120, self.say).close()
+    self.until("socket", 120, self.say).close()
     self.until("agents", 60, lambda: len(self.rows("select 1 from log where key = 'created'")) == 3)
     while (now := time.monotonic() - began) < seconds and not self.wrong:
       if now > sky: self.sky(self.chance.choice(self.skies)); sky = now + self.chance.uniform(0.3, 2.5)
@@ -148,7 +148,7 @@ stall = {quiet + 1.5}
     """The sky is clear, and a person answers what was asked of him."""
     self.sky("clear")
     self.start() if self.daemon.poll() is not None else None
-    self.until("door", 60, self.say).close()
+    self.until("socket", 60, self.say).close()
     began = time.monotonic()
     while not self.wrong:
       got, names = self.answers()

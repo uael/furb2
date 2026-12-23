@@ -314,7 +314,7 @@ def attempt(ask, settings):
   """Ask once, and give the end of the reply with what its thought is kept by. The name of the agent and its first turn keep a conversation on
   the host that holds its cache."""
   service = serves(ask['model'], settings)
-  key, url, router = secret(service, say), service['url'], service['name'] == 'openrouter'
+  key, url, router = secret(service, to_inbox), service['url'], service['name'] == 'openrouter'
   heads = dict({'Content-Type': 'application/json', 'X-Title': 'furb'}, **{'Authorization': 'Bearer ' + key} if key else {})
   name, effort = re.fullmatch(r'[^/]+/(.+?)(?:/(%s))?' % EFFORTS, ask['model']).groups()
   if router and '/' not in name:

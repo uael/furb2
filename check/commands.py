@@ -46,13 +46,15 @@ def begun(texts):
 def reply(walk): return next(n for n, a in walk.open.items() if a[0] == "reply")
 
 def settle(walk, keep):
-  """End each call but a reply, and let the clock run."""
+  """End each call but a reply, and let the clock run once none is open, since a kit may set it for what lasts."""
   for _ in range(40):
-    for name, (kind, _, words) in [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]:
+    ends = [(n, a) for n, a in walk.open.items() if a[0] != "reply" and n not in keep]
+    for name, (kind, _, words) in ends:
       if name not in walk.open: continue
       if kind == "kit": walk.takes(name, words[0])
       elif kind == "ask": walk.give(name, next(v for v in (7, "some", True, ["a"], [["a"], "some"]) if walk.kernel.fits(v, eval(words[1], {"typing": typing}))))
       else: walk.give(name, walk.good(kind, words))
+    if ends: continue
     if walk.clock is not None: walk.tick()
     if walk.clock is None and all(a[0] == "reply" or n in keep for n, a in walk.open.items()): return
   raise Exception(f"these never end: {walk.open}")
@@ -91,7 +93,7 @@ def faults(texts):
   walk, bad, seen = begun(texts), [], Counter()
   for name, f in walk.furb._actions().items():
     if not (inspect.getdoc(f) or "").strip(): bad.append(f"{name} has no first line, so nobody could be offered it")
-    ends = []
+    ends, end = [], ""
     for line, words in cases(walk, name, f):
       try: (sent, (how, end)), (came, answers) = called(texts, name, words), given(texts, line)
       except Broken as why: bad.append(f"{line}: {why}"[:700]); continue

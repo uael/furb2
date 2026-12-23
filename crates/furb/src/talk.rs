@@ -4,10 +4,28 @@ use furb_machine::job::{self, Supervisor};
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde::Deserialize as _;
 use serde_json::{Value, json};
-use std::{env, io::{self, Write as _}, path::Path};
+use std::{env, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
 
 fn note(text: &str) -> Result<()> {
   writeln!(io::stderr(), "furb: {text}").map_err(|why| Fault::File("stderr".to_owned(), why))
+}
+
+/// All that comes by a pipe or from a file, and nothing from a terminal. A pipe that stays open is said, since this process then waits.
+#[expect(clippy::disallowed_methods, reason = "nothing else can end a wait for a pipe, and this process has nothing else to do")]
+pub(crate) fn piped() -> Result<String> {
+  if io::stdin().is_terminal() {
+    return Ok(String::new());
+  }
+  let (gives, takes) = mpsc::channel();
+  thread::spawn(move || gives.send(io::read_to_string(io::stdin())));
+  let got = match takes.recv_timeout(Duration::from_secs(2)) {
+    Err(RecvTimeoutError::Timeout) => {
+      note("it waits for the end of its input: </dev/null gives it none")?;
+      takes.recv().map_err(io::Error::other)
+    }
+    got => got.map_err(io::Error::other),
+  };
+  got.flatten().map_err(|why| Fault::File("the input".to_owned(), why))
 }
 
 /// Ask the main agent, and print its answer, or end with why it cannot give one.
