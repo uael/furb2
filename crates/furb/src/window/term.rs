@@ -4,8 +4,8 @@ use rustix::{io::{self as calls, Errno}, termios::{self, OptionalActions, Termio
 use std::{io::{self, IsTerminal as _, Stdin, Write as _}, path::Path};
 
 /// The other screen, paste as one text, the mouse with its drags, the focus, wide signs as one, the size as it changes, keys with
-/// their names, and what color the paper has.
-const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>1u\x1b[2J";
+/// their names and with their release, and what color the paper has.
+const ENTER: &str = "\x1b[?1049h\x1b[?2004h\x1b[?1000h\x1b[?1002h\x1b[?1006h\x1b[?1004h\x1b[?2027h\x1b[?2048h\x1b[?2031h\x1b[>3u\x1b[2J";
 const LEAVE: &str = "\x1b]7501;state=clear\x1b\\\x1b[<u\x1b[?2031l\x1b[?2048l\x1b[?2027l\x1b[?1004l\x1b[?1006l\x1b[?1002l\x1b[?1000l\x1b[?2004l\x1b[0m\x1b[?25h\x1b[?1049l";
 const PAPER: &str = "\x1b]11;?\x1b\\";
 const PASTE_ENDS: &[u8] = b"\x1b[201~";
@@ -14,11 +14,17 @@ pub(crate) struct Term {
   stdin: Stdin,
   was: Termios,
   rest: Vec<u8>,
+  /// The last sign that was typed.
+  sign: String,
 }
 
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum Input {
   Key(String),
+  /// A key that went up again. A terminal that does not tell it gives none.
+  Release(String),
+  /// The last sign came once more, since its key is still down.
+  Again,
   Text(String),
   Paste(String),
   Mouse { what: &'static str, x: usize, y: usize },
@@ -44,7 +50,7 @@ impl Term {
     let mut raw = was.clone();
     raw.make_raw();
     termios::tcsetattr(&stdin, OptionalActions::Now, &raw).map_err(at)?;
-    let term = Self { stdin, was, rest: Vec::new() };
+    let term = Self { stdin, was, rest: Vec::new(), sign: String::new() };
     term.write(ENTER.as_bytes())?;
     term.ask()?;
     Ok(term)
@@ -81,8 +87,14 @@ impl Term {
     let mut got = Vec::new();
     while let Some((input, size)) = next(&self.rest) {
       self.rest.drain(..size);
-      if input != Input::Nothing {
-        got.push(input);
+      match input {
+        Input::Nothing => {}
+        Input::Again => got.push(Input::Text(self.sign.clone())),
+        Input::Text(text) => {
+          self.sign = text.chars().next_back().map_or_else(String::new, String::from);
+          got.push(Input::Text(text));
+        }
+        input @ (Input::Key(_) | Input::Release(_) | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned) => got.push(input),
       }
     }
     Some(got)
@@ -125,7 +137,7 @@ fn next(bytes: &[u8]) -> Option<(Input, usize)> {
             return Some((Input::Key(format!("alt+{}", if sign == ' ' { "space".to_owned() } else { sign.to_string() })), 1 + sign.len_utf8()));
           }
           Input::Key(name) => Input::Key(format!("alt+{name}")),
-          other @ (Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
+          other @ (Input::Release(_) | Input::Again | Input::Paste(_) | Input::Mouse { .. } | Input::Focus(_) | Input::Paper(_) | Input::Turned | Input::Nothing) => other,
         };
         Some((input, size + 1))
       }
@@ -194,7 +206,9 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
     return Some((moused(mouse, last), size));
   }
   let numbers: Vec<u32> = words.split(';').map(|word| word.split(':').next().and_then(|word| word.parse().ok()).unwrap_or(0)).collect();
-  let (one, mods) = (numbers.first().copied().unwrap_or(0), numbers.get(1).copied().unwrap_or(0));
+  // Caps lock and num lock are held beside each key and change no name.
+  let (one, mods) = (numbers.first().copied().unwrap_or(0), numbers.get(1).map_or(0, |mods| (mods.saturating_sub(1) & 0b11_1111) + 1));
+  let event = words.split(';').nth(1).and_then(|word| word.split(':').nth(1)).unwrap_or_default();
   let input = match (last, one) {
     (b'~', 200) => {
       let text = bytes.get(size..)?;
@@ -223,6 +237,13 @@ fn sequence(bytes: &[u8]) -> Option<(Input, usize)> {
     _ if words.starts_with('?') => Input::Nothing,
     _ => letter(last, mods),
   };
+  let input = match (event, input) {
+    ("2", Input::Text(_)) => Input::Again,
+    ("3", Input::Key(name)) => Input::Release(name),
+    ("3", Input::Text(sign)) => Input::Release(if sign == " " { "space".to_owned() } else { sign }),
+    ("3", _) => Input::Nothing,
+    (_, input) => input,
+  };
   Some((input, size))
 }
 
@@ -232,7 +253,7 @@ fn named(code: u32, mods: u32) -> Input {
     9 => held("tab", mods),
     13 | 57414 => held("enter", mods),
     27 => held("esc", mods),
-    32 => held("space", mods),
+    32 if mods > 2 => held("space", mods),
     127 => held("backspace", mods),
     57344..=63743 => Input::Nothing,
     _ => match char::from_u32(code) {
@@ -287,6 +308,14 @@ mod tests {
     let names = ["enter", "shift+enter", "alt+left", "alt+b", "ctrl+c", "ctrl+c", "shift+tab", "backspace", "f1", "delete", "esc"];
     let want: Vec<Input> = [Input::Text("hé".to_owned())].into_iter().chain(names.map(key)).collect();
     assert_eq!(all(bytes), (want, 4));
+  }
+
+  #[test]
+  fn a_key_that_goes_up_is_no_second_press() {
+    let up = |name: &str| Input::Release(name.to_owned());
+    let bytes = b"\x1b[32;1:3u\x1b[97;1:3u\x1b[97;65:3u\x1b[99;5:3u\x1b[1;1:3D\x1b[3;1:3~\x1b[1;1:2D\x1b[32;1:2u\x1b[32;1u\x1b[57441;2:3u";
+    let want = [up("space"), up("a"), up("a"), up("ctrl+c"), up("left"), up("delete"), Input::Key("left".to_owned()), Input::Again, Input::Text(" ".to_owned()), Input::Nothing];
+    assert_eq!(all(bytes), (want.into(), 0));
   }
 
   #[test]

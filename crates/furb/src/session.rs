@@ -633,7 +633,10 @@ impl Session {
     if !names.contains(&name) {
       return Some(if names.is_empty() { format!("{mind} began on an older furb, which knows no command") } else { format!("no command has the name /{name}{}", near(name, names.into_iter())) });
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
+    let rest = rest.trim();
+    let rest = rest.strip_prefix("place=").and_then(|rest| rest.split_once(char::is_whitespace)).map_or(rest, |(_, rest)| rest.trim());
+    let rest = rest.rsplit_once(char::is_whitespace).filter(|(_, last)| last.starts_with("place=")).map_or(rest, |(rest, _)| rest);
+    let (key, value) = rest.split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
   }
 

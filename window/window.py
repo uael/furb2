@@ -9,7 +9,8 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
   @part("act bash")    the look of one kind of act. "act <kind>" goes before "act".
   @command             a function that a person calls as /name words. Its first line is its help.
   @key("ctrl+g")       runs at a key. It gives False to pass the key on.
-  @on("fact")          hears each event of that kind.
+  @on("fact")          hears each event of that kind, such as "release" with the name of a key that went up.
+  Program("ear.py", f) runs a file of the kit where the person sits, for a microphone or a browser, and gives f each line of JSON that it writes.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
@@ -132,6 +133,7 @@ def load(name, code):
   finally: loading = "furb"
   at = next((i for i, m in enumerate(before) if m[0] == name), len(before))
   made[:] = before[:at] + made + [m for m in before[at:] if m[0] != name]
+  for one in [one for one in programs.values() if one.kit == name]: one.heard = lambda line: None; one.end()
   dialogs[:] = [d for d in dialogs if getattr(d, "__globals__", {}).get("__name__") != name]
   if code: kits[name] = code
   else: kits.pop(name, None)
@@ -278,6 +280,24 @@ async def sure(title): return await Dialog(title, ["yes", "no"]).done == "yes"
 async def ask(title, value="", lines=False, hint=""):
   """Ask for a text, of several lines when lines is set."""
   return await Dialog(title, None, value, lines, hint).done
+
+# A program of a kit, where this person sits: his microphone, his camera or his browser is there, and the session can run elsewhere.
+
+programs = {}
+class Program:
+  """A file of the folder of a kit that runs beside this window, in ~/.furb/state/<kit>. heard(line) gets each line of JSON that it writes, and
+  heard(None) its end, with why it failed in .why. It ends when what it reads does: after end(), with this window, or with the version of the
+  code that started it. Between its lines {"busy": true} and {"busy": false} no newer furb takes the place of this window. A kit that came
+  with the folder of a project starts one only when this person turned it on for that folder in his own file."""
+  why = ""
+  def __init__(self, file, heard, *words):
+    self.kit, self.file, self.heard = getattr(heard, "__func__", heard).__globals__["__name__"], file, heard
+    me.count += 1
+    self.name = f"program{me.count}"
+    programs[self.name] = self
+    do("start", self.name, self.kit, file, [str(w) for w in words])
+  def say(self, **line): do("give", self.name, line)
+  def end(self): do("end", self.name)
 
 # The session, from its facts alone.
 
@@ -474,6 +494,13 @@ def hear(kind, *x):
       do("send", {"who": me.who, "facts": me.n, **({} if me.n else {"last": 400})})
       for one in state("sent").values(): do("send", one["line"])
     case ["lost", why]: me.linked, me.why, me.asking = False, why, False
+    case ["said", name, what] if name in programs: call(f"a program of {programs[name].kit}", programs[name].heard, what)
+    case ["ended", name, why] if name in programs:
+      one = programs.pop(name)
+      one.why = why
+      if why: notice(f"{one.file} of {one.kit} ended: {why}", "bad", 20)
+      call(f"a program of {one.kit}", one.heard, None)
+    case ["newer"]: notice("a newer furb takes over as soon as " + " and ".join(sorted({one.kit for one in programs.values()})) + " is done", stay=2)
     case ["paper" | "focused" as name, value]: setattr(me, name, value)
     case ["note", said]: notice(said, "bad", 30)
     case ["key", name]: press(name)

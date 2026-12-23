@@ -1,11 +1,13 @@
 //! window: what a person sees when he types `furb`. Its parts are Python in a heap of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
 mod draw;
+mod program;
 mod term;
 
 use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
 use compio::runtime::Runtime;
 use draw::Painter;
+use program::Program;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
@@ -69,6 +71,8 @@ struct Window<'a> {
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
+  /// What the parts of the kits started here, by the name that they gave it.
+  programs: BTreeMap<String, Program>,
   /// The build that this process runs, by the time of its file.
   build: Option<SystemTime>,
 }
@@ -129,7 +133,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, programs: BTreeMap::new(), build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -237,10 +241,18 @@ impl Window<'_> {
     if let Link::Down { next, .. } = &self.link {
       due = due.min(*next);
     }
+    if self.programs.values().any(|one| one.output().is_none()) {
+      due = due.min(now + program::ENDS);
+    }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
     if let Link::Up { stream, out, .. } = &self.link {
       both.push(PollFd::new(stream, if out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT }));
+    }
+    let linked = both.len();
+    for one in self.programs.values() {
+      both.extend(one.output().map(|output| PollFd::new(output, PollFlags::IN)));
+      both.extend(one.input().map(|input| PollFd::new(input, PollFlags::OUT)));
     }
     match poll(&mut both, Some(&wait)) {
       Ok(_) | Err(Errno::INTR) => {}
@@ -263,18 +275,22 @@ impl Window<'_> {
       self.term.ask()?;
     }
     let typed = typed.into_iter().map(|input| self.said(input).to_string()).collect();
-    Ok((typed, if ready.get(1) == Some(&true) { self.hear() } else { Vec::new() }))
+    let mut heard = if linked > 1 && ready.get(1) == Some(&true) { self.hear() } else { Vec::new() };
+    heard.extend(self.programs.iter_mut().flat_map(|(name, one)| one.hear(name)));
+    self.programs.retain(|_, one| !one.ended());
+    Ok((typed, heard))
   }
 
   fn said(&mut self, input: Input) -> Value {
     match input {
       Input::Key(name) => json!(["key", name]),
+      Input::Release(name) => json!(["release", name]),
       Input::Text(text) => json!(["type", text]),
       Input::Paste(text) => json!(["paste", text]),
       Input::Mouse { what, x, y } => self.moused(what, x, y),
       Input::Focus(here) => json!(["focused", here]),
       Input::Paper(color) => json!(["paper", color]),
-      Input::Turned | Input::Nothing => json!(["nothing"]),
+      Input::Turned | Input::Again | Input::Nothing => json!(["nothing"]),
     }
   }
 
@@ -338,9 +354,13 @@ impl Window<'_> {
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
     let new = built();
+    let busy = self.programs.values().any(Program::busy);
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
-      self.goes = Goes::Over;
-      return Ok(());
+      if !busy {
+        self.goes = Goes::Over;
+        return Ok(());
+      }
+      self.next.push(json!(["newer"]).to_string());
     }
     let size = self.term.size();
     if size != self.size {
@@ -349,7 +369,7 @@ impl Window<'_> {
       self.next.push(json!(["size", size.0, size.1]).to_string());
     }
     let new = match texts(self.here) {
-      Ok(new) if new != self.texts => new,
+      Ok(new) if new != self.texts && (!busy || new.base == self.texts.base) => new,
       Ok(_) => return Ok(()),
       Err(why) => {
         self.next.push(json!(["note", why.to_string()]).to_string());
@@ -376,6 +396,7 @@ impl Window<'_> {
     let old = fs::read(self.here.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
     self.heap = fresh(self.here, &self.runtime, &self.guest, &self.texts)?;
     self.next.clear();
+    self.programs.clear();
     if matches!(self.link, Link::Up { .. }) {
       self.link = Link::Down { child: None, next: 0.0 };
     }
@@ -457,9 +478,29 @@ impl Window<'_> {
         self.term.write(said.as_bytes())?;
       }
       "quit" => self.goes = Goes::Out,
+      "start" | "give" | "end" => self.program(act),
       other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
     }
     Ok(())
+  }
+
+  /// Start a program of a kit beside this window, give it a line, or end it by the end of what it reads.
+  fn program(&mut self, act: &Value) {
+    let word = |at: usize| act.get(at).and_then(Value::as_str).unwrap_or_default();
+    let name = word(1).to_owned();
+    match word(0) {
+      "start" => {
+        let words = act.get(4).and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str);
+        let (shipped, config) = (&self.here.shipped, self.here.config());
+        let kit = config.trusts(shipped, &self.here.home, word(2)).map_err(Fault::Refused);
+        match kit.and_then(|kit| Program::start(&kit.folder, word(3), words, &shipped.home.join("state").join(word(2)))) {
+          Ok(one) => { self.programs.insert(name, one); }
+          Err(why) => self.next.push(json!(["ended", name, why.to_string()]).to_string()),
+        }
+      }
+      "give" => if let Some(one) = self.programs.get_mut(&name) { one.give(act.get(2).unwrap_or(&Value::Null)) },
+      _ => if let Some(one) = self.programs.get_mut(&name) { one.end() },
+    }
   }
 
   /// Write what the parts keep once its time came. It stays in memory too, since it says what a person sent.
