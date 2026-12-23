@@ -3,6 +3,7 @@
 
 Run it with no argument, after a build of furb. It also runs the cases on copies with a planted fault, each of which must fail.
 Name cases to run those alone, with the faults that they see.
+With --tck FOLDER it runs the official kit of the protocol, a clone of agentclientprotocol/acp-tck, in some 3 minutes. More words go to that kit.
 """
 import concurrent.futures, json, os, queue, shutil, signal, socket, subprocess, sys, tempfile, threading, time
 
@@ -420,6 +421,23 @@ PLANTED = [  # the case that sees it, what stands in agent.py, and what stands t
 ]
 
 
+def conforms(program, tck, more):
+  """The official kit starts each session in a folder of its own, so the script that plays the model stands in the settings of the person."""
+  place, home = Place(program), None
+  try:
+    home, kit = os.path.join(place.base, 'h'), os.path.join(place.work, '.furb/kits/scripted')
+    with open(os.path.join(kit, 'model.py'), 'w') as file:
+      file.write(MODEL.replace("plays[turns[at][1].split('\\n[close with')[0].split()[-1]]", "plays.get(turns[at][1].split('\\n[close with')[0].split()[-1], plays['short'])"))
+    shutil.move(os.path.join(place.work, '.furb'), home)
+    env = [word for name in ('HOME', 'FURB_HOME', 'FURB_ROOT', 'USER') for word in ('--agent-env', '%s=%s' % (name, place.env[name]))]
+    return subprocess.run(['uv', 'run', 'acp-tck', '--agent-cwd', place.work, '--timeout', '20', '--test-timeout', '60', '--cancel-prompt', 'Be slow', *more, *env, '--', sys.executable, program], cwd=tck).returncode
+  finally:
+    for line in subprocess.run(['ps', '-axo', 'pid=,command='], capture_output=True, text=True).stdout.splitlines():
+      if FURB + ' serve ' in line and '/acp-tck-' in line:
+        os.kill(int(line.split()[0]), signal.SIGTERM)
+    place.end()
+
+
 def fails(case, program):
   place = Place(program)
   try:
@@ -432,6 +450,8 @@ def fails(case, program):
 
 def main(names):
   program, bad = os.path.join(HERE, 'agent.py'), 0
+  if names[:1] == ['--tck']:
+    return conforms(program, names[1], names[2:])
   with open(program) as file:
     source = file.read()
   cases = [case for case in CASES if not names or case.__name__ in names]
