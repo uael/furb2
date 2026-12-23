@@ -127,6 +127,14 @@ def rests(texts, Walk):
   w.command("/prove wish1"); w.settle()
   if told("You rest") != 2: return "a person ended one wish, and the agent does not go on with the other"
 
+def copied(texts, Walk):
+  """What a person said to an agent is sorted by that one, and its copy is told to sort only what is said to itself."""
+  w = _begun(texts, Walk)
+  w.say(""); w.settle(); w.copy(); w.settle()
+  w.say(""); w.settle(); w.does("say('hello')"); w.say(""); w.settle()
+  told = [text for name, text in w.furb.history if name == "wishes" and "stands on no list" in text]
+  if len(told) != 1 or "message 1" not in told[0] or "message 0" in told[0]: return f"the copy is told {told}"
+
 def apart(texts, Walk):
   """What a command of a person left to run keeps no agent from its rest, and its end wakes nobody."""
   w = _begun(texts, Walk); w.say(""); w.settle(); w.command("/run late = bash('late')")
@@ -258,4 +266,4 @@ def itself(texts, Walk):
   if len(rows(w)) != 1: return f"what furb said is a wish: {rows(w)}"
   if told := [text for name, text in w.furb.history + w.furb.inbox if name == "wishes" and "stands on no list" in text and "came back" in text]: return f"the agent is asked to sort what furb said: {told}"
 
-SCENES = {"furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}
+SCENES = {"furb itself speaks to an agent": itself, "a wish is said again, and somebody else ends it": gathers, "a rule for each folder": reaches, "one list for all worktrees": shares, "a wish comes while it is proved": raced, "a wish ends by a proof": proves, "an agent rests with a list": rests, "a copy goes on beside its source": copied, "an agent rests beside a command": apart, "a list lasts": lasts, "a note beside a list that is forgotten": noted, "only what a person said": owns, "changes at once": meets, "a broken list": broken}

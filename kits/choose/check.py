@@ -41,11 +41,13 @@ def _asks(texts, Walk, code, person=None, wait=0):
 def answers(texts, Walk):
   """Each answer that a person can give comes as it was given, and one of another answer_type leaves the question open."""
   one, some = "print('GOT', repr(await choose('which', {'a]': 'one', \"b's\": ['two', '# b']}, best='a]')))", "print('GOT', repr(await choose('which', ['a', 'b'], best=['a'], many=True)))"
-  for code, person, want in (one, "a]", "'a]'"), (one, "b's", '"b\'s"'), (one, "neither, but c", "'neither, but c'"), (one, ["a]"], None), (some, ["a", "b"], "['a', 'b']"), (some, ["b", "and c"], "['b', 'and c']"), (some, "a", None):
+  timed = one.replace("best='a]'", "best='a]', within=50")
+  for code, person, want in (timed, "a]", "'a]'"), (one, "b's", '"b\'s"'), (one, "neither, but c", "'neither, but c'"), (one, ["a]"], None), (some, ["a", "b"], "['a', 'b']"), (some, ["b", "and c"], "['b', 'and c']"), (some, "a", None):
     w, name, words, _ = _asks(texts, Walk, code, person)
     read = [t[1] for t in w.furb.history + w.furb.inbox if "GOT" in t[1] and t[0].startswith("from ")]
     if (want is None) != (name in w.open): return f"{person!r} leaves {[*w.open]} open"
     if want and read != [f"GOT {want}"]: return f"{person!r} is read as {read}, and not as {want}"
+    laws(w)
 
 def left(texts, Walk):
   """An answer that no program awaits is told with what was asked, and what a client can offer stands in the call."""
