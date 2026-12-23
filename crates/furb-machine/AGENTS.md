@@ -7,7 +7,7 @@ How to write its Rust stands in the skill `rust-io`. A number behind a way is it
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, but a command can close inherited descriptors. Test adoption with the leader still running after it closed them: a free lock alone is no proof of death. The command
+second lock, but a command can close inherited descriptors. So a free lock alone is no proof of death. The command
 writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
 that looks for it by the session that the killed one led needs `ps` and a guess (55).
 
@@ -16,7 +16,7 @@ an agent often looks at several things in one command, and a `grep` that finds n
 
 Each agent has a scratch folder of its own, `tmp` beside its log, and its commands get it as `TMPDIR` (90). Agents name a folder there by
 their ask, such as `ask8`, so two of them met in the one of the machine, and `write()` refused the file of the other. A folder for each
-session leaves its agents to meet, since each counts its asks from 1 (55), and a rule in the text leaves it to the model (25). It stays over
+session leaves its agents to meet (55), and a rule in the text leaves it to the model (25). It stays over
 a restart and goes with the agent. A program that answers for a model keeps the folder of the machine, where it may keep what outlives an agent (80).
 
 A stop is an entry before it is done. A call that was told to stop stays open until its job has ended, and a job that has no folder yet never
@@ -31,10 +31,17 @@ A command that wrote over 1 MB gives its two ends. The program reads in `whole` 
 turn (88). The attribute alone leaves the agent believing the ends (60), a larger bound only moves the fault (55), and a refusal fails each
 long build of which only the end counts (40).
 
-## When a write stops halfway
+## A write that something meets halfway
 
-- Play a kill during staging with the same text before and after. The target already has the final digest before any exchange, so that digest cannot tell a partial new file from a displaced edit.
-- After an exchange, fail the read of the displaced file, then retry the write. Check both texts: an error does not put the displaced file back, and the staging name alone gives no right to truncate what stands there.
+No text of someone else is ever removed: it goes back to its place, or gets the name `<name>.aside<n>` and is told.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| What tells after a kill what lies beside a file | Its name alone. `.<name>.<mark>.part` is ours and perhaps not whole, `.<name>.<mark>.new` is whole: ours, or the text whose place it took | 90. One name and the digests (0): with the same text before and after, a part was put over the whole file |
+| Whose a neighbor is | `mark` names one write of this machine, and it is made only where nothing stands | 88. The digest of the new text (0): a file of someone else had that name |
+| When a stop is asked | Once, under the lock of the folder and right before the text takes its place | 88. Before the write is sent off (0): it changed the file after the stop |
+
+- `stopped` is asked at the tightest moment, so a test acts there as the other writer with no race.
 
 ## What a session owes a machine that fails
 
@@ -69,6 +76,5 @@ A newer build takes the place of the daemon by `exec`. The process keeps its chi
 |---|---|---|
 | Who takes the end of a child that the program before started | `job::reap`, the first thing that a daemon does. It takes what is dead already, lists what lives, and one thread waits for each | 88. The id in the claim, asked while the lock is held (65): it misses a supervisor that ends between the two, and the looks of kits. A supervisor that forks twice, so that nobody is its parent (60): it needs `unsafe`, and hides from `ps` what the daemon runs |
 
-- `pgrep -P` of macOS leaves out children that are dead, so they are taken once more after the list is made.
-- `waitpid(None, ..)` of rustix asks for the process group of the caller alone, and each supervisor leads its own: it said that a daemon with 100 dead children had none. `wait` asks for any child.
+- `waitpid(None, ..)` of rustix asks for the process group of the caller alone, and each supervisor leads its own. `wait` asks for any child.
 - Nothing may be started before `reap`: it takes the end of each child, also of one that somebody waits for.
