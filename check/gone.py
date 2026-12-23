@@ -9,7 +9,7 @@ command of ten minutes with another one that it left behind, and all of it must 
 # builds = true
 # reads = ["check/scripted", "check/after.py"]
 # ///
-import os, pathlib, signal, subprocess, sys, time
+import os, subprocess, sys, time
 sys.dont_write_bytecode = True
 from after import lives, over
 from kills import ROOT, TMP

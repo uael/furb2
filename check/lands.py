@@ -10,7 +10,7 @@ change that does not build, which must not land."""
 # [tool.furb.lands]
 # when = "bench"
 # ///
-import os, pathlib, shutil, subprocess, sys, time
+import os, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP
 

@@ -21,7 +21,7 @@ The real furb runs with the real kit claude, three agents and two accounts, agai
 # builds = true
 # args = ["--plant"]
 # ///
-import json, os, pathlib, shutil, signal, subprocess, sys, time
+import json, os, pathlib, shutil, subprocess, sys, time
 
 FAR = 500000  # a reset that this check never sees
 

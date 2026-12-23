@@ -19,7 +19,7 @@ of them may be late, for either reason, and none by more than two seconds, which
 # when = "asked"
 # builds = true
 # ///
-import collections, contextlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
+import collections, contextlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, tempfile, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 if program := os.environ.get("FURB_BIN"): os.environ.setdefault("FURB", program)  # the name by which kills.py and breaks.py find it

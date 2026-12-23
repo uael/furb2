@@ -10,7 +10,7 @@ def heard(said):
     agent, row, words = f["agent"], f["row"], f["said"]
     if f["cause"] or f.get("undone"): continue
     match words:
-      case ["message", who, to, about, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
+      case ["message", who, to, _, text] if who[:1] == "@" and to != "@people": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["ask", _, _, text, _, who] if who[:1] == "@": moments[agent, row] = f["at"], who[1:], text, who == "@" + me.who
       case ["back", to, _, _, given]: backs.setdefault(agent, {})[row] = to, (given or {}).get("undo", row); firsts.clear()
 

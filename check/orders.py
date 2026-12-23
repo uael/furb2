@@ -592,7 +592,7 @@ class Walk:
 
   def undone(self, which):
     """The host undid a step. What a program that is let go had read already can be told once more."""
-    runs, furb, row = [*self.furb.running], self.furb, self.rows
+    runs, furb = [*self.furb.running], self.furb
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     said = f"no step {self.rows}"; self.step("undone", said, which)
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])

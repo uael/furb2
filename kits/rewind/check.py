@@ -1,5 +1,5 @@
 """The files of a moment come back with it, and what another hand changed stays."""
-import json, re, subprocess, time
+import json, subprocess, time
 PROGRAMS = ["print(await rewind())", "await rewind('none')"]
 LINES = {"/rewind reply45 that way fails": {"to": "reply45", "note": "that way fails"}}
 PLANTS = [

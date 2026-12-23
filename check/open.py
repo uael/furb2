@@ -11,12 +11,11 @@ in its log and with the saved memory of the first. The daemon starts on that, an
 # when = "asked"
 # builds = true
 # ///
-import hashlib, json, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
+import hashlib, os, pathlib, shutil, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ.setdefault("FURB", str(ROOT / "target/release/furb"))  # what a person runs
 from breaks import Play
-from kills import TMP
 
 AGENTS, REPLIES, SECONDS, MEGABYTES = 315, 29, 15, 500
 STOP = 6000  # megabytes, past which the daemon is ended, since the machine has other work
@@ -58,7 +57,7 @@ class Large(Play):
       self.answer(self.ask(key, "answer(n)"), most=300)
       took = time.monotonic() - began
       time.sleep(3)
-    except (TimeoutError, OSError) as why:
+    except (TimeoutError, OSError):
       if self.most <= STOP: raise
       took = float("inf")
     self.daemon.kill(); self.daemon.wait()

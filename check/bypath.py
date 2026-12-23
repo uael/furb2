@@ -10,7 +10,7 @@ the index of the folder again and again. Each planted fault is one in land.py or
 # when = "after"
 # reads = ["check/land.py", "check/parts.py", "check/kills.py", "check/all.py"]
 # ///
-import os, pathlib, re, shutil, subprocess, sys, threading, time
+import os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep

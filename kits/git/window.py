@@ -138,7 +138,7 @@ def _(said):
   """Where an agent works, by its last command. What ended may have changed what git holds, so it is looked at again, once in two seconds at most."""
   for f in [said["entry"]] if "entry" in said else said.get("older") or said.get("open") or []:
     match f["said"]:
-      case ["bash", _, command, _, _, folder, *_]:
+      case ["bash", _, _, _, _, folder, *_]:
         if "older" not in said or f["agent"] not in own.folders: own.folders[f["agent"]] = folder
       case ["done", id, *_] if "entry" in said and re.match("bash|write", id):
         a = calls.get((f["agent"], id))

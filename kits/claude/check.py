@@ -137,7 +137,7 @@ def signs(texts, Walk):
     while w.all("config"): (one, words), *_ = w.all("config"); made.append(words[:2]); w.give(one, "it was changed")
     if made != [*changes]: return f"{line} changes {made}"
     if bool(w.all("ask")) != bool(code) or len(w.all("reply")) != (not code) or code and "is not signed in: the code is wrong" not in str(w.furb.inbox): return f"after {line} there are open {w.open}, and it read {w.furb.inbox}"
-  new, moved = {"name": "New one", "folder": "~/.claude-new-one"}, {"name": "a", "folder": "~/.claude-a"}
+  moved = {"name": "a", "folder": "~/.claude-a"}
   if bad := says("/sign_in b", b) or says("/sign_in b", b, code=1) or says("/sign_in", b) or says("/sign_in a", moved, ["kits.claude.accounts", [moved, b]]): return bad
   if bad := says("/sign_in c", {"name": "c", "folder": "~/.claude-c"}, ["kits.claude.order", "list"], ["kits.claude.accounts", [{"name": "c", "folder": "~/.claude-c"}, a, b]]): return bad
   w = out(); w.command("/sign_in code=x")

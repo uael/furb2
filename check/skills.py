@@ -33,7 +33,7 @@ def checks():
 
 def wrong(path, text, files, skills):
   """Each fault of one text."""
-  found, folder = [], path.rsplit("/", 1)[0] if "/" in path else ""
+  found = []
   stands = lambda one: any(re.fullmatch(re.escape(one).replace(r"\*", "[^/]+") + "(/.*)?", file) for file in files)
   prose = "\n".join(line for line in re.sub(r"https?://\S+", "", text).split("\n") if "| open: " not in line)
   for one in dict.fromkeys(PATH.findall(prose)):

@@ -21,7 +21,7 @@ item is answered or a question to the people names it. Then each has its one rig
 # builds = true
 # args = ["--plant"]
 # ///
-import collections, json, os, pathlib, random, re, shutil, signal, socket, subprocess, sys, time
+import collections, json, os, pathlib, re, shutil, signal, socket, subprocess, sys, time
 
 SILENT = 6  # the most seconds for which a reply may have nothing and say nothing, with what a busy machine takes to start two programs
 SKIES = ["clear"] * 6 + ["limit", "both", "offline", "busy", "cut", "hang", "out"]

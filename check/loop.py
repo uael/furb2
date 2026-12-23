@@ -11,7 +11,7 @@ breaks a text, which must be told."""
 # [tool.furb.loop]
 # when = "bench"
 # ///
-import os, pathlib, re, resource, shutil, subprocess, sys, time
+import os, re, resource, shutil, subprocess, sys, time
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP
 

@@ -75,7 +75,7 @@ def payer(agent):
 
 @widget("top")
 def top():
-  agent, some = agents.get(view.agent, {}), living()
+  some = living()
   before, _, last = me.folder.rstrip("/").rpartition("/")
   here = [p["name"][1:] for p in others() if p["here"]] if me.linked else []
   right = [] if me.linked and me.whole else [(spin() + " ", "warn"), ("reading the past" if me.linked else me.why or "starting", "warn"), (f" {int(me.now - since)}s" if me.now - (since := me.since or me.began) >= 1 else "", "dim")]
@@ -162,7 +162,7 @@ def grown(many, place):
 
 def hold(which):
   """Keep the first row of an item where it stands while it grows or shrinks."""
-  if not (item := next((i for i in items if i.key == which), None)): return
+  if not any(i.key == which for i in items): return
   ends_at()
   now.hold, me.dirty = which, True
   below()
@@ -532,7 +532,7 @@ def coded(a, code, those, bad, shown, whole, key):
 def below_(here):
   """What stands under a line that nobody opened: what a command writes while it runs, each of several calls that runs or failed, and what a kit draws of its own."""
   if len(here) == 1:
-    b, (count, _, all_, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
+    b, (count, _, _, rows) = here[0], wrote(here[0]) if here[0].kind == "bash" and here[0].end is None else (0, "", 0, [])
     look = "call " + b.kind if has("call " + b.kind) else "call"
     if brought["widget", look][-1][0] != "furb": return [x for x in [show(look, b, True, False)] if x]
     return [text((rows_, "dim"), cut=True, char=True, on=f"open {b.agent} {b.name}") for rows_ in [r for r in rows if r.strip()][-3:]] if count else []
@@ -649,7 +649,7 @@ def label(a):
     case ("read" | "write" | "edit"), [path, *_]: return [(a.kind + " ", "dim"), path]
     case "files", [paths, *_]: return [("look at ", "dim"), short(", ".join(paths))]
     case "reply", [model, *_]: return [f"{a.agent} writes", (f" with {model}", "dim")]
-    case "ask", [to, answer_type, asked, *_]: return [(f"ask {'itself' if to == a.agent else to.lstrip('@')} ", "dim"), short(asked)]
+    case "ask", [to, _, asked, *_]: return [(f"ask {'itself' if to == a.agent else to.lstrip('@')} ", "dim"), short(asked)]
     case "talk", [to, {"begin": how}]: return [(f"copy {how['source']} as " if how.get("source") else "start ", "dim"), a.value if isinstance(a.value, str) else to]
     case "talk", [to, {"end": _}]: return [("end ", "dim"), to]
     case "talk", [to, {"look": _}]: return [("look at ", "dim"), to or "the agents"]

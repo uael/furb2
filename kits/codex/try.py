@@ -8,7 +8,7 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = ["kits/codex"]
 # ///
-import base64, fcntl, hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
+import base64, fcntl, hashlib, http.server, json, os, subprocess, sys, tempfile, threading, time, types, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -370,7 +370,7 @@ def foot(source):
   row = lambda *said: ['r', {}, list(said)]
   for wide, used, ends, other, want in FEET:
     kept = [('limits', json.dumps({'windows': {'300': [used[0], 1015200], '10080': [used[1], 1300000]}})), ('resets', json.dumps({'ends': ends})), ('torn', '{"en')]
-    space = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
+    space: dict = {'wrap': lambda _: lambda f: f, 'look': lambda **_: kept, 'json': json, 'text': text, 'row': row,
       'time': types.SimpleNamespace(strftime=time.strftime, localtime=time.gmtime), 'me': types.SimpleNamespace(now=1e6, offset=0, width=wide, beside=False), 'dialogs': []}
     exec(source, space)
     keys = [text('  ')] + [text(('enter sends   ', ''))] * 5 + ([text('', grow=True), text(other), text('  ')] if other else [text('')])

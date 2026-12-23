@@ -4,7 +4,7 @@ PROGRAMS = ["p = Pane('block:1'); await p.type('x'); await p.press('ctrl+c'); aw
 def in_a_pane(w):
   """ctrl+o, the menu of an agent and /beside open it in a pane of Rex as one more window of the session, where a typed word reaches that agent. It gets one
   pane, the setting opens another below it with no focus, and a Rex that does not answer is told."""
-  import json, os, pathlib, runpy, sys, time
+  import json, pathlib, runpy, time
   tried = runpy.run_path(str(pathlib.Path(in_a_pane.__code__.co_filename).with_name("try.py")))  # its stand-in for the command rex
   bin_, settings = w.base / "bin", w.base / "home/furb.toml"
   bin_.mkdir(); (bin_ / "rex").write_text(tried["WORLD"]); (bin_ / "rex").chmod(0o755)

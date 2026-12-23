@@ -19,7 +19,7 @@ At the end a person answers what he was asked, and everything ends.
 # when = "asked"
 # builds = true
 # ///
-import ast, collections, fcntl, json, os, pathlib, random, shutil, signal, socket, sqlite3, struct, subprocess, sys, threading, time
+import ast, collections, fcntl, json, os, random, shutil, signal, socket, sqlite3, struct, subprocess, sys, threading, time
 from breaks import Broken, Play
 from kills import FURB
 

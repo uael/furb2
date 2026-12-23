@@ -7,7 +7,7 @@ with no focus. The session of Rex and the home of furb are its own, a script sta
 # requires-python = "==3.14.*"
 # dependencies = ["pyte", "pillow", "freetype-py", "uharfbuzz"]
 # ///
-import json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time
+import json, os, pathlib, re, sqlite3, subprocess, sys, time
 ROOT = pathlib.Path(__file__).resolve().parents[2]; sys.path.insert(0, str(ROOT / "check"))
 import window
 def rex(*words, ok=True): return subprocess.run(["rex", *words], check=ok, capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout

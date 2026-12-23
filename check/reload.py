@@ -123,7 +123,7 @@ def played(name, planted=""):
     for _ in range(up): w.type(UP); w.read(0.02)
     w.rest(1.5)
     film = motion.Film(w)
-    was, t = page(film.frames[-1]), time.monotonic()
+    was = page(film.frames[-1])
     film = begins(way, w, base)
     cost, began = 0 if way == "kill" else used(w.pid), time.monotonic()
     w.type(keys); w.rest(2.5)

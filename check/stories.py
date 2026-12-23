@@ -160,7 +160,7 @@ def play(stories, paid=False, again=False, only=None):
     file = str(beside) if beside.exists() and '"check' not in beside.read_text() and not any(checks.within(place, "check") for place in one["places"]) else one["file"]
     args = cases.split(",") if cases else one["args"]
     good, said = once(file, args, env)
-    if not good and (again := once(file, args, env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
+    if not good and once(file, args, env)[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
     keep(run, good, said, began)
   with concurrent.futures.ThreadPoolExecutor(3) as pool: [*pool.map(each, runs)]
   for run in whole if only is not None else ():
