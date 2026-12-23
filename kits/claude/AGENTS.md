@@ -10,11 +10,10 @@ How the program of Claude serves an ask, where it differs from the extension of 
 | A process that stays open for each agent | 62 | Faster at the first word, but a kill of it ends the reply in flight, and what it holds is a second truth. |
 | A process that starts before the ask is known | 55 | It would win that time back, but no job owns it, and each stop and each change of model must find it. |
 
-Sonnet at high effort, 6 asks each: after the first one the first word came after 2.3 s here and 3.1 s in Pi, and each wrote about 1,060 tokens to the cache here and 1,455 in Pi, which sends no thought
-back. Both read all of the past from the cache, also after a kill. A kill in the middle of a reply lost it in Pi, and here the job goes on. `HISTORY` in `try.py` names each old fault and what shows it gone.
+With Sonnet at high effort the first word came after 2.3 s here and 3.1 s in Pi, and each ask wrote 1,060 tokens to the cache here and 1,455 in Pi. `HISTORY` in `try.py` names each old fault and what shows it gone.
 
 The kit counts what the API says: on 618 replies `total_cost_usd` was the price of the four numbers of `done` to $0.00002, and a proxy saw one request
-for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku. The longest rest that still found its cache was 259 s, the shortest that lost it 328 s.
+for each process, each write for 5 minutes. A read costs 1/25 of a write with Opus and Sonnet, and 2/25 with Haiku.
 **When requests write their past again**, `check/cached.py` says how much and why, and `python3 -B wire.py` here shows in 2 s, for nothing, whether the real Claude Code sends two requests of one past alike: put what you suspect into its `history`.
 To put a proxy there, copy the program and set `ANTHROPIC_BASE_URL` after `CLEAN` in `environment()`, which drops the one of the person. Ask the proxy for `accept-encoding: identity`, and keep the headers out of what it writes, since one holds the token.
 
@@ -27,7 +26,7 @@ a compaction of each agent at rest from 150,000 tokens on 383 M. How an agent at
 
 A limit is told by its words alone, since Claude gives a busy host and an account with no money left the same status, 429: each form that Claude Code can say, such as a usage limit, a spend limit or no credits left, stands in
 `CLASSES` (90). Refused: each 429 as a limit (30), since a busy host would park a good account.
-A reply that began before an account was full can still say its first words after another one was refused, so its answer proves nothing: `answers()` asks when it began (90). Without that, one ask more went to the full account each time. Each change of `limits.json` goes through `changes()`, one ask at a time, since each reads, changes and writes the whole file.
+A reply that began before an account was full proves nothing of its limit when it answers later, so `answers()` asks when it began (90). Each change of `limits.json` goes through `changes()`, one ask at a time.
 In `limits.json` the time in `until` is at most half an hour on, since a full account is tried again so soon. When it really opens stands in `windows`: show that one to a person.
 `window.py` reads these files below `~/.local/state`, whatever `XDG_STATE_HOME` says. So a scenario that writes limits names its files as the third part of its entry in `WINDOWS`, and gets a `HOME` of its own.
 `try.py` runs on the `python3` of macOS, 3.9, and plays `window.py` too, so that file has no `match`. `try.py window` plays it alone in 0.3 s, and the whole takes 45 s.
@@ -52,9 +51,8 @@ A person or an agent switches the account with `/account NAME`, and `/account` s
 | **It writes the list anew with that account first, sets `order` to `list` and forgets the limit that was known** | 85 | The order stands in one place, so a later edit of the list counts, each session follows, and a kill changes nothing. The next ask tries that account, so a reset by hand is seen at once. |
 | A setting `first` that wins over the list | 70 | One key in place of a list, but it hides each later change of the list in silence. |
 | A state beside the limits | 55 | `furb config` could not say why an account answers. |
-| A paid ask that tries the account at once | 30 | The next ask finds out the same for nothing. |
 
-`claude auth login` signs in with no terminal: it opens the browser by `BROWSER` or `open`, prints the address between signs of a link, takes the code on stdin when the browser stands on another machine, ends with 1 and says why when the code is wrong, and `CLAUDE_CONFIG_DIR` gives each account a login of its own. To play it, set that folder, a `BROWSER` that writes its words into a file, and a wrong code: nobody is signed in then.
+`claude auth login` needs no terminal: it opens the browser by `BROWSER`, prints the address inside signs of a link, takes the code of the page on stdin, and ends with 1 and the reason. `CLAUDE_CONFIG_DIR` gives each account a login of its own. Play it with a folder, a `BROWSER` of your own and a wrong code: nobody is signed in then.
 
 It adds an account with the file of its token, since the first screen offers that when the login is full. A reply says who gave it and why those before it did not, and the window says it in one line where that changed (84): a line
 of the agent (50) would stand in the past of the model and cost each later request, and the foot alone (20) says no reason.
@@ -73,5 +71,3 @@ The number of an organization is told to nobody, and its name only when the logi
 
 - **The cache of Claude is worth an hour.** The kit asked for one, and each write cost 2 times the input. A compaction makes each later request shorter, so 5 minutes and a compaction at rest cost 16% less.
 - **What one process says of the login holds for all.** One "Not logged in" stopped each session of the Mac for a minute at a time, while the same login served others. Each ask now finds out for itself.
-- **Credits are one entry of an ask.** One flag said that a reply was billed, so the reply of one account was told as paid by the credits of another. The program now keeps the names of the accounts that are billed.
-- **The account that holds the cache is always the best one.** Five asks in a row went to it while the first one of the list was free, and what was left of that week was about to end. A read of the cache saves tokens, and a person who gives an order wants something else.
