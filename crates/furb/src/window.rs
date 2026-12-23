@@ -113,7 +113,7 @@ fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result
         image
       }
     };
-    Ok(guest.wake(&image).await?.with_fuel(FUEL))
+    Ok(guest.wake(&image, 0).await?.with_fuel(FUEL))
   })
 }
 
