@@ -21,7 +21,7 @@ See it fail for that fault before you trust it: `CARGO_BUILD_WARNINGS=warn` lets
 ## The rest
 
 - An expected value is one literal from the rule, never computed as the code computes it. Compare whole values with `assert_eq!`.
-- Time is a value or the paused clock: `#[tokio::test(flavor = "local", start_paused = true)]`, with the feature `test-util` of `tokio` in the dev-dependencies. The paused clock jumps over a wait while a real process runs, so a test of a process takes the real clock. A test awaits the event, never a sleep.
+- Time is a value that the test gives, as `Heap::step` takes it. `compio` has no paused clock, so what waits for real time or a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`. A test awaits the event, never a sleep.
 - Fake only what is outside, such as a model, the network or a disk that fails, with the order and the errors of the real one.
 - Each test owns its folder and ends its processes.
 - One test program for each crate, `tests/suite/main.rs`, with `#![cfg(test)]` at its top so that its helpers can `unwrap` too. Each file directly in `tests/` links a program of its own.
