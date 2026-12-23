@@ -50,16 +50,28 @@ def git(*words, cwd=ROOT, **more):
   if code: raise RuntimeError(f"git {' '.join(map(str, words))}: {out}")
   return out
 
+def shared():
+  """The git folder that all worktrees of this repository share."""
+  return pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir"))
+
+def own(folder):
+  """The git folder of a copy. It stands beside the lock of the builds, since each check finds the folder tmp from the place of its git folder."""
+  return shared().parents[1] / f"tmp/{folder.name}.git"
+
 def copied(prefix, *at):
   """A folder that holds a commit, as a repository of its own that reads the objects of this one. Two worktrees share one list, and git fails when it
   reads an entry there that another run takes away."""
   folder = pathlib.Path(tempfile.mkdtemp(prefix=prefix))
-  git("clone", "-q", "--shared", "--no-checkout", ROOT, folder); git("checkout", "-q", *at, cwd=folder)
+  own(folder).parent.mkdir(exist_ok=True)
+  git("clone", "-q", "--shared", "--no-checkout", "--separate-git-dir", own(folder), ROOT, folder); git("checkout", "-q", *at, cwd=folder)
   return folder
 
+def dropped(folder):
+  for one in own(folder), folder: shutil.rmtree(one, ignore_errors=True)
+
 def here():
-  """The words with which git writes objects of a copy into this repository, where a commit is made of them."""
-  return {"env": {**os.environ, "GIT_OBJECT_DIRECTORY": git("rev-parse", "--path-format=absolute", "--git-common-dir") + "/objects"}}
+  """The words with which git writes the objects of a copy into this repository, where a commit is made of them."""
+  return {"env": {**os.environ, "GIT_OBJECT_DIRECTORY": str(shared() / "objects")}}
 
 def met(log, since=0):
   """Each fault that rose inside the text of furb for one agent, as (row of its log, its key, its text, the program)."""
@@ -101,7 +113,7 @@ def judged(tree, base, name):
     if code: return f"a check that held breaks:\n{out[-3500:]}", None
     git("add", "--", *paths, cwd=court, **here())
     return "", git("write-tree", cwd=court, **here())
-  finally: shutil.rmtree(court, ignore_errors=True)
+  finally: dropped(court)
 
 def repaired(folder, key, fault, program):
   """Repair one fault, and give whether its agent can go on with it, and what the session reads."""
@@ -131,7 +143,7 @@ def repaired(folder, key, fault, program):
     return not code, f"furb met a fault and repaired it: {title}. {out if not code else f'/reload failed: {out}'}"
   finally:
     stop(tree)
-    shutil.rmtree(tree, ignore_errors=True)
+    dropped(tree)
     if kept: ran("git", "branch", "-D", f"repair/{name}")
 
 def place(folder):
@@ -178,7 +190,7 @@ def control():
       why, kept = judged(tree, base, "undo")
       seen = says in why and bool(kept) == (not says); wrong += not seen
       print(f"{name}: {'taken' if kept else 'refused'}{'' if seen else f', NOT AS IT MUST: {why[:600]}'}", flush=True)
-  finally: shutil.rmtree(tree, ignore_errors=True)
+  finally: dropped(tree)
   print(f"9 repairs judged, {wrong} wrong"); return bool(wrong)
 
 def main():
