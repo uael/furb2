@@ -44,6 +44,7 @@ lines = [
   { says = "It is as good as the old one or better on each aspect, seen and unseen.", run = "better-everywhere", at = "check" },
   { says = "He asks with one word where things stand: what came of his last wish comes first, then each part in work with none left out, and the next time only what is new.", at = "text" },
   { says = "Each point of a report that he hands over stands as taken, as refused with its reason, or as open, before he asks.", at = "kits/wishes" },
+  { says = "He asks whether a session can be closed, and reads yes, or what is still open, not pushed or left on the disk, before anything ends.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -85,7 +86,6 @@ way = [
 ]
 lines = [
   { says = "He sees what runs and since when, stops it, and says what he wants instead.", run = "flows:stops", at = "window" },
-  { says = "Each request that waits names what it waits for, since when, and who can act.", run = "never-silent", at = "check" },
   { says = "What runs and what waits for him stands last, where he looks, with no scroll.", run = "flows:last", at = "window" },
   { says = "A program shows each act in one line with what came of it beside it, the one that runs is lit, and each opens to all of it.", run = "flows:opens", at = "window" },
   { says = "A stop ends what he meant and nothing else, also when a kill comes in between.", run = "breaks:stop,alone,cancel,shared", at = "crates/furb-session" },
@@ -93,8 +93,26 @@ lines = [
   { says = "He takes back a message that he just sent, changes a word and sends it again, and only the new one counts.", run = "flows:recalls", at = "kits/rewind" },
   { says = "He pauses all agents, or all but one, and none of them goes on by itself.", run = "walks:a pause", at = "kits/agents" },
   { says = "What he says to a paused agent wakes that one at once, with a short notice and no command more, and the others stay paused.", run = "flows:pauses", at = "kits/agents" },
-  { says = "With an empty input the key up takes back the last message that still waits, and he can change it.", at = "window" },
+  { says = "With an empty input the key up brings the last message that still waits into the input, and it stays sent until he sends it changed or takes it back.", at = "window" },
   { says = "He lets an agent that is paused take a single step.", at = "kits/agents", run = "walks:a pause" },
+]
+
+[[story]]
+name = "gets-going"
+when = "now"
+ruled = 2026-12-23
+wants = "When something stands still I see it at a glance and set it going with one press, so nothing is stuck for hours."
+way = [
+  "Nothing moves on his screen, and he reads in one word how it stands and since when.",
+  "What is stuck says what brings it back.",
+  "He presses that, and the agent says what goes on and what is gone.",
+]
+lines = [
+  { says = "Each request that waits names what it waits for, since when, and who can act.", run = "never-silent", at = "check" },
+  { says = "When nothing moves in a session, the window says in one word which it is, at rest, waiting, thinking, stuck or gone, with since when.", at = "window" },
+  { says = "A session that is stuck goes on again by one press or command, from its own window or another one, and nobody ends a process by hand.", at = "crates/furb" },
+  { says = "A program, a kit or a widget that wakes itself again and again with nothing new is stopped alone within a second, with an error that names it.", at = "crates/furb-session" },
+  { says = "An agent whose session comes back after a crash knows since when it was down and what was cut, and says in one message what goes on and what is gone.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -113,6 +131,8 @@ lines = [
   { says = "When no agent works, one row says why: all is done, or what is open and who must act.", at = "window" },
   { says = "A command that runs longer than its agent expected says so in its row, with the time that it may take.", at = "window" },
   { says = "He leaves the next task in sight for when this one is done.", at = "window" },
+  { says = "The head of the list of agents says how many work, and how many things wait and for what.", at = "window" },
+  { says = "An agent that works for 20 minutes with no change, landing or answer has a quiet mark with the time since its last result.", at = "window" },
 ]
 
 [[story]]
@@ -132,6 +152,8 @@ lines = [
   { says = "An agent can ask with a change of a file, and he reads it in its colors where he answers.", run = "flows:changes + window:reads_on", at = "kits/choose" },
   { says = "When a question waits and he looks elsewhere, his terminal and Rex tell him.", run = "flows:calls + window:tells", at = "kits/rex" },
   { says = "When he comes back he sees what was said and done since he last looked, and what asks him first.", at = "window" },
+  { says = "When a question opens or work ends in another session, the window that he is in shows the name of that session within a second, and one press leads there.", at = "window" },
+  { says = "When a session ends or stands still with work open while he looks elsewhere, his terminal and Rex tell him within a minute, with the time and the cause.", at = "window" },
 ]
 
 [[story]]
@@ -229,8 +251,6 @@ lines = [
   { says = "What agents leave on the disk has a bound too, and goes by itself.", at = "crates/furb-machine" },
 ]
 
-# ---- next: it is a joy to use
-
 [[story]]
 name = "feels-finished"
 when = "now"
@@ -267,7 +287,10 @@ lines = [
   { says = "He dictates into the window, with the words of his trade written right, and can leave it on.", run = "dictation", at = "kits/dictation" },
   { says = "Dictation works at the first hold of the key after each new furb, each restart and each sign-in.", at = "kits/dictation" },
   { says = "On twenty recordings of real use dictation gets no more words wrong than Claude Code.", at = "kits/dictation" },
+  { says = "While another view is open, such as the changes or the context, the held key still dictates into the input, and the view stays.", at = "kits/dictation" },
 ]
+
+# ---- next: it is a joy to use
 
 [[story]]
 name = "first-minutes"
@@ -322,11 +345,30 @@ lines = [
   { says = "What the mouse takes is what was said, with no mark and no gutter.", run = "window:copies", at = "window" },
   { says = "He finds each past session by its words or its name, and opens, pauses or ends it from that list.", at = "window" },
   { says = "The list has the sessions of each project under its name, also those that work with no window, with their size and age, and on a row he renames, archives or, after one question, removes one.", at = "window" },
-  { says = "A session gets a short name by itself, he can give it another, and it needs no folder.", at = "crates/furb-session" },
   { says = "Two sessions can stand in one folder, and to open a window never ends, wakes or takes over another.", at = "crates/furb-session" },
   { says = "When he closes the last window on work that runs, he says whether it goes on, pauses or ends.", at = "crates/furb-window" },
   { says = "A session writes to another one, gets its answer, and can hand it its open work.", at = "crates/furb-session" },
   { says = "He renames or moves the folder of a project, and its sessions still stand there.", at = "crates/furb-session" },
+]
+
+[[story]]
+name = "goes-between"
+when = "next"
+ruled = 2026-12-23
+wants = "I have many sessions open in several projects, and I go from one to the next as between tabs."
+way = [
+  "He opens the list of all sessions with one key.",
+  "He sees by their names which one works and which one waits for him.",
+  "He goes there, answers, and one step back leads to where he was.",
+]
+lines = [
+  { says = "A session gets a short name by itself, he can give it another, and it needs no folder.", at = "crates/furb-session" },
+  { says = "One key opens from anywhere the list of all sessions under their projects: first those that work, then those that wait for him, then those that rest. A press leads to a session or to one agent in it.", at = "window" },
+  { says = "A press on a project opens it with an empty input and its old sessions below, and opens or wakes none of these.", at = "window" },
+  { says = "A session that he chooses opens in the same window with its page, its side and its draft at once, and one step back leads to the one before.", at = "window" },
+  { says = "The name that furb gives a session comes within a minute, says in two to four words what it is about, and is never a number.", at = "crates/furb-session" },
+  { says = "A name that he gave to a session stands through each restart and each new furb, and none made by itself takes its place.", at = "crates/furb-session" },
+  { says = "He puts an agent away from its row, finds it again under what was put away, and one press opens it with all that it knew.", at = "kits/agents" },
 ]
 
 [[story]]
@@ -347,6 +389,7 @@ lines = [
   { says = "What takes a word away or refuses a question empties what he wrote first.", at = "window" },
   { says = "ctrl+s puts the draft away with its files and images, and brings it back whole.", at = "window" },
   { says = "The model gets words and images in the order in which he put them.", at = "window" },
+  { says = "A skill that he types with a slash, also behind other words and with words after it, turns on with these words as it does with $.", at = "kits/skills" },
 ]
 
 [[story]]
@@ -383,6 +426,7 @@ lines = [
   { says = "He reads the changes in the window, leaves a word at a line, and the agent has it with its place.", at = "kits/git", run = "flows:reads + window:reads_changes" },
   { says = "A row shows the branch with its pull request or its changed lines, and a press opens them.", at = "kits/git", run = "window:shows_branch" },
   { says = "He begins anew in the same agent with one command, and what was before can come back.", at = "crates/furb-session", run = "breaks:anew + flows:clears" },
+  { says = "The talk shows as a tree with each way that he left by going back, his messages as its nodes, and a press on one goes there.", at = "kits/rewind" },
 ]
 
 [[story]]
@@ -528,6 +572,7 @@ lines = [
   { says = "The servers of tools that he set up in Codex are offered.", run = "mcp", at = "kits/mcp" },
   { says = "At the first start his model and its effort are those that he set in Claude Code or Codex.", at = "crates/furb-config" },
   { says = "Work that comes again at a time of day is begun by furb itself.", at = "kits" },
+  { says = "In the lists of Rex a pane of furb bears the logo of furb and stands among the agents.", at = "kits/rex" },
 ]
 
 [[story]]
@@ -541,6 +586,7 @@ way = [
   "In the morning he reads what is done and what was decided, and takes one thing back.",
   { says = "He names a goal and the command that shows it, and the work goes on by itself until that command ends well, or says why it cannot.", at = "kits" },
   { says = "He asks why something was decided, and reads the ways that there were, their weights and whether it is done.", at = "kits/choose" },
+  { says = "A goal stands in sight with what it checks, how many rounds it made and when the last one was, and when it stopped, why.", at = "kits/wishes" },
 ]
 lines = [
   { says = "Eight hours go by with nobody there, and each item ends or names who must act.", run = "runs-alone", at = "check" },
@@ -674,4 +720,5 @@ lines = [
   { says = "A small benchmark runs by itself and tells when furb gets slower or dearer.", at = "bench" },
   { says = "What another harness can do and furb cannot stands in one list, each thing built, refused with its reason, or with a line here.", at = "docs" },
   { says = "He sees in one look what became better in furb since he last looked, and by how much.", at = "check" },
+  { says = "When he says that something on his screen is wrong, the agent looks with one call at an image of that very screen, and he sends no picture.", at = "window" },
 ]
