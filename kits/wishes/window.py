@@ -34,7 +34,7 @@ def line(below):
   if own.wrong: return column(below, text((own.wrong, "bad"), lead=" ", most=3))
   if not open_ and not rules or panel in dialogs: return below
   count = [(f"{len(open_)} open", "accent")] * bool(open_) + [("  " * bool(open_) + many(len(rules), "rule"), "dim")] * bool(rules) + [(f"  {len(done)} done", "good")] * bool(done)
-  return column(below, text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=(" ☐ ", "accent") if open_ else (" ∞ ", "you"), right=("/wishes ", "faint"), cut=True, on="wishes"))
+  return column(below, "", text(*count, (f"  {flat(open_[-1]['words'])}" if open_ else "", "faint"), lead=("  ☐ ", "accent") if open_ else ("  ∞ ", "you"), right=("/wishes  ", "faint"), cut=True, on="wishes"))
 
 @wrap("talk")
 def became(node, i):
@@ -68,7 +68,7 @@ def whole(room):
     shown.append(text((f"{r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))
-  return column("", text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)
+  return column(paged(column(text(("Wishes  ", "bold accent"), ("  ".join(many(len(of(s)), s) if s == "rule" else f"{len(of(s))} {s}" for s in SIGNS if of(s)), "dim"), right=(f"{own.pick + 1} of {len(rows)}  ", "faint"), lead="  ", cut=True), "", *shown)), middle(""))
 
 @wrap("input")
 def typed(box): return None if panel in dialogs and dialogs[-1] is panel else box
@@ -108,10 +108,10 @@ def wishes():
   """Show what you asked for, in your words: what is open, what holds always, and what was done, with its proof."""
   open_list()
 
-@key("click")
-def opens(name):
-  if name != "wishes": return False
-  open_list()
+@click("wishes")
+def opens(_): open_list()
+@tip("wishes")
+def _(_): return [("press opens the list", "faint")]
 
 @on("told")
 def answered(line, said):

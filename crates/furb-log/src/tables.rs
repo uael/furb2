@@ -6,7 +6,7 @@ use std::{fs, io::{self, Read as _}, path::Path, time::Duration};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
@@ -25,7 +25,7 @@ const TABLES: &str = r#"
 create table if not exists agent(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, created integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, agent text not null, row integer not null, cause integer not null, at real not null, kind text not null,
-  key text, said text, long text, undone text, unique(agent, row), unique(agent, key)) strict;
+  key text, said text, long text, undone text, line text, unique(agent, row), unique(agent, key)) strict;
 create index if not exists kinds on log(agent, kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
 create table if not exists call(agent text not null, name text not null, row integer not null, state text, primary key(agent, name)) strict, without rowid;
@@ -36,9 +36,9 @@ create table if not exists spent(
   agent text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
   primary key(agent, model)) strict, without rowid;
 create view if not exists entry as
-  select n, agent, row, cause, at, kind, undone, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
+  select n, agent, row, cause, at, kind, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
-  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"said":%s%s}', n, json_quote(agent), row, cause, at, json_quote(undone), coalesce(said, 'null'),
+  select n, format('{"n":%d,"agent":%s,"row":%d,"cause":%d,"at":%!.17g,"undone":%s,"line":%s,"said":%s%s}', n, json_quote(agent), row, cause, at, json_quote(undone), json_quote(line), coalesce(said, 'null'),
     (select iif(key glob '@*', ',"who":' || json_quote(substr(key, 1, instr(key, ' ') - 1)), '') from log where log.n = entry.n)) as entry from entry;
 "#;
 
@@ -117,6 +117,11 @@ fn checked(db: &Connection, path: &Path) -> Result<()> {
 /// Makes the tables that are missing, in one transaction.
 fn tables(db: &mut Connection) -> Result<()> {
   let to = db.transaction()?;
+  let version: i64 = to.query_row("pragma user_version", [], |r| r.get(0))?;
+  // The first log of the new words did not know the line of a call. A view knows only the columns of its day.
+  if version == 2 {
+    to.execute_batch("drop view if exists entry; alter table log add column line text")?;
+  }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;

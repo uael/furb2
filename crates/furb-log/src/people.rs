@@ -11,7 +11,7 @@ pub(crate) fn who(key: &str) -> Option<&str> {
 pub(crate) fn note(db: &mut Connection, at: f64, key: Option<&str>, said: &str) -> Result<(i64, i64)> {
   let to = db.transaction()?;
   let (row, at) = to.query_row("select coalesce(max(row), 0) + 1, max(?, coalesce(max(at), 0)) from log where agent = ''", [at], |r| Ok((r.get(0)?, r.get(1)?)))?;
-  put(&to, &Line { agent: "", row, cause: 0, at, key, said, undone: None })?;
+  put(&to, &Line { agent: "", row, cause: 0, at, key, said, undone: None, asked_at: None })?;
   let n = to.last_insert_rowid();
   to.commit()?;
   Ok((n, row))

@@ -116,7 +116,7 @@ def picks(w):
 def runs_out(w):
   """The card says what holds when nobody answers, and then the room does."""
   w.until("● script"); w.type("Go\r")
-  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes")
+  w.until("yes holds in"); w.until("nobody answered in time, so yes holds"); w.until("got yes"); w.rest(0.3)
   assert "tab or a click" not in w.text(), w.text()
 
 TWO = """those = [choose("Which **store** should a session have?", {"SQLite": ["one file, and no server", "```sql\\nselect 1\\n```"], "Postgres": ["many writers at once", "A SERVER OF ITS OWN"]}, best="SQLite"),
@@ -137,5 +137,8 @@ two = await ask(int, "How many?", to="@people")
 three = await ask(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
 say(f"got {one} {two} {three}")""", plain),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
-  "runs_out": ("""say(f"got {await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)}")""", runs_out),
+  "runs_out": ("""try: won
+except NameError:  # the news that nobody answered asks for one more reply, which runs this again
+  won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
+  say(f"got {won}")""", runs_out),
 }
