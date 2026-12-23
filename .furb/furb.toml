@@ -1,4 +1,7 @@
 # What each session in this repository has, beside what its person set. The skill `team` of the kit says how these experts work, and `coordinate` what is so here alone.
+[kits.memory]
+without = ["CLAUDE.local.md"]  # notes for another harness. Those for the agents of furb stand in AGENTS.local.md
+
 [kits.team]
 on = true
 land = "cargo xtask land"
@@ -39,6 +42,11 @@ skills = ["team", "window", "window-feel", "window-judge", "window-widget", "des
 name = "kits"
 owns = ["kits"]
 skills = ["team", "kits", "model-text", "design-kits"]
+
+[[kits.team.experts]]
+name = "links"
+owns = ["kits/git", "kits/guard", "kits/web", "kits/mcp", "kits/acp", "kits/store"]
+skills = ["team", "kits", "model-text", "design-kits", "window-widget"]
 
 [[kits.team.experts]]
 name = "voice"
