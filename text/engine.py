@@ -18,11 +18,11 @@ class Text(str):
     self.path, self.before = path, before
     return self
   @property
-  def lines(self): return self.removesuffix("\n").split("\n") if self else []
+  def lines(self): return _Lines(self)
   def replace(self, old, new, count=1):
     """old must stand there exactly count times. count=0 takes each."""
     seen = self.count(old)
-    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}")
+    if not seen or count and seen != count: raise Refused(f"{self.path}: this stands there {seen} times: {old[:200]!r}{'' if seen else _nearest(self, old)}")
     return Text(self.path, super().replace(old, new), self)
   def edit(self, lo, hi, text):
     """Put text in place of the lines lo to hi."""
@@ -35,9 +35,9 @@ class Text(str):
   def append(self, text): return self.insert(len(self.lines) + 1, text)
   def undo(self): return self if self.before is None else self.before
   def show(self, how):
-    """Print the lines whose numbers how gives. @12 says that the next line is line 12."""
+    """Print the lines whose numbers how gives, or that it finds as a pattern. @12 says that the next line is line 12."""
     rows = self.lines
-    picked = {0, *how(rows)}
+    picked = {0, *(grep(how) if isinstance(how, str) else how)(rows)}
     out = [f"@{n}\n" * (n - 1 not in picked) + row for n, row in enumerate(rows, 1) if n in picked]
     print(f"{self.path}, {len(out)} of {len(rows)} lines\n" + shorten("\n".join(out)))
 
@@ -54,23 +54,8 @@ def differs(old):
   return lambda rows: [n + 1 for op, _, _, a, b in difflib.SequenceMatcher(None, old.lines, rows).get_opcodes() if op != "equal" for n in range(a, b)]
 
 def defined(*names):
-  """Show each named definition whole, in any language that indents. With no name: the first line of each."""
-  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
-  begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
-    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names))
-  def pick(rows):
-    found = set()
-    for n, row in enumerate(rows):
-      if not begins.match(row.lstrip()): continue
-      first = last = n
-      while names and first and depth(rows[first - 1]) == depth(row) and re.match(r"\s*(@|#\[|///)", rows[first - 1]): first -= 1
-      for m in range(n + 1, len(rows) if names else 0):
-        if not rows[m].strip(): continue
-        if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
-        last = m
-      found |= {*range(first + 1, last + 2)}
-    return found
-  return pick
+  """Show each named definition whole, in any language that indents, or each section of Markdown. With no name: the first line of each."""
+  return lambda rows: _defined(rows, names)
 
 class Out(Text):
   """What a command wrote, with its exit code. Over 1 MB it holds the two ends alone, and whole is the file that has all."""
@@ -78,11 +63,13 @@ class Out(Text):
 
 class Call(asyncio.Future):
   """What runs outside. It ends awaited or not, and no restart cuts it. A program that is stopped ends what it began and awaits, unless another one awaits it too."""
-  heard, show, kit, what = False, None, None, None
+  heard, got, rest = False, "", ""
+  show = kit = what = parts = said = None
   _asyncio_future_blocking = None  # so gather and wait_for cannot cancel it
   def __await__(self): return _awaits(self)
   def cancel(self, msg=None):
     if calls.pop(self.id, None): send("stop", self.id)
+    if own := running.get(self.id): own.cancel(msg)
     return super().cancel(msg)
 
 class Ask:
@@ -124,7 +111,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
   return call("bash", command, stdin, timeout, me.cwd, made=made, show=show)
 
 def read(path, show=None):
-  """The Text of a file. Your program holds all of it, and you read the lines that show picks: none without one."""
+  """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
 def write(path, text=None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
@@ -139,9 +126,9 @@ def files(paths: list, known=None, most=0, before_reply=False):
   return call("files", paths, known or {}, most, me.cwd, before_reply=before_reply)
 
 def ask(answer_type, message, to="", first_programs=()):
-  """Ask an agent for a plain value of answer_type: str, bool, list[str], Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
+  """Ask an agent for a plain value of answer_type: str, bool, list[str], typing.Literal["a", "b"], {"ok": bool, "why": str}. With no to, you answer it yourself later.
   first_programs run first, by you, so it starts with the work under way."""
-  return call("ask", to or me.name, answer_type if isinstance(answer_type, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(answer_type)), message, [*first_programs])
+  return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
   """Answer your ask, or the one that id names. It ends no work: what runs goes on, and the room hears its end."""
@@ -164,12 +151,8 @@ def stop(name):
   if one := (running | calls).get(name): one.cancel()
   elif p := asks.get(name):
     send("stop", name)
-    halt(p)
+    _halt(p)
   else: raise Refused(f"nothing named {name} runs")
-
-def halt(p):
-  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
-  if p.id != "room": end(p)
 
 def say(text, to="", about=""):
   """Speak to the room, or to one in it, about a call or a place such as "src/log.rs:12". Nobody reads what you print."""
@@ -223,7 +206,7 @@ def receive(kind, *words):
   match [kind, *words]:
     case ["created", *how]: _created(*how)
     case ["ask", id, answer_type, text, first_programs]:
-      asks[id] = Ask(id, eval(answer_type, {"typing": typing}), first_programs)
+      asks[id] = Ask(id, eval(typed(answer_type), {"typing": typing}), first_programs)
       to_inbox(id, f"{text}\n[answer with {answer_type}]", row=loop().row)
     case ["message", who, to, about, text]:
       if to != "@people":
@@ -233,8 +216,9 @@ def receive(kind, *words):
     case ["kit", name, code, *given]: _change(name, code, *given)
     case ["set", "model", value, *_]: _take(value)
     case ["command", who, line, *why]: _order(who, line, *why)
-    case ["stop", id] if id in asks: halt(asks[id])
+    case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id] if id in calls | running: stop(id)
+    case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
@@ -248,6 +232,7 @@ def finish(a, value, error=None):
     if a.show: a.space.run(value.show, a.show)
     a.set_result(value)
   except Exception as why: a.set_exception(why)
+  if a.parts: a.parts.put_nowait(None)
   if a.by and a.before_reply: a.by.why = "" if a.by.called else error or ""
   else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.before_reply) and a.by:
@@ -310,34 +295,110 @@ def ask_model():
       sent[:] = history
       a = call("reply", me.model, same, history[same:], before_reply=True)
       p.idle = idle
-    a.made = lambda got: run_reply(a, *got)
+    a.made = lambda got: _run_reply(a, *got)
   asking.reset(back)
   return True
 
-def run_reply(a, code, used, *_):
-  p, name = a.by, a.id
-  me.used = used or me.used
-  history.append([name, code])
-  running[name] = task = loop().create_task(run(p, name, code))
-  task.id, task.by, task.since = name, p, loop().time()
-
-async def run(p, name, code):
-  """One program of yours. A raise ends it alone."""
+async def run(p, name, parts):
+  """One program of yours. Each statement runs once you wrote it. A raise ends it alone, with what you still write, and your turn holds what ran."""
   asking.set(p)
   program.set(name)
-  linecache.cache[name] = len(code), None, code.splitlines(True), name
+  code = ""
   try:
-    got = eval(compile(code, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
-    if got: await got
+    while (part := await parts.get()) is not None:
+      line, code = code.count("\n"), code + part
+      linecache.cache[name] = len(code), None, code.splitlines(True), name
+      got = eval(compile("\n" * line + part, name, "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT), names)
+      if got: await got
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
+    if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
     hearer(p).unread = True
     to_inbox(f"from {name}", "".join(traceback.format_exception(x, limit=-3)))
   del running[name]
+  if a := calls.get(name):
+    a.said[1] = code
+    a.cancel()
   if p.loud: p.unread, p.loud = True, False
   wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
+
+def _run_reply(a, code, used, *_):
+  me.used = used or me.used
+  _write(a, len(a.got), code[len(a.got):], True)
+
+def _write(a, at, text, last=False):
+  """You wrote more. Each statement runs once it is whole, while you write the next. What comes after a part that was lost waits for the end, which brings all."""
+  if at != len(a.got): return
+  a.got += text
+  found, a.rest = pieces(a.rest + text, last, a.by.id == "room", bool(a.parts))
+  if found and not a.parts:
+    history.append(said := [a.id, ""])
+    a.said, a.parts = said, _begin(a.by, a.id)
+  for one in found:
+    a.said[1] += one
+    a.parts.put_nowait(one)
+
+def _begin(p, name):
+  """A program begins, and takes its statements from the queue that this gives, up to a None."""
+  parts = asyncio.Queue()
+  running[name] = task = loop().create_task(run(p, name, parts))
+  task.id, task.by, task.since = name, p, loop().time()
+  return parts
+
+class _Lines(list):
+  """The lines of a Text. They keep its path, which alone tells a heading of Markdown from a comment."""
+  def __init__(self, text):
+    super().__init__(text.removesuffix("\n").split("\n") if text else [])
+    self.path = text.path
+
+def _nearest(text, old):
+  """Where a text that stands nowhere may be meant: the line most like that one of its lines which stands there least."""
+  rows, line = text.lines, min(old.split("\n"), key=text.count).strip()
+  at, best, like = next((n for n, row in enumerate(rows) if line and line in row), None), 0.6, difflib.SequenceMatcher(None, "", line)
+  for n, row in enumerate(rows if at is None else ()):
+    like.set_seq1(row.strip())
+    if like.real_quick_ratio() > best and like.quick_ratio() > best and like.ratio() > best: at, best = n, like.ratio()
+  return "" if at is None else f". The nearest is line {at + 1}: {rows[at][:200]!r}"
+
+def _defined(rows, names):
+  return re.search(r"\.(md|mdx|markdown)$", getattr(rows, "path", "")) and _sections(rows, names) or _definitions(rows, names)
+
+def _sections(rows, names):
+  """The headings of Markdown, or each named one with all that stands under it. A fence of code holds none."""
+  which, found, inner, fence = "|".join(map(re.escape, names)) or r"\w+", set(), 0, ""
+  for n, row in enumerate(rows, 1):
+    mark, head = re.match(r"\s*(`{3,}|~{3,})", row), re.match(r"(#{1,6})\s", row)
+    if mark and (not fence or mark[1].startswith(fence)): fence = "" if fence else mark[1]
+    elif head and not fence:
+      if len(head[1]) <= inner: inner = 0
+      if not inner and re.search(rf"(?<!\w)({which})(?!\w)", row):
+        found.add(n)
+        inner = len(head[1]) if names else 0
+    if inner: found.add(n)
+  return found
+
+def _definitions(rows, names):
+  which, depth = "|".join(map(re.escape, names)) or r"\w+", lambda row: len(row) - len(row.lstrip())
+  begins = re.compile(r"((pub(\([\w ]+\))?|async|export|default|unsafe|public|private|final|abstract)\s+)*(def|class|type|fn|struct|enum|trait|impl|mod|const|static|function|interface|func)\b"
+    rf"[^=(]*?\b({which})\b" + rf"|({which})\b[^=(]*=(?!=)" * bool(names)
+    # a method that no word such as def begins: its name, its parameters and a brace
+    + r"|(?!(pub|if|for|while|until|switch|catch|match|with|else|elif|return|do|new|await|case|guard|when|go|defer|throw|yield)\b)([\w<>\[\],.:*&?@]+\s+)*[*&#]*(?!func(tion)?\b)"
+    rf"({which})(<[^()]*>)?\(([^()]|\([^()]*\))*\)(?!,)[^()=;?]*\{{")
+  found = set()
+  for n, row in enumerate(rows):
+    head = row.strip()
+    if head.endswith("("): head += next((r.strip() for r in rows[n + 1:] if r.strip() and depth(r) <= depth(row)), "")  # its parameters stand on lines of their own
+    if not begins.match(head): continue
+    first = last = n
+    while names and first and depth(rows[first - 1]) == depth(row) and re.match(r"\s*(@|#\[|///)", rows[first - 1]): first -= 1
+    for m in range(n + 1, len(rows) if names else 0):
+      if not rows[m].strip(): continue
+      if depth(rows[m]) < depth(row) + (rows[m].lstrip()[0] not in ")]}"): break
+      last = m
+    found |= {*range(first + 1, last + 2)}
+  return found
 
 def cancel_deadlocked():
   """Stop each program that nothing can wake, and give them. The kernel asks until none is left, since one can wait again as it stops."""
@@ -362,6 +423,11 @@ def _awaits(a):
     raise
   a.heard = True
   return a.result()
+
+def _halt(p):
+  """Stop all that runs for an ask, but no call that another one awaits."""
+  for one in [x for x in (running | calls).values() if x.by is p and not (x.id in calls and _foreign(x, p))]: one.cancel()
+  if p.id != "room": end(p)
 
 def _foreign(a, p):
   """Whether a program that is not of this ask awaits a call."""
@@ -438,7 +504,7 @@ def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
-    for a in [a for a in calls.values() if a.id.startswith("reply")]:
+    for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
       if a.by: a.by.unread = True
       a.cancel()
   return name
@@ -536,8 +602,8 @@ def _order(who, line, why=""):
   p = Ask(name, None)
   p.who = who
   to_inbox(name, f"{who} gave {line}")
-  running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  parts = _begin(p, name)
+  for one in f"await furb._called({who!r}, {line!r}, {why!r})", None: parts.put_nowait(one)
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""

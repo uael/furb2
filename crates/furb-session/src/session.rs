@@ -5,10 +5,10 @@ use crate::{
   Fault, Result, look, pool::Pool,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
-use furb_agent::{Interpreter, Said, Sandbox, Stopped};
+use furb_agent::{Interpreter, Said, Sandbox, Start, Stopped};
 use furb_config::{Config, Known, Run, Shipped, Texts, Wish, near, renewal};
 use furb_log::{Event, Log, Open, PAGE, Pages, Past, STOP, Saved, Step, kind};
-use furb_machine::{files::{self, Basis, Change, Got, Kept, Kind, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
+use furb_machine::{files::{self, Basis, Change, Got, Outcome, Places, Wanted}, job::{self, How, Output, Supervisor, Spec}};
 use furb_protocol::{Asked, Look, MAIN, Refused};
 use futures_util::{FutureExt as _, select_biased};
 use serde::{Deserialize, Serialize};
@@ -27,8 +27,11 @@ mod client;
 #[cfg(test)]
 mod counts;
 mod agents;
+mod disk;
+mod stream;
 
 use client::{Client, News, One, line, said};
+use disk::Disk;
 
 type Name = (String, String);
 
@@ -110,6 +113,7 @@ pub(crate) struct Session {
   shipped: Shipped,
   places: Arc<Places>,
   folder: PathBuf,
+  disk: Disk,
   agents: BTreeMap<String, Life>,
   open: BTreeMap<Name, String>,
   /// What each open ask of each agent waits for, as its sandbox last said it.
@@ -128,6 +132,8 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// What each open reply wrote so far.
+  streams: BTreeMap<Name, stream::Stream>,
 }
 
 /// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
@@ -148,9 +154,6 @@ enum Written {
   /// What its agent had last seen there at the step that made the call. What comes after that step gives no new right.
   Seen(Option<String>),
 }
-
-/// The memory of an agent that has heard nothing yet. It is made again when it is lost.
-const SNAPSHOT: Kind = Kind { name: "snapshot", version: 1 };
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
 fn now() -> f64 {
@@ -264,13 +267,7 @@ async fn run(task: Task) -> Done {
 /// A sandbox from its saved pages, brought to its last event. Each call of the past must come out as the log holds it.
 async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, texts, interpreter, pages, size, mut clock, chance, past } = from;
-  let mut stands = files::kept(&base, SNAPSHOT).map_err(Fault::at(&base))?;
-  if !matches!(stands, Kept::Whole(..)) {
-    files::keep(&base, SNAPSHOT, &interpreter.boot(&texts).await?).map_err(Fault::at(&base))?;
-    stands = files::kept(&base, SNAPSHOT).map_err(Fault::at(&base))?;
-  }
-  let Kept::Whole(snapshot, long) = stands else { return Err(Fault::Refused(format!("{} went away as soon as it was made", base.display()))) };
-  let mut sandbox = Box::new(interpreter.load(snapshot, long, size, chance).await?);
+  let mut sandbox = Box::new(interpreter.open(&Start { snapshot: &base, texts: &texts, size, chance }).await?);
   for (at, page) in pages.at.iter().zip(pages.data.chunks(PAGE)) {
     sandbox.put(at * PAGE, page)?;
   }
@@ -303,6 +300,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Outcome<Got> {
     match end.how {
       How::Ended | How::Failed if cut => Ok(ended(json!([code, out + more, place]))),
       How::Ended | How::Failed => Ok(ended(json!([code, out + more]))),
+      How::Full => Err(format!("it was ended, since it wrote more than 1 GB or left the disk with no room. Let it write less, or to a file. It began with:\n{out}")),
       How::Lost => Err(format!("the process that kept it was killed from outside, so nobody has its exit code. It may have been cut, or never have begun. It runs no more. It wrote:\n{out}{more}")),
       How::Late => Err(format!("it ran longer than its limit and was ended. It wrote:\n{out}")),
       How::Stopped => Err(format!("it was stopped. It wrote:\n{out}")),
@@ -320,6 +318,7 @@ impl Session {
     let log = Log::open(&path)?;
     fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
+    let disk = Disk::new(&folder);
     let mut known = Known::new();
     for (_, said) in log.settings()? {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
@@ -327,8 +326,8 @@ impl Session {
     }
     let config = Arc::new(Config::read(&shipped, &places, &known).kept(&shipped, &places));
     Ok(Self {
-      log, interpreter, shipped, places: Arc::new(places), folder, config, known, read: 1, looked: now(), agents: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0,
+      log, interpreter, shipped, places: Arc::new(places), folder, disk, config, known, read: 1, looked: now(), agents: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
+      commands: BTreeMap::new(), works: BTreeMap::new(), news: 0, clients: BTreeMap::new(), came: 0, streams: BTreeMap::new(),
     })
   }
 
@@ -368,11 +367,7 @@ impl Session {
       return Ok(self.log.copy(name, source)?);
     }
     let texts = self.shipped.texts(&self.config)?;
-    let path = self.shipped.home.join("snapshots").join(texts.digest() + ".json");
-    if !path.exists() {
-      files::replace(&path, texts.said().as_bytes()).map_err(Fault::at(&path))?;
-    }
-    Ok(self.log.create(name, &texts.digest())?)
+    Ok(self.log.create(name, &texts.digest(), &texts.said())?)
   }
 
   /// Look up what model an agent has, for those who look on.
@@ -385,8 +380,15 @@ impl Session {
   fn wake(&mut self, name: &str) -> Result<Task> {
     let agent = self.log.agent(name)?;
     let snapshots = self.shipped.home.join("snapshots");
-    let path = snapshots.join(format!("{}.json", agent.base));
-    let said = fs::read_to_string(&path).map_err(Fault::at(&path))?;
+    let said = if let Some(said) = self.log.texts(&agent.base)? {
+      said
+    } else {
+      // The first sessions kept these texts beside the snapshots.
+      let path = snapshots.join(format!("{}.json", agent.base));
+      let said = fs::read_to_string(&path).map_err(Fault::at(&path))?;
+      self.log.create(name, &agent.base, &said)?;
+      said
+    };
     let mut texts = Texts::of(&said)?;
     for change in self.log.changes(name)? {
       texts.after(&change)?;
@@ -452,6 +454,7 @@ impl Session {
   /// Read the settings again when a file of them changed.
   fn look(&mut self) -> Result<()> {
     self.looked = now();
+    self.check()?;
     if self.config.stale() {
       self.config = Arc::new(self.config.again(&self.shipped, &self.places, &self.known).kept(&self.shipped, &self.places));
       self.read += 1;
@@ -550,8 +553,11 @@ impl Session {
     if now >= self.looked + LOOK {
       self.look()?;
     }
-    let mut tasks = Vec::new();
-    let rest: Vec<String> = self.agents.iter().filter(|(_, life)| life.sandbox.is_some() && life.halted.is_none() && (!life.queue.is_empty() || life.clock.is_some_and(|due| due <= now))).map(|(name, _)| name.clone()).collect();
+    let (mut tasks, full) = (Vec::new(), self.disk.full.is_some());
+    if !full {
+      self.stream()?;
+    }
+    let rest: Vec<String> = self.agents.iter().filter(|(_, life)| !full && life.sandbox.is_some() && life.halted.is_none() && (!life.queue.is_empty() || life.clock.is_some_and(|due| due <= now))).map(|(name, _)| name.clone()).collect();
     for name in rest {
       let next = self.next(&name)?;
       let Some(life) = self.agents.get_mut(&name) else { continue };
@@ -575,9 +581,13 @@ impl Session {
 
   /// How long nothing can be due but what the loop waits for.
   fn rest(&self) -> Duration {
+    if self.disk.full.is_some() {
+      return Duration::from_secs_f64(LOOK);
+    }
     let due = self.agents.values().filter(|life| life.sandbox.is_some() && life.halted.is_none()).filter_map(|life| life.clock).fold(f64::INFINITY, f64::min);
     let (watched, works) = (self.clients.values().any(|one| one.caller.from.is_some()), self.open.values().any(|said| flows(said)));
-    Duration::from_secs_f64((due - now()).clamp(0.0, if watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
+    let writes = self.open.values().any(|said| kind(said) == "reply");
+    Duration::from_secs_f64((due - now()).clamp(0.0, if writes || watched && works { 0.1 } else if watched || works { LOOK } else { 60.0 }))
   }
 
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
@@ -686,6 +696,7 @@ impl Session {
         return self.undo(step, why);
       }
     };
+    self.disk.stands()?;
     let (event, clock, waits) = (&step.event, said.clock, said.waits.get());
     let (calls, count) = (self.log.record(&step, &says, waits)?, says.len());
     if self.waits.get(&event.agent).is_none_or(|old| old.now != waits) {
@@ -730,7 +741,8 @@ impl Session {
     if !names.is_empty() && !names.contains(&name) {
       return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
-    let (key, value) = rest.trim().split_once(char::is_whitespace)?;
+    let rest = rest.split_whitespace().filter(|word| !word.starts_with("place=")).collect::<Vec<_>>().join(" ");
+    let (key, value) = rest.split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
   }
 
@@ -1217,6 +1229,10 @@ impl Session {
         return Ok(());
       }
     };
+    if let Some(why) = &self.disk.full {
+      one.refuse(&key, why);
+      return Ok(());
+    }
     match self.agents.get(&to) {
       None => {
         one.refuse(&key, &format!("no agent is named {to}"));
@@ -1242,7 +1258,7 @@ impl Session {
 
   /// What each client has not read yet. The log is the only queue, so a slow client costs no memory.
   fn sends(&mut self, tasks: &mut Vec<Task>) -> Result<()> {
-    let halted: Vec<(String, String)> = self.agents.iter().filter_map(|(name, life)| life.halted.clone().map(|why| (name.clone(), why))).collect();
+    let halted: Vec<(String, String)> = self.agents.iter().filter_map(|(name, life)| self.disk.full.as_ref().or(life.halted.as_ref()).map(|why| (name.clone(), why.clone()))).collect();
     for (id, client) in &mut self.clients {
       if client.sending {
         continue;

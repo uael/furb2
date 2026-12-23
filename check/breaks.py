@@ -12,7 +12,7 @@ in what an agent read splits it in its own program, as 'holds all ' + 'of it', s
 # [tool.furb.breaks]
 # when = "after"
 # builds = true
-# reads = ["check/scripted", "check/log.py"]
+# reads = ["check/scripted", "check/cases", "check/log.py"]
 # ///
 import concurrent.futures, contextlib, fcntl, inspect, json, os, shutil, signal, socket, sqlite3, struct, subprocess, sys, time
 import rename
@@ -515,14 +515,28 @@ answer(1)"""))
 @case
 def stillborn(s):
   """An agent that could not begin kept its name and stood there for ever."""
-  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if p.suffix != ".json" and "window" not in p.name]
-  whole = snapshot.read_bytes()
-  snapshot.unlink(); snapshot.mkdir()  # furb makes a file anew that it cannot use, but not a folder that stands there
+  [snapshot] = [p for p in (s.folder / "h/snapshots").iterdir() if "window" not in p.name]
+  snapshot.unlink(); snapshot.mkdir()  # furb sets a file aside that it cannot use, but not a folder that stands there
   word = "try: got = await start_agent('kid')\nexcept Refused as why: got = f'refused: {why}'\nanswer(got)"
   law(s.answer(s.ask("a", word), most=40).startswith("refused: "), "an agent that cannot begin gives", s.said("answer"))
-  snapshot.rmdir(); snapshot.write_bytes(whole)
+  snapshot.rmdir()
   law(s.answer(s.ask("b", word), most=40) == "kid", "the next one gives", s.said("answer"))
   law(s.answer(s.ask("c", "answer(me.name)", to="kid"), "kid", 40) == "kid", "it takes itself for", s.said("answer", "kid"))
+
+@case
+def damaged(s):
+  """A folder that looks like a cache held the only texts of each agent, and a snapshot that was cut was taken for a whole one."""
+  s.answer(s.ask("a", "x = 41\nanswer(x)")); s.rest()
+  at = s.folder / "h/snapshots"
+  def one():
+    [path] = [p for p in at.iterdir() if "window" not in p.name and ".aside" not in p.name]
+    return path
+  whole = one().read_bytes()
+  harms = {"gone": lambda: shutil.rmtree(at), "cut": lambda: one().write_bytes(whole[:len(whole) // 2]), "empty": lambda: one().write_bytes(b""), "changed": lambda: one().write_bytes(whole[:9_000_000] + b"?" * 5000 + whole[9_005_000:])}
+  for how, harm in harms.items():
+    s.end(); harm(); s.begin_again()
+    law(s.answer(s.ask(how, "answer(x + 1)"), most=40) == 42, "with a snapshot that is", how, "the agent says", s.said("answer"))
+    law(one().read_bytes() == whole, "a snapshot that was", how, "is made as another one")
 
 @case
 def history(s):
@@ -643,6 +657,39 @@ answer(await fork('kid', keep=[]))""")
   law(s.answer(s.ask("c", seen)) == ["main", False, True], "its source reads", s.said("answer"))
   law(s.answer(s.ask("d", "try: await fork('bad', keep=lambda history: 1 / 0)\nexcept ZeroDivisionError: answer('raised')")) == "raised", "the fault of a filter", s.said("answer"))
   law(not s.rows("select 1 from agent where name = 'bad'"), "a filter that fails left an agent")
+
+@case
+def streamed(s):
+  """A statement waited for the end of its reply, ran again after a kill, or ran while the one before it still waited."""
+  (s.folder / "h/kits/scripted/words").write_text("""await bash('echo one >> effect')
+\fawait bash('echo two >> effect; while ! test -f gate; do sleep 0.01; done')
+await bash('echo three >> effect')
+\fanswer(str(await read('effect')))
+---
+await bash('echo four >> effect')
+x = = 1
+\fawait bash('echo never >> effect')
+---
+answer('mended')""")
+  writes = lambda: any(name.startswith("reply") for _, name in s.calls())
+  id = s.ask("a")
+  s.until("first statement", 20, lambda: s.file("effect") == "one\n")
+  law(writes(), "the first statement ran, and its reply had ended")
+  s.again()
+  (s.folder / "go0.1").touch()
+  s.until("second statement", 20, lambda: s.file("effect") == "one\ntwo\n")
+  law(writes(), "the second statement ran, and its reply had ended")
+  s.again()
+  (s.folder / "go0.2").touch()
+  s.until("end of the reply", 20, lambda: not writes())
+  law(s.file("effect") == "one\ntwo\n", "a statement ran before the one that it follows had ended:", s.file("effect"))
+  (s.work / "gate").touch()
+  law(s.answer(id) == "one\ntwo\nthree\n", "the reply saw", s.said("answer"))
+  s.rest()
+  law(s.answer(s.ask("b")) == "mended", "after a fault of form its model was not asked again:", s.said("answer"))
+  s.rest()
+  law(s.file("effect") == "one\ntwo\nthree\nfour\n", "with a fault after the fourth statement the effects are", s.file("effect"))
+
 
 @case
 def setup(s):
@@ -785,6 +832,56 @@ def waiting(s):
   law(all("a pipe" in x for x in got), "a read of a pipe and a write of one give", got)
 
 @case
+def moved(s):
+  """The folder of a session was moved away under its daemon, which went on to say that it kept what stood nowhere, and its commands ran on."""
+  s.ask("a", "await bash('echo $$ > pid; sleep 60')")
+  pid = int(s.until("command", 20, lambda: s.file("pid")))
+  link = socket.socket(socket.AF_UNIX); link.connect(str(s.place / "socket")); link.settimeout(20)
+  link.sendall(b'{"who": "check"}\n')
+  away = s.place.with_name("away"); s.place.rename(away)
+  link.sendall(b'{"key": "k", "to": "main", "say": "precious"}\n')
+  got = b""
+  with contextlib.suppress(OSError):
+    while more := link.recv(65536): got += more
+  law(b"kept" not in got, "of a folder that is gone the session says", got)
+  s.daemon.wait(10)
+  law("moved, deleted or replaced" in (s.folder / "daemon.log").read_text(), "the daemon says", s.told())
+  end = time.monotonic() + 10
+  while time.monotonic() < end and not subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode: time.sleep(0.1)
+  law(subprocess.run(["ps", "-p", str(pid)], capture_output=True).returncode, "its command runs on")
+  law(not s.place.exists(), "the folder came back with", [*s.place.rglob("*")] if s.place.exists() else None)
+  away.rename(s.place); s.begin_again()
+  law("kept" in s.send({"key": "k", "to": "main", "say": "precious"})[0], "the message is not taken by the next daemon")
+
+@case
+def full(s):
+  """A command filled the disk, and that ended the daemon and lost how the command ended."""
+  if not shutil.which("hdiutil"): return  # only macOS makes a small disk with no right of an administrator
+  s.end(); disk, file, own = s.folder / "d", s.folder / "disk.dmg", (s.env, s.place)
+  subprocess.run(["hdiutil", "create", "-quiet", "-size", "400m", "-fs", "APFS", "-volname", "furb-full", str(file)], check=True)
+  subprocess.run(["hdiutil", "attach", "-quiet", "-nobrowse", "-mountpoint", str(disk), str(file)], check=True)
+  try:
+    shutil.copytree(s.folder / "h/kits", disk / "h/kits"); shutil.copy(s.folder / "h/furb.toml", disk / "h")
+    s.env = {**s.env, "FURB_HOME": str(disk / "h")}; s.place = disk / "h/sessions" / s.place.name
+    s.begin()
+    got = s.answer(s.ask("a", "try: await bash('yes'); got = 'ended'\nexcept Refused as why: got = str(why)\nanswer([got[:200], len(got)])"), most=60)
+    law("no room" in got[0], "a command that fills the disk gives", got)
+    s.rest(); free = lambda: shutil.disk_usage(disk).free >> 20
+    law(free() > 150, "after it the disk has", free(), "MB")
+    with open(disk / "filler", "wb") as filler:
+      while free() > 40: filler.write(bytes(4 << 20)); filler.flush()
+    s.until("word of the full disk", 10, lambda: "less than 64 MB" in json.dumps(s.send({"key": f"x{time.monotonic()}", "to": "main", "say": "hi"})))
+    asked = subprocess.run([FURB, "say", "hi"], cwd=s.work, env=s.env, capture_output=True, text=True, timeout=60)
+    law(asked.returncode and "MB left" in asked.stderr, "furb says", asked)
+    law(s.daemon.poll() is None, "the daemon ended", s.told())
+    (disk / "filler").unlink()
+    s.until("room", 20, lambda: "kept" in s.send({"key": "later", "to": "main", "say": "hi"})[0])
+    law(s.answer(s.ask("b", "answer(1)")) == 1, "the session goes on", s.said("answer"))
+  finally:
+    over(s); subprocess.run(["hdiutil", "detach", "-quiet", "-force", str(disk)])
+  s.env, s.place = own; s.begin_again()
+
+@case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
   own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
@@ -852,6 +949,21 @@ def unread(s):
   law(s.file("x") == "v2", "the file holds", s.file("x"))
   s.answer(s.ask("d", "await read('x')\nawait write('x', 'mine')\nanswer(1)"))
   law(s.file("x") == "mine", "after a read a write leaves", s.file("x"))
+  (s.work / "y").write_text("theirs")
+  got = s.answer(s.ask("e", "try: await write('y', 'stale'); got = 'written'\nexcept Refused as why: got = str(why)\nanswer(got)"))
+  law("never read it" in got and s.file("y") == "theirs", "a write over a file that nobody read is", got, "and leaves", s.file("y"))
+
+@case
+def shown(s):
+  """A pattern as a show raised a TypeError, and a change of a text that is not there did not say where it may be meant."""
+  (s.work / "d/sub").mkdir(parents=True); (s.work / "d/a.md").write_text("# One\ntext\n## Two\nmore\n")
+  got = s.answer(s.ask("a", """t = await read('d/a.md', 'te.t')
+await bash('echo one; echo two', show='two')
+try: t.replace('mores', 'x')
+except Refused as why: got = str(why)
+answer([str(await read('d')), [text for _, text in inbox], sorted(defined('Two')(t.lines)), got])"""))
+  want = ["a.md\nsub/", ["d/a.md, 1 of 4 lines\n@2\ntext", "$ echo one; echo two, 1 of 2 lines\n@2\ntwo"], [3, 4], "d/a.md: this stands there 0 times: 'mores'. The nearest is line 4: 'more'"]
+  law(got == want, "the agent read", got)
 
 @case
 def gone(s):
@@ -956,6 +1068,10 @@ def ends(place):
   rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
   return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
 
+for path in sorted((ROOT / "check/cases").glob("*.py")):  # each one is a fault that a session met and check/repair.py repaired
+  exec(compile(path.read_text(), str(path), "exec"), found := {"law": law, "json": json, "os": os, "time": time})
+  case(found[path.stem])
+
 def play(name):
   began, s = time.monotonic(), None
   try:
@@ -982,7 +1098,7 @@ def broke(revision, names):
     with open(TMP / "furb-v2-build.lock", "a") as lock:
       fcntl.flock(lock, fcntl.LOCK_EX)
       subprocess.run(["cargo", "+1.100.1", "build", "-q", "-j", "4", "-p", "furb"], cwd=old, check=True)
-  shutil.copy(__file__, old / "check/breaks.py")
+  shutil.copy(__file__, old / "check/breaks.py"); shutil.copytree(ROOT / "check/cases", old / "check/cases", dirs_exist_ok=True)
   env = {**os.environ, "GIT_DIR": subprocess.run(["git", "rev-parse", "--absolute-git-dir"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()}
   for name in "FURB", "FURB_ROOT": env.pop(name, None)
   out = subprocess.run([sys.executable, "-B", str(old / "check/breaks.py"), *names], env=env, capture_output=True, text=True)

@@ -209,6 +209,12 @@ impl Config {
     self.0.wanted(name)
   }
 
+  /// The kit of this name when a program of it may run beside the window of the person, or why it may not. A kit that came with a folder is
+  /// not enough for that: the person must have turned it on for that folder himself.
+  pub fn trusts(&self, shipped: &Shipped, home: &Path, name: &str) -> Outcome<&Kit> {
+    self.0.trusts(shipped, home, name)
+  }
+
   /// The value of each setting of a kit, by its name without that of the kit.
   pub fn given(&self, kit: &Kit) -> Value {
     self.0.given(kit)

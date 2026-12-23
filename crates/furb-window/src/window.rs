@@ -3,19 +3,23 @@
 #[cfg(test)]
 mod counts;
 mod draw;
+mod lines;
+mod program;
 mod term;
 
 use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
 use bumpalo::Bump;
 use furb_config::{Config, Known, Mark, Shipped, stamp};
-use furb_agent::{Interpreter, Sandbox, Stopped};
+use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::files;
 use futures_executor::block_on;
 use draw::Painter;
+use lines::Lines;
+use program::Program;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
 use serde::Serialize;
 use serde_json::{json, value::RawValue};
-use std::{collections::BTreeMap, env, fmt::{self, Write as _}, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::BTreeMap, env, fmt::{self, Write as _}, fs, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -24,8 +28,6 @@ const WATCH: f64 = 0.25;
 const PAUSE: f64 = 0.5;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
-/// The most that it reads of the session before it draws.
-const MOST: u64 = 1 << 20;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
 const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its sandbox in a row, a window ends and says why.
@@ -35,7 +37,7 @@ const CALM: f64 = 30.0;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
-  Up { stream: UnixStream, rest: Vec<u8>, out: Vec<u8> },
+  Up(Lines),
 }
 
 /// What the sandbox of a window is made of: its kernel and its engine, and then each kit by its name.
@@ -116,6 +118,8 @@ struct Window<'a> {
   /// The text of each kit that was cut. It stays out until it has another text.
   shut: BTreeMap<String, String>,
   goes: Goes,
+  /// What the widgets of the kits started here, by the name that they gave it.
+  programs: BTreeMap<String, Program>,
   /// The build that this process runs, by the time of its file.
   program: PathBuf,
   build: Option<SystemTime>,
@@ -156,15 +160,7 @@ fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
 /// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
 fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
-  let snapshot = match fs::read(&path) {
-    Ok(snapshot) => snapshot,
-    Err(_) => {
-      let snapshot = block_on(interpreter.boot(&texts.base))?;
-      files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
-      snapshot
-    }
-  };
-  Ok(block_on(interpreter.wake(&snapshot, 0))?.with_fuel(FUEL))
+  Ok(block_on(interpreter.open(&Start { snapshot: &path, texts: &texts.base, size: 0, chance: 0 }))?.with_fuel(FUEL))
 }
 
 /// What the widgets kept when they last ran, or nothing.
@@ -188,7 +184,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
-    next: Events::default(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, program, build,
+    next: Events::default(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, programs: BTreeMap::new(), program, build,
   };
   if let Some(said) = early {
     window.next.made(&[said.as_bytes()]);
@@ -225,8 +221,8 @@ fn join(here: &Here<'_>, link: &mut Link, now: f64) -> Option<String> {
     return None;
   }
   *next = now + 0.05;
-  if let Ok(stream) = UnixStream::connect(here.site.socket()) && stream.set_nonblocking(true).is_ok() {
-    *link = Link::Up { stream, rest: Vec::new(), out: Vec::new() };
+  if let Ok(lines) = UnixStream::connect(here.site.socket()).and_then(Lines::of) {
+    *link = Link::Up(lines);
     return Some(json!(["linked"]).to_string());
   }
   let ended = match child {
@@ -265,7 +261,9 @@ impl Window<'_> {
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
     let mut events = Events::default();
     events.add(&("open", about, old))?;
-    for (name, code) in self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)) {
+    let mut kits: Vec<_> = self.texts.kits.iter().filter(|(name, code)| self.shut.get(*name) != Some(code)).collect();
+    kits.sort_by_key(|(name, _)| *name != "furb"); // each kit builds on the widgets of furb
+    for (name, code) in kits {
       events.add(&("kit", name, code))?;
     }
     let next = mem::take(&mut self.next);
@@ -314,9 +312,10 @@ impl Window<'_> {
     }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = arena.all([PollFd::new(self.term.stdin(), PollFlags::IN)]);
-    if let Link::Up { stream, out, .. } = &self.link {
-      both.push(PollFd::new(stream, if out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT }));
+    if let Link::Up(lines) = &self.link {
+      both.push(lines.waits());
     }
+    both.extend(self.programs.values().map(|one| one.lines.waits()));
     match poll(&mut both, Some(&wait)) {
       Ok(_) | Err(Errno::INTR) => {}
       Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
@@ -341,12 +340,22 @@ impl Window<'_> {
     for input in inputs {
       self.said(&input, typed)?;
     }
+    let mut told = Ok(());
+    self.programs.retain(|name, one| match one.receive(name, &mut self.next) {
+      Ok(lost) => !lost,
+      Err(why) => {
+        told = Err(why);
+        false
+      }
+    });
+    told?;
     if line { self.receive() } else { Ok(()) }
   }
 
   fn said(&mut self, input: &Input<'_>, typed: &mut Events) -> Result<()> {
     match *input {
       Input::Key(name) => typed.add(&("key", name)),
+      Input::Release(name) => typed.add(&("release", name)),
       Input::Text(text) => typed.add(&("type", text)),
       Input::Paste(text) => typed.add(&("paste", text)),
       Input::Mouse { what, x, y } => self.moused(what, (x, y), typed),
@@ -376,29 +385,13 @@ impl Window<'_> {
     typed.add(&["nothing"])
   }
 
-  /// Send what waits, and read what the session said.
+  /// What the session said.
   fn receive(&mut self) -> Result<()> {
-    let Link::Up { stream, rest, out } = &mut self.link else { return Ok(()) };
-    let mut lost = false;
-    while !out.is_empty() && !lost {
-      match stream.write(out) {
-        Ok(size) => drop(out.drain(..size)),
-        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
-        Err(_) => lost = true,
-      }
-    }
-    if !lost {
-      // It ends before so many bytes only when the other side is gone, or with the fault that says that nothing more is there now.
-      lost = match stream.take(MOST).read_to_end(rest) {
-        Ok(size) => (size as u64) < MOST,
-        Err(why) => why.kind() != ErrorKind::WouldBlock,
-      };
-    }
-    let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
-    for line in rest.get(..end).unwrap_or_default().split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+    let Link::Up(lines) = &mut self.link else { return Ok(()) };
+    let lost = lines.receive(|line| {
       self.next.made(&[b"[\"line\",", line, b"]"]);
-    }
-    rest.drain(..end);
+      Ok(())
+    })?;
     if lost {
       self.link = Link::Down { child: None, next: 0.0 };
       self.next.add(&("lost", "connecting again"))?;
@@ -410,9 +403,13 @@ impl Window<'_> {
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
     let new = built(&self.program);
+    let busy = self.programs.values().any(|one| one.busy);
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
-      self.goes = Goes::Over;
-      return Ok(());
+      if !busy {
+        self.goes = Goes::Over;
+        return Ok(());
+      }
+      self.next.add(&["newer"])?;
     }
     let size = self.term.size();
     if size != self.size {
@@ -425,6 +422,7 @@ impl Window<'_> {
     }
     let config = settings(self.here);
     let new = match texts(self.here, &config) {
+      Ok((new, _)) if busy && new.base != self.texts.base => return Ok(()),
       Ok((new, stamps)) => {
         (self.config, self.stamps) = (config, stamps);
         new
@@ -454,7 +452,8 @@ impl Window<'_> {
     let old = old(self.here, &self.kept);
     self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
     self.next.0.clear();
-    if matches!(self.link, Link::Up { .. }) {
+    self.programs.clear();
+    if matches!(self.link, Link::Up(_)) {
       self.link = Link::Down { child: None, next: 0.0 };
     }
     if !why.is_empty() {
@@ -512,9 +511,8 @@ impl Window<'_> {
         let key = tree(one)?.get("key").text();
         if !key.is_empty() && !acting && matches!(tree(&self.state)?.get("sent").get(key), Tree::Nothing) {
           self.next.add(&("note", "a widget tried to speak for you with no key or click of yours"))?;
-        } else if let Link::Up { out, .. } = &mut self.link {
-          out.extend_from_slice(one.as_bytes());
-          out.push(b'\n');
+        } else if let Link::Up(lines) = &mut self.link {
+          lines.give(one);
         }
       }
       "keep" => {
@@ -544,9 +542,26 @@ impl Window<'_> {
         self.term.write(arena.text(format_args!("\x1b]7501;app=furb:state={plain}{kind}\x1b\\")).as_bytes())?;
       }
       "quit" => self.goes = Goes::Out,
+      "start" => {
+        let name = tree(one)?.text();
+        match self.start(tree(more.get())?) {
+          Ok(program) => drop(self.programs.insert(name.to_owned(), program)),
+          Err(why) => self.next.add(&("ended", name, why.to_string()))?,
+        }
+      }
+      "give" => if let Some(program) = self.programs.get_mut(tree(one)?.text()) {
+        if more.get() == "null" { program.lines.end() } else { program.lines.give(more.get()) }
+      },
       other => self.next.add(&("note", arena.text(format_args!("a window cannot do {other}"))))?,
     }
     Ok(())
+  }
+
+  /// Start a program of a kit beside this window.
+  fn start(&self, asked: Tree<'_>) -> Result<Program> {
+    let (Here { shipped, places, .. }, kit) = (self.here, asked.get("kit").text());
+    let program = self.config.trusts(shipped, &places.home, kit).map_err(Fault::Refused)?.folder.join(asked.get("file").text());
+    Program::start(&program, asked.get("words"), &shipped.home.join("state").join(kit)).map_err(Fault::at(&program))
   }
 
   /// Write what the widgets keep once its time came. It stays in memory too, since it says what a person sent.

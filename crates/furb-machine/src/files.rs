@@ -157,6 +157,11 @@ pub fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
   whole::replace(path, text)
 }
 
+/// The bytes that are free for this person on the disk of `path`.
+pub fn room(path: &Path) -> io::Result<u64> {
+  whole::room(path)
+}
+
 /// The digest of a text: its SHA-256 in hexadecimal digits. Two texts with the same digest are the same text.
 pub fn digest(text: &[u8]) -> String {
   whole::digest(text)
