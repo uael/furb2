@@ -4,7 +4,9 @@ mod draw;
 mod program;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
+use crate::{Here, fault::{Fault, Result}, shipped::Shipped, talk};
+use furb_machine::files;
+use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
 use draw::Painter;
 use program::Program;
@@ -106,7 +108,7 @@ fn texts(here: &Here) -> Result<Texts> {
 
 /// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
 fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
-  let path = here.shipped.home.join("images").join(format!("{}.window.{}", log::digest(texts.base.as_bytes()), guest.name()));
+  let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
   runtime.block_on(async {
     let image = match fs::read(&path) {
       Ok(image) => image,
