@@ -86,7 +86,7 @@ def place(places, rank, who, what):
   new.rename(me[1])  # it is locked before others see it, since they take one with no lock for that of a process that died
   while not spot:
     if not ahead(me) and not tight(most):
-      spot = next(filter(None, (held(OWN / f"place{n}") for n in range(rank > 1 and places > 2, places))), None)  # the first one is for short commands alone: four long ones held all for 5 to 13 minutes, and each short one waited 3
+      spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places))), None)
       if not spot and told and most > places and idle() >= FREE: spot = next(filter(None, (held(OWN / f"place{n}") for n in range(places, most))), None)
     if spot: break
     if not told: print("[waits for a place: other heavy commands run]", flush=True)
