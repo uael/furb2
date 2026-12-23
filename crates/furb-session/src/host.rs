@@ -453,8 +453,8 @@ impl Host {
         None => begin.row,
       };
       let plain: String = label.chars().map(|c| if c.is_alphanumeric() { c } else { '-' }).collect();
-      // The session keeps files of its own there too, such as its socket.
-      let taken = |name: &str| self.agents.contains_key(name) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
+      // The session keeps files of its own there too, such as its socket. A key of furb begins with one of these words, and one of an agent with its name.
+      let taken = |name: &str| ["ask", "done", "stop", "wrote"].contains(&name) || self.agents.contains_key(name) || lost(&self.folder.join(name)) || fs::symlink_metadata(self.folder.join(name)).is_ok_and(|one| !one.is_dir());
       let (mut name, mut n) = (plain.clone(), 1);
       while taken(&name) {
         n += 1;
