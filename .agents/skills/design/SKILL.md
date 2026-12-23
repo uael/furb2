@@ -228,6 +228,16 @@ In the input, one sign opens each kind of name, and completes it as it is typed:
 
 `$` counts only before the name of a skill that the agent can load, so a text such as `$HOME` stays a text.
 
+A widget can start a program of its kit beside the window, where the person sits, since his microphone is there and the session can run
+elsewhere (88). Refused: a job of the session (50), which runs on the machine of the session. Both speak in lines of JSON, and the end of what
+it reads ends it. While it says that it is busy, no newer furb cuts it. A kit that came with a folder starts one only once the person turned
+it on for that folder (86), since a folder that he only opened would else hear him.
+
+Dictation is a kit on that door. The release of a key ends what a held space bar began, and a terminal that tells no release gets one press
+to begin and one to end. The sound goes to the disk first, so a kill or a lost network loses no word. The models of OpenRouter write it, and
+`local` alone turns on the speech of this Mac (86, model names in its place 70): Whisper turbo (84, Qwen 64, Cohere 55, none 45), which loads
+at a press and ends after a rest (85), since it would hold memory all day. Each wait for it has a bound and says what is missing.
+
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
 percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
 The price is about 32 MB for each window.
