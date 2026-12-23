@@ -713,10 +713,9 @@ dependencies = [
  "compio",
  "furb-agent",
  "furb-config",
- "furb-log",
  "furb-machine",
  "furb-protocol",
- "futures-util",
+ "furb-session",
  "rustix",
  "serde",
  "serde_json",
@@ -776,6 +775,22 @@ name = "furb-protocol"
 version = "0.1.0"
 dependencies = [
  "compio",
+ "serde",
+ "serde_json",
+ "thiserror",
+]
+
+[[package]]
+name = "furb-session"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-agent",
+ "furb-config",
+ "furb-log",
+ "furb-machine",
+ "furb-protocol",
+ "futures-util",
  "serde",
  "serde_json",
  "thiserror",

@@ -2,8 +2,7 @@
 //! All that waits or computes is a future of that loop, so no lock and no queue between threads stands on the way of a step.
 use crate::{
   act::{self, Act},
-  fault::{Fault, Result},
-  look,
+  Fault, Result, look,
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use furb_machine::files::{self, Answer, Change, Got, Places, Wanted};

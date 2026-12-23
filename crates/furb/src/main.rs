@@ -1,17 +1,15 @@
 //! furb: sessions in which people and models work, and in which each reply of a model is a program.
-mod act;
 mod fault;
-mod look;
-mod session;
 mod talk;
 mod window;
 
-use crate::{fault::{Fault, Result}, session::Session};
+use crate::fault::{Fault, Result};
 use compio::{net::UnixListener, runtime::Runtime};
 use furb_agent::Guest;
 use furb_config::{Config, Known, Shipped, Wish, near};
 use furb_machine::{files::{Places, digest}, job::{self, Keeper}};
 use furb_protocol::Site;
+use furb_session::Session;
 use serde_json::Value;
 use std::{env, fs, io::{self, Write as _}, os::unix::net::SocketAddr, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
@@ -87,7 +85,7 @@ fn serve(here: &Here) -> Result<()> {
       fs::remove_file(&door).map_err(Fault::at(&door))?;
     }
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
-    session::live(session, listener, site.once.is_some()).await?;
+    session.live(listener, site.once.is_some()).await?;
     env::current_exe().and_then(|furb| job::stop_all(&site.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&site.session))
   })
 }

@@ -12,6 +12,7 @@ furb-config = { path = "crates/furb-config" }
 furb-log = { path = "crates/furb-log" }
 furb-machine = { path = "crates/furb-machine" }
 furb-protocol = { path = "crates/furb-protocol" }
+furb-session = { path = "crates/furb-session" }
 puns = "0.3.0-beta.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["raw_value"] }

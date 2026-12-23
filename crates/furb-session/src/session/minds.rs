@@ -1,7 +1,7 @@
 //! minds: what a session does with its minds as a whole: it shows them, lets one read the past of another, and ends one. What a mind is for,
 //! and why another one was begun, stands in no word of this program.
 use super::{Name, Session, heard};
-use crate::{act::Act, fault::Result};
+use crate::{Result, act::Act};
 use furb_log::{Event, Kin, kind};
 use furb_protocol::MAIN;
 use serde_json::{Map, Value, json};
