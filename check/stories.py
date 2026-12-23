@@ -2,7 +2,7 @@
 
   python3 check/stories.py                     each story with its state, and what each expert has open now
   python3 check/stories.py NAME                one of them whole: its way, its lines, what each run said
-  python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, of all or of who works in that folder
+  python3 check/stories.py --open [FOLDER]     each line that no run shows yet, the first wanted first, then what check/lessons.toml says that nothing holds, of all or of who works in that folder
   python3 check/stories.py --play fails|RUN...  play again only the runs that failed or were never played, or those that you name as they stand in the list
   python3 check/stories.py --play [NAME|now|next|later]... [--paid] [--again]    play the runs of these stories, three at once, on the newest furb that landed. One that holds and reads nothing that changed since is left out, but for --again
   python3 check/stories.py --watch [SECONDS]   play what is now after each landing, and end as soon as a line changes its state. It asks no model
@@ -213,6 +213,10 @@ def main(words):
       for n, line in enumerate(story["lines"]):
         if got[story["name"], n][0] in ("none", "fails") and (not names or any(checks.within(line["at"], name) or checks.within(name, line["at"]) for name in names)):
           print(f"{story['when']:<6}{story['name']:<14}{line['at']:<20}{SIGNS[got[story['name'], n][0]]} {line['says']}" + (f"\n{'':<42}{got[story['name'], n][1][:200]}" if got[story["name"], n][0] == "fails" else ""))
+    for kind, those in tomllib.loads((LIST.parent.parent / "check/lessons.toml").read_text()).items():  # what the first furb did wrong or well and nothing holds yet
+      for one in those:
+        for gap in one.get("gap", []):
+          if not names or any(checks.within(gap["where"], name) or checks.within(name, gap["where"]) for name in names): print(f"{'old':<6}{one['name']:<14}{gap['where']:<20}{SIGNS['none']} {gap['law']}")
     return
   every, seen = {one for story in stories for line in story["lines"] for one in parts(line)}, kept()
   only = {one for one in every if one in names or "fails" in names and not seen.get(one, {}).get("good")} if every & {*names} or "fails" in names else None
