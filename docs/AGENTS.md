@@ -22,7 +22,7 @@ The expert `stories` owns this folder. Load the skill `stories` before you chang
 - With `FURB_ROOT` and `FURB_BIN` at `target/ready` you play what landed, and nothing that is half written.
 - Such a session has his home too: what it learns goes to `~/.agents` with a commit and a push. Turn the kit `learn` off in the `furb.toml` of the bed, unless that is what you play.
 - `down` takes the bed with its `room`. Take out first what the agent made there, as patches.
-- **A fault that you see becomes a flow that fails**, `check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Write it outside of the tree first and play it with `check/eye.py flow PATH.toml out=FOLDER`. In its stand-in:
+- **A fault that you see becomes a flow that fails**, `check/flows/NAME.toml`, and lands with its line before the repair: the watch then says when it holds. Write it outside of the tree first and play it with `uv run -q --no-project check/eye.py flow PATH.toml out=FOLDER`, since the python3 of macOS is too old for it. In its stand-in:
   - What a program answers after he went back comes from `history`, since an agent that goes back takes the replies of its script again from there.
   - `/compact` asks twice before it ends, first for a `list[str]` and then for a dict: look at `asking.get().answer_type`, as `compacts.toml` does.
   - A row of the screen ends with its last word, so a pattern asks for no space after it.
