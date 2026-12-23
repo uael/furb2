@@ -844,7 +844,7 @@ impl Session {
 impl Session {
   /// Do what a call asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
   fn start(&mut self, open: Open) -> Result<()> {
-    let Open { name: call, said, state } = open;
+    let Open { name: call, said, state, .. } = open;
     let asked = Call::of(&said);
     let stopped = state.as_deref() == Some(STOP);
     self.open.insert(call.clone(), said);
