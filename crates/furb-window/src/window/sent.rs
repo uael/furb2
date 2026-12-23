@@ -3,7 +3,7 @@
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
 //! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no sandbox reaches, so no widget
 //! can claim that an event began with a key.
-use crate::{Fault, Result};
+use crate::{Fault, Result, arena::Arena, tree::Tree};
 use furb_machine::files;
 use serde_json::Value;
 use std::{fs, path::PathBuf};
@@ -58,9 +58,13 @@ impl Sent {
     self.promise = None;
   }
 
-  /// Forget what no longer waits. It gives nobody a right, so a sandbox may ask for it.
-  pub(super) fn keeps(&mut self, waiting: Option<&Value>) {
-    self.lines.retain(|line| waiting.and_then(|those| those.get(key(line))).is_some());
+  /// Forget what no longer waits, as the state of the widgets says. It gives nobody a right, so a sandbox may ask for it.
+  pub(super) fn keeps(&mut self, state: &str, arena: Arena<'_>) -> Result<()> {
+    if !self.lines.is_empty() {
+      let waiting = Tree::of(state, arena)?.get("sent");
+      self.lines.retain(|line| !matches!(waiting.get(key(line)), Tree::Nothing));
+    }
+    Ok(())
   }
 }
 
@@ -78,6 +82,7 @@ fn key(line: &Value) -> &str {
 #[cfg(test)]
 mod tests {
   use super::*;
+  use bumpalo::Bump;
   use serde_json::json;
   use std::{env, process};
 
@@ -93,7 +98,7 @@ mod tests {
     assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
     assert!(sent.takes(false, &json!({"who": "ada", "entries": 0}), 0.0).unwrap());
     assert!(!sent.takes(true, &json!({"who": "bob", "entries": 0}), 0.0).unwrap());
-    sent.keeps(Some(&json!({})));
+    sent.keeps(r#"{"sent":{}}"#, Arena::of(&Bump::new())).unwrap();
     assert!(!sent.takes(false, &one, 0.0).unwrap());
     fs::remove_file(path).unwrap();
   }

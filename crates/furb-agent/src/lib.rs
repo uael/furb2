@@ -8,7 +8,8 @@
 //!
 //! 1. [`Interpreter::new`] compiles the interpreter once for the whole process.
 //! 2. [`Interpreter::boot`] gives the memory of an agent that has heard nothing yet. Such a copy of a memory is a *snapshot*.
-//! 3. [`Interpreter::wake`] makes a [`Sandbox`] from a snapshot, and [`Sandbox::step`] gives it one event after the other.
+//! 3. [`Interpreter::wake`] makes a [`Sandbox`] from a snapshot, and [`Interpreter::load`] from a snapshot in a file. [`Sandbox::step`] gives it one event after
+//!    the other, and [`Sandbox::said`] is what it answers.
 //! 4. [`Sandbox::memory`] is the whole state of the agent, so a copy of it is the next snapshot.
 //!
 //! # The same events give the same memory
@@ -18,7 +19,7 @@
 //! cut after a count of instructions and by no clock, so it is cut at the same place again.
 
 use serde::Deserialize;
-use serde_json::{Value, value::RawValue};
+use serde_json::value::RawValue;
 use std::path::Path;
 
 mod exports;
@@ -37,16 +38,19 @@ pub struct Sandbox(sandbox::Sandbox);
 #[error("{0}")]
 pub struct Fault(String);
 
-/// What one step says.
-#[derive(Debug, Deserialize)]
-pub struct Said {
-  /// The calls that the agent asks for, each a JSON array that begins with its kind.
-  pub calls: Vec<Box<RawValue>>,
-  /// The program and its line that asked for each call, such as `reply3:12`. A snapshot from an older furb gives none.
-  #[serde(default)]
-  pub lines: Vec<Option<String>>,
-  /// What each open ask of the agent waits for.
-  pub waits: Value,
+/// What one step says. Each part is the text as it stands in the answer, so reading it copies nothing.
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct Said<'a> {
+  /// The calls that the agent asks for: a JSON array with one array for each, which begins with its kind.
+  #[serde(borrow)]
+  pub calls: &'a RawValue,
+  /// What each open ask of the agent waits for, as JSON.
+  #[serde(borrow)]
+  pub waits: &'a RawValue,
+  /// The program and its line that asked for each call, such as `reply3:12`: a JSON array in the order of `calls`. A snapshot from an older
+  /// furb gives none.
+  #[serde(borrow, default)]
+  pub lines: Option<&'a RawValue>,
   /// When its next timer is due, in seconds since 1970.
   pub clock: Option<f64>,
 }
@@ -93,14 +97,30 @@ impl Interpreter {
   pub async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox, Fault> {
     self.0.wake(snapshot, chance).await.map(Sandbox)
   }
+
+  /// A sandbox that goes on from the snapshot in a file, which is read straight into its memory. The memory has room for `size` bytes at least,
+  /// so that [`Sandbox::put`] can bring back what stood after the snapshot.
+  pub async fn load(&self, path: &Path, size: usize, chance: i64) -> Result<Sandbox, Fault> {
+    self.0.load(path, size, chance).await.map(Sandbox)
+  }
 }
 
 impl Sandbox {
-  /// Lets the agent hear one event, a JSON array, with the time and the row that the log gave it.
+  /// Lets the agent hear one event, a JSON array, with the time and the row that the log gave it. [`Sandbox::said`] then gives its answer.
   ///
   /// It gives way to other work on its thread again and again, also while the program of the agent computes.
-  pub async fn step(&mut self, now: f64, row: i64, event: &str) -> Result<Said, Stopped> {
+  pub async fn step(&mut self, now: f64, row: i64, event: &[u8]) -> Result<(), Stopped> {
     self.0.step(now, row, event).await
+  }
+
+  /// The answer to the last event. It stands in the memory of the agent until the next step.
+  pub fn said(&self) -> Result<Said<'_>, Stopped> {
+    self.0.said()
+  }
+
+  /// Puts saved bytes back at their place in the memory.
+  pub fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
+    self.0.put(at, bytes)
   }
 
   /// The whole memory of the agent.

@@ -1,19 +1,23 @@
 //! window: what a person sees when he types `furb`. Its widgets are Python in a sandbox of their own, and this holds what they cannot reach:
 //! the terminal, the socket of the session, the clock and the disk. It blocks on one `poll`, since it serves one person.
+#[cfg(test)]
+mod counts;
 mod draw;
 mod sent;
 mod term;
 
-use crate::{Fault, Here, Result};
-use furb_config::{Config, Known, Shipped};
-use furb_machine::files;
+use crate::{Fault, Here, Result, arena::Arena, tree::Tree};
+use bumpalo::Bump;
+use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Stopped};
-use compio::runtime::Runtime;
+use furb_machine::files;
+use futures_executor::block_on;
 use draw::Painter;
 use sent::Sent;
 use rustix::{event::{PollFd, PollFlags, Timespec, poll}, io::Errno};
-use serde_json::{Value, json};
-use std::{collections::BTreeMap, env, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::Path, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
+use serde::Serialize;
+use serde_json::{Value, json, value::RawValue};
+use std::{collections::BTreeMap, env, ffi::OsStr, fmt::{self, Write as _}, fs, io::{ErrorKind, Read as _, Write as _}, mem, os::unix::{net::UnixStream, process::CommandExt as _}, path::{Path, PathBuf}, process::{self, Child, Command}, time::{Duration, SystemTime, UNIX_EPOCH}};
 use term::{Input, Term};
 
 /// How often it looks for a new text of a widget, and for the size of a terminal that does not tell it.
@@ -29,7 +33,7 @@ const PULL: f64 = 0.04;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
-const MOST: usize = 1 << 20;
+const MOST: u64 = 1 << 20;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
 const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its sandbox in a row, a window ends and says why.
@@ -48,6 +52,39 @@ struct Texts {
   base: String,
   /// Each with its place: furb first, then as the setting `order` says, then by name. A later one stands over those before it.
   kits: BTreeMap<String, (usize, String)>,
+}
+
+/// A file with its mark.
+type Stamp = (PathBuf, Mark);
+
+/// What the widgets ask of the window: a kind and two words, of which some are null.
+type Ask<'a> = (&'a RawValue, &'a RawValue, &'a RawValue);
+
+/// What the widgets must hear in one step, as the list of JSON that it becomes. It keeps its memory from one step to the next.
+#[derive(Default)]
+struct Events(Vec<u8>);
+
+impl Events {
+  fn add(&mut self, event: &impl Serialize) -> Result<()> {
+    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    Ok(serde_json::to_writer(&mut self.0, event)?)
+  }
+
+  /// An event that is JSON already.
+  fn made(&mut self, event: &[&[u8]]) {
+    self.0.push(if self.0.is_empty() { b'[' } else { b',' });
+    for part in event {
+      self.0.extend_from_slice(part);
+    }
+  }
+
+  fn whole(&mut self) -> &[u8] {
+    if self.0.is_empty() {
+      self.0.push(b'[');
+    }
+    self.0.push(b']');
+    &self.0
+  }
 }
 
 #[derive(PartialEq, Eq)]
@@ -71,10 +108,12 @@ struct Pointer {
 
 struct Window<'a> {
   here: &'a Here<'a>,
-  runtime: Runtime,
   interpreter: Interpreter,
   sandbox: Sandbox,
   texts: Texts,
+  config: Config,
+  /// Each file of the texts, as it stood when they were read.
+  stamps: Vec<Stamp>,
   term: Term,
   painter: Painter,
   link: Link,
@@ -83,16 +122,17 @@ struct Window<'a> {
   row: i64,
   clock: Option<f64>,
   watch: f64,
-  /// What the widgets keep, and when it goes to the disk.
-  state: Option<(Value, f64)>,
-  next: Vec<String>,
+  /// What the widgets keep, as JSON, and when it goes to the disk.
+  state: String,
+  due: f64,
+  next: Events,
   faults: u32,
   /// When its sandbox failed last. A new sandbox lives a few steps before it meets the same fault, so a step that holds proves nothing.
   failed: f64,
   /// The name that stands where a button of the mouse went down.
   held: Option<String>,
   /// The presses that came one after another in one place: how many, where and when.
-  presses: (u32, (usize, usize), f64),
+  presses: (usize, (usize, usize), f64),
   pointer: Pointer,
   /// The color of the paper, which a new sandbox must know too.
   paper: Option<String>,
@@ -108,17 +148,13 @@ struct Window<'a> {
   shut: BTreeMap<String, String>,
   goes: Goes,
   /// The build that this process runs, by the time of its file.
+  program: PathBuf,
   build: Option<SystemTime>,
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a window reads the clock")]
 fn now() -> f64 {
   SystemTime::now().duration_since(UNIX_EPOCH).map_or(0.0, |since| since.as_secs_f64())
-}
-
-/// Whether an event is something that a person did. A pointer that moves, a wheel, a focus or an answer of the terminal says nothing for him.
-fn presses(event: &str) -> bool {
-  ["[\"key\",", "[\"type\",", "[\"paste\",", "[\"click\",", "[\"menu\","].iter().any(|kind| event.starts_with(kind)) && !event.starts_with("[\"key\",\"wheel")
 }
 
 fn who() -> String {
@@ -133,46 +169,63 @@ fn offset() -> i64 {
   (clock / 100 * 60 + clock % 100) * 60
 }
 
-fn texts(here: &Here<'_>) -> Result<Texts> {
-  let text = |name: &str| {
-    let path = here.shipped.root.join(name);
-    fs::read_to_string(&path).map_err(Fault::at(&path))
-  };
-  let base = json!([text("interpreter/kernel.py")? + &text("window/kernel.py")?, text("window/window.py")?, []]).to_string();
-  let kits = [("furb".to_owned(), text("window/widgets.py")?)].into_iter().chain(Shipped::windows(&Config::read(here.shipped, here.places, &Known::new()))?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
-  Ok(Texts { base, kits })
+/// The settings, as the files say them now.
+fn settings(here: &Here<'_>) -> Config {
+  Config::read(here.shipped, here.places, &Known::new())
+}
+
+/// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
+fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
+  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py", "window/widgets.py"].map(|name| here.shipped.root.join(name));
+  let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
+  let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
+  let base = json!([kernel? + &over?, window?, []]).to_string();
+  let kits = [("furb".to_owned(), parts?)].into_iter().chain(Shipped::windows(config)?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
+  Ok((Texts { base, kits }, stamps))
 }
 
 /// A sandbox that has seen nothing yet. The first one of a text takes a second, and each later one comes from its snapshot.
-fn fresh(here: &Here<'_>, runtime: &Runtime, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
+fn fresh(here: &Here<'_>, interpreter: &Interpreter, texts: &Texts) -> Result<Sandbox> {
   let path = here.shipped.home.join("snapshots").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), interpreter.name()));
-  runtime.block_on(async {
-    let snapshot = match fs::read(&path) {
-      Ok(snapshot) => snapshot,
-      Err(_) => {
-        let snapshot = interpreter.boot(&texts.base).await?;
-        files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
-        snapshot
-      }
-    };
-    Ok(interpreter.wake(&snapshot, 0).await?.with_fuel(FUEL))
-  })
+  let snapshot = match fs::read(&path) {
+    Ok(snapshot) => snapshot,
+    Err(_) => {
+      let snapshot = block_on(interpreter.boot(&texts.base))?;
+      files::replace(&path, &snapshot).map_err(Fault::at(&path))?;
+      snapshot
+    }
+  };
+  Ok(block_on(interpreter.wake(&snapshot, 0))?.with_fuel(FUEL))
+}
+
+/// What the widgets kept when they last ran, or nothing.
+fn old(here: &Here<'_>, kept: &str) -> Box<RawValue> {
+  fs::read(here.site.session.join(kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_else(|| RawValue::NULL.to_owned())
 }
 
 /// Open the window of a folder, until the person closes it.
 pub(crate) fn open(here: &Here<'_>) -> Result<()> {
-  let texts = texts(here)?;
+  let config = settings(here);
+  let (texts, stamps) = texts(here, &config)?;
   let term = Term::enter()?;
-  let runtime = Runtime::new().map_err(Fault::at(&here.site.session))?;
   let mut link = Link::Down { child: None, next: 0.0 };
   let early = join(here, &mut link, now());
   let interpreter = Interpreter::new(here.interpreter, here.cache)?;
-  let sandbox = fresh(here, &runtime, &interpreter, &texts)?;
+  let sandbox = fresh(here, &interpreter, &texts)?;
   let kept = format!("window.{}.json", who());
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
-  let size = term.size();
-  let old = fs::read(here.site.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, interpreter, sandbox, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.site.session.join(format!("sent.{}.json", who())), who()) };
+  let (size, old) = (term.size(), old(here, &kept));
+  let program = env::current_exe().map_err(Fault::at(Path::new("furb")))?;
+  let build = built(&program);
+  let sent = Sent::open(here.site.session.join(format!("sent.{}.json", who())), who());
+  let mut window = Window {
+    here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
+    next: Events::default(), faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, redraw: false, kept, sent,
+    shut: BTreeMap::new(), goes: Goes::On, program, build,
+  };
+  if let Some(said) = early {
+    window.next.made(&[said.as_bytes()]);
+  }
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -182,8 +235,13 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
 }
 
 /// When the file of this program was built. A file that is not old enough can still be half written.
-fn built() -> Option<SystemTime> {
-  env::current_exe().ok().and_then(|path| fs::metadata(path).ok()).and_then(|file| file.modified().ok())
+fn built(program: &Path) -> Option<SystemTime> {
+  fs::metadata(program).ok().and_then(|file| file.modified().ok())
+}
+
+/// The signs of a text that fit.
+fn only(text: &str, fits: impl Fn(char) -> bool) -> impl fmt::Display {
+  fmt::from_fn(move |to| text.chars().filter(|sign| fits(*sign)).try_for_each(|sign| to.write_char(sign)))
 }
 
 /// Go on as the build that stands there now. The state of the widgets stands on the disk, so the draft goes over.
@@ -236,64 +294,72 @@ fn last(here: &Here<'_>) -> Option<String> {
 
 /// Give a link or a file to the program that this machine opens it with.
 #[expect(clippy::disallowed_methods, reason = "it ends at once, and no session waits for this process")]
-fn opened(what: &str) {
+fn opened(what: &OsStr) {
   let program = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
   let _started = Command::new(program).arg(what).stdin(process::Stdio::null()).stdout(process::Stdio::null()).stderr(process::Stdio::null()).spawn();
 }
 
 impl Window<'_> {
   /// Give a new sandbox what it needs before its first frame.
-  fn begin(&mut self, old: &Value) -> Result<()> {
+  fn begin(&mut self, old: &RawValue) -> Result<()> {
     let folder = self.here.site.folder.strip_prefix(&self.here.places.home).map_or_else(|_| self.here.site.folder.display().to_string(), |rest| format!("~/{}", rest.display()));
     // A sandbox counts what it sends from one, so each sandbox needs a name of its own: two events with one key are one event to a session.
     let id = format!("{}.{}", self.id, self.row);
-    self.state = Some((old.clone(), f64::INFINITY));
+    (self.state, self.due) = (old.get().to_owned(), f64::INFINITY);
     let about = json!({"who": who(), "id": id, "folder": folder, "offset": offset(), "width": self.size.0, "height": self.size.1});
-    let mut events = vec![json!(["open", about, old]).to_string()];
-    events.extend(self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)).map(|(name, (at, code))| json!(["kit", name, code, at]).to_string()));
-    events.extend(self.paper.as_ref().map(|color| json!(["paper", color]).to_string()));
-    events.append(&mut self.next);
-    self.step(false, &events)
+    let mut events = Events::default();
+    events.add(&("open", about, old))?;
+    for (name, (at, code)) in self.texts.kits.iter().filter(|(name, (_, code))| self.shut.get(*name) != Some(code)) {
+      events.add(&("kit", name, code, at))?;
+    }
+    if let Some(color) = &self.paper {
+      events.add(&("paper", color))?;
+    }
+    let next = mem::take(&mut self.next);
+    if let Some(next) = next.0.get(1..) {
+      events.made(&[next]);
+    }
+    self.step(false, &mut events, Arena::of(&Bump::new()))
   }
 
   fn live(&mut self) -> Result<()> {
+    let (mut bump, mut events, mut typed) = (Bump::new(), Events::default(), Events::default());
     while self.goes == Goes::On {
-      let now = now();
+      bump.reset();
+      let (arena, now) = (Arena::of(&bump), now());
       if let Some(said) = join(self.here, &mut self.link, now) {
-        self.next.push(said);
+        self.next.made(&[said.as_bytes()]);
       }
       if now >= self.watch {
         self.look(now)?;
       }
       self.keep(now)?;
-      let (typed, heard) = self.wait(now)?;
-      let mut events = mem::take(&mut self.next);
-      events.extend(heard);
-      let time = self::now();
-      events.extend(self.passed(time).map(|said| said.to_string()));
-      // What a session says and what a person does never share a step, since only the second one may speak for him.
-      if !events.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
-        self.step(false, &events)?;
+      let acting = self.wait(now, &mut typed, arena)?;
+      mem::swap(&mut events, &mut self.next);
+      if let Some(said) = self.passed(self::now()) {
+        events.add(&said)?;
       }
-      if !typed.is_empty() {
-        let acting = typed.iter().any(|event| presses(event));
+      // What a session says and what a person does never share a step, since only the second one may speak for him.
+      if !events.0.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
+        self.step(false, &mut events, arena)?;
+      }
+      if !typed.0.is_empty() {
         if acting {
           self.sent.moves();
         }
-        self.step(acting, &typed)?;
+        self.step(acting, &mut typed, arena)?;
       }
       if mem::take(&mut self.redraw) {
-        let bytes = self.painter.again();
-        self.term.write(bytes.as_bytes())?;
+        self.term.write(self.painter.again().as_bytes())?;
       }
     }
     Ok(())
   }
 
-  /// Wait for a key, for the session or for the next moment at which something is due.
-  fn wait(&mut self, now: f64) -> Result<(Vec<String>, Vec<String>)> {
+  /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
+  fn wait(&mut self, now: f64, typed: &mut Events, arena: Arena<'_>) -> Result<bool> {
     let mut due = self.clock.unwrap_or(f64::INFINITY).min(self.watch);
-    if !self.next.is_empty() {
+    if !self.next.0.is_empty() {
       due = now;
     }
     if self.term.halves() {
@@ -306,7 +372,7 @@ impl Window<'_> {
       due = due.min(*at);
     }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
-    let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
+    let mut both = arena.all([PollFd::new(self.term.stdin(), PollFlags::IN)]);
     if let Link::Up { stream, out, .. } = &self.link {
       both.push(PollFd::new(stream, if out.is_empty() { PollFlags::IN } else { PollFlags::IN | PollFlags::OUT }));
     }
@@ -314,68 +380,85 @@ impl Window<'_> {
       Ok(_) | Err(Errno::INTR) => {}
       Err(why) => return Err(Fault::File("the terminal".to_owned(), why.into())),
     }
-    let ready: Vec<bool> = both.iter().map(|one| !one.revents().is_empty()).collect();
+    let mut ready = both.iter().map(|one| !one.revents().is_empty());
+    let (key, line) = (ready.next() == Some(true), ready.next() == Some(true));
     drop(both);
-    let typed = if ready.first() == Some(&true) {
-      self.term.read().unwrap_or_else(|| {
+    let inputs = if key {
+      self.term.read(arena).unwrap_or_else(|| {
         self.goes = Goes::Out;
-        Vec::new()
+        arena.list()
       })
     } else if self.term.halves() {
-      vec![self.term.escape()]
+      arena.all([self.term.escape()])
     } else {
-      Vec::new()
+      arena.list()
     };
     // A terminal that does not tell when it turns light or dark is asked each time that a person comes back to it.
-    if typed.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
+    if inputs.iter().any(|input| matches!(input, Input::Turned | Input::Focus(true))) {
       self.term.ask()?;
     }
-    let mut typed: Vec<String> = typed.into_iter().filter_map(|input| self.said(input)).map(|said| said.to_string()).collect();
-    typed.extend(self.moved().map(|said| said.to_string()));
-    Ok((typed, if ready.get(1) == Some(&true) { self.receive() } else { Vec::new() }))
+    let mut acting = false;
+    for input in inputs {
+      acting |= self.said(&input, typed)?;
+    }
+    if let Some(said) = self.moved()? {
+      typed.add(&said)?;
+    }
+    if line {
+      self.receive()?;
+    }
+    Ok(acting)
   }
 
-  fn said(&mut self, input: Input) -> Option<Value> {
+  /// What the widgets hear of an input. It says whether a person did something with it, and so may speak: a pointer that moves, a wheel, a
+  /// focus or an answer of the terminal says nothing for him.
+  fn said(&mut self, input: &Input<'_>, typed: &mut Events) -> Result<bool> {
     if matches!(input, Input::Key(_) | Input::Text(_) | Input::Paste(_)) {
       self.painter.mark(None);
     }
-    if let Input::Key(name) = &input {
+    if let Input::Key(name) = *input {
       let (by, (x, y)) = (mem::take(&mut self.pointer.by_key), self.pointer.at);
-      match name.as_str() {
+      match name {
         "alt+up" | "alt+down" => {
           let down = name == "alt+down";
           self.pointer.by_key = true;
-          let found = self.painter.beside(by.then_some((x, y)), down);
-          self.pointer.at = found.unwrap_or(self.pointer.at);
-          return found.is_none().then(|| json!(["pull", if down { -3 } else { 3 }]));
+          match self.painter.beside(by.then_some((x, y)), down) {
+            Some(found) => self.pointer.at = found,
+            None => typed.add(&("pull", if down { -3 } else { 3 }))?,
+          }
+          return Ok(false);
         }
-        "enter" | "tab" if by => return Some(json!([if name == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y])),
+        "enter" | "tab" if by => {
+          typed.add(&(if name == "enter" { "click" } else { "menu" }, self.painter.at(x, y), x, y))?;
+          return Ok(true);
+        }
         _ if by => {
           self.pointer.at = (usize::MAX, usize::MAX);
           if name == "esc" {
-            return None;
+            return Ok(false);
           }
         }
         _ => {}
       }
     }
-    Some(match input {
-      Input::Key(name) => json!(["key", name]),
-      Input::Text(text) => json!(["type", text]),
-      Input::Paste(text) => json!(["paste", text]),
-      Input::Mouse { what, x, y } => return self.moused(what, x, y),
-      Input::Focus(here) => json!(["focused", here]),
+    match *input {
+      Input::Key(name) => typed.add(&("key", name))?,
+      Input::Text(text) => typed.add(&("type", text))?,
+      Input::Paste(text) => typed.add(&("paste", text))?,
+      Input::Mouse { what, x, y } => return self.moused(what, (x, y), typed),
+      Input::Focus(here) => return typed.add(&("focused", here)).map(|()| false),
       Input::Paper(color) => {
-        self.paper = Some(color.clone());
-        json!(["paper", color])
+        self.paper = Some(color.to_owned());
+        return typed.add(&("paper", color)).map(|()| false);
       }
-      Input::Turned | Input::Nothing => return None,
-    })
+      Input::Turned | Input::Nothing => return Ok(false),
+    }
+    Ok(true)
   }
 
   /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text. The text that a person types is
   /// the exception: there a press sets the caret, and its widgets mark what a drag went over.
-  fn moused(&mut self, what: &str, x: usize, y: usize) -> Option<Value> {
+  fn moused(&mut self, what: &str, (x, y): (usize, usize), typed: &mut Events) -> Result<bool> {
     self.pointer.at = (x, y);
     let name = self.painter.at(x, y).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
@@ -391,10 +474,20 @@ impl Window<'_> {
           self.painter.mark(caret.is_none().then_some((y, x)));
         }
         (self.held, self.redraw) = (Some(name), true);
-        return caret.map(|at| json!(["caret", at, (["down", "word", "line"]).get(many as usize - 1)]));
+        if let Some(at) = caret {
+          typed.add(&("caret", at, ["down", "word", "line"].get(many - 1)))?;
+        }
       }
-      ("drag", Some(from)) if from.starts_with("caret ") => return caret.map(|at| json!(["caret", at, "drag"])),
-      ("drag" | "up", Some("bar")) => return self.painter.along(y).map(|(at, of)| json!(["bar", at, of])),
+      ("drag", Some(from)) if from.starts_with("caret ") => {
+        if let Some(at) = caret {
+          typed.add(&("caret", at, "drag"))?;
+        }
+      }
+      ("drag" | "up", Some("bar")) => {
+        if let Some((at, of)) = self.painter.along(y) {
+          typed.add(&("bar", at, of))?;
+        }
+      }
       ("drag", Some(_)) => {
         let pull = self.painter.drag(y, x);
         self.later = (pull != 0).then(|| (json!(["pull", pull]), self.later.as_ref().map_or_else(now, |(_, at)| at.min(now() + PULL))));
@@ -405,33 +498,34 @@ impl Window<'_> {
         (self.later, self.redraw) = (None, true);
         if rows.iter().all(|(row, ..)| row.is_empty()) {
           self.painter.mark(None);
-          return Some(json!(["click", name, x, y]));
+          return typed.add(&("click", name, x, y)).map(|()| true);
         }
-        return Some(json!(["marked", rows]));
+        typed.add(&("marked", rows))?;
       }
-      ("menu", _) => return Some(json!(["menu", name, x, y])),
-      ("wheelup" | "wheeldown", _) => return Some(json!(["wheel", what, name])),
+      ("menu", _) => return typed.add(&("menu", name, x, y)).map(|()| true),
+      ("wheelup" | "wheeldown", _) => typed.add(&("wheel", what, name))?,
       _ => {}
     }
-    None
+    Ok(false)
   }
 
   /// What follows from where the pointer is now: how it looks, what it stands on, and what the widgets hear of it.
-  fn moved(&mut self) -> Option<Value> {
-    let (x, y) = self.pointer.at;
-    let name = if self.held.is_some() { String::new() } else { self.painter.at(x, y).to_owned() };
-    let cursor = if name.starts_with("caret ") { "text" } else if name.is_empty() || name.starts_with("tell ") { "default" } else { "pointer" };
+  fn moved(&mut self) -> Result<Option<Value>> {
+    let new = self.painter.hover(self.held.is_none().then_some(self.pointer.at));
+    let name = self.painter.over();
+    let (still, caret) = (name.is_empty() || name.starts_with("tell "), name.starts_with("caret "));
+    let cursor = if caret { "text" } else if still { "default" } else { "pointer" };
     if self.held.is_none() && cursor != self.pointer.cursor {
       self.pointer.cursor = cursor;
-      self.term.write(format!("\x1b]22;{cursor}\x1b\\").as_bytes()).ok()?;
+      self.term.write(format!("\x1b]22;{cursor}\x1b\\").as_bytes())?;
     }
-    if !self.painter.hover(&name) {
-      return None;
+    if !new {
+      return Ok(None);
     }
     self.redraw = true;
     let left = self.later.take().filter(|(_, at)| at.is_infinite());
-    self.later = (!name.is_empty() && !name.starts_with("caret ")).then(|| (json!(["rest", name]), now() + REST));
-    left.map(|(said, _)| said)
+    self.later = (!name.is_empty() && !caret).then(|| (json!(["rest", name]), now() + REST));
+    Ok(left.map(|(said, _)| said))
   }
 
   /// What time alone brings: the pointer rests on something, or a drag at an edge pulls the feed on.
@@ -443,8 +537,8 @@ impl Window<'_> {
   }
 
   /// Send what waits, and read what the session said.
-  fn receive(&mut self) -> Vec<String> {
-    let Link::Up { stream, rest, out } = &mut self.link else { return Vec::new() };
+  fn receive(&mut self) -> Result<()> {
+    let Link::Up { stream, rest, out } = &mut self.link else { return Ok(()) };
     let mut lost = false;
     while !out.is_empty() && !lost {
       match stream.write(out) {
@@ -453,32 +547,29 @@ impl Window<'_> {
         Err(_) => lost = true,
       }
     }
-    let (mut bytes, mut whole) = (vec![0; 1 << 16], 0);
-    while !lost && whole < MOST {
-      match stream.read(&mut bytes) {
-        Ok(size) if size > 0 => {
-          rest.extend_from_slice(bytes.get(..size).unwrap_or_default());
-          whole += size;
-        }
-        Err(why) if why.kind() == ErrorKind::WouldBlock => break,
-        Err(why) if why.kind() == ErrorKind::Interrupted => {}
-        Ok(_) | Err(_) => lost = true,
-      }
+    if !lost {
+      // It ends before so many bytes only when the other side is gone, or with the fault that says that nothing more is there now.
+      lost = match stream.take(MOST).read_to_end(rest) {
+        Ok(size) => (size as u64) < MOST,
+        Err(why) => why.kind() != ErrorKind::WouldBlock,
+      };
     }
     let end = rest.iter().rposition(|byte| *byte == b'\n').map_or(0, |at| at + 1);
-    let lines: Vec<u8> = rest.drain(..end).collect();
-    let mut events: Vec<String> = String::from_utf8_lossy(&lines).lines().map(|line| format!("[\"line\",{line}]")).collect();
+    for line in rest.get(..end).unwrap_or_default().split(|byte| *byte == b'\n').filter(|line| !line.is_empty()) {
+      self.next.made(&[b"[\"line\",", line, b"]"]);
+    }
+    rest.drain(..end);
     if lost {
       self.link = Link::Down { child: None, next: 0.0 };
-      events.push(json!(["lost", "connecting again"]).to_string());
+      self.next.add(&("lost", "connecting again"))?;
     }
-    events
+    Ok(())
   }
 
   /// Take each text of a widget that changed, and the size of the terminal.
   fn look(&mut self, now: f64) -> Result<()> {
     self.watch = now + WATCH;
-    let new = built();
+    let new = built(&self.program);
     if new.is_some_and(|new| Some(new) != self.build && new.elapsed().is_ok_and(|age| age.as_secs() >= 1)) {
       self.goes = Goes::Over;
       return Ok(());
@@ -487,13 +578,19 @@ impl Window<'_> {
     if size != self.size {
       self.size = size;
       self.painter.forget();
-      self.next.push(json!(["size", size.0, size.1]).to_string());
+      self.next.add(&("size", size.0, size.1))?;
     }
-    let new = match texts(self.here) {
-      Ok(new) if new != self.texts => new,
-      Ok(_) => return Ok(()),
+    if !self.config.stale() && self.stamps.iter().all(|(path, was)| stamp(path) == *was) {
+      return Ok(());
+    }
+    let config = settings(self.here);
+    let new = match texts(self.here, &config) {
+      Ok((new, stamps)) => {
+        (self.config, self.stamps) = (config, stamps);
+        new
+      }
       Err(why) => {
-        self.next.push(json!(["note", why.to_string()]).to_string());
+        self.next.add(&("note", why.to_string()))?;
         self.watch = now + 5.0;
         return Ok(());
       }
@@ -502,11 +599,11 @@ impl Window<'_> {
     if old.base != self.texts.base {
       return self.again("");
     }
-    for (name, kit) in self.texts.kits.iter().filter(|(name, kit)| old.kits.get(*name) != Some(kit)) {
-      self.next.push(json!(["kit", name, kit.1, kit.0]).to_string());
+    for (name, (at, code)) in self.texts.kits.iter().filter(|(name, kit)| old.kits.get(*name) != Some(kit)) {
+      self.next.add(&("kit", name, code, at))?;
     }
     for name in old.kits.keys().filter(|name| !self.texts.kits.contains_key(*name)) {
-      self.next.push(json!(["kit", name, "", 0]).to_string());
+      self.next.add(&("kit", name, "", 0))?;
     }
     Ok(())
   }
@@ -514,112 +611,125 @@ impl Window<'_> {
   /// Begin again in a new sandbox, which reads the session anew. What the widgets kept goes over.
   fn again(&mut self, why: &str) -> Result<()> {
     self.keep(f64::INFINITY)?;
-    let old = fs::read(self.here.site.session.join(&self.kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-    self.sandbox = fresh(self.here, &self.runtime, &self.interpreter, &self.texts)?;
-    self.next.clear();
+    let old = old(self.here, &self.kept);
+    self.sandbox = fresh(self.here, &self.interpreter, &self.texts)?;
+    self.next.0.clear();
     if matches!(self.link, Link::Up { .. }) {
       self.link = Link::Down { child: None, next: 0.0 };
     }
     if !why.is_empty() {
-      self.next.push(json!(["note", why]).to_string());
+      self.next.add(&("note", why))?;
     }
     self.begin(&old)
   }
 
   /// Give the events of one moment to the widgets, do what they ask, and show what they give.
-  fn step(&mut self, acting: bool, events: &[String]) -> Result<()> {
+  fn step(&mut self, acting: bool, events: &mut Events, arena: Arena<'_>) -> Result<()> {
     self.row += 1;
-    let said = match self.runtime.block_on(self.sandbox.step(now(), self.row, &format!("[{}]", events.join(",")))) {
+    let done = block_on(self.sandbox.step(now(), self.row, events.whole()));
+    events.0.clear();
+    let said = done.and_then(|()| self.sandbox.said()).map(|said| (said.clock, arena.copy(said.calls.get()), arena.copy(said.waits.get())));
+    let (clock, calls, tree) = match said {
       Ok(said) => said,
-      Err(why) => {
-        self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
-        self.failed = now();
-        let (guilty, why) = match why {
-          Stopped::Cut { program, why } => (program, why),
-          Stopped::Raised(why) => (String::new(), why),
-        };
-        if let Some((_, code)) = self.texts.kits.get(&guilty) {
-          self.shut.insert(guilty.clone(), code.clone());
-          self.faults = 0;
-          return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
-        }
-        if self.faults >= FAULTS {
-          return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
-        }
-        return self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()));
-      }
+      Err(why) => return self.failed(why),
     };
-    self.clock = said.clock;
-    for call in &said.calls {
-      self.call(acting, &serde_json::from_str(call.get())?)?;
+    self.clock = clock;
+    for call in serde_json::from_str::<Vec<Ask>>(calls)? {
+      self.call(acting, call, arena)?;
     }
-    let bytes = self.painter.frame(&said.waits, self.size.0, self.size.1);
+    let text = self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?;
+    self.term.write(text.as_bytes())?;
+    if let Some(news) = self.painter.news() {
+      self.next.made(&[news]);
+    }
     self.redraw = false;
-    self.term.write(&bytes)?;
-    self.next.extend(self.painter.news().map(|news| news.to_string()));
     Ok(())
   }
 
-  fn call(&mut self, acting: bool, call: &Value) -> Result<()> {
-    let one = call.get(1).unwrap_or(&Value::Null);
-    match call.get(0).and_then(Value::as_str).unwrap_or_default() {
+  /// A step that has no answer: shut the kit whose widget ran, or begin again in a new sandbox.
+  fn failed(&mut self, why: Stopped) -> Result<()> {
+    self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+    self.failed = now();
+    let (guilty, why) = match why {
+      Stopped::Cut { program, why } => (program, why),
+      Stopped::Raised(why) => (String::new(), why),
+    };
+    if let Some((_, code)) = self.texts.kits.get(&guilty) {
+      self.shut.insert(guilty.clone(), code.clone());
+      self.faults = 0;
+      return self.again(&format!("window.py of {guilty} computed too long, so it is off until its text changes: {why}"));
+    }
+    if self.faults >= FAULTS {
+      return Err(Fault::Refused(format!("the window failed {FAULTS} times in a row: {why}")));
+    }
+    self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()))
+  }
+
+  fn call(&mut self, acting: bool, (kind, one, more): Ask<'_>, arena: Arena<'_>) -> Result<()> {
+    let (one, tree) = (one.get(), |json| Tree::of(json, arena));
+    match tree(kind.get())?.text() {
       "send" => {
-        if !self.sent.takes(acting, one, now())? {
-          self.next.push(json!(["line", {"refused": one.get("key"), "why": "a widget tried to speak for you with no key or click of yours"}]).to_string());
+        let line: Value = serde_json::from_str(one)?;
+        if !self.sent.takes(acting, &line, now())? {
+          self.next.add(&("line", json!({"refused": line.get("key"), "why": "a widget tried to speak for you with no key or click of yours"})))?;
         } else if let Link::Up { out, .. } = &mut self.link {
-          out.extend_from_slice(format!("{one}\n").as_bytes());
+          out.extend_from_slice(one.as_bytes());
+          out.push(b'\n');
         }
       }
-      "promise" => self.sent.promises(acting, one, now()),
+      "promise" => self.sent.promises(acting, &serde_json::from_str(one)?, now()),
       "keep" => {
-        self.sent.keeps(one.get("sent"));
-        let at = if call.get(2) == Some(&Value::Bool(true)) { 0.0 } else { now() + PAUSE };
-        let at = self.state.as_ref().map_or(at, |(_, before)| before.min(at));
-        self.state = Some((one.clone(), at));
-        if at == 0.0 {
+        self.sent.keeps(one, arena)?;
+        one.clone_into(&mut self.state);
+        if more.get() == "true" {
+          self.due = 0.0;
           self.keep(f64::INFINITY)?;
+        } else {
+          self.due = self.due.min(now() + PAUSE);
         }
       }
       "theme" => {
-        self.painter.dress(one);
+        self.painter.dress(tree(one)?);
         self.painter.forget();
       }
       "copy" => {
-        let text: String = one.as_str().unwrap_or_default().chars().filter(|sign| sign.is_ascii_alphanumeric() || "+/=".contains(*sign)).collect();
-        self.term.write(format!("\x1b]52;c;{text}\x07").as_bytes())?;
+        let text = only(tree(one)?.text(), |sign| sign.is_ascii_alphanumeric() || "+/=".contains(sign));
+        self.term.write(arena.text(format_args!("\x1b]52;c;{text}\x07")).as_bytes())?;
       }
       // It opens only what a person pressed, and only what a browser or the program of a file shows.
       "open" if acting => {
-        let what = one.as_str().unwrap_or_default();
+        let what = tree(one)?.text();
         let known = what.starts_with("https://") || what.starts_with("http://");
-        let what = if known { what.to_owned() } else { self.here.site.folder.join(what.strip_prefix("~/").map_or_else(|| what.to_owned(), |rest| self.here.places.home.join(rest).display().to_string())).display().to_string() };
-        if known || Path::new(&what).exists() {
-          opened(&what);
+        let path = what.strip_prefix("~/").map_or_else(|| self.here.site.folder.join(what), |rest| self.here.places.home.join(rest));
+        if known {
+          opened(what.as_ref());
+        } else if path.exists() {
+          opened(path.as_ref());
         } else {
-          self.next.push(json!(["note", format!("there is no {what}")]).to_string());
+          self.next.add(&("note", format!("there is no {}", path.display())))?;
         }
       }
-      "title" | "status" => {
-        let plain: String = one.as_str().unwrap_or_default().chars().filter(|sign| !sign.is_control()).collect();
-        let said = if call.get(0) == Some(&json!("title")) {
-          format!("\x1b]2;{plain}\x07")
-        } else {
-          format!("\x1b]7501;app=furb:state={plain}{}\x1b\\", if plain == "blocked" { ":kind=question" } else { "" })
-        };
-        self.term.write(said.as_bytes())?;
+      "title" => {
+        let plain = only(tree(one)?.text(), |sign| !sign.is_control());
+        self.term.write(arena.text(format_args!("\x1b]2;{plain}\x07")).as_bytes())?;
+      }
+      "status" => {
+        let said = tree(one)?.text();
+        let (plain, kind) = (only(said, |sign| !sign.is_control()), if said == "blocked" { ":kind=question" } else { "" });
+        self.term.write(arena.text(format_args!("\x1b]7501;app=furb:state={plain}{kind}\x1b\\")).as_bytes())?;
       }
       "quit" => self.goes = Goes::Out,
-      other => self.next.push(json!(["note", format!("a window cannot do {other}")]).to_string()),
+      other => self.next.add(&("note", arena.text(format_args!("a window cannot do {other}"))))?,
     }
     Ok(())
   }
 
   /// Write what the widgets keep once its time came. It stays in memory too, since it says what a person sent.
   fn keep(&mut self, now: f64) -> Result<()> {
-    if let Some((state, at)) = &mut self.state && *at <= now && at.is_finite() {
-      *at = f64::INFINITY;
+    if self.due <= now && self.due.is_finite() {
+      self.due = f64::INFINITY;
       let path = self.here.site.session.join(&self.kept);
-      files::replace(&path, state.to_string().as_bytes()).map_err(Fault::at(&path))?;
+      files::replace(&path, self.state.as_bytes()).map_err(Fault::at(&path))?;
     }
     Ok(())
   }
