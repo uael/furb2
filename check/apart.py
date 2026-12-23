@@ -14,7 +14,8 @@ root = pathlib.Path(__file__).resolve().parent.parent
 agents = sorted((root / "kits").glob("*/agent.py"))
 rust = sorted((root / "crates").glob("**/*.rs"))
 core = [root / name for name in ("text/engine.py", "text/instructions.md", "interpreter/kernel.py", "check/orders.py")]
-kits, verbs = [p.parent.name for p in agents], [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not d.decorator_list]
+own = {d.name for d in ast.parse(core[0].read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef))}  # a kit can say such a verb again for more, as the cost of all agents, and the core keeps its own
+kits, verbs = [p.parent.name for p in agents], [d.name for p in agents for d in ast.parse(p.read_text()).body if isinstance(d, (ast.FunctionDef, ast.AsyncFunctionDef)) and d.name[0] != "_" and not d.decorator_list and d.name not in own]
 OURS = "agents"  # the core says this word of what it runs itself, so a kit of that name counts there as a path alone
 named = re.compile(r"\b(%s)s?\b|\bkits[./]%s\b|\b(%s)\(" % ("|".join(k.removesuffix("s") for k in kits if k != OURS), OURS, "|".join(verbs)), re.I)
 spelled = re.compile(r"\bkits[./](%s)\b|[\"`](%s)[\"`]" % ("|".join(kits), "|".join(verbs)))

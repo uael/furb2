@@ -44,7 +44,7 @@ def helpers(place):
   for agent, at, kind, words in entries(place):
     if kind == "ask" and agent == "main" and len(words) > 5 and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
     if kind == "answer" and agent in found and found[agent][2] is None: found[agent][2:] = at, words[-1]
-    if kind == "retire": ended.add(words[2])
+    if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
   return found, {name: one for name, one in found.items() if one[0] <= first}, [f"{name} is left" for name in found if name not in ended]
 
