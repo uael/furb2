@@ -2,7 +2,7 @@
 use super::{Name, Session, Task, now};
 use crate::{act::{self, Act}, door::Stage, fault::{Fault, Result}, files::Answer, log::{Event, kind}, people::{self, May}};
 use serde_json::{Value, json};
-use std::{collections::BTreeSet, fs, path::Path, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet}, fs, path::Path, time::{Duration, UNIX_EPOCH}};
 
 /// How often a daemon says that it lives while somebody is here, in seconds.
 const BEAT: f64 = 5.0;
@@ -150,7 +150,7 @@ impl Session {
     Ok(())
   }
 
-  /// End what somebody has no right to any more: his windows, what his commands still do, and each question that waits for him.
+  /// End what somebody has no right to any more: his windows, what his commands and his prompts still do, and each question that waits for him.
   fn lost(&mut self, who: &str) -> Result<()> {
     let may = self.people.may(who);
     if may == May::Nothing {
@@ -164,16 +164,26 @@ impl Session {
         self.end(&act, Err(format!("{who} may not answer any more: ask somebody else")), None);
       }
     }
+    let mut stops = Vec::new();
     if may < May::Command {
-      let mut stops = self.log.commanded(who)?;
+      stops = self.log.commanded(who)?;
       for act in self.open.keys() {
         if self.author(act)?.as_deref() == Some(who) {
           stops.push(act.clone());
         }
       }
-      for (mind, name) in stops {
-        self.hear(&mind, Event { mind: mind.clone(), said: json!(["stop", name]).to_string(), ..Event::default() });
+    }
+    for (mind, waits) in &self.waits {
+      let waits: BTreeMap<String, Value> = serde_json::from_str(waits)?;
+      for name in waits.into_keys() {
+        let Some(row) = name.strip_prefix("prompt").and_then(|row| row.parse().ok()) else { continue };
+        if self.log.asked_by(mind, row)?.is_some_and(|(by, said)| by == who && may < May::needed("prompt", &said)) {
+          stops.push((mind.clone(), name));
+        }
       }
+    }
+    for (mind, name) in stops {
+      self.hear(&mind, Event { mind: mind.clone(), said: json!(["stop", name]).to_string(), ..Event::default() });
     }
     Ok(())
   }
@@ -193,7 +203,7 @@ impl Session {
   /// Why an event of a person counts no more, when he lost its right after he said it and before a mind heard it.
   pub(super) fn denied(&self, event: &Event) -> Option<String> {
     let who = event.key.as_deref().and_then(people::who)?;
-    let needs = May::needed(kind(&event.said));
+    let needs = May::needed(kind(&event.said), &event.said);
     (self.people.may(who) < needs).then(|| format!("{who} may not {} here any more", needs.word()))
   }
 }

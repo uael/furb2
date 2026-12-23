@@ -482,6 +482,13 @@ impl Log {
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
+  /// The person who asked a prompt, with its event. One that a mind asked has none.
+  pub(crate) fn asked_by(&self, mind: &str, row: i64) -> Result<Option<(String, String)>> {
+    let mut ask = self.db.prepare_cached("select log.key, fact.said from log join fact on fact.n = log.n where log.mind = ? and log.row = ? and log.kind = 'prompt' and log.cause = 0 and log.key is not null")?;
+    let got: Option<(String, String)> = ask.query_row(params![mind, row], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
+    Ok(got.and_then(|(key, said)| Some((who(&key)?.to_owned(), said))))
+  }
+
   /// Who gave a command.
   pub(crate) fn author(&self, mind: &str, row: i64) -> Result<Option<String>> {
     Ok(self.db.prepare_cached("select json_extract(said, '$[1]') from fact where mind = ? and row = ? and kind = 'command'")?.query_row(params![mind, row], |r| r.get(0)).optional()?)

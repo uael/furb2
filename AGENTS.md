@@ -40,7 +40,7 @@ judge any other design. A check has a control that must fail. `check/accept.py` 
 | core-alone | furb works without its built-in kits, since the core knows none of them | The same walks and one real task pass with no kit, and no file of the core names one | - |
 | same-power | Everything that a person can do an agent can do, and the other way round | Each action is run once as a function and once as a command, and gives the same events: 0 actions with one door alone | - |
 | no-privilege | Nothing that comes with furb has a power that a stranger lacks | Each built-in kit, chains and Claude too, is replaced by a copy from another folder, and all criteria still hold | - |
-| many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | - |
+| many-people | Several people work in one session from the start | Two people on two machines and two chains: each author is right, a lost right acts at once, and talk between people wakes no model | uv run --no-project --with pyte python check/window.py people |
 | builds-itself | v2 is built in v2 | From the first day that it can, each commit is made in a session of v2 | - |
 | improves-itself | A fault of a session becomes a repair of furb | A planted fault becomes a scenario that fails, then a change that passes, then runs in the open session, with no person. The loop cannot edit its judge | - |
 | lands-fast | A feature lands in seconds | From the last word of a change to its landing: 10 s* for a kit and 60 s for Rust | - |

@@ -681,8 +681,8 @@ impl Session {
       }
     }
     self.known(event)?;
-    if kind(&event.said) == "command" && self.denied(event).is_some() {
-      self.hear(&event.mind, Event { mind: event.mind.clone(), said: json!(["stop", format!("command{}", step.row)]).to_string(), ..Event::default() });
+    if let begun @ ("command" | "prompt") = kind(&event.said) && self.denied(event).is_some() {
+      self.hear(&event.mind, Event { mind: event.mind.clone(), said: json!(["stop", format!("{begun}{}", step.row)]).to_string(), ..Event::default() });
     }
     let mut tasks = Vec::new();
     for act in acts {

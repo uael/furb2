@@ -89,6 +89,9 @@ class Window:
     got = subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), "select said from fact where kind = 'say' order by n"], capture_output=True, text=True).stdout
     return [json.loads(line)[word] for line in got.splitlines()]
 
+  def rows(self, ask):
+    return subprocess.run(["sqlite3", "-readonly", str(self.session() / "log"), ask], capture_output=True, text=True).stdout.splitlines()
+
 class Link:
   """What stands between two machines, in place of ssh: it finds the key of a person in the file of keys and runs what stands before it, with
   the little that a login brings, as sshd does. The sshd of a Mac serves root alone, so check/far.py proves the real one."""
@@ -330,12 +333,26 @@ def people(w):
   try:
     bob.until("● script", 20); two.until("● script")
     w.until("@bob is here"); bob.until(f"● {ME}")
+    w.type("/chain reader\r"); w.until("command\\d+|reader")
+    replies = lambda: w.rows("select mind from fact where kind = 'reply' and cause > 0")
+    for _ in range(300):
+      if w.rows("select 1 from fact where mind = 'reader' and kind = 'born'"): break
+      w.rest(0.1); bob.rest(0.1)
+    else: raise AssertionError(f"no chain began:\n{w.text()}")
+    before = replies()
     bob.type("@people lunch?\r")
     w.until(r"@bob to @people"); w.until("lunch\\?")
     w.type("mine"); two.type("second"); bob.type("his")
     w.until("│ mine"); two.until("│ second"); bob.until("│ his")
     for one in w, two, bob: one.rest(0.8)
-    assert "heard" not in w.text(), w.text()
+    assert "heard" not in w.text() and replies() == before, f"talk between people woke {replies()[len(before):]}:\n{w.text()}"
+    bob.type("\x15@reader read this\r"); w.until("read this")
+    for _ in range(300):
+      if len(replies()) > len(before): break
+      w.rest(0.1); bob.rest(0.1)
+    assert replies()[len(before):] == ["reader"], f"a word to one chain woke {replies()[len(before):]}"
+    assert [json.loads(line)[1::3] for line in w.rows("select said from fact where mind = 'reader' and kind = 'say'")] == [["@bob", "read this"]]
+    bob.type("\x15his"); bob.until("│ his"); bob.rest(0.8)
     for one in w, two, bob: one.kill()
     w.open(); w.until("● script"); two.open(); two.until("● script"); bob.open(); bob.until("│ his", 20)
     assert sorted(re.findall("│ (mine|second)", w.text() + two.text())) == ["mine", "second"], w.text() + two.text()

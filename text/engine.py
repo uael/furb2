@@ -229,9 +229,9 @@ def hear(kind, *words):
       for id in running: say(f"from {id}", "goes on in your source alone")
       detach()
       prompts["room"] = Prompt("room", None)
-    case ["prompt", id, shape, text, craft]:
+    case ["prompt", id, shape, text, craft, *who]:
       prompts[id] = Prompt(id, eval(shape, {"typing": typing}), craft)
-      say(id, f"{text}\n[close with {shape}]")
+      say(id, f"{text}\n[{''.join(f'{x} asks, ' for x in who)}close with {shape}]")
     case ["say", who, to, about, text]:
       if to[:1] != "@":
         p = prompts.get(to) or prompts["room"]

@@ -12,7 +12,8 @@
 //! `{"facts": n, "last": m}` starts at most m rows before the end, and `{"open": [facts]}` with the row of each open act comes first.
 //! `{"before": n, "most": m}` is answered once, by `{"older": [facts]}`, the last m rows before n.
 //! `{"key": k, "to": mind, "say": text, "about": place, "for": reader}`, `{"key": k, "to": mind, "prompt": text, "shape": "str"}` and
-//! `{"key": k, "to": mind, "stop": name}` are events. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
+//! `{"key": k, "to": mind, "stop": name}` are events. A prompt with `"craft": [programs]`, or with a shape that calls something, takes the right
+//! of a command, since it runs code with no model between. `{"key": k, "to": mind, "answer": name, "value": v}` answers a question to people.
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
 //! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as fact n, which is row r of its mind, and
 //! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the shape. A field that nobody knows is
@@ -200,7 +201,15 @@ impl Client {
       self.stage = Stage::Speaks;
     }
     let may = people.may(&self.who);
-    let needs = if line.command.is_some() || line.invite.is_some() || line.allow.is_some() { May::Command } else if line.say.is_some() || line.prompt.is_some() || line.answer.is_some() || line.stop.is_some() { May::Speak } else { May::Read };
+    let needs = if line.command.is_some() || line.invite.is_some() || line.allow.is_some() {
+      May::Command
+    } else if line.prompt.is_some() {
+      May::asking(&line.shape, !line.craft.is_empty())
+    } else if line.say.is_some() || line.answer.is_some() || line.stop.is_some() {
+      May::Speak
+    } else {
+      May::Read
+    };
     if may < needs {
       return Err((key, format!("you may {} here, and not {}: {} can change that with /allow {} {}", may.word(), needs.word(), people.owner(), self.who.trim_start_matches('@'), needs.word())));
     }
@@ -240,7 +249,7 @@ impl Client {
     let words = if let Some(text) = say {
       vec![json!("say"), json!(self.who), json!(reader), json!(about), json!(text)]
     } else if let Some(text) = prompt {
-      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft)]
+      vec![json!("prompt"), Value::Null, json!(if shape.is_empty() { "str" } else { &shape }), json!(text), json!(craft), json!(self.who)]
     } else if let Some(text) = command {
       vec![json!("command"), json!(self.who), json!(text)]
     } else if let Some(name) = stop {

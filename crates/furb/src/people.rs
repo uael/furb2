@@ -37,8 +37,19 @@ impl May {
   }
 
   /// What an event of a person takes.
-  pub(crate) fn needed(kind: &str) -> Self {
-    if matches!(kind, "say" | "prompt" | "answer" | "stop") { Self::Speak } else { Self::Command }
+  pub(crate) fn needed(kind: &str, said: &str) -> Self {
+    match kind {
+      "say" | "answer" | "stop" => Self::Speak,
+      "prompt" => serde_json::from_str::<Vec<Value>>(said).map_or(Self::Command, |words| {
+        Self::asking(words.get(2).and_then(Value::as_str).unwrap_or_default(), words.get(4).and_then(Value::as_array).is_some_and(|craft| !craft.is_empty()))
+      }),
+      _ => Self::Command,
+    }
+  }
+
+  /// What a prompt takes. Its first programs run as they stand, and so does a shape that calls something, with no model between.
+  pub(crate) fn asking(shape: &str, crafted: bool) -> Self {
+    if crafted || shape.contains('(') { Self::Command } else { Self::Speak }
   }
 }
 
@@ -221,6 +232,13 @@ mod tests {
     assert_eq!(all.look(&none, 130.0), [json!(["gone", "@bob", 120.0])]);
     let mut late = people(&[r#"["came","@ada"]"#]);
     assert_eq!(late.look(&none, 110.0), [json!(["gone", "@ada", 50.0])]);
+  }
+
+  #[test]
+  fn a_prompt_that_runs_code_takes_the_right_of_a_command() {
+    let needs = |shape: &str, craft: Value| May::needed("prompt", &json!(["prompt", null, shape, "text", craft, "@bob"]).to_string());
+    assert_eq!(needs("list[str]", json!([])), May::Speak);
+    assert_eq!([needs("str", json!(["close(1)"])), needs("print(1)", json!([])), May::needed("prompt", "no JSON")], [May::Command; 3]);
   }
 
   #[test]

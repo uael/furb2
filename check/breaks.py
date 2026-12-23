@@ -399,6 +399,11 @@ def rights(s):
       why = got.get("why", "")
       law(("you may " in why) == (level < needs), f"with the right {may}, {kind} gives", got)
   law({said[1] for said in s.said("say", acts=False)} == {"@bob"}, "the authors are", s.said("say", acts=False))
+  s.allow("bob", "speak")
+  for how in {"craft": ["await bash('echo x > crafted')"]}, {"shape": "__import__('os').getcwd()"}:
+    [got] = s.send({"key": f"runs {[*how]}", "to": "main", "prompt": "x", **how}, who="bob")
+    law("not command" in got.get("why", ""), "who may only speak runs code by", how, got)
+  s.allow("bob", "command")
   got = s.send({"login": ME}, {"key": "forged", "to": "main", "say": "as the owner"}, who="bob")
   law("only a login" in got[0].get("why", "") and s.said("say", acts=False)[-1][1] == "@bob", "a guest took a name:", got)
   for name in "eve", ME, "people", "a b":
@@ -418,6 +423,8 @@ def revoked(s):
   """A right that is taken away acts at once: on an open connection, on a command that runs, and on a question that waits for him."""
   s.invite("bob", "command")
   s.send({"key": "run", "to": "main", "command": "/bash echo begun > begun; sleep 5; echo late > late"}, who="bob")
+  s.send({"key": "asks", "to": "main", "prompt": "work", "craft": ["await bash('echo begun > asked; sleep 5; echo late > answered')\nclose('done')"]}, who="bob")
+  s.until("work of his prompt", 20, lambda: s.file("asked"))
   id = s.ask("a", "try: got = await prompt(str, 'Q', '@bob')\nexcept Refused as why: got = str(why)\nclose(got)"); s.question("Q")
   s.until("command", 20, lambda: s.file("begun"))
   door = socket.socket(socket.AF_UNIX); door.connect(str(s.place / "door")); door.settimeout(5)
@@ -431,6 +438,7 @@ def revoked(s):
   law("may not answer any more" in s.answer(id), "the question gave", s.answer(id))
   s.rest(); time.sleep(5)
   law(s.file("late") is None, "his command went on")
+  law(s.file("answered") is None, "the work of his prompt went on")
   law("why" in s.send({"login": "bob"})[0], "he came in again")
   law("furb:bob" not in (s.folder / "h/authorized_keys").read_text(), "his key stays")
 
