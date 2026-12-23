@@ -364,7 +364,7 @@ def planned(a, code, those, bad):
   whole = [n for n in range(1, len(rows) + 1)]
   notes = set()
   for n in hot:
-    while n > 1 and rows[n - 2].lstrip()[:1] == "#": n -= 1; notes.add(n)
+    while 1 < n <= len(rows) + 1 and rows[n - 2].lstrip()[:1] == "#": n -= 1; notes.add(n)
   code_ = [n for n in whole if n not in says and rows[n - 1].strip()]
   plans[key] = {"hot": hot, "rows": [n for n in whole if n in hot | notes and n <= len(rows)], "whole": whole, "of": len(code_)}
   plans[key]["shown"] = len(plans[key]["rows"])

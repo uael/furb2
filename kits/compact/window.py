@@ -1,0 +1,38 @@
+"""compact in the window: that a past was made shorter, by how much, and what stays of it."""
+def thousands(n): return f"{n / 1000:.1f}k" if n < 10_000 else f"{n / 1000:.0f}k"
+
+@on("line")
+def _(said):
+  """A past that was cut with no question, by the agent itself or since the model took no more of it."""
+  for f in [said["entry"]] if "entry" in said else said.get("past") or said.get("older") or ():
+    match f["said"]:
+      case ["forget", by, _, text] if by or text[:12] == "The request ":
+        if not (by or "").startswith("command"): put("note", f["at"], f"{f['agent']}.{f['row']}", f["agent"], text="Its past was too long for the model, so only the newest of it stays." if text[:12] == "The request " else "It let go of a part of its past.", style="dim")
+
+def mine(a): return "'keep'" in str(a.words[1]) and "'know'" in str(a.words[1])
+
+def answered(agent, rows):
+  """What the first of these rows that asked a model says of how much it read."""
+  return next((one.value[1] for r in rows if (one := calls.get((agent, f"reply{r}"))) and one.value and one.value[1]), 0)
+
+def sizes(a):
+  """How long the past was before a choice and after it, in tokens, and the parts that stay word for word. The later size comes with the next answer of the model."""
+  if hasattr(a, "sizes"): return a.sizes
+  row, last = int(a.name[3:]), me.last.get(a.agent, 0)
+  cut = next((r for r in range(row, last + 1) if (a.agent, f"forget{r}") in calls), None) if a.value else None
+  if a.value and not cut: return 0, 0, []
+  got = answered(a.agent, range(cut or last, 0, -1)), answered(a.agent, range(cut, last + 1)) if cut else 0, calls[a.agent, f"forget{cut}"].words[0] if cut else []
+  if got[1]: a.sizes = got
+  return got
+
+@wrap("inner")
+def _(below, a, whole=False):
+  if not mine(a): return below
+  had, has, stay = sizes(a)
+  if not whole:
+    size = [(f"  {thousands(had)} to {thousands(has)} tokens" if has else f"  {thousands(had)} tokens", "dim")] * bool(had)
+    return ["Chooses what stays of its past" if a.end is None else "Did not make its past shorter" if a.error else "Made its past shorter", *size]
+  if not a.value: return text((str(a.words[2]), "dim"), most=12)
+  kept = [name for name in a.value["keep"] if name in stay]
+  return column(text(("It still knows", "bold")), markdown(str(a.value["know"])), "",
+    text((f"{many(len(kept), 'part')} of it stay{'s' * (len(kept) == 1)} word for word.", "dim")) if kept else None, text(("All that was said and done before stands above, for you.", "dim")))

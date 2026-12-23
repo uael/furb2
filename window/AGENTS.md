@@ -11,6 +11,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 | `widgets.py` | the widgets of the page. `screen` puts them in their order, from `top` to `foot` |
 | `side.py` | the list of agents, and how each one stands |
 | `context.py` | the box beside the input |
+| `inner.py` | what a kit asks its own agent, as one row. A kit says better words of its question by `@wrap("inner")` |
 
 - Each other `.py` here is part of the widgets by itself. They run after `widgets.py`, by name, in one space: a name that two files define is that of the later one.
 - `window.py` knows no widget, `kernel.py` neither. Widgets see a copy of the names of `window.py`, without those that begin with `_`. So `window.py` changes its lists and tables in place, as `notices[:] = ...`: a new value under the old name reaches no widget.
@@ -28,7 +29,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 | You save | What happens |
 |---|---|
-| `widgets.py`, `side.py`, `context.py` | it shows in a quarter of a second, with the draft and the folds. One that does not parse, or raises as it is read, is told in a line, and the version before stays |
+| `widgets.py`, `side.py`, `context.py`, `inner.py` | it shows in a quarter of a second, with the draft and the folds. One that does not parse, or raises as it is read, is told in a line, and the version before stays |
 | a new file | nothing, until one of the others is saved |
 | `window.py`, `kernel.py` | the window begins again in about two seconds and reads the session anew. What stands in `state()` stays |
 

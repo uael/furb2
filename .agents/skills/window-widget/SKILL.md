@@ -15,6 +15,7 @@ Read `window` first for what it should look like, and see each change by `window
 | a fact in a row that exists | `@wrap("top")`, and put a piece into the node that you get |
 | a row beside a part | `@wrap("requests")`, which gives `column(below, text(...))` |
 | the look of one kind of call | `@widget("call <kind>")`, with `(a, named=False, whole=False)` |
+| words for a question that your kit asks its own agent | `@wrap("inner")`, with `(below, a, whole=False)`: the pieces of its one row, and what a press opens |
 | no trace of what your kit does for itself | `@wrap("hides")`, which says yes for those calls |
 | a view of its own | `@wrap("room")`, `@wrap("input")` and `@wrap("foot")` while a function of yours stands in `dialogs` |
 | a question to this person | `await choose(title, options)`, `await sure(title)`, `await ask(title)`, each `None` after esc |

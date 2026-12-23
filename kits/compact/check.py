@@ -262,3 +262,23 @@ def fault(texts, Walk):
   if not any("KeyError" in text for _, text in w.furb.history + w.furb.inbox): return "the fault is told to nobody"
 
 SCENES = {"one question at a time": once, "a past of a large model": large_model, "a reply from before a compaction": later, "nothing else while a past shrinks": alone, "an agent keeps a def": kept, "people say much": speaks, "a start that is too large": large, "a past is cut while it is asked": cuts, "what is kept has a bound": fits, "an owner with many skills": heavy, "the kit comes late": late, "another kit fails": fault, "an agent forgets": bound, "an agent rests": rests, "a choice that was stopped": stopped, "a smaller model": small}
+
+def shortens(w):
+  """A choice of what stays is one row and no talk. A press shows what it still knows, also in the next window, and a word that is sought in it opens it."""
+  w.until("● script"); w.type("begin\r"); w.until("The harbor is done")
+  w.type("/compact\r"); w.until("Chooses what stays of its past.*■ stop"); w.until("Made its past shorter")
+  if "must shrink" in w.text() or "'know'" in w.text(): raise AssertionError("the question of the kit stands there as talk")
+  w.type("go on\r"); w.until("The meadow is done"); w.until("Made its past shorter +1.0k to 1.0k tokens")
+  w.press(*w.find("Made its past shorter")); w.until("the meadow is next"); w.until("1 part of it stays word for word")
+  w.press(*w.find("Made its past shorter")); w.until(r"(?s)\A(?!.*the meadow is next)")
+  w.type("\x06"); w.type("one pier"); w.until("two ships share one pier"); w.type("\x1b"); w.until(r"(?s)\A(?!.*two ships share one pier)")
+  w.type("let go\r"); w.until("It let go of a part of its past")
+WINDOWS = {"shortens": ("""said = [text for name, text in history if name[0] == "@"][-1]
+if isinstance(asking.get().answer_type, dict):
+  await bash("sleep 2")
+  answer({"keep": [history[0][0]], "know": "**Open:** the meadow is next.\\n\\n- What failed: a lock for each ship, since two ships share one " + "pier."})
+elif asking.get().id != "room": answer([])
+elif said == "let go": forget([], "in short"); say("It is gone.")
+elif said == "go on": say("The meadow is done.")
+else: say(f"{(await bash('echo The harbor')).strip()} is done.")""", shortens)}
+WINDOW_PLANTS = {"shortens": ("  if not mine(a): return below\n", "  return below\n")}
