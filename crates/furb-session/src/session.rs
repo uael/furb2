@@ -315,6 +315,7 @@ impl Session {
     if !path.exists() && fs::read_dir(&jobs).is_ok_and(|mut all| all.next().is_some()) {
       return Err(Fault::Refused(format!("{} is gone, and the jobs of its session still stand beside it. furb changed nothing. Put the log back there, or move {} away to begin a new session", path.display(), folder.display())));
     }
+    fs::create_dir_all(&folder).map_err(Fault::at(&folder))?;
     let log = Log::open(&path)?;
     fs::create_dir_all(&jobs).map_err(Fault::at(&jobs))?;
     fs::create_dir_all(shipped.home.join("snapshots")).map_err(Fault::at(&shipped.home))?;
