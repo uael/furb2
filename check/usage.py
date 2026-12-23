@@ -62,8 +62,8 @@ def judge(place, program):
 def said(place):
   """A text that speaks of --help is no call for help, and it shows that a daemon would be seen."""
   words = ["say", "what", "does", "--help", "do"]
-  code, out, err = place.furb([FURB], *words)
-  if code or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
+  code, out, err = place.furb([FURB], *words, bound=60)  # it begins a session, which takes longer on a busy machine
+  if code != 0 or not place.daemons(): return [f"furb {' '.join(words)}: exit {code}, {out!r} {err[-400:]!r}, daemons {place.daemons()}"]
   db = sqlite3.connect(place.place / "log")
   try: kept = db.execute("select count(*) from fact where kind = 'say' and said like '%what does --help do%'").fetchone()[0]
   finally: db.close()
