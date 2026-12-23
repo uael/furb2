@@ -18,12 +18,14 @@ from changes import to_inbox
 
 WORK = r'''if asking.get().id != "room":
   slow, x = bash("i=0; until [ -e enough ]; do i=$((i+1)); echo s$i >> slow.txt; sleep 0.1; done"), 41
+else: say("heard")
 ---
 if asking.get().id != "room":
   await asyncio.sleep(4)
   x += 1
   await slow
-  answer(str(x))'''
+  answer(str(x))
+else: say("heard")'''
 
 class Builds(kills.Session):
   def __init__(self, name):
@@ -52,7 +54,7 @@ class Builds(kills.Session):
   def answers(self, key):
     """Say a message, which wakes the main agent, and wait for the end of its reply."""
     self.until("door", 60, lambda: to_inbox(self, "ada", {"key": key, "say": key}))
-    [(row,)] = self.until("message", 30, lambda: self.rows(f"select row from log where key like '%ada {key}' and undone is null"))
+    [(row,)] = self.until("message", 30, lambda: self.rows(f"select row from log where key like '% {key}' and undone is null"))
     self.until("reply to it", 30, lambda: self.rows(f"select 1 from entry where kind = 'done' and said like '[\"done\", \"reply%' and row > {row}") or self.rows(f"select 1 from entry where kind = 'done' and said like '[\"done\",\"reply%' and row > {row}"))
 
 def watched(s, over):
@@ -93,10 +95,10 @@ def history(s, wrong):
   for n in range(3):
     s.until("reply under way", 30, lambda: to_inbox(s, "ada", {"key": f"m{n}", "say": f"message {n}"}) and s.rows("select 1 from call where name like 'reply%'"))
     s.runs(s.put(newer))
-  s.until("three kernels, engines and kits in the open agent", 20, lambda: s.rows(TOOK) == [(6, 3)])
+  (s.work / "enough").touch()  # the end of the command wakes the agent, which takes the newest texts before it hears anything
+  s.until("three kernels, engines and kits in the open agent", 60, lambda: s.rows(TOOK) == [(6, 3)])
   for kit, path in NEWER.items():
     if s.held()[kit]["now"] != (s.folder / "app" / path).read_text(): wrong.append(f"the session does not run {path} of the newest build")
-  (s.work / "enough").touch()
   print(f"three builds took over, and the door was shut for {s.shut * 1000:.0f} ms at most")
   [(said,)] = s.until("answered", 60, lambda: s.rows("select said from entry where kind = 'answer' and cause > 0"))
   if json.loads(said)[3] != "42": wrong.append(f"the answer is {said}")
@@ -111,7 +113,7 @@ def history(s, wrong):
 def worse(s, wrong):
   s.start(); s.answers("first"); s.runs(kills.build(s.folder / "app/furb"))
   def dead(app): (app / "furb").unlink(); (app / "furb").write_text("#!/bin/sh\necho planted >&2; exit 3\n"); (app / "furb").chmod(0o755); os.utime(app / "furb", (1, 1))
-  def deaf(app): (app / "interpreter").mkdir(exist_ok=True); (app / "interpreter/interpreter.wasm").write_bytes(b"no interpreter")
+  def deaf(app): (app / "interpreter").mkdir(exist_ok=True); [(app / "interpreter" / name).write_bytes(b"no interpreter") for name in ("interpreter.wasm", "library.json")]
   for name, spoil, part in ("dead", dead, "planted"), ("deaf", deaf, "interpreter"):
     good, id = s.note()["good"], s.put(spoil)
     s.until(f"refusal of the {name} build", 60, lambda: s.note()["bad"] == id and s.note()["why"])

@@ -26,7 +26,7 @@ def play(words, says=(), then=None, most=300, width=160):
     print(f"answered after {time.monotonic() - began:.1f} s: {json.loads(said)[3]}")
     for n, text in enumerate(says):
       kills.TASK = [{"who": "ada"}, {"key": f"say{n}", "to": "", "say": text}]
-      s.say().close(); s.until("message", 60, lambda: s.rows(f"select 1 from log where key like '%ada say{n}'"))
+      s.say().close(); s.until("message", 60, lambda: s.rows(f"select 1 from log where key like '% say{n}'"))
     if then: then(s)
     s.until("end of each call", 60, lambda: s.rows("select 1 where not exists (select 1 from call)"))
   except Exception as why: s.wrong.append(f"{type(why).__name__}: {why}")
