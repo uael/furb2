@@ -2,12 +2,36 @@
 
 async def shrink():
   """Ask yourself what must stay, then let go of the rest. It starts by itself when your past nears its limit, or when you rest and its cache is about to end."""
-  asked = prompt(tuple[list[str], str], "Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.")
+  asked = prompt(tuple[list[str], str], _question())
   me.shrink = asked.id
-  forget(*await asked)
+  forget(*_fitting(*await asked))
 
 # What follows is in no text that you read at your start. await read("furb:kits/compact/mind.py", span()) shows it.
 SHARE = 0.6  # of what the model can read, since the choice itself needs room
+DENSE = 3.3  # characters in a token of code and prose together, rather too few than too many
+
+def _size(*names):
+  """About how many tokens the parts of these names have, with what the programs of these names printed."""
+  return sum(len(text) for name, text in turns if {name, name.removeprefix("from ")} & {*names}) / DENSE
+
+def _room():
+  """How many tokens may stay word for word, beside what each request begins with, and what people said and what is open, which stay by themselves."""
+  own = sum(len(text) for name, text in turns if name in prompts or name[0] == "@") / DENSE
+  return max(5000, settings["keep"] - getattr(me, "base", 25000) - own)
+
+def _question():
+  sizes = sorted({name.removeprefix("from ") for name, _ in turns if name not in prompts and name[0] != "@"}, key=_size, reverse=True)[:12]
+  return f"""Your past must shrink now. Which parts of it, by name such as 'reply12', must stay word for word, and what must you still know of the rest? Above all: each rule that anyone gave, exact paths, numbers and errors, what is not proved yet, and what failed.
+What stays word for word may have {_room():,.0f} tokens in all, and what you name beyond that goes, the oldest first. The longest parts: {', '.join(f'{name} {_size(name):,.0f}' for name in sizes)}"""
+
+def _fitting(keep, text):
+  """The newest of the parts that were chosen, as far as they fit, and the text with the names of the others."""
+  text = cut(text, 40000)
+  left, stay = _room() - len(text) / DENSE, []
+  for name in dict.fromkeys(name.removeprefix("from ") for name, _ in reversed(turns) if {name, name.removeprefix("from ")} & {*keep}):
+    if _size(name) <= left: stay.append(name); left -= _size(name)
+  gone = [name for name in keep if holds(name) and name.removeprefix("from ") not in stay and name not in prompts and name[0] != "@"]
+  return stay, text + f"\nThese were too long to stay, so read again what you need of them: {', '.join(gone)}" * bool(gone)
 
 def _due(size):
   """Whether the past is longer than this, and no choice is under way."""
@@ -29,9 +53,16 @@ def _held():
 def _asked(kind, *_):
   if kind == "reply": me.asked = asyncio.get_running_loop().time()
 
+@on("kit")
+async def _came(*_):
+  """This kit can come to a past that is too long already."""
+  await _grown("")
+
 @on("born", "done", "stop")
 async def _grown(id, value=None, error=None):
   """Past the limit of the model that answers you choose at once. A chain at rest chooses before its cache ends, since its next request writes all of it again."""
+  replies = sum(name.startswith("reply") for name, _ in turns)
+  if id.startswith("reply") and isinstance(value, list) and replies == 1 and turns[0][0] != "past": me.base = value[1]  # what each request begins with
   now, spent = asyncio.get_running_loop().time(), (value[2:] or [{}])[0] if id.startswith("reply") and isinstance(value, list) else None
   if spent is not None: me.window, me.keeps, me.over = spent.get("window"), spent.get("keeps"), 0
   if error and error.startswith("too long"):

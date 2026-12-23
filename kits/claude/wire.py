@@ -13,7 +13,7 @@ LARGE = '\n'.join('row %d of a large result' % n for n in range(12000))
 PLANTS = ('CLAUDE_CODE_DISABLE_FILE_MENTIONS', 'CLAUDE_CODE_DISABLE_ATTACHMENTS', 'CLAUDE_CODE_PROMPT_CACHE_TTL', '--tools=', 'client_composed')
 
 
-def sent(folder, without=()):
+def sent(folder, without=(), more=()):
   """The first request of Claude Code, and the messages that it was given. Two messages stand in a row where a reply was cut."""
   got, came = [], threading.Event()
 
@@ -31,8 +31,8 @@ def sent(folder, without=()):
 
   server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Api)
   threading.Thread(target=server.serve_forever, daemon=True).start()
-  words = WORDS.format(folder)
-  turns = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', words]]
+  words = WORDS.format(folder.replace('/later', ''))
+  turns = [['say1', words], ['reply1', 'x = 1'], ['read1', LARGE], ['reply2', ''], ['say2', 'one'], ['say3', words], *more]
   said, account = claude.messages(turns), {'name': 'wire', 'token': {'env': 'WIRE_TOKEN'}}
   os.environ['WIRE_TOKEN'] = 'none'
   env = Accounts(MODEL, {'accounts': [account]}, '', said).environment(account)
@@ -40,7 +40,7 @@ def sent(folder, without=()):
   with open(os.path.join(folder, 'kept.txt'), 'w') as file:
     file.write('THE WORDS OF A FILE')
   os.chdir(folder)
-  more = claude.hand_over(MODEL, 'You write Python.', said, '00000000-0000-4000-8000-000000000001', None, lambda at: {} if at else {'model': MODEL, 'blocks': [THOUGHT]})
+  past = claude.hand_over(MODEL, 'You write Python.', said, '00000000-0000-4000-8000-000000000001', None, lambda at: {} if at else {'model': MODEL, 'blocks': [THOUGHT]})
   if 'client_composed' in without:
     with open('last.jsonl') as file:
       last = json.load(file)
@@ -48,13 +48,24 @@ def sent(folder, without=()):
     claude.save('last.jsonl', json.dumps(last) + '\n')
   flags = [one for one in claude.FLAGS if one not in without] + ['--model', MODEL, '--effort', 'high', '--no-session-persistence']
   with open('last.jsonl') as last:
-    child = subprocess.Popen(['claude'] + flags + more, stdin=last, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+    child = subprocess.Popen(['claude'] + flags + past, stdin=last, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
       env={key: value for key, value in env.items() if key not in without})
   threading.Thread(target=lambda: child.wait() is None or came.set(), daemon=True).start()
   came.wait(60)
   child.kill()
   server.shutdown()
   return got[0] if got else None, said, child.stdout.read().decode()[-500:]
+
+
+def kept(first, second):
+  """What the second request says otherwise than the first before the words that are new, so that nothing after it comes from the cache."""
+  bare = lambda said: json.dumps(said, sort_keys=True).replace(', "cache_control": {"type": "ephemeral"}', '').replace('"cache_control": {"type": "ephemeral"}, ', '')
+  plain = lambda one: [one['role'], bare([{'type': 'text', 'text': one['content']}] if isinstance(one['content'], str) else one['content'])]
+  if bare([first['system'], first.get('tools')]) != bare([second['system'], second.get('tools')]):
+    return 'the system text or the tools'
+  for at, (one, two) in enumerate(zip(map(plain, first['messages']), map(plain, second['messages']))):
+    if one != two:
+      return 'message %d, which was %.300s and is %.300s' % (at, one, two)
 
 
 def faults(folder, without=()):
@@ -73,6 +84,11 @@ def faults(folder, without=()):
     found.append('file: a file came in with the words that name it')
   if '"1h"' in text or not 0 < text.count('"cache_control"') <= 4:
     found.append('cache: %d marks, for an hour: %s' % (text.count('"cache_control"'), '"1h"' in text))
+  later = os.path.join(folder, 'later')
+  os.mkdir(later)
+  grown, _, out = sent(later, without, [['reply3', 'y = 2'], ['say4', 'three']]) if not without else (dict(body, messages=[dict(body['messages'][0], content='other')]), 0, '')
+  if not grown or kept(body, grown):
+    found.append('past: the next request changes %s' % (kept(body, grown) if grown else out))
   if body.get('tools'):
     found.append('tools: %d of them' % len(body['tools']))
   if body['system'][-1]['text'].strip() != 'You write Python.':
@@ -90,7 +106,7 @@ def check():
       seen = {one.split(':')[0] for one in faults(folder, PLANTS)}
   finally:
     os.chdir(here)
-  return found + ['%s: the planted fault was not seen' % name for name in ('file', 'cache', 'tools') if name not in seen]
+  return found + ['%s: the planted fault was not seen' % name for name in ('file', 'cache', 'tools', 'past') if name not in seen]
 
 
 if __name__ == '__main__':

@@ -191,7 +191,7 @@ class Walk:
             if kind == "reply":
               told = re.findall(r"(\w+) \(\d+ s\)", furb.turns[-1][1]); live = [x.id for x in [*furb.running.values(), *furb.acts.values()] if furb.heir(x.by) is furb.prompts[by] and x.id != name]
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
-          elif kind == "prompt" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread")
+          elif kind == "prompt" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["acts"]) or event[2][:5] in ("/stop", "/clos"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["acts"]): self.ask("asked")
     self.holds(got); self.ask("laws")
@@ -219,7 +219,7 @@ class Walk:
     self.ever += [t[0] for t in new if t[0].startswith("bash")]
     self.got += Counter(text for _, said in new for text in {*OWED.values()} if text in said)
     self.looks["told"] += sum(said.count("shown, ") for _, said in new)
-    self.law(not any("quiet text" in said or said.strip() == "shown text" for _, said in new), "shown", "a read is told whole")
+    self.law(not any(("quiet text" in said or said.strip() == "shown text") and name not in self.loose for name, said in new), "shown", "a read is told whole")
     if any(kind == "forget" and words[1] == [] for kind, *words in got["acts"]):
       left = [t for t in self.read if (t[0].startswith("from ") or t[1].strip() == "seen") and any(t is u or t == u for u in furb.turns)]; self.law(not left, "free", "after forget there stands", left)
     self.read = [[*t] for t in furb.turns]
@@ -325,10 +325,10 @@ class Walk:
 
   def undone(self, which):
     """The host undid a step. What a program that is let go had read already can be told once more."""
-    runs, furb = [*self.furb.running], self.furb
+    runs, furb, row = [*self.furb.running], self.furb, self.rows
     if which is None: self.ran.clear(); self.loose |= {n for n, (_, by, _) in self.open.items() if by}
     self.step("undone", f"no step {self.rows}", which)
-    self.law(any(f"no step {self.rows_of}" in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")
+    self.law(any(f"no step {row}" in t[1] for t in furb.turns + furb.news), "undone", "the mind reads nothing of it")
     if which is None: self.law(not {*runs} & {*furb.running}, "undone", "there still run", [*furb.running])
 
   def tick(self): self.now = max(self.now, self.clock); self.step("tick")

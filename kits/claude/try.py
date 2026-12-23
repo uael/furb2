@@ -132,7 +132,7 @@ HISTORY = {
   'a login ended, or one process alone could not read it (741bfb4f1)': ['signed out', 'nobody signed in', 'signed in since', 'signed out elsewhere'],
   'the thoughts of the model were lost, or refused under another name of it (ef39f3781, 2a78dd58d, 648a9d9e3, 1c7248246)': ['thought', 'wire: thought'],
   'a request had more marks for the cache than Claude takes (e2ded4f32)': ['wire: cache'],
-  'what stood before the newest message changed, so nothing came from the cache (db6bb9682, 0ed49a8d9, 3df4e60cc, 440cc2bee)': ['same bytes', 'wire: words'],
+  'what stood before the newest message changed, so nothing came from the cache (db6bb9682, 0ed49a8d9, 3df4e60cc, 440cc2bee)': ['same bytes', 'wire: past'],
   'the email of the login moved with the newest message (f9981698d)': ['login'],
   'Claude Code answered for the model where a reply was cut (a40c65a65)': ['wire: words'],
   'a reply that was cut was not in the cost (7b452637b, 536a0959c, 16b4b3a76)': ['open: /cost counts whole replies alone'],
@@ -299,7 +299,7 @@ def main():
       bad and failed.append('%s: %s' % (case, bad))
       seen or failed.append('%s: the planted fault was not seen' % case)
   shown = read(HERE, 'window.py')
-  known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system')}
+  known = set(CASES) | {'order'} | {'wire: ' + name for name in ('words', 'thought', 'file', 'cache', 'tools', 'system', 'past')}
   failed += ['%s: nothing shows that it is gone' % fault for fault, shows in HISTORY.items() if not known & set(shows) and ' ' not in shows[0]]
   failed += ['%s: there is no %s' % (fault, one) for fault, shows in HISTORY.items() for one in shows if one.startswith('wire: ') and one not in known]
   bad = order(sources['accounts.py'])

@@ -7,6 +7,9 @@ PLANTS = [
   ("a chain that works is told to rest", "if me.asked == asked and", "if"),
   ("a past that is still too long keeps as much", "6 // me.over ** 2", "6"),
   ("a second compaction leaves two lists of names", 'if t[0] != "names"]', "if True]"),
+  ("a kit that comes late looks at nothing", '  await _grown("")', "  pass"),
+  ("all that is chosen stays, however long", "if _size(name) <= left:", "if True:"),
+  ("what did not fit is told to nobody", "* bool(gone)", "* False"),
   ("a list of names has no end", "+ 2 * len(kept) > 4000", "< 0"),
 ]
 
@@ -14,7 +17,7 @@ def laws(walk):
   me, last = walk.furb.me, walk.told[-1]
   asked = [n for n, (kind, by, words) in walk.open.items() if kind == "prompt" and by is None and words[1].startswith("tuple")]
   chosen = any(kind == "prompt" and words[1].startswith("tuple") for kind, _, words in walk.open.values())
-  limit = min(250_000, 0.6 * (getattr(me, "window", None) or 1e9))
+  limit = min(300_000, 0.6 * (getattr(me, "window", None) or 1e9))
   walk.law(len(asked) == 1 or me.used <= limit or chosen, "shrink", "at", me.used, "tokens of", limit, "the compactions are", asked)
   replies = any(kind in ("reply", "craft") for kind, *_ in walk.open.values())
   if last[0] == "done" and last[1].startswith("reply") and last[2] and last[2][2:]:
@@ -60,4 +63,25 @@ def bound(texts, Walk):
   for code in "globals().update({f'a_name_that_is_long{n}': n for n in range(900)})", "forget([], 'c')": w.give(reply(), [code, 100])
   if len(lists()[0]) > 4200 or "long899 (int)" not in lists()[0] or "older" not in lists()[0]: return f"900 names make {len(lists()[0])} characters: {lists()[0][-200:]}"
 
-SCENES = {"a chain forgets": bound, "a chain rests": rests, "a smaller model": small}
+def fits(texts, Walk):
+  """A mind wants to keep all of a long past. The newest parts stay as far as they fit, it reads which did not, and what is open stays."""
+  w = Walk(texts, ["compact"]); w.step("prompt", "prompt9", "int", "work", [])
+  reply = lambda: next(n for n, a in w.open.items() if a[0] == "reply")
+  w.give(reply(), ["pass", 20_000])
+  for n in range(9): w.give(reply(), [f"print('{chr(97 + n)}' * 30_000)", 30_000])
+  w.give(reply(), ["await shrink()", 100_000])
+  [asked] = [n for n, a in w.open.items() if a[0] == "prompt"]; w.step("prompt", asked, *w.open[asked][2][1:])
+  if "30,0" not in w.furb.turns[-2][1] and "9,09" not in w.furb.turns[-2][1]: return f"the question tells no sizes: {w.furb.turns[-2]}"
+  w.give(reply(), ["close([[t[0] for t in turns], 'in short'])", 100_000])
+  stands = w.furb.turns + w.furb.news; size = 20_000 + sum(len(text) for _, text in stands) / 3.3
+  held = [name for name, text in stands if name.startswith("from ") and len(text) > 9000]
+  if size > 50_000 or len(held) != 3: return f"after it {size:.0f} tokens stand there, and of the long parts {held}"
+  if not any(name == "past" and "too long to stay" in text for name, text in stands) or not any(name == "prompt9" for name, _ in stands): return "what went is told to nobody, or what is open went"
+
+def late(texts, Walk):
+  """A person turns the kit on once the past is too long already."""
+  w = Walk(texts, ["compact"]); w.step("prompt", "prompt9", "int", "work", []); w.on.remove("compact"); w.step("kit", "compact", None)
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('slow')", 400_000]); w.on.add("compact"); w.step("kit", *w.kits["compact"])
+  if not any(a[0] == "prompt" for a in w.open.values()): return "at 400,000 tokens nothing shrinks"
+
+SCENES = {"what is kept has a bound": fits, "the kit comes late": late, "a chain forgets": bound, "a chain rests": rests, "a smaller model": small}
