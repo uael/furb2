@@ -136,6 +136,7 @@ held = [
   { law = "A build that changed no text brings no agent its kits again.", case = "check/breaks.py grows", at = "crates/furb", line = 'Ok(Shipped { root: link, ..self.shipped.clone() })', instead = 'Ok(self.shipped.clone())' },
   { law = "The same answer stands once in a log, whatever call it ends.", case = "check/breaks.py grows", at = "crates/furb-log", line = 'if kind(said) == "done" {', instead = 'if kind(said) == "done" && false {' },
   { law = "A client that follows a session is not sent what its agents found in files.", case = "check/breaks.py grows", at = "crates/furb-log", line = "octet_length(said) > 1024,", instead = "octet_length(said) > 1024000000," },
+  { law = "What an agent works with costs the same to ask, however long its past is.", at = "crates/furb-log", line = "on done.key = 'done reply' || call.row" },
   { law = "What one output brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 1 << 20;" },
   { law = "What one file brings into an agent is bounded.", at = "crates/furb-machine", line = "const MOST: u64 = 4 << 20;" },
   { law = "The list of names after a compaction is short, however much was bound.", case = "kits/compact/check.py a list of names has no end" },

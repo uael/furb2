@@ -74,9 +74,9 @@ pub(crate) fn settings(db: &Connection) -> Result<Vec<String>> {
   Ok(ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?)
 }
 
-pub(crate) fn works(db: &Connection) -> Result<String> {
-  // What the last reply read counts only while the agent still goes on from it, and after it went back no reply of its new line stands here yet.
-  let mut ask = db.prepare_cached("
+/// What the last reply read counts only while the agent still goes on from it, and after it went back no reply of its new line stands here yet. It is
+/// found by the name of its call: to read each end since then for it took a third of the processor of a session at work.
+const WORKS: &str = "
     select json_object('model', (select model from (
         select 9e18 as row, json_extract(first, '$[2]') as model from life where not exists (select 1 from log where key = made)
         union all select * from (select row, json_extract(said, '$[2]') as model from entry where kind = 'created' and json_extract(said, '$[2]') != '' order by row desc limit 1)
@@ -88,10 +88,12 @@ pub(crate) fn works(db: &Connection) -> Result<String> {
       ) where model != '' order by row desc limit 1),
       'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window'), 'who', json_extract(last, '$[2].who'),
       'usd', (select iif(sum(priced), sum(usd), null) from spent), 'plan', json(iif((select sum(plan) from spent), 'true', 'false')))
-    from (select (select json_extract(said, '$[2]') from entry where kind = 'done' and json_extract(said, '$[1]') like 'reply%'
-      and json_type(said, '$[2]') = 'array' and row > coalesce(
-        (select max(row) from log where kind = 'back' and cause = 0 and undone is null), 0) order by row desc limit 1) as last)")?;
-  Ok(ask.query_row([], |r| r.get(0))?)
+    from (select (select json_extract(done.said, '$[2]') from log as call join entry as done on done.key = 'done reply' || call.row
+      where call.kind = 'reply' and call.cause > 0 and json_type(done.said, '$[2]') = 'array' and done.row > coalesce(
+        (select max(row) from log where kind = 'back' and cause = 0 and undone is null), 0) order by call.row desc limit 1) as last)";
+
+pub(crate) fn works(db: &Connection) -> Result<String> {
+  Ok(db.prepare_cached(WORKS)?.query_row([], |r| r.get(0))?)
 }
 
 pub(crate) fn about(db: &Connection) -> Result<Value> {
@@ -117,4 +119,33 @@ pub(crate) fn cost(db: &Connection) -> Result<String> {
     lines.push(db.query_row(&format!("select 'In all:' || {PRICE} from {sums}"), [], |r| r.get(0))?);
   }
   Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
+}
+
+#[cfg(test)]
+mod tests {
+  use crate::tables::{ENTRY, TABLES};
+  use super::WORKS;
+  use rusqlite::{Connection, StatementStatus};
+
+  /// What an agent works with is asked at each of its replies, so it must cost the same after ten answers as after ten thousand.
+  #[test]
+  fn what_it_works_with_costs_the_same_however_long_its_past() {
+    let steps = |ends: usize| {
+      let db = Connection::open_in_memory().unwrap();
+      db.execute_batch(TABLES).unwrap();
+      db.execute_batch(ENTRY).unwrap();
+      db.execute_batch(r#"
+        insert into life(one, base, chance, made, first) values(1, '', 0, 'made', '["created","a","first",{}]');
+        insert into log(row, cause, at, kind, key, said) values(1, 0, 0, 'created', 'made', '["created","a","first",{}]'),
+          (2, 1, 0, 'reply', null, '["reply","room","second",0,[]]'), (3, 0, 0, 'done', 'done reply2', '["done","reply2",["x",7,{"window":9}],null]');"#).unwrap();
+      for row in 4..4 + ends {
+        db.execute("insert into log(row, cause, at, kind, key, said) values(?1, 0, 0, 'done', 'done files' || ?1, '[\"done\",\"files\",[],null]')", [i64::try_from(row).unwrap()]).unwrap();
+      }
+      let mut ask = db.prepare(WORKS).unwrap();
+      let said: String = ask.query_row([], |r| r.get(0)).unwrap();
+      assert!(said.contains(r#""model":"second","used":7,"window":9"#), "{said}");
+      ask.get_status(StatementStatus::VmStep)
+    };
+    assert_eq!(steps(10), steps(10_000));
+  }
 }

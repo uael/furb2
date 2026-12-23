@@ -27,7 +27,7 @@ pragma synchronous = full;
 pragma fullfsync = on;
 ";
 
-const TABLES: &str = r#"
+pub(crate) const TABLES: &str = r#"
 create table if not exists life(
   one integer primary key check(one = 1), base text not null, clock real, waits text not null default '{}',
   chance integer not null, source text not null default '', made text not null, first text not null, ended integer not null default 0) strict;
@@ -51,7 +51,7 @@ create temp view if not exists shown as
 
 /// A row has its own words, those that stand once in `long`, or its own before those. An older furb reads and writes through the view that it
 /// finds, so a newer one changes how a row is kept with no new version.
-const ENTRY: &str = "create view entry as
+pub(crate) const ENTRY: &str = "create view entry as
   select row, cause, at, kind, key, undone, line, iif(log.long is null, log.said, coalesce(log.said, '') || long.said) as said from log left join long on long.digest = log.long";
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
