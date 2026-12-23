@@ -17,6 +17,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 - `window.py` knows no widget, `kernel.py` neither. Widgets see a copy of the names of `window.py`, without those that begin with `_`. So `window.py` changes its lists and tables in place, as `notices[:] = ...`: a new value under the old name reaches no widget.
 - `show("side")` runs before all others and sets `me.width`. A widget that measures before it gets the width of the last frame.
 - What `do()` gets is written as JSON at the end of the step and not at the call, so a change after it goes out too: give it a copy, as `do("keep", {**kept, ...})`.
+- What `state()` holds comes back after a restart with its keys sorted, so `x.0.10` stands before `x.0.2`: where the order counts, sort by a value such as `at`. Messages that waited went out in the wrong order for it.
 - An ask to people that carries `{"state": ...}` beside its type says how its agent stands, such as paused, and is no question: `questions()` leaves it out and `states(agent)` gives it.
 - No kit has a name here, and nothing here asks whether one is on: give a door, and let the kit use it. `check/apart.py` holds that.
 - What one feature alone needs goes into its kit, with its `window.py`.
