@@ -775,7 +775,8 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
 - **When the checks run.** All of them on main after a landing, 92: those of a change by `land --after`, the others by `land --after --long`, each in a
   tree of its own. It says of each fault what changed since that check last held, and the owner of that repairs it before his next step. In one tree 45: a
   round took 36 minutes under load, so a fault that shows in one minute was told after forty. Three of the long ones at once at most, since they wait by the clock.
-- **What runs on Linux.** The checks of a change once a day and by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. At each push 45: the
+- **What runs on Linux.** The checks of a change by `gh workflow run whole`, 80, in `.github/workflows/whole.yml`. No work waits for it. Once a day
+  85, as soon as main holds each check there: until then it is a red mail each morning that says what is known. At each push 45: the
   repository is private, so each minute there counts, and it has a hundred pushes a day. Only a Mac builds the interpreter, so a release of the repository with the
   digest in its name holds it. After a new `interpreter.lock` that run fails until the release stands, and says the command that makes it.
 - **What a check may not trust.** The names that git gives a hook, such as `GIT_DIR`, 95: `check/all.py` and `check/kills.py` drop them first. A `git init` of a check wrote

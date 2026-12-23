@@ -7,15 +7,16 @@
 //! # From a snapshot to a step
 //!
 //! 1. [`Interpreter::new`] compiles the interpreter once for the whole process.
-//! 2. [`Interpreter::boot`] gives the memory of an agent that has heard nothing yet. Such a copy of a memory is a *snapshot*.
-//! 3. [`Interpreter::wake`] makes a [`Sandbox`] from a snapshot, and [`Interpreter::open`] from one in a file, which it makes when it is missing.
-//!    [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
-//! 4. [`Sandbox::memory`] is the whole state of the agent, so a copy of it is the next snapshot.
+//! 2. [`Interpreter::open`] makes a [`Sandbox`] from the file of a *snapshot*, which is the memory of an agent that has heard nothing yet. It makes
+//!    that file when it is missing.
+//! 3. [`Sandbox::step`] gives it one event after the other, and [`Sandbox::said`] is what it answers.
+//! 4. [`Sandbox::memory`] is the whole state of the agent. Kept in a file, it is the [`Start::memory`] from which the agent goes on.
 //!
 //! # The same events give the same memory
 //!
 //! An agent comes back after a restart because its events are played again. For that, each step must do the same as the first time. So the
-//! time is a part of the event, and random numbers come from its row, its time and a number of the agent. A step that computes too long is
+//! time is a part of the event, and random numbers come from its *row*, which is the number of its line in the log of the agent, its time and a
+//! number of the agent. A step that computes too long is
 //! cut after a count of instructions and by no clock, so it is cut at the same place again.
 
 pub use furb_machine::Fault;
@@ -39,7 +40,7 @@ pub struct Start<'a> {
   pub memory: Option<&'a Kept>,
   /// The file of the snapshot. Its name must change with `texts` and with [`Interpreter::name`].
   pub snapshot: &'a Path,
-  /// The texts that the snapshot comes from, as [`Interpreter::boot`] takes them.
+  /// The texts that the snapshot comes from: the JSON `[kernel, engine, [[name, text], ...]]`, with one pair for each kit.
   pub texts: &'a str,
   /// The number of the agent from which its random numbers come.
   pub chance: i64,
@@ -98,20 +99,10 @@ impl Interpreter {
     self.0.name()
   }
 
-  /// The snapshot of an agent that has heard nothing yet. `texts` is the JSON `[kernel, engine, [[name, text], ...]]`, with one pair for each kit.
-  pub async fn boot(&self, texts: &str) -> Result<Vec<u8>, Fault> {
-    self.0.boot(texts).await
-  }
-
-  /// A sandbox that goes on from a snapshot. `chance` is the number of the agent from which its random numbers come.
-  pub async fn wake(&self, snapshot: &[u8], chance: i64) -> Result<Sandbox, Fault> {
-    self.0.wake(snapshot, chance).await.map(Sandbox)
-  }
-
   /// A sandbox that goes on from the saved memory of an agent, or from the snapshot in a file. Either is mapped into its memory, so
   /// an agent has only those pages for itself that it changed.
   ///
-  /// The snapshot is only a cache. When its file is missing or damaged, it is made again, as [`Interpreter::boot`] does, and kept there.
+  /// The snapshot is only a cache. When its file is missing or damaged, it is made again from the texts and kept there.
   pub async fn open(&self, from: &Start<'_>) -> Result<Sandbox, Fault> {
     self.0.open(from).await.map(Sandbox)
   }

@@ -560,7 +560,6 @@ impl Config {
     self.kits.iter().filter(|kit| self.runs(&kit.name))
   }
 
-  /// Where each kit that a window shows keeps its parts of the window: those that run, then those that agents took.
   pub(crate) fn windows(&self, taken: &BTreeSet<String>) -> impl Iterator<Item = (&str, PathBuf)> {
     let more = taken.iter().filter(|name| !self.runs(name)).filter_map(|name| self.wanted(name).ok());
     self.running().chain(more).map(|kit| (kit.name.as_str(), kit.folder.join("window.py")))
