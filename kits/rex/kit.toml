@@ -1,0 +1,2 @@
+about = "Panes of Rex, the terminal: a server, an editor or a diff that a person sees and types in."
+default = false  # whether each agent runs it from its start

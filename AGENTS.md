@@ -7,7 +7,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
 - `window/window.py` is each widget of the window, in Python that Rust draws.
 - `kits/<name>/` holds all of one kit: `agent.py`, `check.py`, and when it needs them `window.py`, `skills/` and a program. The core names no
   kit and works without any.
-- `cargo xtask` is the one door for who works on furb: `check` proves what you changed and skips what held on the same files, `land` is the one way into
+- `cargo xtask` is the one door for who works on furb: `check` is the only way to test. It proves what you changed and skips what held on the same files, and each change waits for it, so make it faster before you add to it, `land` is the one way into
   main and waits for a build alone, `land --after` plays each check there, and `run`, `bench`, `new kit NAME` and `release` do what they say. A check is one file with a head that says what it needs: no list names it.
 - `check/` proves it: `orders.py` plays random orders of events, `breaks.py` plays each order that once broke it on the real program, `apart.py` finds a kit named in the core, `size.py` counts the Rust that ships and what a model
   reads, `usage.py` proves what each command of furb says of itself, `far.py` reaches a session on another machine through a real sshd in Docker, `ready.py` does one real task in the window on Sonnet through three kills, `log.py` tells what a session did and what it waits for,
@@ -18,6 +18,7 @@ A harness in which each reply of a model is a Python program that runs at once, 
   laws that hold them off (`check/lessons.toml`). A fault that shows gets its cause, its law and the case that saw it there.
 - Load the skill `design` before you design, change or judge a part. It holds each decision with its weights, and what proved false.
 - Load the skill `window` before you design, change or judge what a person sees or does there.
+- Load the skill `coordinate` before you begin an agent, a branch or a worktree: each folder has one owner, and all work in one tree.
 - Everything that a person or a kit sets is TOML: one `furb.toml` of the user, one of a project, `kit.toml` of a kit, and each lock file.
 - What an agent must know stands in this file, in a skill or in a check. Write no other Markdown: nothing loads it after a compaction.
 
@@ -56,8 +57,8 @@ judge any other design. A check has a control that must fail, and says that it s
 | no-old-fault | No mistake of furb-land comes back | Each entry of the account of its mistakes has a scenario that passes, or the reason why it cannot happen | uv run --no-project -p 3.14 python -B check/lessons.py --whole mistake |
 | good-parts | What was good is not lost | Each entry of the account of its good parts passes, or the owner accepted its loss | uv run --no-project -p 3.14 python -B check/lessons.py --whole good |
 | config-easy | A person sets furb without reading a guide | Each key can be changed by saying it, in the window, by a command and in the file, and acts within 1 s* with no restart. Each wrong value names its file, its line and what fits. With no file, furb works | uv run --no-project -p 3.14 --with taplo python -B check/settings.py --each && python3 -B check/review.py --plant off loaded && python3 -B check/review.py off loaded |
-| takes-over | Each thing that the owner does with furb-land in a week works here | Each use counted in the records of his last seven days has a check that passes, and he works a day in v2 with no need of the old one | open: the uses of a week are not counted |
-| better-everywhere | It is better than furb-land on every aspect, underneath and as a product | One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses | open: the table is not made |
+| takes-over | Each thing that the owner does with furb-land in a week works here | Each use counted in the records of his last seven days has a check that passes, and he works a day in v2 with no need of the old one | uv run -q --no-project check/uses.py --run |
+| better-everywhere | It is better than furb-land on every aspect, underneath and as a product | One table measures both on each aspect: v2 wins or equals on each one, and no aspect is left out because it loses | uv run -q --no-project -p 3.14 --with pyte --with tiktoken python -B check/better.py --all |
 | amazes | A person who knows other harnesses is amazed | From the install to the first useful work in 2 minutes* with no guide. Then the owner judges, and people whom he picks | owner: he judges |
 | looks-right | The window is good to use | The owner accepts each new widget on images of a real session | owner: he judges |
 
