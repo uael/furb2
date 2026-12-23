@@ -60,9 +60,9 @@ lines = [
   { says = "At a limit the next account answers the same request, and no statement runs twice.", run = "claude", at = "kits/claude" },
   { says = "A limit that says no time, such as one of spending, moves on to the next account too.", run = "claude", at = "kits/claude" },
   { says = "A new order of the accounts moves the talk that is under way, and one command puts an account first.", at = "kits/claude", run = "claude + window:accounts + walks:an account is put first,another account while a reply waits" },
-  { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude" },
+  { says = "A limit that he lifted by hand is seen within seconds.", at = "kits/claude", run = "claude + limits" },
   { says = "The window lists each account with a bar for each limit in the color of its own share, their order, which one serves and when each comes back.", at = "kits/claude", run = "window:accounts" },
-  { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude + window:accounts" },
+  { says = "When all are full he reads which one opens when, and the work goes on by itself at that moment.", at = "kits/claude", run = "claude + window:accounts + limits" },
   { says = "Each folder can have an order of its own, and its worktrees have the same.", at = "kits/claude", run = "settings:layers" },
   { says = "A model of another maker is the last to step in, when no account of the first one is free.", at = "kits/claude", run = "claude" },
   { says = "One or two agents at work all day stay well inside a subscription, and nothing that furb does puts the account at risk.", at = "kits/claude" },
@@ -451,7 +451,7 @@ lines = [
   { says = "He gives a goal, and the work goes on until its proof passes.", at = "kits/wishes" },
   { says = "After an absence each agent reads how long it was.", at = "text", run = "walks:a date" },
   { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory" },
-  { says = "After an absence an agent reads where git stands.", at = "kits/git" },
+  { says = "After an absence an agent reads where git stands.", at = "kits/git", run = "walks:who comes back" },
 ]
 
 # ---- later: more people, more places
