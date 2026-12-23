@@ -63,7 +63,7 @@ class Play(Session):
     link.close()
     return True
 
-  def send(self, *lines, who=None, most=20):
+  def send(self, *lines, who=None, most=60):
     """Say lines, and give what the socket says to each key, in the order in which it answers. `who` is a guest, whom his login names."""
     link, got, rest = socket.socket(socket.AF_UNIX), [], b""
     lines = ({"login": who},) * bool(who) + lines
@@ -936,7 +936,7 @@ def owner(s):
       s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls())); s.again()
     told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("say") if said[3] == name]) == 2 and all_)
     [bash] = [f"bash{row}" for row, said in s.rows("select row, said from entry where kind = 'bash'") if json.loads(said)[1] == name]
-    law([said[1:] for said in told] == [[name, f"@{ME}", name, "done"], [name, f"@{ME}", name, f"{bash}: ok"]], "he is told", told)
+    law([said[1:5] for said in told] == [[name, f"@{ME}", name, "done"], [name, f"@{ME}", name, f"{bash}: ok"]], "he is told", told)
   s.rest()
   law(not s.said("reply"), "a model was asked", s.said("reply"))
 

@@ -36,6 +36,8 @@ const LOOK: f64 = 0.5;
 const SILENT: f64 = 35.0;
 /// Where the folder of an agent goes at once when it is deleted. No agent has a name with a dot.
 const GONE: &str = ".gone";
+/// Its name there when it never began: nobody heard it, so its own name is free again.
+const UNBORN: &str = ".unborn";
 
 /// What the loop waits for.
 enum Job {
@@ -118,7 +120,7 @@ fn lost(folder: &Path) -> bool {
 fn bury(folder: &Path) -> Result<()> {
   for one in fs::read_dir(folder.join(GONE)).into_iter().flatten().flatten() {
     let (gone, place) = (one.path(), folder.join(one.file_name()));
-    if fs::symlink_metadata(&place).is_err() {
+    if !gone.ends_with(UNBORN) && fs::symlink_metadata(&place).is_err() {
       File::create_new(&place).map_err(Fault::at(&place))?;
     }
     if let Err(why) = clear(&gone) {
@@ -247,11 +249,11 @@ impl Host {
         break;
       }
     }
-    for (name, _) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
+    for (name, session) in self.agents.extract_if(.., |_, session| session.stand == Stand::Gone && session.open.is_empty() && !session.saves) {
       // It goes from its place in one step, so a kill leaves no part of it that its spares would bring back.
       let (folder, gone) = (self.folder.join(&name), self.folder.join(GONE));
       fs::create_dir_all(&gone).map_err(Fault::at(&gone))?;
-      fs::rename(&folder, gone.join(&name)).map_err(Fault::at(&folder))?;
+      fs::rename(&folder, gone.join(if session.born.is_some() { &name } else { UNBORN })).map_err(Fault::at(&folder))?;
       bury(&self.folder)?;
     }
     Ok(())
