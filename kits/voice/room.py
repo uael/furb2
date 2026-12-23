@@ -1,5 +1,5 @@
 """room: the session as its voice sees it. It is a client of the socket like any window: it reads the log, and says what a person said in his name."""
-import asyncio, json, os, subprocess, time
+import asyncio, json, os, pwd, secrets, subprocess, time
 
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is over once the log holds it
 
@@ -7,10 +7,11 @@ DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what i
 class Room:
   def __init__(self, session, folder, furb, agent, store, says):
     self.session, self.folder, self.furb, self.agent, self.store, self.says = session, folder, furb, agent, store, says
-    self.who, self.rows, self.asked = "@" + os.environ.get("USER", "somebody"), {}, False  # rows are the last ones that came of each agent
+    self.who, self.rows, self.asked = "@" + pwd.getpwuid(os.getuid()).pw_name, {}, False  # the name that the session gives the owner of its socket, and the last row that came of each agent
     self.open, self.waits, self.why, self.halted, self.config = {}, {}, {}, {}, {}
     self.down, self.out, self.proof, self.began = "furb starts", None, None, 0
     self.changed, self.known = asyncio.Event(), asyncio.Event()
+    self.passed, self.put_at, self.spoke, self.given = set(), {}, 0, {}  # the questions of others: which the voice has, since which entry, and his last words
 
   async def live(self):
     """Read the session for as long as it stands, across each end of its daemon."""
@@ -22,10 +23,10 @@ class Room:
         await asyncio.sleep(0.3)
         continue
       try:
-        self.put(who=self.who[1:])
         told = self.store["told"]
         self.put(entries=self.rows or ({self.agent: told} if told else {}), last=0)
         self.flush()
+        self.passed.clear()
         async for line in reader:
           self.down = None
           self.take(json.loads(line))
@@ -53,6 +54,38 @@ class Room:
     for key, about, text in self.store.box():
       self.put(key=key, to=self.agent, say=text, about=about)
 
+  def passes(self):
+    """Give the voice each open question of another agent to him, so he hears it. A key counts once, so a question that is given again changes nothing."""
+    for (agent, name), (kind, _, to, *words) in [*self.open.items()]:
+      if kind == "ask" and agent != self.agent and to in ("@people", self.who) and self.out and (agent, name) not in self.passed:
+        self.passed.add((agent, name))
+        give = f'await bash("curl -s 127.0.0.1:{self.config["kits.voice.port"]}/answer/{agent}/{name} -d @-", VALUE)'
+        self.put(key=f"voice-{agent}-{name}", to=self.agent, about=f"question {agent}/{name}", say=f"{words[1]}\n[Ask him this now, in your words. "
+          f"Once he decided, and never before, give it with {give}, where VALUE is the JSON of {words[0]}. It returns what came of it.]")
+
+  async def answers(self, agent, name, text):
+    """Answer in his name what another agent asked. He must have spoken since the voice has the question, so no agent decides for him."""
+    if self.spoke <= self.put_at.get(f"question {agent}/{name}", 0):
+      return "Not given: he said nothing since this question came. Ask him with say(), and end your program: his words wake you."
+    values = [text]
+    try:
+      values.insert(0, json.loads(text))
+    except ValueError:
+      pass
+    for value in values:
+      key = "voice-" + secrets.token_hex(8)
+      self.given[key] = asyncio.get_running_loop().create_future()
+      self.put(key=key, to=agent, answer=name, value=value)
+      try:
+        why = await asyncio.wait_for(self.given[key], 10)
+      except TimeoutError:
+        return "Not given: furb does not answer now. Give it again."
+      finally:
+        del self.given[key]
+      if not why:
+        return "His answer is given."
+    return f"Not given: {why}"
+
   def take(self, line):
     match line:
       case {"entry": entry}: self.entry(**entry)
@@ -68,6 +101,7 @@ class Room:
       case {"config": now}:
         self.config = {one["key"]: one["value"] for one in now["keys"]}
         self.known.set()
+      case {"kept": key} | {"refused": key} if key in self.given: self.given[key].done() or self.given[key].set_result(line.get("why", ""))
       case {"kept": key}: self.store.sent(key)
       case {"older": _} if self.proof and not self.proof.done(): self.proof.set_result(True)
 
@@ -85,7 +119,11 @@ class Room:
       return
     match kind, w:
       case "message", [who, to, about, _] if not cause and who[0] == "@" and to != "@people":
-        self.asked, self.store["spoken"] = True, about.startswith("voice")
+        if about.startswith("question "):
+          self.put_at[about] = row
+        else:
+          self.asked, self.store["spoken"] = True, about.startswith("voice")
+          self.spoke = row
       case ("say", [by, to, _, text]) | ("ask", [by, to, _, text, *_]) if cause and to in ("", "@people", self.who)[kind == "ask":] and not str(by).startswith("command"):
         self.asked = False
         self.says(row, text)

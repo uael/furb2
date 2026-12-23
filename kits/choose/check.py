@@ -1,5 +1,7 @@
 """A choice is answered by one of its options or by words, a list where several count, and when its time runs out what the agent recommends holds, once."""
+import getpass
 WORDS = {("choose", "options"): ("['a','b']", ["a", "b"]), ("choose", "best"): ("a", "a"), ("choose", "to"): ("@bob", "@bob")}
+LINES = {"/choose which? ['red', 'blue']": {"question": "which?", "options": ["red", "blue"]}}
 PROGRAMS = [
   "got = await choose('which', {'a': 'one', 'b': ['two', '# b']}, best='a'); chose = [*globals().get('chose', []), got]",
   "got = await choose('some', ['a', 'b'], many=True); chose = [*globals().get('chose', []), got]",
@@ -89,13 +91,14 @@ def grabs(w):
 
 def picks(w):
   """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
+  w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
   w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
   w.type("my own wo"); w.until("my own wo"); w.rest(0.8)
   w.kill(); w.daemon(); w.open()
   w.until("● script"); w.until("Which store"); w.until("a draft"); w.type("\t"); w.until("my own wo")
-  bob = type(w)(w.base, who="bob")
+  bob = w.guest("bob")
   try:
     bob.until("Which store"); bob.type("\t"); bob.until("enter answers"); bob.type("2\r"); bob.until("answered main: Postgres")
     w.until("bob answered first: Postgres"); w.type("rds"); w.rest(0.3)
@@ -108,7 +111,7 @@ def picks(w):
   w.type(f"\x1b[<0;12;{y}M\x1b[<0;12;{y}m"); w.until(r"\[✓\] door")
   w.type("and tests\r")
   w.until(r"got \['Postgres', \['log', 'door', 'window', 'and tests'\]\]")
-  w.until("ada: log, door, window, and tests")
+  w.until(f"{getpass.getuser()}: log, door, window, and tests")
   w.until("a draft"); w.type("!"); w.until("a draft!")
 
 def runs_out(w):
