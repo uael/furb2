@@ -422,6 +422,7 @@ lines = [
   { says = "A key in a draft of 5,000 words shows as fast as the first one.", at = "window" },
   { says = "After hours of work what furb draws makes his terminal hold no more memory than after the first minutes.", at = "crates/furb-window" },
   { says = "A session of usual size answers within a second after he opens it.", at = "crates/furb-session" },
+  { says = "From a landing until an open session runs the new build it takes seconds, a minute at most, also in the largest session, and one number tells it.", at = "crates/furb-session" },
 ]
 
 [[story]]
@@ -574,7 +575,7 @@ lines = [
   { says = "An agent can be made that reads and runs but changes no file.", run = "flows:judges + walks:one who changes no file", at = "kits/guard" },
   { says = "He sees who began whom, and what goes between them, as a tree or a graph.", at = "window" },
   { says = "What agents that nobody uses any more left on the disk goes by itself after a time that he can set, and their words can still be read.", at = "kits/agents", run = "walks:what is left on the disk" },
-  { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free.", at = "kits/agents" },
+  { says = "He sets how many agents may work at once: one above that number is paused with nothing lost, and goes on by itself when a place is free. He can set it for one model or one effort alone, and change it while they work.", at = "kits/agents" },
   { says = "The view of an agent that began as a copy shows the talk that it took from its source and then its own work, each message once, with a mark where the copy begins.", at = "window" },
   { says = "The whole session shows as one graph in color: he goes nearer and farther, moves around, and acts on a program where it stands.", at = "window" },
 ]
@@ -766,6 +767,8 @@ lines = [
   { says = "After an absence each agent reads how long it was.", at = "text", run = "walks:a date" },
   { says = "After an absence an agent reads which files that it knew were changed by others.", at = "kits/memory", run = "walks:an agent was away while others changed files" },
   { says = "After an absence an agent reads where git stands.", at = "kits/git", run = "walks:who comes back" },
+  { says = "furb takes work from the issues of a repository: those that he wrote, assigned to himself or approved come onto the list of what is wanted by themselves, an agent takes each, and its answer stands under the issue.", at = "kits/git" },
+  { says = "An issue that furb took bears a mark and one short message that say so. When he takes the mark off it waits to be taken again, and when furb can no longer read or mark issues he is told at once.", at = "kits/git" },
 ]
 
 # ---- later: more people, more places
