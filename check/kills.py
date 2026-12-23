@@ -21,7 +21,7 @@ leaves no call open.
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
+import atexit, collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, threading, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -67,6 +67,17 @@ WORDS = '''if asking.get().id != "room":
 '''
 TASK = [{"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
+AFTER, ONE = [], threading.Lock()
+
+def goes(folder):
+  """Let what a session leaves in a folder end with this process, also when a stop, a bound or a SIGKILL ends it: check/after.py waits for that. It gives the folder back."""
+  with ONE:
+    if not AFTER:
+      AFTER.append(subprocess.Popen([sys.executable, "-S", "-B", str(ROOT / "check/after.py")], stdin=subprocess.PIPE, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True, text=True))
+      atexit.register(lambda: (AFTER[0].stdin.write("well\n"), AFTER[0].stdin.close()))
+    AFTER[0].stdin.write(f"{folder}\n"); AFTER[0].stdin.flush()
+  return folder
+
 @functools.cache
 def sweep(base):
   """Take away what each run of a check left here: its folder is the pid of a process that is gone. An hour is enough to read what broke."""
@@ -106,7 +117,7 @@ class Session:
     shutil.rmtree(folder, ignore_errors=True)
     self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
-    self.work.mkdir(parents=True)
+    self.work.mkdir(parents=True); goes(folder)
     (folder / "h").mkdir()
     (folder / "h/furb.toml").write_text('model = "scripted"\nkits.scripted.on = true\n')
     shutil.copytree(ROOT / "check/scripted", kit)

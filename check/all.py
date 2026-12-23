@@ -37,7 +37,7 @@ NAMED = re.compile("FAULT|NOT SEEN|Error|Broken")  # a line that names a fault c
 MOST = 30  # seconds by the clock for a check, from its start to its end
 SLOW = {  # the seconds of each check that took longer when that bound came, on 23 December 2026. A name leaves with its repair, and a number only falls: check/land.py refuses the rest
   "voice": 300, "repair": 440, "editor": 230, "dictation": 140, "laws": 120, "breaks": 250, "plants": 400, "rewind": 220, "control": 160, "bypath": 75, "night": 60, "claude": 65, "builds": 45, "kills": 90,
-  "acp": 40, "placed": 70, "lives": 70, "window": 170, "run": 60, "settings": 60,
+  "acp": 40, "placed": 70, "lives": 70, "window": 170, "run": 60,
 }
 LONG = [  # what only its name calls, and check/accept.py for a criterion: kills by the thousand, a session of a gigabyte, a model that is paid. These have the two hours of check/accept.py, and none joins them either
   "again", "alone", "aware", "better", "doors", "far", "flows", "interpreter", "open", "ready", "review", "sent", "silent", "steady", "teach", "uses", "voice-page", "voice-real",
@@ -131,6 +131,7 @@ class Run:
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
+    rows = {pid: row for pid, row in rows.items() if "check/after.py" not in row[3]}  # it waits for the end of the check, and then takes its folders away
     lives, more = {pid for pid, (_, since, *_) in self.own.items() if pid in rows and rows[pid][1] == since}, {self.pid} & rows.keys()
     while more:
       lives |= more

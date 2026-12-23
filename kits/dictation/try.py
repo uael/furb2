@@ -303,7 +303,7 @@ def hear(place, language, *files):
   """Speak each file into the window with the speech of this Mac in place of the server. place keeps its program and its model between two runs."""
   place = pathlib.Path(place).resolve(); place.mkdir(parents=True, exist_ok=True)
   for file in files:
-    base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
+    base = drive.kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve())
     script(base); (base / "home/state").mkdir(); (base / "home/state/dictation").symlink_to(place)
     (base / "home/furb.toml").write_text(f'model = "script"\nkits.script.on = true\nkits.dictation.local = true\nkits.dictation.language = "{language}"\nkits.dictation.microphone = "{pathlib.Path(file).resolve()}"\n')
     with wave.open(file) as sound: long = sound.getnframes() / sound.getframerate()
@@ -325,7 +325,7 @@ def hear(place, language, *files):
   return 0
 
 def one(name):
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve()
+  base = drive.kills.goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-dictation-", dir="/tmp")).resolve())
   if sys.argv[-1][-1:] != "!": drive.LAST = int(os.environ.get("TRY_LAST", drive.LAST))
   fake = Fake()
   script(base)

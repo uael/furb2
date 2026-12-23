@@ -21,6 +21,7 @@ import collections, json, os, pathlib, random, re, shutil, socket, sqlite3, subp
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 os.environ.setdefault("FURB_BIN", str(ROOT / "target/release/furb"))
 from breaks import Play
+from kills import goes
 from window import FURB, SCRIPT, Window
 
 WITHIN, WINDOWS = 1.0, 4
@@ -111,7 +112,7 @@ def crash(w):
 def scene(number, many, seed, plant):
   """One session with one window and one command line, which say so many things together. It gives what is wrong, the times and what was met."""
   chance, met, took, wrong = random.Random(f"{seed}-{number}"), collections.Counter(), [], []
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve()
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-sent-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"; kit.mkdir(parents=True); (base / "room").mkdir()
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')

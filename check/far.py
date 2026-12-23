@@ -12,6 +12,7 @@ It needs Docker, and the network once, to put sshd into the image. No setting of
 # builds = true
 # ///
 import json, os, pathlib, shutil, signal, subprocess, sys, tempfile, time
+from kills import goes
 from window import ROOT, SCRIPT, Window
 
 IMAGE = "furb-check-far"
@@ -133,7 +134,7 @@ def judge(m):
 def main():
   dist = pathlib.Path(sys.argv[1] if len(sys.argv) > 1 else ROOT / "target/linux").resolve()
   if not (dist / "furb").exists(): sys.exit(f"{dist} holds no furb for Linux: python3 dist.py builds it")
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-far-", dir="/tmp")).resolve()
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-far-", dir="/tmp")).resolve())
   (base / "room").mkdir()
   machine, wrong = None, None
   try:

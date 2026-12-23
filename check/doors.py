@@ -18,6 +18,7 @@ The controls: without the place where a window hears an agent the ways of an age
 # ///
 import multiprocessing, os, pathlib, re, shutil, subprocess, sys, tempfile, time
 from breaks import Play
+from kills import goes
 from window import FURB, ROOT, SCRIPT, Window
 
 FILES = [*(ROOT / "window").glob("*.py"), *(ROOT / "kits").glob("*/window.py")]
@@ -30,7 +31,7 @@ DOORS = {"typed": lambda line: None, "function": lambda line: f"/run say({line!r
 def given(name, door, root):
   """One command through one door in a session of its own: nothing, or what is wrong."""
   line, sought = CASES[name]
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve()
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
   (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\n')
@@ -103,7 +104,7 @@ def main():
   got = subprocess.run([sys.executable, "-B", "check/commands.py"], cwd=ROOT, capture_output=True, text=True)
   if got.returncode: bad.append(f"commands: {(got.stdout + got.stderr)[-900:]}")
   bad += played(ROOT, [n for n in CASES if n in OWN])
-  base = pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve()
+  base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-root-", dir="/tmp")).resolve())
   for part in "text", "interpreter", "window", "kits": shutil.copytree(ROOT / part, base / part, symlinks=True, ignore=shutil.ignore_patterns("__pycache__"))
   code = (base / "window/window.py").read_text()
   if HEARS not in code: bad.append("the place of the control is gone")
