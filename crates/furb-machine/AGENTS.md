@@ -7,7 +7,7 @@ How to write its Rust stands in the skill `rust-io`. A number behind a way is it
 A command, a reply of a model and a program of a kit are jobs. A job is a folder, and a supervisor runs it: a process of its own that no end of
 the daemon can cut. It holds the lock of the folder, counts the limit, hears a stop, and puts the end into place whole. When the supervisor
 itself is killed, the daemon starts another one, which takes over what runs and starts nothing again: each process of the command holds a
-second lock, so it is known whether one still lives. The end is told once nothing runs, and it says that the exit code is lost. The command
+second lock, but a command can close inherited descriptors. Test adoption with the leader still running after it closed them: a free lock alone is no proof of death. The command
 writes its own id into `claim` between its fork and its exec (92), so no moment lies between its beginning and the word of it. A supervisor
 that looks for it by the session that the killed one led needs `ps` and a guess (55).
 
@@ -30,6 +30,11 @@ so its end says that it may never have, and nobody starts it again.
 A command that wrote over 1 MB gives its two ends. The program reads in `whole` where all of it stands, and the agent reads so in its next
 turn (88). The attribute alone leaves the agent believing the ends (60), a larger bound only moves the fault (55), and a refusal fails each
 long build of which only the end counts (40).
+
+## When a write stops halfway
+
+- Play a kill during staging with the same text before and after. The target already has the final digest before any exchange, so that digest cannot tell a partial new file from a displaced edit.
+- After an exchange, fail the read of the displaced file, then retry the write. Check both texts: an error does not put the displaced file back, and the staging name alone gives no right to truncate what stands there.
 
 ## What a session owes a machine that fails
 
@@ -55,3 +60,15 @@ Each was believed, and a run or a question showed it false.
 
 - **A job with no end and a free lock was cut.** Only its supervisor was killed: the command went on past its limit while the log said that it had ended. Another supervisor now takes over.
 - **A call that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+
+## The children of a daemon that becomes another build
+
+A newer build takes the place of the daemon by `exec`. The process keeps its children, the supervisors of all that runs, and the new program holds no handle of them, so each one stayed as a dead child: 550 after three hours, of the 6,000 processes that a user may have.
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| Who takes the end of a child that the program before started | `job::reap`, the first thing that a daemon does. It takes what is dead already, lists what lives, and one thread waits for each | 88. The id in the claim, asked while the lock is held (65): it misses a supervisor that ends between the two, and the looks of kits. A supervisor that forks twice, so that nobody is its parent (60): it needs `unsafe`, and hides from `ps` what the daemon runs |
+
+- `pgrep -P` of macOS leaves out children that are dead, so they are taken once more after the list is made.
+- `waitpid(None, ..)` of rustix asks for the process group of the caller alone, and each supervisor leads its own: it said that a daemon with 100 dead children had none. `wait` asks for any child.
+- Nothing may be started before `reap`: it takes the end of each child, also of one that somebody waits for.

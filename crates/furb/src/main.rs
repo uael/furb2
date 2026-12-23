@@ -174,6 +174,8 @@ enum Comes<'a> {
 
 fn serve(here: &Here, comes: Comes) -> Result<()> {
   let site = &here.site;
+  // A daemon that became this one left it the supervisors of what runs.
+  job::reap().map_err(Fault::at(&site.session))?;
   // Each command, reply and write that is under way waits in a thread of this pool. At its usual bound of 256 the daemon heard nobody any more.
   let pool = ProactorBuilder::new().thread_pool_limit(THREADS).to_owned();
   let runtime = Runtime::builder().with_proactor(pool).build().map_err(Fault::at(&site.session))?;

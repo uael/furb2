@@ -57,6 +57,7 @@ use std::{io, path::{Path, PathBuf}};
 mod folder;
 mod supervisor;
 mod output;
+mod reap;
 
 /// What a job runs.
 #[derive(Debug, Serialize, Deserialize)]
@@ -170,6 +171,12 @@ pub fn output(path: &Path) -> Output { output::output(path) }
 ///
 /// A character that is only half written waits for the next call.
 pub fn more(path: &Path, from: u64) -> Option<(String, u64)> { output::more(path, from) }
+
+/// Takes the end of each child that this process had before `exec` put another program into its place, now or once it comes.
+///
+/// The system keeps the place of a child that ended until its parent asks, and the new program holds no handle of it. Call it before
+/// this process starts a child: it would take the end of that one too, and who waits for it would get an error.
+pub fn reap() -> io::Result<()> { reap::reap() }
 
 /// The whole life of a supervisor. The program of [`Supervisor`] calls it when it is started with `keep <folder>`, and ends when it returns. It
 /// needs a runtime of compio.

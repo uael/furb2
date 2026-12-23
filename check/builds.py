@@ -3,7 +3,7 @@
 Each build is a folder of its own with the program and its texts, and a link names the newest one, as an install does. A command, a program
 that waits and a reply are under way at each take-over. The builds that must be refused are the control.
 
-  python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand"""
+  python3 check/builds.py [CASE...]    each case, or some: history, moves, worse, cut, crash, hand, reaped"""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.builds]
@@ -198,6 +198,19 @@ def hand(s, wrong):
   s.answers("back"); real.replace(before)
   if s.note().get("comes"): wrong.append(f"it went back, and its note still says that a build comes: {s.note()}")
 
+def reaped(s, wrong):
+  """Each take-over left the supervisors of what ran as dead children that nobody asks for, 550 in three hours, and a person has room for 6,000 processes."""
+  def dead(): return subprocess.run(f"ps -axo ppid=,stat=,pid= | awk '$1 == {s.daemon.pid} && $2 ~ /Z/'", shell=True, capture_output=True, text=True).stdout.split("\n")[:-1]
+  s.start(); s.runs(kills.build(s.folder / "app/furb"))
+  s.until("door", 60, lambda: to_inbox(s, "check", {"key": "many", "ask": "many", "answer_type": "int", "first_programs": ["answer(len(await asyncio.gather(*[bash('echo $$ >> begun; exec sleep 600') for _ in range(100)], return_exceptions=True)))"]}))
+  begun = s.work / "begun"
+  s.until("100 commands at work", 120, lambda: begun.exists() and begun.read_text().count("\n") == 100)
+  s.runs(s.put())
+  for pid in begun.read_text().split(): os.kill(int(pid), 9)
+  s.until("end of each", 120, lambda: s.rows("select 1 from entry where kind = 'answer' and cause > 0"))
+  try: s.until("end of each dead child", 20, lambda: not dead())
+  except TimeoutError: wrong.append(f"{len(dead())} dead children stay after 100 commands and one take-over")
+
 def run(case):
   wrong, s, over = [], Builds(case.__name__), threading.Event()
   window = threading.Thread(target=watched, args=(s, over)); window.start()
@@ -210,7 +223,7 @@ def run(case):
   return [f"{case.__name__}: {w}" for w in wrong]
 
 if __name__ == "__main__":
-  cases = {f.__name__: f for f in (history, moves, worse, cut, crash, hand)}
+  cases = {f.__name__: f for f in (history, moves, worse, cut, crash, hand, reaped)}
   if unknown := set(sys.argv[1:]) - cases.keys(): sys.exit(f"no case {sorted(unknown)}: the cases are {[*cases]}")
   picked = [cases[name] for name in sys.argv[1:] or cases]
   with concurrent.futures.ThreadPoolExecutor(len(picked)) as pool: wrong = [w for some in pool.map(run, picked) for w in some]
