@@ -6,7 +6,7 @@ _FOLDER = ".furb/wishes"
 _PATH = f"{_FOLDER}/list.toml"
 _HEAD = "# What people want here, in their own words. furb writes this file, git ignores it, and /wishes shows it.\n"
 _HOW = """What people want of you stands on a list that outlives your past and this session, so nobody says a thing twice. Sort each message before you work on it:
-- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. … may stand for words that you leave out.
+- await wish("their words, copied") for each single thing that they want done. rule=True is for what holds from now on, such as how to work. … may stand for words that you leave out. source="notes.txt" names the file when his words stand there.
 - await wish("") once nothing more of it belongs there: a question, thanks and talk do not.
 - await prove("wish3", "a command that fails while it is not done") runs it, and exit 0 ends the wish. await prove("wish3") asks the person instead, for what no command can show.
 - await drop("wish3", "their words") when they took it back. reopen("wish3", why) and print(await wishes()) are there too."""
@@ -58,10 +58,10 @@ def _person():
   """Who gave the command that runs now, or nobody when a mind acts."""
   return getattr(running.get(word.get()), "who", "")
 
-def _speaker(words):
-  """The person who said these words, so nothing stands on the list that nobody said."""
+def _speaker(words, source=""):
+  """The person who said these words, here or in the text of a source, so nothing stands on the list that nobody said."""
   parts = [p.strip() for p in re.split(r"…|\.\.\.", _flat(words)) if p.strip()]
-  for name, text in reversed(turns + news):
+  for name, text in [("@people", source)] if source else reversed(turns + news):
     if name[0] == "@" and parts and all(p in _flat(text) for p in parts): return name.split()[0]
   raise Refused(f"no person said this, so copy their words as they stand: {words[:200]!r}")
 
@@ -84,19 +84,20 @@ async def _set(id, state, **more):
   _own["told"][id] = line
   return line
 
-async def wish(words, rule=False):
-  """Put one thing that a person wants on the list, in his words as they stand. rule=True holds from now on and is never over. "" says that the rest of what he said wants nothing."""
+async def wish(words, rule=False, source=""):
+  """Put one thing that a person wants on the list, in his words as they stand. rule=True holds from now on and is never over. source is the file with his words when he said them elsewhere, as by voice. "" says that the rest of what he said here wants nothing."""
   if not words.strip():
     _own["said"] = [one for one in _own["said"] if not _read(one)]
     return "nothing more stands to be sorted"
-  who = _person() or _speaker(words)
+  text = await read(source) if source else ""
+  who = _person() or _speaker(words, text)
   for one in _own["said"]:
     for part in re.split(r"…|\.\.\.", _flat(words)):
       if part.strip() and part.strip() in one["left"]: one.update(left=one["left"].replace(part.strip(), " … "), sorted=True)
   def put(rows):
     r = next((r for r in rows if _flat(r["words"]) == _flat(words) and r["state"] in ("open", "rule")), None)
     if r: r["state"] = "rule" if rule else r["state"]
-    else: rows.append(r := {"id": _next(rows), "state": "rule" if rule else "open", "words": words.strip(), "who": who, "mind": me.name, "at": int(loop().time())})
+    else: rows.append(r := {"id": _next(rows), "state": "rule" if rule else "open", "words": words.strip(), "who": who, "mind": me.name, "at": int(loop().time()), **({"source": source} if source else {})})
     return r["id"], _line(r)
   id, _own["told"][id] = await _rewrite(put)
   if not _person(): say("wishes", f"{id}: {_flat(words)[:60]}")

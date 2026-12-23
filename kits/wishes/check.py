@@ -11,10 +11,10 @@ COMMANDS = ["/wish the words of a command", "/prove wish1", "/drop wish2", "/reo
 PATH = ".furb/wishes/list.toml"
 # For check/commands.py: what stands before each command, the words that fit, and those that a mind cannot leave out though a person can.
 BEGUN = "await wish('hello')"
-OURS = {("wish", "words"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1")}
+OURS = {("wish", "words"): ("hell", "hell"), ("wish", "source"): ("hell", "hell"), ("prove", "id"): ("wish1", "wish1"), ("drop", "id"): ("wish1", "wish1"), ("drop", "why"): ("hello", "hello"), ("reopen", "id"): ("1", "1")}
 ALWAYS = {("prove", "id"), ("prove", "command"), ("drop", "why")}
 PLANTS = [
-  ("a mind makes a wish up", "who = _person() or _speaker(words)", "who = _person() or '@ada'"),
+  ("a mind makes a wish up", "who = _person() or _speaker(words, text)", "who = _person() or '@ada'"),
   ("a mind drops a wish by itself", 'why=why if _person() or _speaker(why) else ""', "why=why"),
   ("a wish is done though its command failed", "(await _proof(command, cwd)).strip()", "str((await asyncio.gather(_proof(command, cwd), return_exceptions=True))[0])"),
   ("a wish is done though the person says no", 'elif _person() or await prompt(bool, f"Is this done? {r[\'words\']}", who):', 'elif [_person() or await prompt(bool, f"Is this done? {r[\'words\']}", who)]:'),
@@ -38,7 +38,7 @@ def laws(walk):
   heard = [" ".join(text.split()) for text in [e[4] for e in walk.told if e[0] == "say"] + [e[2] for e in walk.told if e[0] == "command"]]
   spoke = lambda words: any(all(p.strip() in text for p in words.split("…")) for text in heard)
   for id, r in now.items():
-    law(spoke(r["words"]), "wishes", "nobody said", r["words"])
+    law(r.get("source") or spoke(r["words"]), "wishes", "nobody said", r["words"])
     if r["state"] == "done":
       law(r.get("saw"), "wishes", id, "is done with no proof")
       law("it failed" not in r["saw"] and "Refused" not in r["saw"], "wishes", id, "is done, and its proof said", r["saw"])
@@ -135,6 +135,11 @@ def owns(texts, Walk):
     if [r["state"] for r in rows(w)] != ["open"]: return f"after {code} the list holds {rows(w)}"
   w.does("await drop('wish1', 'of ada')")
   if rows(w)[0]["state"] != "dropped": return "the words of a person take no wish back"
+  for words, held in ("a door … in blue", 2), ("a red door", 2):
+    if not w.replies_open(): w.say(""); w.settle()
+    w.give(w.reply(), [f"await wish({words!r}, source='voice.txt')", 100])
+    w.give(next(n for n, a in w.open.items() if a[0] == "read"), "euh a door\nand then all of it in blue"); w.settle()
+    if len(rows(w)) != held: return f"after {words!r} from a file the list holds {rows(w)}"
 
 def meets(texts, Walk):
   """Changes at once all stand on the list, and so does one that somebody else makes between the read and the write of a mind."""

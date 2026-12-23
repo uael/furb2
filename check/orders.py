@@ -449,6 +449,13 @@ def left(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
 
+def loose(texts, Walk):
+  """Each program is let go while one awaits a command: nobody holds that command any more, so its end is told."""
+  w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
+  w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await bash('slow')", 100]); w.undone(None)
+  w.give(next(n for n, a in w.open.items() if a[0] == "bash"), [0, "it ended"])
+  if not any("it ended" in text for _, text in w.furb.turns + w.furb.news): return "a command ended after its program was let go, and nobody is told"
+
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
@@ -469,7 +476,7 @@ def walk(texts, seed, number, steps=30):
 
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
-  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left, "a program that is let go": loose}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
 
 def only(words):
   """Play the scenes whose name holds these words, and tell all that the last mind of each one read."""

@@ -457,6 +457,7 @@ keeps each thing that a person asked for, in his words, until a proof ends it. T
 | Where the list stands | A file of the folder, `.furb/wishes/list.toml`, which git ignores | 85. The heap of one mind (70): it goes with its session, and no other mind or window reads it |
 | Two write at once | Each write names the text that it was made from, and is made again on a newer one | 88. A lock (40): an undone step or a copy holds it for ever |
 | What may stand there | Only words that a person said, which the kit finds in what the mind read. A person is free | 90. What the mind makes of them (35): his meaning goes with his words |
+| What he said elsewhere, as by voice | `wish(words, source="notes.txt")` takes words that stand in that file, and the list keeps its name | 84. Only what he said in this session (55): he would have to say the rest again |
 | What ends a wish | A command with exit 0, kept with what it printed, or the word of who wished it | 92. The word of the mind (10): this is what made him repeat |
 | What takes it back | His words, or his own `/drop` | 90. A reason of the mind (20) |
 | A message that a mind passed over | It is told once, when the mind comes to rest | 84. A second model that sorts each message (45): it costs a reply each time |
