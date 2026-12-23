@@ -62,14 +62,14 @@ pub(crate) fn after(texts: &mut Texts, said: &str) -> Result<()> {
   Ok(())
 }
 
-/// What a kit brings to an agent, when it brings something.
-pub(crate) fn run(config: &Config, kit: &Kit) -> Result<Option<Run>> {
+/// What a kit brings to an agent on a model, when it brings something.
+pub(crate) fn run(config: &Config, kit: &Kit, model: &str) -> Result<Option<Run>> {
   let path = kit.folder.join("agent.py");
-  if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit)))) } else { Ok(None) }
+  if path.exists() { Ok(Some((kit.name.clone(), text(&path)?, config.given(kit, model)))) } else { Ok(None) }
 }
 
-pub(crate) fn texts(shipped: &Shipped, config: &Config) -> Result<Texts> {
-  let kits = config.running().filter_map(|kit| run(config, kit).transpose()).collect::<Result<_>>()?;
+pub(crate) fn texts(shipped: &Shipped, config: &Config, model: &str) -> Result<Texts> {
+  let kits = config.running().filter_map(|kit| run(config, kit, model).transpose()).collect::<Result<_>>()?;
   Ok(Texts { kernel: text(&shipped.root.join("interpreter/kernel.py"))?, engine: text(&shipped.root.join("text/engine.py"))?, kits })
 }
 

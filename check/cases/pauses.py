@@ -1,0 +1,17 @@
+def pauses(s):
+  """An agent could not hold another one: only a person did, by stopping what it waited for."""
+  law(s.answer(s.ask("a", "answer(await start_agent('kid'))")) == "kid", "no agent was made")
+  law(s.answer(s.ask("b", "answer(await pause('kid'))")) == "kid", "the pause is refused", s.said("answer"))
+  s.until("pause", 20, lambda: s.said("ask", "kid"))
+  [(asked,)] = s.rows("select row from entry where kind = 'ask'", "kid")
+  s.send({"key": "q", "to": "kid", "ask": "say 1", "answer_type": "int"})
+  s.again()
+  got = s.answer(s.ask("c", """[kid] = [one for one in await agents() if one["name"] == "kid"]
+try: await talk("kid", command="/pauze"); why = "taken"
+except Refused as x: why = str(x)
+answer([[one["waits"][0] for one in kid["asks"].values()], why])"""))
+  law(got == [["ask" + str(asked)], "no command has the name /pauze. Did you mean pause?"], "while it is paused the others see", got, s.said("ask", "kid"))
+  law(not s.said("reply", "kid"), "a model was asked for an agent that is paused")
+  law(s.answer(s.ask("d", "answer(await wake('kid'))")) == "kid", "nobody can wake it")
+  s.until("its next reply", 20, lambda: s.said("reply", "kid"))
+  law(not [t for r in s.said("reply") for t in r[-1] if t[1] == "done"], "who gave the pause is woken by a done", s.said("reply"))

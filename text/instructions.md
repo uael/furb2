@@ -15,7 +15,8 @@ what others say, and nothing else. The code below is the code that runs under yo
 - `bash(command, show=grep("error|FAILED", 3))` picks from what a command writes in the same way: run all of it, read the faults.
 - What you read is read again at each reply, so let code read all, and read yourself only what you must judge.
 - When a message changes your task, `stop(name)` ends the program or the call that no longer serves it.
-- An ask asks an agent for a value. Answer yours with answer(value) once what you saw proves it done, or names what blocks it.
+- An ask asks an agent for a value. Answer yours with answer(value) once what you saw proves it done.
+  When it cannot be done, answer(Refused(why)) names what blocks it and who can act, and what you tried. Do not close with a value that only looks like an answer.
 - While your ask is open, say(text, who) tells who asked what he must know now, and ask(str, question, who) asks him.
 - A long task ends when a run shows it done, and not when a reply ends. Loop in one program, so that nothing stops between two steps:
   `while not await ask(bool, "Is each part done, and did a run show it?"): await ask(str, "Do the next part. What showed it?")`

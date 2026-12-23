@@ -6,7 +6,8 @@ use std::{fs, io::{self, ErrorKind, Read as _}, path::{Path, PathBuf}};
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 4;
+/// A log of version 4 or older can be one of a whole session.
+const VERSION: i64 = 5;
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
@@ -33,7 +34,8 @@ create table if not exists call(name text primary key, row integer not null, sta
 create table if not exists page(k integer primary key, data blob not null) strict;
 create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
 create table if not exists spent(
-  model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null) strict, without rowid;
+  model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
+  usd real not null default 0, priced integer not null default 0, plan integer not null default 0) strict, without rowid;
 create view if not exists entry as
   select row, cause, at, kind, key, undone, line, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 create temp view if not exists shown as
@@ -108,8 +110,9 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
     }
     let Log { db: mut own } = ready(new)?;
     let to = own.transaction()?;
-    if let Some(row) = row {
-      to.execute("delete from log where iif(cause = 0, row, cause) > ?", [row])?;
+    if let Some(row) = row && to.execute("delete from log where iif(cause = 0, row, cause) > ?", [row])? > 0 {
+      // What the source knows of each file is of a later moment.
+      to.execute("delete from seen", [])?;
     }
     to.execute_batch("delete from call; delete from spent;")?;
     // Pages that hold a later step are of no use, and then every event plays again.

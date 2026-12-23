@@ -25,15 +25,10 @@ async def handover(label="work", keep=None):
   return name
 
 def pause(name=""):
-  """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on, and people see who is paused."""
-  if name not in ("", me.name): return talk(name, command="/pause")
-  if not _paused():
-    me.paused = ask(None, f"{me.name} is paused, and /wake goes on. Answer to wake it", "@people")
-    me.paused.before_reply = True
+  """Ask no model for you, or for the agent of that name, until wake(name). What runs goes on."""
+  return _pause(name, "/pause")
 
-def wake(name=""):
-  if name not in ("", me.name): return talk(name, command="/wake")
-  if _paused(): me.paused.cancel()
+def wake(name=""): return _pause(name, "/wake")
 
 # What follows is in no text that you read at your start. await read("furb:kits/agents/agent.py", span()) shows it.
 async def agents(ended=False):
@@ -50,7 +45,14 @@ async def cost():
 
 _cuts = vars(me).setdefault("cuts", {})
 
-def _paused(): return (a := getattr(me, "paused", None)) and not a.done()
+def _pause(name, command):
+  """A pause is a question to people that holds the next reply, so the window shows who is paused, since when, and that anyone can end it."""
+  if name not in ("", me.name): return talk(name, command=command)
+  held = (a := getattr(me, "paused", None)) and not a.done()
+  if held and command == "/wake": a.cancel()
+  if not held and command == "/pause":
+    me.paused = ask(None, f"{me.name} is paused, and /wake goes on. Answer to wake it", "@people")
+    me.paused.before_reply = True
 
 def _begin(label, source, model, keep, first_programs):
   """keep runs here and once, so its fault stands at the line that called it and no copy is made. The copy finds in its sandbox the parts that it must let go."""

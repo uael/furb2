@@ -41,10 +41,11 @@ calls! {
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
   "ask" Ask { to: String, answer_type: Value, text: Value, first_programs: Value }
-  "answer" Answer { id: String, value: Value }
+  "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "say" Say { to: String, about: Value, text: Value }
   "talk" Talk { to: String, line: Map<String, Value> }
+  "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }

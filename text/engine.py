@@ -103,7 +103,7 @@ def call(kind, *words, made=None, show=None, before_reply=False):
   return a
 
 def bash(command, stdin="", timeout=600, ok=(0,), show=None):
-  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also that of a part of a pipe."""
+  """Run a shell command in me.cwd, for its Out, stderr included. A code that ok lacks raises with the output, also inside a pipe."""
   def made(got):
     out = Out(f"$ {command[:80]}", got[1])
     out.code, out.whole = got[0], "".join(got[2:])
@@ -133,7 +133,7 @@ def ask(answer_type, message, to="", first_programs=()):
   return call("ask", to or me.name, typed(answer_type), message, [*first_programs])
 
 def answer(value=None, id=""):
-  """Answer your ask, or the one that id names. It ends no work: what runs goes on, and the room hears its end."""
+  """Answer your ask, or the one that id names. answer(Refused(why)) raises why in who asked. It ends no work: what runs goes on, and the room hears its end."""
   p = asks.get(id) if id else asking.get()
   if not p or asks.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(asks)}")
   if p.id == "room": raise Refused("the room stays open: say() answers there")
@@ -241,10 +241,10 @@ def finish(a, value, error=None):
   else: _new(a.by, a.what, "failed" if a.exception() else value)
   if (a.exception() or not a.before_reply) and a.by:
     a.by.ended.append(a)
-    wake(a.by)
+    _wake(a.by)
   elif a.exception() and not a.heard: to_inbox(a.id, str(a.exception()))
 
-def wake(p):
+def _wake(p):
   """A call that ended is told once no program of its ask runs: one may await it."""
   if p.live(running): return
   for a in p.ended:
@@ -267,11 +267,11 @@ def waits(p):
   return p.live(calls) or q.live(calls) or [a.id for a in outside() if a.before_reply or works] + ["clock"] * bool(works and loop().timers)
 
 def kit(name):
-  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off at any moment, so ask when you need it: if "x" in kits: kits["x"].verb()."""
+  """Load a kit: code that runs under you and stays. You read what each of its verbs does. A person can turn one off, so ask when you need it: if "x" in kits: kits["x"].verb()."""
   return call("kit", name)
 
 def config(key="", value="", *, place=""):
-  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once. Each function here is a command too: a person says /config model opus."""
+  """The settings of furb and its kits, each with what it does and the file that gives it, or one of them. With a value it is set at once: place="session" sets it here alone, and a key such as models."opus*".kits.x.y for some models alone. Each function here is a command too: a person says /config model opus."""
   return call("config", key, value, place)
 
 def model(name):
@@ -324,7 +324,7 @@ async def run(p, name, parts):
     a.said[1] = code
     a.cancel()
   if p.loud: p.unread = True
-  wake(p)
+  _wake(p)
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
@@ -491,11 +491,25 @@ def _new(p, *what):
   if p and key not in _seen: p.idle = 0
   _seen.add(key)
 
+def _nothing(p):
+  """How many of the last replies for an ask called nothing, such as `pass` or a comment, since something new came. One that waits on what runs does right."""
+  count, idle = 0, 0 if p.live(calls) or p.live(running) else p.idle
+  for at in range(len(history) - 2, -1, -1):
+    if count == idle: break
+    if history[at][0] != "turn" or not history[at][1].startswith(f"{p.id} is yours"): continue
+    try: called = any(isinstance(one, ast.Call) for one in ast.walk(ast.parse(history[at + 1][1])))
+    except SyntaxError: called = True
+    if called: break
+    count += 1
+  return count
+
 def _stuck(p, idle):
-  """Three replies that brought nothing new are told to the agent. Six, or three that failed, or one that needs a person, are asked of who gave the task: another agent, or the people."""
-  if idle > 6 or p.why and (idle > 3 or p.why.startswith("needs a person")):
+  """A reply that did nothing, or three that brought nothing new, are told to the agent. Two that did nothing, six, three that failed, or one that was refused or needs a person, are asked of who gave the task: another agent, or the people."""
+  nothing = 0 if p.why else _nothing(p)
+  if nothing == 1: to_inbox("idle", f"That reply did nothing, and each reply is paid. Call, close {p.id} with its answer, or answer(Refused(why)).")
+  if nothing > 1 or idle > 6 or p.why and (idle > 3 or p.why.startswith(("needs a person", "refused"))):
     asker = "@people" if p.asker[:1] in "@" or p.asker == me.name or p.why.startswith("needs a person") else p.asker
-    ask(str, f"{p.id} cannot go on: {p.why.strip() or 'six replies brought nothing new'}. What now?", asker)
+    ask(str, f"{p.id} cannot go on: {p.why.strip() or ('two replies did nothing' if nothing > 1 else 'six replies brought nothing new')}. What now?", asker)
     p.idle, p.why = 0, ""
     return True
   if idle == 4: to_inbox("idle", "Three replies brought nothing new. Try another way, wait in one program, or answer(Refused(why)).")
@@ -504,10 +518,13 @@ def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
   if name != me.model:
     me.model = name
-    for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
-      if a.by: a.by.unread = True
-      a.cancel()
+    _again()
   return name
+
+def _again():
+  for a in [a for a in calls.values() if a.id.startswith("reply") and not a.parts]:
+    if a.by: a.by.unread, a.by.idle = True, max(0, a.by.idle - 1)
+    a.cancel()
 
 _yours = set()
 
@@ -636,7 +653,8 @@ async def _called(who, line, why=""):
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in history + inbox if t[0] == f"from {own}"]
   if told: to_inbox(f"from {own}", shorten(told, 2000))
-  send("say", who, own, shorten("\n".join([*seen, told]).strip()) or "done")
+  said = shorten("\n".join([*seen, told]).strip())
+  if said or who[0] == "@": send("say", who, own, said or "done")  # an agent knows by its call that it came
 
 async def _play(name, code):
   """Run Python, and give the value of its last line."""
