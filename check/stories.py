@@ -145,7 +145,7 @@ def play(stories, paid=False, again=False, only=None):
     began, one = time.monotonic(), known[name]
     # A try.py that needs nothing of check/ is the one that landed beside its kit, so what its expert has half written counts for nothing.
     beside = pathlib.Path(root, one["file"])
-    file = str(beside) if beside.exists() and not any(checks.within(place, "check") for place in one["places"]) else one["file"]
+    file = str(beside) if beside.exists() and '"check' not in beside.read_text() and not any(checks.within(place, "check") for place in one["places"]) else one["file"]
     args = cases.split(",") if cases else one["args"]
     good, said = once(file, args, env)
     if not good and (again := once(file, args, env))[0]: good, said = True, f"NOT STEADY, it held at the second try: {said}"
