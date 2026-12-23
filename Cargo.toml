@@ -7,6 +7,11 @@ edition = "2024"
 rust-version = "1.100"
 
 [workspace.dependencies]
+furb-files = { path = "crates/furb-files" }
+furb-job = { path = "crates/furb-job" }
+puns = "0.3.0-beta.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["raw_value"] }
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
 rustix = { version = "1", features = ["process"] }
 thiserror = { version = "2", default-features = false }
@@ -21,6 +26,8 @@ let_underscore_drop = "warn"
 unreachable_pub = "warn"
 unsafe_code = "warn"
 unused_qualifications = "warn"
+# A person reads a crate from its contract, so nothing public goes without a word.
+missing_docs = "warn"
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

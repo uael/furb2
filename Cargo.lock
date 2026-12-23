@@ -711,8 +711,9 @@ name = "furb"
 version = "0.1.0"
 dependencies = [
  "compio",
+ "furb-files",
+ "furb-job",
  "futures-util",
- "puns",
  "rusqlite",
  "rustix",
  "serde",
@@ -723,6 +724,23 @@ dependencies = [
  "unicode-segmentation",
  "unicode-width",
  "wasmtime",
+]
+
+[[package]]
+name = "furb-files"
+version = "0.1.0"
+
+[[package]]
+name = "furb-job"
+version = "0.1.0"
+dependencies = [
+ "compio",
+ "furb-files",
+ "futures-util",
+ "puns",
+ "rustix",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

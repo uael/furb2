@@ -1,8 +1,9 @@
 //! files: what a mind does with files. Each function takes values and blocks, so it runs on a thread of the pool, and gives a value
 //! or why not, in words that the program of the mind reads.
 use crate::{act::Files, log::digest};
+pub(crate) use furb_files::replace;
 use serde_json::{Value, json};
-use std::{fmt::Display, fs, io::{self, Write as _}, path::{Path, PathBuf}, process};
+use std::{fs, io, path::{Path, PathBuf}};
 
 /// A file larger than this enters no heap.
 const MOST: u64 = 4 << 20;
@@ -167,24 +168,4 @@ pub(crate) fn stands(path: &Path, before: Option<&str>, after: &str) -> Answer<b
   } else {
     Err(format!("{}: furb was killed while it wrote this file, and another text stands there now: read it again", path.display()))
   }
-}
-
-fn whole(what: impl Display) -> io::Error {
-  io::Error::other(what.to_string())
-}
-
-/// Put a text in the place of a file, whole or not at all.
-pub(crate) fn replace(path: &Path, text: &[u8]) -> io::Result<()> {
-  let path = fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-  let (Some(folder), Some(name)) = (path.parent(), path.file_name()) else { return Err(whole("no name of a file")) };
-  fs::create_dir_all(folder)?;
-  let new = folder.join(format!(".{}.{}.new", name.display(), process::id()));
-  let mut file = fs::OpenOptions::new().write(true).create(true).truncate(true).open(&new)?;
-  file.write_all(text)?;
-  if let Ok(old) = fs::metadata(&path) {
-    file.set_permissions(old.permissions())?;
-  }
-  file.sync_all()?;
-  fs::rename(&new, &path)?;
-  fs::File::open(folder)?.sync_all()
 }

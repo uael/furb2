@@ -5,7 +5,6 @@ mod door;
 mod fault;
 mod files;
 mod guest;
-mod job;
 mod log;
 mod look;
 mod session;
@@ -15,6 +14,7 @@ mod window;
 
 use crate::{config::{Config, Known}, fault::{Fault, Result}, files::Places, guest::Guest, session::Session, shipped::Shipped};
 use compio::{net::UnixListener, runtime::Runtime};
+use furb_job::{self as job, Keeper};
 use serde_json::json;
 use std::{env, fs, io::{self, Write as _}, path::{Path, PathBuf}, process::ExitCode, rc::Rc};
 
@@ -97,7 +97,7 @@ fn serve(here: &Here) -> Result<()> {
     }
     let listener = UnixListener::bind(&door).await.map_err(Fault::at(&door))?;
     session::live(session, listener, here.once.is_some()).await?;
-    job::quit(&here.session.join("jobs")).map_err(Fault::at(&here.session))
+    env::current_exe().and_then(|furb| job::stop_all(&here.session.join("jobs"), &Keeper(furb))).map_err(Fault::at(&here.session))
   })
 }
 

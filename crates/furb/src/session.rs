@@ -7,15 +7,15 @@ use crate::{
   fault::{Fault, Result},
   files::{self, Answer, Change, Got, Places},
   guest::{Guest, Heap, Said, Stopped},
-  job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind},
   look::{self, Look},
   shipped::{self, Run, Shipped, Texts},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
+use furb_job::{self as job, How, Keeper, Spec};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, BTreeSet, VecDeque}, env, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
 /// The mind that a person speaks to when he names nobody.
 pub(crate) const MAIN: &str = "main";
@@ -245,10 +245,11 @@ async fn opened(from: Image) -> Result<Opened> {
 }
 
 async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
-  let end = job::end(folder.clone()).await?;
+  let keeper = Keeper(env::current_exe().map_err(|why| why.to_string())?);
+  let end = job::run(&folder, &keeper).await?;
   apart(move || {
     let out = job::output(&folder.join("out"));
-    let code = end.code.get();
+    let code = end.code;
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
       return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
