@@ -1,29 +1,35 @@
 """wishes in the window: the open ones in one line over the input, what became of each message under it, and the whole list in /wishes."""
 import tomllib
-PATH = ".furb/wishes/list.toml"  # as in agent.py
-KEY = json.dumps({"files": [PATH]})
+PATH, RULES = ".furb/wishes/list.toml", "$FURB_HOME/wishes/rules.toml"  # as in agent.py
 SIGNS = {"open": ("☐", "accent"), "rule": ("∞", "you"), "done": ("✓", "good"), "dropped": ("✗", "faint")}
-own = types.SimpleNamespace(text=None, rows=[], under={}, pick=0, wrong="")
+own = types.SimpleNamespace(top=None, text=None, rows=[], under={}, pick=0, wrong="")
 
 def flat(said): return " ".join(said.split())
 
+def paths(): return [(own.top or "") + PATH, RULES]
+
+def quotes(r): return [r["words"], *r.get("also", [])]
+
 def those():
   """The wishes of the file, as it was last seen."""
-  text = next((text for path, text in look(files=[PATH]) if path == PATH), "")
+  link = re.match(r"gitdir: (/.+/)\.git/worktrees/", dict(look(files=[".git"], most=1000)).get(".git", ""))
+  if link: own.top = link[1]
+  got = dict(look(files=paths()))
+  text = [got.get(path, "") for path in paths()]
   if text != own.text:
     own.text, own.under = text, {}
-    try: own.rows, own.wrong = [{"state": "open", "who": "", "agent": "main", "id": "", **r} for r in tomllib.loads(text).get("wish", []) if r.get("words")], ""
-    except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{PATH} cannot be read: {why}"
+    try: own.rows, own.wrong = [{"state": state, "who": "", "agent": "main", "id": "", **r} for one, state in zip(text, ("open", "rule")) for r in tomllib.loads(one).get("wish", []) if r.get("words")], ""
+    except (ValueError, AttributeError, TypeError) as why: own.wrong = f"{' or '.join(paths())} cannot be read: {why}"
   return own.rows
 
 @on("line")
 def written(said):
   """An agent wrote the list, so it is looked at now and not at the next turn of the clock."""
   match said:
-    case {"entry": {"agent": agent, "said": ["done", id, *_]}} if (a := calls.get((agent, id))) and a.kind == "write" and a.words[0] == PATH and KEY in seen: seen[KEY]["at"] = 0
+    case {"entry": {"agent": agent, "said": ["done", id, *_]}} if (a := calls.get((agent, id))) and a.kind == "write" and a.words[0] in paths() and (key := json.dumps({"files": paths()})) in seen: seen[key]["at"] = 0
 
 @wrap("hides")
-def housekeeping(below, a): return below or a.kind in ("write", "files") and PATH.rpartition("/")[0] in str(a.words[0])
+def housekeeping(below, a): return below or a.kind in ("write", "files") and any(path.rpartition("/")[0] in str(a.words[0]) for path in (PATH, RULES))
 
 def of(state): return [r for r in those() if r["state"] == state]
 
@@ -43,7 +49,7 @@ def became(node, i):
   rows = those()
   if i.key not in own.under:
     said = flat(i.text)
-    own.under[i.key] = [r for r in rows if r["who"] == i.who and all(p.strip() in said for p in re.split(r"…|\.\.\.", flat(r["words"])))]
+    own.under[i.key] = [r for r in rows if r["who"] == i.who and any(all(p.strip() in said for p in re.split(r"…|\.\.\.", flat(words))) for words in quotes(r))]
   if not own.under[i.key]: return node
   return column(node, *[text((f"{r['id']} ", "faint"), (flat(r["words"]), "faint" if r["state"] in ("done", "dropped") else "dim"), lead=["  ", (SIGNS[r["state"]][0] + " ", SIGNS[r["state"]][1])], cut=True, on="wishes") for r in own.under[i.key]])
 
@@ -65,6 +71,7 @@ def whole(room):
     how = r.get("proof") or r.get("saw") or ""
     shown.append(text((flat(r["words"]), "bold" if on else "faint" if r["state"] == "dropped" else ""), lead=(f" {sign} ", look_), right=[("" if on else short(how, 40) + "  ", "faint"), (r["id"] + " ", "dim")], cut=not on, most=8, fill="mark" if on else "", on=f"wish {n}"))
     if not on: continue
+    shown += [text((flat(words), "dim"), lead=("   and ", "faint"), most=4) for words in quotes(r)[1:]]
     shown.append(text((f"{r['who'].strip('@')} to {r['agent']}, {when(r.get('at'))}{', from ' * bool(r.get('source'))}{r.get('source', '')}", "faint"), lead="   "))
     if r.get("saw"): shown.append(text(("proof ", "faint"), (r.get("proof") or "", "code"), (f"  {short(r['saw'], 160)}", "dim"), (f"  {when(r.get('changed'))}", "faint"), lead="   ", most=4))
     if r.get("why"): shown.append(text((r["why"], "warn"), lead="   ", most=4))

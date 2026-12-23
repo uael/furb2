@@ -407,7 +407,7 @@ class Walk:
 
   def put(self, path, text, cwd, base):
     """Write a file of furb itself, as the host does: only over the text that it was made from. Any other write changes nothing here."""
-    if path.startswith(".furb/"):
+    if ".furb/" in path or path.startswith("$FURB_HOME/"):
       if path in self.disk and hashlib.sha256(self.disk[path].encode()).hexdigest() != base: return f"{path} holds another text"
       self.disk[path] = text
 

@@ -595,6 +595,7 @@ def wishes(w):
   w.rest(0.5); w.daemon(); w.kill()
   shutil.rmtree(w.session()); w.open()
   w.until("● script"); w.until("1 open +1 rule +1 done")
+  w.type("/messages paint  it|no such words\r"); w.until("Make a.txt. Always write short texts. And paint it blue.")  # the session that heard it is gone
   w.type("/drop wish3 not blue\r"); w.until("wish3 was dropped"); w.until(r"\(not blue\)"); w.until("(?m)^ +∞ +1 rule +1 done")
   w.type("/wish A second page\r"); w.until("1 open +1 rule +1 done +A second page")
   w.type("/wishes\r"); w.until("Wishes +1 open +1 rule +1 done +1 dropped"); w.until("✗ paint it blue")
