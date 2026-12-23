@@ -13,7 +13,7 @@ judges the schema: it must find it by the comment of the file that furb wrote, a
 # builds = true
 # reads = ["check/scripted"]
 # ///
-import json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time
+import json, os, pathlib, re, shutil, socket, sqlite3, subprocess, sys, time, traceback
 from kills import FURB, TMP, Session
 
 SECRET = "sk-never-tell-this"
@@ -314,7 +314,7 @@ def check(s):
 def main():
   s = Open()
   try: faults = check(s)
-  except Exception as why: faults = [f"{type(why).__name__}: {why}"]
+  except Exception as why: faults = ["".join(traceback.format_exception(why, limit=-3)).strip()]  # with the lines that led there, or nobody finds it without another run
   finally:
     s.daemon.kill()
     s.daemon.wait()
