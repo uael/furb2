@@ -6,6 +6,19 @@ once, each file holds its last text, and the log holds the task once and leaves 
 
   python3 check/kills.py [kills] [seed] [sessions at once]
   python3 check/kills.py --plant    the control: one command that ended is made to run again, and the check must see it"""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.kills]
+# when = "after"
+# builds = true
+# reads = ["check/scripted"]
+# args = ["80", "now", "4"]
+# [tool.furb.control]
+# when = "after"
+# builds = true
+# reads = ["check/scripted"]
+# args = ["--plant"]
+# ///
 import collections, concurrent.futures, contextlib, hashlib, json, os, pathlib, random, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -152,7 +165,7 @@ def run(folder, kills, seed, plant):
   return s
 
 def main():
-  plant, words = "--plant" in sys.argv, [int(x) for x in sys.argv[1:] if x != "--plant"]
+  plant, words = "--plant" in sys.argv, [int(time.time()) if x == "now" else int(x) for x in sys.argv[1:] if x != "--plant"]
   kills, seed, many = (words + [60 if plant else 1000, 1, 1 if plant else 4][len(words):])[:3]
   base = TMP / f"furb-kills/{os.getpid()}"
   with concurrent.futures.ThreadPoolExecutor(many) as pool:

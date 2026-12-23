@@ -3,6 +3,12 @@ Rust has words of its own such as `start_agent(` and `memory`, so there a verb c
 The window has functions of its own such as `look`, so there each other verb counts wherever it stands: a kit offers its verbs itself.
 
 The control plants a call of each verb and the name of each kit in the engine, in Rust and in the window: each one must be seen."""
+# /// script
+# requires-python = "==3.14.*"
+# [tool.furb.apart]
+# when = "change"
+# reads = ["text", "interpreter/kernel.py", "crates", "window", "kits", "check/orders.py"]
+# ///
 import ast, pathlib, re, sys
 
 root = pathlib.Path(__file__).resolve().parent.parent

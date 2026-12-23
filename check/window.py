@@ -5,6 +5,13 @@
   uv run --no-project --with pyte python -B check/window.py mouse!     that one with a fault planted, which it must see
 
 Each scenario starts the real `furb` in a folder of its own, with a script in place of a model, and reads the screen that its bytes draw."""
+# /// script
+# requires-python = "==3.14.*"
+# dependencies = ["pyte"]
+# [tool.furb.window]
+# when = "after"
+# builds = true
+# ///
 import base64, concurrent.futures, fcntl, glob, json, os, pathlib, pty, re, select, shutil, signal, struct, subprocess, sys, tempfile, termios, time, traceback
 import pyte
 

@@ -126,5 +126,8 @@ two = await ask(int, "How many?", to="@people")
 three = await ask(typing.Literal["1. red", "2. blue"], "Which one?", to="@people")
 say(f"got {one} {two} {three}")""", plain),
   "picks": (TWO, picks), "grabs": (TWO, grabs),
-  "runs_out": ("""say(f"got {await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)}")""", runs_out),
+  "runs_out": ("""try: won
+except NameError:  # the news that nobody answered asks for one more reply, which runs this again
+  won = await choose('Shall I land it?', ['yes', 'no'], best='yes', within=6)
+  say(f"got {won}")""", runs_out),
 }
