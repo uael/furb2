@@ -544,6 +544,13 @@ def between(s):
   seen, got = s.answer(id)
   law(seen == "theirs" and got != "written" and s.file("p") == "theirs", "a write that began before its mind saw the text of another:", seen, got, "and the file holds", s.file("p"))
 
+def ends(place):
+  """The last rows of a session that broke, without the ticks of its clock, so nobody has to ask its log by hand."""
+  look = ROOT / "check/log.py"
+  if not look.exists(): return f"its log stands in {place}"
+  rows = subprocess.run([sys.executable, "-B", str(look), str(place), "--last", "400"], capture_output=True, text=True).stdout.splitlines()
+  return "\n".join("  " + row[:300] for row in [row for row in rows if '["tick"]' not in row and " tick" not in row][-24:])
+
 def play(name):
   began, s = time.monotonic(), None
   try:
@@ -553,6 +560,7 @@ def play(name):
   except Exception as why: fault = f"{type(why).__name__}: {why}"
   finally:
     if s: s.daemon.kill(); s.daemon.wait()
+  if s and fault: fault += "\n" + ends(s.place)
   if s and not fault: shutil.rmtree(s.folder, ignore_errors=True)  # the folder of a case that breaks stays
   return name, fault, time.monotonic() - began
 
