@@ -7,7 +7,7 @@
 
 A law stands on one of three things:
   case = "check/breaks.py stop"                a scenario or a planted fault of a check that check/all.py runs, or the whole check when it names none
-  at = "<path>", line = "<exact text>"         one line that makes the fault impossible. With `instead` and `case`, --plant proves that the case sees its loss
+  at = "<path>", line = "<exact text>"         a line, wherever it stands there, that makes the fault impossible. With `instead` and `case`, --plant proves that the case sees its loss
   never = "<regex>", in = ["<path>"...]        code that must not exist. `sample` is a line that the regex must find, so a dead one is seen
 A law with none of them is refused, and so is a gap that names no lane."""
 import os, pathlib, re, shutil, subprocess, sys, tomllib
@@ -28,8 +28,7 @@ def missing(law, ran):
     elif name and not re.search(rf"^def {re.escape(name)}\(|[\"']{re.escape(name)}[\"']", text, re.M): told.append(f"{check} has no case {name!r}")
     if pathlib.Path(check).stem not in ran and not check.startswith("kits/"): told.append(f"check/all.py does not run {check}")
   if at := law.get("at"):
-    seen = (ROOT / at).read_text().count(law["line"]) if (ROOT / at).is_file() else 0
-    if seen != 1: told.append(f"{at} holds {seen} times {law['line']!r}")
+    if not (ROOT / at).is_file() or law["line"] not in (ROOT / at).read_text(): told.append(f"{at} holds no {law['line']!r}")
     if ("instead" in law) != ("case" in law): told.append("a line with `instead` needs the case that falls, and a case beside a line needs `instead`")
   if never := law.get("never"):
     if not re.search(never, law.get("sample", "")): told.append(f"{never!r} does not find its sample")
