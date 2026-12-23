@@ -1,7 +1,7 @@
 """land.py 'TITLE' PATH... | BRANCH... | --after [--long] | --look [BRANCH...]: the one way into main. With a title it commits these paths of the main folder as they stand at this moment and lands them, and nothing else that is open there: so all who write share that folder. It merges the branches in a tree of its own, builds them there and moves main. A landing waits for no check, and names each open branch that it put in conflict.
 
 The program that it built is then target/ready/furb of the main folder: the newest that lives, and whole at each moment. A conflict or a build that fails moves nothing, and says where. When its daemon, its window or
-an answer does not come (check/lives.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
+an answer does not come (check/lives.py), or its window is slower on the session of this folder than the one before (check/judged.py), main has moved and target/ready stays on the build of before: it says so with the fault and its owner, and exits 1.
 
 --after plays the checks of a change on main of now, in a tree of its own, and with --long the others, so a short one never waits for a long one. One that fails runs once more by itself, which tells a fault from a check that a busy machine breaks, and is told with what
 changed since it last held on main: the owner of that repairs it. When all hold after the long ones, and check/ready.py with a real task on Sonnet too, the tag `ready` names that main.
@@ -108,18 +108,33 @@ def land(branches, own=""):
   built, ready = TREE / "target/release/furb", ROOT / "target/ready"
   at = placed(built, ready.with_name("builds"))
   life = subprocess.Popen([sys.executable, "-B", TREE / "check/lives.py", at / "furb"], text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)  # while main moves, so it costs little
+  judge = judged(at, ready)
   before = must("git", "rev-parse", "main", at=ROOT)
   must("git", "merge", "-q", "--ff-only", must("git", "rev-parse", "HEAD"), at=ROOT)
   for place, branch in re.findall(r"(?m)^worktree (.*)\nHEAD .*\nbranch refs/heads/(.*)", must("git", "worktree", "list", "--porcelain", at=ROOT)):
     if branch in branches and ran("git", "merge", "-q", "--ff-only", "main", at=place)[0]: print(f"{place} keeps the main of before: commit there what is open, then git merge main")
   code, out = ran("git", "push", "-q", "origin", "main", at=ROOT)
   print("main is", must("git", "log", "-1", "--format=%h %s", at=ROOT), flush=True)
-  if fault := life.communicate()[0].strip() if life.wait() else "": stays(at, ready, before, fault)
+  fault = f"check/lives.py says of the new program that {said[-3000:]}" if (said := life.communicate()[0].strip()) and life.returncode else ""
+  if judge:
+    try: said = judge.communicate(timeout=120)[0].strip()
+    except subprocess.TimeoutExpired: judge.kill(); said = f"it took more than 120 s. {judge.communicate()[0].strip()}"
+    if judge.returncode == 3 and not fault: fault = f"check/judged.py says of its window that {said[-3000:]}"
+    else: print(said if judge.returncode in (0, 3) else f"the window was not judged: {said[-600:]}")
+  if fault: stays(at, ready, before, fault)
   else: stand(at, ready)
   lock.close()
   struck(before)
   if code: print("the push did not go, and the next landing brings it:", out.strip())
   if code or fault: sys.exit(1)
+
+def judged(at, ready):
+  """The window of this build beside the one that others use, on the life of the session of this folder, when what draws a window changed between them."""
+  last, now = ready.resolve(), must("git", "rev-parse", "HEAD")
+  if not ready.is_symlink(): return None
+  code, names = ran("git", "diff", "--name-only", last.name, now)  # with no such commit any more it is judged too
+  if not code and not re.search(r"(?m)^(window/|crates/furb-window/|kits/[^/]+/window\.py$)", names): return None
+  return subprocess.Popen([sys.executable, "-B", TREE / "check/judged.py", at / "furb", last / "furb"], text=True, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
 
 def placed(built, builds):
   """The folder of target/builds with this program and the texts of its commit."""
@@ -139,7 +154,7 @@ def stays(at, ready, before, fault):
   """Leave target/ready on the last build that lived, and say whose this one is."""
   last = ready.resolve().name if ready.is_symlink() else before
   if last != at.name: must("rm", "-rf", at)
-  print(f"main moved, and target/ready stays on {last[:9]}: check/lives.py says of the new program that {fault[-3000:]}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:")
+  print(f"main moved, and target/ready stays on {last[:9]}: {fault}\nNo build reaches the others until the owner of the first of these that breaks it repairs that. `land.py main` tries once more:")
   print(must("git", "log", "--first-parent", "--reverse", "--format=  %h %an: %s", f"{last}..HEAD"), flush=True)
 
 def stand(at, ready):

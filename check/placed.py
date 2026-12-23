@@ -2,7 +2,7 @@
 
   python3 check/placed.py
 
-It lands eight times in a copy of this repository, whose build is a program that names its commit. The seventh does not live, by a stand-in for check/lives.py. Another one has two texts half written in the main folder meanwhile, a furb
+It lands ten times in a copy of this repository, whose build is a program that names its commit. The seventh does not live, by a stand-in for check/lives.py, the ninth has a slow window, by one for check/judged.py, and that one fails at the tenth. Another one has two texts half written in the main folder meanwhile, a furb
 goes on from the first landing on, and a reader looks at target/ready all the time. In a second copy the program stays the same over four landings. Each planted fault is one in land.py, which the same run must see."""
 # /// script
 # requires-python = "==3.14.*"
@@ -21,7 +21,9 @@ PLANTS = [
   ("the build of a furb that runs is taken away", 'and not ran("lsof", "-t", old / "furb", at=ROOT)[1].strip()', "", "that runs is gone"),
   ("the build of a session that rests is taken away", "if str(old) not in needed and", "if", "begins again is gone"),
   ("each build stays for ever", "[:-2]:", "[:0]:", "these builds stand"),
-  ("a build that does not live is given to all", 'if life.wait() else ""', 'if life.wait() < 0 else ""', "one that does not live"),
+  ("a build that does not live is given to all", 'and life.returncode else ""', 'and life.returncode < 0 else ""', "one that does not live"),
+  ("a window that is too slow is given to all", "judge.returncode == 3 and", "judge.returncode == 9 and", "one whose window is too slow has"),
+  ("a judge that cannot run holds a landing back", "judge.returncode == 3 and", "judge.returncode and", "one whose judge cannot run"),
   ("what people use is a slow program", '"--workspace", "--release"', '"--workspace"', "that is not optimized"),
   ("nobody learns whose it is", '"--format=  %h %an: %s"', '"--format=  %h"', "does not name its owner"),
 ]
@@ -32,6 +34,12 @@ KEPT = [  # those that kept() must see
 ]
 LIVES = """import pathlib, sys
 sys.exit("planted" if "broken" in (pathlib.Path(sys.argv[1]).parent / "text/engine.py").read_text() else 0)
+"""
+JUDGED = """import pathlib, sys
+window = (pathlib.Path(sys.argv[1]).parent / "window/window.py").read_text()
+if "crash" in window: sys.exit("planted crash")
+print("planted slow" if "slow" in window else "")
+sys.exit(3 if "slow" in window else 0)
 """
 CARGO = """#!/bin/sh
 mkdir -p target/release
@@ -51,7 +59,7 @@ def laid(box, plant):
   git("clone", "-q", "--shared", ROOT, main, at=TMP)
   git("checkout", "-q", "-B", "main", at=main)
   for name in ("check/land.py", "check/kills.py"): shutil.copy2(ROOT / name, main / name)  # as they stand here, committed or not
-  (main / "check/lives.py").write_text(LIVES)
+  (main / "check/lives.py").write_text(LIVES); (main / "check/judged.py").write_text(JUDGED)
   git("add", "check", at=main)
   git("-c", "core.hooksPath=/dev/null", "commit", "-qam", "test: The landing of this tree", "--allow-empty", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP)
@@ -83,7 +91,7 @@ def kept(box, plant=None):
   if seen[1] == seen[2]: return "a landing of another interpreter gives the program no other time, so what is open goes on with the one before"
 
 def played(box, plant=None):
-  """What is wrong with eight landings, or nothing."""
+  """What is wrong with ten landings, or nothing."""
   over, bad, runs, texts = threading.Event(), [], None, {}
   main, work, landing = laid(box, plant)
   for name in ("text/instructions.md", "kits/web/agent.py"): (main / name).write_text("half wri")  # another agent is at work
@@ -121,13 +129,19 @@ def played(box, plant=None):
     if git("rev-parse", "main", at=main) != git("rev-parse", "work", at=main) or (good.parent / git("rev-parse", "--short=9", "main", at=main)).exists(): return "one that does not live left its build, or did not land"
     code, said = landing("repair", "# whole\n")
     if code or (main / "target/ready").resolve() == good: return f"the repair ended with {code} and did not get the name: {said}"
+    good = (main / "target/ready").resolve()
+    code, said = landing("slow", "# slow\n", "window/window.py")
+    if (main / "target/ready").resolve() != good: return "one whose window is too slow has the name"
+    if code != 1 or "planted slow" not in said or "owner slow: test: Landing slow" not in said: return f"one whose window is too slow does not name its owner, or ended with {code}: {said}"
+    code, said = landing("quick", "# crash\n", "window/window.py")
+    if code or (main / "target/ready").resolve() == good or "not judged: planted crash" not in said: return f"one whose judge cannot run ended with {code}, or did not get the name, or does not say so: {said}"
     over.set()
     reader.join()
     names = {one.name for one in (main / "target/builds").iterdir()}
     if bad: return bad[0]
     if not first.exists() or (wrong := whole(first)): return f"the build of a furb that runs is gone{first.exists() and f': {wrong}' or ''}"
     if not rests.exists(): return "the build with which a session begins again is gone"
-    if "before" in names or len(names) != 5: return f"after eight landings these builds stand: {names}"
+    if "before" in names or len(names) != 5: return f"after ten landings these builds stand: {names}"
     if (main / "kits/web/agent.py").read_text() != "half wri": return "the open edit of another is gone"
   finally:
     over.set()
@@ -141,7 +155,7 @@ def main():
   finally: shutil.rmtree(base, ignore_errors=True)
   text = (ROOT / "check/land.py").read_text()
   faults = [f"FAULT {one}" for one in (right, also) if one] + [f"FAULT not seen: {name}" for (name, old, _, law), saw in zip(PLANTS + KEPT, seen) if law not in (saw or "") or text.count(old) != 1]
-  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS + KEPT, seen) if saw), f"12 landings, eight with a reader beside them, {len(plays) - 2} planted faults: {len(faults)} faults", sep="\n")
+  print(*faults, *(f"seen: {name}: {saw}"[:200] for (name, *_), saw in zip(PLANTS + KEPT, seen) if saw), f"14 landings, ten with a reader beside them, {len(plays) - 2} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
 if __name__ == "__main__": sys.exit(main())

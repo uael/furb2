@@ -48,7 +48,7 @@ def played(box, plant=None):
   for name in ("land", "all"):
     if plant: (main / f"check/{name}.py").write_text((main / f"check/{name}.py").read_text().replace(plant[1], plant[2]))
   for n in range(OWNERS): (main / f"kits/owner{n}").mkdir(); (main / f"kits/owner{n}/agent.py").write_text("# 0\n")
-  (main / "check/lives.py").write_text("")  # its programs open no window
+  (main / "check/lives.py").write_text(""); (main / "check/judged.py").write_text("")  # its programs open no window
   git("add", "-A", at=main); git("commit", "-qm", "test: The landing of this tree", at=main)
   git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "set-url", "origin", box / "origin", at=main)
   git("worktree", "add", "-q", "-b", "work", work, at=main); (main / "target").mkdir()

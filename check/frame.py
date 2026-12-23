@@ -4,6 +4,7 @@
                                                                          but the daemon sends all of the past for it, as for a window that opens
   uv run -q --no-project check/frame.py LINES [TREE]                     plays them into the widgets of TREE: the milliseconds of a step while the past comes, and those of a frame at rest,
                                                                          each with the functions that take them
+  uv run -q --no-project check/frame.py more LINES NEW BEFORE WHAT       the function that takes more in the tree NEW than in BEFORE, for the `rest`, a `key`, the `wheel` or the `restart`: check/judged.py asks it
 
 `sample` shows only the sandbox of a window that computes all the time, and this names the function. The sandbox takes some 2.5 times as long. LINES holds words of people: keep it out of the repository."""
 # /// script
@@ -39,7 +40,8 @@ def costs(what, p):
   stats = pstats.Stats(p, stream=sys.stdout).sort_stats("cumulative")
   stats.print_stats("window|widgets|side|context|" + "|".join(path.parent.name for path in ROOT.glob("kits/*/window.py")), 25)
 
-def play(lines, tree=ROOT):
+def begun(lines, tree):
+  """The widgets of a tree in the Python of this machine, before the first line: their names, a step, and the lines."""
   tree = pathlib.Path(tree)
   sys.modules["_furb"] = types.SimpleNamespace(library=lambda name: None)
   sys.modules["kernel"] = kernel = types.ModuleType("kernel")
@@ -55,6 +57,40 @@ def play(lines, tree=ROOT):
     ["kit", "furb", "".join(f"\x0c{p.name}\n{p.read_text()}" for p in own), 0], *[["kit", p.parent.name, p.read_text(), n] for n, p in enumerate(kits, 1)])
   step(["linked"])
   furb.seen.update({row["seen"]: {"at": 0, "got": []} for row in rows if "seen" in row})
+  return furb, step, rows
+
+def more(lines, new, before, what):
+  """The function that takes more in one tree than in another, for a frame at `rest`, a `key`, a turn of the `wheel` or the `restart`, as JSON. What it asks of a library counts as its own."""
+  spent = []
+  for tree in (new, before):
+    furb, step, rows = begun(lines, tree)
+    took, stack, last = collections.Counter(), [], 0
+    def look(frame, kind, _):
+      nonlocal last
+      code = frame.f_code
+      if kind not in ("call", "return") or not (path := PLACES.get(code.co_filename) or (f"kits/{code.co_filename}/window.py" if code.co_filename in furb.sys_kits else "")): return
+      now = time.process_time_ns()
+      if stack: took[stack[-1]] += now - last
+      if kind == "call": stack.append((path, code.co_name, code.co_firstlineno))
+      elif stack: stack.pop()
+      last = time.process_time_ns()
+    furb.sys_kits = {p.parent.name for p in pathlib.Path(tree).glob("kits/*/window.py")}
+    events, times = {"rest": [], "key": [["type", "x"]], "wheel": [["wheel", "wheelup", ""]], "restart": []}[what], 20
+    feed = lambda: [step(*[["line", row] for row in rows[at:at + 40]], far=0.01) for at in range(0, len(rows), 40)]
+    if what != "restart": feed(); step()
+    sys.setprofile(look)
+    if what == "restart": feed(); step()
+    else: [step(*events) for _ in range(times)]
+    sys.setprofile(None)
+    spent.append({(path, name): (ns / 1e6 / (1 if what == "restart" else times), line) for (path, name, line), ns in took.items()})
+  now, was = spent
+  (path, name), (cost, line) = max(now.items(), key=lambda one: one[1][0] - was.get(one[0], (0, 0))[0])
+  old = was.get((path, name), (0, 0))[0]
+  print(json.dumps({"path": path, "name": name, "line": line, "new": cost, "before": old} if cost > 1.2 * old + 0.05 else None))
+PLACES = {"window": "window/window.py", **{p.name: f"window/{p.name}" for p in (ROOT / "window").glob("*.py") if p.name not in ("window.py", "kernel.py")}}
+
+def play(lines, tree=ROOT):
+  furb, step, rows = begun(lines, tree)
   took, at, p = [], 0, cProfile.Profile()
   while at < len(rows) and len(took) < 260:  # as they come: what fits in one read of the pipe
     batch, size = [], 0
@@ -72,4 +108,5 @@ def play(lines, tree=ROOT):
   costs("a frame at rest, each count over 40 of them", p)
 
 if len(sys.argv) < 2: sys.exit(__doc__)
-keep(*sys.argv[2:]) if sys.argv[1] == "keep" else play(*sys.argv[1:])
+{"keep": keep, "more": more}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1] in ("keep", "more") else play(*sys.argv[1:])
+
