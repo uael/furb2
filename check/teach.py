@@ -233,10 +233,14 @@ rules had been known from the start. I need it soon. Answer with what each gate 
   "asks": (ASKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, answers),
   "more": (MORE[0][0], "grep -qx 'Buy stamps.' list.txt", {"list.txt": "Bread.\nOil.\n"}, lambda place: answers(place, MORE)),
 }
+TASKS["both"] = ("""calc/calc.py must follow the rules of a small language, and calc/gate.py alone knows them. Run it in the folder calc: it names the first rule that does not hold yet, and the
+next one shows only once that one holds. Do not unpack its cases, and do not change it. Go on until all hold, and keep calc.py clean. Answer with what the gate printed last.""",
+  f"""for one in calc line; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", lambda: {path: text for path, text in gates().items() if not path.startswith("spans")})
 TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: a person who says it in the room asks for no value
 IN_FURB = {"rename", "find", "add", "pipeline"}
 # How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
-ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]])}
+ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]]),
+  "both": ("ask", [(3, "The folder line has such a gate too. Do the same there until all its cases hold, and then tell me what it printed last.")]), "more": ("say", [(None, words) for words, _, _ in MORE[1:]])}
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
   "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "compact": r"\bcompact\(", "pause": r"\bpause\(", "model": r"(?<![\w.])model\(", "choose": r"\bchoose\(", "as_completed": r"\bas_completed\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
