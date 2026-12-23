@@ -91,7 +91,7 @@ Begin with their short programs in the log of a real session, above all several 
 - **Read how each one won.** A task of a public benchmark has a public solution: with a network, and with the disk of the machine open, three other harnesses took it, and their runs counted as solved. So close both, as `walls` of `bench/bench.py` does, and throw away the runs from before.
 - With few runs of your own, hold yours against a published count of many tries on the same tasks, model and effort, before you compare two harnesses: `bench/board.json` has 75 tries of each task of `flash`.
 - What others published counts beside furb only when a harness of their board, played here on the same tasks, gets what the board says. The [Harness Leaderboard](https://huggingface.co/spaces/harness-hub/harness-leaderboard) holds the settings of each in `docs/harness-settings.md`.
-- The token of a subscription goes only through the program of Claude, so opencode, goose and fx are compared on the cheap model alone.
+- The login of Claude goes only through the program of Claude, so furb, Claude Code and Pi are compared on `sonnet`, and all but Claude Code and Bionic on `luna`, a model of a subscription of ChatGPT whose login the meter holds.
 - The count that furb shows leaves out what a stopped reply wrote. The bench estimates it.
 - Start a long round as a process of its own: one that ran inside a session was lost with that session. `finish` judges a run that was cut.
 

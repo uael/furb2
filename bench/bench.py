@@ -9,27 +9,31 @@
   bench.py board <results>                              keep what the public Harness Leaderboard counted on the tasks of flash, from a copy of its folder results
   bench.py table [option]..                             a row for each harness beside the public board, as Markdown, and on what furb loses. --label chooses among the runs of furb
   bench.py verdict [option]..                           whether furb solves as many of the tasks as Claude Code and Pi, for fewer tokens and less money
-  bench.py why <run>..                                  where the tokens of a run of furb went, by cause
+  bench.py why <run>..                                  where the tokens of a run of furb went, by cause, and what its agent said held it up when it was asked after the judge
   bench.py parts <run>..                                what the last request of a run holds, in tokens: its rules, its tools, what the model wrote, what it read
   bench.py turns <run> [turn]..                         each turn of that request with its tokens and how many stood there already, or these turns whole
 
-Options: --model sonnet|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>
+Options: --model sonnet|luna|flash, --tasks five|ten|a,b, --at-once 6, --furb <program>, --root <the tree of that program>, --label <word>, --token <file>, --login <file>
 
 flash is DeepSeek V4.1 Flash at low effort through OpenRouter: every harness asks the meter of this program, which sets the model, the effort and the
 host, and counts each call in calls.jsonl. No round begins that could pass BENCH_BOUND dollars in all, those of a subscription at the price of the list among them. sonnet, which is
 taken when --model names none, is Claude Sonnet at medium effort on a subscription,
-which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep.
+which Claude Code, Pi and furb reach through the program of Claude, and whose tokens stand in what they keep. luna is GPT-6 Luna at medium effort on a subscription
+of ChatGPT, for every harness but Claude Code and Bionic: each asks the meter, which alone holds the login that /codex got.
+
+Once a run of furb is judged, its agent is asked in the same session what of furb held it up. Its answer stands in after.txt of the run, and `why` prints it.
 
 The tasks are features of real repositories from DeepSWE, each with hidden tests. A harness gets a home, a TMPDIR and a clone of its own under /tmp.
 """
-import base64, collections, concurrent.futures, contextlib, csv, gzip, io, http.client, http.server, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
+import ast, base64, collections, concurrent.futures, contextlib, csv, gzip, http.client, http.server, importlib.util, io, itertools, json, math, os, pathlib, re, select, shutil, signal, socket, sqlite3, statistics, subprocess, sys, threading, time, tomllib
+from compression import zstd
 
 HOME = pathlib.Path.home()
 STORE = pathlib.Path(os.environ.get("BENCH_STORE", HOME / "src/github.com/uael/tmp/furb-v2-bench/native"))
 BASE, SPECS, ROOMS = STORE / "base", pathlib.Path(os.environ.get("BENCH_TASKS", STORE.parent / "deepswe/tasks")), pathlib.Path("/private/tmp/bench")
 APPS, BOARD = STORE / "apps", pathlib.Path(__file__).resolve().with_name("board.json")
 RUNS, CALLS = pathlib.Path(__file__).resolve().with_name("runs.jsonl"), STORE.parent / "calls.jsonl"
-BOUND, LONGEST = float(os.environ.get("BENCH_BOUND", "10")), 1800
+BOUND, LONGEST, SMOKED = float(os.environ.get("BENCH_BOUND", "10")), 1800, 180  # dollars, and the seconds of a task and of a smoke
 FIVE = {  # what makes each task ready, after its clone. All of them were chosen before any run
   "httpx-streaming-json-iteration": "uv venv -q --seed --python 3.13 ../httpx-venv && ../httpx-venv/bin/python -m pip install -q -r requirements.txt",
   "ts-pattern-match-each": "npm ci --include=dev --no-audit --no-fund --ignore-scripts",
@@ -51,10 +55,14 @@ TEN = {  # the first ten of DeepSWE, in the order of the SHA-256 of their names,
 }
 SETS, TASKS = {"five": FIVE, "ten": TEN}, FIVE | TEN
 MAKER = ("api.anthropic.com",)  # the hosts to which a model on a subscription may speak
-MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "sonnet": ("claude-sonnet-5-6", "medium")}
-WINDOW, LONGEST_REPLY = 1048576, 393216
+MODELS = {"flash": ("deepseek/deepseek-v4.1-flash", "low"), "luna": ("gpt-6-luna", "medium"), "sonnet": ("claude-sonnet-5-6", "medium")}
+ROOMY = {"flash": (1048576, 393216), "luna": (272000, 128000)}  # what the model reads, and its longest reply
+CANNOT = {  # who plays no round on a subscription, and why
+  "luna": {"claude": "it asks no model but those of Claude", "bionic": "it signs in to no subscription: a model of another is an address with a key"},
+  "sonnet": dict.fromkeys(("furb-land", "oppi", "fx", "opencode", "goose", "hermes", "bionic"), "the login of Claude goes only through the program of Claude, and it does not work that way"),
+}
 HOSTS = ["deepinfra/fp8", "coreweave/fp8"]
-LIST = {"flash": (0.2, 0.006, 0.6), "sonnet": (2.5, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
+LIST = {"flash": (0.2, 0.006, 0.6), "luna": (0.125, 0.01, 0.5), "sonnet": (2.5, 0.1, 10)}  # dollars for a million tokens: new, from the cache, written. What is new to Claude is written to its cache
 INSTALL = {  # each harness that has no program for all of a Mac, into its own folder of APPS, as its makers give it
   "oppi": "git clone -q https://github.com/huggingface/oppi oppi && cd oppi && git checkout -q 94b1db2 && cd lock && npm ci --ignore-scripts --no-audit --no-fund",
   "hermes": "git clone -q --depth 1 --branch v1.1.0 https://github.com/NousResearch/hermes-agent hermes && cd hermes && uv sync -q --frozen --python 3.14",  # its wheel is for Nix alone
@@ -143,34 +151,41 @@ class Meter(http.server.BaseHTTPRequestHandler):
     self.send_response(status); self.send_header("Content-Type", "application/json"); self.send_header("Content-Length", str(len(text))); self.end_headers(); self.wfile.write(text)
 
   def do_GET(self):
-    name = MODELS["flash"][0]
-    self.plain(200, {"object": "list", "data": [{"id": name, "object": "model", "name": name, "context_length": WINDOW, "supported_parameters": ["reasoning", "tools", "max_tokens"], "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}, "top_provider": {"context_length": WINDOW, "max_completion_tokens": LONGEST_REPLY}}]})
+    name, _, *rest = MODELS[given["model"]][0], *self.path.split("?")[0].strip("/").split("/")[1:]; most, long = ROOMY[given["model"]]
+    if "/".join(rest[-2:]) == "codex/models": return self.plain(200, {"models": [listing()]})
+    self.plain(200, {"object": "list", "data": [{"id": name, "object": "model", "name": name, "context_length": most, "supported_parameters": ["reasoning", "tools", "max_tokens"], "architecture": {"input_modalities": ["text", "image"], "output_modalities": ["text"]}, "top_provider": {"context_length": most, "max_completion_tokens": long}}]})
 
   def do_POST(self):
     raw = self.rfile.read(int(self.headers.get("Content-Length") or 0))
     _, run, *rest = self.path.split("?")[0].strip("/").split("/"); rest = "/".join(rest)
     row = {"trial": run, "t": round(time.time(), 2), "path": rest}
     if run in Meter.ended: return self.plain(410, {"error": {"message": "this run has ended", "code": 410}})
-    if rest not in ("v1/chat/completions", "rc/v1/chat/completions", "v1/messages"): return self.plain(404, {"error": {"message": f"no {rest} here", "code": 404}})
+    if rest not in (("v1/responses", "codex/responses", "backend-api/codex/responses") if given["model"] == "luna" else ("v1/chat/completions", "rc/v1/chat/completions", "v1/messages")): note(CALLS, {**row, "status": 404}); return self.plain(404, {"error": {"message": f"no {rest} here", "code": 404}})
     with ONE:
       if spent() + Meter.flying * 0.05 >= BOUND: return self.plain(402, {"error": {"message": "the bound of dollars of the bench is reached", "code": 402}})
       Meter.flying += 1
-    try: self.ask(json.loads(raw), row, rest)
+    try:
+      try: body = json.loads({"zstd": zstd.decompress, "gzip": gzip.decompress}.get(self.headers.get("Content-Encoding"), bytes)(raw))
+      except Exception as fault: note(CALLS, {**row, "status": 400, "error": f"unread: {type(fault).__name__}: {fault}"[:400]}); return self.plain(400, {"error": {"message": f"the meter cannot read this request: {fault}", "code": 400}})
+      self.ask(body, row, rest)
     finally:
       with ONE: Meter.flying -= 1
 
   def ask(self, body, row, rest):
     kept = STORE / "bodies" / row["trial"]; kept.mkdir(parents=True, exist_ok=True)
     for name in ["first"] * (not (kept / "first.json.gz").exists()) + ["last"]: (kept / f"{name}.json.gz").write_bytes(gzip.compress(json.dumps(body).encode(), 3))
-    name, effort = MODELS["flash"]; claude = rest == "v1/messages"
+    name, effort = MODELS[given["model"]]; claude, whole_answer = rest == "v1/messages", not body.get("stream")
     row["asked"] = {"messages": len(body.get("messages") or []), "tools": len(body.get("tools") or []), "effort": body.get("reasoning_effort") or body.get("reasoning") or body.get("output_config") or body.get("thinking")}
-    for part in ("reasoning_effort", "stream_options", "models", "route", "plugins", "transforms", "context_management", "betas"): body.pop(part, None)
-    body.update(model=name, provider={"order": HOSTS, "allow_fallbacks": False})
-    body.update({"thinking": {"type": "adaptive"}, "output_config": {"effort": effort}} if claude else {"reasoning": {"effort": effort}, "usage": {"include": True}})
-    began, used, sent, head = time.time(), {}, False, None
-    up = http.client.HTTPSConnection("openrouter.ai", timeout=600)
+    if given["model"] == "luna": body, host, path, heads = codex(body, row["trial"], name, effort)
+    else:
+      for part in ("reasoning_effort", "stream_options", "models", "route", "plugins", "transforms", "context_management", "betas"): body.pop(part, None)
+      body.update(model=name, provider={"order": HOSTS, "allow_fallbacks": False})
+      body.update({"thinking": {"type": "adaptive"}, "output_config": {"effort": effort}} if claude else {"reasoning": {"effort": effort}, "usage": {"include": True}})
+      host, path, heads = "openrouter.ai", "/api/v1/" + ("messages" if claude else "chat/completions"), {"Authorization": "Bearer " + Meter.key, "anthropic-version": "2023-06-01", "X-Title": "furb bench"}
+    began, used, sent, head, items = time.time(), {}, False, None, []
+    up = http.client.HTTPSConnection(host, timeout=600)
     try:
-      up.request("POST", "/api/v1/" + ("messages" if claude else "chat/completions"), json.dumps(body), {"Authorization": "Bearer " + Meter.key, "Content-Type": "application/json", "anthropic-version": "2023-06-01", "X-Title": "furb bench"})
+      up.request("POST", path, json.dumps(body), {**heads, "Content-Type": "application/json"})
       answer = up.getresponse(); row["status"], kind = answer.status, answer.getheader("Content-Type") or "application/json"
       if answer.status != 200 or not body.get("stream"):
         data = answer.read(); got = json.loads(data) if data.strip().startswith(b"{") else {}; used = got.get("usage") or {}
@@ -180,11 +195,16 @@ class Meter(http.server.BaseHTTPRequestHandler):
           if answer.getheader(one): self.send_header(one, answer.getheader(one))
         self.end_headers(); sent = True; self.wfile.write(data)
       else:
-        self.send_response(200); self.send_header("Content-Type", kind); self.send_header("Connection", "close"); self.end_headers(); sent = self.close_connection = True
+        whole_answer = whole_answer and given["model"] == "luna"  # that server gives no answer but as a stream, and some ask for one in a piece
+        if not whole_answer: self.send_response(200); self.send_header("Content-Type", "text/event-stream"); self.send_header("Connection", "close"); self.end_headers(); sent = self.close_connection = True
         for line in answer:
           if line.startswith(b"data:") and line[5:].strip() not in (b"", b"[DONE]"):
             event = json.loads(line[5:]); head = head or time.time(); row["id"] = row.get("id") or event.get("id") or (event.get("message") or {}).get("id")
             used = {**used, **((event.get("message") or {}).get("usage") or {}), **(event.get("usage") or {})}
+            if (last := event.get("response") or {}).get("id"): row["id"], used = last["id"], last.get("usage") or used
+            if event.get("type") == "response.output_item.done": items.append(event["item"])
+            if event.get("type") in ("response.failed", "response.incomplete"): row["error"] = json.dumps(last.get("error") or last.get("incomplete_details"))[:400]
+            if whole_answer and event.get("type") in ("response.completed", "response.failed", "response.incomplete"): self.plain(200, {**last, "output": last.get("output") or items}); sent = True
             if event.get("error"): row["error"] = json.dumps(event["error"])[:400]
             for choice in event.get("choices") or []:
               row["finish"] = choice.get("finish_reason") or row.get("finish"); delta = choice.get("delta") or {}
@@ -192,6 +212,7 @@ class Meter(http.server.BaseHTTPRequestHandler):
                 delta.pop("reasoning_details", None); text = delta.pop("reasoning", None)
                 if text: delta["reasoning_content"] = text
             if rest[:3] == "rc/": line = b"data: " + json.dumps(event).encode() + b"\n"
+          if whole_answer: continue
           self.wfile.write(line)
           if line == b"\n": self.wfile.flush()
     except (BrokenPipeError, ConnectionResetError): row["left"] = True
@@ -200,11 +221,34 @@ class Meter(http.server.BaseHTTPRequestHandler):
       if not sent: self.plain(502, {"error": {"message": "the meter could not reach OpenRouter", "code": 502}})
     finally: up.close()
     took = time.time() - began
-    if not (used.get("prompt_tokens") or used.get("output_tokens")) and row.get("id"): used = billed(row["id"])
+    if given["model"] == "flash" and not (used.get("prompt_tokens") or used.get("output_tokens")) and row.get("id"): used = billed(row["id"])
+    if "input_tokens_details" in used: used = {"prompt_tokens": used["input_tokens"], "prompt_tokens_details": used["input_tokens_details"], "completion_tokens": used["output_tokens"], "completion_tokens_details": used.get("output_tokens_details")}
     read = (used.get("prompt_tokens_details") or {}).get("cached_tokens") or used.get("cache_read_input_tokens") or 0
     whole = used.get("prompt_tokens") or (used.get("input_tokens") or 0) + read + (used.get("cache_creation_input_tokens") or 0)
     out = used.get("completion_tokens") or used.get("output_tokens") or 0
-    note(CALLS, {**row, "s": round(took, 2), "first_s": head and round(head - began, 2), "input": whole, "cached": read, "output": out, "thought": (used.get("completion_tokens_details") or {}).get("reasoning_tokens"), "usd": used.get("cost") or price("flash", whole, read, out), "list_usd": price("flash", whole, read, out)})
+    note(CALLS, {**row, "s": round(took, 2), "first_s": head and round(head - began, 2), "input": whole, "cached": read, "output": out, "thought": (used.get("completion_tokens_details") or {}).get("reasoning_tokens"), "usd": used.get("cost") or price(given["model"], whole, read, out), "list_usd": price(given["model"], whole, read, out)})
+
+
+def codex(body, run, name, effort):
+  """What a harness asks of a model of ChatGPT, as the server of its subscription takes it: with the login that kits/codex holds, no web search, and nothing kept there. No harness sees the login."""
+  own = importlib.util.spec_from_file_location("codex", pathlib.Path(__file__).resolve().parent.parent / "kits/codex/codex.py"); kit = importlib.util.module_from_spec(own); own.loader.exec_module(kit)
+  said = body["input"] if isinstance(body["input"], list) else [{"role": "user", "content": [{"type": "input_text", "text": body["input"]}]}]
+  said = [{key: value for key, value in {**item, **({"role": "developer"} if item.get("role") == "system" else {})}.items() if key != "id"} for item in said if item.get("type") != "item_reference" and (item.get("type") != "reasoning" or item.get("encrypted_content"))]
+  asks = {key: body[key] for key in ("instructions", "tools", "tool_choice", "parallel_tool_calls", "text", "prompt_cache_key") if body.get(key) is not None}
+  if "tools" in asks: asks["tools"] = [one for one in asks["tools"] if one["type"] in ("function", "custom", "namespace", "local_shell", "tool_search")]
+  asks = {"instructions": "Do the task.", "prompt_cache_key": run, **asks, "model": name, "input": said, "store": False, "stream": True, "include": ["reasoning.encrypted_content"], "reasoning": {"effort": effort, "summary": "auto"}}
+  with ONE: heads = kit.heads(kit.credential(str(pathlib.Path(given["login"]).expanduser())))
+  return asks, "chatgpt.com", "/backend-api/codex/responses", {**heads, "session-id": asks["prompt_cache_key"], "openai-beta": "responses=experimental", "Accept": "text/event-stream"}
+
+
+def listing():
+  """The model as the list of a subscription of ChatGPT names it."""
+  name, most = MODELS[given["model"]][0], ROOMY[given["model"]][0]
+  return {"slug": name, "visibility": "list", "display_name": name, "context_window": most, "max_context_window": most, "supported_in_api": True, "supported_reasoning_levels": [{"effort": one, "description": one} for one in ("low", "medium", "high")], "default_reasoning_level": "medium", "input_modalities": ["text", "image"]}
+def seeming():
+  """A login of ChatGPT that leads nowhere, for a harness that wants one: the meter holds the real one."""
+  part = lambda value: base64.urlsafe_b64encode(json.dumps(value).encode()).decode().rstrip("=")
+  return ".".join([part({"alg": "none"}), part({"exp": 4102444800, "https://api.openai.com/auth": {"chatgpt_account_id": "bench", "chatgpt_plan_type": "plus"}}), "bench"])
 
 
 class Door(http.server.BaseHTTPRequestHandler):
@@ -251,7 +295,7 @@ def billed(name):
 def lines(path): return [json.loads(line) for line in open(path)] if path.exists() else []
 def spent():
   """The dollars of the bench since it began: what OpenRouter billed for each call, and the list price of each run on a subscription."""
-  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum(row.get("usd") or 0 for row in lines(RUNS) if row["model"] == "sonnet")
+  return sum(row.get("usd") or 0 for row in lines(CALLS)) + sum((row.get("usd") or 0) + (row.get("after_usd") or 0) for row in lines(RUNS) if row["model"] == "sonnet")
 def note(path, row):
   with ONE, open(path, "a") as file: file.write(json.dumps(row) + "\n")
 
@@ -272,7 +316,11 @@ def claude(run):
 
 def pi(run, program="pi"):
   if run.model == "sonnet": return ["pi", "-p", "--no-extensions", "-e", str(HOME / ".pi/agent/git/github.com/uael/pi-claude-session"), "--model", f"claude-session/{run.name}", "--thinking", run.effort, "--", run.text], {"CLAUDE_CODE_OAUTH_TOKEN": run.token, "PI_SKIP_VERSION_CHECK": "1"}
-  put(run.home / ".pi/agent/models.json", {"providers": {"bench": {"baseUrl": run.url + "/v1", "api": "openai-completions", "apiKey": "bench", "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": WINDOW, "maxTokens": LONGEST_REPLY, "compat": {"supportsDeveloperRole": False, "supportsReasoningEffort": True}}]}}})
+  if run.model == "luna":
+    put(run.home / ".pi/agent/auth.json", {"openai-codex": {"type": "oauth", "access": seeming(), "refresh": "bench", "expires": 4102444800000, "accountId": "bench"}}); put(run.home / ".pi/agent/settings.json", {"transport": "sse"})
+    put(run.home / ".pi/agent/models.json", {"providers": {"openai-codex": {"baseUrl": run.url, "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": run.window, "maxTokens": run.longest}]}}})
+    return [program, "-p", "--model", f"openai-codex/{run.name}", "--thinking", run.effort, "--", run.text], {"PI_SKIP_VERSION_CHECK": "1"}
+  put(run.home / ".pi/agent/models.json", {"providers": {"bench": {"baseUrl": run.url + "/v1", "api": "openai-completions", "apiKey": "bench", "models": [{"id": run.name, "reasoning": True, "input": ["text", "image"], "contextWindow": run.window, "maxTokens": run.longest, "compat": {"supportsDeveloperRole": False, "supportsReasoningEffort": True}}]}}})
   return [program, "-p", "--model", f"bench/{run.name}", "--thinking", run.effort, "--", run.text], {"PI_SKIP_VERSION_CHECK": "1"}
 
 
@@ -280,31 +328,31 @@ def oppi(run): return pi(run, str(APPS / "oppi/bin/oppi"))
 
 
 def opencode(run):
-  put(run.home / ".config/opencode/opencode.json", {"providers": {"huggingface": {"name": "bench", "package": "@opencode/ai/providers/openai-compatible", "env": ["BENCH_KEY"], "settings": {"baseURL": run.url + "/v1"}, "models": {run.name: {"settings": {"reasoningEffort": run.effort}, "limit": {"context": WINDOW, "output": LONGEST_REPLY}, "capabilities": {"input": ["text", "image"]}}}}},
+  put(run.home / ".config/opencode/opencode.json", {"providers": {"huggingface": {"name": "bench", "package": "@opencode/ai/providers/openai" + "-compatible" * (run.model == "flash"), "env": ["BENCH_KEY"], "settings": {"baseURL": run.url + "/v1"}, "models": {run.name: {"settings": {"reasoningEffort": run.effort}, "limit": {"context": run.window, "output": run.longest}, "capabilities": {"input": ["text", "image"]}}}}},
     "permissions": [{"action": "experimental_image_generate", "resource": "*", "effect": "deny"}], "websearch": False})
   return [str(HOME / ".opencode/bin/opencode"), "run", "--standalone", f"--model=huggingface/{run.name}", "--auto", "--", run.text], {"BENCH_KEY": "bench"}
 
 
 def fx(run):
-  put(run.home / ".fx/settings.json", {"provider": "bench", "providers": {"bench": {"protocol": "openai-chat-completions", "base_url": run.url + "/rc/v1", "auth": {"type": "bearer", "env": "BENCH_KEY"}, "model_metadata": {run.name: {"context_window": WINDOW, "supports_tool_use": True, "supports_vision": True}}}}, "models": {"bench": run.name}, "effort": run.effort})
+  put(run.home / ".fx/settings.json", {"provider": "bench", "providers": {"bench": {"protocol": "openai-chat-completions" if run.model == "flash" else "openai-responses", "base_url": run.url + "/rc/v1" if run.model == "flash" else run.url + "/v1", "auth": {"type": "bearer", "env": "BENCH_KEY"}, "model_metadata": {run.name: {"context_window": run.window, "supports_tool_use": True, "supports_vision": True}}}}, "models": {"bench": run.name}, "effort": run.effort})
   return [str(STORE / "bin/fx"), "ask", "--yolo", "--json", "--", run.text], {"BENCH_KEY": "bench", "FX_PROVIDER": "bench", "FX_MODEL": run.name, "FX_AUTO_UPGRADE": "0", "FX_SOUND": "0"}
 
 
 def goose(run):
-  put(run.home / ".config/goose/custom_providers/bench.json", {"name": "bench", "engine": "openai", "display_name": "bench", "api_key_env": "BENCH_KEY", "base_url": run.url + "/v1", "models": [{"name": run.name, "supports_vision": True}], "dynamic_models": False, "requires_auth": True})
-  return [str(STORE / "bin/goose"), "run", f"--text={run.text}"], {"BENCH_KEY": "bench", "GOOSE_PROVIDER": "bench", "GOOSE_MODEL": run.name, "GOOSE_MODE": "auto", "GOOSE_DISABLE_KEYRING": "1", "GOOSE_CONTEXT_LIMIT": str(WINDOW), "GOOSE_MAX_TOKENS": str(LONGEST_REPLY), "GOOSE_THINKING_EFFORT": run.effort, "GOOSE_TELEMETRY_OFF": "1"}
+  put(run.home / ".config/goose/custom_providers/bench.json", {"name": "bench", "engine": "openai", "display_name": "bench", "api_key_env": "BENCH_KEY", "base_url": run.url + "/v1", **({} if run.model == "flash" else {"base_path": f"t/{run.id}/v1/responses"}), "models": [{"name": run.name, "supports_vision": True}], "dynamic_models": False, "requires_auth": True})
+  return [str(STORE / "bin/goose"), "run", f"--text={run.text}"], {"BENCH_KEY": "bench", "GOOSE_PROVIDER": "bench", "GOOSE_MODEL": run.name, "GOOSE_MODE": "auto", "GOOSE_DISABLE_KEYRING": "1", "GOOSE_CONTEXT_LIMIT": str(run.window), "GOOSE_MAX_TOKENS": str(run.longest), "GOOSE_THINKING_EFFORT": run.effort, "GOOSE_TELEMETRY_OFF": "1"}
 
 
 def hermes(run):
-  put(run.home / ".hermes/config.yaml", {"model": {"default": run.name, "provider": "custom", "base_url": run.url + "/v1", "api_key": "bench", "context_length": WINDOW, "supports_vision": True}, "agent": {"disabled_toolsets": ["web", "browser"]}})
+  own = "custom:bench"; put(run.home / ".hermes/config.yaml", {"custom_providers": [{"name": "bench", "base_url": run.url + "/v1", "api_key": "bench", "api_mode": "chat_completions" if run.model == "flash" else "codex_responses", "models": {run.name: {"context_length": run.window}}}], "model": {"default": run.name, "provider": own, "context_length": run.window, "supports_vision": True}, "agent": {"disabled_toolsets": ["web", "browser"]}})
   start = '"$0" gateway run --quiet --idle-exit --sessions-only & for ((n = 0; n < 300; n++)); do grep -qs "Press Ctrl" "$HERMES_HOME/logs/gateway.log" && break; sleep 1; done; exec "$0" "$@"'  # its chat waits 90 s for its gateway, and no longer
-  return ["bash", "-c", start, str(APPS / "hermes/.venv/bin/hermes"), "--yolo", "chat", "-Q", "--model", run.name, "--provider", "custom", "--reasoning", run.effort, "-q", run.text], {"HERMES_HOME": str(run.home / ".hermes")}
+  return ["bash", "-c", start, str(APPS / "hermes/.venv/bin/hermes"), "--yolo", "chat", "-Q", "--model", run.name, "--provider", own, "--reasoning", run.effort, "-q", run.text], {"HERMES_HOME": str(run.home / ".hermes")}
 
 
 def bionic(run):
   at = run.home / ".lmstudio"; put(run.home / ".lmstudio-home-pointer", str(at)); chosen = {"type": "externalApi", "model": "bench"}
   put(at / ".internal/settings.json", {"updates": {"automaticDownloadsEnabled": False}, "developer": {"betaDangerouslyEnableAgentControlAPI": True}, "agent": {"rootModelSpecifier": chosen, "webSearchEnabled": False, "explorationSubagentEnabled": True}})
-  put(at / "apps/bionic/external-api-models.json", {"CONSENT": True, "models": {"bench": {"enabled": True, "apiStyle": "chatCompletions", "baseUrl": run.url + "/v1", "apiKey": "bench", "model": run.name, "maxContextLength": WINDOW, "maxOutputTokens": LONGEST_REPLY, "vision": True, "reasoningLevels": {run.effort: run.effort}}}})
+  put(at / "apps/bionic/external-api-models.json", {"CONSENT": True, "models": {"bench": {"enabled": True, "apiStyle": "chatCompletions", "baseUrl": run.url + "/v1", "apiKey": "bench", "model": run.name, "maxContextLength": run.window, "maxOutputTokens": run.longest, "vision": True, "reasoningLevels": {run.effort: run.effort}}}})
   put(run.room / "asked.json", {"prompt": run.text, "model": chosen, "workingDirectory": str(run.room / "app"), "reasoningLevel": run.effort, "dangerouslyBypassPermissions": True, "unknownErrorRetry": 5})
   return [sys.executable, "-I", __file__, "launch", str(APPS / "bionic"), str(run.room)], {}
 
@@ -325,13 +373,18 @@ def launch(app, room):
 
 
 def furb_land(run):
-  put(run.home / ".config/furb/config.json", {"providers": {"bench": {"protocol": "chat", "url": run.url + "/v1", "key": "bench", "models": {run.name: {"window": WINDOW, "output": LONGEST_REPLY, "reasoning": True, "images": True, "efforts": ["low", "medium", "high"]}}}}})
+  if run.model == "luna":
+    put(run.home / ".config/furb/config.json", {"providers": {"codex": True, "claude": False}}); put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "bench", "expires": 4102444800000, "account": "bench"})
+    put(run.home / ".config/furb/auth/codex.models.json", {"account": "bench", "fetched": 4102444800000, "models": [listing()]})  # with no list of its own it waits for ever and says nothing
+    return [str(STORE / "bin/furb-land"), "prompt", "--model", f"codex:{run.name}/{run.effort}", run.text], {"FURB_CONFIG_DIR": str(run.home / ".config/furb"), "FURB_HOME": str(run.home / ".furb"), "FURB_OPENAI_URL": run.url}
+  put(run.home / ".config/furb/config.json", {"providers": {"bench": {"protocol": "chat", "url": run.url + "/v1", "key": "bench", "models": {run.name: {"window": run.window, "output": run.longest, "reasoning": True, "images": True, "efforts": ["low", "medium", "high"]}}}}})
   return [str(STORE / "bin/furb-land"), "prompt", "--model", f"bench:{run.name}/{run.effort}", run.text], {"FURB_CONFIG_DIR": str(run.home / ".config/furb"), "FURB_HOME": str(run.home / ".furb")}
 
 
 def furb(run):
   env = {"FURB_HOME": str(run.home / "furb"), "FURB_ROOT": given["root"], "FURB_INTERPRETER": str(HOME / ".cache/furb-v2/interpreter")}
-  if run.model == "flash": put(run.home / "furb/furb.toml", f'model = "bench/{run.name}/{run.effort}"\n[[kits.openai.services]]\nname = "bench"\nurl = "{run.url}/v1"\nwindow = {WINDOW}\n')
+  if run.model == "flash": put(run.home / "furb/furb.toml", f'model = "bench/{run.name}/{run.effort}"\n[[kits.openai.services]]\nname = "bench"\nurl = "{run.url}/v1"\nwindow = {run.window}\n')
+  elif run.model == "luna": env["FURB_OPENAI_URL"] = run.url; put(run.home / ".config/furb/auth/codex.json", {"access": seeming(), "refresh": "", "expires": 4102444800000, "account": "bench"}); put(run.home / "furb/furb.toml", f'model = "codex/{run.name}/{run.effort}"\n')
   else: put(run.room / "token", run.token); put(run.home / "furb/furb.toml", f'model = "sonnet/{run.effort}"\n[[kits.claude.accounts]]\nname = "main"\ntoken = {{ file = "{run.room}/token" }}\n')
   return [given["furb"], "run", run.text], env
 
@@ -361,40 +414,57 @@ class Run:
         try: self.kept.mkdir(parents=True, exist_ok=bool(name)); break
         except FileExistsError: pass
     self.harness, self.task, self.model = harness, task, model; self.name, self.effort = MODELS[model]
-    self.room = ROOMS / self.id; self.home = self.room / "home"
+    self.env = {}; self.room = ROOMS / self.id; self.home = self.room / "home"
     if not name:
       shutil.rmtree(self.room, ignore_errors=True)
       for part in ("home", "tmp"): (self.room / part).mkdir(parents=True)
     self.door = f"http://{self.id}:door@127.0.0.1:{given.get('door')}"
     self.url, self.text = f"http://127.0.0.1:{port}/t/{self.id}", SMOKE if task == "smoke" else (SPECS / task / "instruction.md").read_text().strip()
-    self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model == "sonnet" else ""
+    self.window, self.longest = ROOMY.get(model, (0, 0)); self.token = pathlib.Path(given["token"]).expanduser().read_text().strip() if model == "sonnet" else ""
 
   def play(self):
     clone(self.task, self.room / "app"); words, more = HARNESSES[self.harness](self)
-    env = near(self.task, self.home, self.room / "tmp", self.room / "app") | more
-    if self.model == "sonnet": env |= {name: self.door for name in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")} | {"NO_PROXY": "localhost,127.0.0.1"}
+    self.env = near(self.task, self.home, self.room / "tmp", self.room / "app") | more
+    if self.model == "sonnet": self.env |= {name: self.door for name in ("HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy")} | {"NO_PROXY": "localhost,127.0.0.1"}
     row = {"run": self.id, "t": round(time.time()), "harness": self.harness, "task": self.task, "model": self.model, "label": given["label"], "version": given["versions"][self.harness], "closed": True}; put(self.kept / "began.json", row); began = time.time()
-    with open(self.kept / "said.txt", "wb") as said:
-      child = subprocess.Popen(["sandbox-exec", "-p", walls(self), *words], cwd=self.room / "app", env=env, stdin=subprocess.DEVNULL, stdout=said, stderr=subprocess.STDOUT, start_new_session=True)
-      try: row["code"] = child.wait(LONGEST)
-      except subprocess.TimeoutExpired: row["code"] = "timeout"
-    row["s"] = round(time.time() - began, 1); Meter.ended.add(self.id)
-    try: os.killpg(child.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError): pass
+    row["code"] = self.runs(words, "said.txt", SMOKED if self.task == "smoke" else LONGEST); row["s"] = round(time.time() - began, 1)
     if row["code"] in (126, 127): raise RuntimeError(f"it did not start: {(self.kept / 'said.txt').read_text(errors='replace')[-300:]}")
     return self.finish(row)
+
+  def runs(self, words, said, most):
+    """The exit code of a command in the closed room, once it ended. What it asks of the meter later is refused."""
+    Meter.ended.discard(self.id)
+    with open(self.kept / said, "wb") as out:
+      child = subprocess.Popen(["sandbox-exec", "-p", walls(self), *words], cwd=self.room / "app", env=self.env, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, start_new_session=True)
+      try: code = child.wait(most)
+      except subprocess.TimeoutExpired: code = "timeout"
+    Meter.ended.add(self.id)
+    try: os.killpg(child.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError): pass
+    return code
+
+  def asked_after(self, row, result):
+    """What of furb held its agent up, in its own words, once its work is judged, by the question of check/teach.py in the same session. The time and the tokens of the run are counted before it, its log is kept without it,
+    and no fault of it takes the run away. The effort stays, since another one would read the whole past again at the full price."""
+    if self.harness != "furb" or not self.env or not row["calls"]: return {}
+    [question] = [ast.literal_eval(one.value) for one in ast.parse((pathlib.Path(__file__).resolve().parent.parent / "check/teach.py").read_text()).body if isinstance(one, ast.Assign) and getattr(one.targets[0], "id", "") == "AFTER"]
+    again = 'sleep 400 | "$0" serve . "$1" > /dev/null 2>&1 & for ((n = 0; n < 300; n++)); do said=$("$0" --in "$1" ask "$2" 2>&1); case $said in "furb: nothing of"*) sleep 0.2;; *) break;; esac; done; echo "$said"'  # furb run leaves nothing running, and the daemon of its session ends with its stdin
+    for place in sorted((self.home / "furb/sessions").iterdir())[:1]: self.runs(["bash", "-c", again, given["furb"], place.name.split("-")[-1], question.format(result)], "after.txt", 400)
+    sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
+    return {"after_usd": round(used(self, row["t"])["usd"] - row["usd"], 7)}
 
   def finish(self, row):
     """Counts and judges what the harness left, keeps its log and removes its room."""
     row.setdefault("s", round((self.kept / "said.txt").stat().st_mtime - row["t"], 1))
     sh("python3", "-I", HOME / ".agents/skills/machine/ended.py", self.room, "--kill")
-    if self.task == "smoke": row |= used(self, row["t"]) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
+    if self.task == "smoke": row |= used(self, row["t"]) | {"done": "done" in sh("git", "log", "--all", "-p", "--format=", "--", "done.txt", cwd=self.room / "app").stdout}; row |= self.asked_after(row, "It " + ("holds." if row["done"] else "does not hold.")); row["done"] and shutil.rmtree(self.room, ignore_errors=True); return row  # the room of one that failed stays, with its logs
     base = tomllib.loads((SPECS / self.task / "task.toml").read_text())["metadata"]["base_commit_hash"]
     patch = subprocess.run(["git", "diff", "--binary", base, "HEAD"], cwd=self.room / "app", capture_output=True).stdout; (self.kept / "model.patch").write_bytes(patch)
     row["open_edits"] = len(sh("git", "status", "--porcelain", cwd=self.room / "app").stdout.splitlines())
     for n, path in enumerate(self.logs()): shutil.copy(path, self.kept / f"log{n or ''}")
     row |= used(self, row["t"]); why = self.broken(row); row |= {"broken": why} if why else {}; note(STORE / "unjudged.jsonl", row)
     row |= {k: v for k, v in judge(self.task, patch, ROOMS / "judge" / self.id).items() if k in ("reward", "f2p_passed", "f2p_total", "p2p_passed", "p2p_total")}
+    row |= self.asked_after(row, f"Hidden tests judged it: {row.get('f2p_passed')} of the {row.get('f2p_total')} for what was asked pass, and {row.get('p2p_passed')} of the {row.get('p2p_total')} for what stood before.")
     note(RUNS, row); shutil.copy(ROOMS / "judge" / self.id / "said.txt", self.kept / "judge.txt")
     for part in (self.room, ROOMS / "judge" / self.id): shutil.rmtree(part, ignore_errors=True)
     return row
@@ -446,7 +516,7 @@ def replies(log):
 
 def used(run, since=0):
   """The calls of a run with their tokens, at the price of the list. A run that was taken away gave its name to the next, so what came before this one began is not its own."""
-  if run.model == "flash": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
+  if run.model != "sonnet": rows = [(c.get("input") or 0, c.get("cached") or 0, c.get("output") or 0) for c in lines(CALLS) if c["trial"] == run.id and c.get("status") == 200 and c["t"] > since - 1]
   elif run.harness == "furb": rows = [row for log in run.logs() for row in replies(log)]
   else:
     seen = {}
@@ -477,8 +547,9 @@ def served(names):
 
 
 def dearest(names):
-  """What runs of these harnesses cost at most: each as the dearest of its harness on this model until now, and one that never ran as the dearest of all."""
-  seen = [(row["harness"], row["usd"]) for row in lines(RUNS) if row["model"] == given["model"] and row.get("usd")]; most = max((usd for _, usd in seen), default=1)
+  """What runs of these harnesses cost at most: each as the dearest of its harness on this model until now, and one that never ran as the dearest of all, or as the most tokens of a run on any model at the price of this one."""
+  every = [row for row in lines(RUNS) if row.get("usd")]; seen = [(row["harness"], row["usd"]) for row in every if row["model"] == given["model"]]
+  most = max((usd for _, usd in seen), default=max((price(given["model"], row["input"], row["cached"], row["output"]) for row in every), default=1))
   return sum(max((usd for one, usd in seen if one == name), default=most) for name in names)
 
 
@@ -492,7 +563,8 @@ def smoke(harnesses):
 
 
 def play(rounds, harnesses):
-  names, tasks = harnesses.split(","), asked(); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
+  names, tasks, cannot = harnesses.split(","), asked(), CANNOT.get(given["model"], {}); had = collections.Counter((row["harness"], row["task"]) for row in shown(tasks)); todo = [(name, task) for n in range(int(rounds)) for task in tasks for name in names if had[name, task] <= n]; cost, paid = dearest([name for name, _ in todo]), spent()
+  if never := [f"{name}: {cannot[name]}" for name in names if name in cannot]: sys.exit(f"no run on {given['model']} of " + "; ".join(never))
   if paid + cost > BOUND: sys.exit(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent: play fewer, or let BENCH_BOUND name another bound")
   print(f"{len(todo)} runs cost {cost:.2f} dollars at most, and {paid:.2f} of {BOUND:g} are spent", flush=True); port = served(names)
   def one(pair):
@@ -562,6 +634,7 @@ def why(*runs):
         cost["its own programs" if re.fullmatch(r"reply\d+", name) else "the request" if name.startswith(("ask", "room", "@")) else "told a second time" if len(own) > 3 and len(own & seen) > 0.6 * len(own) else "long results, over 2,000 tokens" if len(text) > 6400 and "reply" in name else "results" if "reply" in name else f"told by {name.split()[0].rstrip('0123456789')}"] += each * len(text); seen |= own
   for cause, n in cost.most_common(): print(f"{n / cost.total():6.1%} {n:12,.0f}  {cause}")
   print(dict(count))
+  for path in [STORE / "runs" / run / "after.txt" for run in runs]: path.exists() and print(f"\n{path.parent.name} was asked what of furb held it up:\n{path.read_text(errors='replace').strip()}")
 
 
 def table():
@@ -578,10 +651,11 @@ def table():
     both = [(statistics.mean(map(key, of("furb", task))), statistics.mean(map(key, of(name, task)))) for task in tasks if of(name, task) and of("furb", task)]
     return math.exp(statistics.mean(math.log(a / b) for a, b in both)) if both else math.nan
   used = {"tokens": lambda row: row["input"] + row["output"], "new and written tokens": lambda row: row["input"] - row["cached"] + row["output"], "dollars": lambda row: row["usd"], "seconds": lambda row: row["s"]}
-  wrong, losses = [], []
+  wrong, losses, cannot = [], [], CANNOT.get(given["model"], {})
   print(f"| {given['model']} | solved | rate, and where it lies | the board on these tasks | the whole board | {' | '.join(task.split('-')[0] for task in tasks)} | tokens | new and written | dollars | seconds | calls |\n|{'---|' * (len(tasks) + 10)}")
   for name in sorted(HARNESSES, key=lambda name: -statistics.mean(row["reward"] for row in of(name)) if of(name) else 1):
     mine, public = of(name), {"claude": "claude-code"}.get(name, name); there = [known["tasks"][task][public] for task in tasks if public in known["tasks"].get(task, {})]; whole = known["whole"].get(public)
+    if name in cannot: print(f"| {name} | no run: {cannot[name]} |{' |' * (len(tasks) + 8)}"); continue
     if lacks := [task for task in tasks if not of(name, task)]: wrong.append(f"{name} has no run of {', '.join(lacks) if mine else 'any task'}")
     beside = [likely(*map(sum, zip(*there))) if there else "not there", f"{whole['macro']:.0%} [{whole['ci'][0]:.0%} {whole['ci'][1]:.0%}], rank {whole['rank']}" if whole else "not there"]
     if not mine: print(f"| {name} | never played | | {' | '.join(beside)} |{' |' * (len(tasks) + 5)}"); continue
@@ -648,7 +722,7 @@ def chosen(option, known):
   return names
 
 
-given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token"}
+given = {"model": "sonnet", "tasks": "", "at-once": "6", "furb": str(STORE / "bin/furb"), "root": "", "label": "", "token": "~/.config/furb/main.token", "login": "~/.config/furb/auth/codex.json"}
 if __name__ == "__main__":
   words, todo = [], sys.argv[1:]
   while todo:
