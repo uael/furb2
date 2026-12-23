@@ -1,7 +1,8 @@
 //! look: what a client asks to see and no log holds, such as the names that its input completes. It runs on a thread of the pool, since it blocks.
-use crate::{act::Files, config::Config, files::{self, Answer, Places}};
+use crate::config::Config;
+use furb_machine::files::{self, Places, Wanted};
 use serde_json::{Value, json};
-use std::{fs, path::Path, process::Command};
+use std::{collections::HashMap, fs, path::Path, process::Command};
 
 /// The most paths of an answer, and the most that a walk outside a repository goes through.
 const MOST: usize = 200;
@@ -14,14 +15,14 @@ pub(crate) enum Look {
 }
 
 /// The name of what is seen, with its value.
-pub(crate) fn look(places: &Places, config: &Config, look: Look) -> Answer<(&'static str, Value)> {
+pub(crate) fn look(places: &Places, config: &Config, look: Look) -> (&'static str, Value) {
   match look {
     Look::Files { patterns, most } => {
-      let wanted: Files = serde_json::from_value(json!(["files", null, patterns, {}, most, "."])).map_err(|why| why.to_string())?;
-      Ok(("files", files::files(places, &wanted).value))
+      let wanted = Wanted { patterns, known: HashMap::new(), most, cwd: ".".to_owned() };
+      ("files", files::find(places, &wanted).value)
     }
-    Look::Paths(word) => Ok(("paths", json!(paths(&places.folder, &word)))),
-    Look::Models => Ok(("models", config.models(&places.home))),
+    Look::Paths(word) => ("paths", json!(paths(&places.folder, &word))),
+    Look::Models => ("models", config.models(&places.home)),
   }
 }
 

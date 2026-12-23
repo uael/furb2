@@ -3,7 +3,8 @@
 //! An event goes out in the step of a key or a click, or when the very same line began in such a step before: after a link that broke, or
 //! after a window that was killed, it goes again. The host alone knows this, in its memory and in a file that no heap reaches, so no part
 //! can claim that an event began with a key.
-use crate::{fault::{Fault, Result}, files};
+use crate::fault::{Fault, Result};
+use furb_machine::files;
 use serde_json::Value;
 use std::{fs, path::PathBuf};
 
@@ -14,6 +15,7 @@ const MOST: usize = 500;
 
 pub(super) struct Sent {
   path: PathBuf,
+  who: String,
   lines: Vec<Value>,
   /// The one event that a key or a click allowed for later, without its words, and until when.
   promise: Option<(Value, f64)>,
@@ -21,14 +23,14 @@ pub(super) struct Sent {
 
 impl Sent {
   /// What this file holds of the windows before. A file that cannot be read lets nothing through, and each such line comes back to its person.
-  pub(super) fn open(path: PathBuf) -> Self {
+  pub(super) fn open(path: PathBuf, who: String) -> Self {
     let lines = fs::read(&path).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or_default();
-    Self { path, lines, promise: None }
+    Self { path, who, lines, promise: None }
   }
 
   /// Whether a line may go to the session as this person. A line with no key is no event, and a session refuses one that would be.
-  pub(super) fn takes(&mut self, acting: bool, who: &str, line: &Value, now: f64) -> Result<bool> {
-    if line.get("who").is_some_and(|named| named != who) {
+  pub(super) fn takes(&mut self, acting: bool, line: &Value, now: f64) -> Result<bool> {
+    if line.get("who").is_some_and(|named| named != &self.who) {
       return Ok(false);
     }
     if key(line).is_empty() || self.lines.contains(line) {
@@ -83,16 +85,16 @@ mod tests {
   fn only_a_step_of_a_person_begins_an_event_and_it_goes_again_after_a_restart() {
     let path = env::temp_dir().join(format!("furb-sent-{}.json", process::id()));
     let (one, other) = (json!({"key": "a.1", "say": "hi"}), json!({"key": "a.1", "say": "ho"}));
-    let mut sent = Sent::open(path.clone());
-    assert!(!sent.takes(false, "ada", &one, 0.0).unwrap());
-    assert!(sent.takes(true, "ada", &one, 0.0).unwrap());
-    let mut sent = Sent::open(path.clone());
-    assert!(sent.takes(false, "ada", &one, 0.0).unwrap());
-    assert!(!sent.takes(false, "ada", &other, 0.0).unwrap(), "a known key lets no other words through");
-    assert!(sent.takes(false, "ada", &json!({"who": "ada", "facts": 0}), 0.0).unwrap());
-    assert!(!sent.takes(true, "ada", &json!({"who": "bob", "facts": 0}), 0.0).unwrap());
+    let mut sent = Sent::open(path.clone(), "ada".to_owned());
+    assert!(!sent.takes(false, &one, 0.0).unwrap());
+    assert!(sent.takes(true, &one, 0.0).unwrap());
+    let mut sent = Sent::open(path.clone(), "ada".to_owned());
+    assert!(sent.takes(false, &one, 0.0).unwrap());
+    assert!(!sent.takes(false, &other, 0.0).unwrap(), "a known key lets no other words through");
+    assert!(sent.takes(false, &json!({"who": "ada", "facts": 0}), 0.0).unwrap());
+    assert!(!sent.takes(true, &json!({"who": "bob", "facts": 0}), 0.0).unwrap());
     sent.keeps(Some(&json!({})));
-    assert!(!sent.takes(false, "ada", &one, 0.0).unwrap());
+    assert!(!sent.takes(false, &one, 0.0).unwrap());
     fs::remove_file(path).unwrap();
   }
 
@@ -100,18 +102,18 @@ mod tests {
   fn a_promise_lets_one_event_go_to_the_reader_of_that_key_and_only_soon() {
     let path = env::temp_dir().join(format!("furb-promise-{}.json", process::id()));
     let (shape, line, other) = (json!({"key": "a.1", "for": "@bob"}), json!({"key": "a.1", "for": "@bob", "say": "hi"}), json!({"key": "a.1", "say": "hi"}));
-    let mut sent = Sent::open(path.clone());
+    let mut sent = Sent::open(path.clone(), "ada".to_owned());
     sent.promises(false, &shape, 0.0);
-    assert!(!sent.takes(false, "ada", &line, 1.0).unwrap(), "no key promised it");
+    assert!(!sent.takes(false, &line, 1.0).unwrap(), "no key promised it");
     sent.promises(true, &shape, 0.0);
-    assert!(!sent.takes(false, "ada", &other, 1.0).unwrap(), "it goes to another reader");
-    assert!(!sent.takes(false, "ada", &line, 11.0).unwrap(), "it comes too late");
+    assert!(!sent.takes(false, &other, 1.0).unwrap(), "it goes to another reader");
+    assert!(!sent.takes(false, &line, 11.0).unwrap(), "it comes too late");
     sent.promises(true, &shape, 20.0);
-    assert!(sent.takes(false, "ada", &line, 21.0).unwrap());
-    assert!(!sent.takes(false, "ada", &json!({"key": "a.1", "for": "@bob", "say": "more"}), 21.0).unwrap(), "it goes once");
+    assert!(sent.takes(false, &line, 21.0).unwrap());
+    assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "more"}), 21.0).unwrap(), "it goes once");
     sent.promises(true, &shape, 30.0);
     sent.moves();
-    assert!(!sent.takes(false, "ada", &json!({"key": "a.1", "for": "@bob", "say": "late"}), 31.0).unwrap(), "he did something else since");
+    assert!(!sent.takes(false, &json!({"key": "a.1", "for": "@bob", "say": "late"}), 31.0).unwrap(), "he did something else since");
     fs::remove_file(path).unwrap();
   }
 }

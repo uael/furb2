@@ -4,7 +4,9 @@ mod draw;
 mod sent;
 mod term;
 
-use crate::{Here, fault::{Fault, Result}, files, guest::{Guest, Heap, Stopped}, log, shipped::Shipped, talk};
+use crate::{Here, fault::{Fault, Result}, shipped::Shipped, talk};
+use furb_machine::files;
+use furb_agent::{Guest, Heap, Stopped};
 use compio::runtime::Runtime;
 use draw::Painter;
 use sent::Sent;
@@ -53,6 +55,28 @@ enum Goes {
   Over,
 }
 
+/// The pointer of the mouse, which keys can move too.
+#[derive(Default)]
+struct Pointer {
+  /// Its column and its row.
+  at: (usize, usize),
+  rest: Rest,
+  /// It goes by keys: alt with up and down take it to each thing that takes a press.
+  by_key: bool,
+  /// The shape that it has.
+  shape: &'static str,
+}
+
+/// Whether the pointer rests on a thing, and whether the parts know.
+#[derive(Default)]
+enum Rest {
+  #[default]
+  Nowhere,
+  /// The parts hear of it at this time.
+  Due(f64),
+  Told,
+}
+
 struct Window<'a> {
   here: &'a Here,
   runtime: Runtime,
@@ -75,16 +99,9 @@ struct Window<'a> {
   held: Option<(usize, usize, String)>,
   /// The presses that came one after another in one place: how many, where and when.
   presses: (u32, (usize, usize), f64),
-  /// Where the pointer is, since when it rests on the name that stands there, and whether the parts know.
-  pointer: (usize, usize),
-  rests: Option<f64>,
-  told: bool,
+  pointer: Pointer,
   /// The color of the paper, which a new heap must know too.
   paper: Option<String>,
-  /// The pointer goes by keys: alt with up and down take it to each thing that takes a press.
-  by_key: bool,
-  /// The shape that the pointer has.
-  shape: &'static str,
   /// How the feed moves while a drag stands at an edge of it, and when it moves next.
   pull: Option<(i32, f64)>,
   /// The pointer changed what a frame shows, and no part has to run for it.
@@ -133,7 +150,7 @@ fn texts(here: &Here) -> Result<Texts> {
 
 /// A heap that has seen nothing yet. The first one of a text takes a second, and each later one comes from its image.
 fn fresh(here: &Here, runtime: &Runtime, guest: &Guest, texts: &Texts) -> Result<Heap> {
-  let path = here.shipped.home.join("images").join(format!("{}.window.{}", log::digest(texts.base.as_bytes()), guest.name()));
+  let path = here.shipped.home.join("images").join(format!("{}.window.{}", files::digest(texts.base.as_bytes()), guest.name()));
   runtime.block_on(async {
     let image = match fs::read(&path) {
       Ok(image) => image,
@@ -160,7 +177,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: (0, 0), rests: None, told: false, paper: None, by_key: false, shape: "", pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.session.join(format!("sent.{}.json", who()))) };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, pull: None, redraw: false, kept, shut: BTreeMap::new(), goes: Goes::On, build: built(), sent: Sent::open(here.session.join(format!("sent.{}.json", who())), who()) };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -290,7 +307,12 @@ impl Window<'_> {
     if let Link::Down { next, .. } = &self.link {
       due = due.min(*next);
     }
-    due = [self.rests, self.pull.map(|(_, at)| at)].into_iter().flatten().fold(due, f64::min);
+    if let Rest::Due(at) = self.pointer.rest {
+      due = due.min(at);
+    }
+    if let Some((_, at)) = self.pull {
+      due = due.min(at);
+    }
     let wait = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault::Refused(why.to_string()))?;
     let mut both = vec![PollFd::new(self.term.stdin(), PollFlags::IN)];
     if let Link::Up { stream, out, .. } = &self.link {
@@ -327,19 +349,19 @@ impl Window<'_> {
       self.painter.mark(None);
     }
     if let Input::Key(name) = &input {
-      let by = mem::take(&mut self.by_key);
+      let by = mem::take(&mut self.pointer.by_key);
       match name.as_str() {
         "alt+up" | "alt+down" => {
-          self.by_key = true;
-          let (x, y) = if by { self.pointer } else { (0, if name == "alt+up" { self.painter.end() } else { 0 }) };
+          self.pointer.by_key = true;
+          let (x, y) = if by { self.pointer.at } else { (0, if name == "alt+up" { self.painter.end() } else { 0 }) };
           let found = self.painter.beside(x, y, name == "alt+down");
-          self.pointer = found.unwrap_or(self.pointer);
+          self.pointer.at = found.unwrap_or(self.pointer.at);
           return found.is_none().then(|| json!(["pull", if name == "alt+up" { 3 } else { -3 }]));
         }
-        "enter" if by => return Some(json!(["click", self.painter.at(self.pointer.0, self.pointer.1), self.pointer.0, self.pointer.1])),
-        "tab" if by => return Some(json!(["menu", self.painter.at(self.pointer.0, self.pointer.1), self.pointer.0, self.pointer.1])),
+        "enter" if by => return Some(json!(["click", self.painter.at(self.pointer.at.0, self.pointer.at.1), self.pointer.at.0, self.pointer.at.1])),
+        "tab" if by => return Some(json!(["menu", self.painter.at(self.pointer.at.0, self.pointer.at.1), self.pointer.at.0, self.pointer.at.1])),
         _ if by => {
-          self.pointer = (usize::MAX, usize::MAX);
+          self.pointer.at = (usize::MAX, usize::MAX);
           if name == "esc" {
             return None;
           }
@@ -364,7 +386,7 @@ impl Window<'_> {
   /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text. The text that a person types is
   /// the exception: there a press sets the caret, and its parts mark what a drag went over.
   fn moused(&mut self, what: &str, x: usize, y: usize) -> Option<Value> {
-    self.pointer = (x, y);
+    self.pointer.at = (x, y);
     let name = self.painter.at(x, y).to_owned();
     match (what, self.held.clone()) {
       ("down", _) => {
@@ -383,7 +405,7 @@ impl Window<'_> {
         }
       }
       ("drag", Some((_, _, from))) if from.starts_with("caret ") => return name.strip_prefix("caret ").map(|at| json!(["caret", at.parse::<usize>().unwrap_or(0), "drag"])),
-      ("drag", Some((_, _, from))) if from == "bar" => return self.painter.along(y).map(|part| json!(["bar", part])),
+      ("drag", Some((_, _, from))) if from == "bar" => return self.painter.along(y).map(|(at, of)| json!(["bar", at, of])),
       ("drag", Some(_)) => {
         let pull = self.painter.drag(y, x);
         self.pull = (pull != 0).then(|| (pull, self.pull.map_or_else(now, |(_, at)| at)));
@@ -395,7 +417,7 @@ impl Window<'_> {
           return None;
         }
         if from == "bar" {
-          return self.painter.along(y).map(|part| json!(["bar", part]));
+          return self.painter.along(y).map(|(at, of)| json!(["bar", at, of]));
         }
         let text = self.painter.picked();
         self.redraw = true;
@@ -414,26 +436,26 @@ impl Window<'_> {
 
   /// What follows from where the pointer is now: how it looks, what it stands on, and what the parts hear of it.
   fn moved(&mut self) -> Option<Value> {
-    let (x, y) = self.pointer;
+    let (x, y) = self.pointer.at;
     let name = if self.held.is_some() { String::new() } else { self.painter.at(x, y).to_owned() };
     let shape = if name.starts_with("caret ") { "text" } else if name.is_empty() || name.starts_with("tell ") { "default" } else { "pointer" };
-    if self.held.is_none() && shape != self.shape {
-      self.shape = shape;
+    if self.held.is_none() && shape != self.pointer.shape {
+      self.pointer.shape = shape;
       self.term.write(format!("\x1b]22;{shape}\x1b\\").as_bytes()).ok()?;
     }
     if !self.painter.hover(&name) {
       return None;
     }
     self.redraw = true;
-    self.rests = (!name.is_empty() && !name.starts_with("caret ")).then(|| now() + REST);
-    mem::take(&mut self.told).then(|| json!(["rest", ""]))
+    let rest = if name.is_empty() || name.starts_with("caret ") { Rest::Nowhere } else { Rest::Due(now() + REST) };
+    matches!(mem::replace(&mut self.pointer.rest, rest), Rest::Told).then(|| json!(["rest", ""]))
   }
 
   /// What time alone brings: the pointer rests on something, or a drag at an edge pulls the feed on.
   fn passed(&mut self, now: f64) -> Option<Value> {
-    if self.rests.is_some_and(|at| at <= now) {
-      (self.rests, self.told) = (None, true);
-      return Some(json!(["rest", self.painter.at(self.pointer.0, self.pointer.1)]));
+    if let Rest::Due(at) = self.pointer.rest && at <= now {
+      self.pointer.rest = Rest::Told;
+      return Some(json!(["rest", self.painter.at(self.pointer.at.0, self.pointer.at.1)]));
     }
     let (rows, at) = self.pull.filter(|(_, at)| *at <= now)?;
     self.pull = Some((rows, at.max(now - PULL) + PULL));
@@ -562,7 +584,7 @@ impl Window<'_> {
     let one = act.get(1).unwrap_or(&Value::Null);
     match act.get(0).and_then(Value::as_str).unwrap_or_default() {
       "send" => {
-        if !self.sent.takes(acting, &who(), one, now())? {
+        if !self.sent.takes(acting, one, now())? {
           self.next.push(json!(["line", {"refused": one.get("key"), "why": "a part tried to speak for you with no key or click of yours"}]).to_string());
         } else if let Link::Up { out, .. } = &mut self.link {
           out.extend_from_slice(format!("{one}\n").as_bytes());

@@ -68,8 +68,8 @@ def room():
   if len(seen) < 2 * me.height: more()
   old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and me.first > 1 else []
   tall, below = spanned()
-  total, high = sum(tall), me.height - 6
-  bar = {"bar": [(total - below - high) / total, high / total]} if total > high and items else {}
+  total, high = sum(tall), max(me.height - 6, 1)
+  bar = {"bar": [max(total - below - high, 0), high, total]} if total > high and items else {}
   return feed(old + [[i.key, node] for i in seen[-2 * me.height:] if (node := show(i.sort, i))], skip, seek=now.seek or "", hold=now.hold, left=edge(), inset=edge(), **bar)
 
 @on("grown")
@@ -119,11 +119,15 @@ def _(): scroll(-3)
 @key("ctrl+end")
 def _(): where.at, where.skip = None, 0
 
+def signed():
+  """The signs that kits complete, each with what it names: the name of its function."""
+  return [(sign, f.__name__) for sign, f in sorts("complete").items() if len(sign) == 1 and sign not in "/@"]
+
 @part("welcome")
 def welcome():
   model = minds.get("main", {}).get("model") or ""
   shut = next((f"{model} is not ready. {m['why']}" for m in look(models=True) if fnmatch.fnmatch(model, m["name"]) and not m["ready"]), "")
-  rows = [("/", "what this session can do"), ("@", "a file, a person or a mind"), ("$", "a skill"), ("ctrl+f", "find something said")]
+  rows = [("/", "what this session can do"), ("@", "a file, a person or a mind"), *signed(), ("ctrl+f", "find something said")]
   return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else None,
     *[text((what, "dim"), lead=(f"{sign:<8}", "accent")) for sign, what in rows], "", text(("What you start goes on when you close this window.", "faint"))))
 
@@ -593,13 +597,9 @@ def found():
   low = at[1].lower() if at else ""
   return sorted([g for g in got if low in g[0].lower()], key=lambda g: not (g[0].lower().startswith(low) or g[0].lower().rsplit("/", 1)[-1].startswith(low)))[:200]
 
-HELP = dict(run="Run Python in the memory of the mind", bash="Run a shell command here", read="Show a file to the mind", write="Write a file", files="List the files whose names fit a pattern",
-  prompt="Ask a mind for one value", close="Answer what a mind was asked", tell="Speak in the name of the mind", forget="Let the mind drop its past changes", kit="Load a kit into the mind", reload="Take the newest text of furb and of each kit",
-  model="Choose which model answers from the next reply on", chain="Start another mind", shrink="Let the mind keep what matters of its past and drop the rest", skill="Give the mind a skill")  # what a function does for a person: its own words are for a mind
-
 def usage():
   """Each command by its name, with its words and what it does: what was used last, then those of this window, then those of the session."""
-  of = {c["name"]: (c["words"], HELP.get(c["name"]) or c["about"].split("\n")[0].split(". ")[0]) for c in me.commands.get("main", [])}
+  of = {c["name"]: (c["words"], c["about"].split("\n")[0].split(". ")[0]) for c in me.commands.get("main", [])}
   for n, f in sorts("command").items():
     of[n] = [{"name": p.name, "must": p.default is p.empty and p.kind is not p.VAR_POSITIONAL, "default": "" if p.default is p.empty else p.default} for p in inspect.signature(f).parameters.values()], (inspect.getdoc(f) or "").split("\n")[0]
   used = [*dict.fromkeys(p[1:].split(" ")[0] for p in reversed(past.said) if p[:1] == "/")]
@@ -683,7 +683,7 @@ def foot():
   if a := turned(): return hints(*[("↑ ↓", "choose", "")] * bool(picks(a)), ("enter", "answers", "enter"), ("esc", "writes a message instead", "esc"))
   if where.at is not None: return hints(("ctrl+end", "↓ to the end", "ctrl+end"), ("pageup", "further back", "pageup"), ("ctrl+f", "find", "ctrl+f"))
   if going() and not draft.text: return hints(("esc esc", "stop", ""), ("ctrl+f", "find", "ctrl+f"), ("/", "commands", "type /"))
-  return hints(("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter"), ("/", "commands", "type /"), ("@", "files", "type @"), ("$", "skills", "type $"), ("ctrl+f", "find", "ctrl+f"))
+  return hints(("enter", "send", "enter"), ("shift+enter", "new line", "shift+enter"), ("/", "commands", "type /"), ("@", "files", "type @"), *[(sign, what, f"type {sign}") for sign, what in signed()], ("ctrl+f", "find", "ctrl+f"))
 
 def rows():
   """The row of the caret, and where each row of the input begins, as they were last drawn."""
@@ -1021,10 +1021,10 @@ def spanned():
   return tall, 0 if where.at is None else sum(tall[where.at + 1:]) + where.skip
 
 @on("bar")
-def dragged(part_):
+def dragged(row_, of):
   tall, _ = spanned()
   high, total = me.height - 6, sum(tall)
-  below = round((1 - part_) * max(total - high, 0))
+  below = round((of - row_) / of * max(total - high, 0))
   if below <= 0: where.at, where.skip = None, 0; return
   at = len(items) - 1
   while at > 0 and below >= tall[at]: below -= tall[at]; at -= 1

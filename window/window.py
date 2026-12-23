@@ -12,7 +12,8 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
   @on("fact")          hears each event of that kind.
   @click("bed")        runs at a press on a thing that a part drew with on="bed 3", and gets "3". @tip("bed") says what the foot tells while the
                        pointer rests there, and @menu("bed") gives the [label, function] pairs of the second button. The window lights it.
-  @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
+  @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. The foot shows the sign
+                       with the name of the function. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, sys, time, traceback, types
 

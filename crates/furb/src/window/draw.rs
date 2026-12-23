@@ -21,6 +21,8 @@ const SPACED: u16 = 512;
 const MARKS: [(&str, u16, u8); 6] = [("bold", BOLD, 1), ("dimmed", DIM, 2), ("italic", ITALIC, 3), ("under", UNDER, 4), ("strike", STRIKE, 9), ("reverse", REVERSE, 7)];
 const NEWLINE: u32 = 10;
 const SPACE: u32 = 32;
+/// The bar beside the feed. It stands beside empty rows of a text too, so it says nothing of what a row is.
+const BAR: u32 = 0x2590;
 /// The second half of a wide cell.
 const HALF: u32 = 0;
 /// A glyph from here on names a sign of several characters.
@@ -63,8 +65,8 @@ pub(crate) struct Painter {
   ids: Vec<Id>,
   before: Vec<Id>,
   top: usize,
-  /// The bar beside the feed: where it begins and how long it is, as parts of the whole, with the name of a press on it.
-  bar: Option<(f64, f64, String)>,
+  /// The bar beside the feed: how many rows stand above the screen, how many on it, and how many there are.
+  bar: Option<(usize, usize, usize)>,
   /// What stands over the frame: a column, a row and its lines.
   floats: Vec<(usize, usize, Vec<Line>)>,
   /// The name under the pointer.
@@ -273,10 +275,10 @@ impl Painter {
     one.map(|(x, y, _)| (*x, *y))
   }
 
-  /// How far down the feed a row of the screen stands, as a part of the whole.
-  pub(crate) fn along(&self, y: usize) -> Option<f64> {
+  /// How far down the feed a row of the screen stands: so many rows, of so many.
+  pub(crate) fn along(&self, y: usize) -> Option<(usize, usize)> {
     let tall = self.ids.len().checked_sub(1).filter(|tall| *tall > 0)?;
-    Some(y.saturating_sub(self.top).min(tall) as f64 / tall as f64)
+    Some((y.saturating_sub(self.top).min(tall), tall))
   }
 
   /// Mark the word at this place, or the whole line that stands there.
@@ -352,13 +354,13 @@ impl Painter {
         if cell.style.marks & ASIDE == 0 {
           self.put(&mut text, cell.glyph);
         } else {
-          aside |= cell.glyph != SPACE;
+          aside |= cell.glyph != SPACE && cell.glyph != BAR;
           text.push(' ');
         }
         on |= cell.style.marks & (ON | SPACED);
       }
       let lead = line.iter().filter(|cell| cell.glyph != HALF).take_while(|cell| cell.glyph == SPACE || cell.style.marks & ASIDE != 0).count();
-      if !marks.is_empty() && !(aside && text.trim().is_empty()) {
+      if !(marks.is_empty() || aside && text.trim().is_empty()) {
         rows.push((text.trim_end().to_owned(), on, lead, marks.start));
       }
     }
@@ -720,10 +722,9 @@ impl Painter {
       ids.resize(high, (String::new(), 0));
       self.ids = ids;
     }
-    if let Some([from, size]) = opts.get("bar").and_then(Value::as_array).map(Vec::as_slice)
-      && let (Some(from), Some(size)) = (from.as_f64(), size.as_f64())
-    {
-      self.bar = Some((from.clamp(0.0, 1.0), size.clamp(0.0, 1.0), "bar".to_owned()));
+    let bar = |at: usize| opts.get("bar").and_then(|bar| bar.get(at)).and_then(Value::as_u64).and_then(|rows| usize::try_from(rows).ok());
+    if let (Some(from), Some(size), Some(of @ 1..)) = (bar(0), bar(1), bar(2)) {
+      self.bar = Some((from, size, of));
     }
     let (sought, found) = (word(opts, "seek").to_lowercase(), self.look("found"));
     if !sought.is_empty() {
@@ -789,8 +790,13 @@ impl Painter {
         }
       }
     }
-    let below = rows.len().saturating_sub(top + most);
-    for (hidden, sign, line) in [(top, "↑", 0), (below, "↓", lines.len().saturating_sub(1))] {
+    self.beyond(&mut lines, (top, rows.len().saturating_sub(top + most)), wide);
+    lines
+  }
+
+  /// Say at the ends of a text how many of its rows stand above and below what is seen.
+  fn beyond(&mut self, lines: &mut [Line], (above, below): (usize, usize), wide: usize) {
+    for (hidden, sign, line) in [(above, "↑", 0), (below, "↓", lines.len().saturating_sub(1))] {
       if hidden > 0 && let Some(line) = lines.get_mut(line) {
         let told = self.said(&format!(" {sign} {hidden}"), "dim");
         let mut cut = clip(line, wide.saturating_sub(span(&told))).to_vec();
@@ -799,7 +805,6 @@ impl Painter {
         *line = cut;
       }
     }
-    lines
   }
 
   fn grid(&mut self, node: &Value, opts: &Value, wide: usize) -> Vec<Line> {
@@ -855,14 +860,14 @@ impl Painter {
       row
     };
     let mut base: Vec<Line> = lines.iter().map(|line| grid(line, wide)).collect();
-    if let Some((from, size, name)) = self.bar.take() {
-      let (style, on) = (self.look("line"), self.name(&name));
+    if let Some((from, size, of)) = self.bar.take() {
+      let (style, on) = (self.look("line"), self.name("bar"));
       let tall = self.ids.len();
-      let long = (size * tall as f64).ceil().max(2.0) as usize;
-      let from = ((from * tall as f64) as usize).min(tall.saturating_sub(long));
+      let long = size.saturating_mul(tall).div_ceil(of).max(2);
+      let from = (from.saturating_mul(tall) / of).min(tall.saturating_sub(long));
       for (at, row) in base.iter_mut().skip(self.top).take(tall).enumerate() {
         if let Some(cell) = row.last_mut() {
-          *cell = Cell { glyph: if (from..from + long).contains(&at) { u32::from('▐') } else { SPACE }, style: Style { marks: ASIDE, ..style }, on, wide: 1 };
+          *cell = Cell { glyph: if (from..from + long).contains(&at) { BAR } else { SPACE }, style: Style { marks: ASIDE, ..style }, on, wide: 1 };
         }
       }
     }
@@ -891,7 +896,7 @@ impl Painter {
       if live {
         for cell in &mut row {
           if usize::from(cell.on).checked_sub(1).and_then(|on| self.names.get(on)).is_some_and(|name| *name == self.over) {
-            cell.style = if cell.glyph == u32::from('▐') { Style { ink: self.look("accent").ink, ..cell.style } } else { cell.style.with(over) };
+            cell.style = if cell.glyph == BAR { Style { ink: self.look("accent").ink, ..cell.style } } else { cell.style.with(over) };
           }
         }
       }

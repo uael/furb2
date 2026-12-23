@@ -1,5 +1,6 @@
 //! act: what a mind asks of the world. Each act is read from its text once, into a type that needs no second check.
-use crate::{files::Answer, log::kind};
+use furb_machine::files::{Answer, Wanted};
+use furb_log::kind;
 use serde::{Deserialize, de::IgnoredAny};
 use serde_json::{Value, value::RawValue};
 use std::collections::HashMap;
@@ -42,10 +43,18 @@ acts! {
   "close" Close { id: String, value: Value }
   "stop" Stop { id: String }
   "tell" Tell { to: String, about: Value, text: Value }
-  "mind" Mind { label: String, source: String, model: Value }
+  "mind" Mind { name: String, source: String, model: Value, #[serde(default)] given: Value }
+  "minds" Minds {}
+  "retire" Retire { name: String }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
   "cost" Cost {}
+}
+
+impl From<Files> for Wanted {
+  fn from(Files { patterns, known, most, cwd, .. }: Files) -> Self {
+    Self { patterns, known, most, cwd }
+  }
 }
