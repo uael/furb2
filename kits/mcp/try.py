@@ -5,7 +5,7 @@
 # when = "after"
 # reads = ["kits/mcp"]
 # ///
-import base64, glob, hashlib, http.server, json, os, re, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
+import base64, glob, hashlib, http.server, json, os, re, shlex, shutil, signal, subprocess, sys, tempfile, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -35,6 +35,10 @@ def answer(said, token):
     return {'result': {'isError': True, 'content': [{'type': 'text', 'text': 'b cannot be counted'}]}}
   if given.get('by') == 9:
     time.sleep(1)
+  if given.get('by') == 10:  # it hangs, and does not hear that its stdin closed
+    with open(os.path.join(sys.argv[2], 'hangs'), 'w') as file:
+      file.write(str(os.getpid()))
+    time.sleep(12)
   state['calls'] += 1
   return {'result': {'content': [], 'structuredContent': {'calls': state['calls'], 'token': token}}}
 
@@ -115,13 +119,15 @@ class Web(http.server.BaseHTTPRequestHandler):
 US = '%s %s serve' % (sys.executable, os.path.abspath(__file__))
 PIPE = {'name': 'pipe', 'command': US, 'token': {'env': 'HELD'}, 'variable': 'TRY_TOKEN'}
 AT = {'name': 'at', 'url': '{at}', 'token': {'env': 'HELD'}}
+# One call hangs, and another one starts the server anew. & means that the next call does not wait for this one.
+HANGS = [(['&', 'call', 'pipe', 'count'], {'by': 10}, 1, 'pipe: the server was started anew, so this call has no result'), (['anew', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')]
 # Each case: its calls as (words, given, exit, what stdout is or stderr holds), and a fault as (old, new).
 CASES = {
   'servers': ([(['servers'], {}, 0, r'^pipe: .*serve \S+ \(kits.mcp.servers\)\nat: http.*\nfile: \S+ .*mcp.json\)\n$')], ("found.setdefault(name, (one, os.path", "found.get(name, (one, os.path")),
   'tools': ([(['tools', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$')], ("name not in must)", "0)")),
   'pages of tools': ([(['tools', 'at'], {}, 0, r'\ncount\(')], ("if not got.get('nextCursor'):", "if True:")),
   'image': ([(['call', 'pipe', 'take-shot'], {'of': 'it'}, 0, r'^of it\n\[image/png: (\S+\.png)\]\n$')], ("raw = base64.b64decode(data)", "raw = data")),
-  'one process': ([(['call', 'pipe', 'count'], {}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 2,')], ("      door.connect(path)\n      return door\n    except", "      raise OSError\n    except")),
+  'one process': ([(['call', 'pipe', 'count'], {}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 2,')], ("      if not anew:\n        return door\n", "")),
   'a token': ([(['call', 'pipe', 'count'], {}, 0, '"token": "secret-1"')], ("env[one.get('variable') or 'TOKEN'] =", "env['OTHER'] =")),
   'an address': ([(['call', 'at', 'count'], {}, 0, '"token": "web"'), (['ask', 'at', 'resources/list'], {}, 0, '"x:y"')], ("self.heads['Mcp-Session-Id'] = ", "self.last = ")),
   'no sign-in': ([(['tools', 'closed'], {}, 1, '401: who are you It wants a sign-in')], ("SIGN_IN * (why.code in (401, 403))", "''")),
@@ -139,6 +145,10 @@ CASES = {
   'given': ([(['given'], {}, 0, r'^pipe: 2 tools\ngone: it cannot be reached: none-such does not start: No such file or directory\n$'), (['servers'], {}, 0, r'^pipe: \S+ .*\(for you alone\)\ngone: none-such \(for you alone\)\nat: ')], ("if file else {}", "if False else {}")),
   'given as it is': ([(['call', 'pipe', 'count'], {}, 0, r'"token": "\$\{NONE:-x\}"')], ("one if where == ALONE else filled(one)", "filled(one)")),
   'given late': ([(['given'], {}, 0, '^late: no answer in 1 s')], ("one.join(max(0, until - time.time()))", "one.join()")),
+  'anew': ([(['call', 'pipe', 'count'], {}, 0, '"calls": 1,'), (['anew', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("listed(one, what == 'anew')", "listed(one)")),
+  'anew while it hangs': (HANGS, ("os.killpg(self.child.pid, signal.SIGKILL)", "self.child.kill()")),
+  'anew tells who waits': (HANGS, ("held.ended = 'the server was started anew, so this call has no result'", "pass")),
+  'anew with none held': ([(['anew', 'pipe'], {}, 0, '^' + re.escape(LINES) + '$'), (['anew', 'gone'], {}, 1, 'gone: none-such does not start')], ("    except OSError:\n      pass\n    door.close()", "    except ValueError:\n      pass\n    door.close()")),
   'idle': ([(['call', 'pipe', 'count'], {'by': 9}, 0, '"calls": 1,'), (['call', 'pipe', 'count'], {}, 0, '"calls": 1,')], ("time.time() - state['last'] < IDLE", "True")),
 }
 
@@ -150,6 +160,8 @@ def wrong(program, case, at, place):
   with open(os.path.join(folder, '.mcp.json'), 'w') as file:
     json.dump({'mcpServers': {'file': {'command': sys.executable, 'args': ['${NONE:-x}']}, 'pipe': {'command': 'hidden'}}}, file)
   pipe = dict(PIPE, command='%s %s' % (US, place))  # the place tells whose server it is
+  if case.startswith('anew'):
+    pipe['command'] = shlex.join(['sh', '-c', '%s %s; true' % (US, place)])  # as npx, which runs the server below itself
   servers = [pipe, dict(AT, url=at), {'name': 'closed', 'url': at}, {'name': 'gone', 'command': 'none-such'}] if case != 'servers' else [pipe, dict(AT, url=at)]
   alone = os.path.join(place, 'alone.json') if case.startswith('given') else ''
   if alone:
@@ -177,11 +189,23 @@ def wrong(program, case, at, place):
         file.write(text)
     os.chmod(os.path.join(place, 'run'), 0o755)
   env = dict(os.environ, HEAD='Bearer secret-1', HELD='secret-1', BROWSER='curl -sL -o /dev/null %s &', HOME=place, TMPDIR=place, FURB_MCP_IDLE='0.4' if case == 'idle' else '4', FURB_MCP_LATE='1' if case == 'given late' else '20')
+  hung = None
   for at_, (words, given, code, want) in enumerate(CASES[case][0]):
     if at_ and case == 'idle':
       time.sleep(1.5)
+    said = json.dumps({'servers': servers, 'given': given, 'file': alone}).encode()
+    if words[0] == '&':
+      hung = (subprocess.Popen([sys.executable, '-B', program] + words[1:], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, cwd=folder, env=env), code, want)
+      hung[0].stdin.write(said)
+      hung[0].stdin.close()
+      hung[0].stdin, until, mark = None, time.time() + 20, os.path.join(place, 'hangs')
+      while not (os.path.exists(mark) and open(mark).read()):
+        if time.time() > until:
+          return 'the call that hangs never began'
+        time.sleep(0.02)
+      continue
     try:
-      got = subprocess.run([sys.executable, '-B', program] + words, input=json.dumps({'servers': servers, 'given': given, 'file': alone}).encode(), cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
+      got = subprocess.run([sys.executable, '-B', program] + words, input=said, cwd=folder, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=30)
     except subprocess.TimeoutExpired:
       return '%s never ends' % words
     out, err = got.stdout.decode(), got.stderr.decode()
@@ -190,6 +214,15 @@ def wrong(program, case, at, place):
       return '%s: exit %s, %r, %r' % (words, got.returncode, out[-600:], err[-600:])
     if words[0] == 'sign-in' and [os.stat(path).st_mode & 0o777 for path in glob.glob(place + '/.config/furb/auth/*.json')] != [0o600]:
       return 'others can read the sign-in'
+    if hung and words[0] == 'anew':
+      out, err = [part.decode() for part in hung[0].communicate(timeout=30)]
+      if hung[0].returncode != hung[1] or not re.search(hung[2], err):
+        return 'who waited hears exit %s, %r, %r' % (hung[0].returncode, out[-600:], err[-600:])
+      try:
+        os.kill(int(open(os.path.join(place, 'hangs')).read()), 0)
+        return 'the server of before still runs'
+      except ProcessLookupError:
+        pass
     if case == 'image' and open(found[1], 'rb').read() != b'\x89PNG':
       return 'the file of the image holds something else'
 

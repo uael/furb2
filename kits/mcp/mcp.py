@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""mcp.py servers | given | tools SERVER | sign-in SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
+"""mcp.py servers | given | tools SERVER | anew SERVER | sign-in SERVER | call SERVER TOOL | ask SERVER METHOD, with {"servers": [...], "given": {...}, "file": ""} on stdin.
 
 Each server is held by a process of its own, `mcp.py hold`, so a browser or a login that it keeps outlives one call. That process ends
 after ten minutes with no call. Its door stands in a folder that this person alone can open. A token goes through a pipe, never through
 a word of a command, and no line that this program prints holds one."""
-import base64, contextlib, fcntl, glob, hashlib, http.server, json, os, re, secrets, shlex, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
+import base64, contextlib, fcntl, glob, hashlib, http.server, json, os, re, secrets, shlex, signal, socket, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 try:
   import tomllib
 except ImportError:  # Python before 3.11 has one only inside its pip
@@ -20,6 +20,7 @@ VERSION = '2025-06-18'  # what this program speaks. A server answers with the on
 FOLDER = '/tmp/furb-mcp-%d' % os.getuid()  # a path for a door may not be long
 AUTH = '~/.config/furb/auth'  # where each sign-in stands, in a file that this person alone can read
 SIGN_IN = ' It wants a sign-in: mcp(its name, sign_in=True) opens the browser for a person. Or its token goes into the setting kits.mcp.servers'
+ANEW = {'method': 'furb/anew'}  # what the process that holds a server hears at its door in place of a request for the server
 CODEX = os.path.join(os.environ.get('CODEX_HOME') or '~/.codex', 'config.toml')  # it is TOML, and holds the servers and which plugins are on
 PERSON = 500  # so many seconds a person has to sign in
 TYPES = {'string': 'str', 'integer': 'int', 'number': 'float', 'boolean': 'bool', 'null': 'None', 'object': 'dict', 'array': 'list'}
@@ -270,7 +271,7 @@ class Pipe:
     self.err = tempfile.TemporaryFile()
     self.waits, self.lock, self.ended = {}, threading.Lock(), None
     try:
-      self.child = subprocess.Popen([one['command']] + list(one.get('args') or []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env, cwd=one.get('cwd'))
+      self.child = subprocess.Popen([one['command']] + list(one.get('args') or []), stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=self.err, env=env, cwd=one.get('cwd'), start_new_session=True)
     except OSError as why:
       raise Fault('%s does not start: %s' % (one['command'], why.strerror))
     threading.Thread(target=self.hear, daemon=True).start()
@@ -290,7 +291,7 @@ class Pipe:
     self.child.wait()
     self.err.seek(0, 2)
     self.err.seek(max(0, self.err.tell() - 1500))
-    self.ended = 'the server ended with exit %s. It wrote:\n%s' % (self.child.returncode, self.err.read().decode(errors='replace').strip())
+    self.ended = self.ended or 'the server ended with exit %s. It wrote:\n%s' % (self.child.returncode, self.err.read().decode(errors='replace').strip())
 
   def write(self, said):
     with self.lock:
@@ -316,7 +317,8 @@ class Pipe:
     try:
       self.child.wait(2)
     except subprocess.TimeoutExpired:
-      self.child.kill()
+      os.killpg(self.child.pid, signal.SIGKILL)  # with what it started, since a server often runs below npx or a shell
+      self.child.wait()
 
 
 class Web:
@@ -380,7 +382,7 @@ def hold():
     held.ask({'method': 'notifications/initialized'})
   except Fault as why:
     return print('fault ' + json.dumps(str(why)), flush=True)
-  door = socket.socket(socket.AF_UNIX)
+  door, doors = socket.socket(socket.AF_UNIX), [path]
   if os.path.exists(path):
     os.remove(path)
   door.bind(path)
@@ -391,6 +393,11 @@ def hold():
   state = {'last': time.time(), 'busy': 0, 'id': 0}
   lock = threading.Lock()
 
+  def close():
+    """Take the door away, once: what stands there later is that of the next process."""
+    with contextlib.suppress(IndexError, FileNotFoundError):
+      os.remove(doors.pop())
+
   def serve(client):
     with client, client.makefile('rwb') as file:
       with lock:
@@ -400,11 +407,17 @@ def hold():
       try:
         try:
           asked = json.loads(file.readline())
-          got = held.ask(dict(asked, id=id))
+          if asked == ANEW:
+            close()
+            held.ended = 'the server was started anew, so this call has no result'
+            held.end()
+            got = {}
+          else:
+            got = held.ask(dict(asked, id=id))
         except Fault as why:
           got = {'error': {'message': str(why)}}
-          if held.ended and os.path.exists(path):
-            os.remove(path)  # the next one who asks begins anew
+          if held.ended:
+            close()  # the next one who asks begins anew
         file.write(json.dumps(got).encode() + b'\n')
         file.flush()
       except OSError:
@@ -422,8 +435,7 @@ def hold():
       continue
     client.settimeout(None)
     threading.Thread(target=serve, args=(client,), daemon=True).start()
-  if os.path.exists(path) and not held.ended:
-    os.remove(path)
+  close()
   time.sleep(0.2 if held.ended else 0)  # those who still wait hear why
   held.end()
 
@@ -431,8 +443,8 @@ def hold():
 # The process of one call.
 
 
-def reach(one, path):
-  """A connection to the process that holds a server. The first one who asks starts it, and the others wait for that."""
+def reach(one, path, anew=False):
+  """A connection to the process that holds a server. The first one who asks starts it, and the others wait for that. anew ends the one that runs before, and its server."""
   os.makedirs(FOLDER, 0o700, exist_ok=True)
   held = os.lstat(FOLDER)
   if held.st_uid != os.getuid() or held.st_mode & 0o077:
@@ -442,9 +454,15 @@ def reach(one, path):
     door = socket.socket(socket.AF_UNIX)
     try:
       door.connect(path)
-      return door
+      if not anew:
+        return door
+      door.sendall(json.dumps(ANEW).encode() + b'\n')
+      got = json.loads(door.makefile().readline() or '{}')
+      if 'error' in got:
+        raise Fault('it runs on: %s' % got['error'].get('message'))
     except OSError:
-      door.close()
+      pass
+    door.close()
     child = subprocess.Popen([sys.executable, '-B', os.path.abspath(__file__), 'hold'], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
     child.stdin.write(json.dumps([one, path]).encode() + b'\n')
     child.stdin.flush()
@@ -456,9 +474,9 @@ def reach(one, path):
     return door
 
 
-def asked(one, method, params):
+def asked(one, method, params, anew=False):
   key = hashlib.sha256(json.dumps([one, os.getcwd()], sort_keys=True).encode()).hexdigest()[:16]
-  with reach(one, '%s/%s' % (FOLDER, key)) as door, door.makefile('rwb') as file:
+  with reach(one, '%s/%s' % (FOLDER, key), anew) as door, door.makefile('rwb') as file:
     file.write(json.dumps({'method': method, 'params': params}).encode() + b'\n')
     file.flush()
     got = json.loads(file.readline() or b'{"error": {"message": "the process that holds the server was killed"}}')
@@ -494,10 +512,10 @@ def signature(tool):
   return '%s(%s)  %s' % (tool['name'], ', '.join(words), re.split(r'(?<=[.!?]) ', about)[0][:240])
 
 
-def listed(one):
+def listed(one, anew=False):
   tools, more = [], {}
   while True:
-    got = asked(one, 'tools/list', more)
+    got, anew = asked(one, 'tools/list', more, anew), False
     tools += got.get('tools') or []
     if not got.get('nextCursor'):
       return tools
@@ -558,8 +576,8 @@ def main():
   one = one if where == ALONE else filled(one)  # a program that names a server has filled it
   if what == 'sign-in':
     sign_in(one)
-  if what in ('tools', 'sign-in'):
-    print('\n'.join(map(signature, listed(one))) or 'It has no tool')
+  if what in ('tools', 'sign-in', 'anew'):
+    print('\n'.join(map(signature, listed(one, what == 'anew'))) or 'It has no tool')
   elif what == 'ask':
     print(json.dumps(asked(one, words[1], given['given']), ensure_ascii=False, indent=1))
   else:
