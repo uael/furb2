@@ -572,9 +572,14 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
         elif a.name not in stands: over(agent, a.name, at, error="stopped")
     case "created", _: agents.setdefault(agent, State())
 
+def fronted(said):
+  """A name that stands in front of a message, and what is said behind it, as the session reads it. With no name there: "" and all of it."""
+  m = re.match(r"@([\w.-]+)[,:]?\s+(?=\S)", said)
+  return (m[1], said[m.end():]) if m else ("", said)
+
 def landed(text, at):
-  """What this person sent stands in the log now, so it waits no more."""
-  sent = next((k for k, p in state("sent").items() if p["text"] == text and at >= p["at"] - 2), None)
+  """What this person sent stands in the log now, so it waits no more. The session takes the name in front away when it leads somewhere."""
+  sent = next((k for k, p in state("sent").items() if text in (p["text"], fronted(p["text"])[1]) and at >= p["at"] - 2), None)
   if sent: del state("sent")[sent]; me.dirty = True
 
 def older(entries, agent):
@@ -640,6 +645,7 @@ def line(said):
         if one["text"] and not more.get("text"): one["got"] = True
         else: del state("sent")[key]
         me.dirty = True
+        emit("kept", one, more)
     case {"refused": key, "why": why}:
       one = state("sent").pop(key, None)
       emit("refused", one, why)

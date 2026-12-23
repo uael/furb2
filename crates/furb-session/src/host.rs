@@ -11,7 +11,7 @@ use crate::{
   look,
   people::{People, account},
   pool::Pool,
-  session::{BORN, Session, Stand, Want, born_at, flows, known},
+  session::{BORN, Session, Stand, Want, born_at, flows, known, named},
   work::{self, Done, Task, apart},
 };
 use compio::{net::{UnixListener, UnixStream}, time::sleep};
@@ -19,10 +19,10 @@ use furb_agent::Interpreter;
 use furb_config::{Config, Known, Shipped};
 use furb_log::{Birth, Event, Log, Memory, Out, kind};
 use furb_machine::{files::{Outcome, Places}, job, now};
-use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What};
+use furb_protocol::{Asked, Begin, Caller, Look, MAIN, May, Refused, Stage, What, Whom, Words};
 use futures_util::{FutureExt as _, select_biased};
 use serde_json::{Value, json, value::RawValue};
-use std::{collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
+use std::{borrow::Cow, collections::BTreeMap, fs::{self, File}, future::pending, io, mem, os::unix::fs::PermissionsExt as _, path::{Path, PathBuf}, pin::pin, rc::Rc, sync::Arc, time::Duration, vec::Drain};
 
 mod change;
 mod counts;
@@ -372,17 +372,15 @@ impl Host {
     let asked = one.caller.asked(line, self.people.may(&one.caller.who), self.people.owner());
     let who = one.caller.who.clone();
     let none = |to: &str| format!("no agent is named {to}");
-    let Asked { key, to, what } = match asked {
+    let person = matches!(one.to, To::Stream(_));
+    let Asked { key, mut to, what } = match asked {
       Ok(asked) => asked,
       Err(Refused { key, why }) => return self.put(client, &refused(&key, &why)),
     };
     let (said, command, settles) = match what {
       What::Nothing | What::Login(_) | What::Older(..) | What::View { .. } if matches!(one.to, To::Call(..)) => return self.put(client, &refused(&key, ONCE)),
       What::Nothing => return Ok(()),
-      What::Login(name) => {
-        one.login(&name, &self.people);
-        return Ok(());
-      }
+      What::Login(name) => { one.login(&name, &self.people); return Ok(()); }
       What::Look(look) => {
         one.looks += 1;
         self.jobs.push(Job::Look { client, key: key.into_owned(), places: Arc::clone(&self.home.places), config: Arc::clone(&self.home.config), look });
@@ -407,10 +405,13 @@ impl Host {
       What::End(delete) => return self.end((client, &key), &to, delete),
       What::Stop => return self.stop(client, &key),
       What::Event(said, command) => (said, command, Vec::new()),
-      What::Answer(name, value) => match self.agents.get(&*to).map(|session| session.log.question(&name)).transpose()?.flatten().map(|said| Call::of(&said)) {
-        Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => (text(&("answered", &who, &name, value, asked.answer_type)), None, vec![name.into_owned()]),
-        Some(Ok(Call::Ask(asked))) => return self.put(client, &refused(&key, &format!("{} must answer this, and not {who}", asked.to))),
-        _ => return self.put(client, &refused(&key, &format!("{to} asked nobody by the name {name}"))),
+      What::Said(words) => match self.meant(person, (&who, &key, to), &words)? {
+        Ok((reader, said)) => { to = reader; (said, None, Vec::new()) }
+        Err(why) => return self.put(client, &refused(&key, &why)),
+      },
+      What::Answer(name, value) => match self.answered(&who, &to, (&name, value))? {
+        Ok(said) => (said, None, vec![name.into_owned()]),
+        Err(why) => return self.put(client, &refused(&key, &why)),
       },
     };
     if let Some(words) = command.as_ref().map(|line| line.split_whitespace().collect::<Vec<_>>()) && let ["/allow", name, may] = words.as_slice() {
@@ -418,7 +419,7 @@ impl Host {
       return self.put(client, &line);
     }
     // A word of an agent waits in the queue of the other one instead.
-    if let Some(why) = self.full.clone().filter(|_| self.clients.get(&client).is_some_and(|one| matches!(one.to, To::Stream(_)))) {
+    if let Some(why) = self.full.clone().filter(|_| person) {
       return self.put(client, &refused(&key, &why));
     }
     // The key names who speaks too, so nobody takes the key of another or one of furb.
@@ -428,6 +429,50 @@ impl Host {
       (None, Some((_, key))) => self.put(client, &refused(key, &none(&to))),
       (None, None) => Ok(()),
     }
+  }
+
+  /// The event for the answer of `who` to a question of the agent `to`, or why it is not his to answer.
+  fn answered(&self, who: &str, to: &str, (name, value): (&str, &RawValue)) -> Result<Outcome<String>> {
+    let question = self.agents.get(to).map(|session| session.log.question(name)).transpose()?.flatten();
+    Ok(match question.map(|said| Call::of(&said)) {
+      Some(Ok(Call::Ask(asked))) if asked.to == "@people" || asked.to == who => Ok(text(&("answered", who, name, value, asked.answer_type))),
+      Some(Ok(Call::Ask(asked))) => Err(format!("{} must answer this, and not {who}", asked.to)),
+      _ => Err(format!("{to} asked nobody by the name {name}")),
+    })
+  }
+
+  /// The agent that gets what `who` says, and the event for it: the one that the name in front means, or `to`, that of his line. An agent names
+  /// its reader itself, so only the words of a person are looked at.
+  fn meant<'a>(&self, person: bool, (who, key, to): (&str, &str, Cow<'a, str>), words: &Words) -> Result<Outcome<(Cow<'a, str>, String)>> {
+    let Some((name, next)) = words.names().filter(|_| person) else { return Ok(Ok((to, words.event(who, Whom::Nobody)))) };
+    // Who has the key heard these words already, whoever began or ended since. So this stands before any look at the names.
+    let key = format!("{who} {key}");
+    for (agent, session) in &self.agents {
+      let held = session.log.place(&key, |row, said| [Whom::Agent, Whom::Person].into_iter().find(|whom| said == named(&words.event(who, *whom), row)).unwrap_or(Whom::Nobody))?;
+      if let Some(whom) = held {
+        return Ok(Ok((agent.clone().into(), words.event(who, whom))));
+      }
+    }
+    let means = |name: &str| {
+      let person = format!("@{name}");
+      if self.agents.contains_key(name) {
+        Whom::Agent
+      } else if !words.asks() && person != who && self.people.known(&person).is_ok() {
+        Whom::Person
+      } else {
+        Whom::Nobody
+      }
+    };
+    let whom = means(name);
+    if let Some(next) = next.filter(|next| whom != Whom::Nobody && *next != name && means(next) != Whom::Nobody) {
+      return Ok(Err(format!("this names two readers, {name} and {next}, and a message has one: say it to each of them")));
+    }
+    let reader = match whom {
+      Whom::Agent => name.to_owned().into(),
+      Whom::Person => MAIN.into(),
+      Whom::Nobody => to,
+    };
+    Ok(Ok((reader, words.event(who, whom))))
   }
 
   /// Change what somebody may do. The session does it itself, so it counts also while an agent computes or cannot go on. What he has no right

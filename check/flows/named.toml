@@ -1,0 +1,19 @@
+goal = "He looks at the work of one agent and says something to another by the name in front: he reads where it went, and words with two names stay in the input with the reason."
+model = '''
+say("Heard.")
+'''
+steps = [
+  "keys=/start_agent docs<enter>",
+  "until=docs +script",
+  "keys=/start_agent lint<enter>",
+  "until=lint +script",
+  "keys=@docs<enter>",
+  "until=← docs",
+  "type=@lint look at the names",
+  "keys=<enter>",
+  "until=went to lint",
+  "type=@lint @docs look at both",
+  "keys=<enter>",
+  "until=names two readers, lint and docs",
+  "until=▎ @lint @docs look at both",
+]

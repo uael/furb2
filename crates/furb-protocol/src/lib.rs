@@ -58,8 +58,15 @@
 //! names it. An ask with `"first_programs": [programs]`, or with a type that calls something, takes the right of a command, since it runs code
 //! with no model between. `{"key": k, "to": agent, "answer": name, "value": v}` answers a question to people.
 //!
+//! What a person says or asks goes to the agent of the line, which is where he stands, unless it begins with a name, as `@kits are the tests
+//! red?`. Then it goes to the living agent `kits`, without the name. When no agent has it, a word goes to the person of that name, or to
+//! everybody as `@people`, as `for` does. One that names an agent which has ended is refused, and so is one with two readers in front, as
+//! `@kits @window`. All else stays whole where the line says: `@src/a.rs`, a name that nobody has, one with nothing behind it or in the
+//! middle, and the words of an agent, which names its reader itself. A line that comes again goes to the agent that holds its key, whoever
+//! began or ended since. One that was deleted took his log along, so a line of his that comes again counts as new.
+//!
 //! The key is made by the client, so a line that he sends twice counts once, also after a restart. The same key with other words is refused.
-//! `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, and `{"refused": k, "why": text}` that it changed
+//! `{"kept": k, "agent": a, "row": r}` says that the log of the agent holds it as row r, with `"for"` when people are its readers, and `{"refused": k, "why": text}` that it changed
 //! nothing, such as an answer that is no value of the type. A field that nobody knows is passed over, but a line that asks for nothing is
 //! refused with the names of its fields. One with no field, `{}`, says that its client is there.
 //!
@@ -229,10 +236,26 @@ pub enum What<'a> {
   End(bool),
   /// The end of all that goes on.
   Stop,
-  /// An event as JSON, such as `["message", "@ada", "", "", "hello"]`, and the line of it when it is a command.
+  /// An event as JSON, such as `["command", "@ada", "/model opus"]`, and the line of it when it is a command.
   Event(String, Option<Cow<'a, str>>),
+  /// A message or an ask. Whom it is for is open until somebody looked at the name in front of it.
+  Said(Words<'a>),
   /// An answer to an ask of the agent to people, such as `ask7`.
   Answer(Cow<'a, str>, &'a RawValue),
+}
+
+/// What a message or an ask says, with the names in front of it still there.
+pub struct Words<'a>(socket::Words<'a>);
+
+/// Whom a name in front of a message means.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whom {
+  /// The agent of that name.
+  Agent,
+  /// A person, or all of them.
+  Person,
+  /// Nobody, so it is a part of what is said.
+  Nobody,
 }
 
 /// With what an agent begins.
@@ -338,6 +361,18 @@ impl Caller {
   /// A line can also say from which rows the client reads, or that it is a window. That changes `from`, `last` and `stage` here, and when the
   /// line asks for nothing else it is [`What::Nothing`]. No line changes `who`: a login comes back as [`What::Login`], and the session decides.
   pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, Refused<'a>> { self.read(line, may, owner) }
+}
+
+/// Finding who is meant.
+impl Words<'_> {
+  /// The name in front and one more right behind it, or nothing when the line names people as its readers or when no name stands in front.
+  pub fn names(&self) -> Option<(&str, Option<&str>)> { self.0.names() }
+
+  /// Whether it waits for an answer, which only an agent gives.
+  pub const fn asks(&self) -> bool { self.0.asks() }
+
+  /// The event as JSON, such as `["message", "@ada", "", "", "hello"]`, that `who` says when the name in front means `whom`.
+  pub fn event(&self, who: &str, whom: Whom) -> String { self.0.event(who, whom) }
 }
 
 /// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left. Take the lines away, and give what is

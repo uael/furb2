@@ -27,6 +27,21 @@ pub(crate) fn piped() -> Result<String> {
   got.flatten().map_err(Fault::at("the input"))
 }
 
+/// Say on stderr where words went that begin with a name, since it is not always where the person meant.
+fn went(text: &str, line: &Value) -> io::Result<()> {
+  if !text.starts_with('@') || line.get("kept").is_none() {
+    return Ok(());
+  }
+  let agent = line.get("agent").map_or_default(plain);
+  let named = |name: &str| text.strip_prefix(name).is_some_and(|rest| rest.starts_with([' ', '\n', '\t', ',', ':']));
+  let told = match line.get("for").and_then(Value::as_str) {
+    Some(people) => format!("it went to {people}"),
+    None if named(&format!("@{agent}")) => format!("it went to {agent}"),
+    None => format!("it went whole to {agent}: a name in front leads only to an agent or a person who is here, with words behind it"),
+  };
+  writeln!(io::stderr(), "furb: {told}")
+}
+
 /// A word of a JSON value for a person: a text as it stands, and all else as JSON.
 fn plain(value: &Value) -> String {
   value.as_str().map_or_else(|| value.to_string(), str::to_owned)
@@ -40,6 +55,7 @@ fn asked(here: &Here, daemon: &mut Daemon, text: &str, mut look: impl FnMut(&Val
       end = Ok(line.get("value").map_or_default(plain));
       return Ok(true);
     }
+    went(text, line)?;
     let why = look(line)?;
     let ends = why.is_some();
     end = why.map_or(Ok(String::new()), |why| Err(Fault(why)));
@@ -69,6 +85,7 @@ fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
   let (mut id, mut end) = (Value::Null, Ok(None));
   talk(&here.site, daemon, Some(event), |line| {
     if line.get("kept").is_some() {
+      went(event.get("say").and_then(Value::as_str).unwrap_or_default(), line)?;
       id = format!("command{}", line.get("row").unwrap_or_default()).into();
       end = Ok(line.get("text").map(plain));
       return Ok(line.get("text").is_some() || event.get("command").is_none());

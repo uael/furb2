@@ -212,6 +212,8 @@ held = [
   { law = "A mistyped command names the one that was meant.", case = "check/usage.py a mistyped command names no other" },
   { law = "A command that fails shows what its show picks.", case = "check/orders.py a command that failed shows nothing of what was picked" },
   { law = "What furb teaches is never refused: answer(Refused(why)) ends a task that cannot be done.", case = "check/orders.py a task that cannot be done has to look done" },
+  { law = "What a person says to a name in front reaches the agent of that name, by each door, and he hears where it went.", case = "check/breaks.py called", at = "crates/furb-session", line = "words.names().filter(|_| person)", instead = "words.names().filter(|_| person && false)" },
+  { law = "A line that comes again finds the agent that has it, whoever began or ended since.", case = "check/breaks.py called", at = "crates/furb-session", line = "if let Some(whom) = held {", instead = "if let Some(whom) = held.filter(|_| false) {" },
   { law = "A name that a program binds never breaks a command of a person.", case = "check/orders.py a name that a program binds breaks each command" },
 ]
 gap = [

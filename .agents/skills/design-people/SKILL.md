@@ -69,6 +69,22 @@ with no first line fails, since a person could not be offered it. A word with no
 | **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
 | **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
 
+## Whom a message reaches
+
+The daemon alone decides it, where each line of a person comes in (90). Before, the window read a name in front by itself and no other door did, so `furb say "@kits words"` went to main and nobody heard of it. A second reading in `furb say` (45) leaves out each client to come.
+
+| A message begins with | It goes | Weight, and the strongest other |
+|---|---|---|
+| The name of an agent that lives | To him, without the name, wherever the person stands | 90. Only when the line names no agent (74): the window then needs a rule of its own |
+| The name of an agent and of a person | To the agent | 78. To the person (50): the words wake nobody |
+| The name of an agent that ended | Nowhere: it is refused with the reason, and the words stay in the input | 85. Whole to main (40): who wrote them believes that the other one read them |
+| Two readers, as `@kits @window` | Nowhere: it is refused | 80. To both (45): one key and two receipts. To the first (40): the second never hears of it |
+| A file, a word such as `@media`, or a name that nobody has | Whole to where he stands, and the receipt says where | 88. Refused (30): people write such words |
+
+- What an agent says by `say(text, to)` is never looked at: he names his reader.
+- A line that comes again is first looked for by its key in each log, and only then by its name (95). An agent that began or ended between would else give it a second reader. A deleted agent took his log along, so such a line counts as new.
+- `furb say` and `furb ask` tell on stderr where words went that begin with `@`.
+
 A right to speak is worth the account of the owner, since an agent does what it is asked with his files and commands. The invitation says so.
 
 ## What proved false

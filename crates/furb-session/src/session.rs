@@ -138,7 +138,7 @@ enum Written {
 }
 
 /// The event as its row names it: a question of a client comes in with no name, and only the place that it takes can give one.
-fn named(said: &str, row: i64) -> Cow<'_, str> {
+pub(crate) fn named(said: &str, row: i64) -> Cow<'_, str> {
   said.strip_prefix(r#"["ask",null"#).map_or(Cow::Borrowed(said), |rest| Cow::Owned(format!(r#"["ask","ask{row}"{rest}"#)))
 }
 
@@ -187,6 +187,15 @@ struct Receipt<'a> {
   kept: &'a str,
   agent: &'a str,
   row: i64,
+  /// The people who read it, when it is for them.
+  #[serde(rename = "for", skip_serializing_if = "Option::is_none")]
+  reader: Option<&'a RawValue>,
+}
+
+/// The people for whom a message is.
+fn reader(said: &str) -> Option<&RawValue> {
+  let (_, _, reader, _, _): (IgnoredAny, IgnoredAny, &RawValue, IgnoredAny, IgnoredAny) = serde_json::from_str(said).ok().filter(|_| kind(said) == "message")?;
+  Some(reader).filter(|reader| reader.get() != r#""""#)
 }
 
 /// A name in what an agent says, lent from its text unless JSON had to escape it.
@@ -495,7 +504,7 @@ impl Session {
   fn tell(&mut self, event: &Event, got: Outcome<i64>) {
     if let Some((client, key)) = &event.client {
       self.wants.push(Want::Tell(*client, match got {
-        Ok(row) => text(&Receipt { kept: key, agent: &self.name, row }),
+        Ok(row) => text(&Receipt { kept: key, agent: &self.name, row, reader: reader(&event.said) }),
         Err(why) => refused(key, &why),
       }));
     }

@@ -1,5 +1,5 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, May, Refused, Stage, What};
+use crate::{Asked, Begin, Caller, KEPT, Look, MAIN, May, Refused, Stage, What, Whom};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use serde_json::{Value, json, value::RawValue};
@@ -107,6 +107,45 @@ pub(crate) fn person(word: &str) -> Result<String, String> {
   if fits && plain != "people" { Ok(format!("@{plain}")) } else { Err(format!("{word:?} is no name of a person: take letters, numbers, dots and dashes, as bob")) }
 }
 
+/// A name that stands in front of a text, and what is said behind it. It ends at a space, and a comma or a colon before that is no part of it.
+fn front(text: &str) -> Option<(&str, &str)> {
+  let (name, rest) = text.strip_prefix('@')?.split_once(char::is_whitespace)?;
+  let (name, rest) = (name.strip_suffix([',', ':']).unwrap_or(name), rest.trim_start());
+  let fits = !name.is_empty() && !rest.is_empty() && name.chars().all(|sign| sign.is_alphanumeric() || "._-".contains(sign));
+  fits.then_some((name, rest))
+}
+
+pub(crate) struct Words<'a> {
+  reader: Cow<'a, str>,
+  about: Cow<'a, str>,
+  text: Cow<'a, str>,
+  /// The type of the answer and the first programs, when it is an ask.
+  asks: Option<(Cow<'a, str>, Vec<Word<'a>>)>,
+}
+
+impl Words<'_> {
+  pub(crate) fn names(&self) -> Option<(&str, Option<&str>)> {
+    let (name, rest) = front(&self.text).filter(|_| self.reader.is_empty())?;
+    Some((name, front(rest).map(|(next, _)| next)))
+  }
+
+  pub(crate) const fn asks(&self) -> bool {
+    self.asks.is_some()
+  }
+
+  pub(crate) fn event(&self, who: &str, whom: Whom) -> String {
+    let (reader, text) = match (whom, front(&self.text)) {
+      (Whom::Agent, Some((_, rest))) => (Cow::Borrowed(""), rest),
+      (Whom::Person, Some((name, rest))) => (Cow::Owned(format!("@{name}")), rest),
+      _ => (Cow::Borrowed(&*self.reader), &*self.text),
+    };
+    match &self.asks {
+      None => said(&("message", who, reader, &self.about, text)),
+      Some((answer_type, first_programs)) => said(&("ask", (), if answer_type.is_empty() { "str" } else { answer_type }, text, first_programs, who)),
+    }
+  }
+}
+
 impl Caller {
   pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, Refused<'a>> {
     let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
@@ -174,11 +213,10 @@ impl Caller {
       What::End(how == "delete")
     } else if let Some(Word(name)) = line.answer {
       What::Answer(name, line.value.unwrap_or(RawValue::NULL))
-    } else if let Some(text) = line.say {
-      What::Event(said(&("message", who, line.reader, line.about, text)), None)
-    } else if let Some(text) = line.ask {
-      let Word(answer_type) = &line.answer_type;
-      What::Event(said(&("ask", (), if answer_type.is_empty() { "str" } else { answer_type }, text, line.first_programs, who)), None)
+    } else if let Some(Word(text)) = line.say {
+      What::Said(crate::Words(Words { reader: line.reader.0, about: line.about.0, text, asks: None }))
+    } else if let Some(Word(text)) = line.ask {
+      What::Said(crate::Words(Words { reader: "".into(), about: "".into(), text, asks: Some((line.answer_type.0, line.first_programs)) }))
     } else if let Some(Word(text)) = line.command {
       What::Event(said(&("command", who, &text)), Some(text))
     } else if let Some(Word(name)) = line.stop {

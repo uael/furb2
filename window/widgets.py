@@ -806,11 +806,11 @@ def keys(so):
   return [[k["key"], f"{valued(k)}  {k['about'].split(chr(10))[0]}"] for k in me.config["keys"]]
 
 def aimed(said):
-  """Whom a message goes to by its first word, as @people or @lint, and what is said to them. Any other @ is a part of what is said."""
-  m = re.match(r"@([\w.-]+)\s+(?=\S)", said)
-  if m and m[1] in agents: return {"to": m[1]}, said[m.end():]
-  if m and m[1] in ("people", *people()): return {"to": "", "for": "@" + m[1]}, said[m.end():]
-  return {"to": "" if view.agent == "main" else view.agent}, said
+  """Whom the session will give a message by the name in front of it, as lint or @people, so that the input says it before. Else ""."""
+  def means(name): return name if name in living() else "@" + name if name in ("people", *people()) else ""
+  first, rest = fronted(said)
+  one, two = means(first), means(fronted(rest)[0])
+  return "" if two and two != one else one
 
 @widget("list")
 def listed():
@@ -832,8 +832,7 @@ def typed():
   """What this person types. It looks as his message will: a plate with a bar beside it."""
   if now.form or any(isinstance(d, Dialog) and d.on for d in dialogs): return None
   if a := turned(): return plate(edit(draft.text, draft.caret, hint="Choose above, or type its number" if picks(a) else "Type your answer", most=max(3, me.height // 3), **({"from": now.start} if picked() else {})), "fill", edge="bar", style="warn")
-  to = aimed(draft.text)[0]
-  goes = to.get("for") or to["to"] * (to["to"] != view.agent)
+  goes = aimed(draft.text) if aimed(draft.text) != view.agent else ""
   if now.seek is not None: return plate(edit(now.seek, len(now.seek), hint="Find in this session"), "fill", edge="bar", style="warn")
   hint = "You read along here" if me.may == "read" else f"{view.agent} ended, so it hears nothing more" if gone(view.agent) else f"Say something to {view.agent}" if view.agent != "main" else "Say what comes next" if items else "Say what you want done"
   soon = me.promised and me.promised[1] > me.now and (again(me.promised[1] - me.now) or ("goes as soon as the last words are in", "warn"))
@@ -901,8 +900,7 @@ def enter():
     if not order(said): return
   else:
     where.at, where.skip = None, 0
-    to, words = aimed(said)
-    send(say=words, **to)
+    send(say=said, to="" if view.agent == "main" else view.agent)
   past.said = [p for p in past.said if p != said][-499:] + [said]
   now.back = 0
   fill("")
@@ -1236,9 +1234,16 @@ def dragged(row_, of):
   below = round((of - row_) / of * max(total - high, 0))
   stand(len(items) - 1, below)
 
+@on("kept")
+def went(one, more):
+  """Words that a name in front took elsewhere than to this view: main shows them all."""
+  goes = more.get("for") or more.get("agent")
+  if fronted(one["text"])[0] == str(goes).lstrip("@") and view.agent not in ("main", more.get("agent")): notice(f"went to {goes}", stay=4)
+
 @on("refused")
 def back(one, why):
   to = (one or {}).get("line", {})
+  if one and (to.get("to") == view.agent or fronted(one["text"])[0]): to = {"say": ""}  # the words alone lead there again
   if one and one["text"] and not draft.text: fill((to.get("for") or "@" * bool(to.get("to")) + to.get("to", "")) + " " * bool(to.get("for") or to.get("to")) + one["text"] if "say" in to else one["text"])
 
 @command
