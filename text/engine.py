@@ -270,8 +270,8 @@ def outside():
 def waits(p):
   """What can wake a prompt: its own acts, else the reply that it queues behind, else all that a word of it may await."""
   q = prompts.get("setup", p)
-  works, timers = q.live(running), loop().timers
-  return p.live(acts) or q.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and timers)
+  works = q.live(running)
+  return p.live(acts) or q.live(acts) or [a.id for a in outside() if a.first or works] + ["clock"] * bool(works and loop().timers)
 
 def free():
   """Stop each program that nothing can wake."""
@@ -307,7 +307,7 @@ def turn():
     news.clear()
     if p.craft: a = act("craft", p.craft.pop(0), first=True)
     else:
-      same = next((i for i, (x, y) in enumerate(zip(asked, turns)) if x is not y), min(len(asked), len(turns)))
+      same = len(asked) if asked and asked[0] is turns[0] else 0
       asked[:] = turns
       a = act("reply", me.model, same, turns[same:], first=True)
       p.idle = idle
@@ -361,7 +361,7 @@ def _leave(stay, text):
 def _born(name, model, given=None):
   """A mind begins, fresh or as a copy, which leaves to its source all that runs and all that it was asked. The programs that its maker wrote for it run before anybody asks it, so minds that begin alike read the same at their start."""
   was, me.name, me.model, me.given = me.name, name, model, given or {}
-  random.seed(name)
+  random.seed()
   for old in acts, prompts, news: old.clear()
   if was: say("born", f"You are {name} from here on, a copy of {was}. What {was} was asked stays with it{', and so does what runs: ' * bool(running)}{', '.join(running)}. Answer what you are asked after this.")
   detach()
@@ -502,7 +502,7 @@ def _order(who, line, why=""):
   p = Prompt(name, None)
   say(name, f"{who} gave {line}")
   running[name] = task = loop().create_task(run(p, name, f"await furb._called({who!r}, {line!r}, {why!r})"))
-  task.id, task.by, task.since = name, p, loop().time()
+  task.id, task.by, task.since, task.who = name, p, loop().time(), who
 
 async def _called(who, line, why=""):
   """Run a command, and tell who gave it what came of it."""
@@ -512,7 +512,7 @@ async def _called(who, line, why=""):
     got = await _play(own, rest) if name == "run" else _call(name, rest.strip())
     if inspect.isawaitable(got): got = await got
     told = "" if got is None else got if isinstance(got, str) else repr(got)
-  except asyncio.CancelledError: told = "it was stopped"
+  except asyncio.CancelledError as x: told = f"it was stopped {x}".strip()
   except Refused as x: told = str(x)
   except BaseException as x: told = "".join(traceback.format_exception_only(x)).strip()
   seen = [t[1] for t in turns + news if t[0] == f"from {own}"]

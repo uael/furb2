@@ -27,6 +27,25 @@ class Library:
   def create_module(self, spec): return None
   def exec_module(self, module): exec(compile(self.code, module.__name__, "exec"), module.__dict__)
 
+def loosed(t):
+  """A new future in the place of what a task waits for."""
+  on, new = t._fut_waiter, loop.create_future()
+  for f, context in [(f, c) for f, c in on._callbacks or () if getattr(f, "__self__", None) is t]:
+    on.remove_done_callback(f); new.add_done_callback(f, context=context)
+  on.add_done_callback(lambda f: f.cancelled() or f.exception())  # nobody reads it any more
+  return new
+
+class Program(asyncio.Task):
+  """A program of a mind. One that waits for others and is stopped ends alone and at once, where asyncio stops all that it waits for."""
+  others = None
+  def cancel(self, msg=None):
+    if Program.others is not None: Program.others.append(self); return False
+    Program.others = others = []
+    try: got = super().cancel(msg)
+    finally: Program.others = None
+    if others: loosed(self).cancel(msg)
+    return got
+
 class Loop(asyncio.AbstractEventLoop):
   now, row, made, runs = 0.0, 0, 0, ""
   def __init__(self): self.ready, self.timers = deque(), []
@@ -46,15 +65,17 @@ class Loop(asyncio.AbstractEventLoop):
   def create_future(self): return asyncio.Future(loop=self)
   def create_task(self, coro, context=None, **k):
     context = context or contextvars.copy_context()
-    if getattr(coro, "cr_code", None) is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
-    return asyncio.Task(coro, loop=self, context=context, **k)
+    code = getattr(coro, "cr_code", None)
+    if code is furb.run.__code__: context.run(program.set, coro.cr_frame.f_locals["name"])
+    elif code and code.co_qualname == "start.<locals>.safe": context.run(program.set, "")  # a hook of a kit is of no program, also when one set it off
+    return (Program if code is furb.run.__code__ else asyncio.Task)(coro, loop=self, context=context, **k)
   def call_exception_handler(self, context): furb.say("furb", f"{context.get('message')}: {context.get('exception')!r}")
   def drain(self):
     while True:
       while self.timers and (self.timers[0][2].cancelled() or self.timers[0][0] <= self.now):
         h = heapq.heappop(self.timers)[2]
         if not h.cancelled(): self.ready.append(h)
-      if not self.ready: return
+      if not self.ready and not untied(): return
       h = self.ready.popleft()
       if h.cancelled(): continue
       name = h._context.get(program, "")
@@ -64,15 +85,65 @@ class Loop(asyncio.AbstractEventLoop):
 
 loop, lost = Loop(), []
 
-def detach():
-  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup."""
-  tasks = asyncio.all_tasks(loop)
+def detach(every=True):
+  """A copy leaves what runs to its source. No task takes a step here again, whatever wakes it, and each is held for ever, since to collect one runs its cleanup. With every=False what a kit runs goes on."""
+  own = lambda context: every or context.get(program, "")
+  tasks = {t for t in asyncio.all_tasks(loop) if own(t.get_context())}
   for t in tasks:
     on = t._fut_waiter
     for f in [f for f, _ in on._callbacks or () if getattr(f, "__self__", None) is t] if on is not None else (): on.remove_done_callback(f)
-  lost.append((tasks, loop.ready, loop.timers))
-  loop.ready, loop.timers = deque(), []
+  lost.append((tasks, [h for h in loop.ready if own(h._context)], [one for one in loop.timers if own(one[2]._context)]))
+  loop.ready, loop.timers = deque(h for h in loop.ready if not own(h._context)), sorted((one for one in loop.timers if not own(one[2]._context)), key=lambda one: one[:2])
   furb.running.clear()
+
+def untied():
+  """Refuse a wait that can never end, since it waits for itself, also through others. It is refused at once, in the program that ran last: to cancel a ring is a call with no end."""
+  gone, waits = {t for tasks, *_ in lost for t in tasks}, {}
+  todo = sorted({*asyncio.all_tasks(loop)} - gone, key=lambda t: (len(t.get_name()), t.get_name()))
+  while todo:
+    if (f := todo.pop()) in waits: continue
+    waits[f] = [g for g in getattr(f, "_children", None) or [getattr(f, "_fut_waiter", None)] if g is not None and not g.done()]
+    todo += waits[f]
+  by = {f: [] for f in waits}
+  for f, on in waits.items():
+    for g in on: by[g].append(f)
+  ends, left = [f for f, on in waits.items() if not on], {f: len(on) for f, on in waits.items()}
+  while ends:  # what waits for nothing that is in a ring leaves
+    f = ends.pop(); del waits[f]
+    for g in by[f]:
+      left[g] -= 1
+      if not left[g]: ends.append(g)
+  if not waits: return False
+  after = lambda f: next(g for g in waits[f] if g in waits)
+  f = next(iter(waits))
+  for _ in waits: f = after(f)
+  ring = [f]
+  while (f := after(f)) is not ring[0]: ring.append(f)
+  tasks = [t for t in ring if isinstance(t, asyncio.Task)]
+  names = [t.id for t in tasks if hasattr(t, "id")]
+  t = next((t for t in tasks if getattr(t, "id", None) == loop.runs), tasks[0])
+  said = " and ".join(sorted(names)) or "a task"
+  loosed(t).set_exception(furb.Refused(f"{said} would wait for each other for ever" if len(names) > 1 else f"{said} would wait for itself for ever. running holds the program that reads it too: leave out running[word.get()]"))
+  return True
+
+def undone(text, which=None):
+  """The host undid a step. The program that it names is stopped. With "" the mind only reads why. With None each program is let go with none of its code run, since nothing else helped, and with True what the kits run too."""
+  if which in furb.running: furb.running[which].cancel(text)
+  elif isinstance(which, str): furb.say("furb", text); furb.prompts["room"].news = True
+  else:
+    left = [*furb.running.values()]
+    detach(which is True)
+    furb.say("furb", f"{text}\nSo these programs were let go: {', '.join(t.id for t in left) or 'none ran'}. Your names stay, and your acts go on")
+    for t in left:
+      furb.heir(t.by).news = True
+      if who := getattr(t, "who", ""):
+        back = furb.mine.set(t.by); furb.tell(f"{text}\nSo this command was let go", who, t.id); furb.mine.reset(back)
+    for a in furb.acts.values():  # who awaited it is gone, so its end is told
+      if a.by:
+        a.heard = False
+        for f, _ in [*(a._callbacks or ())]: a.remove_done_callback(f)
+    furb.prompts["room"].news = True
+    for p in [*furb.prompts.values()]: furb.wake(p)
 
 def fault(rows):
   """The line at which these lines stop being a program, or None."""
@@ -115,7 +186,9 @@ def step(data):
   if event[0] == "done" and event[1].startswith("reply") and event[2]:
     a = furb.acts.get(event[1])
     event[2][0] = mended(event[2][0], a and a.by and a.by.id == "room")
-  swap(event[1]) if event[0] == "furb" else furb.hear(*event)
+  if event[0] == "furb": swap(event[1])
+  elif event[0] == "undone": undone(*event[1:])
+  else: furb.hear(*event)
   loop.drain()
   furb.free()
   loop.drain()

@@ -57,6 +57,20 @@ What a word does between two awaits is thus one step. When a step runs past its 
 goes back, the log keeps the event as cut, and the chain hears why. The heap then opens again from its pages and the few events after
 them, as at each start, so the undo has no path of its own. A replay skips an event that was cut, so no limit of time enters it.
 
+After a cut the same mind goes on, in steps that each take more away: the program that ran is stopped and the event comes again, then the
+event comes as a fault, then it comes as it was and each program is let go with none of its code run, then what the kits run too. Only a
+mind that cannot step after all that stands still, and the window says why (85). Refused: to let the programs go at once (60), since one
+bad event would then cost all that runs. To halt after two tries (10), since one bad wait then ends a session.
+
+Chance comes from a number that the log draws for each session, with the row and the time (92), so a session plays again the same and no
+two sessions draw the same. Refused: an event for each draw (70), since it costs a row and tells nothing more. The time alone (60), since
+who knows the hour knows the number. A log of an older build keeps the chance of its row, or its past would not play again.
+
+A program that waits for itself, or in a ring with others, is refused at once by the kernel (90), where it costs a model no word to read.
+Refused: `running` leaves out the program that reads it (55), since two programs that do so still wait for each other, and a list that
+hides one of its parts lies to `stop()` and to a count. A stop of a program that waits for others ends that program alone (90). As asyncio
+has it (35), one stop ended all that it waited for, and the program itself went on.
+
 ### 4. The name of an act
 
 The place of its row in the log (90). No counter exists, so two acts can never share a name, also across chains and copies.
@@ -431,6 +445,8 @@ One entry for each belief that a run or a question overturned: what was believed
 - **A copy can cancel the programs that it took from its source.** A cancel runs their `finally`, so the cleanup ran twice, and what the collector of Python found ran too. A copy now holds them for ever, and no wake reaches them.
 - **A job with no end and a free lock was cut.** Only its keeper was killed: the command went on past its limit while the log said that it had ended. Another keeper now takes over.
 - **An act that is stopped is over.** It ran after its stop, when the stop came before its folder. It now stays open until nothing of it runs.
+- **A step that raises can be answered with a fault in the place of its event.** The fault of a real session lay in what already waited, so each later event failed too, and the session stood still with nothing said. A step now takes away one thing more at each try.
+- **The name of a mind and the row of an event are chance enough.** Each new session drew the same numbers, and a copy drew those of its source.
 - **The mind that takes a prompt away tells who asked.** A person who stopped it, or a step that was cut, left the asker waiting. After each step the daemon now ends each prompt that its reader heard and no longer names in what it waits for.
 - **The door can judge an answer of a person.** It knew no shape, so any value passed. The mind that asked now checks it by the same function as `close()`, and a value that does not fit is a step that is undone.
 - **A key of a client is enough.** Two people could use the same one, and one key answered two questions. The log now holds it with the name of the person, and the same key with other words is refused.

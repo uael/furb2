@@ -14,7 +14,7 @@ pub(crate) const STOP: &str = "stop";
 const TABLES: &str = "
 pragma journal_mode = wal;
 pragma synchronous = full;
-create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0, clock real) strict, without rowid;
+create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, mind text not null, row integer not null, cause integer not null, at real not null, kind text not null,
   key text, said text, long text, cut text, unique(mind, row), unique(mind, key)) strict;
@@ -89,6 +89,8 @@ pub(crate) struct Mind {
   pub(crate) name: String,
   pub(crate) base: String,
   pub(crate) saved: Saved,
+  /// What its chance comes from beside the row and the time, so no two sessions draw the same. 0 is that of an older build: the row alone.
+  pub(crate) chance: i64,
 }
 
 /// How far the saved pages of a mind go: the last row in them, the size of the memory, and when its next timer is due.
@@ -169,17 +171,20 @@ impl Log {
     if !db.prepare("select 1 from pragma_table_info('mind') where name = 'clock'")?.exists([])? {
       db.execute_batch("alter table mind add column clock real default 0")?;
     }
+    if !db.prepare("select 1 from pragma_table_info('mind') where name = 'chance'")?.exists([])? {
+      db.execute_batch("alter table mind add column chance integer not null default 0")?;
+    }
     Ok(Self { db })
   }
 
   pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
-    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock from mind where base != '' order by name")?;
-    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? } }))?;
+    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock, chance from mind where base != '' order by name")?;
+    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
   pub(crate) fn birth(&self, name: &str, base: &str) -> Result<()> {
-    self.db.execute("insert or ignore into mind(name, base, clock) values(?, ?, null)", params![name, base])?;
+    self.db.execute("insert or ignore into mind(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
     Ok(())
   }
 
@@ -239,14 +244,14 @@ impl Log {
   }
 
   pub(crate) fn mind(&self, name: &str) -> Result<Mind> {
-    Ok(self.db.query_row("select name, base, saved, size, clock from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? } }))?)
+    Ok(self.db.query_row("select name, base, saved, size, clock, chance from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?)
   }
 
   /// A mind that begins as another one stands in the log, also while that one steps: its saved pages, then its events up to now, which the
   /// copy plays again as each open does. Its rows go on from there, so no two acts in its heap share a name.
   pub(crate) fn copy(&mut self, name: &str, source: &str) -> Result<()> {
     let to = self.db.transaction()?;
-    to.execute("insert or ignore into mind(name, base, saved, size, clock, parent, born) select ?1, base, saved, size, clock, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into mind(name, base, saved, size, clock, chance, parent, born) select ?1, base, saved, size, clock, chance, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
     to.execute("insert or ignore into seen(mind, path, digest) select ?1, path, digest from seen where mind = ?2", params![name, source])?;
     to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
     to.commit()?;
@@ -326,6 +331,11 @@ impl Log {
     put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why) })?;
     to.commit()?;
     Ok(())
+  }
+
+  /// What a row says.
+  pub(crate) fn said(&self, mind: &str, row: i64) -> Result<String> {
+    Ok(self.db.query_row("select said from fact where mind = ? and row = ?", params![mind, row], |r| r.get(0))?)
   }
 
   /// End acts that no mind must hear of.
