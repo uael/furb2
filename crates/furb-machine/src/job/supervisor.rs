@@ -1,16 +1,23 @@
 //! The supervisor: the whole life of the process that runs one command and writes down how it ended.
 
-use crate::{files::replace, job::{End, How, Spec, folder::{Claim, Ending, free, lock, pid}}};
+use crate::{files::{replace, room}, job::{End, How, Spec, folder::{Claim, Ending, free, lock, pid}}};
 use compio::{process::{Child, Command}, signal::unix, time::{sleep, timeout}};
 use futures_util::{FutureExt as _, poll, select_biased};
 use rustix::{io::{Errno, FdFlags, fcntl_setfd}, process::{Pid, Signal, getpgid, getsid, kill_process_group, setsid, test_kill_process_group}};
-use std::{fs, future::pending, io::{self, Write as _}, os::unix::{fs::FileExt as _, process::ExitStatusExt as _}, path::Path, pin::pin, process, time::Duration};
+use std::{fs, future::pending, io::{self, Write as _}, os::unix::{fs::{FileExt as _, MetadataExt as _}, process::ExitStatusExt as _}, path::Path, pin::pin, process, time::Duration};
 
 const TERM: i32 = 15;
 /// What a command gets to end itself after it was told to.
 const GRACE: Duration = Duration::from_secs(2);
 /// How often a supervisor looks at a command that is no child of its own.
 const LOOK: Duration = Duration::from_millis(50);
+/// How often it looks at the folder of its job and at what the command wrote there.
+const WATCH: Duration = Duration::from_millis(250);
+/// More than this no command may write to its output.
+const MOST: u64 = 1 << 30;
+/// With less room than this on the disk, a command that wrote more than `KEPT` is what fills it.
+const ROOM: u64 = 128 << 20;
+const KEPT: u64 = 16 << 20;
 
 /// A claim that stands already is that of a supervisor that was killed.
 pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
@@ -28,11 +35,20 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
   };
   let claim = fs::OpenOptions::new().write(true).create(true).truncate(false).open(folder.join("claim"))?;
   let mut said = Claim { supervisor: process::id().into(), group: group.into() };
-  claim.write_all_at(puns::as_bytes(&said), 0)?;
+  roomy(|| claim.write_all_at(puns::as_bytes(&said), 0)).await?;
   let spec: Spec = serde_json::from_slice(&fs::read(folder.join("job.json"))?)?;
   let out = fs::OpenOptions::new().append(true).create(true).open(folder.join("out"))?;
   let stopped = folder.join("stop").exists();
-  let told = async { if stopped { Ok(()) } else { told.await } };
+  let mut away = pin!(harmed(folder, &claim).fuse());
+  let told = async {
+    if stopped {
+      return Ok(How::Stopped);
+    }
+    select_biased! {
+      heard = told => heard.map(|()| How::Stopped),
+      how = away => how,
+    }
+  };
   let end = if old.is_some() {
     adopted(folder, &spec, pid(group), told).await?
   } else if stopped {
@@ -55,7 +71,52 @@ pub(crate) async fn keep(folder: &Path) -> io::Result<()> {
       }
     }
   };
-  replace(&folder.join("end"), puns::as_bytes(&Ending::from(end)))
+  close(folder, &claim, end).await
+}
+
+/// Write down how the command ended, for whoever still holds its folder.
+async fn close(folder: &Path, claim: &fs::File, end: End) -> io::Result<()> {
+  if end.how == How::Full {
+    for path in ["out", "err"].map(|name| folder.join(name)) {
+      if fs::metadata(&path).is_ok_and(|one| one.len() > KEPT) {
+        fs::OpenOptions::new().write(true).open(&path)?.set_len(KEPT)?;
+      }
+    }
+  }
+  if gone(folder, claim)? {
+    return Ok(());
+  }
+  roomy(|| replace(&folder.join("end"), puns::as_bytes(&Ending::from(end)))).await
+}
+
+/// Do it once the disk has room for it.
+async fn roomy(work: impl Fn() -> io::Result<()>) -> io::Result<()> {
+  loop {
+    match work() {
+      Err(why) if why.kind() == io::ErrorKind::StorageFull => sleep(GRACE).await,
+      got => return got,
+    }
+  }
+}
+
+/// Whether the folder of the job no longer holds the claim of this supervisor.
+fn gone(folder: &Path, claim: &fs::File) -> io::Result<bool> {
+  let own = claim.metadata()?;
+  Ok(fs::metadata(folder.join("claim")).map_or(true, |now| (now.dev(), now.ino()) != (own.dev(), own.ino())))
+}
+
+/// Ready once the command must end for what happened to the folder or the disk.
+async fn harmed(folder: &Path, claim: &fs::File) -> io::Result<How> {
+  loop {
+    sleep(WATCH).await;
+    if gone(folder, claim)? {
+      return Ok(How::Stopped);
+    }
+    let wrote: u64 = ["out", "err"].iter().filter_map(|name| fs::metadata(folder.join(name)).ok()).map(|one| one.len()).sum();
+    if wrote > MOST || wrote > KEPT && room(folder)? < ROOM {
+      return Ok(How::Full);
+    }
+  }
 }
 
 /// The group of the command that a supervisor began and was killed before it wrote that down. A supervisor leads a session with nothing in it but
@@ -74,7 +135,7 @@ async fn led(supervisor: Pid) -> io::Result<Option<Pid>> {
 }
 
 /// Bring a command to its end whose supervisor was killed. With no group nothing of it can be told to end, and its own end is awaited.
-async fn adopted(folder: &Path, spec: &Spec, group: Option<Pid>, told: impl Future<Output = io::Result<()>>) -> io::Result<End> {
+async fn adopted(folder: &Path, spec: &Spec, group: Option<Pid>, told: impl Future<Output = io::Result<How>>) -> io::Result<End> {
   let ran = lock(folder, "alive")?.metadata()?.modified()?.elapsed().unwrap_or_default().as_secs_f64();
   let limit = group.and(spec.timeout).map(|most| most - ran);
   let told = async { if group.is_some() { told.await } else { pending().await } };
@@ -88,16 +149,13 @@ async fn adopted(folder: &Path, spec: &Spec, group: Option<Pid>, told: impl Futu
 }
 
 /// Wait for the end of a command, and bring it about once it is told to end or runs past its limit.
-async fn bounded<T>(group: Option<Pid>, limit: Option<f64>, told: impl Future<Output = io::Result<()>>, wait: impl Future<Output = io::Result<T>>) -> io::Result<(How, T)> {
+async fn bounded<T>(group: Option<Pid>, limit: Option<f64>, told: impl Future<Output = io::Result<How>>, wait: impl Future<Output = io::Result<T>>) -> io::Result<(How, T)> {
   let (mut wait, mut told) = (pin!(wait.fuse()), pin!(told.fuse()));
   let mut late = pin!(async { if let Some(most) = limit { sleep(Duration::from_secs_f64(most.clamp(0.0, 1e9))).await } else { pending().await } }.fuse());
   let how = select_biased! {
     got = wait => return Ok((How::Ended, got?)),
     () = late => How::Late,
-    heard = told => {
-      heard?;
-      How::Stopped
-    }
+    heard = told => heard?,
   };
   signalled(group, Signal::TERM)?;
   let ended = timeout(GRACE, wait.as_mut()).await;

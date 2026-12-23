@@ -6,7 +6,10 @@ use std::path::Path;
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-const VERSION: i64 = 2;
+const VERSION: i64 = 3;
+
+/// What tells a log from the file of another program, as `application_id`: the letters `furb`.
+const FURB: i64 = 0x6675_7262;
 
 /// Each commit waits until the disk itself has it, since a call starts right after it.
 const COMMITS: &str = "
@@ -37,9 +40,13 @@ create temp view if not exists shown as
 
 pub(crate) fn open(path: &Path) -> Result<Log> {
   let mut db = Connection::open(path)?;
-  db.execute_batch(COMMITS)?;
-  let to = db.transaction()?;
-  let version: i64 = to.query_row("pragma user_version", [], |r| r.get(0))?;
+  let number = |name: &str| db.query_row(&format!("pragma {name}"), [], |r| r.get::<_, i64>(0));
+  let (owner, version) = (number("application_id")?, number("user_version")?);
+  let (any, log): (bool, bool) = db.query_row("select count(*) > 0, coalesce(max(name = 'log'), false) from sqlite_master where type = 'table'", [], |r| Ok((r.get(0)?, r.get(1)?)))?;
+  // The first logs had no number of their own, so a table tells them.
+  if owner != FURB && (owner != 0 || any && !log && version == 0) {
+    return Err(Fault(format!("{}: another program made this file, so it stays as it is. Move it away and furb begins a new session", path.display())));
+  }
   if version > VERSION {
     return Err(Fault(format!(
       "{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one",
@@ -47,13 +54,20 @@ pub(crate) fn open(path: &Path) -> Result<Log> {
     )));
   }
   // Before version 2 each table, event and function had another name. The programs in such a log call the old ones, so it cannot play again.
-  if version < 2 && to.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+  if version < 2 && log {
     return Err(Fault(format!(
       "{}: this session began before furb got its new words, so this furb cannot go on with it. Begin a new one, or start the furb that made it",
       path.display()
     )));
   }
+  db.execute_batch(COMMITS)?;
+  let to = db.transaction()?;
+  // Before version 3 nothing said what the replies cost, so those of that time count as replies that told no price.
+  if to.query_row("select count(*) > 0 and max(name = 'usd') = 0 from pragma_table_info('spent')", [], |r| r.get(0))? {
+    to.execute_batch("alter table spent add column usd real not null default 0; alter table spent add column priced integer not null default 0; alter table spent add column plan integer not null default 0;")?;
+  }
   to.execute_batch(TABLES)?;
+  to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
   to.commit()?;
   Ok(Log { db })
