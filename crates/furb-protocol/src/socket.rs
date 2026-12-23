@@ -1,9 +1,9 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Caller, KEPT, Look, MAIN};
+use crate::{Asked, Caller, KEPT, Look, MAIN, Refused};
 use compio::{BufResult, io::{AsyncReadExt as _, AsyncWriteExt as _}, net::UnixStream};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
-use std::borrow::Cow;
+use std::{borrow::Cow, collections::BTreeMap};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
@@ -56,8 +56,8 @@ struct Line<'a> {
 }
 
 impl Caller {
-  pub(crate) fn read<'a>(&mut self, line: &'a str) -> Result<Asked<'a>, String> {
-    let line: Line = serde_json::from_str(line).map_err(|why| why.to_string())?;
+  pub(crate) fn read<'a>(&mut self, text: &'a str) -> Result<Asked<'a>, Refused<'a>> {
+    let line: Line = serde_json::from_str(text).map_err(|why| Refused { key: "".into(), why: why.to_string() })?;
     if let Some(who) = &line.who {
       self.who = format!("@{}", who.trim_start_matches('@'));
     }
@@ -79,7 +79,7 @@ impl Caller {
     let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
     let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, .. } = line;
     if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
-      return Err("an event needs a key".to_owned());
+      return Err(Refused { key, why: "an event needs a key".to_owned() });
     }
     if let Some(name) = answer {
       return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
@@ -92,8 +92,12 @@ impl Caller {
       said(&("command", &self.who, text))
     } else if let Some(name) = stop {
       said(&("stop", name))
-    } else {
+    } else if key.is_empty() && (line.who.is_some() || line.entries.is_some()) {
       return Ok(Asked::Nothing);
+    } else {
+      let words: BTreeMap<String, Value> = serde_json::from_str(text).unwrap_or_default();
+      let words: Vec<&str> = words.keys().map(String::as_str).collect();
+      return Err(Refused { key, why: format!("this asks for nothing: it says {}, and an event has one of say, ask, command, stop or answer", words.join(", ")) });
     };
     Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
   }

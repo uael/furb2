@@ -20,7 +20,9 @@
 //! - A step that computes too long or fails is undone, and its agent reads why. An agent that cannot step at all stands still, each client is
 //!   told so, and all other agents go on.
 //! - A call that cannot be done ends with the reason, which its agent reads.
-//! - Only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
+//! - With no room on the disk no event is taken, each client is told so, and all goes on by itself once there is room.
+//! - When the folder of the session is moved or deleted the loop ends, since nobody would find there what it keeps.
+//! - Beside that only a failure of the log or of the home of furb ends the loop, with a [`Fault`].
 //!
 //! What clients may say, and what they read, stands in [`furb_protocol`].
 
