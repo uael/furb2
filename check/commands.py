@@ -4,7 +4,7 @@ each way to write its command, on every kit, and all must send the same events a
   uv run --no-project -p 3.15 python -B check/commands.py
 
 It fails a function with no first line, one that no case brings to a good end, and one that breaks on words that its signature offers. The
-words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS."""
+words come from the types, so an action of a new kit is checked too. One that needs more than any word of its type names it in OURS, and one of a kit in WORDS of the check of its kit."""
 import inspect, json, os, re, sys
 from collections import Counter
 from orders import CHECKS, LATER, TEXTS, Broken, Walk
@@ -14,6 +14,7 @@ OURS = {  # what is written, and what the function takes: a text stands for the 
   ("prompt", "shape"): ("int", "int"), ("prompt", "craft"): ("['close(7)']", ["close(7)"]), ("close", "value"): ("7", 7), ("close", "id"): "prompt", ("stop", "name"): "bash", ("kit", "name"): (LATER[0], LATER[0]),
   ("files", "known"): ("{}", {}), ("bash", "ok"): ("(0,1)", (0, 1)), ("tell", "to"): ("@bob", "@bob"), ("skill", "name"): ("x", "x"),
 }
+for check in CHECKS.values(): OURS |= getattr(check, "WORDS", {})
 NOT = {("bash", "show"), ("read", "show")}  # a show is a function, which /run takes and no word can be
 ALWAYS = {("write", "text"), ("close", "id")}  # write(text) takes a Text that a program holds, and close(value) the prompt of its program
 for one in CHECKS.values(): OURS |= getattr(one, "OURS", {}); ALWAYS |= getattr(one, "ALWAYS", set())  # a kit names its own words
@@ -82,7 +83,7 @@ def cases(walk, name, f):
   tight = lambda k, said: f"{k}={said}" if " " not in said else f"{k}=[{', '.join(map(repr, said.split()))}]".replace(", ", ",")
   for words in (must, {k: v for k, (_, v) in every.items()}) if len(every) > len(must) else (must,):
     yield " ".join([f"/{name}", *(tight(k, said) for k, (said, _) in words.items())]), words
-    bare = [k for k in must if (name, k) not in ALWAYS]
+    bare = [k for k in must if (name, k) not in ALWAYS and (" " not in every[k][1][0] or k == [*must][-1])]  # of two texts with no name only the last can hold a space
     if bare: yield " ".join([f"/{name}", *(tight(k, said) for k, (said, _) in words.items() if k not in bare), *(words[k][0] for k in bare)]), words
 
 def faults(texts):
