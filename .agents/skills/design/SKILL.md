@@ -265,6 +265,10 @@ A model that writes on past its program makes up the results that it waits for. 
 the program, and stops the model, so nothing is paid for the rest (86). A line inside a text of the program is none of it. Refused: a line of
 the instructions alone (45), since models do it all the same. To run what follows (0), since it rests on a result that never was.
 
+A provider says what a reply read as soon as the model tells it, so a reply that a fault or a person stops counts too, in the transaction that
+ends it (88). What it had put out by then stays at what the provider last said: Claude tells it at the end alone. Refused: to guess it from the
+length of the text (45), since the thinking stands in no text.
+
 ### 11. The socket
 
 One socket. A client asks for the entries of each agent from a row on, and says events. Fields are only added, an unknown one is ignored, and an
@@ -593,7 +597,7 @@ of its own.
 | `furb-log` | The one truth of a session, on the disk | Stands |
 | `furb-agent` | What runs an agent: its Python in a closed box, how it goes on from its pages and its events, and a trial of another text on its past | Stands with the box. `Snapshot` and `opened` of session.rs and trial.rs follow |
 | `furb-config` | Each setting, each kit, and the texts that furb and its kits bring | config.rs, shipped.rs |
-| `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, keys.rs, the connection of talk.rs |
+| `furb-protocol` | What a client and a session say to each other, and how a person gets in | socket.rs, the connection of talk.rs |
 | `furb-session` | The loop that owns a session: who may do what in it, and which build of furb serves it | session.rs, call.rs, look.rs, people.rs, build.rs |
 | `furb-window` | What a person sees | window.rs, draw.rs, sent.rs, term.rs, lines.rs, program.rs |
 | `furb` | The commands of the program | main.rs, talk.rs, far.rs, sessions.rs |
@@ -854,6 +858,28 @@ it saw. `check/accept.py --ready` runs nothing: it fails while one criterion has
 
 A proof is a file that any program of this machine can write. So it shows what a run saw, and stops no one who wants to cheat.
 
+### 34. People
+
+| Decision | Weight | Why, and what lost |
+|---|---|---|
+| **The rights and the presence of people stand in `people.json` beside the agents** | 90 | They act with no sandbox and no model, for each line of each client, and each agent has a log of its own that knows no other. A log of the people (45) is a second reader and writer of rows for ten names. The log of `main` (45) mixes what no agent hears into what one heard. A state of an agent (20) waits for its step |
+| **Each window reaches its session through `furb socket`, at home and by ssh** | 88 | One way to a session, so the start of a daemon, a login and a lost link are written once. A socket at home beside ssh (55) is two ways that differ |
+| **ssh lets a person in, and his key runs `furb socket <name>` alone** | 92 | The line in `authorized_keys` has `restrict,command=`, so the machine proves who he is and furb holds no secret. A login of furb (30) and a port of furb (25) are one more thing to keep safe |
+| **Four rights in one order: nothing, read, speak, command** | 86 | Each holds those before it, so a person can say what a guest may do in one word. A right for each call (40) is a table that nobody reads |
+| **An agent takes rights and gives none** | 90 | It does what each speaker asks, so a guest would get more than he has by asking for it. Only a command that a person typed gives a right, so the verb of the kit `invite` stands below the line of what a model reads |
+| **First programs and a type that calls something need the right to command** | 93 | Both run as they stand, with no model between. To refuse them to everybody (35) takes a power from the owner |
+| **A lost right ends at once what rests on it** | 89 | His windows, his commands, his asks and the questions that wait for him. To let them run out (40) leaves a guest at work who is out |
+| **Who closes his window counts as gone after 10 seconds** | 80 | A link that breaks and comes back says nothing to the room. With no such time (45) each break is two lines |
+| **The row of an ask names who asked, and the host writes him into the text that the agent hears** | 88 | An engine of any build takes it, and the model reads no code for it. A sixth word for the engine (0) stopped each agent that an older build began |
+| **The kit `invite` writes the key, and the core knows no `authorized_keys`** | 88 | It looks at the key, gives the right by `allow()`, and only then writes the line, so a key never opens before its right stands. The same in Rust (55) was a file of its own for a thing that one kit does |
+| **The session itself takes `/allow <name> <may>`** | 90 | It acts also while an agent computes for a minute. Through the sandbox of an agent (40) a lost right waits for the end of its step |
+| **A key of somebody who is out stays until the next invitation** | 82 | It opens nothing, since `furb socket` asks `people.json` each time. To take it out at once (60) lets the daemon write in `~/.ssh` |
+| **Each window keeps what it sent in a file of its own, and takes over that of a window which closed** | 88 | One file for each person (40): two windows of one person write over each other, and after a restart the host refuses what he did send |
+| **The daemon ends a window that says nothing for 35 seconds** | 85 | A machine that sleeps closes no link, so the others would read that its person is here. The keepalive of ssh (50) is a setting of the machine of the owner |
+| **An answer stands in the turn of the agent under the name of who gave it** | 88 | Several people can answer the same question, and what a person said stays through a compaction. His name in the value (30) changes the type. A note with his name alone (70) loses his words at the next compaction |
+
+A right to speak is worth the account of the owner, since an agent does what it is asked with his files and commands. The invitation says so.
+
 ### 35. A say in what commands do
 
 His words ask for a harness that a person can trust with his machine and that waits for nobody without need. The kit `guard` holds both, and the core knows nothing of it.
@@ -925,11 +951,13 @@ Shown on a sketch of 215 lines of Python: 8 rounds with 4 kills had no fault, an
 starts a claimed job again failed in 2 of 9 rounds, so the test can see that fault. The maker of the sketch reports 60 rounds with 320
 kills and no fault.
 
-Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, two people at once, a view, and
+Not shown: any line of the Rust, a real model on this text, a session of real size, a loss of power, a view, and
 the undo of a step. The library of the interpreter comes from a build published by one person: v2 must build it from the source of CPython.
 
 ## What proved false
 
+- **Who may only speak runs no code.** The first programs of an ask and a type that calls something ran with no model between. Both need the right to command now, and `check/breaks.py rights` holds it.
+- **One more word at the end of an event hurts nobody.** An agent keeps the engine of the build that began it until it changes, and that engine passed over an ask with a sixth word, so nobody was ever answered. `check/breaks.py build` holds it.
 One entry for each belief that a run or a question overturned: what was believed, what showed it false, what changed.
 
 - **The counter names a call wrongly after a restart.** Two later probes held with a counter, once results came back in the order of the record. The order carries the replay. A call now takes its name from its row in the log.
