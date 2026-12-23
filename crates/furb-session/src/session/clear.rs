@@ -8,6 +8,9 @@ use furb_protocol::MAIN;
 use serde_json::{json, value::RawValue};
 use std::collections::BTreeMap;
 
+/// What a person reads of the command.
+pub(super) const ABOUT: &str = "Begin anew. `/clear back` brings the past again, `/clear stop` also ends what runs, `/clear list` tells the places";
+
 impl Session {
   /// Do what `/clear` with these words says. What it cannot do is told, and changes nothing.
   pub(super) fn clear(&mut self, words: &str, event: Event) -> Result<()> {

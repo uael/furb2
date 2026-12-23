@@ -58,7 +58,7 @@ Do not read code for it. Cut the time at borders that something already wrote do
    stat -f '%FB %N' <jobs>/<name>/* | sort      # macOS
    stat -c '%.W %n' <jobs>/<name>/* | sort      # Linux
    ```
-3. **The threads.** On macOS `sample <pid> 2` says where each one stands. Take it several times while it is slow: what stands there each time is the cause, and what stands there once is chance.
+3. **The threads.** On macOS `sample <pid> 2` says where each one stands. Take it several times while it is slow: what stands there each time is the cause, and what stands there once is chance. A small probe of two threads is written in C: in Python each waits up to 5 ms for the lock of the interpreter, so a write of 0.005 ms seemed to take 5.
 4. **The parts add up to the whole.** When they do not, the part that you did not measure is the one that you look for.
 
 Before you say that a lock or who waits slows the work, look twice, a minute apart, and at what uses the cores. Of three that stood idle at one look, two worked a minute later, and one check kept all 14 cores busy.

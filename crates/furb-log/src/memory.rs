@@ -29,7 +29,8 @@ pub(crate) fn save(memory: &Memory, log: &Path) -> Result<()> {
 fn put(memory: &Memory, new: &Path) -> io::Result<()> {
   let file = OpenOptions::new().write(true).create(true).truncate(false).open(new)?;
   file.set_len((FRONT + memory.size) as u64)?;
-  let note = format!("{} {} {}", memory.row, memory.at.to_bits(), memory.by);
+  let [by, all] = memory.sum;
+  let note = format!("{} {} {} {by:x}.{all:x}", memory.row, memory.at.to_bits(), memory.by);
   file.write_all_at(&front(PAGES, &note, memory.size), 0)?;
   let mut rest = memory.bytes.as_slice();
   for run in memory.places.chunk_by(|one, next| one + 1 == *next) {

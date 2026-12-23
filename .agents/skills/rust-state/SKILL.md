@@ -76,6 +76,7 @@ let calls = self.log.record(&step, asked, rest)?;        // the disk holds all o
 for call in calls { self.start(call)?; }                 // a kill here loses nothing: the next start finds them open
 ```
 
+- A thread that must ask whether it may still go on gets no shared flag. The owner holds an `Arc<()>` as the right and lends a `Weak` of it: to drop the right is the stop, and `strong_count() == 0` hears it, as for a write in `Session.writes`.
 - A stop is two facts. `Log::state(call, STOP)` says that it was asked, and the call stays open until nothing of it runs. With one fact, a stop that a kill meets half way is either lost or told too early.
 
 ### A token for an order that must not break

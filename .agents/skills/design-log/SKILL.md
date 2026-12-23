@@ -46,17 +46,22 @@ and length (90). A snapshot also carries its digest, since a wrong byte in the m
 
 ## A session that does not open
 
-It is repaired until that same session opens and goes on. It holds weeks of work that no summary brings back, so a new one is never the way out.
+It is repaired until that same session opens and goes on. It holds weeks of work that no summary brings back, so a new one is never the way out while a repair is left to try.
 1. Copy its folder whole, with `log-wal` and `spares/`, before anything else touches it, and work on the copy in a `FURB_HOME` of its own.
 2. `python3 check/log.py <the copy> --faults` names the event at which it stops. When the text of furb or a kit is at fault, repair that, and play the copy on it.
 3. When the log is, repair the copy by code, and compare it with the original by key: each message of a person, each open ask and each answer stands there.
 4. Put it in place only once the copy went on with a real message. The case goes into `check/cases/`.
+5. Tell the person at the start how long the repair takes, and again when that changes. Run the very command with which he opens the session yourself, and only after it opened tell him once, unasked, with that command and no question before it. The same holds for a window that is repaired.
+
+Before you say that a word is lost, read each place that can hold it, the messages of people first, and name them: `spares/`, `words.jsonl`, the last requests to the model in `jobs/reply*/ask.json`, and what the program of the provider keeps.
+Only when a run showed that no repair opens the session, a new one takes all of it from these places: each word of a person, the open asks, the agents and what they know, compared by key as in 3. Its first words to the person say which session is gone, and why.
 
 ## What a release will promise
 
 Until the first stable release a log from before is refused, and no code for it is written. From then on a session that one version made opens, goes on
 and plays again in each later one, until a new major version. So each thing that a past rests on carries a version from the start. At a release a real
 session of it is kept as a file, which a check opens and plays with each newer build. A change that it does not survive brings the step that lifts it, or waits for the next major version.
+No stable release goes out before that check opened, went on with and played again a kept session of the version before, with no difference. The command that makes a release refuses while the check is red or was not played on this build.
 
 ## A step
 

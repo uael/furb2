@@ -39,7 +39,7 @@ const GONE: &str = ".gone";
 /// Its name there when it never began: nobody heard it, so its own name is free again.
 const UNBORN: &str = ".unborn";
 /// Why a call of an agent cannot follow a session.
-const ONCE: &str = "only a client that stays reads along or logs in, and a call of an agent gets one answer: read(\"agent:NAME\") gives the past of an agent";
+const ONCE: &str = "only a client that stays reads along or logs in, and a call of an agent gets one answer: read(\"agent://NAME\") gives the past of an agent";
 /// The most bytes of a past that a window gets at once, but for one row that is longer.
 const PAST: usize = 1 << 20;
 /// So many letters of a label stand in the name of an agent, since a name is a folder and a disk takes 255 bytes.
@@ -72,6 +72,13 @@ enum Came {
   Shown { asked: String, value: Value },
 }
 
+/// What a client hears once no event of these waits: the agent of each, and its key.
+struct Stops {
+  client: u64,
+  told: String,
+  waits: Vec<(Rc<str>, String)>,
+}
+
 pub(crate) struct Host {
   folder: PathBuf,
   home: Rc<Home>,
@@ -82,6 +89,8 @@ pub(crate) struct Host {
   clients: BTreeMap<u64, Client>,
   /// What kits are asked to show now, each with the clients that wait for it and their keys.
   shows: BTreeMap<String, Vec<(u64, String)>>,
+  /// Stops of all that goes on, each told once every agent kept its own.
+  stops: Vec<Stops>,
   people: People,
   came: u64,
   /// How often the settings were read, and when their files were last looked at.
@@ -174,7 +183,7 @@ impl Host {
     let running = change::Running::new(&folder, &config)?;
     let home = Rc::new(Home { interpreter, shipped, places: Arc::new(places), config, texts: running.texts(), instructions: running.instructions.clone() });
     let people = People::new(folder.join("people.json"), account()?, &home.places.home, now())?;
-    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
+    let mut host = Self { people, running, build: None, lock: Held::new(folder.join("lock")), full: None, folder, home, agents: BTreeMap::new(), clients: BTreeMap::new(), shows: BTreeMap::new(), stops: Vec::new(), came: 0, read: 1, looked: now(), jobs: Vec::new(), spare: Vec::new() };
     if !Log::stands(&main) {
       let first = host.birth((MAIN, host.home.config.text("model"), &json!({})), None)?;
       host.create(MAIN, Birth { made: BORN, first: &first, source: "" }, None)?;
@@ -412,7 +421,7 @@ impl Host {
       What::View { of, before, most } => return view(one, &self.agents, &of, (before.as_ref(), most)),
       What::Begin(begin) => return self.begin((format!("{who} {key}"), (client, key.into_owned())), &to, &begin),
       What::End(how) => return self.end((client, &key), &to, how),
-      What::Stop => return self.stop(client, &key),
+      What::Stop => return self.stop((client, &key), &who),
       What::Event(said, command) => (said, command, Vec::new()),
       What::Said(words) => match self.meant(person, (&who, &key, to), &words)? {
         Ok((reader, said)) => { to = reader; (said, None, Vec::new()) }
@@ -516,14 +525,33 @@ impl Host {
     Ok(json!({"kept": key, "text": format!("{who} may {} now", may.word())}).to_string())
   }
 
-  /// End all that goes on in every agent, and name it.
-  fn stop(&mut self, client: u64, key: &str) -> Result<()> {
-    let mut names = Vec::new();
+  /// End all that goes on in every agent, and name it. A kill can come before an agent kept its stop, so [`Self::stopped`] tells it later.
+  fn stop(&mut self, (client, key): (u64, &str), who: &str) -> Result<()> {
+    let (mut names, mut waits) = (Vec::new(), Vec::new());
     for session in self.agents.values_mut() {
-      names.extend(session.stops()?.into_iter().map(|name| format!("{name} of {}", session.name)));
+      for (name, own) in session.stops(&format!("{who} {key}"))? {
+        names.push(format!("{name} of {}", session.name));
+        waits.push((Rc::clone(&session.name), own));
+      }
     }
-    let told = if names.is_empty() { "nothing goes on here".to_owned() } else { format!("stopped {}", names.join(", ")) };
-    self.put(client, &json!({"kept": key, "text": told}).to_string())
+    let text = if names.is_empty() { "nothing goes on here".to_owned() } else { format!("stopped {}", names.join(", ")) };
+    self.stops.push(Stops { client, told: json!({"kept": key, "text": text}).to_string(), waits });
+    Ok(())
+  }
+
+  /// Tell each stop of all that every agent has kept.
+  fn stopped(&mut self) -> Result<()> {
+    for mut one in mem::take(&mut self.stops) {
+      let mut left = Vec::new();
+      for (agent, key) in one.waits {
+        if let Some(session) = self.agents.get(&*agent) && !session.kept(&key)? {
+          left.push((agent, key));
+        }
+      }
+      one.waits = left;
+      if one.waits.is_empty() { self.put(one.client, &one.told)? } else { self.stops.push(one) }
+    }
+    Ok(())
   }
 
   /// Keep who came and who is gone, and tell each client who takes part when that changed.
@@ -683,6 +711,7 @@ impl Host {
 
   /// What each client has not read yet. The logs are the only queue, so a slow client costs no memory.
   fn sends(&mut self) -> Result<()> {
+    self.stopped()?;
     let halted: Vec<(String, String)> = self.agents.values().filter_map(|session| self.full.as_ref().or(session.halted.as_ref()).map(|why| (session.name.to_string(), why.clone()))).collect();
     for (id, client) in &mut self.clients {
       let To::Stream(stream) = &client.to else { continue };

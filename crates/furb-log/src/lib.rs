@@ -220,6 +220,8 @@ pub struct Memory {
   pub by: String,
   /// The size of the whole memory, in bytes.
   pub size: usize,
+  /// How all pages were summed, and their sum. Both stand in the file behind the name `by`, so whoever maps it can see that a disk changed one.
+  pub sum: [u64; 2],
   /// The place of each page that is here, counted in [`PAGE`], in order.
   pub places: Vec<usize>,
   /// Their bytes, one page after the other in the same order.

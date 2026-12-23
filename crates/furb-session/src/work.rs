@@ -1,5 +1,5 @@
 //! work: what an agent waits for or computes. Each piece is a future of the loop, and what blocks runs on another thread.
-use crate::{Fault, Result, build, call};
+use crate::{disk::note, Fault, Result, build, call};
 use compio::runtime::spawn_blocking;
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_log::{Log, Memory, PAGE, Spare, Step};
@@ -54,8 +54,9 @@ pub(crate) struct Snapshot {
   pub(crate) saves: bool,
 }
 
-/// A sandbox at its last event, the prints of the pages that stand on the disk, and when its next timer is due.
-pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>);
+/// A sandbox at its last event, the prints of the pages that stand on the disk, when its next timer is due, and how many events no saved
+/// memory held.
+pub(crate) type Opened = (Box<Sandbox>, Vec<u64>, Option<f64>, u32);
 
 /// The folder of a job that does not stand yet.
 pub(crate) struct Made {
@@ -76,6 +77,23 @@ pub(crate) fn prints(memory: &[u8]) -> Vec<u64> {
 
 pub(crate) fn ended(value: Value) -> Got {
   Got { value, seen: Vec::new() }
+}
+
+/// What tells whether a page changed: how this std hashes, and one number for all pages of a memory.
+pub(crate) fn sum(prints: &[u64]) -> [u64; 2] {
+  [[1].as_slice(), prints].map(|all| {
+    let mut one = DefaultHasher::new();
+    for print in all {
+      one.write_u64(*print);
+    }
+    one.finish()
+  })
+}
+
+/// Whether a file with this note held other pages when it was saved. One of an older furb, or of another std, says nothing of them.
+fn damaged(note: &str, prints: &[u64]) -> bool {
+  let [by, own] = sum(prints).map(|sum| format!("{sum:x}"));
+  note.split(' ').nth(3).and_then(|told| told.split_once('.')).is_some_and(|(was, all)| was == by && all != own)
 }
 
 /// Run on another thread what blocks.
@@ -127,10 +145,26 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
   let Snapshot { base, life, interpreter, log, before, saves } = from;
   let mut clock = life.clock.filter(|_| before.is_none());
   let by = interpreter.name().to_owned();
-  let (saved, past) = apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string())).await.map_err(Fault)?;
+  let load = |by: String| {
+    let log = log.clone();
+    apart(move || Memory::load(&log, &by, before).map_err(|why| why.to_string()))
+  };
+  let (saved, mut past) = load(by).await.map_err(Fault)?;
   let mut sandbox = Box::new(interpreter.open(&Start { memory: saved.as_ref(), snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
+  let mut own = if saved.is_some() { prints(sandbox.memory()) } else { Vec::new() };
+  if saved.is_some_and(|file| damaged(&file.note, &own)) {
+    note(&format!("the memory that is saved beside {} is damaged, so its agent plays all of its past again", log.display()));
+    // No interpreter has this name, so the log alone counts.
+    past = load(String::new()).await.map_err(Fault)?.1;
+    sandbox = Box::new(interpreter.open(&Start { memory: None, snapshot: &base, texts: &life.texts, chance: life.chance }).await?);
+    own.clear();
+  }
   // A save takes the pages that differ from the file, and each one when that file is not surely this memory.
-  let prints = if saved.is_some() && !saves { prints(sandbox.memory()) } else { Vec::new() };
+  if saves {
+    own.clear();
+  }
+  // A moment of before is no place to save: the agent goes on from it only by its next event.
+  let played = if before.is_none() { u32::try_from(past.len()).unwrap_or(u32::MAX) } else { 0 };
   for event in past {
     let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
@@ -142,7 +176,7 @@ pub(crate) async fn opened(from: Snapshot) -> Result<Opened> {
     }
     clock = said.clock;
   }
-  Ok((sandbox, prints, clock))
+  Ok((sandbox, own, clock, played))
 }
 
 /// Why a program gave nothing, by what it wrote to stderr. A line that begins with `note: ` is for who repairs the program: it stays in the file and is no reason.

@@ -20,6 +20,7 @@ held = [
   { law = "What a person typed outlives a redraw, a reload and a lost daemon.", case = "check/window.py draft" },
   { law = "Messages that waited go once and in the order in which they were said, also after the window began anew, and soon after each crash. check/sent.py plays it by its name.", at = "window/window.py", line = 'for one in sorted(state("sent").values()' },
   { law = "A session whose log is gone beside its jobs does not begin, and says what to do.", case = "check/breaks.py unlogged" },
+  { law = "A saved memory that the disk changed is thrown away, and its agent plays its past from the log.", case = "check/breaks.py flipped", at = "crates/furb-session", line = "was == by && all != own", instead = "was == by && all != own && false" },
 ]
 gap = [
   { law = "Two windows of one person keep both drafts and both unsent messages.", see = "type in A, then in B, kill both", where = "crates/furb-window" },
@@ -99,6 +100,8 @@ held = [
   { law = "What a person sends stands once around cuts of the link.", case = "check/window.py once" },
   { law = "A fault stands at the line that made it, so no call that went well is done again.", case = "check/breaks.py no_json" },
   { law = "A show that raises never takes the result of a call that ran.", case = "check/orders.py a show that fails takes the result along" },
+  { law = "A stop of all that goes on is told as done only once each agent kept its own, so no kill takes it back.", case = "check/breaks.py allstop", at = "crates/furb-session", line = "if one.waits.is_empty() { self.put(", instead = "if one.waits.is_empty() || true { self.put(" },
+  { law = "A write that was told to stop changes no file, also when it waited for its turn or a kill came, and stands as open until it is over.", case = "check/breaks.py lets", at = "crates/furb-session", line = "has.strong_count() == 0", instead = "has.strong_count() == 99" },
 ]
 gap = [
   { law = "A reply that came whole is never paid again, whatever its upkeep does after it.", see = "a full disk, or a torn conversation file, after the reply of a provider", where = "crates/furb-session" },
@@ -196,6 +199,8 @@ held = [
   { law = "What a kit looks at for the window holds up nobody, and its process group ends with it.", case = "check/breaks.py looked", at = "crates/furb-session", line = 'kill_process_group(group, Signal::KILL)', instead = 'kill_process_group(group, Signal::CONT)' },
   { law = "Files are read and written beside the loop.", at = "crates/furb-session", line = "spawn_blocking(work).await" },
   { law = "Keys are answered while a large output comes.", case = "check/window.py keys" },
+  { law = "An agent reads what a command wrote so far and answers its prompt with no stop.", case = "check/breaks.py prompts" },
+  { law = "A server that an agent leaves on purpose runs on after the end of its command, its ask and the daemon.", case = "check/breaks.py serves" },
 ]
 
 [[mistake]]
@@ -461,6 +466,7 @@ held = [
   { law = "What no other crate uses is not public.", case = "check/contracts.py" },
   { law = "What a model reads has a wall, with the kits in it.", case = "check/size.py" },
   { law = "All Rust that ships has a wall of 12,000 lines.", case = "check/size.py" },
+  { law = "A person begins anew with one word, with no kit too, and what was before comes back by another.", case = "check/breaks.py anew" },
 ]
 gap = [
   { law = "A part that nobody uses is found.", see = "nothing measures use", where = "check/accept.py" },
@@ -472,6 +478,7 @@ what = "A reply is one Python program: it loops, branches and runs many calls at
 held = [
   { law = "What runs outlives the reply, a kill and a new build.", case = "check/breaks.py build" },
   { law = "A copy of an agent has its names and what it computed.", case = "check/breaks.py young" },
+  { law = "A program gives a command its input, reads its errors apart, works in another folder, asks itself until a step holds, and reads what it defined before its past went.", case = "check/breaks.py daily", at = "text/engine.py", line = 'return call("bash", command, stdin, timeout, me.cwd', instead = 'return call("bash", command, "", timeout, me.cwd' },
   { law = "Each statement runs while the next is written.", case = "check/breaks.py streamed" },
 ]
 
