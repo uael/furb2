@@ -1,4 +1,4 @@
-"""orders.py WALKS SEED: play events in random orders on the text that a mind runs, and check its laws after each one.
+"""orders.py WALKS SEED [-v]: play events in random orders on the text that a mind runs, and check its laws after each one.
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
@@ -28,7 +28,8 @@ programs, files, laws and faults. An event can also be another text of furb, a k
   command  a command wakes no model, and who gave it gets one answer
   model    no reply is asked of another model than the one that the mind has now
   end      once the model answers and the acts end, each prompt gets its answer and nothing runs, within a bound of replies
-Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault."""
+Each planted fault, of the core and of each kit, must break a law, or this check proves nothing. It exits 1 on a fault.
+It prints what is wrong and counts the rest. With -v it also says which law saw each planted fault."""
 import asyncio, fnmatch, functools, gc, hashlib, json, os, pathlib, random, re, sys, tomllib, types
 from collections import Counter
 
@@ -163,7 +164,7 @@ class Walk:
         case "tell" | "forget" | "commands": pass
         case "stop":
           self.law(event[0] == "stop" or model != furb.me.model or not words[0].startswith("reply"), "answered", words[0], "was asked and is stopped by", event)
-          self.law(event[0] == "stop" or self.open.get(words[0], ("", "", [""]))[2][0] != "left", "left", words[0], "was left to run and is stopped by", event)
+          self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.shapes: ends.append(["stop", words[0]])
         case "close":
@@ -429,7 +430,7 @@ def main(walks, seed):
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
   print(f"{len(scenes)} scenes, no fault")
-  missed = 0
+  missed = seen = 0
   for owner, name, old, new in [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]:
     whole = TEXTS.get(owner, KERNEL)
     if whole.count(old) != 1: print(f"planted in {owner}: {name}: its place is gone"); missed += 1; continue
@@ -437,7 +438,9 @@ def main(walks, seed):
     try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
     except Exception as x: caught = f"a scene: {x!r}"
     caught = caught or next((f for n in range(walks) if (f := walk(wrong, seed, n)[0])), None)
-    print(f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}"); missed += not caught
+    missed += not caught; seen += bool(caught)
+    if not caught or "-v" in sys.argv: print(f"planted in {owner}: {name}: {caught[:150] if caught else 'NOT SEEN'}")
+  print(f"{seen} planted faults are seen, {missed} are not")
   return 1 if missed else 0
 
 if __name__ == "__main__":

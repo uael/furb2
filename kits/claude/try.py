@@ -3,7 +3,7 @@
 
 Each case has the lines that must come out, and a fault that is planted in a copy of the program and that the case must see.
 """
-import json, os, re, signal, subprocess, sys, tempfile, time
+import glob, json, os, re, signal, subprocess, sys, tempfile, threading, time
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -17,6 +17,7 @@ WORDS = {
   'refused connection': ('API Error: Connection refused \u2014 a firewall or proxy may be blocking it (ECONNREFUSED)', None),
   'busy': ('API Error: 529', 529),
 }
+THOUGHT = {'type': 'thinking', 'thinking': '', 'signature': 'c2lnbmVk'}
 A, B = {'name': 'a', 'token': {'env': 'TOKEN_A'}}, {'name': 'b', 'token': {'env': 'TOKEN_B'}}
 
 
@@ -43,6 +44,9 @@ def play(case):
     stream(type='message_delta', delta={'stop_reason': why}, usage={'output_tokens': 6})
     tell(type='result', is_error=False, modelUsage={'m': {'contextWindow': 200000}})
 
+  if case == 'lifted' and first or case == 'another model':
+    limits('rejected', int(time.time()) + 90000)
+    return tell(type='result', is_error=True, result='You have hit your limit')
   if case == 'limit' and first or case == 'both limits' and len(starts) < 3 or case in ('other account', 'no secret') and account == 'a':
     limits('rejected', int(time.time()) + (2 if case != 'both limits' or account == 'b' else 60))
     return tell(type='result', is_error=True, result='You have hit your limit')
@@ -71,6 +75,9 @@ def play(case):
     session = sys.argv[sys.argv.index('--session-id') + 1] if first else 'none'
     with open(os.path.join(folder, session + '.jsonl'), 'w') as file:
       file.write(json.dumps({'type': 'attachment', 'attachment': {'type': 'session_context', 'context': {'userEmail': 'x'}}}) + '\n')
+  if case == 'thought':
+    tell(type='assistant', message={'model': 'claude-x-1', 'content': [THOUGHT]})
+    tell(type='assistant', message={'model': 'claude-x-1', 'content': [{'type': 'text', 'text': 'x = 1'}]})
   if case == 'fence':
     begin('``', '`python\nx = """\n```', '\n"""\n``', '`\n')
   else:
@@ -87,8 +94,8 @@ CASES = {
   'fence': ({}, [{'text': 'x = """'}, {'text': '\n```\n"""'}, DONE], None, (r"'\A\s*```[^\n]*\n'", r"'\A\s*~~~\n'")),
   'limit': ({'accounts': [A]}, ['a is at its limit'] + REPLY, None, ("while time.time() < until", "while False")),
   'other account': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("<= time.time()]", "> 0 or True]")),
-  'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit, b is at its limit'] + REPLY, None,
-    ("min(map(", "max(map(")),
+  'both limits': ({'accounts': [A, B]}, ['b goes on in place of a', 'a is at its limit until .*, b is at its limit until '] + REPLY, None,
+    ("return max(ends.get('all', 0)", "return max(60 * bool(ends) + ends.get('all', 0)")),
   'credits': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None, ("not info.get('isUsingOverage')", "True")),
   'signed out': ({'accounts': [A, B]}, ['a, which is signed out'] + REPLY, None, ("'/login|", "'")),
   'nobody signed in': ({'accounts': [A]}, ['signed out: .*a is signed out.*/login'] * 3, 'needs a person: .*a is signed out.*/login', ("(0,))[0] > 3", "(0,))[0] > 2")),
@@ -108,6 +115,10 @@ CASES = {
   'no secret': ({'accounts': [A, B]}, ['b goes on in place of a'] + REPLY, None,
     ("part = ", "text += os.environ.get('TOKEN_A', ''); part = ")),
   'login': ({}, REPLY, None, ("accounts.learn(name, session)", "None")),
+  'thought': ({}, REPLY, None, ("'blocks', []) +", "'none', []) +")),
+  'another model': ({'accounts': [A], 'fallback': 'openrouter/x'}, [], r'\Alimit: .*a is at its limit until .*\[\d+\]', ("if settings.get('fallback')", "if None")),
+  'lifted': ({'accounts': [A]}, ['a is at its limit until'] + REPLY, None, ("and not sooner()", "")),
+  'updated': ({}, ['odd: .*No such file'] + REPLY, None, ("problem = Fault('odd', '%s: %s' % (no.filename, no.strerror))", "sys.exit('needs a person: ' + no.strerror)")),
   'heads': ({}, REPLY, None, (r"HEAD.sub(' #', text)", "text")),
   'same bytes': ({}, REPLY, None, ("'#%s\\n%s' % (name,", "'#%s\\n%s %s' % (name, time.time(),")),
 }
@@ -118,6 +129,10 @@ def ask(folder, program, case, turns):
   os.makedirs(folder, exist_ok=True)
   settings = dict(SETTINGS, accounts=[], command=[sys.executable, os.path.abspath(__file__), 'play', case])
   settings.update(CASES[case][0])
+  if case == 'updated':  # Claude Code takes its program away for a moment while it updates itself
+    link = os.path.join(folder, 'claude')
+    settings['command'] = [link, os.path.abspath(__file__), 'play', case]
+    threading.Timer(1, lambda: os.path.isdir(folder) and os.symlink(sys.executable, link)).start()
   with open(os.path.join(folder, 'ask.json'), 'w') as file:
     json.dump({'model': 'haiku/low', 'system': 'You write Python.', 'turns': turns, 'same': 0, 'mind': 'root', 'settings': settings}, file)
   env = dict(os.environ, XDG_STATE_HOME=os.path.join(folder, 'state'), TOKEN_A='secret-a', TOKEN_B='secret-b')
@@ -141,6 +156,8 @@ def read(folder, name):
 def wrong(folder, program, case):
   """What is wrong in a case, or nothing."""
   _, lines, cause, _ = CASES[case]
+  if case == 'lifted':  # another ask of the person finds that the limit was lifted before its reset
+    threading.Timer(1.5, lambda: [os.remove(one) for one in glob.glob(os.path.join(folder, 'state/furb/claude/accounts/a/limits.json'))]).start()
   child = ask(folder, program, case, {'login': GROWN[:1], 'heads': HEADS}.get(case, GROWN[:3]))
   if case == 'stop':
     while not os.path.exists(os.path.join(folder, 'starts')) or not read(folder, 'starts').endswith('\n'):
@@ -173,6 +190,12 @@ def wrong(folder, program, case):
     ask(folder, program, case, GROWN[:3]).communicate(timeout=20)
     first.communicate(timeout=70)
     return time.time() - began > 5 and 'an ask waits for what another one met'
+  if case == 'thought':
+    for turns, same in (GROWN, True), ([['past', 'in short']] + GROWN[2:], False), (GROWN, True):
+      ask(folder, program, case, turns).communicate(timeout=8)
+      last = [json.loads(line)['message'] for line in read(folder, 'past.jsonl').splitlines()][-1]
+      if (last['content'][0] == THOUGHT and last['model'] == 'claude-x-1') != same:
+        return 'the thought of the reply before stands as %s' % last
   if case == 'login':
     ask(folder, program, case, GROWN[:3]).communicate(timeout=8)
     return 'userEmail' not in read(folder, 'past.jsonl').split('\n')[0] and 'the words of the login do not stand at the start'
