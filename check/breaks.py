@@ -170,6 +170,15 @@ def older(s):
   law((got, s.file("item")) == ("refused", "visible NEW"), "after a look at a part a write is", got, "and the file holds", s.file("item"))
 
 @case
+def refused(s):
+  """A task that could not be done ended with a value that looked like an answer, since who asked had no way to read why."""
+  s.answer(s.ask("k", "close(await chain('kid'))")); s.rest()
+  got = s.answer(s.ask("a", "try: close(await prompt(int, 'how many', 'kid', craft=['close(Refused(\"no such door\"))']))\nexcept Refused as why: close(f'it says {why}')"))
+  law(got == "it says no such door", "who asked reads", got)
+  id = s.ask("b", "close(Refused('nobody can'))", shape="int")
+  s.until("the end", 20, lambda: [said for said in s.said("close") if said[2:] == [id, None, "nobody can"]])
+
+@case
 def who(s):
   """`furb ask` printed the answer that another mind gave to a prompt of the same name."""
   s.answer(s.ask("a", "close(await chain('kid'))"))

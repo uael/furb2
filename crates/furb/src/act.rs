@@ -39,7 +39,7 @@ acts! {
   "files" Files { patterns: Vec<String>, known: HashMap<String, String>, most: usize, cwd: String }
   "write" Write { path: String, text: String, cwd: String, #[serde(default)] base: Option<String> }
   "prompt" Prompt { to: String, shape: Value, text: Value, craft: Value }
-  "close" Close { id: String, value: Value }
+  "close" Close { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "tell" Tell { to: String, about: Value, text: Value }
   "mind" Mind { label: String, source: String, model: Value }

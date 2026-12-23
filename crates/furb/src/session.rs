@@ -998,7 +998,7 @@ impl Session {
 
   fn close(&mut self, act: Name, one: &act::Close) -> Result<()> {
     match self.asker(&act.0, &one.id) {
-      Some(asker) => self.end(&asker, Ok(one.value.clone()), Some(act)),
+      Some(asker) => self.end(&asker, one.why.clone().map_or_else(|| Ok(one.value.clone()), Err), Some(act)),
       None => self.settle(&[act])?,
     }
     Ok(())

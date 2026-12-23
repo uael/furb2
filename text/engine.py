@@ -143,7 +143,7 @@ def prompt(shape, message, to="", craft=()):
   return act("prompt", to or me.name, shape if isinstance(shape, str) else re.sub(r"<class '(\w+)'>", r"\1", repr(shape)), message, [*craft])
 
 def close(value=None, id=""):
-  """Answer your prompt, or the one that id names. It ends no work: what still runs goes on, and the room hears its end."""
+  """Answer your prompt, or the one that id names. close(Refused(why)) raises why in who asked. It ends no work: what still runs goes on, and the room hears its end."""
   p = prompts.get(id) if id else mine.get()
   if not p or prompts.get(p.id) is not p: raise Refused(f"{id or p.id} is not open. Open: {', '.join(prompts)}")
   if p.id == "room": raise Refused("the room stays open: tell() answers there")

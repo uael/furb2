@@ -12,8 +12,10 @@ out = []
 program = contextvars.ContextVar("program", default="")
 
 def send(kind, *words):
-  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one."""
+  """Say an effect. Its name is its kind and the row that it takes in the log, so no two effects of a session share one.
+  A Refused as the last word goes as no value and its reason, in the form in which an act ends."""
   p = furb.mine.get()
+  if words and isinstance(words[-1], furb.Refused): words = *words[:-1], None, str(words[-1]) or "it gave no reason"
   out.append([kind, p and p.id, *words])
   return f"{kind}{loop.row + len(out)}"
 
@@ -242,7 +244,7 @@ def renewed(old):
 
 def lend():
   """What furb takes from here."""
-  vars(furb).update(send=send, fits=fits, detach=detach)
+  vars(furb).update(send=send, fits=lambda v, s: isinstance(v, furb.Refused) or fits(v, s), detach=detach)
 
 def fits(v, s):
   """Whether a value has the shape that a prompt asks for."""

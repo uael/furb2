@@ -132,21 +132,26 @@ fn key() -> String {
   format!("{:016x}", RandomState::new().build_hasher().finish())
 }
 
-/// Ask the main mind, and print its answer.
+/// Ask the main mind, and print its answer, or end with why it cannot give one.
 pub(crate) fn ask(here: &Here, text: &str) -> Result<()> {
-  let mut id = String::new();
+  let (mut id, mut refused) = (String::new(), Ok(()));
   talk(here, &mut Daemon::default(), Some(&json!({"key": key(), "to": "", "prompt": text})), |line| {
     if let Some(row) = line.get("row").and_then(Value::as_i64) {
       id = format!("prompt{row}");
     }
-    let Some([Value::String(kind), _, Value::String(name), value]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
+    let Some([Value::String(kind), _, Value::String(name), value, why @ ..]) = line.pointer("/fact/said").and_then(Value::as_array).map(Vec::as_slice) else { return Ok(false) };
     // Each mind counts its own rows, so another one can have a prompt of the same name.
     if kind != "close" || *name != id || line.pointer("/fact/mind").is_none_or(|mind| mind != MAIN) {
       return Ok(false);
     }
+    if let Some(Value::String(why)) = why.first() {
+      refused = Err(Fault::Refused(why.clone()));
+      return Ok(true);
+    }
     writeln!(io::stdout(), "{}", value.as_str().map_or_else(|| value.to_string(), str::to_owned))?;
     Ok(true)
-  })
+  })?;
+  refused
 }
 
 /// Say something in the room, or give a command and print its answer.
@@ -243,7 +248,7 @@ impl Look {
       return Ok(Some(Err(format!("it asks a person, and nobody is there: {}{after}", fact.word(4)))));
     }
     if act && kind == "close" && fact.mind == MAIN && fact.word(2) == self.id {
-      return Ok(Some(Ok(fact.word(3))));
+      return Ok(Some(fact.said.get(4).and_then(Value::as_str).map_or_else(|| Ok(fact.word(3)), |why| Err(why.to_owned()))));
     }
     if let Some(told) = self.happened(&fact, &kind, act) {
       let head = told.get(..told.floor_char_boundary(4000)).unwrap_or_default();

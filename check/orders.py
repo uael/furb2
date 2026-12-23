@@ -54,7 +54,7 @@ PROGRAMS = [
   "close(3); await bash('after')", "close(3); await asyncio.Event().wait()", "close(4); raise ValueError('after')", "await prompt(int, 'myself')", "await prompt(int, 'person', '@people')",
   "await asyncio.sleep(1)", "await asyncio.Event().wait()", "bash('stopped').cancel()", "await asyncio.wait([bash('timed')], timeout=1)",
   "await asyncio.gather(bash('one'), bash('two'))", "tell('hello')", "tell('done', '@ada', 'src/log.rs:1'); close(5)", "this is no program",
-  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)",
+  "async with asyncio.timeout(1): await bash('slow')", "await bash('waited'); close(8)", "await asyncio.gather(bash('one'), bash('two')); close(9)", "close(Refused('no way'))",
   "[close(6, id) for id in [*prompts] if id != 'room']", "await prompt(int, 'crafted', craft=['b = bash(\"made\")', 'await b; close(7)'])",
   "forget([], 'in short')", "forget([t[0] for t in turns[-3:]], 'in short')", "await kit('extra'); print(extra())", "await kit('none')", "await read('a')", "await read('quiet')",
   "await read('shown', grep('text'))", "read('shown', span())", "await asyncio.gather(read('shown', defined()), read('shown', grep('t')))", "(await read('a')).edit(9, 9, 'x')",
@@ -108,6 +108,8 @@ PLANTS = [
 EXTRA = "def extra(n=1):\n  'Do more.'\n  return n\n\n@on('tick')\ndef _hear(*_): pass"
 
 KERNEL_PLANTS = [
+  ("a task that cannot be done has to look done", "lambda v, s: isinstance(v, furb.Refused) or fits(v, s)", "fits"),
+  ("the reason of a refusal is no reason", "*words[:-1], None, str(words[-1]) or \"it gave no reason\"", "*words[:-1], str(words[-1])"),
   ("a program waits for itself", "if not self.ready and not untied(): return", "if not self.ready: return"),
   ("nobody reads why a step was undone", 'furb.say("furb", text); furb', "furb"),
   ("what is let go takes its results along", "        a.heard = False\n", ""),
@@ -136,7 +138,7 @@ class Walk:
     self.owed, self.got, self.looks = Counter(), Counter(), Counter()
     self.clear(); self.step("born", "mind1", "script")
 
-  def clear(self): self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
+  def clear(self): self.refused = []; self.open, self.shapes, self.ran, self.passed, self.given, self.fresh, self.called = {}, {}, {}, {}, set(), set(), set()
 
   @property
   def checks(self): return [c for n, c in self.known.items() if n in self.on]
@@ -176,8 +178,8 @@ class Walk:
           self.open.pop(words[0], None)
           if words[0] in self.shapes: ends.append(["stop", words[0]])
         case "close":
-          self.law(words[0] in self.shapes, "one answer", words[0]); del self.shapes[words[0]]; self.move(words[0])
-          if words[0] in self.open: ends.append(["done", words[0], words[1], None])
+          self.law(words[0] in self.shapes, "one answer", words[0]); self.refused += words[2:]; del self.shapes[words[0]]; self.move(words[0])
+          if words[0] in self.open: ends.append(["done", *words, *[None] * (3 - len(words))])
         case _:
           self.open[name] = kind, by, words
           if kind in ("reply", "craft"):
@@ -425,6 +427,15 @@ def left(texts, Walk):
   give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
   give("bash('left')\n" + HELD); w.say(""); w.copy(); w.say(""); give("globals().setdefault('box', asyncio.Queue()).put_nowait(1)"); w.say(""); give("pass")
 
+def refuses(texts, Walk):
+  """A task cannot be done, so its mind closes it with a Refused in place of the number that was asked for, and the program that asked raises it."""
+  w = Walk(texts, []); w.step("prompt", "prompt9", "int", "from a person", [])
+  def give(code): name = next(n for n, a in w.open.items() if a[0] in ("reply", "craft")); w.give(name, [code, 100] if w.open[name][0] == "reply" else code)
+  give("try: await prompt(int, 'part')\nexcept Refused as why: close(Refused(f'the part says {why}'))")
+  [part] = [n for n, a in w.open.items() if a[0] == "prompt"]; w.step("prompt", part, *w.open[part][2][1:])
+  give("close(Refused('there is no such door'))")
+  if "prompt9" in w.shapes or w.refused != ["there is no such door", "the part says there is no such door"]: return f"who asked reads {w.refused}, and open is {[*w.shapes]}"
+
 def switched(texts, Walk):
   """A person calls the room, and takes another model while the one before waits at its limit: the new one is asked what he said."""
   w = Walk(texts, []); w.say(""); w.step("set", "model", "other", None, None, None)
@@ -452,7 +463,7 @@ def main(walks, seed):
       return 1
     rows += seen
   print(f"{walks} walks, {rows} rows, no fault")
-  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
+  scenes = [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in {"another model": switched, "a person speaks to a stuck mind": called, "a copy of a program that waits": left, "a task that cannot be done": refuses}.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
   plays = lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
   if faults := [f"{name}: {fault}" for _, name, f, which in scenes if (fault := plays(TEXTS, f, which))]: print(*faults, sep="\n"); return 1
   print(f"{len(scenes)} scenes, no fault")

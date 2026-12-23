@@ -335,8 +335,8 @@ def fact(n, mind, row, cause, at, said, cut=None, **_):
       case "tell", [to, about, text]:
         talk(mind, at, key, who=mind, text=text, to=to if (mind, about) not in orders else "", about=orders.get((mind, about), about), answers=(mind, about) in orders)
         if (mind, about) in orders: tell("told", orders[mind, about], text)
-      case "close", [id, value]:
-        if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
+      case "close", [id, value, *why]:
+        if (mind, id) in asked and "." not in id and (mind, id) not in acts: talk(mind, at, key, who=mind, text=f"It cannot be done: {why[0]}" if why else value if isinstance(value, str) else json.dumps(value, ensure_ascii=False), to="", about="")
       case "stop", [id]: over(mind, id, at, error="stopped")
       case "prompt", [to, *_] if to[:1] == "@": put("ask", at, key, act=a)
       case ("forget" | "craft" | "commands"), _: pass
