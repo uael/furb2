@@ -30,13 +30,14 @@
 //!
 //! # What is kept for speed alone
 //!
-//! The file also holds the memory of the agent, in pages. Without them a start would play every event again from the first one. With them
-//! it plays only those after the last [`Log::save`]. They say nothing that the rows do not say.
+//! A second file beside the log holds the [`Memory`] of the agent. Without it a start would play every event again from the first one. With
+//! it, it plays only those after the last [`Memory::save`]. That file says nothing that the rows do not say, so it can go at any time.
 //!
 //! One process at a time may write a log. The daemon of a session holds a lock for that, and this crate does not check it.
 
 pub use furb_machine::{Fault, Result};
 
+use furb_machine::files::Kept;
 use rusqlite::Connection;
 use serde_json::{Value, value::RawValue};
 use std::{path::Path, result};
@@ -45,6 +46,7 @@ mod calls;
 mod entries;
 mod events;
 mod life;
+mod memory;
 mod tables;
 
 /// The size of a page of the memory of an agent, in bytes.
@@ -143,10 +145,6 @@ pub struct Life {
   pub base: String,
   /// Those texts: the engine, and each kit.
   pub texts: String,
-  /// The last row whose step its saved pages hold.
-  pub saved: i64,
-  /// The size of its saved memory, in bytes.
-  pub size: i64,
   /// When its next timer is due, in seconds since 1970.
   pub clock: Option<f64>,
   /// What each open ask waits for, as JSON.
@@ -161,13 +159,21 @@ pub struct Life {
   pub ended: bool,
 }
 
-/// The saved pages of an agent.
-#[derive(Default)]
-pub struct Pages {
-  /// The place of each in the memory, counted in [`PAGE`].
-  pub at: Vec<usize>,
+/// The memory of an agent after a step, or the part of it that changed since the last save.
+#[derive(Debug)]
+pub struct Memory {
+  /// The last row of that step.
+  pub row: i64,
+  /// The time of that step.
+  pub at: f64,
+  /// The name of the interpreter whose memory it is. No other one can go on from it.
+  pub by: String,
+  /// The size of the whole memory, in bytes.
+  pub size: usize,
+  /// The place of each page that is here, counted in [`PAGE`], in order.
+  pub places: Vec<usize>,
   /// Their bytes, one page after the other in the same order.
-  pub data: Vec<u8>,
+  pub bytes: Vec<u8>,
 }
 
 /// Where entries are written.
@@ -215,7 +221,7 @@ impl Log {
     events::record(&mut self.db, step, calls, rest)
   }
 
-  /// Keeps an event whose step was cut, and why. It changed nothing in the agent, so [`Log::past`] leaves it out.
+  /// Keeps an event whose step was cut, and why. It changed nothing in the agent, so [`Memory::load`] leaves it out.
   pub fn record_undone(&mut self, step: &Step, why: &str) -> Result<()> {
     events::record_undone(&mut self.db, step, why)
   }
@@ -304,36 +310,50 @@ impl Log {
     life::moment(&self.db, row)
   }
 
-  /// The events after a row, each with its calls. A step that was cut is not among them, and neither is what the agent left when it went
-  /// back. With `before` they are those that it had before the event in that row.
-  pub fn past(&self, after: i64, before: Option<i64>) -> Result<Vec<Past>> {
-    life::past(&self.db, after, before)
-  }
-
-  /// Each change of the engine or of a kit that the agent heard, the oldest first, `before` as in [`Log::past`].
+  /// Each change of the engine or of a kit that the agent heard, the oldest first. What it left when it went back is not among them. With
+  /// `before` they are those that it had before the event in that row.
   pub fn changes(&self, before: Option<i64>) -> Result<Vec<String>> {
     life::changes(&self.db, before)
   }
 
   /// The turns with which its model was last asked. The next request begins with the same ones, so its provider finds them in its cache.
-  /// `before` is as in [`Log::past`].
+  /// `before` is as in [`Log::changes`].
   pub fn sent(&self, before: Option<i64>) -> Result<Vec<Box<RawValue>>> {
     life::sent(&self.db, before)
-  }
-
-  /// The saved pages.
-  pub fn pages(&self) -> Result<Pages> {
-    life::pages(&self.db)
-  }
-
-  /// Keeps the pages that changed since the last save. The memory is then `size` bytes long and holds each step up to `row`.
-  pub fn save<'a>(&mut self, row: i64, size: usize, pages: impl Iterator<Item = (usize, &'a [u8])>) -> Result<()> {
-    life::save(&mut self.db, row, size, pages)
   }
 
   /// The digest of the text that the agent knows of a file, which the last event that brought it gave in [`Event::saw`].
   pub fn seen(&self, path: &str) -> Result<Option<String>> {
     life::seen(&self.db, path)
+  }
+}
+
+/// The file of the memory. [`Memory::save`] and [`Memory::load`] wait for the disk, which can take seconds, so they run on a thread that
+/// nothing else needs. `log` is the path of the log. One save at a time may run for an agent, and
+/// nothing else has to wait for its end but [`Memory::remove`].
+impl Memory {
+  /// Keeps the pages that are here over those that stand there. The log must hold that step already. A kill leaves this save or the last one.
+  pub fn save(&self, log: &Path) -> Result<()> {
+    memory::save(self, log)
+  }
+
+  /// What was saved last, and the events after it, each with its calls. A step that was cut is not among them, and neither is what the agent
+  /// left when it went back. `before` is as in [`Log::changes`].
+  ///
+  /// What another interpreter made, and what is of no moment that this log goes on from, is no memory of the agent. Then the events are all
+  /// that there are. The interpreter is told by its name `by`.
+  pub fn load(log: &Path, by: &str, before: Option<i64>) -> Result<(Option<Kept>, Vec<Past>)> {
+    memory::load(log, by, before)
+  }
+
+  /// Gives a copy of the agent, whose log is `to`, what was saved last. The two share that file until one of them saves again.
+  pub fn copy(log: &Path, to: &Path) -> Result<()> {
+    memory::copy(log, to)
+  }
+
+  /// Takes the file away.
+  pub fn remove(log: &Path) -> Result<()> {
+    memory::remove(log)
   }
 }
 

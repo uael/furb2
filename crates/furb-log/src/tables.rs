@@ -6,8 +6,12 @@ use std::{fs, io::{ErrorKind, Read as _}, path::{Path, PathBuf}, time::Duration}
 
 /// The version of the tables, as `user_version` of the file. A new table needs no new version, since each start makes the tables that
 /// are missing. Any other change takes the next one, with a step in [`open`] that brings an older log there, or says why none can.
-/// A log of version 4 or older can be one of a whole session.
-const VERSION: i64 = 5;
+const VERSION: i64 = 6;
+
+/// The first version that is surely the log of one agent: an older one can be one of a whole session. It still held the memory of the agent,
+/// which now stands in a file beside it.
+const OWN: i64 = 5;
+const BESIDE: &str = "drop table page; alter table life drop column saved; alter table life drop column size;";
 
 /// What says that a file is a log of furb, as `application_id` of the file: the letters `furb`.
 const FURB: i32 = i32::from_be_bytes(*b"furb");
@@ -24,14 +28,13 @@ pragma fullfsync = on;
 
 const TABLES: &str = r#"
 create table if not exists life(
-  one integer primary key check(one = 1), base text not null, saved integer not null default 0, size integer not null default 0, clock real, waits text not null default '{}',
+  one integer primary key check(one = 1), base text not null, clock real, waits text not null default '{}',
   chance integer not null, source text not null default '', made text not null, first text not null, ended integer not null default 0) strict;
 create table if not exists log(
   row integer primary key, cause integer not null, at real not null, kind text not null, key text unique, said text, long text, undone text, line text) strict;
 create index if not exists kinds on log(kind, row);
 create table if not exists long(digest text primary key, said text not null) strict, without rowid;
 create table if not exists call(name text primary key, row integer not null, state text) strict, without rowid;
-create table if not exists page(k integer primary key, data blob not null) strict;
 create table if not exists seen(path text primary key, digest text not null) strict, without rowid;
 create table if not exists spent(
   model text primary key, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
@@ -55,11 +58,14 @@ fn ready(path: &Path) -> Result<Log> {
   if version > VERSION {
     return Err(Fault(format!("{}: a newer furb changed this log to its version {version}, and this furb knows {VERSION} at most. Start the newer one", path.display())));
   }
-  if version < VERSION && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
+  if version < OWN && db.prepare("select 1 from sqlite_master where type = 'table' and name = 'log'")?.exists([])? {
     return Err(Fault(format!("{}: this log is from before each agent had a file of its own, so this furb cannot go on with it. Begin a new session, or start the furb that made it", path.display())));
   }
   db.execute_batch(COMMITS)?;
   let to = db.transaction()?;
+  if version == OWN {
+    to.execute_batch(BESIDE)?;
+  }
   to.execute_batch(TABLES)?;
   to.pragma_update(None, "application_id", FURB)?;
   to.pragma_update(None, "user_version", VERSION)?;
@@ -122,10 +128,6 @@ pub(crate) fn copy(db: &Connection, path: &Path, birth: Birth, row: Option<i64>)
     }
     // Who said something to the source says it anew to the copy with the same key. The end of a call keeps its key, which names a row.
     to.execute_batch("delete from call; delete from spent; update log set key = null where key not glob 'done *';")?;
-    // Pages that hold a later step are of no use, and then every event plays again.
-    if to.execute("update life set saved = 0, size = 0 where saved > (select coalesce(max(row), 0) from log)", [])? > 0 {
-      to.execute("delete from page", [])?;
-    }
     to.execute("update life set waits = '{}', clock = null, source = ?, made = ?, first = ?", params![birth.source, birth.made, birth.first])?;
     to.commit()?;
     Ok(own)
