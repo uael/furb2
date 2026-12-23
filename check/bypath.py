@@ -14,17 +14,9 @@ import os, re, shutil, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 sys.dont_write_bytecode = True
 from kills import ROOT, TMP, goes, sweep
+from placed import small
 
 OWNERS, TIMES = 8, 3
-PLANTS = [  # what stands there, what takes its place, and the law that must see it
-  ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path"),
-  ("another git stops a landing", "range(600)", "range(1)", "did not land"),
-  ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land"),
-  ("an open edit is found after the build alone", "- mine & open_:", "- mine & set():", "is not told"),
-  ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand"),
-  ("a slow check joins those of before", 'if most > old.get(name, 0)', 'if most > old.get(name, most)', "joins the slow ones"),
-  ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside"),
-]
 CARGO = """#!/bin/sh
 grep -q BROKEN kits/web/agent.py && { echo "it is BROKEN"; exit 1; }
 mkdir -p target/release; printf '#!/bin/sh\\nexit 0\\n' > target/release/furb; chmod +x target/release/furb
@@ -38,57 +30,66 @@ def git(*words, at, ok=True):
   if got.returncode and ok: raise RuntimeError(f"git {' '.join(map(str, words))}: {got.stderr}")
   return (got.stdout if ok else got.stdout + got.stderr).rstrip("\n")
 
-def played(box, plant=None):
-  """What is wrong, or nothing."""
-  main, work, over = box / "furb-v2", box / "work", threading.Event()
+def laid(box, plant):
+  """A copy of this repository in which others are at work: one file is half written, one is staged, one is new. It gives the copy, a tree of a branch, what is open, and how one lands there."""
+  main, work = box / "furb-v2", box / "work"
   (box / "bin").mkdir(parents=True)
   (box / "bin/cargo").write_text(CARGO); (box / "bin/cargo").chmod(0o755)
-  git("clone", "-q", "--shared", ROOT, main, at=TMP); git("checkout", "-q", "-B", "main", at=main)
-  for name in ("land", "parts", "kills", "all"): shutil.copy2(ROOT / f"check/{name}.py", main / f"check/{name}.py")
+  small(main)
   for name in ("land", "all"):
     if plant: (main / f"check/{name}.py").write_text((main / f"check/{name}.py").read_text().replace(plant[1], plant[2]))
   for n in range(OWNERS): (main / f"kits/owner{n}").mkdir(); (main / f"kits/owner{n}/agent.py").write_text("# 0\n")
   (main / "check/lives.py").write_text(""); (main / "check/judged.py").write_text("")  # its programs open no window
   git("add", "-A", at=main); git("commit", "-qm", "test: The landing of this tree", at=main)
-  git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "set-url", "origin", box / "origin", at=main)
+  git("clone", "-q", "--bare", "--shared", main, box / "origin", at=TMP); git("remote", "add", "origin", box / "origin", at=main)
   git("worktree", "add", "-q", "-b", "work", work, at=main); (main / "target").mkdir()
-  hook = re.search(r'(?s)GUARD = """(.*?)"""', (main / "check/all.py").read_text())
-  if not hook: return "no hook holds a commit by hand"
-  (main / ".git/hooks").mkdir(exist_ok=True); (main / ".git/hooks/pre-commit").write_text(hook[1]); (main / ".git/hooks/pre-commit").chmod(0o755)
-  start = git("rev-parse", "main", at=main)
 
   def land(*words, at=main):
     got = subprocess.run([sys.executable, "-B", main / "check/land.py", *words], cwd=at, capture_output=True, text=True, env={**os.environ, "PATH": f"{box / 'bin'}:{os.environ['PATH']}"})
     return got.returncode, got.stdout + got.stderr
 
-  # The others are at work: one file is half written, one is staged, one is new.
   (main / "text/engine.py").write_text("def half(\n"); (main / "kits/rex/agent.py").write_text("# staged\n"); (main / "kits/rex/new.py").write_text("# new\n"); git("add", "kits/rex/agent.py", at=main)
-  open_ = git("status", "--porcelain", at=main)
-  if "by hand" not in git("commit", "-m", "a word", "--", "kits/rex/agent.py", at=main, ok=False) or git("rev-parse", "main", at=main) != start: return "a commit by hand moved main"
+  return main, work, git("status", "--porcelain", at=main), land
+
+def race(box, plant=None):
+  """What is wrong when all owners land at once while another git takes the index. A planted fault meets it in four landings, since that git holds the index nearly all the time then."""
+  main, _, open_, land = laid(box, plant)
+  over, start = threading.Event(), git("rev-parse", "main", at=main)
+  owners, times, held, free = (2, 2, 0.5, 0.05) if plant else (OWNERS, TIMES, 0.15, 0.15)
 
   def holds():
     lock = main / ".git/index.lock"
     while not over.is_set():
       try: os.close(os.open(lock, os.O_CREAT | os.O_EXCL))
       except FileExistsError: time.sleep(0.01); continue
-      time.sleep(0.15); lock.unlink(); time.sleep(0.15)
+      time.sleep(held); lock.unlink(); time.sleep(free)
 
   def owner(n):
-    for time_ in range(1, TIMES + 1):
+    for time_ in range(1, times + 1):
       (main / f"kits/owner{n}/agent.py").write_text(f"# {time_}\n")
       code, said = land(f"feat: {n}.{time_}", f"owner{n}", at=main / "kits")
       if code: return f"{n}.{time_} did not land: {said[-400:]}"
   other = threading.Thread(target=holds); other.start()
   try:
-    with ThreadPoolExecutor(OWNERS) as pool: bad = [*filter(None, pool.map(owner, range(OWNERS)))]
+    with ThreadPoolExecutor(owners) as pool: bad = [*filter(None, pool.map(owner, range(owners)))]
   finally: over.set(); other.join()
   if bad: return bad[0]
   rows = [part.split("\n", 1) for part in git("log", "--format=%x00%s", "--name-only", f"{start}..main", at=main).split("\0")[1:]]
-  if len(rows) != OWNERS * TIMES: return f"{len(rows)} commits of {OWNERS * TIMES} stand"
+  if len(rows) != owners * times: return f"{len(rows)} commits of {owners * times} stand"
   for title, names in rows:
     if names.split() != [f"kits/owner{title.split()[1].split('.')[0]}/agent.py"]: return f"{title} holds more than its path: {names.split()}"
   if (now := git("status", "--porcelain", at=main)) != open_: return f"open were {open_}, and are {now}"
-  if git("rev-parse", "main", at=box / "origin") != (stands := git("rev-parse", "main", at=main)): return "origin has another main"
+  if git("rev-parse", "main", at=box / "origin") != git("rev-parse", "main", at=main): return "origin has another main"
+  if (main / "text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
+
+def words(box, plant=None):
+  """What is wrong with what is refused: a commit by hand, a build that fails, a slow check, a path outside, and a branch that meets an open edit."""
+  main, work, _, land = laid(box, plant)
+  hook = re.search(r'(?s)GUARD = """(.*?)"""', (main / "check/all.py").read_text())
+  if not hook: return "no hook holds a commit by hand"
+  (main / ".git/hooks").mkdir(exist_ok=True); (main / ".git/hooks/pre-commit").write_text(hook[1]); (main / ".git/hooks/pre-commit").chmod(0o755)
+  stands = git("rev-parse", "main", at=main)
+  if "by hand" not in git("commit", "-m", "a word", "--", "kits/rex/agent.py", at=main, ok=False) or git("rev-parse", "main", at=main) != stands: return "a commit by hand moved main"
 
   (main / "kits/web/agent.py").write_text("BROKEN\n")
   code, said = land("feat: One that does not build", "kits/web")
@@ -105,13 +106,24 @@ def played(box, plant=None):
   if not code or "hold edits that did not land yet" not in said or "text/engine.py" not in said: return f"that a branch meets an open edit is not told: {said}"
   if (main / "text/engine.py").read_text() != "def half(\n": return "the open edit of another is gone"
 
+PLANTS = [  # what stands there, what takes its place, the law that must see it, and the part that holds this law
+  ("a landing takes what others have open", "parts.put(names, ROOT", 'parts.put(["."], ROOT', "holds more than its path", race),
+  ("another git stops a landing", "range(600)", "range(1)", "did not land", race),
+  ("the folder keeps the index of before", "if mine: must(", "if False: must(", "did not land", race),
+  ("an open edit is found after the build alone", "- mine & open_:", "- mine & set():", "is not told", words),
+  ("a commit by hand moves main", '!= main ] ||', '!= none ] ||', "by hand", words),
+  ("a slow check joins those of before", 'if most > old.get(name, 0)', 'if most > old.get(name, most)', "joins the slow ones", words),
+  ("a path of another folder is taken", '[0] in ("..", ".")', '[0] in ("none",)', "outside", words),
+]
+
 def main():
   base = goes(TMP / f"furb-bypath/{os.getpid()}"); sweep(base.parent)
   try:
-    with ThreadPoolExecutor(4) as pool: right, *seen = pool.map(lambda n: played(base / str(n), PLANTS[n - 1] if n else None), range(len(PLANTS) + 1))
+    plays = [(race, None), (words, None), *((plant[4], plant) for plant in PLANTS)]
+    with ThreadPoolExecutor() as pool: said = [*pool.map(lambda n: plays[n][0](base / str(n), plays[n][1]), range(len(plays)))]
   finally: shutil.rmtree(base, ignore_errors=True)
-  text = (ROOT / "check/land.py").read_text() + (ROOT / "check/all.py").read_text()
-  faults = [f"FAULT {right}"] * bool(right) + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
+  text, seen = (ROOT / "check/land.py").read_text() + (ROOT / "check/all.py").read_text(), said[2:]
+  faults = [f"FAULT {one}" for one in said[:2] if one] + [f"FAULT not seen: {name}: {saw}" for (name, old, _, law, _), saw in zip(PLANTS, seen) if law not in (saw or "") or text.count(old) != 1]
   print(*faults, *(f"seen: {name}: {saw}".replace("\n", " ")[:200] for (name, *_), saw in zip(PLANTS, seen) if saw), f"{OWNERS} owners landed {OWNERS * TIMES} times from one folder, {len(PLANTS)} planted faults: {len(faults)} faults", sep="\n")
   return bool(faults)
 
