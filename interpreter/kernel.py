@@ -217,7 +217,6 @@ def step(data):
     _, who, id, value, answer_type = event
     if not fits(value, eval(answer_type, {"typing": typing})): raise furb.Refused(f"{value!r:.200} is no {answer_type}")
     event = "done", id, value, None
-
   if event[0] == "furb": swap(event[1])
   elif event[0] == "undone": undone(*event[1:])
   else: furb.receive(*event)
