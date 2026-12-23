@@ -308,8 +308,11 @@ def fill(w, many):
   while got.count(b'"kept"') < many: got += link.recv(1 << 16)
 
 def scrolls(w):
-  """Each turn of the wheel counts, also when many come at once, and the end comes back."""
+  """Each turn of the wheel counts, also when many come at once, and the end comes back. A room that is shorter than the screen stands still, and its foot says nothing of an end."""
   w.until("● script")
+  w.type("go\r"); w.until("heard"); w.rest(0.5)
+  w.type("\x1b[<64;20;10M" * 3); w.rest(0.5)
+  assert "to the end" not in w.text(), w.text()
   fill(w, 900)
   w.until("899 of many")
   at = [y for y, line in enumerate(w.screen.display) if "of many" in line]

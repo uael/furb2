@@ -35,6 +35,9 @@ const REST: f64 = 0.35;
 const TWICE: f64 = 0.4;
 /// How often the feed moves by a row while a drag stands at its edge.
 const PULL: f64 = 0.04;
+/// How long the text of the feed must rest before what it brought under a pointer that did not move lights up, and before the widgets hear alone
+/// how tall things are. While a hand goes on, its next input brings that along, so no step runs that changes nothing.
+const STILL: f64 = 0.06;
 /// How long after an escape the rest of a key can come.
 const ESCAPE: f64 = 0.03;
 /// A step of the widgets that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
@@ -82,6 +85,12 @@ impl Events {
     }
   }
 
+  /// Put one before all others.
+  fn first(&mut self, event: &str) {
+    let rest = self.0.len().min(1);
+    self.0.splice(..rest, b"[".iter().copied().chain(event.bytes()).chain(iter::repeat_n(b',', rest)));
+  }
+
   fn whole(&mut self) -> &[u8] {
     if self.0.is_empty() {
       self.0.push(b'[');
@@ -117,6 +126,8 @@ struct Pointer {
   by_key: bool,
   /// The type that it has.
   cursor: &'static str,
+  /// It stood still since the feed moved under it, and stands on nothing until this moment.
+  still: Option<f64>,
 }
 
 struct Window<'a> {
@@ -152,6 +163,8 @@ struct Window<'a> {
   /// What time alone brings, and when: the pointer rests on a thing, or a drag at an edge pulls the feed on. What never comes due goes out
   /// when the pointer leaves.
   later: Option<(Value, f64)>,
+  /// When the widgets hear what the last frame said of itself, if no step comes before.
+  news: Option<f64>,
   /// The pointer changed what a frame shows, and no widget has to run for it.
   redraw: bool,
   slot: Slot,
@@ -232,7 +245,7 @@ pub(crate) fn open(here: &Here<'_>) -> Result<()> {
   let build = built(&program);
   let mut window = Window {
     here, interpreter, sandbox, texts, config, stamps, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: String::new(), due: f64::INFINITY,
-    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, redraw: false, slot, others, sent,
+    next, faults: 0, failed: 0.0, held: None, presses: (0, (0, 0), 0.0), pointer: Pointer::default(), paper: None, later: None, news: None, redraw: false, slot, others, sent,
     shut: BTreeMap::new(), goes: Goes::On, taken: BTreeSet::new(), programs: BTreeMap::new(), program, build, tried: None, newer: Newer::Out,
   };
   let done = window.begin(&to_raw_value(&old)?).and_then(|()| window.live());
@@ -312,7 +325,7 @@ impl Window<'_> {
         events.add(&said)?;
       }
       // What a session says and what a person does never share a step, since only the second one may speak for him.
-      if !events.0.is_empty() || self.clock.is_some_and(|due| due <= self::now()) {
+      if !events.0.is_empty() || [self.clock, self.news].into_iter().flatten().any(|due| due <= self::now()) {
         self.step(false, &mut events, arena)?;
       }
       if !typed.0.is_empty() {
@@ -335,7 +348,7 @@ impl Window<'_> {
 
   /// Wait for a key, for the session or for the next moment at which something is due. It says whether a person did something.
   fn wait(&mut self, now: f64, typed: &mut Events, arena: &Bump) -> Result<bool> {
-    let times = [self.clock, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now)];
+    let times = [self.clock, self.news, self.pointer.still, self.link.due(), self.later.as_ref().map(|(_, at)| *at), self.term.halves().then_some(now + ESCAPE), (!self.next.0.is_empty()).then_some(now)];
     let due = times.into_iter().flatten().fold(self.watch, f64::min);
     let most = Timespec::try_from(Duration::from_secs_f64((due - now).clamp(0.0, 1.0))).map_err(|why| Fault(why.to_string()))?;
     let mut all = bumpalo::vec![in arena; PollFd::new(self.term.stdin(), PollFlags::IN)];
@@ -462,6 +475,9 @@ impl Window<'_> {
   /// A press that goes nowhere is a click. One that moves marks a text, and its end gives that text. The text that a person types is
   /// the exception: there a press sets the caret, and its widgets mark what a drag went over.
   fn moused(&mut self, what: &str, (x, y): (usize, usize), typed: &mut Events) -> Result<bool> {
+    if what != "wheelup" && what != "wheeldown" {
+      self.pointer.still = None;
+    }
     self.pointer.at = (x, y);
     let name = self.painter.at(x, y).to_owned();
     let caret = name.strip_prefix("caret ").and_then(|at| at.parse::<usize>().ok());
@@ -514,7 +530,8 @@ impl Window<'_> {
 
   /// What follows from where the pointer is now: how it looks, what it stands on, and what the widgets hear of it.
   fn moved(&mut self) -> Result<Option<Value>> {
-    let new = self.painter.hover(self.held.is_none().then_some(self.pointer.at));
+    self.pointer.still.take_if(|until| *until <= now());
+    let new = self.painter.hover((self.held.is_none() && self.pointer.still.is_none()).then_some(self.pointer.at));
     let name = self.painter.over();
     let caret = name.starts_with("caret ");
     let cursor = if caret { "text" } else if still(name) { "default" } else { "pointer" };
@@ -617,6 +634,10 @@ impl Window<'_> {
   /// Give the events of one moment to the widgets, do what they ask, and show what they give.
   fn step(&mut self, acting: bool, events: &mut Events, arena: &Bump) -> Result<()> {
     self.row += 1;
+    if let Some(news) = self.painter.news() {
+      events.first(news);
+    }
+    self.news = None;
     let done = block_on(self.sandbox.step(now(), self.row, events.whole()));
     events.0.clear();
     let said = done.and_then(|()| self.sandbox.said()).map(|said| (said.clock, &*arena.alloc_str(said.calls.get()), &*arena.alloc_str(said.waits.get())));
@@ -629,8 +650,9 @@ impl Window<'_> {
       self.call(acting, call, arena)?;
     }
     self.term.write(self.painter.frame(Tree::of(tree, arena)?, self.size, arena)?)?;
-    if let Some(news) = self.painter.news() {
-      self.next.made(&[news]);
+    self.news = self.painter.tells().then(|| now() + STILL);
+    if self.painter.moved() {
+      self.pointer.still = Some(now() + STILL);
     }
     self.redraw = false;
     Ok(())

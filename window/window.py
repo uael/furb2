@@ -21,7 +21,7 @@ the widgets of furb: top, side, room, talk, work, call, requests, runs, question
 A fault of a widget shows as a line, and the widget below stands in for it. state(name) outlives a new version of the code and a restart."""
 import ast, asyncio, base64, bisect, difflib, fnmatch, functools, inspect, json, re, sys, time, traceback, types
 
-me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
+me = types.SimpleNamespace(who="", may="command", people=[], id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, wide=80, height=24, now=0.0, due=None, linked=False, since=0.0, tip=None, why="", promised=None, paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, at={}, rows=[0], room=18, skip=0, hits=0, beside=False, words=[], opened="", anew=False, known=False, told=False)
 out, made, brought, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
 loading = "furb"
 
@@ -32,7 +32,13 @@ def pieces(x):
   if x is None: return []
   if isinstance(x, str): return [[x, ""]]
   if isinstance(x, tuple): return [list(x)]
-  return [p for y in x for p in (pieces(y) if not (isinstance(y, list) and len(y) in (2, 3) and all(isinstance(z, str) for z in y)) else [y])]
+  made = []
+  for y in x:
+    if type(y) is str: made.append([y, ""])
+    elif type(y) is tuple: made.append([*y])
+    elif type(y) is list and len(y) in (2, 3) and all(isinstance(z, str) for z in y): made.append(y)
+    else: made += pieces(y)
+  return made
 
 def text(*x, lead=None, right=None, rest=None, **o):
   """A paragraph. lead stands before its first row and indents the others, right stands at the right end of the first, rest=("─", style) fills what is
@@ -375,11 +381,19 @@ class Item:
 
 calls, agents, asked, waits, live, halted, ended, orders, programs = {}, {}, {}, {}, {}, [], {}, {}, {}
 every, items = [], []  # each thing of the session, and those of them that the view of now shows
+heights = []  # how many rows each of items takes, or -1 for one that was never drawn. A sum over it costs nothing, also in a session of many thousand things
 DONE = "say", "answer", "stop", "forget", "first_programs", "commands"  # what is done once the log holds it
 me.last, me.first, me.asking = {}, {}, False  # of each agent the last row that is here, the first one with its time, and whether older ones are on their way
 me.empty = 0  # how many answers in a row brought nothing older to the view
 
-def running(agent=None): return [a for a in calls.values() if a.end is None and agent in (None, a.agent)]
+unended = []  # the calls that run, so that no frame looks at all that ever ran
+def running(agent=None):
+  unended[:] = [a for a in unended if a.end is None]
+  return [a for a in unended if agent in (None, a.agent)]
+def begins(agent, name, *x):
+  """The call of that name, a new one the first time that something tells of it."""
+  if (agent, name) not in calls: calls[agent, name] = one = Call(agent, name, *x); unended.append(one)
+  return calls[agent, name]
 def questions(): return [a for a in running() if a.kind == "ask" and a.words[0] in ("@people", "@" + me.who)]
 def requests():
   """Each open request as its agent, its name and the names that it waits on, as the session says them."""
@@ -420,6 +434,7 @@ def go(agent):
   emit("leaves", view.agent)
   view.agent, me.empty = agent, 0
   items[:] = filter(shows, every)
+  heights[:] = [me.laid.get(i.key, -1) for i in items]
   emit("shows", agent)
 
 def put(sort, at, key="", agent=None, **o):
@@ -428,6 +443,7 @@ def put(sort, at, key="", agent=None, **o):
   every.insert(bisect.bisect(every, at, key=when), one)
   if shows(one):
     items.insert(place := bisect.bisect(items, at, key=when), one)
+    heights.insert(place, -1)
     if place < len(items) - 1: emit("grown", 1, place)
   return one
 
@@ -478,7 +494,7 @@ def entry(agent, row, cause, at, said, undone=None, line=None, **_):
   key, (kind, *w) = f"{agent}.{row}", said
   if undone: return put("note", at, key, agent, text=f"a step of {agent} was undone: {short(undone.strip().split(chr(10))[-1])}", style="bad")
   if cause:
-    a = calls.setdefault((agent, f"{kind}{row}"), Call(agent, f"{kind}{row}", kind, w[0], w[1:], at))
+    a = begins(agent, f"{kind}{row}", kind, w[0], w[1:], at)
     if kind in DONE: a.end = at
     if kind == "kit": do("kit", w[1])  # the parts that it has for a window come too
     match kind, w[1:]:
@@ -586,7 +602,7 @@ def line(said):
     case {"entry": f}: entry(**f)
     case {"you": who, "may": may, "people": all_}: gathered(who, may, all_)
     case {"open": entries}:
-      for f in entries: calls.setdefault((f["agent"], f"{f['said'][0]}{f['row']}"), Call(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"]))
+      for f in entries: begins(f["agent"], f"{f['said'][0]}{f['row']}", f["said"][0], f["said"][1], f["said"][2:], f["at"])
     case {"older": entries, "agent": agent}: older(entries, agent)
     case {"kept": key, **more}:
       if more.get("text"): put("talk", me.now, who="furb", mine=False, to="", about="", text=more["text"])
@@ -660,8 +676,8 @@ def receive(kind, *x):
         said, words = state("past", said=[]).said, one.get("draft", {}).get("text", "")
         if words.strip() and words not in said: said.append(words)
       if me.anew and me.opened: view.agent = me.opened
-    case ["size", wide, high]: me.wide, me.height = wide, high
-    case ["laid", tall, skip, rows, hits]: me.skip, me.rows, me.hits = skip, rows, hits; me.laid.update(tall)
+    case ["size", wide, high]: me.room += high - me.height; me.wide, me.height = wide, high
+    case ["laid", those, skip, rows, hits, *room]: me.skip, me.rows, me.hits, me.room = skip, rows, hits, *(room or [me.height - 6]); laid(those)
     case ["kit", name, code, *at]: load(name, code, *at)
     case ["line", said]: line(said)
     case ["linked"]:
@@ -698,12 +714,19 @@ def receive(kind, *x):
       else: call(name, brought["key", name][-1][3])
   emit(kind, *x)
 
+def laid(those):
+  """How tall things are now, each by its key. The room said at which place each one stands."""
+  me.laid.update(those)
+  for key, rows in those:
+    if (at := me.at.get(key)) is not None: heights[at] = rows
+
 def draw():
   notices[:] = [n for n in notices if n[2] > me.now]
   if notices: again(min(n[2] for n in notices) - me.now)
+  known = {n[0] for n in notices}
   side = show("side")  # it comes first, since each other widget measures by the width that it leaves
   wide = me.wide - (side[1]["w"] if side and side[0] != "o" else 0)
-  if wide != me.width: me.width = wide; me.laid.clear()
+  if wide != me.width: me.width = wide; me.laid.clear(); heights[:] = [-1] * len(heights)
   me.beside = wide < me.wide
   tree = show("screen") or text("no widget shows a screen")
   if side: tree = row([tree[0], {**tree[1], "grow": True}, *tree[2:]], side)
@@ -714,4 +737,5 @@ def draw():
     me.status = status
     do("status", *status)
   if me.dirty: me.dirty = False; do("keep", kept, False)
+  if {n[0] for n in notices} - known: again(0)  # a widget failed after the row that tells it was drawn
   return tree

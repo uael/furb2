@@ -1,4 +1,4 @@
-"""orders.py WALKS SEED [--plants] [-v] [WORD ...], or orders.py SCENE: play events in random orders on the text that an agent runs, and check its laws after each one.
+"""orders.py WALKS SEED [--plants] [-v] [WORD ...], or orders.py SCENE ...: play events in random orders on the text that an agent runs, and check its laws after each one.
 
 No process, no disk and no clock take part, so a walk is a pure function of its number. Each walk runs with a random part of the kits, one
 in four with none, so the core must hold without any of them. This file names no kit: the folder of each brings a check.py with its own
@@ -8,7 +8,7 @@ programs, files, laws and faults. An event can also be another text of furb or o
   due      while no reply runs, no ask is left that must be asked
   fair     an ask that must be asked sees each other ask asked once at most before it
   fresh    a message goes to the model before anybody is asked what to do
-  answered a reply that was asked is stopped only by a person who stops its ask
+  answered a reply that was asked is stopped only by a person who stops its ask, or who speaks before anything of it came
   left     work that was left to run is stopped only by a person who stops its ask
   grow     what a model has read changes only when it forgets
   kept     the text of an open ask is never gone
@@ -61,7 +61,7 @@ told before all.
 import ast, asyncio, functools, gc, hashlib, json, multiprocessing, os, pathlib, random, re, subprocess, sys, tomllib, types, typing
 from collections import Counter
 
-root = pathlib.Path(__file__).resolve().parent.parent
+root = pathlib.Path(os.environ.get("FURB_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 for name in [name for name in os.environ if name[:4] == "GIT_"]: del os.environ[name]  # the check of a kit makes a repository, and in a hook it would commit into this one
 sys.modules["_furb"] = types.ModuleType("_furb")
 sys.modules["_furb"].library = lambda name: None
@@ -168,6 +168,12 @@ PLANTS = [
   ("a kit that is off names its constants and its hooks as gone", "[*_verbs(kits[name])]", "kits[name].__all__"),
   ("a kit that is off names its hooks as gone", "types.FunctionType) and f not in hooked}", "types.FunctionType)}"),
   ("new settings do not reach a kit", "old.settings = settings or {}", "pass"),
+  ("a person waits until the model has thought of its other work", '        if who[0] == "@": _again(True)\n', ""),
+  ("the word of another agent stops a thought", 'if who[0] == "@": _again(True)', "_again(True)"),
+  ("the words of a person cut what the model writes", "(a.parts or said and a.got)", "a.parts"),
+  ("a thought that a person cut counts as a reply that did nothing", ' or history[at + 1][0][:5] != "reply": continue', ": continue"),
+  ("the library cannot replace in a Text", "(_exact if own is names or own.get(\"__name__\") in kits else str.replace)", "_exact"),
+  ("a program that replaces what is not there goes on", "(_exact if own is names or", "(_exact if"),
   ("a reply waits at the limit of a model that the agent left", "    _again()\n  return name", "  return name"),
   ("a reply of the model before is stopped and nobody is asked again", "a.by.unread, a.by.idle = True, max", "a.by.idle = max"),
   ("what ran while the model wrote runs again at the end", "  a.got += text\n", ""),
@@ -346,7 +352,7 @@ class Walk:
         case "say" | "forget": pass
         case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
-          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote, "answered", words[0], "was asked and is stopped by", event)
+          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1], "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])
@@ -980,6 +986,21 @@ def switched(texts, Walk):
   asked = [a[2][0] for a in w.open.values() if a[0] == "reply"]
   if asked != ["other"]: return f"the models that are asked are {asked}"
 
+@own("a person speaks while the model works")
+def interrupts(texts, Walk):
+  """While the model only thinks, the words of a person come first and what it thought of is asked again. What it writes goes on to its end, and the words of another agent wait."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "from a person", []); asked = lambda: next((n, a[1]) for n, a in w.open.items() if a[0] == "reply")
+  for _ in range(2): w.give(asked()[0], ["print('x')", 100])
+  first = asked()[0]; w.step("message", "judge", "", "", "a word")
+  if asked()[0] != first: return "the word of another agent stops what the model thinks"
+  w.step("message", "@ada", "", "", "ok")
+  if asked()[1] != "room" or first in w.open: return f"a person waits for {w.open}"
+  w.give(asked()[0], ["say('done')", 100])
+  if asked()[1] != "ask9": return f"after the answer there runs {w.open}"
+  if any(who == "idle" for who, _ in w.furb.history): return "a thought that was cut counts as a reply that did nothing"
+  name = asked()[0]; w.wrote[name] = ["def f():\n  return 1\n", 9]; w.step("wrote", name, 0, "def f():\n"); w.step("message", "@ada", "", "", "more")
+  if asked()[0] != name: return "what the model writes is cut"
+
 @own("a room that was asked at that moment")
 def returned(texts, Walk):
   """An agent goes back to while its room was asked. That reply is let go, so the room is asked again."""
@@ -1104,6 +1125,21 @@ def readable(texts, Walk):
   told = next((text for who, text in w.furb.history + w.furb.inbox if "JSONDecodeError" in text), "")
   if "line 2, in <module>" not in told or "in decode" in told: return f"a fault in a library reads {told}"
 
+@own("the library takes a Text as a str")
+def lent(texts, Walk):
+  """What the library does to a str it does to a Text, while a program or a kit that names words which are not there reads so. Another text of furb keeps both."""
+  w = Walk(texts, [])
+  for again in False, True:
+    if again: w.step("furb", w.engines[1])
+    w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["""kept = globals().get("kept") or Text("f", "a = '<b><b>'\\n")
+tried = [tomllib.loads(kept), html.escape(kept), kept.replace("b", "c", 0), kept.replace("a", "d").undo() == kept]
+for wrong in "none", "b":
+  try: tried.append(kept.replace(wrong, "c"))
+  except Refused as why: tried.append(str(why))""", 100])
+    got = w.kernel.names.get("tried")
+    if not got or got[:4] != [{"a": "<b><b>"}, "a = &#x27;&lt;b&gt;&lt;b&gt;&#x27;\n", "a = '<c><c>'\n", True] or "0 times" not in got[4] or "2 times" not in got[5]: return f"{'after another text of furb ' * again}it gives {got}, and the agent read {w.furb.history[-1:] + w.furb.inbox}"
+  if "old must stand there" not in w.kernel.inspect.getsource(w.kernel.names["Text"].replace): return "the code of replace is not the one that a program calls"
+
 def scenes_():
   """Each scene as its kit, its name, its function, and its key when it is one of the core."""
   return [(None, name, scene, name) for name in SCENES] + [(None, name, f, None) for name, f in OWN.items()] + [(kit, name, f, None) for kit, c in CHECKS.items() for name, f in getattr(c, "SCENES", {}).items()]
@@ -1194,6 +1230,6 @@ if __name__ == "__main__":
   if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # as interpreter.c sets it, so a walk comes again as it was
   sys.unraisablehook = lambda *_: None  # words of a walk that is over
   words = [word for word in sys.argv[1:] if word[0] != "-"]
-  code = only(" ".join(words)) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])
+  code = any([only(one) for one in (words if any(" " in word for word in words) else [" ".join(words)])]) if not words[0].isdecimal() else say(words[1], int(words[0])) if "--walk" in sys.argv else seeds(words[0], words[1:]) if words[2:] and "".join(words).isdigit() else main(int(words[0]), words[1])
   sys.stdout.flush()
   os._exit(code)  # words that still wait must not run while Python ends

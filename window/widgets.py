@@ -23,19 +23,22 @@ def seen_on(color, paper, least):
   return made
 
 @widget("theme")
-def theme():
+def theme(): return looks_on(me.paper)
+
+@functools.lru_cache(4)
+def looks_on(paper):
   """The words that name a look. Each color is made for the paper of this terminal, so a text reads on the paper and on each panel."""
-  dark = luma(me.paper) < 0.18
+  dark = luma(paper) < 0.18
   ink = "#e8e6e3" if dark else "#1f1d1b"
   hues = dict(accent="#e0935a", you="#86a8e0", good="#8fbf7f", bad="#e8757c", warn="#ddb35f", keyword="#c099e0", string="#a3c08a", number="#dba06d", call="#86b0e6", link="#79b8c9") if dark else \
     dict(accent="#b5551d", you="#2c5fb3", good="#2f7a34", bad="#bf2f3a", warn="#8a5d00", keyword="#7d3fb0", string="#4a6f1e", number="#a34a10", call="#2459b0", link="#106a80")
-  panel, quiet, mark = mix(me.paper, ink, 0.09 if dark else 0.07), mix(me.paper, ink, 0.045 if dark else 0.035), mix(me.paper, ink, 0.17 if dark else 0.13)
+  panel, quiet, mark = mix(paper, ink, 0.09 if dark else 0.07), mix(paper, ink, 0.045 if dark else 0.035), mix(paper, ink, 0.17 if dark else 0.13)
   hues = {k: seen_on(v, panel, 4.5) for k, v in hues.items()}
-  tint = lambda k, share: "on:" + mix(me.paper, hues[k], share)
-  return hues | {"dim": seen_on(mix(me.paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(me.paper, ink, 0.45), panel, 3.1), "line": mix(me.paper, ink, 0.2),
-    "fill": "on:" + panel, "quiet": "on:" + quiet, "mark": "on:" + mark, "pick": "on:" + mix(me.paper, hues["accent"], 0.3), "over": "on:" + mix(me.paper, ink, 0.13 if dark else 0.1),
+  tint = lambda k, share: "on:" + mix(paper, hues[k], share)
+  return hues | {"dim": seen_on(mix(paper, ink, 0.62), panel, 4.5), "faint": seen_on(mix(paper, ink, 0.45), panel, 3.1), "line": mix(paper, ink, 0.2),
+    "fill": "on:" + panel, "quiet": "on:" + quiet, "mark": "on:" + mark, "pick": "on:" + mix(paper, hues["accent"], 0.3), "over": "on:" + mix(paper, ink, 0.13 if dark else 0.1),
     "plus": tint("good", 0.13), "minus": tint("bad", 0.13), "plusword": tint("good", 0.32), "minusword": tint("bad", 0.32), "live": tint("accent", 0.13),
-    "float": "on:" + mix(me.paper, ink, 0.15 if dark else 0.11), "found": f"{me.paper} on:{hues['warn']}", "code": hues["string"], "link": hues["link"] + " under"}
+    "float": "on:" + mix(paper, ink, 0.15 if dark else 0.11), "found": f"{paper} on:{hues['warn']}", "code": hues["string"], "link": hues["link"] + " under"}
 
 @widget("screen")
 def screen():
@@ -85,11 +88,12 @@ def ends_at():
 def stand(at, skip):
   """Show the room up to an item, without so many rows at its end. What is shown fills the screen as long as the room has as much."""
   last, most = len(items) - 1, usual()
-  tall = lambda i: me.laid.get(items[i].key, most)
-  while at > 0 and skip >= tall(at): skip -= tall(at); at -= 1
+  rows = lambda i: me.laid.get(items[i].key, most)
+  while at > 0 and skip >= rows(at): skip -= rows(at); at -= 1
   full, i = 0, at
-  while i >= 0 and full < me.height: full += tall(i); i -= 1
-  while at < last and (skip < 0 or full < me.height): at += 1; skip += tall(at); full += tall(at)
+  while i >= 0 and full - skip < me.height: full += rows(i); i -= 1
+  while at < last and (skip < 0 or full < me.height): at += 1; skip += rows(at); full += rows(at)
+  if i < 0 and not behind(): skip = min(skip, max(full - me.room, 0))  # its first row is the end of the way up
   where.at, where.skip, where.drew = (None, 0, None) if at == last and skip <= 0 else (at, skip, None)
 
 @widget("room")
@@ -102,13 +106,18 @@ def room():
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
   if items: where.drew = items[-1 if where.at is None else where.at].key, where.at in (None, len(items) - 1)
-  drawn = [(i.key, show(i.sort, i)) for i in seen[-2 * me.height:]]
-  me.laid.update({key: 0 for key, node in drawn if not node})
-  old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
-  tall, below = spanned()
-  total, high = sum(tall), max(me.height - 6, 1)
+  # the items that the screen shows with half a screen above, so that the next scroll knows how tall these are. No more: each costs time in each frame
+  drawn, at, room_, most = [], len(seen), me.height + me.height // 2 + skip, max(usual() // 2, 1)
+  me.at.clear()
+  while at and room_ > 0:
+    at -= 1; i = seen[at]
+    if at < len(items): me.at[i.key] = at
+    if node := show(i.sort, i): drawn.append([i.key, node]); room_ -= me.laid.get(i.key) or most
+    elif at < len(items) and heights[at]: laid([[i.key, 0]])
+  old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if not at and behind() else []
+  (total, below), high = spanned(), max(me.room, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
-  return feed(old + [[key, node] for key, node in drawn if node], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, left=edge(), inset=edge(), **bar)
+  return feed(old + drawn[::-1], skip, seek=now.seek or "", hit=now.hit, to=bool(now.to), hold="" if now.to else now.hold, left=edge(), inset=edge(), **bar)
 
 places = {}  # where each view was left, as the item that was the last on the screen and how many of its rows were below
 @on("leaves")
@@ -175,7 +184,11 @@ def welcome():
   return middle(column(text(("What shall we do in ", ""), (me.folder.rstrip("/").rpartition("/")[2] or "/", "bold"), "?"), "", text((shut, "bad"), measure=60) if shut else text((f"{model} answers as {one['who']}", "accent")) if one.get("who") else None,
     *[text((what, "dim"), lead=(f"{sign:<8}", "accent")) for sign, what in rows], "", text(("What you start goes on when you close this window.", "faint"))))
 
-def crowd(): return len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
+crowds = types.SimpleNamespace(of=None, yes=False)
+def crowd():
+  """Whether several people speak here."""
+  if crowds.of != (view.agent, len(items)): crowds.of, crowds.yes = (view.agent, len(items)), len({i.who for i in items if i.sort == "talk" and i.who[:1] == "@"}) > 1
+  return crowds.yes
 
 @widget("talk")
 def talked(i):
@@ -769,7 +782,7 @@ def listed():
   got = found()
   if not got:
     name = draft.text[1:].split(" ")[0] if draft.text[:1] == "/" and " " in draft.text else ""
-    if name not in usage(): return None
+    if not name or name not in usage(): return None
     takes, about = usage()[name]
     return plate(text((f"/{name} ", "bold"), *((w["name"] + " " if w["must"] else f"{w['name']}={w.get('default') or ''} ", "accent" if w["must"] else "dim") for w in takes), (" " + about, "dim"), cut=True), "float", soft=False)
   now.pick %= len(got)
@@ -1178,15 +1191,13 @@ def _():
 def pulled(rows_): scroll(rows_)
 
 def spanned():
-  """How tall all of the room is, and how much of it is below the screen."""
-  most = usual()
-  tall = [me.laid.get(i.key, most) for i in items]
-  return tall, 0 if where.at is None else sum(tall[where.at + 1:]) + where.skip
+  """How many rows all of the room has, and how many of them are below the screen."""
+  many = lambda of: sum(of) + of.count(-1) * (1 + usual())
+  return many(heights), 0 if where.at is None else many(heights[where.at + 1:]) + where.skip
 
 @on("bar")
 def dragged(row_, of):
-  tall, _ = spanned()
-  high, total = me.height - 6, sum(tall)
+  high, (total, _) = me.room, spanned()
   below = round((of - row_) / of * max(total - high, 0))
   stand(len(items) - 1, below)
 

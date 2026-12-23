@@ -65,6 +65,8 @@ pub(crate) struct Painter {
   /// The last frame without what the pointer adds to it.
   base: Vec<Cell>,
   wide: usize,
+  /// Where the caret stands on the terminal.
+  caret: Option<(usize, usize)>,
   out: String,
   /// Which row of which item each row of the feed shows, now and in the frame before, and the row of the screen where the feed begins.
   ids: Vec<Id>,
@@ -73,6 +75,8 @@ pub(crate) struct Painter {
   top: usize,
   /// How many columns the feed has. What stands beside it is no part of a mark that goes over the feed.
   across: usize,
+  /// How many rows further up the feed stands than in the frame before.
+  shift: isize,
   /// The name under the pointer.
   over: String,
   drag: Option<Drag>,
@@ -263,9 +267,10 @@ impl Painter {
     self.forget();
   }
 
-  /// Forget what stands on the terminal, so the next frame writes each cell.
+  /// Forget what stands on the terminal and what the widgets heard, so the next frame writes each cell and tells all of itself.
   pub(crate) fn forget(&mut self) {
     self.old.clear();
+    self.told.clear();
   }
 
   /// The rows of the last frame.
@@ -417,7 +422,18 @@ impl Painter {
     }).collect()
   }
 
-  /// How tall each item of the feed is, how many of its rows are hidden below, and where each row of the input begins, when it changed.
+  /// Whether the last frame says of itself what nobody was told yet.
+  pub(crate) fn tells(&self) -> bool {
+    self.news != self.told
+  }
+
+  /// Whether the last frame shows the rows of the feed at another place than the one before.
+  pub(crate) fn moved(&self) -> bool {
+    self.shift != 0
+  }
+
+  /// How tall each item of the feed is, how many of its rows are hidden below, where each row of the input begins, how many rows a search found and how
+  /// many the feed has, when it changed.
   pub(crate) fn news(&mut self) -> Option<&str> {
     if self.news == self.told {
       return None;
@@ -444,13 +460,18 @@ impl Painter {
     let lines = frame.block(tree, wide, Some(high));
     let Frame { laid, skip, hits, rows, ids, top, bar, floats, .. } = frame;
     self.news.clear();
-    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits))?;
+    serde_json::to_writer(&mut self.news, &("laid", laid.as_slice(), skip, rows, hits, ids.len()))?;
     if self.wide != wide {
       self.forget();
     }
     (self.wide, self.top) = (wide, top);
     self.ids.clear();
     self.ids.extend_from_slice(&ids);
+    let mut same = self.before.iter().enumerate().filter(|(_, id)| id.0 != 0);
+    self.shift = same.find_map(|(y, id)| Some(y.cast_signed() - ids.iter().position(|one| one == id)?.cast_signed())).unwrap_or(0);
+    if self.shift != 0 {
+      self.over.clear();
+    }
     let mut base = mem::take(&mut self.base);
     base.clear();
     base.resize(wide * high, BLANK);
@@ -501,7 +522,7 @@ impl Painter {
     let (to, wide) = (&mut self.out, self.wide.max(1));
     to.clear();
     to.push_str("\x1b[?2026h\x1b[?25l");
-    let (mut pen, mut caret, mut next) = (None, None, usize::MAX);
+    let (start, mut pen, mut caret, mut next) = (to.len(), None, None, usize::MAX);
     for (at, cell) in new.iter().enumerate().filter(|(_, cell)| cell.glyph != HALF) {
       let (x, y) = (at % wide, at / wide);
       if cell.style.marks & CARET != 0 {
@@ -521,6 +542,11 @@ impl Painter {
       next = if cell.glyph >= CLUSTERS { usize::MAX } else { at + usize::from(cell.wide) };
       put(&self.clusters, to, cell.glyph);
     }
+    if to.len() == start && caret == self.caret {
+      to.clear();
+      return;
+    }
+    self.caret = caret;
     to.push_str("\x1b[0m");
     if let Some((x, y)) = caret {
       let _all = write!(to, "\x1b[{};{}H\x1b[?25h", y + 1, x + 1);

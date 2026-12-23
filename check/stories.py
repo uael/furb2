@@ -53,15 +53,20 @@ def same(one, other): return one.split()[-1] == other.split()[-1]
 
 def criteria(): return {row[0]: row for row in accept.table((ROOT / "AGENTS.md").read_text())}
 def bare(run): return run.removeprefix("paid: ")
+def parts(line):
+  """The runs that show a line: `a:one,two + b` is two of them, and the line holds when both do."""
+  return [one.strip() for one in line["run"].split(" + ") if one.strip()]
 
 def state(line, seen, at, rows, tree):
-  """The state of a line and why."""
-  run = bare(line["run"])
-  if not run: return "none", "no run shows it"
+  """The state of a line and why: that of its worst run."""
+  return min((stands(one, seen, at, rows, tree) for one in parts(line)), key=lambda got: ("fails", "none", "older", "holds").index(got[0]), default=("none", "no run shows it"))
+
+def stands(one_run, seen, at, rows, tree):
+  run = bare(one_run)
   if run in rows:
     why = accept.lacks(tree, run, rows[run][3])
     return ("fails" if why.startswith("FAULT") else "none" if why else "holds"), why or "proved on this tree"
-  if not (one := seen.get(line["run"])): return "none", "its run was never played"
+  if not (one := seen.get(one_run)): return "none", "its run was never played"
   if not one["good"]: return "fails", one["said"]
   return ("holds", f"played {one['when']}" + f". {one['said']}" * one["said"].startswith("NOT STEADY")) if same(one["at"], at) else ("older", f"held on {one['at'].split()[0]}, {one['when']}, and furb changed since")
 
@@ -95,7 +100,7 @@ def play(stories, paid=False):
   """Play each run of these stories once, and keep what came of it."""
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
-  runs = [*dict.fromkeys(line["run"] for story in stories for line in story["lines"] if bare(line["run"]) and bare(line["run"]) not in rows)]
+  runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if bare(one) not in rows)]
   furb, root = map(str, landed())
   env = {**os.environ, "FURB": furb, "FURB_BIN": furb, "FURB_ROOT": root, "PYTHONDONTWRITEBYTECODE": "1"}
   for run in runs:
@@ -135,8 +140,8 @@ def faults(text, known, rows, there):
     if story["when"] not in WHEN: bad.append(f"{who}: when is now, next or later")
     if not 2 <= len(story["lines"]) <= 12: bad.append(f"{who} has {len(story['lines'])} lines. One with more than 12 is two stories")
     for line in story["lines"]:
-      name = bare(line["run"]).partition(":")[0]
-      if name and name not in known and name not in rows: bad.append(f"{who}: no check and no criterion has the name {name}")
+      for name in (bare(one).partition(":")[0] for one in parts(line)):
+        if name not in known and name not in rows: bad.append(f"{who}: no check and no criterion has the name {name}")
       if not there(line.get("at", "")): bad.append(f"{who}: `at` names the folder where the work is, and {line.get('at')!r} is not there")
       if line["says"] != line["says"].strip() or not line["says"].endswith("."): bad.append(f"{who}: a line is one sentence: {line['says'][:60]}")
   order = [WHEN.index(story["when"]) for story in stories if story.get("when") in WHEN]
