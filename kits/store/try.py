@@ -8,6 +8,8 @@ import fcntl, os, pathlib, shutil, subprocess, sys, tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1] / 'check'))
+import kills  # noqa: F401 since it takes away what names a repository from outside
 ENV = dict(os.environ, GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1', GIT_ALLOW_PROTOCOL='file', GIT_AUTHOR_NAME='ada', GIT_AUTHOR_EMAIL='ada@example.com', GIT_COMMITTER_NAME='ada', GIT_COMMITTER_EMAIL='ada@example.com')
 KIT = 'about = "keeps notes"\nprogram = "notes.py"\n'
 

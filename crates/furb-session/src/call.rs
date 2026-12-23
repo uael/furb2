@@ -3,7 +3,7 @@ use furb_config::Wish;
 use furb_machine::files::{Outcome, Wanted};
 use furb_log::kind;
 use serde::{Deserialize, de::IgnoredAny};
-use serde_json::{Value, value::RawValue};
+use serde_json::{Map, Value, value::RawValue};
 use std::collections::HashMap;
 
 /// Who asked: the ask or the command whose program ran.
@@ -44,16 +44,12 @@ calls! {
   "answer" Answer { id: String, value: Value, #[serde(default)] why: Option<String> }
   "stop" Stop { id: String }
   "say" Say { to: String, about: Value, text: Value }
-  "agent" Agent { name: String, source: String, model: Value, #[serde(default)] given: Value }
-  "agents" Agents {}
-  "retire" Retire { name: String }
+  "talk" Talk { to: String, line: Map<String, Value> }
   "back" Back { to: i64, model: Value, given: Value }
   "kit" Take { name: String }
   "model" Model { name: String }
   "config" Setting { key: String, value: Value, place: String }
   "reload" Reload {}
-  "people" People {}
-  "allow" Allow { who: String, may: String }
   "cost" Cost {}
 }
 

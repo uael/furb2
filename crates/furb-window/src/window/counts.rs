@@ -1,4 +1,5 @@
 //! counts: what one key takes from the global allocator, from its bytes to the bytes of the frame.
+#![cfg(test)]
 use super::*;
 use crate::count;
 
@@ -61,14 +62,12 @@ fn a_key() {
   for _ in 0..32 {
     parts.step("x");
   }
-  count::trace();
-  let (before, mut size) = (count::now(), 0);
+  let (before, mut size) = (count::begin(true), 0);
   for _ in 0..32 {
     size += parts.step("y");
   }
-  let took = before.since();
-  count::told("key", 32);
-  println!("key: {} calls and {} bytes a round, with {} bytes for the terminal and {} in its arena", took.calls / 32, took.bytes / 32, size / 32, parts.bump.allocated_bytes());
+  let calls = before.told("key", 32);
+  println!("  key: {} bytes a round go to the terminal, and {} stand in its arena", size / 32, parts.bump.allocated_bytes());
   assert!(size > 0, "a key drew nothing");
-  count::held("key", took.calls / 32, KEY);
+  count::held("key", calls, KEY);
 }

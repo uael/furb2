@@ -19,7 +19,7 @@ once, each file holds its last text, and the log holds the task once and leaves 
 # reads = ["check/scripted"]
 # args = ["--plant"]
 # ///
-import collections, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
+import collections, functools, concurrent.futures, contextlib, getpass, hashlib, json, os, pathlib, random, re, shutil, socket, sqlite3, subprocess, sys, time
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 # The door of each check that makes a repository: with a GIT_DIR from outside, as of a hook, it would commit into the branch that is judged.
@@ -40,6 +40,16 @@ if (await bash("test -f stop", ok=(0, 1))).code == 0: answer(n)
 '''
 TASK = [{"key": "task", "to": "", "ask": "work", "answer_type": "int"}]
 
+@functools.cache
+def sweep(base):
+  """Take away what each run of a check left here: its folder is the pid of a process that is gone. An hour is enough to read what broke."""
+  for old in base.glob("[0-9]*"):
+    try: os.kill(int(old.name), 0)
+    except ProcessLookupError:
+      with contextlib.suppress(OSError):
+        if time.time() - old.stat().st_mtime > 3600: shutil.rmtree(old, ignore_errors=True)
+    except (ValueError, OSError): pass  # no folder of a run, or a process of another person
+
 def accounts(home, model):
   """Give a home the settings of a session with a real model. FURB_ACCOUNTS names the furb.toml that says whose accounts it may use, so no
   check ever takes the login that happens to stand on the machine."""
@@ -53,8 +63,9 @@ def accounts(home, model):
 
 class Session:
   def __init__(self, folder, seed):
+    sweep(next(one for one in folder.parents if one.parent == TMP))
     shutil.rmtree(folder, ignore_errors=True)
-    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), False
+    self.folder, self.chance, self.wrong, self.during, self.planted = folder, random.Random(seed), [], collections.Counter(), ""
     self.work, kit, home = folder / "w", folder / "h/kits/scripted", folder / "home"
     self.work.mkdir(parents=True)
     (folder / "h").mkdir()
@@ -75,8 +86,10 @@ class Session:
 
   def told(self): return (self.folder / "daemon.log").read_text(errors="replace")[-600:]
 
-  def rows(self, ask):
-    db = sqlite3.connect(f"file:{self.place / 'log'}?mode=ro", uri=True, timeout=10)
+  def rows(self, ask, agent="main"):
+    """What the log of an agent says. One that its daemon closed has no file beside it, and only as one that never changes can it be read then."""
+    log = self.place / agent / "log"
+    db = sqlite3.connect(f"file:{log}?{'mode=ro' if log.with_name('log-wal').exists() else 'immutable=1'}", uri=True, timeout=10)
     try: return db.execute(ask).fetchall()
     finally: db.close()
 
@@ -90,15 +103,17 @@ class Session:
     except OSError: link.close()
 
   def until(self, what, most, check):
-    end = time.monotonic() + most
+    end, fault = time.monotonic() + most, ""
     while time.monotonic() < end:
       try:
         if got := check(): return got
+        fault = ""
       except sqlite3.OperationalError as why:
         if "no such table" not in str(why) and "unable to open" not in str(why): raise
+        fault = f". Its last look failed: {why}"  # right while a log begins, and else a fault of the check itself
       if self.daemon.poll() is not None: break
       time.sleep(0.01)
-    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}. It wrote: {self.told()}. Open: {self.rows('select agent, name from call')}")
+    raise TimeoutError(f"no {what} in {most} s, with the daemon {'gone' if self.daemon.poll() is not None else 'alive'}{fault}. It wrote: {self.told()}. Open: {self.rows('select name from call')}")
 
   def end(self):
     if self.daemon.poll() is not None: self.wrong.append(f"the daemon ended by itself: {self.told()}")
@@ -126,18 +141,26 @@ class Session:
     self.during["a shut socket"] += not link
 
   def plant(self):
-    """Take away what says that a command ran, once it ended and before the daemon heard of it."""
+    """Take away what says that a command of the task ran, once it ended and before the daemon heard of it. A kit runs commands of its own, and
+    one that runs twice changes no line of out.txt."""
     time.sleep(0.15)
-    for name, said in self.rows("select call.name, entry.said from call join entry on entry.agent = call.agent and entry.row = call.row where entry.kind = 'bash'"):
-      job = self.place / f"jobs/main.{name}"
-      if not self.planted and "echo" in said and (job / "end").exists():
+    for name, said in self.rows("select call.name, entry.said from call join entry on entry.row = call.row where entry.kind = 'bash'"):
+      job = self.place / f"main/jobs/{name}"
+      if not self.planted and ">> out.txt" in said and (job / "end").exists():
         (job / "end").unlink()
         (job / "claim").unlink()
-        self.planted = True
+        self.planted = name
+
+  def fate(self):
+    """Which command the plant took, and what furb did with it after that."""
+    if not self.planted: return "no command, since none of the task had ended unheard at a kill"
+    job = self.place / f"main/jobs/{self.planted}"
+    [(said,)] = self.rows(f"select said from entry where row = {self.planted.removeprefix('bash')}")
+    return f"{self.planted}, {json.loads(said)[2]!r:.80}, which {'began again' if (job / 'claim').exists() else 'never began again'} and has {'an' if (job / 'end').exists() else 'no'} end"
 
   def finish(self):
     (self.work / "stop").touch()
-    [(said,)] = self.until("answered", 60, lambda: self.rows("select said from entry where agent = 'main' and kind = 'answer' and cause > 0"))
+    [(said,)] = self.until("answered", 60, lambda: self.rows("select said from entry where kind = 'answer' and cause > 0"))
     self.until("end of each call", 20, lambda: self.rows("select 1 where not exists (select 1 from call)"))
     self.end()
     self.judge(json.loads(said)[3])
@@ -152,13 +175,13 @@ class Session:
     for k in range(5):
       last = max((i for i in range(1, n + 1) if i % 5 == k), default=None)
       if last and (got := (self.work / f"f{k}.txt").read_text()) != f"{last}!\n": see(f"f{k}.txt holds {got!r} and not {last}!")
-    log = self.rows("select row, cause, at, kind, undone from entry where agent = 'main' order by row")
+    log = self.rows("select row, cause, at, kind, undone from entry order by row")
     if [r[0] for r in log] != list(range(1, len(log) + 1)): see("the rows of the log have a gap")
     if any(a[2] > b[2] for a, b in zip(log, log[1:])): see("the time of the log goes back")
     if cut := [r for r in log if r[4]]: see(f"{len(cut)} steps were cut, such as {cut[0]}")
     if (asked := sum(r[3] == "ask" and not r[1] for r in log)) != 1: see(f"the task stands {asked} times")
-    jobs = {p.name: (p / "end").exists() for p in (self.place / "jobs").iterdir()}
-    calls = {f"main.{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
+    jobs = {p.name: (p / "end").exists() for p in (self.place / "main/jobs").iterdir()}
+    calls = {f"{r[3]}{r[0]}" for r in log if r[1] and r[3] in ("bash", "reply")}
     if jobs.keys() != calls or not all(jobs.values()): see(f"jobs without a call or an end: {sorted(jobs.keys() ^ calls)[:5]} {[k for k, v in jobs.items() if not v][:5]}")
 
 def run(folder, kills, seed, plant):
@@ -174,8 +197,21 @@ def run(folder, kills, seed, plant):
   finally:
     s.daemon.kill()
     s.daemon.wait()
+  if plant: s.planted = s.fate()  # before its folder goes
   if not s.wrong: shutil.rmtree(folder)
   return s
+
+def swept():
+  """Whether the folder of a run that is long over goes, and those of a run that lives and of one that just ended stay."""
+  gone, base = subprocess.Popen(["true"]), TMP / f"furb-swept-{os.getpid()}"
+  gone.wait()
+  late = subprocess.Popen(["true"]); late.wait()
+  for pid, age in (gone.pid, 4000), (late.pid, 0), (os.getpid(), 4000):
+    (base / str(pid)).mkdir(parents=True); os.utime(base / str(pid), (time.time() - age,) * 2)
+  sweep(base)
+  left = {one.name for one in base.iterdir()}
+  shutil.rmtree(base)
+  return left == {str(late.pid), str(os.getpid())}
 
 def main():
   plant, words = "--plant" in sys.argv, [int(time.time()) if x == "now" else int(x) for x in sys.argv[1:] if x != "--plant"]
@@ -186,13 +222,15 @@ def main():
   with contextlib.suppress(OSError): base.rmdir()  # it stays when a session with a fault does
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
-  unseen = {"bash", "reply", "write", "read", "agent", "no call", "a shut socket"} - during.keys()
+  unseen = {"bash", "reply", "write", "read", "talk", "no call", "a shut socket"} - during.keys()
   if kills >= 500 and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   again = f"Its moments again: python3 check/kills.py {'--plant ' * plant}{kills} {seed} {many}"
   if plant:
     seen = any("done twice" in w for w in wrong)
-    print("the control is seen" if seen else f"THE CONTROL IS NOT SEEN, planted: {[s.planted for s in all_]} {wrong[:3]}\n{again}")
-    return not seen
+    took = f"the plant took {'; '.join(s.planted for s in all_)}"
+    print(f"the control is seen: {took}" if seen else f"THE CONTROL IS NOT SEEN: {took}. {wrong[:3]}\n{again}")
+    if not (clean := swept()): print("WHAT AN OLD RUN LEFT STAYS, or what a run needs goes")
+    return not (seen and clean)
   print("\n".join([f"{len(wrong)} faults", *wrong[:8]]) if wrong else "no fault")
   print(again)  # the last line, since a caller keeps the end
   return bool(wrong)

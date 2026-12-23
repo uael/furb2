@@ -43,8 +43,8 @@ AGAIN = "Which word did pack.py print? Answer from what you know and run nothing
 
 def entries(w, kind):
   try:
-    with contextlib.closing(sqlite3.connect(f"file:{w.session() / 'log'}?mode=ro", uri=True)) as log:
-      return [(n, json.loads(said)) for n, said in log.execute("select n, said from entry where kind = ? order by n", [kind])]
+    with contextlib.closing(sqlite3.connect(f"file:{w.session() / 'main/log'}?mode=ro", uri=True)) as log:
+      return [(n, json.loads(said)) for n, said in log.execute("select row, said from entry where kind = ? order by row", [kind])]
   except (sqlite3.OperationalError, IndexError): return []  # a daemon that starts holds its log
 
 def until(w, what, get, wait=180):

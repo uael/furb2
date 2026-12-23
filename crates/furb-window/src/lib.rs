@@ -32,7 +32,6 @@ macro_rules! text {
   ($arena:expr, $($words:tt)*) => { bumpalo::format!(in $arena, "{}", format_args!($($words)*)).into_bump_str() };
 }
 
-#[cfg(test)]
 #[path = "../../count.rs"]
 mod count;
 mod fault;

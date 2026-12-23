@@ -1,7 +1,7 @@
 #!/usr/bin/env -S uv run -q --script
 # /// script
 # requires-python = ">=3.12"
-# dependencies = ["aiohttp", "numpy", "silero-vad-lite"]
+# dependencies = ["aiohttp", "numpy", "segno", "silero-vad-lite"]
 # ///
 """voice: a person talks with a session from his phone. agent.py starts it: voice.py <folder of the session> <folder of the work> <furb> <agent>
 
@@ -16,7 +16,7 @@ from array import array
 from collections import deque
 from dataclasses import dataclass
 
-import aiohttp
+import aiohttp, segno
 from aiohttp import web
 
 sys.dont_write_bytecode = True
@@ -60,6 +60,13 @@ def spoken(text):
   """A text as it is read aloud: with no mark of Markdown and no address."""
   text = re.sub(r"https?://\S+", "", re.sub(r"\[([^]]*)\]\([^)]*\)", r"\1", text))
   return re.sub(r"[`*_#>|]+", " ", text).strip()
+
+
+def code(url):
+  """An address for the camera of a phone, as text. The light parts are drawn, so it reads right on a dark screen, and a camera takes the other way too."""
+  rows = [[not dark for dark in row] for row in segno.make(url, error="l").matrix_iter(border=2)]
+  rows += [[True] * len(rows[0])] * (len(rows) % 2)
+  return "\n".join("".join(" ▄▀█"[2 * high + low] for high, low in zip(*pair)) for pair in zip(rows[::2], rows[1::2]))
 
 
 class Store:
@@ -463,7 +470,7 @@ class Talk:
     """He heard these entries. Each start reads the log from the first one that he did not."""
     for n in told:
       self.owed.pop(n, None)
-    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.last
+    self.store["told"] = min(self.owed) - 1 if self.owed else self.room.rows.get(self.room.agent, 0)
 
   def hush(self):
     """He speaks over the voice: it stops at once, and the agent learns what he did not hear. The page shows it all."""
@@ -512,6 +519,8 @@ class Talk:
       await self.room.changed.wait()
       self.room.changed.clear()
       room = self.room
+      if self.phone.here:
+        room.passes()
       why = next(iter(room.why.values()), None)
       await self.phone.say(is_="life", down=room.ill, works=room.works, owes=room.asked and room.works, waits=len(self.store.box()), why=why)
 
@@ -548,7 +557,7 @@ class Site:
   def tell(self, text):
     """Say where the page stands, or what keeps it away: /voice reads this."""
     (self.talk.kept / "open").write_text(text)
-    print(text, flush=True)
+    print(text.partition("\n")[0], flush=True)
 
   async def serve(self):
     app = web.Application(middlewares=[self.guard])
@@ -556,6 +565,7 @@ class Site:
     app.router.add_get("/live", self.live)
     app.router.add_get("/worker.js", lambda _: self.file("worker.js"))
     app.router.add_get("/phrases/{name}", self.phrases)
+    app.router.add_post("/answer/{agent}/{name}", self.answer)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     while True:
@@ -582,7 +592,8 @@ class Site:
           own = state["Self"]
           self.name, self.owner = own["DNSName"].rstrip("."), state["User"][str(own["UserID"])]["LoginName"]
           self.serving = await asyncio.create_subprocess_exec(program, "serve", f"--https={self.port}", local, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-          self.tell(f"Open https://{self.name}:{self.port} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}")
+          url = f"https://{self.name}:{self.port}"
+          self.tell(f"Open {url} on your phone, signed in to Tailscale as {self.owner}. On this machine: {local}\n\n{code(url)}")
           why = "Tailscale says: " + (await self.serving.communicate())[0].decode(errors="replace").strip()[-300:]
       self.tell(f"The page stands on this machine alone, at {local}. To reach it from your phone, {why}" if not self.name else f"{why}\nIt is asked again.")
       await asyncio.sleep(10)
@@ -615,6 +626,10 @@ class Site:
     if request.match_info["name"] not in VOICES:
       raise web.HTTPNotFound
     return web.json_response(await self.talk.speech.phrases(request.match_info["name"]))
+
+  async def answer(self, request):
+    about = request.match_info
+    return web.Response(text=await self.talk.room.answers(about["agent"], about["name"], await request.text()))
 
   async def live(self, request):
     socket = web.WebSocketResponse(max_msg_size=1 << 20)

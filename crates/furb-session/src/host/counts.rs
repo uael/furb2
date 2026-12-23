@@ -1,6 +1,8 @@
 //! counts: what one step of an agent takes from the global allocator, through the real loop, the real interpreter and a real client.
+#![cfg(test)]
 use super::*;
 use crate::count;
+use furb_machine::files::replace;
 use compio::runtime::Runtime;
 use std::{env, process, io::{Read as _, Write as _}, os::unix::net::UnixStream as Socket, path::Path};
 
@@ -10,10 +12,10 @@ const MESSAGE: u64 = 29;
 const CALL: u64 = 64;
 
 struct Room<F> {
-  session: Session,
+  host: Host,
   client: Socket,
   work: Pool<F>,
-  run: fn(Task) -> F,
+  run: fn(Job) -> F,
   heard: Box<[u8]>,
   /// How a line begins that the client waits for, and how many of these it read.
   mark: &'static [u8],
@@ -25,25 +27,22 @@ fn interpreter() -> Rc<Interpreter> {
   Rc::new(Interpreter::new(&home.join("interpreter"), &home).unwrap())
 }
 
-impl<F: Future<Output = Done>> Room<F> {
-  async fn open(folder: &Path, interpreter: Rc<Interpreter>, run: fn(Task) -> F) -> Self {
+impl<F: Future<Output = Came>> Room<F> {
+  async fn open(folder: &Path, interpreter: Rc<Interpreter>, run: fn(Job) -> F) -> Self {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     fs::create_dir_all(folder.join("w")).unwrap();
-    files::replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
+    replace(&folder.join("w/a.txt"), b"one line\n").unwrap();
     let places = Places { folder: folder.join("w"), home: folder.to_path_buf(), furb: root.clone(), kept: folder.join("h") };
     let shipped = Shipped { root, home: folder.join("h"), mine: folder.join("h/furb.toml"), own: folder.join("s/furb.toml"), model: None };
-    let mut session = Session::new(folder.join("s"), places, shipped, interpreter).unwrap();
+    let host = Host::new(folder.join("s"), places, shipped, interpreter).unwrap();
     let socket = folder.join("s/socket");
     drop(fs::remove_file(&socket));
     let listener = UnixListener::bind(&socket).await.unwrap();
     let mut work = Pool::new();
-    work.push(run(Task::Accept(Rc::new(listener))));
-    for task in session.begin().unwrap() {
-      work.push(run(task));
-    }
+    work.push(run(Job::Accept(Rc::new(listener))));
     let client = Socket::connect(&socket).unwrap();
     client.set_nonblocking(true).unwrap();
-    Self { session, client, work, run, heard: vec![0; 1 << 20].into(), mark: b"{\"entry\":", entries: 0 }
+    Self { host, client, work, run, heard: vec![0; 1 << 20].into(), mark: b"{\"entry\":", entries: 0 }
   }
 
   /// Turn the loop as `live` does, until the client read so many entries more.
@@ -54,17 +53,15 @@ impl<F: Future<Output = Done>> Room<F> {
 
   async fn turn(&mut self, over: impl Fn(&Self) -> bool) {
     while !over(self) {
-      for task in self.session.due().unwrap() {
-        self.work.push((self.run)(task));
+      for job in self.host.due().unwrap() {
+        self.work.push((self.run)(job));
       }
       let done = select_biased! {
         done = self.work.next().fuse() => Some(done),
-        () = sleep(self.session.rest()).fuse() => None,
+        () = sleep(self.host.rest()).fuse() => None,
       };
       if let Some(done) = done {
-        for task in self.session.took(done).unwrap() {
-          self.work.push((self.run)(task));
-        }
+        self.host.came(done).unwrap();
       }
       while let Ok(size) = self.client.read(&mut self.heard) && size > 0 {
         self.entries += self.heard[..size].windows(self.mark.len()).filter(|part| *part == self.mark).count();
@@ -86,17 +83,12 @@ fn measured(name: &str, (rounds, mark, entries, bound): (usize, &'static [u8], u
       room.client.write_all(line.as_bytes()).unwrap();
       room.until(entries).await;
     }
-    count::trace();
-    let (before, first) = (count::now(), room.entries);
+    let (before, first) = (count::begin(true), room.entries);
     for line in &lines[rounds..] {
       room.client.write_all(line.as_bytes()).unwrap();
       room.until(entries).await;
     }
-    let took = before.since();
-    let rounds = (room.entries - first) as u64 / entries as u64;
-    count::told(name, rounds);
-    println!("{name}: {} calls and {} bytes a round, over {rounds} rounds", took.calls / rounds, took.bytes / rounds);
-    count::held(name, took.calls / rounds, bound);
+    count::held(name, before.told(name, (room.entries - first) as u64 / entries as u64), bound);
   });
   fs::remove_dir_all(&folder).unwrap();
 }
@@ -104,7 +96,7 @@ fn measured(name: &str, (rounds, mark, entries, bound): (usize, &'static [u8], u
 #[test]
 fn a_message() {
   // A kit can say something at the start, so a round waits for the answer to its own line, and never for an entry that came late.
-  let first = "{\"entries\":0}\n{\"key\":\"first\",\"to\":\"\",\"for\":\"@people\",\"say\":\"hello\"}\n";
+  let first = "{\"entries\":{}}\n{\"key\":\"first\",\"to\":\"\",\"for\":\"@people\",\"say\":\"hello\"}\n";
   measured("message", (64, b"{\"kept\":", 1, MESSAGE), first, |n| format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n"));
 }
 
@@ -112,7 +104,7 @@ fn a_message() {
 fn a_step_with_an_call() {
   let task = json!({"key": "task", "to": "", "ask": "work", "first_programs": ["while True: await read('a.txt')"]});
   // Each round is the end of one read and the call of the next one.
-  measured("call", (128, b"{\"entry\":", 2, CALL), &format!("{{\"entries\":0}}\n{task}\n"), |_| String::new());
+  measured("call", (128, b"{\"entry\":", 2, CALL), &format!("{{\"entries\":{{}}}}\n{task}\n"), |_| String::new());
 }
 
 /// What an open takes: the first of a session, one that plays so many events again, and one from saved pages.
@@ -123,17 +115,16 @@ fn an_open() {
     let interpreter = interpreter();
     let mut said = 0;
     for more in [0, 1, 15, 14, 24, 0] {
-      if said > 50 {
-        count::trace();
-      }
-      let before = count::now();
+      let before = count::begin(said > 50);
       let mut room = Room::open(&folder, Rc::clone(&interpreter), run).await;
-      room.turn(|room| room.session.agents.values().all(|life| life.sandbox.is_some())).await;
-      let took = before.since();
-      let since = room.session.log.past(MAIN, room.session.log.agent(MAIN).unwrap().saved.row, None).unwrap().len();
-      count::told("open", 1);
-      println!("open: {} calls and {} bytes, after {said} messages, with {since} events since the pages", took.calls, took.bytes);
-      room.client.write_all(b"{\"entries\":0}\n").unwrap();
+      if let Some(main) = room.host.agents.get_mut(MAIN).filter(|main| main.born.is_some()) {
+        main.wake(None).unwrap();  // it opens at its first event otherwise
+      }
+      room.turn(|room| room.host.agents.values().all(|session| session.born.is_some() && session.rests())).await;
+      before.told("open", 1);
+      let since = room.host.agents[MAIN].log.past(room.host.agents[MAIN].log.life().unwrap().saved, None).unwrap().len();
+      println!("  open: that was after {said} messages, with {since} events since the pages");
+      room.client.write_all(b"{\"entries\":{}}\n").unwrap();
       room.until(said + 1).await;
       for n in said..said + more {
         room.client.write_all(format!("{{\"key\":\"k{n}\",\"to\":\"\",\"for\":\"@people\",\"say\":\"thing {n} of many\"}}\n").as_bytes()).unwrap();

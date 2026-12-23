@@ -39,7 +39,7 @@ class Open(Session):
     self.link = self.until("socket", 120, self.say)
     self.link.settimeout(0.05)
     self.rest = b""
-    self.send({"entries": 0})
+    self.send({"entries": {}})
     self.wait("commands", 60, lambda: self.config and self.can)
 
   def say(self):
@@ -134,35 +134,6 @@ def schema(s, law):
   law(all(one.get("description") for one in told["properties"]["kits"]["properties"]["greets"]["properties"].values()), "each key says what it does", told["properties"]["kits"]["properties"]["greets"])
   for deep, want in ("4", "passes"), ('"x"', "refused"): law((got := judged(f"#:schema ./schema.json\nkits.local.deep = {deep}\n", work / "a.toml"))[0] == want, f"a kit of a project with {deep}", got)
 
-def other(one):
-  """A value that fits this key and that it does not have, or nothing for what only a file can say."""
-  value, kind = one["value"], one["type"]
-  if kind == "yes or no": return not value
-  if kind in ("number", "seconds"): return (value or 0) + 1
-  if kind == "text": return f"{value or ''}x"
-  if kind.startswith("list of ") and kind.split()[-1] in ("text", "number"): return ["x"] if kind.endswith("text") else [1]
-  if " or " in kind: return next(word for word in kind.split(" or ") if word != value)
-
-def every(s, law):
-  """Each key that there is, changed by the command furb and by /config, calls within a second, and goes back."""
-  done, left = 0, []
-  for key, one in [*s.config.items()]:
-    want = other(one)
-    if want is None or key in ("model", "kits.scripted.on", "kits.greets.word"): left.append(key); continue  # a secret, a table, and what this check runs on or changes itself
-    was, said = one["value"], want if isinstance(want, str) else json.dumps(want)
-    for how, change in ("furb config", lambda words: s.furb("config", key, words)), ("/config", lambda words: s.command(f"/config {key} {words}")):
-      got = change(said)
-      try:
-        s.wait(f"{key} by {how}", WITHIN, lambda: s.value(key) == want)
-        got = change("default")
-        s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
-      except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
-    done += 1
-  try: s.wait("a change that nobody made", WITHIN, lambda: s.value("kits.greets.word") == "nobody")
-  except AssertionError: print("the control is seen: a change that nobody made does not show")
-  else: law(False, "the control is not seen: a change that nobody made shows")
-  law(done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
-
 def foreign(s, law):
   """A file that furb did not make stands where the schema goes: it stays as it is, furb names it, and the settings work."""
   home = s.folder / "foreign"
@@ -235,6 +206,35 @@ def layers(s, law):
   s.mine.write_text(kept)
   s.wait("file as before", WITHIN, lambda: s.value(word) == was and some not in s.config)
 
+def other(one):
+  """A value that fits this key and that it does not have, or nothing for what only a file can say."""
+  value, kind = one["value"], one["type"]
+  if kind == "yes or no": return not value
+  if kind in ("number", "seconds"): return (value or 0) + 1
+  if kind == "text": return f"{value or ''}x"
+  if kind.startswith("list of ") and kind.split()[-1] in ("text", "number"): return ["x"] if kind.endswith("text") else [1]
+  if " or " in kind: return next(word for word in kind.split(" or ") if word != value)
+
+def every(s, law):
+  """Each key that there is, changed by the command furb and by /config, calls within a second, and goes back."""
+  done, left = 0, []
+  for key, one in [*s.config.items()]:
+    want = other(one)
+    if want is None or key in ("model", "kits.scripted.on", "kits.greets.word"): left.append(key); continue  # a secret, a table, and what this check runs on or changes itself
+    was, said = one["value"], want if isinstance(want, str) else json.dumps(want)
+    for how, change in ("furb config", lambda words: s.furb("config", key, words)), ("/config", lambda words: s.command(f"/config {key} {words}")):
+      got = change(said)
+      try:
+        s.wait(f"{key} by {how}", WITHIN, lambda: s.value(key) == want)
+        got = change("default")
+        s.wait(f"{key} back by {how}", WITHIN, lambda: s.value(key) == was)
+      except AssertionError as why: law(False, f"{key}, a {one['type']}, does not change by {how}", got, str(why)[:200])
+    done += 1
+  try: s.wait("a change that nobody made", WITHIN, lambda: s.value("kits.greets.word") == "nobody")
+  except AssertionError: print("the control is seen: a change that nobody made does not show")
+  else: law(False, "the control is not seen: a change that nobody made shows")
+  law(done > 12 and "kits.greets.key" in left, "too few keys were changed", done, left)
+
 def check(s):
   faults = []
   def law(holds, what, *seen): holds or faults.append(f"{what}: {' '.join(map(str, seen))[:500]}")
@@ -305,7 +305,7 @@ def check(s):
   law(any(f"@{getpass.getuser()} gave /twice ada" in text for _, text in history) and any("greet" in text and "turned off" in text for _, text in history), "the model reads what was done", history)
   s.end()
 
-  db = sqlite3.connect(s.place / "log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
+  db = sqlite3.connect(s.place / "main/log"); told = "\n".join(str(row) for ask in ("select said from log", "select said from long") for row in db.execute(ask)); db.close()
   law(SECRET not in told and not any(SECRET in json.dumps(x) for x in s.seen), "a secret stands in the log or was told at the socket")
   law(not any(SECRET.encode() in path.read_bytes() for path in s.place.rglob("*") if path.is_file()), "a secret stands in a file of the session")
   law("\"set\"" in told, "a change of a setting stands in the log")

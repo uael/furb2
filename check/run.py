@@ -99,7 +99,11 @@ def judge(base, where, see):
   holds(work, run(work, "nobody-answers"), 1, err="no kit that is on answers for the model nobody-answers")
 
   work = case(base, "broken", 'answer("never")')
-  holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"}), 1, err="/nowhere/interpreter.wasm")
+  got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_INTERPRETER": "/nowhere"})
+  holds(work, got, 1, err="there is no /nowhere/interpreter.wasm. " + ("Copy the folder" if where.box else "Make it with"))
+  if not where.box:  # a home where nobody made the interpreter yet
+    got = where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"HOME": str(work)})
+    holds(work, got, 1, err=f"interpreter/interpreter.wasm and no {work}/.cache/furb-v2/interpreter/interpreter.wasm. Make it with")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
   left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nanswer("early")')

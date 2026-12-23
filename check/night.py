@@ -95,28 +95,31 @@ stall = {quiet + 1.5}
     self.lines.append(line)
     if link := self.say(): link.close()
 
+  def of_all(self, ask):
+    """What the log of each agent says, each row with its name before it."""
+    return [(log.parent.name, *row) for log in sorted(self.place.glob("*/log")) for row in self.rows(ask, log.parent.name)]
+
   def open(self):
     """The open calls as (agent, name, age, call)."""
-    return [(agent, name, time.time() - at, json.loads(said)) for agent, name, at, said in
-      self.rows("select call.agent, call.name, entry.at, entry.said from call join entry on entry.agent = call.agent and entry.row = call.row")]
+    return [(agent, name, time.time() - at, json.loads(said)) for agent, name, at, said in self.of_all("select call.name, entry.at, entry.said from call join entry using(row)")]
 
   def answers(self):
     """The values with which each item was closed."""
-    names = {(agent, f"ask{row}"): key for agent, row, key in self.rows("select agent, row, key from log where key like '%item%' and cause = 0")}
+    names = {(agent, f"ask{row}"): key for agent, row, key in self.of_all("select row, key from log where key like '%item%' and cause = 0")}
     got = collections.defaultdict(list)
-    for agent, said in self.rows("select agent, said from entry where kind = 'answer' and cause > 0 and undone is null"):
+    for agent, said in self.of_all("select said from entry where kind = 'answer' and cause > 0 and undone is null"):
       _, _, name, value, *_ = json.loads(said)
       if key := names.get((agent, name)): got[int(key.rpartition("item")[2])].append(value)
     return got, names
 
   def look(self):
     """What stands still and does not say why."""
-    for agent, said in self.rows("select agent, said from waits"):
+    for agent, said in self.of_all("select waits from life"):
       for name, on in json.loads(said).items():
         if not on: self.wrong.append(f"{name} of {agent} names nothing that it waits on")
     for agent, name, age, call in self.open():
       if call[0] != "reply" or age < SILENT: continue
-      out = self.place / f"jobs/{agent}.{name}/out"
+      out = self.place / f"{agent}/jobs/{name}/out"
       last = out.read_text().splitlines()[-1:] if out.exists() else []
       if not last: self.wrong.append(f"{name} of {agent} has said nothing for {age:.0f} s")
       elif (until := json.loads(last[0]).get("until")) and time.time() > until + SILENT: self.wrong.append(f"{name} of {agent} waits for a time that is over: {last[0]}")
@@ -125,7 +128,7 @@ stall = {quiet + 1.5}
     """Kill one thing that runs."""
     table = [line.split(None, 2) for line in subprocess.run(["ps", "-axo", "pid=,ppid=,command="], capture_output=True, text=True).stdout.splitlines()]
     keepers = {pid: command for pid, _, command in table if f" keep {self.place}" in command or " keep " in command and str(self.place) in command}
-    asks = [pid for pid, over, _ in table if ".reply" in keepers.get(over, "")]
+    asks = [pid for pid, over, _ in table if "/reply" in keepers.get(over, "")]
     kind = self.chance.choice(["daemon", "supervisor", "asks the model"])
     if kind == "daemon": self.end(); self.start(); self.until("socket", 60, self.say).close()  # as a client does
     elif some := {"supervisor": [*keepers], "asks the model": asks}[kind]:
@@ -148,7 +151,7 @@ stall = {quiet + 1.5}
     self.lines = [{"key": f"created {name}", "to": "main", "command": f"/start_agent {name}"} for name in agents[1:]]
     self.start()
     self.until("socket", 120, self.say).close()
-    self.until("agents", 60, lambda: len(self.rows("select 1 from log where key = 'created'")) == 3)
+    self.until("agents", 60, lambda: len(self.of_all("select 1 from entry where kind = 'created' and cause = 0")) == 3)
     while (now := time.monotonic() - began) < seconds and not self.wrong:
       if now > sky: self.sky(self.chance.choice(self.skies)); sky = now + self.chance.uniform(0.3, 2.5)
       if now > blow: self.strike(); blow = now + self.chance.uniform(0.3, 3)
