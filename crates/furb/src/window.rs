@@ -21,10 +21,12 @@ const PAUSE: f64 = 0.5;
 const ESCAPE: f64 = 0.03;
 /// The most that it reads of the session before it draws.
 const MOST: usize = 1 << 20;
-/// A step of the parts that computes longer than this is cut: about half a second.
-const FUEL: u64 = 2_000_000_000;
+/// A step of the parts that computes longer than this is cut: about a second, since the first step after an open takes the whole past.
+const FUEL: u64 = 10_000_000_000;
 /// After so many faults of its heap in a row, a window ends and says why.
 const FAULTS: u32 = 3;
+/// A fault that comes this many seconds after another one is of the same row.
+const CALM: f64 = 30.0;
 
 enum Link {
   Down { child: Option<Child>, next: f64 },
@@ -64,6 +66,8 @@ struct Window<'a> {
   state: Option<(Value, f64)>,
   next: Vec<String>,
   faults: u32,
+  /// When its heap failed last. A new heap lives a few steps before it meets the same fault, so a step that holds proves nothing.
+  failed: f64,
   /// Where a button of the mouse went down, as a row and a column.
   held: Option<(usize, usize)>,
   /// The file that holds what the parts of this person keep.
@@ -131,7 +135,7 @@ pub(crate) fn open(here: &Here) -> Result<()> {
   let id = format!("{:x}{:x}", process::id(), now().to_bits() >> 12);
   let size = term.size();
   let old = fs::read(here.session.join(&kept)).ok().and_then(|text| serde_json::from_slice(&text).ok()).unwrap_or(Value::Null);
-  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
+  let mut window = Window { here, runtime, guest, heap, texts, term, painter: Painter::default(), link, size, id, row: 0, clock: None, watch: 0.0, state: None, next: early.into_iter().collect(), faults: 0, failed: 0.0, held: None, kept, shut: BTreeMap::new(), goes: Goes::On, build: built() };
   let done = window.begin(&old).and_then(|()| window.live());
   window.keep(f64::INFINITY)?;
   let newer = window.goes == Goes::Over;
@@ -393,7 +397,8 @@ impl Window<'_> {
     let said = match self.runtime.block_on(self.heap.step(now(), self.row, &format!("[{}]", events.join(",")))) {
       Ok(said) => said,
       Err(why) => {
-        self.faults += 1;
+        self.faults = if now() - self.failed < CALM { self.faults + 1 } else { 1 };
+        self.failed = now();
         let (guilty, why) = match why {
           Stopped::Cut { program, why } => (program, why),
           Stopped::Raised(why) => (String::new(), why),
@@ -409,7 +414,6 @@ impl Window<'_> {
         return self.again(&format!("the window failed and began again: {}", why.lines().last().unwrap_or_default()));
       }
     };
-    self.faults = 0;
     self.clock = said.clock;
     for act in &said.acts {
       self.act(acting, &serde_json::from_str(act.get())?)?;

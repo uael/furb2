@@ -12,7 +12,7 @@ the parts of furb: top, room, talk, work, act, requests, runs, questions, notice
   @on("fact")          hears each event of that kind.
   @complete("$")       what the sign completes: a function from the word so far to [name, about] pairs. "/name" completes the words of a command.
 A fault of a part shows as a line, and the part below stands in for it. state(name) outlives a new version of the code and a restart."""
-import ast, asyncio, base64, difflib, fnmatch, inspect, json, re, time, traceback, types
+import ast, asyncio, base64, difflib, fnmatch, functools, inspect, json, re, time, traceback, types
 
 me = types.SimpleNamespace(who="", id="", folder="", model="", commands={}, config={"keys": [], "wrong": []}, width=80, height=24, now=0.0, due=None, linked=False, why="", paper="#16161c", focused=True, n=0, count=0, theme=None, status=None, laid={}, rows=[0], skip=0)
 out, made, doors, kits, kept, notices, dialogs = [], [], {}, {}, {}, [], []
@@ -80,6 +80,7 @@ def python(code):
     at = m.end()
   return [p for p in [*made, [code[at:], ""]] if p[0]]
 
+@functools.lru_cache(400)  # each frame shows each text again, and nearly all of them stand as they stood
 def markdown(said):
   """A text as people and models write it: headings, lists, quotes, tables and code."""
   made, lines = [], said.expandtabs(4).split("\n")
