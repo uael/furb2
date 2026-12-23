@@ -377,7 +377,7 @@ def minds():
   return act("minds")
 
 def retire(name):
-  """End a mind: what runs for it stops, who waits for it hears so, and its memory is given back. Its past stays: await read("mind:reader", span(-40))."""
+  """End a mind: what runs for it stops, who waits for it hears so, and its room is given back. Its past stays: await read("mind:reader", span(-40))."""
   return act("retire", name)
 
 _offered = []
