@@ -123,12 +123,18 @@ class Markdown(html.parser.HTMLParser):
     return '\n'.join(lines).strip('\n') + '\n'
 
 
+class Follow(urllib.request.HTTPRedirectHandler):
+  """The Python 3.9 of macOS knows no 308, which moves a page as 307 does, but for good."""
+  def http_error_308(self, req, fp, code, msg, headers):
+    return self.http_error_302(req, fp, 307, msg, headers)
+
+
 def ask(url, data=None, kinds='text/html, text/markdown;q=0.9, text/plain;q=0.8, */*;q=0.5'):
   """What stands at an address, with its address after each redirect, its kind and its charset."""
   heads = {'User-Agent': AGENT, 'Accept': kinds}
   if data is not None:
     heads['Content-Type'] = 'application/json'
-  with urllib.request.urlopen(urllib.request.Request(url, data, heads), timeout=60) as answer:
+  with urllib.request.build_opener(Follow).open(urllib.request.Request(url, data, heads), timeout=60) as answer:
     body = answer.read(MOST + 1)
     if len(body) > MOST:
       raise ValueError('it is larger than %d bytes. Take it with a command: curl -L -o <file> <url>' % MOST)
