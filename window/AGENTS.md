@@ -17,6 +17,8 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 - `show("side")` runs before all others and sets `me.width`. A widget that measures before it gets the width of the last frame.
 - No kit has a name here, and nothing here asks whether one is on: give a door, and let the kit use it. `check/apart.py` holds that.
 - What one feature alone needs goes into its kit, with its `window.py`.
+- What the session has not told yet is unknown and never none: say "ended" or "no model" of an agent only once `me.known` is set, as `gone()` does. After each link the agents come one by one, and `{"look": k, "agents": true}` gives all of them at once.
+- `home()` is where `esc` leads: a window that was opened on an agent goes back to that one, so write no `"main"` there.
 
 ## See your change
 

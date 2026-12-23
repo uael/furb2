@@ -98,6 +98,17 @@ One that fails, or that shows nothing in 60 s, never gets the window: it stays a
 
 A trial starts no program of a kit. What fails only at a later event is not seen by it.
 
+### Several windows of one person on one session
+
+| Question | Decision | Weight, and the strongest other |
+|---|---|---|
+| How an agent gets a window of its own | `--agent <name>`: one more window of the session whose first view is that agent, and `esc` leads back to it | 90. A view that follows the log of the agent (35): nobody can talk there. A copy of the agent (0): two of them then do its work |
+| Who can open one | Any kit: `opens(agent)` gives the words, and the core names no terminal | 88. A verb of the core for each terminal (30) |
+| What the words hold | The program by the path that a landing renews, and each name of the environment that furb reads, set by `/usr/bin/env`, since a pane has another environment | 88. The file behind the link (20): it is the old build after the next landing |
+| Which draft and view it finds | Those of the last window that was opened on the same agent, and never those of a plain one. Its file bears the name of the agent | 88. The newest closed one of all (30): it opened on an agent with the draft for another |
+| How windows that open or change to a newer build at once find their own file | One after the other under one lock, and the build before leaves its process number in the lock of its file | 90. A name in the environment (25): each program that a window starts inherits it, and two windows still met |
+| A name that does not live | It ends at once with the names that live, once the session told who does | 86. An empty view (20): nothing says what is wrong |
+
 ## How a change is looked at
 
 | Way | Weight | Why |
@@ -113,4 +124,5 @@ A trial starts no program of a kit. What fails only at a later event is not seen
 
 Each was believed, and a run or a question showed it false.
 
+- **A window that joins again forgets what it knew, so nothing stale stands there.** Each agent then had no model until a busy session told it, and the top said so. What stands holds until the session told who lives.
 - **What shows in an open window shows in the next one.** A window that opens loads the kits by name, so a kit before `furb` was laid under it, and its part was gone. furb now always comes first, and a case opens the window again.
