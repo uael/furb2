@@ -123,7 +123,7 @@ if key != cache.key: cache.key, cache.rows = key, sorted(...)
 
 ## Its check
 
-A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `check/window.py <name>` plays it.
+A kit holds what a person must be able to do in `WINDOWS` of its `check.py`: a name to the program of the model and a function that gets the window. `cargo xtask check window:<name>` plays it.
 
 ```python
 def ran(w):

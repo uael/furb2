@@ -160,6 +160,6 @@ All that `check.py` may define. These names are taken, so a scene that is called
 
 1. `--play` the whole life once: use it, let it fail, `off`, `on`, `copy`, a compaction. Read what the agent reads.
 2. Show the verb with its docstring alone to a fresh model and ask when it would call it and what it gets (`model-text` says how).
-3. `cargo xtask check` proves what you touched. With no build, these say most of it: `check/kit.py NAME`, then `check/commands.py`, `check/apart.py`, `check/names.py` and `check/size.py`, each by `uv run`. `check/settings.py` needs a furb that is built, named in `FURB`. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
+3. `cargo xtask check` proves what you touched. With no build, `cargo xtask check kit:NAME commands apart names size` says most of it. When `size` says that an agent carries too much, move what no model calls below the line, before you cut a power.
 4. Write a skill into `skills/` when a verb needs more than its docstring: how to do the work well with it, and not what the verb does.
 5. Ask one last time what a person sees of it: a kit that works in silence is one that nobody trusts, and one that tells each step is one that is turned off.

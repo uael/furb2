@@ -18,6 +18,10 @@ sees is named, since only luck would find it. --only plays the scenes and the pl
 # when = "change"
 # reads = [".agents/skills/kits", "check/kit.py", "check/orders.py", "text", "interpreter/kernel.py"]
 # args = [".agents/skills/kits/green", "--walks", "20"]
+# [tool.furb.kit]
+# when = "asked"
+# reads = ["check/kit.py", "check/orders.py", "text", "interpreter/kernel.py", "kits"]
+# args = [".agents/skills/kits/green"]
 # ///
 import json, os, pathlib, re, signal, sys, tomllib, traceback, types
 

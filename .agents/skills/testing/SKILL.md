@@ -49,10 +49,9 @@ Each step costs far more than the one above it and says less of where the fault 
 ## 3. Which command answers your question?
 | You ask | Run |
 | --- | --- |
-| May this land? | It may once the checks of your part hold: `check/kit.py NAME` for a kit, as the skill `kits` says, `cargo test -p <crate>` for a crate, or a case by its name, as in the next rows. The landing builds the whole, and all other checks play on main after it |
+| May this land? | It may once the checks of your part hold: `cargo xtask check` with `kit:NAME` for a kit, `tests:<words of a name>` for Rust, or a case by its name, as in the next row. The landing builds the whole, and all other checks play on main after it |
 | What does the tree break as it stands? | `cargo xtask check`. It plays what differs from main, the open edits of the others too, and skips what held on the same files |
-| Does this one hold? | `cargo xtask check lint window:mouse,rewinds! breaks:slow`, all in one call. It builds first, and plays nothing when the build fails |
-| The same, when I changed only `text/`, `interpreter/kernel.py` or a kit | No build: `uv run --no-project check/orders.py <words of the scene>`, or `FURB=<main>/target/ready/furb FURB_BIN=$FURB FURB_ROOT=$PWD python3 check/breaks.py back` |
+| Does this one hold? | `cargo xtask check lint window:mouse,rewinds! breaks:slow`, all in one call. When no Rust differs from what landed last, a case plays that program and waits for no build. Else it builds first, and plays nothing when the build fails |
 | Does it hold with my files on main, whatever others have open? | `cargo xtask try <path>.. -- <command>`, and `--and <command>` plays one more beside it. Without a word before `--` it takes all that is open |
 | Does my case fail without my repair? | `cargo xtask try <path>.. --without <file> -- <command>`. When the repair is in Rust: `python3 check/breaks.py --broke <revision> <case>`, or `check/accept.py --broke <revision> <criterion>` |
 | Does a check see this fault? | `cargo xtask try <path>.. --plant <file> <old> <new> -- <command>` |
@@ -87,6 +86,7 @@ Let `cargo xtask check` build, or join a build to its checks by `&&`: with `;` e
 - Time is a value that the test gives, as `Sandbox::step` takes it. `compio` has no paused clock, so what waits for a process runs on the real one, in `Runtime::new().unwrap().block_on(...)`.
 - A call that never ended has no exit code. Name the code that you expect: `if code` takes the `None` of a timeout for a good end.
 - Each test has a folder, a server and a port of its own, and ends its processes and theirs: start it with `start_new_session=True` and send SIGKILL to the group until `ProcessLookupError`, as `kill` in `kits/rex/try.py` does. Wait for each, then remove its folder. Cases and planted faults of a `try.py` run at once.
+- A planted fault plays only the part whose law it breaks, and ends at that law. A repository that a check makes holds only the files that the program under it reads, as `small` in `check/placed.py`: with all 900 files and each fault through the whole run, the two proofs of a landing took 448 s of processor in place of 123.
 - A check that runs others says each result as it ends, and gives each a limit.
 - The planted faults of `check/orders.py` cost far more than its walks, so they play on main after a landing. Play yours before it: `uv run --no-project check/orders.py 600 1 <words of its name>`.
 
@@ -230,7 +230,7 @@ w.point(x, y); w.rest(0.15)
 assert w.fills(y) != still, "nothing shows what the pointer is on"
 ```
 
-Its planted fault is a hook of a kit that takes the `on` from each part: `check/window.py 'mouse!'` plays it, and must see it by one of these sentences.
+Its planted fault is a hook of a kit that takes the `on` from each part: `cargo xtask check 'window:mouse!'` plays it, and must see it by one of these sentences.
 - Ask for what a person sees, a word, a color, a place, and never for the tree that draws it. Then look at an image of it, as the skill `window-judge` says: no law sees that it is ugly.
 - Wait for a mark that only the wanted state draws, such as the bar of a card. A program shows while the model still writes it, so its words stand there before anything ran.
 - To say that a part is gone, name words that this part alone shows. One that looked for "waits for", which a row of the room says too, failed on a good main.

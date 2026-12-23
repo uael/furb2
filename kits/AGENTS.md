@@ -2,7 +2,7 @@
 
 Load the skill `kits` before the first edit, and for a part of the window the skill `window-widget` too. A folder with decisions or traps of its own has them in its `AGENTS.md`. A number behind a way there is its weight, and the skill `design` says how one is taken back.
 
-- `uv run -q --no-project -p 3.15 python -B check/kit.py NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in.
+- `cargo xtask check kit:NAME` plays its scenes, its planted faults and random orders in seconds, with no build. `try.py` plays its program against a stand-in.
 - `agent.py` is read by each agent down to the line that begins `# What follows is in no text`, so its words cost as those of `text/` do.
 - A program beside it runs on the `python3` of the person, which is 3.9 on macOS, with nothing installed. On macOS a script finds no `timeout` and no `flock`.
 - A verb of the same name in two kits hides one of them in silence: `grep -n "def NAME" kits/*/agent.py` before you name one.
@@ -32,3 +32,5 @@ Load the skill `kits` before the first edit, and for a part of the window the sk
 - What a verb changes in a list that wakes the agent goes into one write: between two of them the agent was asked about the half that stood there.
 - After a landing your session runs the older kit until its link `.build` leads to the new one, up to two minutes: till then a new argument is a `TypeError`. Wait for `grep` to find the new line below it.
 - A fault that a scene gives by hand has the words of the core. `team` puts a heavy command in the place of yours, so play such a scene with `team` on too (`played` in `kits/wishes/check.py`).
+- Two hooks of one agent that each look at a file before they write to it end in any order: the answer of an agent stood before the word of the person that it answers. Say in what order they came, by an `Event` that each one waits for, as `_hang` in `kits/discussions/agent.py`, and let a scene hold the first write back while the second runs.
+- A script in place of the model that seeks the word of a person in `history` looks through all of it: each kit puts turns of its own behind that word, and `history[-4:]` held until one more kit did.

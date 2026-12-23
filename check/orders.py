@@ -1529,7 +1529,11 @@ def only(words):
   made, first, bad = [], Walk.__init__, 0
   def begun(self, *a, **k): made.append(self); first(self, *a, **k)
   Walk.__init__ = begun
-  for _, name, f, key in (found := [one for one in scenes_() if words in one[1]]):
+  if not (found := [one for one in scenes_() if words in one[1] or words == one[2].__name__]):
+    names = [name for _, name, *_ in scenes_()]
+    near = [name for name in names if {*re.split(r"[\W_]+", words)} & {*name.split()}] or __import__("difflib").get_close_matches(words, names, 5, 0.3) or names
+    print(f"no scene has {words!r} in its name. Near: {'; '.join(near[:8])}")
+  for _, name, f, key in found:
     try: fault = f(TEXTS, key) if key else f(TEXTS, Walk)
     except Exception as x: fault = "".join(__import__("traceback").format_exception(x, limit=-3))
     bad += bool(fault)

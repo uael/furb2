@@ -29,7 +29,7 @@ What several folders share stands in a skill. Load it before you change that par
 | The socket, who may do what, an invitation, a message between people, a command that a person types | `design-people` |
 | Any program that asks a model: its cache, its limits, the effort, what a reply costs | `design-providers` |
 | What the window is made of, what a kit can do in it, its link to a session | `design-window` |
-| `cargo xtask`, a check, a landing, how furb repairs itself, what proves that it is ready | `design-work` |
+| `cargo xtask`, a check, a landing, what proves that it is ready | `design-work`. How furb repairs itself: `kits/improve/AGENTS.md` |
 | The crates and their order, an error, where memory comes from | `crates/AGENTS.md` |
 | The tables of the log, a spare, a lost log | `crates/furb-log/AGENTS.md` |
 | A command, its supervisor, a stop, the scratch folder, a full disk | `crates/furb-machine/AGENTS.md` |

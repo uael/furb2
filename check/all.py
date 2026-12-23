@@ -201,9 +201,9 @@ def unended(text):
   names = subprocess.run([ROOT / program, "--list", "--format", "terse", "--skip", "counts::"], capture_output=True, text=True).stdout if (ROOT / program).is_file() else ""
   return f"crates/{crate}", [name for name in re.findall(r"(?m)^(\S+): test$", names) if name not in ran]
 
-def said(name, *command, file=None, bound=False):
+def said(name, *command, file=None, bound=False, **more):
   """Whether a command held, and all that it said, which also stays in a file that a person can follow. One with a bound is stopped at its end."""
-  log, env = LOGS / f"{name}.{os.getpid()}.log", {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
+  log, env = LOGS / f"{name}.{os.getpid()}.log", {**os.environ, "PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0", **more}
   if file: env["PYTHONPATH"] = os.pathsep.join([str(ROOT / "check/stacks"), *filter(None, [os.environ.get("PYTHONPATH")])])
   with open(log, "wb") as out: ran = subprocess.Popen(command, cwd=ROOT, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT, env=env)
   link = log.with_suffix(".link"); link.unlink(missing_ok=True); link.symlink_to(log.name); link.replace(LOGS / f"{name}.log")  # who follows it finds the last run under that name, and each run reads its own
@@ -230,6 +230,15 @@ def build():
   """Builds furb once for all that run it, and runs it once: macOS reads a new program whole before its first run, which can take 15 s."""
   good = said("build", *CARGO, "build", "-q", "-j", JOBS, "-p", "furb")[0] and said("first", str(ROOT / "target/debug/furb"), "--help")[0]
   return [] if good else ["furb does not build: lint says why, and target/xtask/build.log"]
+
+@functools.cache
+def landed():
+  """The names that let a check play what landed last, when that is of the Rust that stands here: one case then waits for no build of anybody. Its link, since a landing may take the folder behind it away."""
+  ready, rust = ROOT / "target/ready", ["crates", "Cargo.toml", "Cargo.lock", "rust-toolchain.toml", ".cargo"]
+  if "FURB" in os.environ or not (ready / "furb").exists(): return {}
+  same = subprocess.run(["git", "diff", "--quiet", ready.resolve().name, "--", *rust], cwd=ROOT, stderr=subprocess.DEVNULL).returncode == 0
+  new = subprocess.run(["git", "ls-files", "-o", "--exclude-standard", "--", *rust], cwd=ROOT, capture_output=True).stdout
+  return {"FURB": str(ready / "furb"), "FURB_BIN": str(ready / "furb"), "FURB_ROOT": str(ROOT)} if same and not new else {}
 
 @functools.cache
 def compiled():
@@ -261,13 +270,14 @@ def failed(text):
 
 def faults(name, check, cases):
   """What is wrong, by the check itself."""
-  if check["builds"] or name == "tests":
+  ready = landed() if cases and check["builds"] is True else {}
+  if check["builds"] and not ready or name == "tests":
     with BUILDING: wrong = compiled() if check["builds"] == "tests" or name == "tests" else build()
     if wrong: return wrong
   if name in OWN:
     good, text = said(name, *CARGO, *OWN[name], *(cases or []), bound=True)
     return [] if good else STOPPED.get(name) or (failed if name == "tests" else findings)(text) or told(text)
-  good, text = said(name, *NICE, "uv", "run", "-q", "--no-project", check["file"], *(cases or check["args"]), file=check["file"], bound=check["when"] != "bench")
+  good, text = said(name, *NICE, "uv", "run", "-q", "--no-project", check["file"], *(cases or check["args"]), file=check["file"], bound=check["when"] != "bench", **ready)
   if good and check["when"] == "bench": print(text, end="", flush=True)
   return [] if good else STOPPED.get(name) or told(text)
 

@@ -8,6 +8,7 @@
 - unknown: a name behind `skill` or `the skill`, or in a table as `design-<part>`, that no skill has.
 - late: a description that does not say when to load it, as "Use when" or "Use before". An agent reads that line alone before it decides.
 - own: a path of one machine, or an address of a person. The repository is public.
+- no decision: a folder at the top that the section "Where each part stands" of the skill design-work does not name.
 - long: a skill of more than 6,000 tokens by a guess of four signs each, and an AGENTS.md of more than 2,000, since who opens one file there reads all of it.
   A description of more than 60 tokens, since each agent reads all of them at its start.
 - heavy: an expert of .furb/furb.toml that would begin with more than 65,000 tokens. That leaves 25,000 of his 90,000 to the files of a person."""
@@ -59,6 +60,11 @@ def begins(expert, sizes):
   """About how many tokens an expert reads before his first step: furb, the AGENTS.md of the top, the list of skills and those of his craft."""
   return round(BASE + (sizes["AGENTS.md"] + LIST + sum(sizes[name] for name in expert.get("skills", []) if name in sizes)) / SIGNS)
 
+def undecided(files):
+  """Each folder at the top that no decision names."""
+  section = (ROOT / ".agents/skills/design-work/SKILL.md").read_text().partition("## Where each part stands")[2].partition("\n## ")[0]
+  return sorted({file.split("/")[0] for file in files if "/" in file and file[0] != "."} - {*re.findall(r"`([\w-]+)/`", section)})
+
 def main():
   files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard"], cwd=ROOT, capture_output=True, text=True, check=True).stdout.split("\n")
   files = [file for file in files if file and (ROOT / file).exists()]
@@ -66,6 +72,8 @@ def main():
   plant = "---\nname: x\ndescription: All about x.\n---\nRun `check/none.py`, then `check/size.py --nothing` by the skill `nobody` and `check nothing`, in ~/src/x.\n" + "x" * 24000
   if len(wrong(".agents/skills/x/SKILL.md", plant, files, skills)) != 7: sys.exit("NOT SEEN: a planted text with seven faults")
   if seen := wrong(".agents/skills/x/SKILL.md", "---\nname: x\ndescription: Use when x.\n---\nRun `check/size.py --since main` of kits/NAME by the skill `rust`, then `cargo xtask check walks window:mouse`.\n", files, skills): sys.exit(f"FAULT: a good text is refused: {seen}")
+  if undecided([*files, "planted/x"]) != [*undecided(files), "planted"]: sys.exit("NOT SEEN: a planted folder at the top")
+  for name in undecided(files): bad += 1; print(f"FAULT {name}/: no decision: say in .agents/skills/design-work/SKILL.md, \"Where each part stands\", why it stands at the top and inside no other folder")
   texts = [file for file in files if file.rsplit("/", 1)[-1] in ("AGENTS.md", "SKILL.md")]
   for path in texts:
     for fault in wrong(path, (ROOT / path).read_text(), files, skills): bad += 1; print(f"FAULT {path}: {fault}")

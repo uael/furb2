@@ -1,6 +1,6 @@
 ---
 name: design-work
-description: Use before you change or judge cargo xtask, how a check is declared or when it runs, a landing, the hook of a commit, how furb repairs itself, check/lessons.toml, or what proves that furb is ready.
+description: Use before you change or judge cargo xtask, how a check is declared or when it runs, a landing, the hook of a commit, check/lessons.toml, or what proves that furb is ready.
 ---
 # Decisions: how furb is built
 
@@ -28,7 +28,7 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **What a landing takes.** In the folder that all share, the paths that its author names, as they stand at that moment, 90. It makes the commit on main of now with an index of its own and builds it in the tree of the
   landings, so it holds no open edit of another, a text that somebody has half written breaks no build, and no two ever meet at the index of git. A folder whose owners commit by path on main, and a landing
   that builds what stands there 74: one commit that does not build stops each landing, and main has it before the build. A branch of that folder, landed whole 0: it brought the unfinished commits of others. A
-  branch for each author, made beside the folder 55: the same commit, with a name to keep and to remove. A hook refuses a commit by hand on main and names the command (78), since an agent follows its habit.
+  branch for each author, made beside the folder 55: the same commit, with a name to keep and to remove. A hook refuses a commit by hand on main and names the command (78), since an agent follows its habit. A hook that only tells, 45: of 120 commits by path that eight owners made side by side 85 failed on the index, and one that went through took along what others had staged.
 - **What it takes of a file that two have open.** The open changes at the lines that its author names, as `src/a.rs:12-20`, 88, in a landing and in `try`: they stand in the shared folder already. A patch 70: he must cut out the lines of the other. His own copy of the file 45: it takes back what landed since. To wait for the other 40: experts made clones of 10 GB for one line.
 - **How one tries his change beside others.** `cargo xtask try <path>.. -- <command>`, 88: main with these files over it, in a copy that each call makes anew and whose build stays, 7 s after an edit in place of 102 s. A copy that goes with its command 45: the experts made trees of their own beside it. One with a name 55: work lives in it once more.
 - **Who names the trees beside the main folder.** `check/trees.py`, at `cargo xtask land --look` and `--after`, 84, by files whose content main never had. By commits that main lacks 30: a landing takes files, so nearly each tree has some.
@@ -82,45 +82,17 @@ People and agents who work on furb have one door. `cargo xtask` checks, lands, r
 - **A debt that is accepted for now** stands in its check as a number that may only fall, 88. As a red check (0) no whole run ends green, so its verdict says nothing.
 - **Before you take a wait away**, say what it proves. One that proves nothing goes. One that guards an open session stays, and goes on beside the work.
 - **A power that is new in the core**, or in a kit that is on for all, goes into the work that `check/kills.py` does, not beside it: what was proven before it came says nothing of a kill in the middle of it.
-- **What people outside see**, such as `cargo xtask release`, a package or a post, waits for the word of the owner. The version stays below 1.0.0 until furb is given to others and advertised, and only from then on a release counts its number and lists its changes from the commits.
+- **What people outside see**, such as `cargo xtask release`, a package or a post, waits for the word of the owner. npm refuses the name `furb`, so a package there is `@uael/furb`. The version stays below 1.0.0 until furb is given to others and advertised, and only from then on a release counts its number and lists its changes from the commits.
 
-## How v2 improves itself
+## Where each part stands
 
-`test_on_past()` plays the log of a real session again on another text, in a sandbox that is thrown away, with no model and no command. `change()`
-then gives that text to the open session and cuts no program. The kernel changes in an open sandbox too: `interpreter/renew.py` comes as an event that a
-kernel of any age takes, and a call under way ends on the code that began it. So a session of an older build works under a new one. A fault becomes a cut of the log that fails before its repair. A new build
-of the daemon opens a copy of the sessions first, and the last good build stays beside it.
+Who comes new asks what a model reads, what a person sees, what can be turned off and how a change is proved. Each question is a folder. `cargo xtask check skills` refuses one at the top that no line here names.
 
-| Question | Decision | Weight, and the strongest other |
-|---|---|---|
-| Which text runs | `texts.json` beside the agents names the text of furb, of its kernel and of each kit. The file and each agent follow from it, so a kill leaves only work that the next start does again | 90. Each agent takes the file as it finds it (45): two agents then run two texts. A row in each log (50): the logs are apart, so none speaks for all |
-| When a text is taken | After it ran in a new agent and in a copy of each open one, where a person speaks and a model answers. Texts that come together are tried together, since those of a build fit each other | 88. When it compiles (40): an agent that hears nothing any more compiles too |
-| Which is written first | The file, as a person does it, and `texts.json` after the text was tried. A text that an agent brings and that is refused leaves its file again | 86. The other order, with a mark that the file is behind (70): each start must then read which of the two is right |
-| The text of an agent and that of a hand | One way for both: `change()` writes the file and waits for what becomes of it | 88. A trial before the file is written (66): a second way through the same states |
-| A text that fails later | The text before is tried on the same event, and comes back in each agent and on the disk only when it does better | 84. Back at any fault (50): the fault of a program would undo a good text |
-| A newer build | It opens copies of the logs in a process of its own and takes there each step that waits. Then the daemon becomes that build by `exec`, between two steps, and its texts go in at once | 90. A second daemon takes the lock (62): two processes hold the door and the jobs for a moment |
-| A window that finds no daemon meanwhile | It waits up to 3 s while `build.json` says that a newer build comes, and reads that with the lock held, since the lock is free for a moment during the `exec` | 90. The lock goes over with the `exec` (70): a build from before that change waits for a lock that it holds itself, so there is no way back to it. A second daemon starts (45): no work is lost, but it has the environment of the window, and the first one ends with a fault after 10 s |
-| A build that cannot | The one before goes on. Its copy stands in the folder of the session, and it comes back when the new one ends five times before the session is open | 88. The person puts the old one back (20) |
-| What a model reads of it | The lines that changed, as a turn. The text before the turns stands in the log as it was sent, until the agent forgets, so the cache holds. New instructions come with that forget | 90. To make that text again from the changes (62): the instructions are no change, so they were lost. The new text at once (30): each change would pay for the whole past again |
-| A name that a new text no longer has | It stays in an open agent, where a program that waits may still call it, and a new agent has it no more | 80. It goes at once (55): that cuts a program |
-| A new field of a thing that stays, such as an ask | It needs a value on its class, since `__init__` does not run again. Without one the copy of each open agent refuses the text | 82. The kernel sets what misses (50): it cannot know the value |
-
-The two verbs stand in the kit `improve`. What of this the daemon does already, `crates/furb-session/src/call.rs` says, which lists each kind of
-call that it answers, and the row `survive-build` of `AGENTS.md` for a new build.
-
-`check/repair.py FOLDER` closes the loop with nobody there. A traceback that ends inside the text of furb is a fault, also one that a program caught, and so is a panic of the daemon. A session of its own writes
-a case in `check/cases/` and the repair, the judge takes it, and `/reload` brings it to the open session.
-
-- The judge works in a second copy that begins as the commit from before the repair, and takes only the case and the texts from the agent (90).
-  Each copy is a repository of its own that reads the objects of the first (92). Worktrees (0) share one list, and two runs at once broke each other there. A second try (20) hides that.
-  A look at whether the agent left `check/` alone (60) still runs what the agent wrote. The case must break there by a law of its own first.
-- The loop stands beside the session (82). As a kit in it (70) it would run in what it repairs.
-- It repairs the Rust too (88): the judge builds in its copy on a clone of `target`, and the session goes on under a daemon of the new build, as after any
-  kill. To leave Rust to people (45) was right while a build took a minute.
-- `sys.monitoring` shows the kernel each fault that a program caught inside furb or a kit, and the agent reads it once (86). A look at the programs for
-  `except` (30) sees no fault, and a wrap of each function of furb (40) costs each call.
-- A check that fails on the commit from before the repair too blames no repair (87), since main moves with no check.
-- A repair that is refused three times goes to people alone. An agent that read of it left its own work and began to repair furb.
+- `kits/`, 95: a kit of furb, of a project and of a person have one form, so an outside kit is one of these folders copied.
+- `docs/`, 90: what a person can do, for who changes no code.
+- `crates/`, 74: all Rust, and only a change there needs a build. `text/`, `interpreter/` and `window/` hold what ships beside it and reaches an open session with no build. Inside of their crates, 60: nobody who looks for the engine would find it.
+- `check/`, `bench/` and `xtask/`, 70: what only who works on furb needs. Each has an expert of its own.
+- Fewer at the top, 84, comes once nobody has an open edit: the crate that hosts the interpreter beside the engine, the one that draws beside the widgets, and the checks and the benchmark in `xtask/`. The folders of now, 38.
 
 ## What furb-land teaches
 
