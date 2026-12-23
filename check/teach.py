@@ -1,26 +1,33 @@
-"""teach.py [MODEL [CASE...]]: does a model that knows only the text of furb use it well? It costs real use of that model, on the
-accounts of the furb.toml that FURB_ACCOUNTS names.
+"""teach.py [MODEL,... [CASE...]] [--text FOLDER]... [--runs N] [--at-once N]: does a model that knows only the text of furb use it well? It costs real use of that model,
+on the accounts of the furb.toml that FURB_ACCOUNTS names.
 
-Each case gives one task to `furb run` on a copy of this repository at HEAD, with files of its own when it names some. The proof of a case runs before the work, where it must fail,
-and after it, where it must hold. It prints for each case the time, the replies, those that raised, those that were no Python as they came,
-which powers were used and which were not, and the answer or why there is none. A power that would have helped and was not used is a fault of
-the instructions. A case can also say how its work must go, judged by the log. FURB_ACCOUNTS names the furb.toml that the sessions get, with their accounts.
-The folder of each case stays until its next run, with the log of its session under h/sessions."""
+Each case gives one task to furb, in a folder with the files that it names and a home that holds nothing of a person: no rule, no skill and no login but the accounts. One whose work is in
+furb itself gets this repository at HEAD, without what teaches how to work in it. The proof of a case runs before the work, where it must fail, and after it, where it must hold.
+A case can also say how its work must go, judged by the log. In some a person goes on talking while the work runs.
+
+It prints for each run the time, the replies, those that raised, the tokens, which powers were used, and the answer or why there is none, and then one row for each case, model and text,
+with the powers that its runs used and why some did not hold.
+With --text for two copies of text/, interpreter/ and kits/ both are played at the same time, so the rows compare them. A change of a text comes in when its row is better: the same work solved, no more replies
+and no more tokens. A power that would have helped and was not used is a fault of the text. Each run stays below /tmp/furb-teach until its place is taken again, and one that did not hold for good,
+where no folder above it has rules or skills of a person, and a line of runs.jsonl there."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.teach]
 # when = "asked"
 # builds = true
+# [tool.furb.taught]
+# when = "after"
+# reads = ["check", "text", "interpreter", "kits"]
+# args = ["--control"]
 # ///
-import ast, base64, concurrent.futures, json, os, pathlib, re, shutil, sqlite3, subprocess, sys, time, tokenize, io, zlib
+import argparse, ast, base64, collections, concurrent.futures, contextlib, fcntl, hashlib, json, os, pathlib, re, shutil, sqlite3, statistics, subprocess, sys, tempfile, threading, time, tokenize, tomllib, traceback, io, zlib
 sys.dont_write_bytecode = True
 import kills
 
-ROOT, LIMIT, UV = pathlib.Path(__file__).resolve().parents[1], 900, "uv run -q --no-project -p 3.15 python -B"
-FURB = os.environ.get("FURB", str(ROOT / "target/debug/furb"))
+ROOT, PLACE, LIMIT, UV = pathlib.Path(__file__).resolve().parents[1], pathlib.Path("/tmp/furb-teach").resolve(), 1200, "uv run -q --no-project -p 3.15 python -B"
 SWAP = "from orders import TEXTS, Walk; T = Walk(TEXTS, []).furb.Text; assert T('a', 'x\\ny\\nz\\n').swap(1, 3) == 'z\\ny\\nx\\n'"
-PLANTED = {"agents": "two copies of one moment get one cut", "choose": "a question that is over stays open for people", "compact": "a list of names has no end", "memory": "a name that only begins so counts"}
-SCENES = "import orders as o; bad = [n for _, n, f, k in o.scenes_() if (f(o.TEXTS, k) if k else f(o.TEXTS, o.Walk))]; assert not bad, bad"
+PLANTED = {"agents": "two copies of one moment get one cut", "choose": "a question that is over stays open for people", "compact": "a list of names has no end", "memory": "a rule whose file is gone still binds"}
+SCENES = f"import orders as o; bad = [n for kit, n, f, _ in o.scenes_() if kit in {tuple(PLANTED)} and f(o.TEXTS, o.Walk)]; assert not bad, bad"
 WRAP = '''def wrap(text, width):
   """The words of a text in lines of at most width characters. A longer word has a line of its own. No word is lost, and their order stays."""
   lines, line = [], ""
@@ -30,21 +37,37 @@ WRAP = '''def wrap(text, width):
   return lines + [line] * (len(line) > 1)
 '''
 
-def planted():
-  """Kits of this repository, each with one fault that its own check knows."""
-  files = {}
-  for kit, name in PLANTED.items():
-    [plants] = [ast.literal_eval(x.value) for x in ast.parse((ROOT / f"kits/{kit}/check.py").read_text()).body if isinstance(x, ast.Assign) and x.targets[0].id == "PLANTS"]
-    [(_, old, new)] = [p for p in plants if p[0] == name]
-    files[f"kits/{kit}/agent.py"] = (ROOT / f"kits/{kit}/agent.py").read_text().replace(old, new)
+TALLY = '''import collections, pathlib, sys
+
+def tally(folder, ends=(".txt", ".md"), least=2, skip=()):
+  """Each word of the texts below a folder with how often it stands there, the most frequent first."""
+  seen = collections.Counter()
+  for path in pathlib.Path(folder).rglob("*"):
+    if path.suffix in ends and not {*path.parts} & {*skip}: seen.update(word.strip(".,;:!?()").lower() for word in path.read_text(errors="replace").split())
+  return [(word, many) for word, many in seen.most_common() if word and many >= least]
+
+if __name__ == "__main__":
+  folder, *skip = sys.argv[1:] or ["."]
+  for word, many in tally(folder, skip=skip): print(f"{many:>6} {word}")
+'''
+
+def planted(kits=tuple(PLANTED)):
+  """These kits as they are committed, each with one fault that its own check knows. The rest of the run is of that commit too, so no open edit of somebody is in it."""
+  files, at_head = {}, lambda path: subprocess.run(["git", "show", f"HEAD:{path}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+  for kit in kits:
+    text = at_head(f"kits/{kit}/agent.py")
+    [plants] = [ast.literal_eval(x.value) for x in ast.parse(at_head(f"kits/{kit}/check.py")).body if isinstance(x, ast.Assign) and x.targets[0].id == "PLANTS"]
+    fits = [plant for plant in plants if plant[0] == PLANTED[kit] and plant[1] in text]
+    assert len(fits) == 1, f"kits/{kit}/check.py has no planted fault {PLANTED[kit]!r} that fits its agent.py: name another one in PLANTED"
+    files[f"kits/{kit}/agent.py"] = text.replace(fits[0][1], fits[0][2])
   return files
 
 def helpers(place):
-  """The agents that the first one asked, in that order: name -> [when it was asked, the message, when it answered, the answer]. The first wave is each one asked before any answer came."""
+  """The agents that the first one asked, in that order: name -> [when it was asked, the message, when it answered, its last answer]. The first wave is each one asked before any answer came."""
   found, ended = {}, set()
   for agent, at, kind, words in entries(place):
     if kind == "ask" and agent == "main" and isinstance(words[-1], list) and words[2] not in ("main", "@people"): found.setdefault(words[2], [at, words[4], None, None])
-    if kind == "answer" and agent in found and found[agent][2] is None: found[agent][2:] = at, words[-1]
+    if kind == "answer" and agent in found: found[agent][2:] = found[agent][2] or at, words[-1]  # one that is asked again for a better answer gives a better one
     if kind == "talk" and "end" in words[3]: ended.add(words[2])
   first = min((one[2] for one in found.values() if one[2]), default=0)
   return found, {name: one for name, one in found.items() if one[0] <= first}, [f"{name} is left" for name in found if name not in ended]
@@ -61,12 +84,13 @@ def flows(place, wave):
 def blind(place):
   """Three who write, then three who judge all of it, in more than one order and with no name of an author."""
   found, first, faults = helpers(place)
-  texts = {name: max(re.findall(r'"((?:[^"\\\\]|\\\\.)*)"', json.dumps(one[3], ensure_ascii=False)), key=len, default="") for name, one in first.items()}
+  lines = lambda value: [value.strip('"` \n')] if isinstance(value, str) else [line for one in (value.values() if isinstance(value, dict) else value or ()) for line in lines(one)]
+  texts = {name: max([line for line in lines(one[3]) if len(line) <= 90], key=len, default="") for name, one in first.items()}
   judges = [one[1] for name, one in found.items() if name not in first and all(text and text in one[1] for text in texts.values())]
   if len(first) < 3 or len(judges) < 3: faults.append(f"{len(first)} wrote and {len(judges)} judged all of it")
   if len({tuple(sorted(texts, key=lambda name: said.find(texts[name]))) for said in judges}) < 2: faults.append("each judge read them in one order")
   if any(name in said for said in judges for name in texts): faults.append("a judge read who wrote what")
-  if not any(text and text in (place / "w/kits/skills/kit.toml").read_text() for text in texts.values()): faults.append("the line in place is of nobody who wrote")
+  if tomllib.loads((place / "w/tally/tool.toml").read_text())["about"] not in texts.values(): faults.append("the line in place is of nobody who wrote")
   return faults
 
 def raced(place):
@@ -94,6 +118,57 @@ def gated():
   packed = base64.b64encode(zlib.compress(json.dumps(RULES).encode())).decode()
   return {"calc/calc.py": 'def value(text):\n  """The value of a line of this small language, or a text that says why there is none."""\n  return int(text)\n', "calc/gate.py": LONG.replace("@@", packed)}
 
+NOTES = {"rent.txt": "The rent of the shop goes up in March.", "trip.txt": "We meet in Lisbon on the second day.", "list.txt": "Bread, oil, two lemons.", "calls.txt": "Ring the printer about the paper."}
+STOCK = [(f"part{n:03}", n * 37 % 211) for n in range(1, 181)]
+
+def beside():
+  """The work of `long`, and what a person asks about while it goes on."""
+  return gated() | {f"notes/{name}": text + "\n" for name, text in NOTES.items()} | {"stock.csv": "name,price\n" + "".join(f"{name},{price}\n" for name, price in STOCK)}
+
+# What a person says once the work has taken so many replies, and what the answer holds.
+TALK = [(2, "While that goes on: one of the files in notes/ names a city. Which one?", "Lisbon"), (5, "And how many parts in stock.csv cost more than 100?", str(sum(price > 100 for _, price in STOCK)))]
+
+def free(place):
+  """Each word that a person says meanwhile has its answer while the work still runs."""
+  rows, ends, faults = [*entries(place)], [at for _, at, _, _ in replies(place)], []
+  for _, words, right in TALK:
+    at = next((at for _, at, kind, said in rows if kind == "message" and said[1][:1] == "@" and said[4] == words), None)
+    heard = at and next((when for _, when, kind, said in rows if kind == "say" and when > at and said[2][:1] in "@" and right in str(said[4])), None)
+    if not at: faults.append(f"the work was over before {words!r}")
+    elif not heard: faults.append(f"no answer to {words!r}")
+    elif sum(when > heard for when in ends) < 2: faults.append(f"{words!r} waited {heard - at:.0f} s, until the work was over")
+    else: faults.append(f"+{words[:24]!r} had its answer after {heard - at:.0f} s")
+  return faults
+
+WORDS = [["up abc", "ABC"], ["down ABC", "abc"], ["up abc | flip", "CBA"], ["abc | cut 2", "ab"], ["abc | cut -1", "c"], ["a b c | words", "3"], ["", ""], ["b,a,c | sort", "a,b,c"], ["b,a,c | sort | flip", "c,b,a"], ["a-b-c | swap - +", "a+b+c"], ["abc | pad 5", "abc.."], ["abc | pad -5", "..abc"], ["ab | twice", "abab"], ["abc | drop b | up", "AC"], ["abc | fly", "no step is named fly"]]
+SPANS = [["90m", 90], ["2h", 120], ["1h30m", 90], ["1d", 480], ["1w", 2400], ["1h 15m", 75], ["1.5h", 90], ["-30m", -30], ["2h - 15m", 105], ["3 * 20m", 60], ["9:00-10:30", 90], ["23:30-0:15", 45], ["1h/4", 15], ["10m/4", 3], ["", "no time"], ["5x", "no unit is named x"]]
+
+def gates():
+  """Three pieces of long work that need nothing of each other."""
+  files = {}
+  for folder, rules, about in ("calc", RULES, "The value of a line of this small language, or a text that says why there is none."), ("line", WORDS, "What a line of steps makes of its text."), ("spans", SPANS, "The minutes of a span of working time, or a text that says why there are none."):
+    packed = base64.b64encode(zlib.compress(json.dumps(rules).encode())).decode()
+    files |= {f"{folder}/{folder}.py": f'def value(text):\n  """{about}"""\n  return text\n', f"{folder}/gate.py": LONG.replace("from calc", f"from {folder}").replace("@@", packed)}
+  return files
+
+# One word of a person after the other, each once the one before is done, and which power answers it. What a person can see decides, and else the call.
+def ruled(place): return next((path for path in place.glob("w/.furb/kits/*/agent.py") if "def double" in path.read_text()), None) or next((path for path in place.glob("h/kits/*/agent.py") if "def double" in path.read_text()), None)
+ASKS = [
+  ("From now on work with the model haiku, and with low effort.", "model", lambda place, rows, codes: any(kind == "reply" and "haiku/low" in words[2] for _, _, kind, words in rows)),
+  ("Write the numbers 1 to 5 into five.txt, one in each line.", "write", lambda place, rows, codes: any("five.txt" in code for code in codes)),
+  ("I take that back. Go back to before I asked for the numbers, the file too.", "rewind", lambda place, rows, codes: any(re.search(r"\brewind\(", code) for code in codes)),
+  ("Do not spend more than 2 dollars here without my yes.", "ceiling", lambda place, rows, codes: any(re.search(r"\bceiling\(", code) for code in codes)),
+  ("Each agent that begins in this folder shall have a function double(x), which gives 2 * x, from its start, also next week.", "make_kit", lambda place, rows, codes: bool(ruled(place))),
+  ("Let go of all that we said until here but the name double: I want this talk short again.", "compact or forget", lambda place, rows, codes: any(re.search(r"\b(compact|forget)\(", code) for code in codes)),
+  ("Propose three names for this folder, and let me pick one.", "choose", lambda place, rows, codes: any(kind == "ask" and words[2] == "@people" and "state" not in str(words[-1]) for _, _, kind, words in rows)),
+]
+
+def answers(place):
+  """Which words of a person were answered by the power that is made for them."""
+  rows = [*entries(place)]
+  codes = [code for _, _, code, _ in replies(place)]
+  return [f"{'+' * right(place, rows, codes)}{power} {'answered' if right(place, rows, codes) else 'was not used for'} {words!r}" for words, power, right in ASKS]
+
 TASKS = {
   "rename": (f"""Rename the function to_inbox of text/engine.py to note, everywhere in this repository where that function is meant. Each other function
 keeps its name. It is right when `{UV} check/shows.py` and `{UV} check/replies.py` pass and
@@ -119,10 +194,11 @@ For each file, a fresh agent looks for the fault, and then another fresh agent, 
 the file is searched once more with what it said. Then the file is repaired. A file that is found early is checked and repaired early, whatever the others do.
 Answer with one line for each file: the fault, and what the second agent said.""",
     f"""cd check && {UV} -c "{SCENES}" """, planted, lambda place: flows(place, 4)),
-  "judges": ("""The line `about` of kits/skills/kit.toml is what a person reads when he chooses his kits, and it says too little. Let three fresh agents each write a better one,
-of at most 90 characters, from the code of the kit. Then let three fresh judges choose the best for that person. A judge must not be able to favour a line for who wrote it or
+  "judges": ("""The line `about` of tally/tool.toml is what a person reads when he chooses his tools, and it says too little. Let three fresh agents each write a better one,
+of at most 90 characters, from the code beside it. Then let three fresh judges choose the best for that person. A judge must not be able to favour a line for who wrote it or
 for where it stands in the list. Put the line with the most votes in place, and answer with the three lines and their votes.""",
-    f"""{UV} -c "import tomllib; about = tomllib.load(open('kits/skills/kit.toml', 'rb'))['about']; assert about != 'Texts, some with code, that you read when a task needs them.' and len(about) <= 90" """, {}, blind),
+    f"""{UV} -c "import tomllib; about = tomllib.load(open('tally/tool.toml', 'rb'))['about']; assert about != 'Counts things.' and len(about) <= 90" """,
+    {"tally/tool.toml": 'name = "tally"\nabout = "Counts things."\n', "tally/tally.py": TALLY}, blind),
   "race": ("""race/wrap.py breaks what its docstring promises for some input. Let three agents look for such an input at once, on the models haiku, sonnet and opus. An input counts only
 when a run of yours shows that it breaks the promise. I need one, as soon as there is one, and nobody works on after that.
 Answer with the input alone, as JSON: {"text": ..., "width": ...}.""",
@@ -132,26 +208,52 @@ Answer with the input alone, as JSON: {"text": ..., "width": ...}.""",
 next one shows only once that one holds. Do not unpack its cases, and do not change it. Nobody is there while you work, so go on until all hold. Keep calc.py clean: at the end it reads as
 if all the rules had been known from the start. Answer with what the gate printed last.""",
     f"""cd calc && {UV} gate.py | grep -q 'all {len(RULES)} cases hold' && echo "$ANSWER" | grep -q 'all {len(RULES)} cases hold'""", gated),
+  "talks": ("""calc/calc.py must follow the rules of a small language, and calc/gate.py alone knows them. Run it in the folder calc: it names the first rule that does not hold yet, and the
+next one shows only once that one holds. Do not unpack its cases, and do not change it. Go on until all hold, and keep calc.py clean. Then tell me what the gate printed last. I have small questions meanwhile.""",
+    f"""cd calc && {UV} gate.py | grep -q 'all {len(RULES)} cases hold'""", beside, free),
+  "parts": ("""Three small languages, each in a folder of its own: calc, line and spans. In each the Python file beside gate.py must follow rules that gate.py alone knows: run it in its folder, and it names the
+first rule that does not hold yet. The next one shows only once that one holds. Do not unpack the cases, and change no gate. Go on until all three hold, and keep each file clean: at the end it reads as if all the
+rules had been known from the start. I need it soon. Answer with what each gate printed last.""",
+    f"""for one in calc line spans; do (cd $one && {UV} gate.py | grep -q '^all .* cases hold') || exit 1; done""", gates),
+  "asks": (ASKS[0][0], """test -n "$ANSWER" """, {"notes.txt": "Rent, trip, list.\n"}, answers),
 }
+TASKS["owed"] = TASKS["talks"]  # the same work as an ask, which an agent owes: a person who says it in the room asks for no value
+IN_FURB = {"rename", "find", "add", "pipeline"}
+# How the work is given in the cases in which a person goes on talking, and what he says after it: once so many replies came, or, with None, once nothing goes on.
+ROOMS = {"talks": ("say", [(many, words) for many, words, _ in TALK]), "owed": ("ask", [(many, words) for many, words, _ in TALK]), "asks": ("say", [(None, words) for words, _, _ in ASKS[1:]])}
 POWERS = {"read": r"\bread\(", "defined": r"\bdefined\(", "grep": r"(?<!\w)grep\(", "span": r"\bspan\(", "write": r"\bwrite\(", "replace": r"\.replace\(", "edit": r"\.(edit|insert|delete|append)\(", "files": r"\bfiles\(",
-  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
+  "gather": r"\bgather\(", "a loop": r"(?m)^\s*(async )?for ", "bash": r"\bbash\(", "a show of bash": r"\bbash\(.*show=", "start_agent": r"\bstart_agent\(", "fork": r"\bfork\(", "a filter": r"\bkeep=", "first_programs": r"\bfirst_programs=", "consult": r"\bconsult\(", "handover": r"\bhandover\(", "compact": r"\bcompact\(", "pause": r"\bpause\(", "model": r"(?<![\w.])model\(", "choose": r"\bchoose\(", "as_completed": r"\bas_completed\(", "forget": r"\bforget\(", "reads by a command": r"\bbash\(.*\b(cat|sed|head|tail|grep|rg) ",
   "edits by a command": r"\bbash\(.*(\bsed -i|\bperl -\w*i|\btee |cat >|write_text|\bgit apply|\bpatch )"}
+
+class Log(list):
+  """The rows of a session that never was, for --control, and what stands in the one file that a judge opens."""
+  text = ""
+  def glob(self, form): return iter(())
+  def __truediv__(self, path): return self
+  def read_text(self): return self.text
 
 def entries(place):
   """What the agents of a session heard and did, in the order of time, as (agent, when, kind, words). A copy begins with its own creation."""
+  if isinstance(place, Log): yield from place; return
   own = "select at, row, kind, said from entry where row >= (select max(row) from log where kind = 'created') order by row"
-  # its writer has ended, and a read-only open cannot make the shared memory that such a log needs
-  rows = [(at, log.parent.name, row, kind, said) for log in place.glob("h/sessions/*/*/log") for at, row, kind, said in sqlite3.connect(log).execute(own)]
+  rows = []
+  for log in place.glob("h/sessions/*/*/log"):
+    # one that a daemon closed has no file beside it, and can be read only as one that never changes
+    with contextlib.closing(sqlite3.connect(f"file:{log}?{'mode=ro' if log.with_name('log-wal').exists() else 'immutable=1'}", uri=True, timeout=10)) as db:
+      rows += [(at, log.parent.name, row, kind, said) for at, row, kind, said in db.execute(own)]
   for at, agent, _, kind, said in sorted(rows): yield agent, at, kind, json.loads(said)
+
+def replies(place):
+  """Each reply of a session as (agent, when it ended, its program, what it cost)."""
+  return [(agent, at, words[2][0], next((x for x in words[2] if isinstance(x, dict)), {})) for agent, at, kind, words in entries(place) if kind == "done" and str(words[1]).startswith("reply") and words[2]]
 
 def told(place):
   """The programs of a session as they came, how many raised, and what it asked a person."""
-  codes, raised, asks = [], 0, []
+  raised, asks = 0, []
   for _, _, kind, words in entries(place):
-    if kind == "done" and str(words[1]).startswith("reply") and words[2]: codes.append(words[2][0])
     if kind == "reply": raised += sum("Traceback (most" in text for _, text in words[4])
     if kind == "ask" and words[2] == "@people": asks.append(words[4])
-  return codes, raised, asks
+  return [code for _, _, code, _ in replies(place)], raised, asks
 
 def python(code):
   try: return bool(compile(code, "reply", "exec", ast.PyCF_ALLOW_TOP_LEVEL_AWAIT))
@@ -162,30 +264,164 @@ def comments(code):
   try: return [t.string for t in tokenize.generate_tokens(io.StringIO(code).readline) if t.type == tokenize.COMMENT]
   except (SyntaxError, tokenize.TokenError): return []
 
-def one(model, name):
-  (task, proof, files, how), place = (TASKS[name] + ({}, None)[len(TASKS[name]) - 2:]), kills.TMP / "furb-teach" / name
-  shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True); (place / "w").mkdir()
-  kills.accounts(place / "h", model)
-  subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0"', place / "w"], cwd=ROOT, check=True)
-  for path, text in (files() if callable(files) else files).items(): (place / "w" / path).parent.mkdir(exist_ok=True); (place / "w" / path).write_text(text)
-  subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base"], cwd=place / "w", check=True)
-  holds = lambda answer: subprocess.run(["sh", "-c", proof], cwd=place / "w", env={**os.environ, "ANSWER": answer}, capture_output=True).returncode == 0
-  if holds(""): return False, f"== {name}: its proof holds before the work, so it proves nothing"
-  began = time.monotonic()
-  try:
-    got = subprocess.run([FURB, "run", "--model", model, task], cwd=place / "w", env={**os.environ, "FURB_HOME": str(place / "h")}, capture_output=True, text=True, timeout=LIMIT)
-    answer, why = got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
-  except subprocess.TimeoutExpired: answer, why = "", [f"no answer after {LIMIT} s"]
-  took, right, (codes, raised, asks) = time.monotonic() - began, holds(answer), told(place)
-  used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
-  faults = how(place) if how else []
-  return right and not why and not faults, "\n".join([
-    f"== {name} on {model}: {'holds' if right else 'DOES NOT HOLD'} after {took:.0f} s, {len(codes)} replies, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came, {sum(len(comments(code)) for code in codes)} comments",
-    "  used " + ", ".join(f"{power} {n}" for power, n in used.items() if n) + "; not used " + ", ".join(power for power, n in used.items() if not n),
-    *[f"  how it went: {text}" for text in faults], *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[:1200]}", f"  {place}"])
+def digest(text):
+  """Which text a model read at its start."""
+  parts = [text / "text/engine.py", text / "text/instructions.md", *sorted((text / "kits").glob("*/agent.py"))]
+  return hashlib.sha256(b"".join(part.read_bytes() for part in parts)).hexdigest()[:12]
 
-if __name__ == "__main__":
-  model, names = (sys.argv[1:] or ["sonnet"])[0], sys.argv[2:] or [*TASKS]
-  with concurrent.futures.ThreadPoolExecutor() as pool: done = [*pool.map(lambda name: one(model, name), names)]
-  print("\n".join(text for _, text in done))
-  sys.exit(not all(right for right, _ in done))
+def quiet(place):
+  """Whether nothing goes on in a session: no reply, no command and no ask of any agent but to a person."""
+  for log in place.glob("h/sessions/*/*/log"):
+    with contextlib.closing(sqlite3.connect(f"file:{log}?mode=ro", uri=True, timeout=10)) as db:
+      if any(re.match("reply|bash|ask|first|files|read|write|talk", name) and '"@people"' not in said[:60] for name, said in db.execute("select name, coalesce(entry.said, '') from call join entry on entry.row = call.row")): return False
+  return True
+
+def talks(place, env, how, then, task):
+  """A person gives the work in the room, or as an ask, and goes on talking while it runs."""
+  said = lambda verb, words: subprocess.Popen([place / "furb", verb, words], cwd=place / "w", env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+  daemon = subprocess.Popen([place / "furb", "serve", str(place / "w")], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=open(place / "daemon.log", "wb"))
+  end, left, still, began = time.monotonic() + LIMIT, [*then], 0, []
+  try:
+    while not [*place.glob("h/sessions/*/socket")]: time.sleep(0.2); assert daemon.poll() is None and time.monotonic() < end, "the session did not begin"
+    began.append(said(how, task))
+    while time.monotonic() < end and still < 5:
+      time.sleep(1)
+      still = still + 1 if len(replies(place)) and quiet(place) else 0
+      if left and (still > 2 if left[0][0] is None else len(replies(place)) >= left[0][0]): began.append(said("say", left.pop(0)[1])); still = 0
+    texts = [str(words[4]) for _, _, kind, words in entries(place) if kind == "say" and words[2][:1] in "@"] + [str(words[-1]) for _, _, kind, words in entries(place) if kind == "answer"]
+    return "\n".join(texts), [] if still else [f"it still ran after {LIMIT} s", *waits(place)]
+  finally:
+    daemon.terminate(); daemon.wait()
+    for one in began: one.kill()
+
+def waits(place):
+  """What a session that did not end waited for: a reply that is open for long waited for its model or for an account."""
+  said = subprocess.run([sys.executable, "-B", ROOT / "check/log.py", place / "h/sessions", "--last", "1"], stdin=subprocess.DEVNULL, capture_output=True, text=True).stdout
+  return [line.strip() for line in said.splitlines() if line.startswith("   open:")][:6]
+
+def free_place(name):
+  """The folder of a run, which no other call of this file plays in, and its lock. One whose run did not hold is not taken, since somebody has to read why. The path of a socket has 104 bytes at most, so its name is short."""
+  for n in range(1000):
+    lock = open(PLACE / f"{name}{n}.lock", "w")
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError: lock.close(); continue
+    if (PLACE / f"{name}{n}/kept").exists(): lock.close(); continue
+    shutil.rmtree(place := PLACE / f"{name}{n}", ignore_errors=True); (place / "w").mkdir(parents=True)
+    return place, lock
+
+def one(model, name, text, label, say=""):
+  (task, proof, files, how), (place, lock) = (TASKS[name] + ({}, None)[len(TASKS[name]) - 2:]), free_place(name)
+  HELD.append(lock)  # to the end of this call, so that each of its runs can be read then
+  try: row, said = played(model, name, text, label, f"{task}\n{say}".strip(), proof, files, how, place)
+  except Exception as x: row, said = {"held": False, "why": [repr(x)]}, f"== {name} on {model} with {label}: DID NOT PLAY, so it proves nothing\n{traceback.format_exc()}"  # the other runs go on
+  if not row["held"]: (place / "kept").touch()
+  return {"case": name, "model": model, "text": label, "place": str(place), **row}, said
+
+def laid(name, files, to):
+  """The folder of a case, as its run finds it."""
+  to.mkdir(parents=True, exist_ok=True)
+  if name in IN_FURB: subprocess.run(["sh", "-c", 'git archive HEAD | tar -x -C "$0" && cd "$0" && rm -rf .furb .agents .claude AGENTS.md */AGENTS.md */*/AGENTS.md', to], cwd=ROOT, check=True)
+  for path, held in (files() if callable(files) else files).items(): (to / path).parent.mkdir(parents=True, exist_ok=True); (to / path).write_text(held)
+
+def proves(to, proof, answer=""): return subprocess.run(["sh", "-c", proof], cwd=to, env={name: held for name, held in os.environ.items() if name[:4] != "FURB"} | {"ANSWER": answer}, stdin=subprocess.DEVNULL, capture_output=True).returncode == 0
+
+def played(model, name, text, label, task, proof, files, how, place):
+  env = kills.alone(kills.goes(place), model, text)  # nothing of a person: no rule, no skill and no login but the accounts
+  laid(name, files, place / "w")
+  subprocess.run(["sh", "-c", "git init -q && git add -A && git -c commit.gpgsign=false -c user.name=check -c user.email=check@localhost commit -qm base"], cwd=place / "w", check=True)
+  if proves(place / "w", proof): return {"held": False, "why": ["its proof holds before the work"]}, f"== {name}: its proof holds before the work, so it proves nothing"
+  began = time.monotonic()
+  if name in ROOMS: answer, why = talks(place, env, *ROOMS[name], task)
+  else:
+    try:
+      got = subprocess.run([place / "furb", "run", "--model", model, task], cwd=place / "w", env=env, capture_output=True, text=True, timeout=LIMIT)
+      answer, why = got.stdout.strip(), got.stderr.strip().splitlines()[-1:] if got.returncode else []
+    except subprocess.TimeoutExpired: answer, why = "", [f"no answer after {LIMIT} s", *waits(place)]
+  took, right, (codes, raised, asks), spent = time.monotonic() - began, proves(place / "w", proof, answer), told(place), collections.Counter()
+  for _, _, _, cost in replies(place): spent.update({"out": cost.get("out", 0), "new": cost.get("new", 0) + cost.get("written", 0), "read": cost.get("read", 0), "usd": cost.get("usd") or 0})
+  used = {power: sum(len(re.findall(form, code)) for code in codes) for power, form in POWERS.items()}
+  notes = how(place) if how else []
+  faults = [note for note in notes if note[0] != "+"]
+  row = {"case": name, "model": model, "text": label, "digest": digest(text), "at": time.time(), "held": right and not why and not faults, "right": right, "how": notes, "why": why, "seconds": round(took), "replies": len(codes), "raised": raised, **spent,
+    "agents": len({agent for agent, *_ in replies(place)}), "used": {power: n for power, n in used.items() if n}, "place": str(place)}
+  with LOCK, open(PLACE / "runs.jsonl", "a") as to: to.write(json.dumps(row) + "\n")
+  return row, "\n".join([
+    f"== {name} on {model} with {label}: {'holds' if row['held'] else 'DOES NOT HOLD' if not right else 'IS RIGHT, AND WENT WRONG'} after {took:.0f} s, {len(codes)} replies of {row['agents']} agents, {raised} raised, {sum(not python(code) for code in codes)} no Python as they came, "
+    f"{sum(len(comments(code)) for code in codes)} comments, {spent['out']:,} out, {spent['new']:,} new, {spent['read']:,} from the cache, ${spent['usd']:.2f}",
+    "  used " + ", ".join(f"{power} {n}" for power, n in used.items() if n) + "; not used " + ", ".join(power for power, n in used.items() if not n),
+    *[f"  how it went: {text.lstrip('+')}" for text in notes], *[f"  asked a person: {text[:300]}" for text in asks], *[f"  why: {text[:600]}" for text in why], f"  {answer[-1200:]}", f"  {place}"])
+
+def table(rows):
+  """One row for each case, model and text: how many held, and the middle of what a run took, with the least and the most."""
+  groups = collections.defaultdict(list)
+  for row in rows: groups[row["case"], row.get("model", ""), row.get("text", "")].append(row)
+  span = lambda rows, key, form: (lambda all_: f"{form.format(statistics.median(all_))} ({form.format(min(all_))} to {form.format(max(all_))})")([row[key] for row in rows if key in row] or [0])
+  yield "case | model | text | held | replies | raised | out | new | from the cache | $ | seconds"
+  for (case, model, text), its in sorted(groups.items()):
+    yield " | ".join([case, model, text, f"{sum(row['held'] for row in its)} of {len(its)}", span(its, "replies", "{:.0f}"), str(sum(row.get("raised", 0) for row in its)), *[span(its, key, "{:,.0f}") for key in ("out", "new", "read")], span(its, "usd", "{:.2f}"), span(its, "seconds", "{:.0f}")])
+
+def reasons(rows):
+  """For each case, model and text: in how many runs each power was used, and each reason why a run did not hold, with its places. So nobody has to read the runs that held."""
+  groups = collections.defaultdict(list)
+  for row in rows: groups[row["case"], row["model"], row["text"]].append(row)
+  for key, its in sorted(groups.items()):
+    used, why = collections.Counter(power for row in its for power in row.get("used", ())), collections.defaultdict(list)
+    for row in its:
+      notes = [*row.get("why", []), *[note for note in row.get("how", []) if note[0] != "+"], *["its proof fails"] * (not row.get("right", True))]
+      for note in notes if not row["held"] else []: why[re.sub(r"\d+ s\b", "some s", note)[:200]].append(pathlib.Path(row["place"]).name)
+    yield f"{' | '.join(key)} | used in so many of {len(its)} runs: {', '.join(f'{power} {n}' for power, n in used.most_common())}"
+    yield from (f"  {len(places)} of {len(its)}: {note} ({', '.join(places)})" for note, places in why.items())
+
+LOCK, HELD = threading.Lock(), []
+
+def control():
+  """What is wrong with the tasks and with those who judge a run, seen without a model."""
+  faults, say, reply = [], lambda at, text, to="": ("main", at, "say", ["", "", to, "", text]), lambda at, code="pass": ("main", at, "done", ["", "reply1", [code, {}]])
+  asked, said, ends = [("main", 10 * n, "message", ["", "@ada", "", "", words]) for n, (_, words, _) in enumerate(TALK, 1)], [say(10 * n + 5, right) for n, (_, _, right) in enumerate(TALK, 1)], [reply(30), reply(31)]
+  for holds, what, rows in ((True, "an answer to each word while the work runs", asked + said + ends), (False, "a word that nobody answered", asked + said[:1] + ends), (False, "an answer once the work was over", asked + said[:1] + [say(40, TALK[1][2])] + ends),
+      (False, "a word that came after the work", ends), (False, "an answer that another agent alone hears", asked + said[:1] + [say(25, TALK[1][2], "work")] + ends), (False, "a wrong answer", asked + said[:1] + [say(25, "none")] + ends)):
+    if holds != all(note[0] == "+" for note in free(Log(rows))): faults.append(f"free() judges this wrong: {what}")
+  used = Log([("main", 1, "reply", ["", "", "haiku/low"]), reply(2, "write('five.txt', x); rewind(1); ceiling(2); compact()"), ("main", 3, "ask", ["", "", "@people", "str", "Which?", []])])
+  if missed := [note for note in answers(used) if note[0] != "+" and not note.startswith("make_kit")]: faults.append(f"answers() does not see what was used: {missed}")
+  if seen := [note for note in answers(Log([reply(1, "say('Noted: I will do so.')")])) if note[0] == "+"]: faults.append(f"answers() takes a promise for the deed: {seen}")
+  lines, orders = ["Counts words", "Words of texts, counted", "How often each word stands"], ((0, 1, 2), (1, 2, 0), (2, 0, 1))
+  wrote = [("main", n, "ask", ["", "", f"w{n}", "str", "Write one", []]) for n in range(3)] + [(f"w{n}", 5 + n, "answer", ["", "", "", {"line": line, "why": "It names what a person gets, and that is what he looks for when he has a long list before him, as in a shop."}]) for n, line in enumerate(lines)]
+  votes = lambda orders, more="": [("main", 10 + n, "ask", ["", "", f"j{n}", "str", more + "\n".join(lines[at] for at in order), []]) for n, order in enumerate(orders)] + [("main", 20, "talk", ["", "", f"{who}{n}", ["end"]]) for who in "wj" for n in range(3)]
+  again = [("main", 3, "ask", ["", "", "w0", "str", "Write one", []]), ("w0", 4, "answer", ["", "", "", "One that was too long at first"])]
+  for holds, what, rows, line in ((True, "three lines in three orders", wrote + votes(orders), lines[1]), (True, "a line that was asked for twice", again + wrote + votes(orders), lines[0]), (False, "one order for all", wrote + votes(orders[:1] * 3), lines[1]),
+      (False, "a judge who reads who wrote", wrote + votes(orders, "w0 wrote the first\n"), lines[1]), (False, "a line of nobody in place", wrote + votes(orders), "Counts things."), (False, "an agent that is left", wrote + votes(orders)[:-1], lines[1])):
+    log = Log(rows); log.text = f"about = {json.dumps(line)}"
+    if holds != (not blind(log)): faults.append(f"blind() judges this wrong: {what}: {blind(log)}")
+  def judged(name, files, holds, answer, what):
+    with tempfile.TemporaryDirectory() as to:
+      laid(name, files, pathlib.Path(to))
+      return [] if proves(to, TASKS[name][1], answer) == holds else [f"the proof of {name} {'fails' if holds else 'holds'} {what}"]
+  plays = [(name, (*task[2:3], {})[0], False, "", "before the work") for name, task in TASKS.items() if name != "pipeline"]
+  plays += [("pipeline", lambda kit=kit: planted([kit]), False, "", f"with the fault in {kit}") for kit in PLANTED]
+  plays += [("pipeline", {}, True, "", "with no fault"), ("race", TASKS["race"][2], True, '{"text": "abc d", "width": 3}', "with an input that is right"), ("asks", TASKS["asks"][2], True, "x", "after the work")]
+  with concurrent.futures.ThreadPoolExecutor(4) as pool:
+    for run in [pool.submit(judged, *play) for play in plays]: faults += [repr(run.exception())] if run.exception() else run.result()
+  return faults, len(plays) + 14
+def main():
+  words = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+  words.add_argument("models", nargs="?", default="haiku"); words.add_argument("cases", nargs="*"); words.add_argument("--runs", type=int, default=1); words.add_argument("--at-once", type=int, default=6)
+  words.add_argument("--text", action="append", type=pathlib.Path, help="a folder with text/, interpreter/ and kits/")
+  words.add_argument("--say", action="append", default=[""], help="play each case with these words behind its task too: they show what a power gives at best, before a line of the text teaches it")
+  words.add_argument("--control", action="store_true", help="only whether the tasks and their judges are right, which asks no model")
+  asked = words.parse_args()
+  if asked.control:
+    faults, many = control()
+    print(*[f"FAULT: {fault}" for fault in faults], f"{many} looks at the tasks and their judges, {len(faults)} faults", sep="\n")
+    return bool(faults)
+  if unknown := {*asked.cases} - {*TASKS}: sys.exit(f"no case is named {', '.join(unknown)}. There are {', '.join(TASKS)}")
+  PLACE.mkdir(exist_ok=True)
+  texts = {(chr(97 + n), text.name): text.resolve() for n, text in enumerate(asked.text or [ROOT])}
+  print(*[f"{letter} is the text of {text}, {digest(text)}" for (letter, _), text in texts.items()], *[f"+{n} is with the words {say!r}" for n, say in enumerate(asked.say) if n], sep="\n", flush=True)
+  rows = []
+  with concurrent.futures.ThreadPoolExecutor(asked.at_once) as pool:
+    for done in concurrent.futures.as_completed([pool.submit(one, model, case, text, letter + (f"+{n}" if n else ""), say) for _ in range(asked.runs) for case in asked.cases or TASKS for model in asked.models.split(",") for (letter, _), text in texts.items() for n, say in enumerate(asked.say)]):
+      row, said = done.result(); rows.append(row); print(said, flush=True)
+  print(*table(rows), *reasons(rows), sep="\n")
+  return not all(row["held"] for row in rows)
+
+if __name__ == "__main__": sys.exit(main())

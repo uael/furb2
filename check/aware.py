@@ -1,11 +1,11 @@
 """aware: does a model understand what runs it? It answers the 20 questions of check/aware.toml with no other text than what furb gives it at its start.
 
-  python3 check/aware.py [MODEL] [SESSIONS]   it costs one reply of MODEL for each session, on the accounts of the furb.toml that FURB_ACCOUNTS names
+  python3 check/aware.py [MODEL] [SESSIONS]   it costs one reply of MODEL for each session, on the accounts of the furb.toml that FURB_ACCOUNTS names. FURB_ROOT names another copy of the text
   python3 check/aware.py --control            the judge alone, which asks no model
 
 Each session begins in an empty folder with an empty home, and gets the choices in another order. Each must have 18 of 20 right, so the worst one counts. An agent that
 opens a file, runs a command or looks at its own source to find out has no right answer. A question whose cause in the code is gone is a fault,
-since its answer may be another one now. Of the replies in the logs of these sessions and of the last ones of check/teach.py, 2% at most may be refused for a wrong use."""
+since its answer may be another one now. Of the replies in the logs of these sessions and of those of check/teach.py with the same text, 2% at most may be refused for a wrong use."""
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.aware]
@@ -18,11 +18,11 @@ since its answer may be another one now. Of the replies in the logs of these ses
 # ///
 import os, sys
 if sys.version_info < (3, 14): os.execvp("uv", ["uv", "run", "-q", "--no-project", "-p", "3.14", "python", "-B", __file__, *sys.argv[1:]])
-import ast, concurrent.futures, json, os, pathlib, random, re, shutil, sqlite3, subprocess, sys, tempfile, tomllib
+import ast, concurrent.futures, json, os, pathlib, random, re, shutil, sqlite3, subprocess, sys, tomllib
 sys.dont_write_bytecode = True
 import kills, lessons, teach
 
-QUESTIONS = tomllib.loads((kills.ROOT / "check/aware.toml").read_text())["question"]
+QUESTIONS, TEXT = tomllib.loads((kills.ROOT / "check/aware.toml").read_text())["question"], pathlib.Path(os.environ.get("FURB_ROOT", kills.ROOT)).resolve()
 RIGHT, WRONG, ENOUGH = 18, 0.02, 50  # right answers of 20, the most replies that are refused, and how many replies show that share
 LETTERS = "ABCD"
 LOOKS = {"read", "files", "bash", "kit", "skill", "listed", "inspect", "source", "open"}
@@ -69,16 +69,10 @@ def misused(place):
 
 def one(model, session):
   """What one session got wrong, and where its log stands."""
-  place = kills.TMP / "furb-aware" / str(session)
-  shutil.rmtree(place, ignore_errors=True); (place / "h").mkdir(parents=True)
-  kills.accounts(place / "h", model)
-  (config := place / "h/furb.toml").write_text(config.read_text().replace('"~/', f'"{pathlib.Path.home()}/'))  # the tokens stand in the home that the session does not have
-  with tempfile.TemporaryDirectory(dir="/tmp") as empty:  # outside of each folder that has rules of its own
-    (work := pathlib.Path(empty) / "work").mkdir(); (work.parent / ".cache").mkdir()
-    (work.parent / ".cache/furb-v2").symlink_to(pathlib.Path.home() / ".cache/furb-v2")
-    env = {**os.environ, "FURB_HOME": str(place / "h"), "HOME": empty}
-    try: got = subprocess.run([kills.FURB, "run", "--model", model, task(session)], cwd=work, env=env, capture_output=True, text=True, timeout=600)
-    except subprocess.TimeoutExpired: return place, None, "no answer after 600 s"
+  place = teach.PLACE / f"aware-{re.sub('[^a-z0-9]', '', model)}{session}"
+  shutil.rmtree(place, ignore_errors=True); (place / "w").mkdir(parents=True)
+  try: got = subprocess.run([place / "furb", "run", "--model", model, task(session)], cwd=place / "w", env=kills.alone(kills.goes(place), model, TEXT), capture_output=True, text=True, timeout=600)
+  except subprocess.TimeoutExpired: return place, None, "no answer after 600 s"
   if got.returncode: return place, None, (got.stderr.strip().splitlines() or ["it said nothing"])[-1]
   if found := looked(teach.told(place)[0]): return place, None, f"it looked for the answers with {', '.join(found)}"
   return place, judged(session, got.stdout), ""
@@ -95,7 +89,7 @@ def control():
     "a wrong use is seen, and a failed command is none": [len(MISUSE.findall(text)) for text in ("Traceback\nfurb.Refused: nothing named x runs", "Traceback\nNameError: name 'y'", "Traceback\nfurb.Refused: exit 1: make")] == [1, 1, 0],
     "20 questions of four choices": len(QUESTIONS) == 20 and all(len(one["choices"]) == 4 for one in QUESTIONS),
   }
-  read = (kills.ROOT / "text/engine.py").read_text() + (kills.ROOT / "text/instructions.md").read_text() + "".join(path.read_text() for path in (kills.ROOT / "kits").glob("*/agent.py"))
+  read = (TEXT / "text/engine.py").read_text() + (TEXT / "text/instructions.md").read_text() + "".join(path.read_text() for path in (TEXT / "kits").glob("*/agent.py"))
   return [f"the judge is wrong: {name}" for name, holds in laws.items() if not holds] + [
     f"{one['name']}: judge its answer again, since {why}" for one in QUESTIONS for why in lessons.missing({key: one[key] for key in ("case", "at", "line") if key in one})] + [
     f"{one['name']}: what the model read of it stands there no more: {one['text']!r}" for one in QUESTIONS if one["text"] not in read]
@@ -110,7 +104,9 @@ def main():
       print(f"{place}: {why or f'{len(QUESTIONS) - len(wrong)} of {len(QUESTIONS)} right'}")
       if why or len(wrong) > len(QUESTIONS) - RIGHT: faults.append(f"{place.name}: {why or f'only {len(QUESTIONS) - len(wrong)} right'}")
       for one_, said in wrong or (): print(f"  {one_['name']}: it said: {said}\n    it reads at its start: {one_['text'] or 'nothing of it'}")
-    counts = {place: misused(place) for place in [place for place, *_ in done] + sorted((kills.TMP / "furb-teach").glob("*"))}
+    runs = [json.loads(row) for row in (teach.PLACE / "runs.jsonl").read_text().splitlines()] if (teach.PLACE / "runs.jsonl").exists() else []
+    same = sorted({pathlib.Path(run["place"]) for run in {run["place"]: run for run in runs}.values() if run["digest"] == teach.digest(TEXT)})  # each place holds its last run alone
+    counts = {place: misused(place) for place in [place for place, *_ in done] + same}
     replies, refused = sum(n for n, _ in counts.values()), [f"{place.name}: {why}" for place, (_, whys) in counts.items() for why in whys]
     print(f"{len(refused)} of {replies} replies were refused for a wrong use", *refused[:20], sep="\n  ")
     if replies < ENOUGH: faults.append(f"only {replies} replies: run check/teach.py too, since {ENOUGH} are the least that show {WRONG:.0%}")
