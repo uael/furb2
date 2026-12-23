@@ -136,6 +136,33 @@ A skill can bring code too. Its frontmatter names a file of its folder under `me
 chain runs that code there from then on (86, against 60 for a skill that may only name a kit, which a person must install first). The list
 of skills marks such a skill, so nobody loads code without seeing it. Other programs that read skills should pass over `metadata`.
 
+#### Chains, all of them in the kit `chains`
+
+His words: "chains are way too poor and just one functions to impl whole chains mechanism looks weird, the impl might havz leaked in the rust
+code, which is bad. where are filters and forks and all superpowers ?" The core knows minds, since it must open, copy and end heaps. What a
+mind is for stands in the kit alone.
+
+| Option | Weight | Why |
+|---|---|---|
+| **A verb for each intent: `chain` fresh, `fork` a copy, `consult` one answer, `handover` my work goes on without me** | 90 | A reader sees the powers at the names. A filter beside a fresh chain cannot be written. |
+| One `chain(label, source, model, keep, craft)` | 64 | Each power hides behind a word, and half of the words fit only half of the calls. |
+| `consult` with the words of both | 58 | Six words, and each new word of a chain comes twice. It takes a chain instead: `consult(bool, question, fork(keep=...))`. |
+| `take()`, `latest()` and `quiet()` as ready filters | 45 | One lambda over `turns` says each, and a name for it costs tokens in every mind. |
+
+| Power of furb-land | Its place here |
+|---|---|
+| A fork with a filter | `fork(keep=lambda turns: ...)`, or a list of names. It runs once, in the source, so its fault stands at the line that called it |
+| A fork of another chain | `fork(source="reader")`: one mind reads much, and each fork of it starts from that for the price of a cached read |
+| Setup turns | `craft=[...]`, programs that run before anybody asks. A person who calls comes first all the same |
+| A jump to a fresh chain | `forget(keep, text)` in place: names, prompts and programs stay, so nothing has to move. `handover()` when someone else goes on |
+| Names, and who made it | The name is given once in a session and never again. `minds()` gives the source and the maker |
+| Answers to who asked | `prompt(shape, message, name)`: who waits hears the answer, or that the chain ended or cannot go on |
+| A prompt on another chain with another model | `chain(label, "haiku")`. A fork keeps the model of its source unless told |
+| The past of a chain, also of one that ended | `read("mind:reader", show)` |
+
+A `consult` that is stopped before its chain is born still ends that chain, since nobody else knows its name. `check/apart.py` holds that no
+Rust spells a verb of a kit.
+
 ### 10. Providers of models
 
 A provider is a kit with a program, and an ask is a job: the turns come in as a file and the reply goes out as one. Claude has no
@@ -419,6 +446,33 @@ How each ring opens:
 - Each crate has a small error of its own (82), with the cases that can happen there. One error for all at the bottom (58) brings SQLite into
   each crate and tells no reader what can fail.
 - `check/contracts.py` reads the code with tree-sitter (85). The JSON of rustdoc (55) knows each type, but only a nightly compiler writes it.
+
+### 24. Memory
+
+His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Borrow first, then memory in the shape of the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left has one of two shapes: all of it ends with a step, or it comes again and again. |
+| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 7 of its 21 calls, for a copy of each such type in our code. |
+| Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
+
+- What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
+- A row of the log goes from the page of SQLite into the bytes for the client. The answer of a mind is read where it stands in its memory, and
+  an image is read straight into it.
+- A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
+  calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
+
+| Path | Calls at most | Counted | Of these in the crates of others |
+|---|---|---|---|
+| A message, from the socket to the log, the mind and back | 22 | 21 | 14 |
+| A step with an act and its end | 57 | 55 | 35 |
+| A key in the window | 20 | 19 | 19 |
+
+- An open is told and has no bound (74): some 5,400 calls and 2.4 MB, nearly all to read the settings and the kits. That number moves with each
+  setting, so a bound (52) would fail for changes that waste nothing.
+- `FURB_TRACE=1` with the tests named `counts` prints the lines that take the most.
 
 ## The ladder of proof
 

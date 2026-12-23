@@ -16,6 +16,10 @@ WORDS = '''n = globals().get("n", 0) + 1
 await asyncio.gather(bash(f"echo a{n} >> out.txt; sleep 0.0{n % 7}"), bash(f"sleep 0.0{n % 3}; echo b{n} >> out.txt"))
 await write(f"f{n % 5}.txt", f"{n}\\n")
 await write((await read(f"f{n % 5}.txt")).replace(f"{n}\\n", f"{n}!\\n"))
+if n % 3 == 0:
+  kid = await fork("kid", keep=lambda turns: turns[-9:])
+  if await prompt(str, "who are you", kid, craft=["close(me.name)"]) != kid: await bash("echo another >> out.txt")
+  await retire(kid)
 await asyncio.sleep(0.03)
 if (await bash("test -f stop", ok=(0, 1))).code == 0: close(n)
 '''
@@ -107,7 +111,7 @@ class Session:
 
   def finish(self):
     (self.work / "stop").touch()
-    [(said,)] = self.until("answer", 60, lambda: self.rows("select said from fact where kind = 'close' and cause > 0"))
+    [(said,)] = self.until("answer", 60, lambda: self.rows("select said from fact where mind = 'main' and kind = 'close' and cause > 0"))
     self.until("end of each act", 20, lambda: self.rows("select 1 where not exists (select 1 from act)"))
     self.end()
     self.judge(json.loads(said)[3])
@@ -156,7 +160,7 @@ def main():
   with contextlib.suppress(OSError): base.rmdir()  # it stays when a session with a fault does
   during, wrong = sum((s.during for s in all_), collections.Counter()), [f"{s.folder}: {w}" for s in all_ for w in s.wrong]
   print(f"{kills // many * many} kills in {many} sessions, {sum(getattr(s, 'n', 0) for s in all_)} rounds of work. Under way at the kill: {dict(during.most_common())}")
-  unseen = {"bash", "reply", "write", "read", "no act", "a shut door"} - during.keys()
+  unseen = {"bash", "reply", "write", "read", "mind", "no act", "a shut door"} - during.keys()
   if kills >= 500 and unseen: wrong.append(f"no kill met {sorted(unseen)}")
   if plant:
     seen = any("done twice" in w for w in wrong)
