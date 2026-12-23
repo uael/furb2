@@ -8,12 +8,13 @@ Run it with no argument. It also runs each case that a planted fault concerns on
 # when = "after"
 # reads = []
 # ///
-import hashlib, http.server, json, os, subprocess, sys, tempfile, threading, time
+import base64, hashlib, http.server, json, os, stat, subprocess, sys, tempfile, threading, time, urllib.error, urllib.parse, urllib.request
 from concurrent.futures import ProcessPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 USAGE = {'prompt_tokens': 100, 'completion_tokens': 7, 'prompt_tokens_details': {'cached_tokens': 80}, 'cost': 0.002}
-asked, script = [], []
+KEY = 'sk-or-v1-of-the-stand-in'  # what the page of this OpenRouter gives
+asked, script, codes = [], [], {}  # codes: each code that the page gave, with the challenge that its proof must meet
 served = {'late': 0}  # the address of the server, how late it gives its list of models, and how long the last ask took
 
 
@@ -50,11 +51,35 @@ class Server(http.server.BaseHTTPRequestHandler):
   def log_message(self, *_):
     pass
 
+  def page(self):
+    """The page on which a person allows a key: it goes back to who asked, or shows the code when nobody can be reached."""
+    words = dict(urllib.parse.parse_qsl(self.path.partition('?')[2]))
+    code = 'code-%d' % len(codes)
+    codes[code] = words['code_challenge'] if words.get('code_challenge_method') == 'S256' and words.get('key_label') == 'furb' else None
+    if 'callback_url' not in words:
+      return self.answer(200, code)
+    assert words['callback_url'].startswith('http://localhost:'), words
+    self.answer(302, '', {'Location': words['callback_url'] + ('?error=access_denied' if served.get('page') == 'refuses' else '?code=' + code)})
+
+  def key(self):
+    """A key for a code, once, to who holds its proof."""
+    said = json.loads(self.rfile.read(int(self.headers['Content-Length'])))
+    met = base64.urlsafe_b64encode(hashlib.sha256(said['code_verifier'].encode()).digest()).rstrip(b'=').decode()
+    if said['code_challenge_method'] != 'S256' or codes.pop(said['code'], None) != met:
+      return self.answer(403, json.dumps({'error': {'message': 'Invalid code or code_verifier', 'code': 403}}))
+    self.answer(200, json.dumps({'key': KEY, 'user_id': 'user_1'}))
+
   def do_GET(self):
+    if self.path.startswith('/auth?'):
+      return self.page()
+    if self.path == '/api/v1/key':
+      return self.answer(200 if self.headers.get('Authorization') == 'Bearer ' + KEY else 401, json.dumps({'data': {'is_free_tier': served.get('page') == 'free'}}))
     time.sleep(served['late'])
     self.answer(200, json.dumps({'data': [{'id': 'maker/one', 'context_length': 64000}, {'id': 'maker/two'}, {'id': 'other/two'}]}))
 
   def do_POST(self):
+    if self.path == '/api/v1/auth/keys':
+      return self.key()
     asked.append((time.time(), json.loads(self.rfile.read(int(self.headers['Content-Length']))), self.headers.get('Authorization')))
     status, heads, lines = script.pop(0) if script else (401, {}, 'it was asked too often')
     if not status:
@@ -214,7 +239,7 @@ CASES = {
   'an error in the stream': (waited('busy', 'busy: '), [(200, {}, [{'error': {'code': 502, 'message': 'busy'}}]), (200, {}, WHOLE)], {}),
   'a wrong key': (refused('needs a person: OpenRouter refuses the key'), [(401, {}, [])], {}),
   'no credit': (refused('needs a person: OpenRouter has no credit'), [(402, {}, [])], {}),
-  'no key': (refused('needs a person: no key'), [], {'key': ''}),
+  'no key': (refused('needs a person: no key of OpenRouter. /openrouter signs you in'), [], {'key': ''}),
   'too long': (refused('too long: '), [(400, {}, "This endpoint's maximum context length is 64000 tokens. However, you requested about 70000 tokens.")], {}),
   'a filter': (refused('refused: a filter'), [(200, {}, [piece(end='content_filter'), '[DONE]'])], {}),
   'a server that is gone': (lambda run: waited('cannot be reached', 'no network: ')(run), [(0, {}, []), (200, {}, WHOLE)], {}),
@@ -283,6 +308,104 @@ def holds(program, name):
     return '%s: %s' % (name, str(no) or 'it does not hold')
 
 
+def browse(url):
+  """A person at his browser, who allows what a page asks."""
+  try:
+    with urllib.request.urlopen(url, timeout=20) as answer:
+      return answer.read().decode()
+  except urllib.error.HTTPError as no:
+    return str(no.code)
+
+
+def signs(program, page='allows', does=None, url=None):
+  """Sign in as a person does. does(here, there) is what he does with the two addresses, and gives the code that he writes. Give the exit, the lines, and the key with its mode."""
+  with tempfile.TemporaryDirectory() as folder:
+    given, path = os.path.join(folder, 'code'), os.path.join(folder, '.config', 'furb', 'openrouter.key')
+    os.makedirs(os.path.dirname(path))
+    for old in given, path:
+      with open(old, 'w') as file:
+        file.write('an old one')
+    browser = '%s -B %s browse %%s' % (sys.executable, os.path.abspath(__file__)) if not does else 'true %s'
+    env = dict({one: value for one, value in os.environ.items() if one != 'FURB_HOME'}, HOME=folder, BROWSER=browser)
+    served['page'] = page
+    child = subprocess.Popen([sys.executable, '-B', program, 'sign_in', given], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True)
+    late = threading.Timer(12, child.kill)
+    late.start()
+    try:
+      child.stdin.write(json.dumps({'services': [{'name': 'openrouter', 'url': url or served['url'].replace('/v1', '/api/v1')}]}))
+      child.stdin.close()
+      first = [child.stdout.readline().strip() for _ in range(2)]
+      code = does and does(*first)
+      if code:
+        with open(given + '.part', 'w') as file:
+          file.write(code + '\n')
+        os.replace(given + '.part', given)
+      rest = child.stdout.read().splitlines()
+      child.wait()
+    finally:
+      late.cancel()
+    with open(path) as file:
+      return child.returncode, first, rest, file.read(), stat.S_IMODE(os.stat(path).st_mode), os.listdir(os.path.dirname(path))
+
+
+def in_(last='Signed in to OpenRouter'):
+  def check(ran):
+    code, first, rest, key, mode, names = ran
+    assert (code, key, mode, names) == (0, KEY, 0o600, ['openrouter.key']) and rest[-1] == last and rest[-2].endswith(' ~/.config/furb/openrouter.key'), ran
+    assert KEY not in ' '.join(first + rest), 'the key stands in what it says: %s' % (ran,)
+  return check
+
+
+def out_(why):
+  def check(ran):
+    code, _, rest, key, _, names = ran
+    assert (code, key, names) == (1, 'an old one', ['openrouter.key']) and rest and why in rest[-1], ran
+  return check
+
+
+def lost(here, there):
+  """His browser stands on another machine, so the page that comes back finds nobody, and its address holds the code."""
+  code = browse(there)
+  return 'http://localhost:1/x?code=%s&x=1' % code
+
+
+def strays(here, there):
+  """Something else asks at that port first."""
+  back = dict(urllib.parse.parse_qsl(here.partition('?')[2]))['callback_url']
+  assert browse(back.rpartition('/')[0] + '/?code=forged') == '404', 'a stranger is taken for the page'
+  browse(here)
+
+
+# How he signs in: what must hold, how, and a fault to plant.
+SIGNS = {
+  'he allows it': (in_(), {}, ("0o600), 'w')", "0o644), 'w')")),
+  'on another machine': (in_(), {'does': lambda here, there: browse(there)}, ("    if os.path.exists(given):\n", "    if False:\n")),
+  'a page that finds nobody': (in_(), {'does': lost}, ("if one else code", "if None else code")),
+  'a stranger at the port': (in_(), {'does': strays}, ("path == back and", "")),
+  'no credit yet': (in_('Signed in to OpenRouter. No credit was bought there yet, so only its free models answer'), {'page': 'free'}, ("      free = json", "      _ = json")),
+  'he refuses': (out_('the page gave no key, since it was not allowed there'), {'page': 'refuses'}, ("'code' in words or 'error' in words", "'code' in words")),
+  'a wrong code': (out_('OpenRouter does not take the code: Invalid code or code_verifier (403)'), {'does': lambda *_: 'wrong'}, ("        os.replace(part, path)\n      finally", "      finally\n        os.replace(part, path)")),
+  'an old code': (in_(), {}, ("  os.path.exists(given) and os.remove(given)", "  pass")),
+  'no network': (out_('OpenRouter cannot be reached'), {'does': lambda *_: 'x', 'url': 'http://127.0.0.1:9/api/v1'}, ("  except (urllib.error.URLError, http", "  except (ZeroDivisionError, http")),
+}
+
+
+def signs_as(name, wrong=False):
+  check, how, (good, bad) = SIGNS[name]
+  with open(os.path.join(HERE, 'openai.py')) as file:
+    text = file.read()
+  if text.count(good) != 1:
+    return 'sign-in, %s: the fault has no place to stand' % name
+  with tempfile.TemporaryDirectory() as folder:
+    with open(os.path.join(folder, 'openai.py'), 'w') as file:
+      file.write(text.replace(good, bad) if wrong else text)
+    try:
+      check(signs(os.path.join(folder, 'openai.py'), **how))
+    except AssertionError as no:
+      return None if wrong else 'sign-in, %s: %s' % (name, no)
+  return 'sign-in, %s: the planted fault was not seen' % name if wrong else None
+
+
 def lists(program):
   """What is wrong with the models that a service is said to have, with how much each reads, also while it is off."""
   with tempfile.TemporaryDirectory() as folder:
@@ -330,11 +453,11 @@ def plant(name):
 def main():
   with ProcessPoolExecutor(8, initializer=begin) as pool:  # each process has a server of its own
     right = [pool.submit(holds, os.path.join(HERE, 'openai.py'), name) for name in CASES]
-    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] if one.result()]
-  print('%d cases, %d planted faults, %d do not hold' % (len(CASES), len(PLANTED), len(bad)))
+    bad = [one.result() for one in right + [pool.submit(plant, name) for name in PLANTED] + [pool.submit(lists_with, *one) for one in LISTS] + [pool.submit(signs_as, name, wrong) for name in SIGNS for wrong in (False, True)] if one.result()]
+  print('%d cases, %d planted faults, %d do not hold' % (len(CASES) + len(SIGNS), len(PLANTED) + len(SIGNS), len(bad)))
   print('\n'.join(bad))
   return bool(bad)
 
 
 if __name__ == '__main__':
-  sys.exit(main())
+  sys.exit(browse(sys.argv[2]) and 0 if sys.argv[1:2] == ['browse'] else main())

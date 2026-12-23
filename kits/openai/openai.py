@@ -12,8 +12,10 @@ of the model and of all that came before. So a past that a compaction changed fi
 
 What fails has a class, and its words begin with it. A `limit` waits for its reset. `busy`, `no network` and `hangs` are asked again, later
 each time, and so is a reply that was `cut` in the middle, whose text a line with `again` takes back. The others end the ask, and stderr says
-why: `too long`, `too much`, `refused`, and `needs a person`."""
-import base64, hashlib, http.client, itertools, json, os, queue, re, subprocess, sys, threading, time, urllib.error, urllib.request
+why: `too long`, `too much`, `refused`, and `needs a person`.
+
+`openai.py sign_in FILE` gets a key of OpenRouter for a person who allows it on a page of a browser."""
+import base64, hashlib, http.client, http.server, itertools, json, os, queue, re, secrets, subprocess, sys, threading, time, urllib.error, urllib.parse, urllib.request, webbrowser
 
 AGAIN = 'limit', 'busy', 'no network', 'hangs', 'cut'  # what a later try can cure
 STATUS = {401: 'needs a person', 402: 'needs a person', 404: 'needs a person', 413: 'too long',
@@ -24,6 +26,7 @@ STATE = os.path.join(os.environ.get('XDG_STATE_HOME') or os.path.expanduser('~/.
 THOUGHTS = os.path.join(STATE, 'thoughts')
 ROUTER = {'name': 'openrouter', 'url': 'https://openrouter.ai/api/v1', 'key': {'env': 'OPENROUTER_API_KEY'}}
 HEAD = re.compile(r'^#(?=@|(ask|reply)\d|(from|kit) |(turn|past|start|go on)$)', re.M)  # a line in a text that would stand there as its own turn
+SIGN = '. /openrouter signs you in'
 HINTS = {401: '%s refuses the key: ', 402: '%s has no credit left: '}
 ENDS = {None: 'the host left before its end', 'length': 'the reply was longer than the model may write', 'content_filter': 'a filter of the host stopped it'}
 TOOL = {'type': 'function', 'function': {'name': 'python', 'description': 'Runs your reply, which is one Python program.', 'parameters': {
@@ -68,7 +71,7 @@ def refusal(called, status, said, headers):
   after, reset = headers.get('Retry-After') or '', headers.get('X-RateLimit-Reset') or ''
   until = time.time() + int(after) if after.isdigit() else int(reset) / 1000 if reset.isdigit() else 0
   kind = 'too long' if LONG.search(said) else 'limit' if until else STATUS.get(status, 'refused')
-  return Fault(kind, '%s%s (%s)' % (HINTS.get(status, '%s') % (called if status in HINTS else ''), said.strip()[:500], status), until)
+  return Fault(kind, '%s%s (%s)%s' % (HINTS.get(status, '%s') % (called if status in HINTS else ''), said.strip()[:500], status, SIGN * (status == 401 and called == 'OpenRouter')), until)
 
 
 def keychain(name, say=None):
@@ -96,7 +99,7 @@ def secret(service, say=None):
       with open(os.path.expanduser(place['file'])) as file:
         found = file.read()
   if not found.strip():
-    raise Fault('needs a person', 'no key of %s in %s%s' % (service['called'], json.dumps(place), '. Make one at https://openrouter.ai/keys' * (service['name'] == 'openrouter')))
+    raise Fault('needs a person', 'no key of %s%s%s' % (service['called'], '' if place is ROUTER['key'] else ' in ' + json.dumps(place), SIGN * (service['name'] == 'openrouter')))
   return found.strip()
 
 
@@ -396,6 +399,98 @@ def who():
   print(json.dumps(told))
 
 
+PAGE = '<!doctype html><meta charset="utf-8"><title>furb</title><style>:root{color-scheme:light dark;font:17px system-ui}body{display:grid;place-items:center;height:90vh}</style><p>%s</p>'
+
+
+def allowed(given, site, proof):
+  """The code that OpenRouter gives once the person allows a key. It comes to a port of this machine, or in the file `given` when he copied it from a page elsewhere.
+  Both pages take one proof, so he can change from one to the other half way."""
+  found, back = queue.Queue(), '/' + secrets.token_urlsafe(16)
+
+  class Back(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *_):
+      pass
+
+    def do_GET(self):
+      path, _, words = self.path.partition('?')
+      words = dict(urllib.parse.parse_qsl(words))
+      right = path == back and ('code' in words or 'error' in words)
+      self.send_response(200 if right else 404)
+      self.send_header('Content-Type', 'text/html')
+      self.end_headers()
+      self.wfile.write((PAGE % ('This is no answer to the sign-in that furb began.' if not right else 'furb has its answer. You can close this page.')).encode())
+      right and found.put(words)
+
+  server = http.server.ThreadingHTTPServer(('127.0.0.1', 0), Back)  # a browser opens connections on which it says nothing
+  threading.Thread(target=server.serve_forever, daemon=True).start()
+  asks = urllib.parse.urlencode({'code_challenge': base64.urlsafe_b64encode(hashlib.sha256(proof.encode()).digest()).rstrip(b'=').decode(), 'code_challenge_method': 'S256', 'key_label': 'furb'})
+  here = '%s/auth?%s&%s' % (site, urllib.parse.urlencode({'callback_url': 'http://localhost:%d%s' % (server.server_port, back)}), asks)
+  print('%s\n%s/auth?%s' % (here, site, asks), flush=True)
+  sys.stdout = sys.stderr = os.fdopen(os.dup(1), 'w')
+  for one in 1, 2:  # a browser that goes on holds these open, and what it says is not for him
+    os.dup2(os.open(os.devnull, os.O_WRONLY), one)
+  if sys.platform != 'linux' or any(os.environ.get(one) for one in ('DISPLAY', 'WAYLAND_DISPLAY', 'BROWSER')):  # else a browser of the terminal would take it
+    threading.Thread(target=webbrowser.open, args=(here,), daemon=True).start()
+  until = time.time() + 600  # a code of OpenRouter holds as long
+  while time.time() < until:
+    if os.path.exists(given):
+      with open(given) as file:
+        code = file.read().strip()
+      os.remove(given)
+      one = re.search(r'[?&]code=([^&\s]+)', code)  # the address of a page that did not find this machine holds it too
+      return urllib.parse.unquote(one[1]) if one else code
+    try:
+      words = found.get(timeout=0.2)
+    except queue.Empty:
+      continue
+    if 'code' not in words:
+      sys.exit('the page gave no key, since it was not allowed there' if words['error'] == 'access_denied' else 'OpenRouter gave no key: %s' % (words.get('error_description') or words['error']))
+    return words['code']
+  sys.exit('nobody allowed it on the page within 10 minutes')
+
+
+def sign_in(given):
+  """Get a key of OpenRouter by its page, and keep it where he alone can read it. It prints the address of the page, that of one which shows a code
+  in place of coming back here, then when and where the key was kept, and at last how it went. No line says the key."""
+  url = serves('openrouter/', json.load(sys.stdin))['url']
+  site = (url if url.endswith('/api/v1') else ROUTER['url'])[:-len('/api/v1')]
+  path = os.path.join(os.environ.get('FURB_HOME') or os.path.expanduser('~/.config/furb'), 'openrouter.key')
+  os.path.exists(given) and os.remove(given)  # a code of an older try
+  try:
+    os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+    part, proof = '%s.%d' % (path, os.getpid()), secrets.token_urlsafe(48)
+    with os.fdopen(os.open(part, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as file:  # before anybody is asked, so a disk that takes nothing costs no key
+      try:
+        code = allowed(given, site, proof)
+        body = json.dumps({'code': code, 'code_verifier': proof, 'code_challenge_method': 'S256'}).encode()
+        with urllib.request.urlopen(urllib.request.Request(site + '/api/v1/auth/keys', body, {'Content-Type': 'application/json'}), timeout=30) as answer:
+          key = json.load(answer)['key']
+        file.write(key)
+        file.close()
+        os.replace(part, path)
+      finally:
+        os.path.exists(part) and os.remove(part)
+  except urllib.error.HTTPError as no:
+    said = no.read().decode(errors='replace')
+    tidied = re.search(r'"message"\s*:\s*"([^"]*)"', said)
+    sys.exit('OpenRouter does not take the code: %s (%d)' % (tidied[1] if tidied else said.strip()[:200] or no.reason, no.code))
+  except (urllib.error.URLError, http.client.HTTPException, TimeoutError) as no:
+    sys.exit('OpenRouter cannot be reached (%s)' % (getattr(no, 'reason', None) or no))
+  except OSError as no:
+    sys.exit('the key cannot be kept in %s: %s' % (path, no.strerror or no))
+  except (ValueError, KeyError, TypeError):
+    sys.exit('OpenRouter answered with no key')
+  free = False
+  try:
+    with urllib.request.urlopen(urllib.request.Request(site + '/api/v1/key', headers={'Authorization': 'Bearer ' + key}), timeout=5) as answer:
+      free = json.load(answer)['data'].get('is_free_tier')
+  except (OSError, http.client.HTTPException, ValueError, KeyError, TypeError, AttributeError):
+    pass  # the key holds all the same
+  home = os.path.expanduser('~') + '/'
+  print('%s %s' % (time.strftime('%Y-%m-%d %H:%M:%S'), '~/' + path[len(home):] if path.startswith(home) else path))
+  print('Signed in to OpenRouter' + '. No credit was bought there yet, so only its free models answer' * bool(free))
+
+
 def main():
   ask = json.load(open('ask.json'))
   given, called = {'services': [], 'hosts': [], 'quiet': 30, 'stall': 600}, ask['model'].partition('/')[0].replace('openrouter', 'OpenRouter')
@@ -421,4 +516,5 @@ def main():
   tidy(keep)
 
 
-who() if sys.argv[1:] == ['who'] else main()
+if __name__ == '__main__':
+  {'who': who, 'sign_in': sign_in}[sys.argv[1]](*sys.argv[2:]) if sys.argv[1:] else main()

@@ -136,6 +136,7 @@ WINDOWS = {"ran": ('await bash("echo wrong; exit 3", ok=(0, 3))\nsay("It is done
 ```
 
 A kit that is off, another size or a stand-in on the `PATH` come before the window opens again: `w.kill()`, change `w.base / "home/furb.toml"`, `w.size` and `w.env`, then `w.open()`, as `in_a_pane` in `kits/rex/check.py` does.
+The daemon outlives `w.kill()` and keeps its environment, so after a change of `w.env` that a command must see, call `w.daemon()` too, before `w.open()`. Without it the `BROWSER` of a scenario was not heard, and each run opened its page in the true browser of the person. Assert that nothing came before the stand-in was let go.
 A scenario that needs files of a person gives them as a third part, `{"path below home": text}`, and gets a `HOME` of its own, `w.base / "person"`.
 What `state()` keeps goes to the disk a moment later: `w.rest(1.5)` before a `w.kill()` that it must outlive.
 After `w.type("\x1b")` wait until the view is gone before you type on: an `esc` with a letter right behind it is `alt` and that letter, so the view stays and takes all that follows. `until()` seeks in rows without the blanks at their end, and `find()` in rows with them, so a `$` never fits there. From 110 columns on the side stands in the same rows as the room and the input: a row does not end with the last word of the page.

@@ -31,6 +31,7 @@ COPIED = "copied 1 line"
 WAITS = "tab or a click answers"  # a question that no key of this person opened takes none of his keys before that
 CASES = {
   "copy": ("/copy", COPIED, False), "stop": ("/stop", "stopped sleep 60", False), "find": ("/find heard", "older .*newer", True),
+  "openrouter": ("/openrouter", r"OpenRouter +ready", True),
   "context": ("/context", "■ Engine", False), "config": ("/config", "↵ changes +delete", True), "voice": ("/voice", "kits.dictation", True), "account": ("/account", r"Accounts  \d", True),
   "wishes": ("/wishes", "Nothing is on the list", True), "changes": ("/changes", "no repository of git", True), "rewind": ("/rewind", "Go back to before", True), "people": ("/people", "owns this machine", False),
   "do": ("/do", r"Change the model +/model", True), "beside": ("/beside", "main is the only agent here", False), "help": ("/help", "• /write", False), "sign_in": ("/sign_in", r"Accounts  \d", True), "quit": ("/quit", None, False),
@@ -43,7 +44,7 @@ def given(door, names, root):
   base = goes(pathlib.Path(tempfile.mkdtemp(prefix="furb-doors-", dir="/tmp")).resolve())
   kit = base / "home/kits/script"
   kit.mkdir(parents=True); (base / "room").mkdir()
-  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.rex.on = true\nkits.claude.command = ["false"]\n')  # no sign-in opens a page here
+  (base / "home/furb.toml").write_text('model = "script"\nkits.script.on = true\nkits.rex.on = true\nkits.claude.command = ["false"]\nkits.openai.services = [{ name = "openrouter", url = "http://127.0.0.1:9", key = { env = "USER" } }]\n')  # no sign-in opens a page here
   (kit / "kit.toml").write_text('about = "a script"\ndefault = false\n[provider]\nmodels = ["script"]\nprogram = "script.py"\n')
   (kit / "script.py").write_text(SCRIPT); (kit / "script.py").chmod(0o755); (kit / "words").write_text('say("heard")')
   env, bad = {**around(base), "FURB_HOME": str(base / "home"), "FURB_ROOT": str(root), "USER": "ada"}, []
