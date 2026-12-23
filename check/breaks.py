@@ -882,8 +882,7 @@ def full(s):
 @case
 def look(s):
   """A look of a client wrote into the folder of a person, or took a lock of his git."""
-  own = {k: v for k, v in os.environ.items() if k[:4] != "GIT_"}  # a GIT_DIR from outside would put his file in the repository that is judged
-  git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True, env=own)
+  git = lambda *words: subprocess.run(["git", *words], cwd=s.work, capture_output=True, check=True)
   git("init", "-q"); (s.work / "seen.txt").write_text("text\n"); git("add", "seen.txt")
   state = lambda: {str(p.relative_to(s.work)): (p.stat().st_mtime_ns, p.stat().st_size) for p in s.work.rglob("*") if p.is_file()}
   was = state()
