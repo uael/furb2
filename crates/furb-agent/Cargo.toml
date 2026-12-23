@@ -11,7 +11,6 @@ workspace = true
 furb-machine = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
-thiserror = { workspace = true }
 wasmtime = { version = "52", default-features = false, features = ["async", "cache", "cranelift", "runtime", "std"] }
 
 [dev-dependencies]
