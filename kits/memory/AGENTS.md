@@ -4,6 +4,8 @@ A number behind a way is its weight, and the skill `design` says how one is take
 
 - Each path that the kit asks for counts from the folder of the session. `me.cwd` moves, and the files of the first folder would then be looked for below the second.
 - `stays` holds only what outlives a compaction, so ask `_holds(path)` whether an agent reads a file. `_tops` names the folders whose files it was given, and `_told_of` those that one line named.
+- Give each file of a scene or a probe a text of its own: one text under two names is told once, so a first write beside the second one goes out, and that looks like a fault of the guard.
+- The list of the folders below is what a look names from, and never a proof that a folder has no file: it ends at three levels and is a minute old. Whether somebody looked stands in `_last`, for each path.
 - `tree()` in `check.py` gives an agent in a folder with files, and `w.did` the calls that ended.
 
 | Question | Decision | Weight, and the strongest other |
