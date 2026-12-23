@@ -58,6 +58,8 @@ Before a check leaves out a part of what a program says, look whether furb leave
 - The bound of a call is one that a busy machine never meets, such as 60 s for a session that begins. A bound close to the usual time breaks the check under load, and says nothing of furb. To prove that something does not wait for a limit, such as a quiet of 1.8 s, set that limit to a minute in the check, and never count tenths of a second.
 - A test that fails sometimes is a defect. Look for the race in the product first.
 - Delete a test that breaks when behavior stays, or that proves a rule again. Name what still holds the rule.
+- A line of `text/` or of a kit stands elsewhere word for word: `check/aware.toml` quotes the texts, and the planted faults of `check/orders.py` and `check/window.py` replace lines of them. When you change such a line, search for it in `check/`, and play `awarely` and your planted faults.
+- To say that a part is gone from a window, name words that this part alone shows. A scenario that looked for "waits for", which a row of the room says too, failed on a good main.
 - To play a command of a kit on the real program with no model, give furb a home of its own: `FURB_HOME=<folder>/h furb say '/page <address>'` in `<folder>/w`, with `[kits.web]` and `on = true` in `h/furb.toml`. Its host goes on after that, so end it.
 - A program of a kit runs on the `python3` of the person, which is 3.9 on macOS. Play its `try.py` with `/usr/bin/python3` too: that one refused a page that had moved for good, and 3.14 followed it.
 
