@@ -79,7 +79,7 @@ def compiled(source, *how, **more):
   """A text is compiled once for all sandboxes of this process. A tree is made anew, since who asked may change it."""
   return kept(source, *how) if len(how) == 2 and not more and isinstance(source, str) else plain(source, *how, **more)
 plain, builtins.compile = compile, compiled  # the engine compiles its kits by it
-os.nice(max(0, 10 - os.nice(0)))  # what a person uses goes first, whoever plays this
+if os.getpriority(os.PRIO_PROCESS, 0) < 10: os.setpriority(os.PRIO_PROCESS, 0, 10)  # what a person uses goes first, whoever plays this
 
 PROGRAMS = [
   "pass", "answer(1)", "print('seen')", "raise ValueError('mine')", "a = bash('left')", "await bash('waited')", "a = bash('left'); answer(2)",
@@ -1188,9 +1188,13 @@ def seeds(walks, names):
 
 def plants():
   """Each planted fault: the text that it is planted in, its name, what stands there and what comes in its place."""
-  words = [word for word in sys.argv[3:] if word[0] != "-"]
   every = [("kernel", *p) for p in KERNEL_PLANTS] + [("engine", *p) for p in PLANTS] + [(n, *p) for n, c in CHECKS.items() for p in getattr(c, "PLANTS", [])]
-  return [plant for plant in every if not words or any(word in plant[1] for word in words)]
+  return every
+
+def asked(name):
+  """Whether the words of the command, when there are some, name this planted fault."""
+  words = [word for word in sys.argv[3:] if word[0] != "-"]
+  return not words or any(word in name for word in words)
 
 def one(given):
   """One part of the whole, in a process of its own: a walk, a scene or a planted fault. Its number alone decides what it plays."""
@@ -1198,14 +1202,16 @@ def one(given):
   if kind == "walk":
     fault, seen = walk(TEXTS, seed, number)
     return fault, [json.dumps(e)[:160] for e in seen[-14:]] if fault else seen
-  scenes, plays = scenes_(), lambda texts, f, name: f(texts, name) if name else f(texts, Walk)
+  scenes = scenes_()
+  def plays(texts, f, key):
+    try: return f(texts, key) if key else f(texts, Walk)
+    except Exception as x: return f"a scene: {x!r}"
   if kind == "scene":
     _, name, f, key = scenes[number]
     return (fault := plays(TEXTS, f, key)) and f"{name}: {fault}"
   owner, name, old, new = plants()[number]
   wrong = {**TEXTS, owner: TEXTS.get(owner, KERNEL).replace(old, new)}
-  try: caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key))), None)
-  except Exception as x: caught = f"a scene: {x!r}"
+  caught = next((f"{which}: {fault}" for _, which, f, key in scenes if (fault := plays(wrong, f, key)) and not plays(TEXTS, f, key)), None)  # one that breaks on the right text, such as of a kit that somebody writes now, proves nothing
   if not caught:  # a new kit or event changes each walk, so one seed misses by chance
     caught, name_, n = next(((f, s, n) for s in (f"{seed}{again}" for again in ("", " b", " c", " d")) for n in range(walks) if (f := walk(wrong, s, n)[0])), (None, "", 0))
     if caught and (right := walk(TEXTS, name_, n)[0]): return False, f"planted in {owner}: {name}: NOT SEEN, since the right text breaks there too, as orders.py --walk {n} '{name_}' tells: {right[:300]}"
@@ -1213,27 +1219,29 @@ def one(given):
 
 def main(walks, seed):
   gc.collect(); gc.freeze()
-  bare, rows, planting = "--bare" in sys.argv, 0, plants()
+  bare, rows, every = "--bare" in sys.argv, 0, plants()
+  planting = [number for number, plant in enumerate(every) if asked(plant[1])]
   plays = "--plants" in sys.argv or any(word[0] != "-" for word in sys.argv[3:])
-  if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in planting if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
+  if gone := [f"planted in {owner}: {name}: its place is gone" for owner, name, old, _ in every if TEXTS.get(owner, KERNEL).count(old) != 1]: print(*gone, sep="\n"); return 1
   if not planting: print("no planted fault has these words in its name"); return 1
   many = {"walk": 0 if plays else walks, "scene": len(scenes_()), "plant": len(planting) if plays else 0}
   with multiprocessing.get_context("fork").Pool(2 if bare else None) as pool:
-    walked, scened, planted = (pool.imap(one, [(kind, seed, n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
+    walked, scened, planted = (pool.imap(one, [(kind, seed, planting[n] if kind == "plant" else n, walks) for n in range(count * (kind == "walk" or not bare))], 8 if kind == "walk" else 1) for kind, count in many.items())
     for fault, seen in walked:
       if fault: print(fault, *("   " + event for event in seen), sep="\n"); return 1
       rows += seen
     print(f"{many['walk']} walks, {rows} rows, no fault")
     if bare: return 0
-    if faults := [fault for fault in scened if fault]: print(*faults, sep="\n"); return 1
-    print(f"{many['scene']} scenes, no fault")
+    if faults := [fault for fault in scened if fault]: print(*faults, sep="\n")
+    if faults and len(planting) == len(every): return 1
+    print(f"{many['scene']} scenes, {len(faults) or 'no'} fault")
     if not plays: print(f"{len(planting)} planted faults have their place, and --plants plays them"); return 0
     told = [*planted]
   for caught, line in told:
     if not caught or "-v" in sys.argv: print(line)
   missed = sum(not caught for caught, _ in told)
   print(f"{len(told) - missed} planted faults are seen, {missed} are not")
-  return missed > 0
+  return missed > 0 or bool(faults)
 
 if __name__ == "__main__":
   if os.environ.get("PYTHONHASHSEED") != "0": os.execve(sys.executable, [sys.executable, "-B", *sys.argv], {**os.environ, "PYTHONHASHSEED": "0"})  # as interpreter.c sets it, so a walk comes again as it was
