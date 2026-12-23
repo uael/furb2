@@ -16,6 +16,7 @@ sys.dont_write_bytecode = True
 from kills import ROOT, TMP
 
 DAY = 24 * 3600
+RUN = re.compile(r"\.tmp/furb-[\w-]+/\d+(-\w+)?/")  # what a run of a check made for itself: it goes with that run, or by sweep() of check/kills.py
 TOOLS = re.compile(r"furb-v2-(land|after|short)$|try\d+$")  # those that check/land.py and `cargo xtask try` make anew at each call
 
 def git(at, *words, stdin=None):
@@ -58,7 +59,7 @@ def holds(tree, ever):
 
 def told(main, homes):
   """Each tree that no tool made, with its age in seconds and what it holds, the oldest first."""
-  ever, trees = had(main), [tree for tree in found(main, homes) if not TOOLS.search(tree.name)]
+  ever, trees = had(main), [tree for tree in found(main, homes) if not TOOLS.search(tree.name) and not RUN.match(os.path.relpath(tree, main.resolve().parent))]
   made = lambda tree: getattr(at := (tree / ".git").stat(), "st_birthtime", at.st_ctime)
   with ThreadPoolExecutor(8) as pool: rows = [(tree, time.time() - made(tree), held) for tree, held in zip(trees, pool.map(lambda tree: holds(tree, ever), trees)) if (tree / ".git").exists()]
   return sorted(rows, key=lambda one: -one[1])
@@ -73,8 +74,8 @@ def played():
     git(at, "add", "-A"); git(at, "-c", "user.name=a", "-c", "user.email=a", "commit", "-q", "-m", "a")
   try:
     git(main, "init", "-q", "-b", "main"); commit(main, a="one"); commit(main, a="two", b="b")
-    (folder / "tmp/deep").mkdir(parents=True)
-    for name in "landed", "opened", "own", "tmp/deep/far": git(folder, "clone", "-q", str(main), name)
+    (folder / "tmp/deep").mkdir(parents=True); (folder / ".tmp/furb-placed/471/0").mkdir(parents=True)
+    for name in "landed", "opened", "own", "tmp/deep/far", ".tmp/furb-placed/471/0/work": git(folder, "clone", "-q", str(main), name)
     git(main, "worktree", "add", "-q", "--detach", str(folder / "try7"), "main"); git(main, "worktree", "add", "-q", "-b", "side", str(folder / "side"), "main~1")
     git(folder, "init", "-q", "other"); commit(folder / "other", a="nine")
     (folder / "opened/new").write_text("new"); commit(folder / "own", a="three"); (folder / "side/b").write_text("c")
