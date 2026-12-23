@@ -622,6 +622,22 @@ It is sorted by cause since one cause made many faults: the loss of 22 December 
 - **A ceiling and a hold**: the kit `ceiling` asks a person with a call that comes first, so no model is asked and each window shows who can act (90). A state `paused` in the engine (45) is a second way to stand still, with a silence of its own. A model that is told its budget (30) can pass it.
 - **Refused**: a wall in lines for Python (35), since what a model reads has one in tokens and the rest is read by nobody at a start. A review by another model at each landing (40): it costs ten minutes for each of 100 landings a day, and it found its 13 faults on the whole, not on a change, so it runs on main at each `ready`. A log of what a person looks at (20), since nobody asked for it and it is his own. Monty and Lua as interpreters, run again (15): `check/interpreter.py` runs the hard proof on the one that was chosen.
 
+### 30. Live talk
+
+The kit `voice` lets a person talk with a session from his phone. The core and the other kits know nothing of it: its server is one more client of the
+socket, so what is said stands in the log like what is typed.
+
+| Question | Answer | Weight |
+|---|---|---|
+| Who answers | An agent of its own on a fast model, `voice`, which hands work to `main` by an ask that it does not await | 88. The main agent (40): he waits while it works |
+| What runs the server | A `bash` of that agent, begun by a hook, again after each end. `kits.voice.on` is the one switch, and all of it goes with the kit | 90. A process of its own (60) outlives the kit |
+| How a word of his enters | As a message to the room of `voice`, with what he did not hear in `about` | 88. An ask for each piece (55) answers one thought twice |
+| When his turn ends | After 1.8 s of quiet, or 2.5 s in the middle of a phrase, as his own pauses showed | 85. A model that hears the end of a turn (50) needs a proof on his pauses |
+| What he heard | What played by the clock. The phone has the sound long before that | 86. What the phone acknowledged (30) loses what he cut |
+| Where words stand before the log has them | On the disk of the phone, then in one SQLite file of the session. A sound becomes a message in one transaction | 88. Files (60) |
+| When a sound of work comes | Only after the daemon answered just then that an agent thinks or works for him | 92. A timer (5) sounds also when all stands still |
+| How the phone reaches it | `tailscale serve` in the foreground, so nothing of it stays. Only the login that owns the machine may speak | 88. A setting of Tailscale that stays (40) |
+
 ## The ladder of proof
 
 A law is held at the first of these steps that can hold it:
