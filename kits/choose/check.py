@@ -81,6 +81,7 @@ def grabs(w):
 
 def picks(w):
   """Two questions at once: they take no key of a message, a restart keeps what was begun, the first answer of anybody counts, and keys and mouse both answer."""
+  w.resize(100, 50)  # what the invitation says stands above the choice
   quiet(w)
   w.type("\t"); w.until("your message waits: a draft"); w.until("SQLite  recommended"); w.until("select 1")
   w.type("\x1b[B"); w.until("A SERVER OF ITS OWN")
