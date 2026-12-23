@@ -41,7 +41,7 @@ it reads ends it. While it says that it is busy, no newer furb cuts it. A kit th
 it on for that folder (86), since a folder that he only opened would else hear him.
 
 Measured on the sketch, on a Mac at work: a step that draws 40 rows of 5 pieces took 0.19 ms at the median, 0.2 ms at the 95th
-percentile and 0.37 ms at most, over 350 steps. If a key ever needs more than a frame of 16 ms at a real size, this decision opens again.
+percentile and 0.37 ms at most, over 350 steps. If a key at a real size ever needs more than `window-feel` gives to what follows the hand, this decision opens again.
 Only a key or a click of a person speaks in his name, and the host alone knows which step holds one: `sent.rs` lets a line out in such a step, or
 when that very line began in one before (90). The state of the widgets as the proof (30) can be written by any widget. Words that come after
 the key, as from a voice, go by `promise`: one event, its reader fixed, for 10 seconds, until he does something else (85). A pointer that

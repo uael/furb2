@@ -101,7 +101,7 @@ Bad, since it can neither be checked nor taken back:
 | Python in a WebAssembly interpreter | A session of real size opens slowly after a new interpreter, many live agents take too much memory, or our own build does not repeat | One native process for each agent |
 | Each ask sends the whole conversation to the program of Claude | Less than 95% of the input comes from its cache | A provider that keeps its process open |
 | The rules live in Python that the model reads | A model works better on real tasks with a description of the verbs | A shorter text, and the rules in the kernel |
-| The window is a sandbox of its own | A key needs more than a frame of 16 ms at a real size | A widget runs in Rust, and kits fill places |
+| The window is a sandbox of its own | A key needs more than `window-feel` gives to what follows the hand, at a real size | A widget runs in Rust, and kits fill places |
 
 ## Where a rule lives
 

@@ -129,13 +129,30 @@ Two good images hide what happened between them. Film from before the input unti
 
 | | Question | Weight |
 |---|---|---|
-| F1 | Does something answer in the frame after the input, 50 ms at most? | A |
+| F1 | Does something answer in the frame after the input, 50 ms at most for a click or a single key? | A |
 | F2 | Does each row stay, but the ones that he moved and the text that comes at the end? | A |
 | F3 | Is no frame empty, half drawn or neither the state before nor the one after? | A |
 | F4 | Does the thing under the pointer stay, light up as a whole, and go dark when he leaves? | A |
 | F5 | Does what works show it all the time, and stand still when it ends? | A |
 | F6 | Is each motion in the table of `window-feel`, with its measure, soft at both ends? | B |
 | F7 | Does a loader show only for work that takes longer than 300 ms, and name the work? | B |
+| F8 | Does what follows the hand hold the numbers below? | A |
+
+**A fast action is judged by its worst frames, never by the mean.** One frame of 50 ms among a hundred good ones is the one that he feels. So play some 100 turns of the wheel at 120 a second, up and down, then a held page key and typing, in a long session and on the largest screen. Take the time at which each frame ends, by its `\x1b[?2026l`, and how far the text went in it:
+
+| What | Good | Why |
+|---|---|---|
+| from an input to the frame that shows it | the time that `window-feel` gives, at the median and at the slowest | a later one misses the next picture of the display |
+| between two frames that move | 8.3 ms, and none above 16.7 ms | above it a picture is shown twice, and the eye sees a stop |
+| rows of one step | the same in 95 of 100 steps, never more than twice the usual | the eye follows a line only when it knows where the next one lands |
+| movement after the last input | one frame | more is a queue, and the text goes on without the hand |
+| frames that change nothing | none | each one costs a whole step and takes the time of a real one |
+| rows written | those of the text, none of the head, the side or the input | what is written again can flicker |
+
+- First look at how far the text went. A scroll that stands at its end gives perfect times.
+- Take the times of a short and a long session side by side. When the long one is slower, something runs over the whole past at each step.
+- A display of 60 Hz hides half of this, and a busy machine makes it worse. Say which display and which load, and do the slow case twice before you name a cause.
+- A synced frame, mode 2026, shows whole or not at all, so it prevents a torn picture and makes nothing faster.
 
 ## Judge a flow
 

@@ -86,7 +86,7 @@ A command of your kit's `agent.py` does what the session must do. The widget sen
 
 ## What a frame costs
 
-All widgets run again at each key, each move of the wheel, each second and each turn of a spinner, in a sandbox slower than your Python. A frame has 16 ms for all of them, in a session of some thousand calls.
+All widgets run again at each key, each move of the wheel, each second and each turn of a spinner, in a sandbox slower than your Python. All of them together have the time that `window-feel` gives to what follows the hand, in a session of some thousand calls.
 
 - Compute from all calls only when one came or ended:
 

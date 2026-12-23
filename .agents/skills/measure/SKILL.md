@@ -11,7 +11,7 @@ Take the largest real case and ten times that, not the case on your desk. A sess
 
 > Each agent reads a text of 1,000 tokens at its start. It stands in the cache for each later reply, at about a tenth of the price. An agent with 100 replies pays 11,000 tokens for it. If it saves one wrong reply of 20,000, it stays.
 
-- **A frame has 16 ms**, from a key to what it shows. One synced write took 24 ms on a busy machine. So nothing that syncs stands between a key and its frame, however fast it is on yours.
+- **A key shows within the time that `window-feel` gives to what follows the hand.** One synced write took 24 ms on a busy machine. So nothing that syncs stands between a key and its frame, however fast it is on yours.
 - **What each act costs, times the acts.** 1 ms for each entry is nothing at 100, and at 50,000 entries it is the start that a person waits for.
 
 ## 2. Choose the number that a person feels

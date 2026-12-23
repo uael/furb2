@@ -99,6 +99,21 @@ Motion tells that something works or that something changed for him. A window wi
 - When no work runs, nothing moves and the window draws nothing. With reduced motion each loader is its first frame, and the words and the seconds say the rest.
 - Before you add a motion, answer three questions. What does it tell? How often does he see it: a hundred times a day means none, once an hour means it may be seen. Does the screen still say it when it stands still?
 
+## What follows the hand
+
+The wheel, a fling on a trackpad, a drag, a held arrow or page key, typing, a move through a list and a resize are one kind: the hand goes on while the window answers. Here smooth is the whole design, and the motions above stay away.
+
+- **Each picture of the display shows where the hand is now.** At 120 Hz that is one every 8.3 ms, and the terminal needs a part of it. So the window has 4 ms from the input to its last byte, at the median, and 8 ms at the slowest, in a long session too. The other skills name this bound and repeat no number.
+- **No easing, no glide of your own.** The system already slows a fling down. An animation on top comes after the hand and goes on when it stopped.
+- **Even steps.** The eye holds on to one line and follows it. It can follow three rows at each picture, and it loses the line when the text goes 3, then 27, then 6. A late frame makes the next step large, so an uneven step is a slow frame that he sees.
+- **When the hand stops, the text stops.** Turns that came while a frame was made go into the next one together. None waits in a queue.
+- **Whole rows.** A cell cannot show half a row, so evenness is all the smoothness there is. One turn moves as far as the fingers went: a terminal may send one turn for each row of a trackpad and three for each notch of a wheel, so try both by hand.
+- **At an end the text stands**, with no bounce and no flash, and the first turn back moves it at once. What is older is asked for before he reaches the top, and it comes in above without moving his row.
+- **Only the text moves.** The head, the side, the input and the bar of the scroll keep their places. No row lights up because it passes under a pointer that rests: the light comes when the text rests.
+- **Text that streams in below gives way.** It moves no row that he reads, and it costs his scroll no frame.
+
+Good: 120 turns a second give 117 frames a second of 3 rows each, and the last one comes 3 ms after the hand. Bad: the same hand in a long session on a wide screen gives 24 frames a second, with steps of up to 27 rows, and the text still moves 85 ms after it. Both windows look the same in an image.
+
 ## The way back
 
 - Each view that he opens has a way back at the place where he looks, and it takes him where he was: the same row, the same scroll, the same fold.
