@@ -118,7 +118,7 @@ def rests(texts, Walk):
   if w.replies_open(): return "an agent that answered is asked again, only to sort the message"
   w.say(""); w.settle()
   if told("stands on no list") != 1: return f"a message that was passed over is told {told('stands on no list')} times"
-  w.does("await wish('message 1'); await wish('of ada'); await wish('')")
+  w.does("await wish('message 1'); await wish('of ada'); await wish(''); say('kept')")
   if told("You rest") != 1 or not w.replies_open(): return f"an agent that rests with two wishes open is asked {told('You rest')} times"
   w.does("say('it is blocked')")
   if w.replies_open(): return "an agent that says what blocks it is asked again"
@@ -154,7 +154,7 @@ def lasts(texts, Walk):
 
 def noted(texts, Walk):
   """A note on a message that was passed over waits while the past is forgotten. It is not the list, so the list is told again."""
-  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish('')")
+  w = _begun(texts, Walk); w.say(""); w.settle(); w.does("await wish('message 0'); await wish('of ada'); await wish(''); say('kept')")
   if w.replies_open(): w.does("say('noted')")
   w.say(""); w.settle(); w.does("say('hello')")
   if "stands on no list" not in str(w.furb.inbox): return "no note waits, so this proves nothing"

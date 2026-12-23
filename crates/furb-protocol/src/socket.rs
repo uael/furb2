@@ -92,6 +92,10 @@ pub(crate) const fn word(may: May) -> &'static str {
   }
 }
 
+pub(crate) fn asking(answer_type: &str, crafted: bool) -> May {
+  if crafted || answer_type.contains('(') { May::Command } else { May::Speak }
+}
+
 pub(crate) fn person(word: &str) -> Result<String, String> {
   let plain = word.strip_prefix('@').unwrap_or(word);
   let fits = plain.starts_with(|sign: char| sign.is_ascii_alphanumeric()) && plain.chars().all(|sign| sign.is_ascii_alphanumeric() || "._-".contains(sign));
