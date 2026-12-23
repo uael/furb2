@@ -558,7 +558,37 @@ call names that are gone, so furb refuses it and says so (88). To keep old names
   10,000 lines of Rust is for what a person runs.
 - **When the long ones run.** After the short ones held, and on main after each landing. They wait by the clock, so three at once at most.
 
-### 28. What comes from elsewhere
+### 28. Memory
+
+His words: "every alloc count, Allocator is stabilized, use arenas  and custom allocators adapted to each need, no global allocator".
+
+| Option | Weight | Why |
+|---|---|---|
+| **Borrow first, then memory that fits the work. The global allocator stays under what lives as long as a session, and under the crates of others** | 88 | A borrow needs no memory at all. What is left is of two kinds: all of it ends with a step, or it comes again and again. |
+| Each value in an allocator of its own | 35 | On stable `String`, `HashMap` and `Rc` take none, and neither do SQLite, serde_json and wasmtime. A message would lose some 9 of its 28 calls, for a copy of each such type in our code. |
+| Another global allocator | 0 | He refuses it, and it makes each call cheaper where the call itself should go. |
+
+- What ends with a step of the window stands in an arena that the next step finds again. Nothing in it is freed alone.
+- The work of the loop of a session takes a place that is free, so work that comes again takes no new memory.
+- A row of the log goes from the page of SQLite into the bytes for the client. The answer of an agent is read where it stands in its memory, and
+  a snapshot is read straight into it.
+- A test counts each call of the global allocator, also those of the crates, and holds it to a bound from both sides (90): more than three
+  calls under the bound fail too, since a needless copy would pass there. A bound from above alone (55) lets the count grow back.
+
+| Path | Calls at most | Counted | Of these in the crates of others |
+|---|---|---|---|
+| A message, from the socket to the log, the agent and back | 29 | 28 | 19 |
+| A step with a call and its end | 63 | 62 | 39 |
+| A key in the window | 19 | 18 | 18 |
+
+- An open is told and has no bound (74): some 6,200 calls and 2.7 MB, nearly all to read the settings and the kits. That number moves with each
+  setting, so a bound (52) would fail for changes that waste nothing.
+- `cargo xtask check counts` holds each path to its bound, and `cargo xtask check counts:key` tells also the lines that take the most for a key. It is
+  a check of its own (85), since a kit or the engine moves a count as well, and the tests of the crates run only when Rust changed (60).
+- A round of a message waits for the answer to its own line. When it waited for any entry, one that a kit said at the start let several lines
+  arrive at once, so the count was 21 or 24 by chance.
+
+### 29. What comes from elsewhere
 
 Each kit here reaches out by a command of its own program, so the core got no door for any of them, and `furb:kits/<name>` shows all of it.
 

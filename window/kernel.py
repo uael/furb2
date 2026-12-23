@@ -18,6 +18,6 @@ def step(data):
   tree = furb.draw()
   asyncio._set_running_loop(None)
   clocks = [t for t in (furb.me.due, loop.timers[0][0] if loop.timers else None) if t is not None]
-  text = json.dumps({"calls": furb.out, "waits": tree, "clock": min(clocks, default=None)})
+  text = json.dumps({"calls": [[*call, None, None][:3] for call in furb.out], "waits": tree, "clock": min(clocks, default=None)})
   furb.out.clear()
   return text.encode()

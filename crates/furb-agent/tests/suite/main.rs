@@ -25,27 +25,27 @@ fn a_sandbox_goes_on_from_its_snapshot_and_a_loop_is_cut_with_its_name() {
     let created = interpreter.boot(&texts()).await.unwrap();
 
     let mut one = interpreter.wake(&created, 0).await.unwrap().with_fuel(FUEL);
-    one.step(1.0, 1, r#"["created","agent1","script"]"#).await.unwrap();
+    one.step(1.0, 1, r#"["created","agent1","script"]"#.as_bytes()).await.unwrap();
     let snapshot = one.memory().to_vec();
     let answer = r#"["done","reply3",["answer(1 + 1)",10],null]"#;
-    let asked = one.step(2.0, 2, ASKED).await.unwrap();
-    assert!(asked.calls.iter().any(|call| call.get().starts_with(r#"["reply", "ask2""#)), "{asked:?}");
-    let said = one.step(3.0, 4, answer).await.unwrap();
-    assert!(said.calls.iter().any(|call| call.get() == r#"["answer", "ask2", "ask2", 2]"#), "{said:?}");
+    one.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
+    assert!(one.said().unwrap().calls.get().starts_with(r#"[["reply", "ask2""#), "{:?}", one.said());
+    one.step(3.0, 4, answer.as_bytes()).await.unwrap();
+    assert!(one.said().unwrap().calls.get().contains(r#"["answer", "ask2", "ask2", 2]"#), "{:?}", one.said());
 
     let mut two = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
-    two.step(2.0, 2, ASKED).await.unwrap();
-    two.step(3.0, 4, answer).await.unwrap();
+    two.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
+    two.step(3.0, 4, answer.as_bytes()).await.unwrap();
     assert!(one.memory() == two.memory(), "the same events gave another memory");
 
     let mut late = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
-    late.step(2.0, 2, ASKED).await.unwrap();
-    late.step(3.5, 4, answer).await.unwrap();
+    late.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
+    late.step(3.5, 4, answer.as_bytes()).await.unwrap();
     assert!(one.memory() != late.memory(), "another time gave the same memory, so the comparison proves nothing");
 
     let mut cut = interpreter.wake(&snapshot, 0).await.unwrap().with_fuel(FUEL);
-    cut.step(2.0, 2, ASKED).await.unwrap();
-    let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#).await.unwrap_err();
+    cut.step(2.0, 2, ASKED.as_bytes()).await.unwrap();
+    let why = cut.step(3.0, 4, r#"["done","reply3",["while True: pass",10],null]"#.as_bytes()).await.unwrap_err();
     assert!(matches!(&why, Stopped::Cut { program, .. } if program == "reply3"), "{why:?}");
   });
 }
