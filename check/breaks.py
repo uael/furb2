@@ -80,7 +80,7 @@ class Play(Session):
     [got] = self.send({"key": f"allow {who} {may} {time.monotonic()}", "to": "main", "command": f"/allow {who} {may}"})
     law(got.get("text") == f"@{who} may {may} now", got)
 
-  def told(self, line):
+  def gives(self, line):
     """Give a command, for its answer."""
     [got] = self.send({"key": f"{line} {time.monotonic()}", "to": "main", "command": line})
     law("row" in got, got)
@@ -438,21 +438,21 @@ def rights(s):
 def keys(s):
   """A key of a guest opens this session alone and names one person, nobody is invited with a key that cannot be his, and his key goes once no session wants him."""
   file, key = s.folder / "h/authorized_keys", lambda who: f"ssh-ed25519 {hashlib.sha256(who.encode()).hexdigest()}"
-  for line, why in ("bob", "give his public key"), ("bob ssh-ed25519 short", "no public key"): law(why in s.told(f"/invite {line}"), line, s.said("say"))
+  for line, why in ("bob", "give his public key"), ("bob ssh-ed25519 short", "no public key"): law(why in s.gives(f"/invite {line}"), line, s.said("say"))
   law(not file.exists() and not s.rows("select 1 from entry where kind = 'right'"), "a wrong key let somebody in")
-  got = s.told(f"/invite bob {key('bob')} bob@home may=read")
+  got = s.gives(f"/invite bob {key('bob')} bob@home may=read")
   law("bob comes in with:\n    furb " in got and f":{s.work.resolve()}\n" in got, got)
   text = file.read_text()
   law(text.startswith('restrict,command="env FURB_HOME=') and text.endswith(f"/furb' socket bob\" {key('bob')} furb:bob\n") and text.count("\n") == 1 and file.stat().st_mode & 0o777 == 0o600, text)
-  law("comes in" in s.told("/invite bob") and "comes in" in s.told(f"/invite bob {key('bob')}") and file.read_text() == text, "the same key again gives", file.read_text())
-  law("that of bob" in s.told(f"/invite eve {key('bob')}"), "one key names two")
+  law("comes in" in s.gives("/invite bob") and "comes in" in s.gives(f"/invite bob {key('bob')}") and file.read_text() == text, "the same key again gives", file.read_text())
+  law("that of bob" in s.gives(f"/invite eve {key('bob')}"), "one key names two")
   mine = f"# mine\n{key('ada')} laptop\n"
   file.write_text(mine + text)
-  law("whole account" in s.told(f"/invite eve {key('ada')}"), "a guest comes in as the owner")
+  law("whole account" in s.gives(f"/invite eve {key('ada')}"), "a guest comes in as the owner")
   got = s.answer(s.ask("a", f"try: got = await invite('dan {key('dan')}')\nexcept Refused as why: got = str(why)\nanswer(got)"))
   law("only a person gives a right" in got and file.read_text() == mine + text, "an agent let somebody in:", got)
   s.allow("bob", "nothing")
-  law("eve comes in" in s.told(f"/invite eve {key('eve')}"), "no key comes after another")
+  law("eve comes in" in s.gives(f"/invite eve {key('eve')}"), "no key comes after another")
   law("furb:bob" not in file.read_text() and file.read_text().startswith(mine) and file.read_text().endswith("furb:eve\n"), "the file of keys holds", file.read_text())
 
 @case
@@ -812,7 +812,7 @@ def owner(s):
       s.until("command", 20, lambda: any(name.startswith("bash") for _, name in s.calls())); s.again()
     told = s.until("end of the command", 20, lambda: len(all_ := [said for said in s.said("say") if said[3] == name]) == 2 and all_)
     [bash] = [f"bash{row}" for row, said in s.rows("select row, said from entry where kind = 'bash'") if json.loads(said)[1] == name]
-    law([said[1:] for said in told] == [[name, "@check", name, "done"], [name, "@check", name, f"{bash}: ok"]], "he is told", told)
+    law([said[1:] for said in told] == [[name, f"@{ME}", name, "done"], [name, f"@{ME}", name, f"{bash}: ok"]], "he is told", told)
   s.rest()
   law(not s.said("reply"), "a model was asked", s.said("reply"))
 
