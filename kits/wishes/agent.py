@@ -130,11 +130,11 @@ async def wish(words, rule=False, source="", of="", everywhere=False):
   return id
 
 async def _proof(command, cwd):
-  """Its exit code is the verdict, also of a test or a grep, whose exit 1 is an answer to everyone else."""
+  """Its exit code is the verdict, also where bash raises nothing: a search that finds nothing, or a pipe that was cut."""
   was, me.cwd = me.cwd, cwd
   try: run = bash(command)
   finally: me.cwd = was
-  if (got := await run).code not in (0, 141): raise Refused(f"exit {got.code}: {command[:200]}")
+  if (got := await run).code: raise Refused(f"exit {got.code}: {command[:200]}")
   return got
 
 async def prove(id="", command=""):
