@@ -13,7 +13,7 @@ use furb_config::{Config, Known, Mark, Shipped, stamp};
 use furb_agent::{Interpreter, Sandbox, Start, Stopped};
 use furb_machine::files;
 use futures_executor::block_on;
-use draw::Painter;
+use draw::{Painter, still};
 use lines::Lines;
 use program::Program;
 use sent::Sent;
@@ -266,11 +266,17 @@ fn settings(here: &Here<'_>) -> Config {
 
 /// The texts of a window, with each file of them as it stood before it was read. A kit whose `window.py` is missing can still get one.
 fn texts(here: &Here<'_>, config: &Config) -> Result<(Texts, Vec<Stamp>)> {
-  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py", "window/widgets.py"].map(|name| here.shipped.root.join(name));
-  let stamps = base.iter().cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
-  let [kernel, over, window, parts] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
+  let root = &here.shipped.root;
+  let base = ["interpreter/kernel.py", "window/kernel.py", "window/window.py"].map(|name| root.join(name));
+  let folder = root.join("window");
+  let mut own: Vec<PathBuf> = fs::read_dir(&folder).map_err(Fault::at(&folder))?.flatten().map(|one| one.path()).filter(|path| path.extension().is_some_and(|end| end == "py") && !base.contains(path)).collect();
+  own.sort_by_key(|path| (!path.ends_with("widgets.py"), path.clone()));
+  let stamps = base.iter().chain(&own).cloned().chain(config.running().map(|kit| kit.folder.join("window.py"))).map(|path| (stamp(&path), path)).map(|(was, path)| (path, was)).collect();
+  let [kernel, over, window] = base.map(|path| fs::read_to_string(&path).map_err(Fault::at(&path)));
   let base = json!([kernel? + &over?, window?, []]).to_string();
-  let kits = [("furb".to_owned(), parts?)].into_iter().chain(Shipped::windows(config)?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
+  // Each file of furb begins with its name, so a fault says where it stands.
+  let code = own.iter().map(|path| Ok(format!("\u{c}{}\n{}", path.file_name().unwrap_or_default().display(), fs::read_to_string(path).map_err(Fault::at(path))?))).collect::<Result<String>>()?;
+  let kits = [("furb".to_owned(), code)].into_iter().chain(Shipped::windows(config)?).enumerate().map(|(at, (name, code))| (name, (at, code))).collect();
   Ok((Texts { base, kits }, stamps))
 }
 
@@ -541,7 +547,7 @@ impl Window<'_> {
         let (many, place, at) = self.presses;
         let many = if place == (y, x) && now() - at < TWICE { many % 3 + 1 } else { 1 };
         self.presses = (many, (y, x), now());
-        if many > 1 && (name.is_empty() || name.starts_with("tell ")) {
+        if many > 1 && still(&name) {
           self.painter.take(y, x, many == 3);
         } else {
           self.painter.mark(caret.is_none().then_some((y, x)));
@@ -586,8 +592,8 @@ impl Window<'_> {
   fn moved(&mut self) -> Result<Option<Value>> {
     let new = self.painter.hover(self.held.is_none().then_some(self.pointer.at));
     let name = self.painter.over();
-    let (still, caret) = (name.is_empty() || name.starts_with("tell "), name.starts_with("caret "));
-    let cursor = if caret { "text" } else if still { "default" } else { "pointer" };
+    let caret = name.starts_with("caret ");
+    let cursor = if caret { "text" } else if still(name) { "default" } else { "pointer" };
     if self.held.is_none() && cursor != self.pointer.cursor {
       self.pointer.cursor = cursor;
       self.term.write(format!("\x1b]22;{cursor}\x1b\\").as_bytes())?;

@@ -20,7 +20,7 @@ so a run that was cut goes on. A fault stays for its tree, also when a later run
 # /// script
 # requires-python = "==3.14.*"
 # [tool.furb.accept]
-# when = "change"
+# when = "commit"
 # reads = []
 # args = ["--control"]
 # ///
