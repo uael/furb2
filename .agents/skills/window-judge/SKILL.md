@@ -44,7 +44,7 @@ $eye a.py 'keys=go<enter>' 'until=It is done' count=1 png=now.png
 | How does each state look, where do I look closer? | `panel=NAME` after each, then `panels=O.png`. `sheet=O.png` for each width and both papers |
 | Can he reach his goal, and by odd ways too? | `$eye flow NAME`, `$eye odd NAME`. A flow is a file of `check/flows/` |
 | What breaks when he leaves the path? | `$eye chaos 1-20 out=FOLDER`. It gives the shortest steps that break each law |
-| Is it better than another program? | `$eye beside O.png furb opencode STEP...` |
+| Where may another program be better? | `$eye beside O.png furb opencode STEP...`. It draws both itself, so the verdict needs what a terminal showed |
 
 A law that it prints as broken is a fault. That it prints none says nothing about beauty: for that open an image.
 
@@ -113,7 +113,7 @@ Look at each image for long. Do this in this order and write each answer down, s
 | S11 | Is what supports quieter than his words and the answer, also in grey, and still readable? Tips, times, results, and programs that ended support. The contrast is 3 to 1 at least for a time, a hint, a thought and a word that only goes with another, and 4.5 to 1 for all else, such as a folder, a limit or a state | B |
 | S12 | From 110 columns on, does the width show the context as a share with its bar, and who works when there are two? Is the page neither tight nor loose, as in `density.png`? | B |
 | S13 | A view, a list, a dialog: is it the same product as the main page, with its edges, top, foot, words and way back? | B |
-| S14 | With the same moment of another program beside it: does this one win or equal it in finish? With no such image: `not seen` | B |
+| S14 | With the same moment of another program beside it, both as a real terminal showed them: does this one win or equal it in finish? With no such image: `not seen` | B |
 
 **The verdict follows from the answers**, so two judges reach the same one:
 - a "no" with weight A: **not ready**;
@@ -179,7 +179,7 @@ One act that works alone proves nothing on two together. Keep each walk that bro
 
 ## Beside others
 
-Put the same moment of another program beside yours: its first screen, a long answer, six commands at once, a question, a failure, a diff, its list of commands. For each say who wins, by which detail, and what you do about it. Look at opencode for the calm of its greys and its light on what works, at Claude Code for how it shows work and asks, at Codex for its narrow form, at Pi for commands and their output, and at desktop programs such as Figma for power behind a simple face. Take the level and never the look.
+Put the same moment of another program beside yours: its first screen, a long answer, six commands at once, a question, a failure, a diff, its list of commands. Compare what a terminal showed and never a drawing: an image counts when a real terminal drew the real program at work, at the size, font and moment of ours. A dump of text, or an image that our own code draws from cells as `beside` does, only says where to look. For what moves, such as a scroll, a reply that streams, a menu that opens, a spinner or a new size, take frames of both with their times. Open each pair at full size. For each say who wins, by which detail, and what you do about it. Look at opencode for the calm of its greys and its light on what works, at Claude Code for how it shows work and asks, at Codex for its narrow form, at Pi for commands and their output, and at desktop programs such as Figma for power behind a simple face. Take the level and never the look.
 
 ## Before you say that it is right
 

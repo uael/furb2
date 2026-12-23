@@ -37,7 +37,7 @@ Load the skill `window-widget` before you write a widget here, and `window`, `wi
 
 ## Prove it
 
-In a copy of the tree, which for a change of Python alone is `git clone --local` (3 s, no build) with the furb of `target/ready`: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`.
+In a copy of the tree, which for a change of Python alone is `git clone --local` (3 s, no build) with the furb of `target/ready`: `FURB_ROOT=<copy> FURB_BIN=<the file furb>`, for `check/eye.py`, `check/smooth.py` and `check/window.py` alike. A whole run of `check/window.py` tells its faults only at its end and between long lines, so write it to a file and search that for `FAULT` and `NOT SEEN`. Give several names as words of their own, `check/window.py side context`: one that no scenario has ends the whole run with a `KeyError`. Play a red one on a clone of main too, before you seek its cause in your change.
 
 **When a window computes all the time or opens slowly**, `check/frame.py` names the widget: `keep` writes down what a real session tells a window, and it plays these lines into the widgets of a tree with a profile. `sample` shows only the sandbox. A session at rest shows no such fault: it took a real one with 500 open calls and 16 agents. From a clone, `keep` needs `FURB_BIN` too. A window that is open says itself whether it rests: its `ps -o time=` twice, some seconds apart, and at rest nearly each look of `sample` stands in `poll`.
 
