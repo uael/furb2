@@ -1,5 +1,5 @@
 about = "Writes down what the work taught, before your past shrinks."
-default = false  # whether each mind runs it from its start
+default = false  # whether each agent runs it from its start
 
 [settings.skill]
 type = "text"

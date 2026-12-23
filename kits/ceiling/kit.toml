@@ -1,12 +1,12 @@
-about = "Bounds what a mind may spend, and lets a person hold it."
-default = false  # whether each mind runs it from its start
+about = "Bounds what an agent may spend, and lets a person hold it."
+default = false  # whether each agent runs it from its start
 
 [settings.usd]
 type = "number"
 default = 0
-about = "How many dollars each mind may spend at list price before a person is asked, or 0 for no bound"
+about = "How many dollars each agent may spend at list price before a person is asked, or 0 for no bound"
 
 [settings.tokens]
 type = "number"
 default = 0
-about = "How many tokens that came from no cache each mind may spend before a person is asked, or 0 for no bound"
+about = "How many tokens that came from no cache each agent may spend before a person is asked, or 0 for no bound"

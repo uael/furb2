@@ -1,21 +1,21 @@
-"""ceiling: what a mind may spend, and a hold that a person ends."""
+"""ceiling: what an agent may spend, and a hold that a person ends."""
 
 def ceiling(usd: float = 0, tokens: int = 0):
   """What you may spend from now on, in dollars or in tokens that came from no cache. Once it is spent a person is asked, and no model before he answers. 0 is no bound."""
   me.may, me.spent, me.began = [usd, tokens], [0, 0], loop().row
 
 def pause(why="a person asked for it"):
-  """Hold this mind: no model is asked before a person says how it goes on. What runs goes on."""
-  def told(said): prompts["room"].news = True; say("pause", f"You were held: {why}. Now: {said}")
+  """Hold this agent: no model is asked before a person says how it goes on. What runs goes on."""
+  def told(said): asks["room"].unread = True; to_inbox("pause", f"You were held: {why}. Now: {said}")
   _hold(f"{me.name} is held: {why}. How does it go on?", "str", told)
 
-# What follows is in no text that you read at your start. await read("furb:kits/ceiling/mind.py", span()) shows it.
+# What follows is in no text that you read at your start. await read("furb:kits/ceiling/agent.py", span()) shows it.
 
-def _hold(text, shape, made):
-  """An act that comes first: while it is open no model is asked, and each window shows who can act."""
-  if not any(a.first and a.what[1][0] == "@people" for a in acts.values()): act("prompt", "@people", shape, text, [], made=made, first=True)
+def _hold(text, answer_type, made):
+  """A call that comes first: while it is open no model is asked, and each window shows who can act."""
+  if not any(a.before_reply and a.what[1][0] == "@people" for a in calls.values()): call("ask", "@people", answer_type, text, [], made=made, before_reply=True)
 
-@on("born")
+@on("created")
 def _begun(*_): ceiling(*getattr(me, "may", (settings["usd"], settings["tokens"])))  # a copy may spend what its source may, from zero
 
 @on("done")
