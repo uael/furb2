@@ -792,6 +792,7 @@ def colors(w):
 
 # A window with such a kit breaks the rule of the scenario, so the scenario must see it.
 PLANTS = {
+  "people": '@widget("talk")\ndef unsigned(i): return text(i.text)\n',
   "draws": '@wrap("top")\ndef torn(top): return column(text("  ╭─A TITLE──╮"), top)\n',
   "mouse": '@wrap("program")\ndef dead(node, item):\n  def bare(x):\n    if isinstance(x, dict): x.pop("on", None)\n    if isinstance(x, list): [bare(y) for y in x]\n    return x\n  return bare(node)\n',
   "copies": '@wrap("talk")\ndef gutter(node, item): return row(text("\\n".join("|" * 40), w=2), box(node, edge="none", grow=True))\n',

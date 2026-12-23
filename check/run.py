@@ -80,6 +80,16 @@ def judge(base, where, see):
   holds(work, run(work), 0, "done\n", "$ cat out.txt")
   if text(work / "more.txt") != "hello\nhello\n": see(f"answer: more.txt holds {text(work / 'more.txt')!r}")
 
+  if not where.box:  # with git a kit keeps the files around each reply, and a kit of the case fails
+    work = case(base, "kept", 'await bash("echo mine")\nanswer("done")')
+    subprocess.run(["git", "init", "-q", work], check=True)
+    (work / ".furb/kits/scripted/agent.py").write_text('@on("ask")\ndef lost(*words): call("read", "/nowhere/at-all", me.cwd)\n')
+    got = run(work)
+    holds(work, got, 0, "done\n", "$ echo mine")
+    if not (work / ".git/furb").is_dir(): see("kept: no kit kept the files, so nothing here shows that its script is not told")
+    if got.stderr.count("$ ") != 1 or "GIT_" in got.stderr: see(f"kept: it tells the calls of kits: {got.stderr[-1500:]!r}")
+    if got.stderr.count("/nowhere/at-all") != 1: see(f"kept: it does not tell once what a kit could not do: {got.stderr[-1500:]!r}")
+
   work = case(base, "killed", f'await bash({KILL!r})\nanswer("survived")')
   holds(work, run(work), 0, "survived\n")
   if (text(work / "kills"), text(work / "once")) != ("killed\n", "once\n"): see(f"killed: kills {text(work / 'kills')!r}, once {text(work / 'once')!r}")
@@ -146,7 +156,7 @@ def reached(base, where, see, made):
   def stopped(client, name):
     try: _, err = client.communicate(timeout=60)
     except subprocess.TimeoutExpired: client.kill(); return see(f"reached: {name} waits on after it was stopped")
-    if client.returncode != 1 or "it was stopped" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
+    if client.returncode != 1 or "was told to stop this ask" not in err: see(f"reached: {name} ended with {client.returncode}, {err[-300:]!r}")
   longs = 'await bash("echo > started; sleep 20; echo > late")\nanswer("never")'
 
   work, away = made("long", longs), made("away", 'answer("begun")')

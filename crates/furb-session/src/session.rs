@@ -495,6 +495,11 @@ impl Session {
       if self.known(&event)? {
         continue;
       }
+      // A command can come before the agent had told its commands.
+      if event.client.is_some() && kind(&event.said) == "command" && let Ok((_, _, line)) = serde_json::from_str::<(IgnoredAny, IgnoredAny, Cow<str>)>(&event.said) && let Some(why) = self.refuses(&line) {
+        self.tell(&event, Err(why));
+        continue;
+      }
       if event.settles.is_empty() || event.settles.iter().any(|call| self.open.contains_key(call)) {
         return Ok(Some((event, cuts)));
       }
@@ -917,7 +922,7 @@ impl Session {
 
   /// Each ask and each command of which something goes on here, by its name.
   fn busy(&self) -> Result<BTreeSet<String>> {
-    let waits: BTreeMap<String, IgnoredAny> = serde_json::from_str(&self.waits.now)?;
+    let waits: BTreeMap<String, &RawValue> = serde_json::from_str(&self.waits.now)?;
     let by = self.open.values().filter_map(|said| call::by(said)).filter(|name| name.starts_with("command") || name.starts_with("ask"));
     Ok(waits.into_keys().chain(by).collect())
   }
@@ -978,7 +983,7 @@ impl Session {
       _ if line.get("why").is_some() => Err(line.get("why").and_then(Value::as_str).unwrap_or_default().to_owned()),
       _ if line.get("answered").is_some() => Ok(line.get("value").cloned().unwrap_or_default()),
       _ if line.get("kept").is_some() && kind == "ask" => return Ok(false),
-      _ if line.get("kept").is_some() => Ok(line.get("agent").cloned().unwrap_or_default()),
+      _ if line.get("kept").is_some() => Ok(line.get("agent").or_else(|| line.get("text")).cloned().unwrap_or_default()),
       Some((_, seen)) if line.get("seen").is_some() => Ok(seen.clone()),
       _ => return Ok(false),
     };
