@@ -113,7 +113,7 @@ def bash(command, stdin="", timeout=600, ok=(0,), show=None):
 def read(path, show=None):
   """The Text of a file, or the names in a folder. Your program holds all of it, and you read the lines that show picks: none without one."""
   return call("read", path, me.cwd, made=lambda got: Text(path, got), show=show)
-def write(path, text=None):
+def write(path, text: str = None):
   """write(text) puts a changed Text in place and shows what changed. write(path, text) makes a file. It replaces only what yours was made from."""
   if text is None: path, text = path.path, path
   old = text
@@ -661,7 +661,7 @@ async def _play(name, code):
   return got
 
 def _call(name, rest):
-  """Call a function with the words of a line. key=value stands before or after the others, and the last of those takes the rest."""
+  """Call a function with the words of a line. key=value stands before or after the others. Each of the rest takes one word while another must follow, and so does a name or a number before a text. Else it takes all that is left."""
   f = _actions().get(name)
   if not f: raise Refused(f"no command has the name /{name}")
   all_, given = _words(f), {}
@@ -669,10 +669,12 @@ def _call(name, rest):
   while m := re.match(rf"({key})=(\S*)(\s+|$)", rest) or re.search(rf"(?:^|\s+)({key})=(\S*)()$", rest):
     given[m[1]] = m[2]
     rest = rest[m.end():] if m.start() == 0 else rest[:m.start()]
-  plain = [p for p, _ in all_ if p.name not in given and p.kind is not p.KEYWORD_ONLY]
-  takes = [p for p in plain if p.default is p.empty] or plain
-  if rest and not takes: raise Refused(f"/{name} takes no more words, and not {rest!r}")
-  given |= zip([p.name for p in takes], rest.split(None, len(takes) - 1) if rest else [])
+  plain = [(p, t) for p, t in all_ if p.name not in given and p.kind is not p.KEYWORD_ONLY]
+  while rest:
+    if not plain: raise Refused(f"/{name} takes no more words, and not {rest!r}")
+    (p, t), *plain = plain
+    more = any(q.default is q.empty or q.default is None and k is str for q, k in plain) or plain and plain[0][1] in (str, int, float) and (t in (bool, int, float) or p.name in ("id", "to", "name", "key", "label"))
+    given[p.name], rest = (rest.split(None, 1) + [""])[:2] if more else (rest.removeprefix(p.name + "="), "")
   return f(**{p.name: _typed(p.name, t, given[p.name]) for p, t in all_ if p.name in given})
 
 def _typed(name, kind, said):
