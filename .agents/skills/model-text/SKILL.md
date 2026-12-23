@@ -100,7 +100,7 @@ Cut in this order: what stands twice, what the code says, what changes no act, t
 
 You cannot read your own text as new. So:
 1. Write down what a right reader does with it, before you see one.
-2. Give a small real task, in the words that a person would use, to a fresh model with the text and to one without it. Two runs of each at least, since one run differs from the next by chance.
+2. Give a small real task, in the words that a person would use, to a fresh model with the text and to one without it. Two runs of each at least, since one run differs from the next by chance. To repair a text that an agent took wrong, play the very message that showed it, from the log of that session and in a copy of its folder: the same words behind a small task of ours broke in 0 of 6 runs, the real message in 2 of 4. Then play the new text until chance cannot explain it, such as 10 runs.
 3. Judge what they did, by the log and the files, and not what they say that they did.
 4. Ask the one with the text which line made it hesitate, and which it did not need. Repair the first, and look twice at the second.
 5. Try the last form on a second model.

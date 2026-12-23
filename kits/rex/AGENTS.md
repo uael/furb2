@@ -25,3 +25,10 @@ A number behind a way is its weight, and the skill `design` says how one is take
 - A stand-in for `rex` works in the folder of the program that it serves: a lock file of the same name let both wait for each other for ever.
 - `uv run -q --no-project kits/rex/real.py FOLDER` plays the whole way on the real Rex, in some 15 s, and draws the tab. Look at that image after each change of what a pane shows.
 - A session that no app shows has panes of 80 by 25 cells, whatever its layout says, so a window there opens tabs alone. `rex block call -s B -b B resize` gives a pane its size, and `rex capture --format=vt` its screen with the colors.
+
+## What Rex takes from a program, seen on 1.0.1
+
+- The status by OSC 7501: a tab that is not in front shows it, the list of sessions too, and with the setting "Show system notifications" of Rex macOS tells it while Rex is in the background. `msg=` in base64 is what the person reads there, at most 2,048 bytes and with no sign of control. `kind=question` belongs to `blocked` alone.
+- OSC 9 and OSC 777 are notifications of macOS by a setting of their own. A program that sends OSC 9 and the status tells one question twice, so OSC 9 is for a terminal that does not answer `OSC 7501 ; ?`.
+- Images by the graphics protocol of Kitty: `a=q` is answered with OK, also in a session that no app shows. `CSI 16 t` gives the pixels of a cell.
+- The pages of Rex are Markdown with `.md` behind their address, and `docs/search.json` holds each section. `strings` on the program floods what an agent reads.
