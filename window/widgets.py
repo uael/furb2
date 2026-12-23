@@ -75,7 +75,7 @@ def room():
   if where.at is None: seen, skip = [*items, *sent], 0
   else: seen, skip = items[:where.at + 1], where.skip
   if len(seen) < 2 * me.height and me.empty < 3: more()  # a view that has little does not read the whole log for it, until a person scrolls
-  old = [["old", text(("… older messages are on their way" if me.asking else "… older messages", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
+  old = [["old", text(("… more is on its way" if me.asking else "… more above", "faint"), lead="  ")]] if len(seen) < 2 * me.height and behind() else []
   tall, below = spanned()
   total, high = sum(tall), max(me.height - 6, 1)
   bar = {"bar": [max(total - below - high, 0), high, max(total, high + 1)]}  # it is drawn once there is more than the screen holds
