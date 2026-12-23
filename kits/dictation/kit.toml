@@ -1,0 +1,32 @@
+about = "Hold the space bar and speak: your words stand in the input as you say them, in the language that you choose."
+default = true  # its hint shows only where it can work: with a key of OpenRouter and a microphone
+
+[settings.language]
+type = "text"
+default = "English"
+about = "The language that your words are written in, whichever you speak. Empty keeps the one that you speak"
+
+[settings.words]
+type = "list of texts"
+default = []
+about = """Your own words, each with what is heard in its place, such as ["kubectl: cubectl, cube cuttle", "furb: firm"]"""
+
+[settings.final]
+type = "text"
+default = "elevenlabs/scribe-v2"
+about = "The model of OpenRouter that writes the exact words"
+
+[settings.live]
+type = "text"
+default = "microsoft/mai-transcribe-2.5"
+about = "The fast one that guesses while you speak. Empty shows no words before the release"
+
+[settings.translator]
+type = "text"
+default = "google/gemini-3.5-flash-lite"
+about = "The model that writes the words in your language, as you would have typed them. Empty leaves them as spoken"
+
+[settings.microphone]
+type = "text"
+default = ""
+about = "A WAV file of 16 kHz that plays in place of the microphone, for a check"
