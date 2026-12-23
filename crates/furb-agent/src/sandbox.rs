@@ -1,6 +1,6 @@
 //! One living Python, and how words pass into it and out of it.
 
-use crate::{Fault, Said, Stopped, exports::{Export, Exports, Host}, fault::interpreter};
+use crate::{Said, Stopped, exports::{Export, Exports, Host}};
 use std::{io::{Cursor, Write as _}, ops::Range};
 use wasmtime::Store;
 
@@ -22,10 +22,6 @@ impl Sandbox {
 
   pub(crate) fn memory(&self) -> &[u8] {
     self.exports.memory.data(&self.store)
-  }
-
-  pub(crate) fn put(&mut self, at: usize, bytes: &[u8]) -> Result<(), Fault> {
-    self.exports.memory.write(&mut self.store, at, bytes).map_err(interpreter)
   }
 
   pub(crate) fn said(&self) -> Result<Said<'_>, Stopped> {
