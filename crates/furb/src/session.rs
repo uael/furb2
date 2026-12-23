@@ -10,10 +10,11 @@ use crate::{
   job::{self, How, Spec},
   log::{Event, Log, Open, PAGE, Past, STOP, Saved, Step, kind},
   look::{self, Look},
-  shipped::{self, Run, Shipped, Texts},
+  shipped::{self, Run, Shipped, Texts, renewal},
 };
 use compio::{net::{UnixListener, UnixStream}, runtime::spawn_blocking, time::sleep};
 use futures_util::{FutureExt as _, StreamExt as _, select_biased, stream::FuturesUnordered};
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json, value::RawValue};
 use std::{collections::{BTreeMap, BTreeSet, VecDeque}, fs, hash::{DefaultHasher, Hasher as _}, io, future::pending, mem, path::PathBuf, pin::pin, rc::Rc, time::{Duration, SystemTime, UNIX_EPOCH}};
 
@@ -50,6 +51,9 @@ pub(crate) struct Image {
   guest: Rc<Guest>,
   pages: Vec<(usize, Vec<u8>)>,
   size: usize,
+  /// When the next timer in these pages is due.
+  clock: Option<f64>,
+  chance: i64,
   past: Vec<Past>,
 }
 
@@ -117,6 +121,32 @@ pub(crate) struct Session {
   looked: f64,
   clients: BTreeMap<u64, Client>,
   came: u64,
+  /// Each file that is written now, so two writes of one file never meet.
+  writes: BTreeMap<String, Turns>,
+}
+
+/// A step that was cut: its row, how often its event was cut before, the program that ran, and what is told of it.
+struct Undone {
+  row: i64,
+  cuts: u8,
+  program: String,
+  told: String,
+}
+
+/// The writes of one file, one after the other.
+struct Turns {
+  now: Name,
+  later: VecDeque<(Name, Task)>,
+}
+
+/// The state of a write.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(untagged)]
+enum Written {
+  /// The change, known whole: the file, the digest of what stood there, and that of the new text. A kill can have left either.
+  Planned(PathBuf, Option<String>, String),
+  /// What its mind had last seen there when it made the act. What it sees while the write waits for its turn gives no new right.
+  Seen(Option<String>),
 }
 
 #[expect(clippy::disallowed_methods, reason = "the one place where a session reads the clock")]
@@ -215,7 +245,7 @@ async fn run(task: Task) -> Done {
 
 /// A heap from its saved pages, brought to its last event. Each act of the past must come out as the log holds it.
 async fn opened(from: Image) -> Result<Opened> {
-  let Image { base, texts, guest, pages, size, past } = from;
+  let Image { base, texts, guest, pages, size, mut clock, chance, past } = from;
   let mut image = match fs::read(&base) {
     Ok(image) => image,
     Err(_) => {
@@ -229,11 +259,9 @@ async fn opened(from: Image) -> Result<Opened> {
     let place = image.get_mut(at * PAGE..at * PAGE + page.len()).ok_or_else(|| Fault::Refused(format!("page {at} stands past its heap")))?;
     place.copy_from_slice(&page);
   }
-  let mut heap = Box::new(guest.wake(&image).await?);
+  let mut heap = Box::new(guest.wake(&image, chance).await?);
   let prints = prints(&image);
   drop(image);
-  // The pages hold each timer and no word of when it is due, so a heap with no event after them hears the time.
-  let mut clock = past.is_empty().then_some(0.0);
   for event in past {
     let said = heap.step(event.at, event.row, &event.said).await.map_err(|why| Fault::Refused(format!("row {} of the past does not run again: {why:?}", event.row)))?;
     if !said.acts.iter().map(|act| act.get()).eq(event.acts.iter().map(String::as_str)) {
@@ -251,7 +279,7 @@ async fn worked(folder: PathBuf, reply: bool) -> Answer<Got> {
     let code = end.code.get();
     if reply {
       let whole = end.how == How::Lost || end.how == How::Ended && code == 0;
-      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(job::output(&folder.join("err")) + &out) };
+      return if whole { door::replied(&fs::read_to_string(folder.join("out")).map_err(|why| why.to_string())?).map(ended) } else { Err(Some(job::output(&folder.join("err"))).filter(|why| !why.trim().is_empty()).unwrap_or(out)) };
     }
     let more = if end.left { "\n[a part of it still runs after its end]" } else { "" };
     match end.how {
@@ -273,10 +301,10 @@ impl Session {
       let (_, key, value, _, file, line): (String, String, Value, Value, Option<String>, Option<usize>) = serde_json::from_str(&said)?;
       known.insert(key, (value, file.zip(line)));
     }
-    let config = Config::read(&shipped, &places, None, &known);
+    let config = Config::read(&shipped, &places, None, &known).kept(&shipped, &places);
     Ok(Self {
       log, guest, shipped, places, folder, config, known, read: 1, looked: now(), minds: BTreeMap::new(), open: BTreeMap::new(), waits: BTreeMap::new(),
-      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0,
+      commands: BTreeMap::new(), works: BTreeMap::new(), clients: BTreeMap::new(), came: 0, writes: BTreeMap::new(),
     })
   }
 
@@ -301,6 +329,9 @@ impl Session {
     }
     for mind in self.log.minds()? {
       self.dropped(&mind.name)?;
+      if mind.name != MAIN && !self.log.knows(&mind.name, "born")? && self.log.maker(&mind.name)?.is_none() {
+        self.born(&mind.name, Err("an older furb was killed before this mind was born, and nothing can begin it now: ask for a new one".to_owned()))?;
+      }
     }
     Ok(tasks)
   }
@@ -320,8 +351,7 @@ impl Session {
 
   /// Look up what model a mind has, for those who look on.
   fn know(&mut self, mind: &str) -> Result<()> {
-    let (model, used) = self.log.works(mind)?;
-    self.works.insert(mind.to_owned(), json!({"model": model, "used": used}));
+    self.works.insert(mind.to_owned(), serde_json::from_str(&self.log.works(mind)?)?);
     Ok(())
   }
 
@@ -350,6 +380,8 @@ impl Session {
       guest: Rc::clone(&self.guest),
       pages: self.log.pages(name)?,
       size: usize::try_from(mind.saved.size).unwrap_or(0),
+      clock: mind.saved.clock,
+      chance: mind.chance,
       past: self.log.past(name, mind.saved.row)?,
     };
     Ok(Task::Open { mind: name.to_owned(), from })
@@ -360,7 +392,11 @@ impl Session {
     let new = self.shipped.texts(&self.config)?;
     let Some(life) = self.minds.get(name) else { return Ok(Vec::new()) };
     let mut events = Vec::new();
-    if life.texts.engine != new.engine {
+    let kernel = life.texts.kernel != new.kernel;
+    if kernel {
+      events.push(json!(["furb", renewal(&new.kernel)]));
+    }
+    if kernel || life.texts.engine != new.engine {
       events.push(json!(["furb", new.engine]));
     }
     events.extend(new.kits.iter().filter(|kit| !life.texts.kits.contains(kit)).map(took));
@@ -391,7 +427,7 @@ impl Session {
   fn look(&mut self) -> Result<()> {
     self.looked = now();
     if self.config.stale() {
-      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known);
+      self.config = Config::read(&self.shipped, &self.places, Some(&self.config), &self.known).kept(&self.shipped, &self.places);
       self.read += 1;
       self.turn()?;
     }
@@ -509,7 +545,7 @@ impl Session {
   fn took(&mut self, done: Done) -> Result<Vec<Task>> {
     match done {
       Done::Opened { mind, got } => {
-        self.woke(&mind, got);
+        self.woke(&mind, got)?;
         Ok(Vec::new())
       }
       Done::Stepped { heap, step, said } => match said {
@@ -524,9 +560,10 @@ impl Session {
       Done::Ended { act, got } => self.ended(act, got),
       Done::Planned { act, change } => {
         if !self.open.contains_key(&act) {
-          return Ok(Vec::new());
+          return Ok(self.follow(&act).into_iter().collect());
         }
-        self.log.state(&act.0, &act.1, &json!([change.path, change.before, change.after]).to_string())?;
+        let state = Written::Planned(change.path.clone(), change.before.clone(), change.after.clone());
+        self.log.state(&act.0, &act.1, &serde_json::to_string(&state)?)?;
         Ok(vec![Task::Make { act, change }])
       }
       Done::Came { door, stream } => {
@@ -561,16 +598,20 @@ impl Session {
     }
   }
 
-  fn woke(&mut self, mind: &str, got: Result<Opened>) {
-    let Some(life) = self.minds.get_mut(mind) else { return };
-    match got {
-      Ok(Opened { heap, prints, clock }) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
-      Err(why) => life.halted = Some(why.to_string()),
+  /// A heap is open. When it cannot open, its mind stands still and says why, and one that was not born yet is not begun.
+  fn woke(&mut self, mind: &str, got: Result<Opened>) -> Result<()> {
+    match (got, self.minds.get_mut(mind)) {
+      (Ok(Opened { heap, prints, clock }), Some(life)) => (life.heap, life.prints, life.clock) = (Some(heap), prints, clock),
+      (Err(why), Some(_)) if self.log.knows(mind, "born")? => self.halt(mind, &why.to_string()),
+      (Err(why), Some(_)) => self.born(mind, Err(why.to_string()))?,
+      (_, None) => {}
     }
+    Ok(())
   }
 
-  /// The world ended an act. Its mind hears so, unless it gave the act up.
+  /// The world ended an act. Its mind hears so, unless it gave the act up. When it was a write, the next one of that file begins.
   fn ended(&mut self, act: Name, got: Answer<Got>) -> Result<Vec<Task>> {
+    let next = self.follow(&act);
     if self.open.get(&act).is_some_and(|said| kind(said) == "config") {
       self.look()?;
     }
@@ -588,7 +629,7 @@ impl Session {
       };
       self.end(&act, got, None);
     }
-    Ok(Vec::new())
+    Ok(next.into_iter().collect())
   }
 
   fn stepped(&mut self, heap: Box<Heap>, step: &Step, said: &Said) -> Result<Vec<Task>> {
@@ -619,19 +660,20 @@ impl Session {
       tasks.extend(self.start(act)?);
     }
     self.dropped(&event.mind)?;
+    if kind(&event.said) == "born" {
+      self.born(&event.mind, Ok(()))?;
+    }
     Ok(tasks)
   }
 
   /// Why a command cannot go to a mind. It is looked at before the log holds it, so a secret that stands in it is never kept.
   fn refuses(&self, mind: &str, line: &str) -> Option<String> {
-    if let Some(why) = self.minds.get(mind).and_then(|life| life.halted.as_ref()) {
-      return Some(format!("{mind} cannot go on: {why}"));
-    }
     let known = self.commands.get(mind).and_then(Value::as_array);
     let names: Vec<&str> = known.into_iter().flatten().filter_map(|one| one.get("name")?.as_str()).collect();
     let (name, rest) = line.strip_prefix('/').unwrap_or(line).split_once(char::is_whitespace).unwrap_or((line.strip_prefix('/').unwrap_or(line), ""));
-    if !names.contains(&name) {
-      return Some(if names.is_empty() { format!("{mind} began on an older furb, which knows no command") } else { format!("no command has the name /{name}{}", near(name, names.into_iter())) });
+    // A mind that has not told its commands yet, as one that is only being born, answers for itself.
+    if !names.is_empty() && !names.contains(&name) {
+      return Some(format!("no command has the name /{name}{}", near(name, names.into_iter())));
     }
     let (key, value) = rest.trim().split_once(char::is_whitespace)?;
     if name == "config" { self.config.wants(key, &json!(value)).err() } else { None }
@@ -660,61 +702,103 @@ impl Session {
     let memory = heap.memory();
     let new = prints(memory);
     let changed = memory.chunks(PAGE).enumerate().filter(|(at, _)| life.prints.get(*at) != new.get(*at));
-    self.log.save(name, &Saved { row: life.row, size: i64::try_from(memory.len()).unwrap_or(i64::MAX) }, changed)?;
+    self.log.save(name, &Saved { row: life.row, size: i64::try_from(memory.len()).unwrap_or(i64::MAX), clock: life.clock }, changed)?;
     (life.prints, life.since) = (new, 0);
     Ok(())
   }
 
-  /// A step that was cut changed nothing. The program that ran is stopped, then the same event comes again. When it is cut once more,
-  /// its act ends with that as its fault. A third time says that the mind itself cannot go on.
-  /// An answer of a person that is no value of its shape raises, so it ends here: he hears why, and the question stays open.
+  /// A step that was cut changed nothing. First the program that ran is stopped and the same event comes again. Then the event comes as a
+  /// fault. Then each program is let go, with none of its code run, and then what the kits run too. Only a mind that cannot step after all
+  /// that stands still.
+  /// The window shows each cut, and the mind reads of it. An answer of a person that is no value of its shape raises, so it ends here: he
+  /// hears why, and the question stays open.
   fn cut(&mut self, step: Step, why: Stopped) -> Result<Vec<Task>> {
-    let misfit = kind(&step.event.said) == "answer" && matches!(why, Stopped::Raised(_));
-    let (program, why) = match why {
-      Stopped::Cut { program, why } => (program, why),
-      Stopped::Raised(why) => (String::new(), why),
+    let (program, why, told) = match why {
+      Stopped::Cut { program, why } => {
+        let told = format!("{} computed too long or grew too large, so its step was undone: {why}", if program.is_empty() { "furb" } else { &program });
+        (program, why, told)
+      }
+      Stopped::Raised(why) => {
+        let told = format!("furb failed at a step, so it was undone: {}", why.lines().last().unwrap_or_default());
+        (String::new(), why, told)
+      }
     };
     self.log.cut(&step, &why)?;
-    let mut event = step.event;
+    let event = step.event;
     let mind = event.mind.clone();
+    let last = why.lines().last().unwrap_or_default();
+    if kind(&event.said) == "born" && self.log.maker(&mind)?.is_some() {
+      self.born(&mind, Err(format!("this mind could not begin: {last}")))?;
+      return Ok(Vec::new());
+    }
     let task = self.wake(&mind)?;
-    if misfit {
-      let last = why.lines().last().unwrap_or_default();
+    if kind(&event.said) == "answer" && last.starts_with("furb.Refused: ") {
       self.tell(&event, Err(last.split_once(": ").map_or(last, |(_, why)| why).to_owned()));
       return Ok(vec![task]);
     }
-    let Some(life) = self.minds.get_mut(&mind) else { return Ok(Vec::new()) };
-    let cuts = life.stepping + 1;
-    match cuts {
-      1 | 2 if kind(&event.said) == "command" => {
-        let mut words: Vec<Value> = serde_json::from_str(&event.said)?;
-        words.push(json!(format!("it computed too long or grew too large, so it was undone: {why}")));
-        life.queue.push_front((Event { said: Value::Array(words).to_string(), ..event }, 3));
+    let cuts = self.minds.get(&mind).map_or(0, |life| life.stepping);
+    if cuts > 3 {
+      self.tell(&event, Err(told));
+      self.halt(&mind, &why);
+      return Ok(vec![task]);
+    }
+    let next = self.again(event, &Undone { row: step.row, cuts, program, told })?;
+    if let Some(life) = self.minds.get_mut(&mind) {
+      for one in next.into_iter().rev() {
+        life.queue.push_front(one);
       }
-      1 if !program.is_empty() => {
-        life.queue.push_front((event, cuts));
-        life.queue.push_front((Event { mind, said: json!(["stop", program]).to_string(), ..Event::default() }, cuts));
-      }
-      1 | 2 => {
-        let words: Vec<Value> = serde_json::from_str(&event.said)?;
-        let told = format!("{} computed too long or grew too large, so its step was undone: {why}", if program.is_empty() { "furb" } else { &program });
-        let said = match kind(&event.said) {
-          "done" => json!(["done", words.get(1), null, told]),
-          "answer" => json!(["done", words.get(2), null, told]),
-          _ => json!(["say", "furb", "", "", told]),
-        };
-        if event.client.is_some() {
-          self.tell(&event, Err(told));
-          (event.key, event.client) = (None, None);
-        }
-        event.said = said.to_string();
-        if let Some(life) = self.minds.get_mut(&mind) {
-          life.queue.push_front((event, 3));
-        }
-      }
-      _ => life.halted = Some(why),
     }
     Ok(vec![task])
+  }
+
+  /// What a mind hears after a step that was cut.
+  fn again(&mut self, mut event: Event, Undone { row, cuts, program, told }: &Undone) -> Result<Vec<(Event, u8)>> {
+    let undone = |which: Value| json!(["undone", told, which]).to_string();
+    let mind = event.mind.clone();
+    let first = |said| Event { mind: mind.clone(), said, ..Event::default() };
+    let words: Vec<Value> = serde_json::from_str(&event.said)?;
+    Ok(match (cuts, kind(&event.said)) {
+      (_, "undone") => {
+        event.said = undone(if *cuts == 3 { json!(true) } else { Value::Null });
+        vec![(event, (*cuts).max(2) + 1)]
+      }
+      (0, "command") => {
+        event.said = Value::Array(words.into_iter().chain([json!(told)]).collect()).to_string();
+        vec![(event, 2)]
+      }
+      (0, _) if !program.is_empty() => vec![(first(undone(json!(program))), 1), (event, 1)],
+      (0 | 1, said) => {
+        event.said = match said {
+          "done" => json!(["done", words.get(1), null, told]).to_string(),
+          "answer" => json!(["done", words.get(2), null, told]).to_string(),
+          _ => undone(json!("")),
+        };
+        if event.client.is_some() {
+          self.tell(&event, Err(told.to_owned()));
+          (event.key, event.client) = (None, None);
+        }
+        vec![(event, 2)]
+      }
+      (3, _) => vec![(first(undone(json!(true))), 4), (event, 4)],
+      _ => {
+        // The fault did not help, so it was not the event: it comes as it was, unless a person was told already that it is undone.
+        if event.key.is_some() {
+          event.said = self.log.said(&mind, row - 1)?;
+        }
+        vec![(first(undone(Value::Null)), 3), (event, 3)]
+      }
+    })
+  }
+
+  /// A mind that cannot go on stands still and says why, also to each person whose words still wait for it.
+  fn halt(&mut self, mind: &str, why: &str) {
+    let Some(life) = self.minds.get_mut(mind) else { return };
+    life.halted = Some(why.to_owned());
+    let (waits, rest): (VecDeque<_>, VecDeque<_>) = mem::take(&mut life.queue).into_iter().partition(|(event, _)| event.client.is_some());
+    life.queue = rest;
+    for (event, _) in waits {
+      self.tell(&event, Err(format!("{mind} cannot go on: {why}")));
+    }
   }
 
   /// Do what an act asks. The log holds it already, so a kill here loses nothing: the next start comes through here again.
@@ -726,7 +810,15 @@ impl Session {
     let places = self.places.clone();
     match asked {
       Err(why) => self.end(&act, Err(why), None),
-      Ok(Act::Bash(_) | Act::Reply(_)) if state.as_deref() == Some(STOP) && !self.job(&act).exists() => self.settle(&[act])?,
+      // The log is the truth of a stop, and the mark in the folder is only its trace, which a kill can keep from being written.
+      Ok(Act::Bash(_) | Act::Reply(_)) if state.as_deref() == Some(STOP) => {
+        let folder = self.job(&act);
+        if folder.exists() {
+          job::stop(&folder).map_err(Fault::at(&folder))?;
+          return Ok(Some(Task::Job { act, folder, reply: false }));
+        }
+        self.settle(&[act])?;
+      }
       Ok(Act::Bash(one)) => {
         let spec = Spec { program: ["bash", "-c", &one.command].map(str::to_owned).to_vec(), cwd: places.real(".", &one.cwd), env: Vec::new(), timeout: one.timeout, apart: false };
         let folder = self.job(&act);
@@ -743,16 +835,7 @@ impl Session {
       Ok(Act::Prompt(one)) => self.pass(&act, &one),
       Ok(Act::Close(one)) => self.close(act, &one)?,
       Ok(Act::Stop(one)) => self.stop(act, &one.id)?,
-      Ok(Act::Tell(one)) => {
-        if one.to != act.0 && self.minds.contains_key(&one.to) {
-          let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
-          let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
-          let said = json!(["say", who, "", one.about, one.text]).to_string();
-          self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act], client: None });
-        } else {
-          self.settle(&[act])?;
-        }
-      }
+      Ok(Act::Tell(one)) => self.tells(act, &one)?,
       Ok(Act::Mind(one)) => return self.mind(&act, &one, state),
       Ok(Act::Take(one)) => self.take(&act, &one.name)?,
       Ok(Act::Model(one)) => {
@@ -767,11 +850,11 @@ impl Session {
           return Ok(Some(Task::Set { act, config: Box::new(self.config.clone()), shipped: self.shipped.clone(), places, one }));
         }
       }
+      Ok(Act::Cost(_)) => self.end(&act, Ok(json!(self.log.cost()?)), None),
       Ok(Act::Reload(_)) => {
         self.look()?;
-        let minds: Vec<String> = self.minds.keys().cloned().collect();
         let mut changed = BTreeSet::new();
-        for mind in minds {
+        for mind in self.minds.keys().cloned().collect::<Vec<String>>() {
           changed.extend(self.renew(&mind)?);
         }
         let told = changed.into_iter().collect::<Vec<_>>().join(", ");
@@ -781,12 +864,53 @@ impl Session {
     Ok(None)
   }
 
-  /// A change of a file. What a kill may have left of it stands in the state of the act.
-  fn plan(&self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
+  /// Words of a mind to another one, in the name of the client whose command said them, when it was one.
+  fn tells(&mut self, act: Name, one: &act::Tell) -> Result<()> {
+    if one.to == act.0 || !self.minds.contains_key(&one.to) {
+      return self.settle(&[act]);
+    }
+    let row = self.open.get(&act).and_then(|said| act::by(said)?.strip_prefix("command")?.parse().ok());
+    let who = row.map(|row| self.log.author(&act.0, row)).transpose()?.flatten().unwrap_or_else(|| act.0.clone());
+    let said = json!(["say", who, "", one.about, one.text]).to_string();
+    self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("{}.{}", act.0, act.1)), said, settles: vec![act], client: None });
+    Ok(())
+  }
+
+  /// A change of a file. It replaces the text that it was made from and no other, and it takes its turn when that file is written now.
+  fn plan(&mut self, act: Name, new: act::Write, state: Option<String>) -> Result<Option<Task>> {
     let real = self.places.real(&new.cwd, &new.path);
-    let seen = self.log.seen(&act.0, &real.display().to_string())?;
-    let was = state.map(|state| serde_json::from_str(&state)).transpose()?;
-    Ok(Some(Task::Plan { act, real, new, seen, was }))
+    let (seen, was) = match state.map(|state| serde_json::from_str(&state)).transpose()? {
+      Some(Written::Planned(path, before, after)) => (before.clone(), Some((path, before, after))),
+      Some(Written::Seen(seen)) => (seen, None),
+      None if new.base.is_some() => (new.base.clone(), None),
+      None => {
+        let seen = self.log.seen(&act.0, &real.display().to_string())?;
+        self.log.state(&act.0, &act.1, &serde_json::to_string(&Written::Seen(seen.clone()))?)?;
+        (seen, None)
+      }
+    };
+    let at = files::one(&real);
+    let task = Task::Plan { act: act.clone(), real, new, seen, was };
+    if let Some(turns) = self.writes.get_mut(&at) {
+      turns.later.push_back((act, task));
+      return Ok(None);
+    }
+    self.writes.insert(at, Turns { now: act, later: VecDeque::new() });
+    Ok(Some(task))
+  }
+
+  /// The next write of the file that this act wrote, when it was a write.
+  fn follow(&mut self, act: &Name) -> Option<Task> {
+    let at = self.writes.iter().find(|(_, turns)| turns.now == *act).map(|(at, _)| at.clone())?;
+    let turns = self.writes.get_mut(&at)?;
+    while let Some((next, task)) = turns.later.pop_front() {
+      if self.open.contains_key(&next) {
+        turns.now = next;
+        return Some(task);
+      }
+    }
+    self.writes.remove(&at);
+    None
   }
 
   fn job(&self, (mind, name): &Name) -> PathBuf {
@@ -890,6 +1014,8 @@ impl Session {
         job::stop(&folder).map_err(Fault::at(&folder))?;
         return self.settle(&[act]);
       }
+      // A birth goes to its end, since a mind that is not born yet cannot stand alone.
+      Some(Ok(Act::Mind(_))) => return self.settle(&[act]),
       Some(Ok(Act::Prompt(one))) if self.minds.contains_key(&one.to) => {
         let name = id(&which, &one.to);
         self.hear(&one.to, Event { mind: one.to.clone(), key: Some(format!("stop {name}")), said: json!(["stop", name]).to_string(), ..Event::default() });
@@ -917,9 +1043,30 @@ impl Session {
       self.birth(&name, copy)?;
       task = Some(self.wake(&name)?);
     }
-    self.hear(&name, Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() });
-    self.end(act, Ok(json!(name)), None);
+    if self.log.knows(&name, "born")? {
+      self.end(act, Ok(json!(name)), None);
+    } else if let Some(life) = self.minds.get_mut(&name) {
+      // Nothing comes before it: a copy that hears another event first goes on as its source.
+      life.queue.push_front((Event { mind: name.clone(), key: Some("born".to_owned()), said: json!(["born", name, one.model]).to_string(), ..Event::default() }, 0));
+    }
     Ok(task)
+  }
+
+  /// A mind is born once its first step stands in the log. Until then the act that asks for it stays open, so a start after a kill begins
+  /// the birth again. A birth that fails leaves no mind, and who asked hears why. The main mind is asked for by nobody.
+  fn born(&mut self, name: &str, got: Answer<()>) -> Result<()> {
+    let Some(act) = self.log.maker(name)? else {
+      if let Err(why) = got {
+        self.halt(name, &why);
+      }
+      return Ok(());
+    };
+    if got.is_err() {
+      self.minds.remove(name);
+      self.log.unborn(name)?;
+    }
+    self.end(&act, got.map(|()| json!(name)), None);
+    Ok(())
   }
 
   /// What a client asked, line by line.
@@ -961,9 +1108,16 @@ impl Session {
           continue;
         }
       };
-      if !self.minds.contains_key(&to) {
-        one.refuse(&key, &format!("no mind is named {to}"));
-        continue;
+      match self.minds.get(&to) {
+        None => {
+          one.refuse(&key, &format!("no mind is named {to}"));
+          continue;
+        }
+        Some(Life { halted: Some(why), .. }) => {
+          one.refuse(&key, &format!("{to} cannot go on: {why}"));
+          continue;
+        }
+        Some(_) => {}
       }
       // The key names the person too, so nobody takes the key of another or one of furb.
       let event = Event { mind: to, key: Some(format!("{} {key}", one.who)), said: words.to_string(), settles, client: Some((client, key)) };

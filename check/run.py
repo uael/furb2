@@ -15,6 +15,8 @@ printf '{"text": %s}\n{"done": {"used": 1000}}\n' "${line:-$(tail -n 1 "$WORDS")
 # A command kills the daemon that started it: the parent of its keeper, which is its own parent.
 KILL = """d=$(ps -o ppid= -p $PPID 2>/dev/null || awk '/^PPid/{print $2}' /proc/$PPID/status); kill -9 $d && echo killed >> kills
 sleep 1; echo once >> once"""
+# It writes 2 s after its run is over, and not at a time of its own, since a run on a busy machine can take longer than that.
+LATE = "n=0; while [ ! -f over ] && [ $((n += 1)) -lt 900 ]; do sleep 0.1; done; sleep 2; echo > late"
 
 class Where:
   """This machine, or a container that stands on it with the same paths."""
@@ -85,10 +87,11 @@ def judge(base, where, see):
   holds(work, where.ran([where.furb, "run", "--model", "scripted", "the task"], work, {"FURB_GUEST": "/nowhere"}), 1, err="/nowhere/guest.wasm")
 
   # What a command left behind is no job and stays, which shows too that a late write would be seen.
-  left = case(base, "left", 'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; sleep 2; echo > late")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
+  left = case(base, "left", f'await bash("(sleep 1; echo > kept) > /dev/null 2>&1 &")\nbash("echo > began; {LATE}")\nawait bash("while [ ! -f began ]; do sleep 0.1; done")\nclose("early")')
   holds(left, run(left), 0, "early\n")
+  (left / "over").touch()
 
-  cut = case(base, "cut", 'await bash("echo > started; sleep 2; echo > late")\nclose("never")')
+  cut = case(base, "cut", f'await bash("echo > started; {LATE}")\nclose("never")')
   client = subprocess.Popen(**where.command(["sh", "-c", f'echo $$ > run.pid; exec "{where.furb}" run --model scripted "the task"'], cut, {"WORDS": str(cut / "words")}), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
   for _ in range(600):
     if (cut / "started").exists(): break
@@ -96,6 +99,7 @@ def judge(base, where, see):
   else: see("cut: the command did not start")
   where.ran(["sh", "-c", "kill -9 $(cat run.pid)"], cut)
   client.wait()
+  (cut / "over").touch()
 
   time.sleep(3)
   if not (left / "kept").exists() or (left / "late").exists(): see(f"left: kept {(left / 'kept').exists()}, late {(left / 'late').exists()}")

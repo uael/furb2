@@ -101,7 +101,8 @@ fn serve(here: &Here) -> Result<()> {
   })
 }
 
-/// Tell each setting or one, or change one. It works on the files alone, so it needs no daemon, and one that runs sees the change by itself.
+/// Tell each setting or one, change one, or give the schema of them all. It works on the files alone, so it needs no daemon, and one that
+/// runs sees the change by itself.
 fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (place, words) = match words {
     ["--project", rest @ ..] => ("project", rest),
@@ -111,6 +112,7 @@ fn config(here: &Here, words: &[&str]) -> Result<()> {
   let (places, all) = (here.places(), here.config());
   let told = match words {
     [] => all.told(""),
+    ["--schema"] => Ok(format!("{:#}", all.schema())),
     [key] => all.told(key),
     [key, value @ ..] => {
       let asked = serde_json::from_value(json!(["config", null, key, value.join(" "), place]))?;
@@ -169,8 +171,8 @@ const COMMANDS: &[Command] = &[
   },
   Command {
     name: "config",
-    takes: "[--here | --project] [<key> [<value>]]",
-    about: "Tell each setting with its value and its source, or one of them, or change one.",
+    takes: "[--here | --project] [<key> [<value>]] | --schema",
+    about: "Tell each setting with its value and its source, or one of them, or change one. --schema gives the JSON Schema of them all.",
     example: "config model opus/high",
     act: |words| config(&here()?, words),
   },

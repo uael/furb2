@@ -12,8 +12,8 @@
 //!
 //! Who reads facts also gets what no row holds. `{"waits": {mind: {prompt: [names]}}}` says what each open prompt of a mind waits for, at each
 //! change. `{"flow": [mind, name, text]}` is what a command wrote since the last one, or the lines of the provider of a reply, while it runs.
-//! `{"halted": [[mind, why]]}` names each mind that cannot go on. `{"minds": {name: {"model": m, "used": n}}}` says what model each mind has and
-//! how many tokens its last reply read, at each change.
+//! `{"halted": [[mind, why]]}` names each mind that cannot go on. `{"minds": {name: {"model": m, "used": n, "window": w}}}` says what model each mind
+//! has, how many tokens its last reply read and how many that model can read, at each change.
 //!
 //! `{"look": k, "files": [patterns], "most": n}`, `{"look": k, "paths": word}` and `{"look": k, "models": true}` ask for what no log holds, and
 //! `{"seen": k, "files": [[path, text]]}`, or `paths` or `models` in its place, answers once.
@@ -182,17 +182,19 @@ pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>) -> bool {
   stream.write_all(bytes).await.0.is_ok()
 }
 
-/// The program and the size that a provider wrote, as the kernel takes them.
+/// The program that a provider wrote, how many tokens it read and wrote, and the rest of what it says of them: `read` from the cache of the
+/// provider, `written` to it, `new` beside both, `out`, the `window` of the model, and for how many seconds the cache `keeps` it.
 pub(crate) fn replied(out: &str) -> Result<Value, String> {
-  let (mut code, mut used) = (String::new(), None);
+  let (mut code, mut spent) = (String::new(), None);
   for line in out.lines() {
-    let line: Value = serde_json::from_str(line).map_err(|why| format!("the provider wrote a line that is no JSON, {why}: {line:.300}"))?;
+    let mut line: Value = serde_json::from_str(line).map_err(|why| format!("the provider wrote a line that is no JSON, {why}: {line:.300}"))?;
     if let Some(text) = line.get("text").and_then(Value::as_str) {
       code += text;
     }
-    if let Some(done) = line.get("done") {
-      used = Some(done.get("used").and_then(Value::as_u64).unwrap_or(0));
+    if let Some(done) = line.get_mut("done") {
+      let used = done.as_object_mut().and_then(|done| done.remove("used"));
+      spent = Some((used.and_then(|used| used.as_u64()).unwrap_or(0), done.take()));
     }
   }
-  used.map(|used| json!([code, used])).ok_or_else(|| "the provider ended before its reply did".to_owned())
+  spent.map(|(used, done)| json!([code, used, done])).ok_or_else(|| "the provider ended before its reply did".to_owned())
 }

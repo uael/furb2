@@ -14,7 +14,7 @@ pub(crate) const STOP: &str = "stop";
 const TABLES: &str = "
 pragma journal_mode = wal;
 pragma synchronous = full;
-create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0) strict, without rowid;
+create table if not exists mind(name text primary key, base text not null, saved integer not null default 0, size integer not null default 0, parent text, born integer not null default 0, clock real, chance integer not null default 0) strict, without rowid;
 create table if not exists log(
   n integer primary key, mind text not null, row integer not null, cause integer not null, at real not null, kind text not null,
   key text, said text, long text, cut text, unique(mind, row), unique(mind, key)) strict;
@@ -24,6 +24,9 @@ create table if not exists act(mind text not null, name text not null, row integ
 create table if not exists page(mind text not null, k integer not null, data blob not null, primary key(mind, k)) strict, without rowid;
 create table if not exists waits(mind text primary key, said text not null) strict, without rowid;
 create table if not exists seen(mind text not null, path text not null, digest text not null, primary key(mind, path)) strict, without rowid;
+create table if not exists spent(
+  mind text not null, model text not null, replies integer not null, read integer not null, written integer not null, new integer not null, out integer not null,
+  primary key(mind, model)) strict, without rowid;
 create view if not exists fact as
   select n, mind, row, cause, at, kind, cut, coalesce(log.said, long.said) as said from log left join long on long.digest = log.long;
 ";
@@ -86,13 +89,16 @@ pub(crate) struct Mind {
   pub(crate) name: String,
   pub(crate) base: String,
   pub(crate) saved: Saved,
+  /// What its chance comes from beside the row and the time, so no two sessions draw the same. 0 is that of an older build: the row alone.
+  pub(crate) chance: i64,
 }
 
-/// How far the saved pages of a mind go: the last row in them, and the size of the memory.
+/// How far the saved pages of a mind go: the last row in them, the size of the memory, and when its next timer is due.
 #[derive(Debug)]
 pub(crate) struct Saved {
   pub(crate) row: i64,
   pub(crate) size: i64,
+  pub(crate) clock: Option<f64>,
 }
 
 pub(crate) fn digest(text: &[u8]) -> String {
@@ -131,6 +137,19 @@ fn put(to: &Transaction, line: &Line) -> Result<()> {
   Ok(())
 }
 
+/// Add what a reply spent to what its mind spent on that model, in the transaction that keeps the reply, so each one counts once.
+fn spend(to: &Transaction, mind: &str, said: &str) -> Result<()> {
+  if kind(said) == "done" {
+    to.prepare_cached("
+      insert into spent select ask.mind, json_extract(ask.said, '$[2]'), 1, coalesce(json_extract(?2, '$[2][2].read'), 0), coalesce(json_extract(?2, '$[2][2].written'), 0),
+        coalesce(json_extract(?2, '$[2][2].new'), 0), coalesce(json_extract(?2, '$[2][2].out'), 0)
+      from fact as ask where ask.mind = ?1 and ask.kind = 'reply' and 'reply' || ask.row = json_extract(?2, '$[1]') and ask.row = cast(substr(json_extract(?2, '$[1]'), 6) as integer) and json_type(?2, '$[2][2]') = 'object'
+      on conflict(mind, model) do update set replies = replies + 1, read = read + excluded.read, written = written + excluded.written, new = new + excluded.new, out = out + excluded.out")?
+      .execute(params![mind, said])?;
+  }
+  Ok(())
+}
+
 fn settle(to: &Transaction, settles: &[(String, String)]) -> Result<()> {
   for (mind, name) in settles {
     to.prepare_cached("delete from act where mind = ? and name = ?")?.execute(params![mind, name])?;
@@ -148,17 +167,40 @@ impl Log {
   pub(crate) fn open(path: &Path) -> Result<Self> {
     let db = Connection::open(path)?;
     db.execute_batch(TABLES)?;
+    // A log of an older build says of no saved page when its next timer is due. 0 lets such a heap hear the time at once.
+    if !db.prepare("select 1 from pragma_table_info('mind') where name = 'clock'")?.exists([])? {
+      db.execute_batch("alter table mind add column clock real default 0")?;
+    }
+    if !db.prepare("select 1 from pragma_table_info('mind') where name = 'chance'")?.exists([])? {
+      db.execute_batch("alter table mind add column chance integer not null default 0")?;
+    }
     Ok(Self { db })
   }
 
   pub(crate) fn minds(&self) -> Result<Vec<Mind>> {
-    let mut ask = self.db.prepare_cached("select name, base, saved, size from mind order by name")?;
-    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?;
+    let mut ask = self.db.prepare_cached("select name, base, saved, size, clock, chance from mind order by name")?;
+    let got = ask.query_map([], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?;
     Ok(got.collect::<rusqlite::Result<_>>()?)
   }
 
   pub(crate) fn birth(&self, name: &str, base: &str) -> Result<()> {
-    self.db.execute("insert or ignore into mind(name, base) values(?, ?)", params![name, base])?;
+    self.db.execute("insert or ignore into mind(name, base, clock, chance) values(?, ?, null, random())", params![name, base])?;
+    Ok(())
+  }
+
+  /// The act that asks for a mind which is not born yet. Its state is the name that the mind gets.
+  pub(crate) fn maker(&self, name: &str) -> Result<Option<(String, String)>> {
+    Ok(self.db.prepare_cached("select mind, name from act where state = ? and name glob 'mind[0-9]*'")?.query_row([name], |r| Ok((r.get(0)?, r.get(1)?))).optional()?)
+  }
+
+  /// Take back a mind whose birth failed.
+  pub(crate) fn unborn(&mut self, name: &str) -> Result<()> {
+    let to = self.db.transaction()?;
+    for table in ["page", "seen", "waits"] {
+      to.execute(&format!("delete from {table} where mind = ?"), [name])?;
+    }
+    to.execute("delete from mind where name = ?", [name])?;
+    to.commit()?;
     Ok(())
   }
 
@@ -167,14 +209,14 @@ impl Log {
   }
 
   pub(crate) fn mind(&self, name: &str) -> Result<Mind> {
-    Ok(self.db.query_row("select name, base, saved, size from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)? } }))?)
+    Ok(self.db.query_row("select name, base, saved, size, clock, chance from mind where name = ?", [name], |r| Ok(Mind { name: r.get(0)?, base: r.get(1)?, saved: Saved { row: r.get(2)?, size: r.get(3)?, clock: r.get(4)? }, chance: r.get(5)? }))?)
   }
 
   /// A mind that begins as another one stands in the log, also while that one steps: its saved pages, then its events up to now, which the
   /// copy plays again as each open does. Its rows go on from there, so no two acts in its heap share a name.
   pub(crate) fn copy(&mut self, name: &str, source: &str) -> Result<()> {
     let to = self.db.transaction()?;
-    to.execute("insert or ignore into mind(name, base, saved, size, parent, born) select ?1, base, saved, size, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
+    to.execute("insert or ignore into mind(name, base, saved, size, clock, chance, parent, born) select ?1, base, saved, size, clock, chance, name, max(born, coalesce((select max(row) from log where mind = ?2), 0)) from mind where name = ?2", params![name, source])?;
     to.execute("insert or ignore into seen(mind, path, digest) select ?1, path, digest from seen where mind = ?2", params![name, source])?;
     to.execute("insert or ignore into page(mind, k, data) select ?1, k, data from page where mind = ?2", params![name, source])?;
     to.commit()?;
@@ -230,6 +272,7 @@ impl Log {
     let to = self.db.transaction()?;
     let mind = event.mind.as_str();
     put(&to, &Line { mind, row, cause: 0, at, key: event.key.as_deref(), said: &event.said, cut: None })?;
+    spend(&to, mind, &event.said)?;
     settle(&to, &event.settles)?;
     let mut open = Vec::new();
     for (act, place) in acts.iter().zip(row + 1..) {
@@ -253,6 +296,11 @@ impl Log {
     put(&to, &Line { mind: &event.mind, row, cause: 0, at, key: None, said: &event.said, cut: Some(why) })?;
     to.commit()?;
     Ok(())
+  }
+
+  /// What a row says.
+  pub(crate) fn said(&self, mind: &str, row: i64) -> Result<String> {
+    Ok(self.db.query_row("select said from fact where mind = ? and row = ?", params![mind, row], |r| r.get(0))?)
   }
 
   /// End acts that no mind must hear of.
@@ -335,12 +383,21 @@ impl Log {
     self.list("where n in (select log.n from act join log on log.mind = act.mind and log.row = act.row) order by n", [])
   }
 
-  /// The model that a mind was last asked with, else that of its birth, and what the last reply that ended had read.
-  pub(crate) fn works(&self, mind: &str) -> Result<(Option<String>, i64)> {
+  /// As JSON: the model that a mind was last asked with, else that of its birth, what its last reply read, and the window that this one had.
+  pub(crate) fn works(&self, mind: &str) -> Result<String> {
     let word = |kind: &str| format!("(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = '{kind}' order by row desc limit 1)");
-    let used = "(select json_extract(said, '$[2][1]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
-    let mut ask = self.db.prepare_cached(&format!("select coalesce({}, {}), coalesce({used}, 0)", word("reply"), word("born")))?;
-    Ok(ask.query_row([mind], |r| Ok((r.get(0)?, r.get(1)?)))?)
+    let last = "(select json_extract(said, '$[2]') from fact where mind = ?1 and kind = 'done' and json_extract(said, '$[1]') like 'reply%' and json_type(said, '$[2]') = 'array' order by row desc limit 1)";
+    let mut ask = self.db.prepare_cached(&format!("select json_object('model', coalesce({}, {}), 'used', coalesce(json_extract(last, '$[1]'), 0), 'window', json_extract(last, '$[2].window')) from (select {last} as last)", word("reply"), word("born")))?;
+    Ok(ask.query_row([mind], |r| r.get(0))?)
+  }
+
+  /// What each mind spent on each model, in the words of a person.
+  pub(crate) fn cost(&self) -> Result<String> {
+    let mut ask = self.db.prepare_cached("
+      select mind || ' on ' || model || ', ' || replies || ' replies: ' || printf('%,d', read) || ' tokens read from the cache, ' || printf('%,d', written) || ' written to it, ' || printf('%,d', new)
+        || ' read beside it, ' || printf('%,d', out) || ' put out. ' || cast(round(100.0 * read / max(read + written + new, 1)) as integer) || '% of the input came from the cache.' from spent order by mind, model")?;
+    let lines = ask.query_map([], |r| r.get(0))?.collect::<rusqlite::Result<Vec<String>>>()?;
+    Ok(if lines.is_empty() { "no model answered yet".to_owned() } else { lines.join("\n") })
   }
 
   /// The number of the last row of all.
@@ -401,7 +458,7 @@ impl Log {
         put.execute(params![mind, i64::try_from(k).unwrap_or(i64::MAX), data])?;
       }
     }
-    to.execute("update mind set saved = ?, size = ? where name = ?", params![saved.row, saved.size, mind])?;
+    to.execute("update mind set saved = ?, size = ?, clock = ? where name = ?", params![saved.row, saved.size, saved.clock, mind])?;
     to.commit()?;
     Ok(())
   }
