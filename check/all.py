@@ -136,7 +136,7 @@ class Run:
   """A check that runs, with all that it started, also what left its parent since."""
   def __init__(self, name, pid, file):
     self.name, self.pid, self.file, self.own, self.began = name, pid, file, {}, time.monotonic()
-    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (4 if "CI" in os.environ else 1)  # a machine there has four slow cores, and nobody waits for it
+    self.most = 7200 if name in LONG else SLOW.get(name, MOST) * (4 if {"CI", "FURB_ALONE"} & {*os.environ} else 1)  # nobody waits for a machine with four slow cores, or for the judge of check/repair.py
 
   def look(self, rows):
     """Those of its processes that live. A number that the system gave to another process since is none of them."""
