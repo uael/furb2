@@ -17,7 +17,7 @@ Each part of the repository has an expert, an agent that keeps what it learned t
 
 1. **It is yours when its cause stands in your part**, up to the run that a person would do, also where it touches the parts of others. For those lines ask their expert first, or let him write them when he knows better how.
 2. **The form that two parts share goes first.** One file states what passes between them: each name, what it takes and gives, what must come first, and what a failure or a stop leaves behind. Both experts read it, then it lands alone, with the old behavior behind it. Then both sides are written at once, and nobody waits or asks.
-3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing.
+3. **Write, prove, land.** Prove what you changed by the checks of your part alone. `land(title, paths)` takes these paths and leaves what others have open. One wish or one fault for each landing. What holds and is better than what stands lands at once: what is still to compare, judge or polish is the next landing and no condition of this one. Large work lands in parts, each whole by itself, so nobody meets half of two designs and nothing finished waits in a tree of its own.
 4. **While a command runs, begin the next item.** The command tells you when it ends.
 5. **Before you forget your past**, put what you learned of your part into the text or the check that the next one reads there. When the way of working cost you time, change this too: code before a rule.
 
@@ -36,9 +36,9 @@ Decide alone what stays inside your part. When it touches others, `await decide(
 
 ## Give work
 
-An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. He answers once, when it stands or when something blocks him. To see how far he is, read `agent:<name>`: that wakes nobody.
+An expert begins with the skills of his craft. Your ask adds what he cannot know: the words of the person as they were said, the run that proves the work, who waits for what, and what must not be done. It sets no list of steps before the first landing. He answers once, when it stands or when something blocks him. To see how far he is, read `agent:<name>`: that wakes nobody.
 
-Let one who did not write it judge what a person will see or what others build on: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`.
+Let one who did not write it judge what a person will see or what others build on, before or after it lands: `await consult(str, f"{task}\n{diff}", start_agent("critic"))`.
 
 ## How many
 
