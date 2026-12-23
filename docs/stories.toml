@@ -218,6 +218,7 @@ lines = [
   { says = "Somebody who knows other harnesses is amazed within two minutes.", run = "amazes", at = "window" },
   { says = "One command installs it from a release on a Mac or on Linux, and says what changed since the last one.", at = "dist.py" },
   { says = "The first screen shows what furb can do, and names the first useful thing.", at = "window" },
+  { says = "With no kit on that asks models he reads once how to turn one on, and once it is on his message is answered with nothing more to press.", at = "kits/claude", run = "breaks:kitless" },
   { says = "With no account, one press plays a real piece of work with each step in plain words.", at = "window" },
   { says = "He begins as in a graphical program: a folder, a session, a model with its effort, then his words.", at = "window" },
 ]
