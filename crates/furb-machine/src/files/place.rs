@@ -25,9 +25,15 @@ pub(crate) fn short(home: &Path, path: &Path) -> String {
 }
 
 /// The paths that a pattern names, in order. A star fits any part of one name, but no hidden name that it does not spell.
+/// One that goes up with `../` names each path by its real place, and nothing above the root.
 pub(crate) fn named(places: &Places, cwd: &str, pattern: &str) -> Vec<String> {
-  let mut found = vec![String::new()];
-  let mut parts = pattern.split('/').peekable();
+  let up = pattern.split('/').take_while(|part| *part == "..").count();
+  let mut found = vec![match real(places, cwd, "").ancestors().nth(up) {
+    _ if up == 0 => String::new(),
+    Some(top) => short(&places.home, top).trim_end_matches('/').to_owned() + "/",
+    None => return Vec::new(),
+  }];
+  let mut parts = pattern.split('/').skip(up).peekable();
   while let Some(part) = parts.next() {
     let end = if parts.peek().is_some() { "/" } else { "" };
     found = if part.contains('*') {

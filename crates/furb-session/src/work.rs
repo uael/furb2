@@ -128,9 +128,9 @@ async fn opened(from: Snapshot) -> Result<Opened> {
   drop(pages);
   let prints = prints(sandbox.memory());
   for event in past {
-    let stuck = |what| Fault::Refused(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
+    let stuck = |what| Fault(format!("row {0} of its past {what}. /back {0} goes on from before it, and what came since is set aside", event.row));
     sandbox.step(event.at, event.row, event.said.as_bytes()).await.map_err(|why| stuck(format!("does not run again: {why:?}")))?;
-    let said = sandbox.said().map_err(|why| Fault::Refused(format!("{why:?}")))?;
+    let said = sandbox.said().map_err(|why| Fault(format!("{why:?}")))?;
     let calls: Vec<&RawValue> = serde_json::from_str(said.calls.get())?;
     if !calls.iter().map(|call| call.get()).eq(event.calls.iter().map(String::as_str)) {
       let now: Vec<&str> = calls.iter().map(|call| call.get()).collect();

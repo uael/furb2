@@ -1,6 +1,6 @@
 //! talk: the commands that speak to a session: one line goes there, and what comes of it is printed.
-use crate::{Here, fault::{Fault, Result}, print};
-use furb_machine::job::{self, Supervisor};
+use crate::{Here, print};
+use furb_machine::{Fault, Result, job::{self, Supervisor}};
 use furb_protocol::{Daemon, MAIN, key, talk};
 use serde_json::{Value, json};
 use std::{collections::BTreeSet, env, fs, io::{self, IsTerminal as _, Write as _}, path::Path, sync::mpsc::{self, RecvTimeoutError}, thread, time::Duration};
@@ -42,7 +42,7 @@ fn asked(here: &Here, daemon: &mut Daemon, text: &str, mut look: impl FnMut(&Val
     }
     let why = look(line)?;
     let ends = why.is_some();
-    end = why.map_or(Ok(String::new()), |why| Err(Fault::Refused(why)));
+    end = why.map_or(Ok(String::new()), |why| Err(Fault(why)));
     Ok(ends)
   })?;
   end
@@ -67,7 +67,7 @@ pub(crate) fn stop(here: &Here) -> Result<()> {
 /// Say an event, and print what comes of it: the text that comes with the receipt, or the answer of a command.
 fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
   let mut id = Value::Null;
-  Ok(talk(&here.site, daemon, Some(event), |line| {
+  talk(&here.site, daemon, Some(event), |line| {
     if line.get("kept").is_some() {
       id = format!("command{}", line.get("row").unwrap_or_default()).into();
       return line.get("text").map_or(Ok(event.get("command").is_none()), |text| writeln!(io::stdout(), "{}", plain(text)).map(|()| true));
@@ -76,12 +76,12 @@ fn told(here: &Here, daemon: &mut Daemon, event: &Value) -> Result<()> {
     // Each agent counts its own rows, so another one can have a command of the same name.
     let ours = word("/entry/agent") == MAIN && word("/entry/said/0") == "say" && *word("/entry/said/1") == id && *word("/entry/said/3") == id;
     if ours { writeln!(io::stdout(), "{}", plain(word("/entry/said/4"))).map(|()| true) } else { Ok(false) }
-  })?)
+  })
 }
 
 /// Print each entry as it comes.
 pub(crate) fn watch(here: &Here) -> Result<()> {
-  Ok(talk(&here.site, &mut here.daemon(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))?)
+  talk(&here.site, &mut here.daemon(), None, |line| writeln!(io::stdout(), "{line}").map(|()| false))
 }
 
 /// Give one task to a session of its own in this folder, and print its answer. What happens goes to stderr. A question to a person ends

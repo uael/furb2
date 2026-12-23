@@ -7,7 +7,7 @@ use furb_machine::files::{Outcome, replace};
 use furb_protocol::{May, person};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::{Path, PathBuf}, process::Command, time::{Duration, UNIX_EPOCH}};
+use std::{collections::{BTreeMap, VecDeque}, fs::{self, File}, io::{self, ErrorKind}, path::PathBuf, process::Command, time::{Duration, UNIX_EPOCH}};
 
 /// How long a person whose last window closed still counts as here, in seconds: a link that comes back at once is no news.
 const GRACE: f64 = 10.0;
@@ -30,9 +30,9 @@ pub(crate) fn needs(said: &str) -> May {
 /// The name of the account that this process runs as. The system gives it, and no variable that a client can set.
 #[expect(clippy::disallowed_methods, reason = "it ends at once, and it runs once before the session begins")]
 pub(crate) fn account() -> Result<String> {
-  let done = Command::new("id").arg("-un").output().map_err(Fault::at(Path::new("id")))?;
+  let done = Command::new("id").arg("-un").output().map_err(Fault::at("id"))?;
   let name = String::from_utf8_lossy(&done.stdout).trim().to_owned();
-  if name.is_empty() { Err(Fault::Refused("this account has no name: id -un gives none".to_owned())) } else { Ok(format!("@{name}")) }
+  if name.is_empty() { Err(Fault("this account has no name: id -un gives none".to_owned())) } else { Ok(format!("@{name}")) }
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
@@ -74,7 +74,7 @@ impl People {
   /// The people of a session as its file names them.
   pub(crate) fn new(path: PathBuf, owner: String, now: f64) -> Result<Self> {
     let mut book: Book = match fs::read(&path) {
-      Ok(text) => serde_json::from_slice(&text).map_err(|why| Fault::Refused(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
+      Ok(text) => serde_json::from_slice(&text).map_err(|why| Fault(format!("{}: {why}. It says who may do what here, so furb does not go on without it. Mend it, or move it away to begin with nobody but you", path.display())))?,
       Err(why) if why.kind() == ErrorKind::NotFound => Book::default(),
       Err(why) => return Err(Fault::at(&path)(why)),
     };
