@@ -87,7 +87,7 @@ def faults(texts):
 WHOLE = {**TEXTS, "kernel": KERNEL}
 bad = faults(WHOLE)
 print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + len(ANSWERED) + 15} cases hold")
-ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == name: ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
+ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == program.get(): ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
 for where, name, old, new in [("kernel", *one) for one in PLANTS] + [("engine", *one) for one in ENGINE_PLANTS]:
   there = WHOLE[where].count(old) == 1
   if not there or not faults({**WHOLE, where: WHOLE[where].replace(old, new)}): bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")

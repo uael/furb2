@@ -1,8 +1,9 @@
 def pauses(s):
   """An agent could not hold another one: only a person did, by stopping what it waited for."""
   law(s.answer(s.ask("a", "answer(await start_agent('kid'))")) == "kid", "no agent was made")
-  law(s.answer(s.ask("b", "answer(await pause('kid'))")) == "kid", "the pause is refused", s.said("answer"))
+  law(s.answer(s.ask("b", "answer(await pause('kid', 'the tests are red'))")) == "kid", "the pause is refused", s.said("answer"))
   s.until("pause", 20, lambda: s.said("ask", "kid"))
+  law(s.said("ask", "kid")[0][-1] == [{"state": "paused", "who": "main", "why": "the tests are red", "until": 0, "wake": "/wake"}], "a window reads of the pause", s.said("ask", "kid"))
   [(asked,)] = s.rows("select row from entry where kind = 'ask'", "kid")
   s.send({"key": "q", "to": "kid", "ask": "say 1", "answer_type": "int"})
   s.again()

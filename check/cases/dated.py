@@ -6,4 +6,4 @@ def dated(s):
   [asked] = s.send({"key": "a", "to": "main", "ask": "work", "answer_type": "str"})
   told = s.answer(f"ask{asked['row']}")
   after = datetime.datetime.now(datetime.UTC)
-  law(any(f"on {at:%a %d %B %Y, %H:%M} UTC" in told for at in (before, after)), "the date in its turn is", told)
+  law(any(f"on {at:%a %d %B %Y, %H:%M} UTC, on {os.uname().sysname.lower().replace('darwin', 'macos')} " in told for at in (before, after)), "the date and the system in its turn are", told)

@@ -222,11 +222,11 @@ def receive(kind, *words):
           _again(True)
       to_inbox(who + (about and f" about {about}"), text, row=loop().row)
     case ["kit", name, code, *given]: _change(name, code, *given)
-    case ["set", key, value, *_]: _set(key, value)  # a task keeps its model
+    case ["set", key, value, *_]: _set(key, value)
     case ["command", who, line, *why]: _order(who, line, *why)
     case ["stop", id] if id in asks: _halt(asks[id])
     case ["stop", id]: _force(id)
-    case ["wrote", id, at, text] if id in calls: _write(calls[id], at, text)
+    case ["wrote", id, at, text] if id in calls and calls[id].by: _write(calls[id], at, text)
     case ["done", id, value, error] if id in calls: finish(calls.pop(id), value, error)
   for f in hooks[kind]: start(f, *words)
   _offer()
@@ -296,7 +296,6 @@ async def run(p, name, parts):
       await _statement("\n" * line + part, name)
   except asyncio.CancelledError as x: to_inbox(f"from {name}", f"stopped {x}")
   except BaseException as x:
-    if getattr(x, "filename", "") == name: x.add_note("A reply is one Python program, with no prose")
     hearer(p).unread = True
     to_inbox(f"from {name}", _fault(x))
   del running[name]
@@ -654,7 +653,7 @@ def _stuck(p, idle):
 
 def _set(key, value):
   if key == "machine": me.machine = value
-  if key == "model" and "by" not in me.given: _take(value)
+  if key == "model" and "by" not in me.given: _take(value)  # a task keeps its model
 
 def _take(name):
   """Another model answers from now on, also what waits for the one before, such as at its limit."""
@@ -678,13 +677,18 @@ def _source(name, code):
 
 def _fault(x):
   """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
+  if getattr(x, "filename", "") == program.get(): x.add_note("A reply is one Python program, with no prose")
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
     own = [f for f in one.stack if f.filename in _yours][-3:]
     if one.stack and one.stack[-1] not in own and (not own or one.exc_type_str != f"{__name__}.Refused"): own.append(one.stack[-1])
-    one.stack = traceback.StackSummary.from_list(own)
+    one.stack = traceback.StackSummary.from_list([_brief(f) for f in own])
     told += [y for y in (one.__cause__, one.__context__, *(one.exceptions or ())) if y]
   return "".join(told[0].format())
+
+def _brief(f):
+  """A place in a program without the marks below it, once its statement is long: you wrote it just before, and each mark under a long line is paid."""
+  return f if max(len(f.line or ""), (f.end_lineno or f.lineno) - f.lineno and 200) < 200 else traceback.FrameSummary(f.filename, f.lineno, f.name, line=shorten((f.line or "").split("\n")[0], 120))
 
 def _tasks(): return sorted(asyncio.all_tasks(), key=lambda t: (len(t.get_name()), t.get_name()))
 

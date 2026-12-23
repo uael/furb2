@@ -152,9 +152,14 @@ def late(wrong):
     if json.loads(s.rows(f"select said from entry where kind = 'furb' and undone is null order by row desc limit 1", agent)[0][0])[1] != first: wrong.append(f"{agent} runs the text that failed")
   return s
 
+def read(path):
+  """The text of a file, or nothing when the daemon takes it away at this moment."""
+  try: return path.read_text()
+  except FileNotFoundError: return ""
+
 def cache(wrong):
   s, _ = session("cache", CACHE)
-  asks = [json.loads((job / "ask.json").read_text()) for job in sorted((s.place / "main/jobs").glob("reply*"), key=lambda job: int(job.name.split("reply")[1]))][:7]
+  asks = [json.loads(text) for job in sorted((s.place / "main/jobs").glob("reply*"), key=lambda job: int(job.name.split("reply")[1])) if (text := read(job / "ask.json"))][:7]
   held = [[k for k in (2, 3, 6) if f"# step {k}" in ask["system"]] for ask in asks]
   # The daemon keeps the folders of the last replies alone.
   n = len(asks)

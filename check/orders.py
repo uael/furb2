@@ -202,6 +202,7 @@ PLANTS = [
   ("a search that finds nothing is a fault", " and not (out.code == 1 and not out and ", " and not (False and "),
   ("a build that fails in silence is a search", "re.search(r\"\\b(grep|rg|diff|cmp|test -\\w)\\b\", command)", "True"),
   ("each print is a part of its own", "if inbox and inbox[-1][0] == who and", "if False and"),
+  ("a fault in a long line costs a row of marks", "[_brief(f) for f in own]", "own"),
   ("the date stands in what agents that begin alike read", "if p.first_programs or now", "if now"),
   ("the date is told once and never again", " < 1800 and any(", " < 1e12 and any("),
   ("the date goes with a compaction", " < 1800 and any(t[0] == \"turn\" and \" UTC\" in t[1] for t in history)", " < 1800"),
@@ -364,7 +365,7 @@ class Walk:
         case "say" | "forget": pass
         case "commands": self.can = [one["name"] for one in words[0]]
         case "stop":
-          self.law(event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1], "answered", words[0], "was asked and is stopped by", event)
+          self.law(self.open.get(words[0], ("", ""))[1] is None or event[0] in ("stop", "kit") or model != furb.me.model or not words[0].startswith("reply") or event[0] == "wrote" or words[0] in self.wrote if event[0] != "message" else event[1][0] == "@" and not self.wrote.get(words[0], ["", 0])[1], "answered", words[0], "was asked and is stopped by", event)
           self.law(event[0] == "stop" or self.open.get(words[0], ("", "", []))[2][:1] != ["left"], "left", words[0], "was left to run and is stopped by", event)
           self.open.pop(words[0], None)
           if words[0] in self.answer_types: ends.append(["stop", words[0]])
@@ -374,8 +375,8 @@ class Walk:
         case _:
           self.open[name] = kind, by, words; self.began[name] = by
           if kind == "bash" and words[0] == "late": self.owned[name] = by
-          if kind == "reply": self.past[words[1]:] = words[2]; self.law(labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
-          if kind in ("reply", "first_programs"):
+          if kind == "reply": self.past[words[1]:] = words[2]; self.law(by is None or labels(self.past) == labels(furb.history), "asked", name, "is asked with", [t[0] for t in self.past], "and the agent has", [t[0] for t in furb.history])
+          if kind in ("reply", "first_programs") and by is not None:  # a kit can ask beside its agent
             self.law("setup" not in self.answer_types or by == "setup" or by in self.called, "setup", by, "is answered before the setup of the agent has ended")
             self.law(not self.called or by in self.called, "first", by, "is asked before", self.called)
             called = by in self.called; self.called.discard(by)
@@ -387,7 +388,7 @@ class Walk:
               self.law(told == live, "runs", "the turn of", by, "names", told, "and there run", live)
           elif kind == "ask" and "cannot go on" in words[2]: self.law(by not in self.fresh, "fresh", by, "asks what now with a message unread"); self.called.discard(by)  # it waits for the person now
     if event[0] == "done" and self.owned.pop(event[1], None): self.law(runs - len(furb.running) or not any(kind == "reply" for kind, *_ in got["calls"]), "owner", event[1], "wakes the model")  # a program that waits for nothing any more can end with it
-    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ"), "command", event[2], "wakes the model")
+    if event[0] == "command": self.law(not any(kind == "reply" for kind, *_ in got["calls"]) or event[2][:5] in ("/stop", "/answ", "/wake", "/step"), "command", event[2], "wakes the model")
     if any(kind == "reply" for kind, *_ in got["calls"]): self.ask("asked")
     self.holds(got); self.ask("laws")
     for e in ends: self.done(e)
@@ -686,6 +687,17 @@ def stays(texts, Walk):
   if "one that nobody read" not in told("other")[-1][1]: return f"the change was read by nobody, and a copy reads {told('other')}"
   w.step("kit", "extra", EXTRA, {}); w.step("kit", "extra", EXTRA.replace("n=1", "n=1, m=2"), {})
   if "m=2" not in str(told("kit extra")[-1]): return f"a verb takes another word, and the agent reads {told('kit extra')}"
+
+@own("a fault in a long line")
+def briefly(texts, Walk):
+  """A fault names its line, and a long statement stands there by its beginning, with no row of marks below it. A short one keeps its marks, which say where in it."""
+  w = Walk(texts, []); w.step("ask", "ask9", "int", "work", [])
+  give = lambda code: w.give(next(n for n, a in w.open.items() if a[0] == "reply"), [code, 100])
+  seen = lambda: next(t for n, t in reversed(w.furb.history) if "ValueError" in t)
+  give(f"x = 1\nint('b' + str({'1 + ' * 300}1))")
+  if "^^" in seen() or len(seen()) > 700 or "line 2" not in seen() or "'b301'" not in seen(): return f"it reads {seen()!r}"
+  give("x = 1 + int('c')")
+  if "^^" not in seen(): return f"of a short one it reads {seen()!r}"
 
 @own("a date")
 def dated(texts, Walk):
