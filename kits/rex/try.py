@@ -9,7 +9,7 @@ keeps tabs with panes as Rex does. Each case has a planted fault.
 # when = "change"
 # reads = ["kits/rex"]
 # ///
-import asyncio, concurrent.futures, json, os, re, subprocess, sys, tempfile, types
+import asyncio, concurrent.futures, json, os, re, signal, subprocess, sys, tempfile, time, types
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FAKE = '''#!%s
@@ -146,7 +146,7 @@ def column(session, place):
     one.hears({'shut': 'ada'})
     same(one.say(auto=['ada', 'bob'], words=words), [], 'the setting says of a pane that he closed')
   finally:
-    one.runs.kill()
+    one.kill()
 
 
 WORLD = '''#!%s
@@ -235,7 +235,7 @@ class Beside:
   """panes.py beside one window."""
   def __init__(self, desk, block, cells):
     self.cells = cells
-    self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=desk.faults)
+    self.runs = subprocess.Popen([sys.executable, '-B', desk.program], cwd=desk.place, env={**desk.env, **({'REX_BLOCK': block} if block else {})}, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=desk.faults, start_new_session=True)
   def ask(self, **said):
     names = said.get('auto') or [said.get('open') or said.get('shows')]
     self.runs.stdin.write((json.dumps({'session': 'home', 'words': {name: ['furb', '--in', 'home', '--agent', name] for name in names}, 'cells': self.cells, 'folder': '~', **said}) + '\n').encode())
@@ -251,6 +251,21 @@ class Beside:
   def say(self, **said):
     self.ask(**said)
     return self.hears()
+  def kill(self):
+    """End it with each rex that it began, and wait until all are gone: one that still waits for a pane writes into the folder while that is taken away."""
+    until = time.monotonic() + 60
+    while True:
+      try:
+        os.killpg(self.runs.pid, signal.SIGKILL)  # again and again, since one that was just being started heard nothing of the first
+      except ProcessLookupError:
+        break
+      except PermissionError:
+        pass  # macOS says so while all are dead and not yet taken
+      self.runs.wait()
+      assert time.monotonic() < until, 'a rex that was killed still runs'
+      time.sleep(.005)
+    self.runs.wait()
+    self.runs.stdout.close()
   def end(self):
     self.runs.stdin.close()
     self.runs.wait()
@@ -384,9 +399,7 @@ def breaks(case, source, faults=None):
       return repr(why)
     finally:
       for one in desk.windows:
-        one.runs.kill()
-        one.runs.wait()
-        one.runs.stdout.close()
+        one.kill()
 
 
 def main():
