@@ -393,7 +393,8 @@ The parser of the interpreter alone says that a statement is complete (95): furb
 last one at the left edge that stands in no triple quote. One with a body, such as `if`, waits for the line that begins the next statement,
 since an `else` can follow. The event carries its text and its place in the reply (88). All the text each time (30) grows with its square, and
 a count of parts (70) cannot tell that one was lost. An event is committed with the effects of its step, so a restart goes on from the last
-place, and no statement runs twice.
+place, and no statement runs twice. Words that can still turn into comments, and a value alone, wait for the end of the reply (90), so a reply
+gives the same result streamed or whole. To run them at once (40) made a fault of what the whole reply repairs.
 
 The statements of a reply are one program, so an `await` that waits holds back those after it. A fault stops the model at once (88): letting it
 write on (30) pays for a text that never runs. The turn then holds exactly what ran. Once a reply is whole, its turn never changes (always
