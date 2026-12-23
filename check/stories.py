@@ -133,11 +133,12 @@ def play(stories, paid=False, again=False, only=None):
   files = checks.tree("stories")
   known, rows = checks.found(files), criteria()
   runs = [*dict.fromkeys(one for story in stories for line in story["lines"] for one in parts(line) if only is None or one in only)]
+  at, seen = ground(), kept()
   whole = [run for run in runs if bare(run) in rows]  # a criterion can take hours, so it is played by its own name alone, after all else and with nothing beside it
   runs = [run for run in runs if run not in whole]
+  runs.sort(key=lambda run: -seen.get(run, {}).get("took", 999))  # the longest first, so that none of minutes begins when all others are done
   if whole and only is None: print(f"left out, since each plays by its own name alone: {', '.join(whole)}")
   furb, root = (str(one.resolve()) for one in landed())  # a landing in the middle changes neither the program nor what the run is said to hold on
-  at, seen = ground(), kept()
   if not again and (held := [run for run in runs if (one := seen.get(run)) and one["good"] and not one["said"].startswith("NOT STEADY") and same(one["at"], at(run))]):
     print(f"{len(held)} hold on these files already, and --again plays them too")
     runs = [run for run in runs if run not in held]
@@ -146,7 +147,7 @@ def play(stories, paid=False, again=False, only=None):
   def keep(run, good, said, began):
     with lock:
       seen = kept()  # another player can have written since
-      seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "said": said[:400]}
+      seen[run] = {"good": good, "at": at(run), "when": time.strftime("%d %b %H:%M"), "took": round(time.monotonic() - began), "said": said[:400]}
       (new := folder() / f"furb-stories.{os.getpid()}").write_text(json.dumps(seen, indent=1))
       new.replace(folder() / "furb-stories.json")
     print(f"{'holds' if good else 'FAILS'} {run} ({time.monotonic() - began:.0f} s)" + (f": {said[:300]}" if not good or said.startswith("NOT STEADY") else ""), flush=True)
