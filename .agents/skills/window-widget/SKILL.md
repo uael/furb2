@@ -72,7 +72,8 @@ return column(paged(column(head, "", *[one(a) for a in rows[first:first + high]]
 - Keep the first row that shows as a state, and move it only when the chosen row would leave the screen. A window that centers the chosen row moves each row at each key, and the second press meets another thing.
 - The foot: when `me.tip` is set, give the foot below, which tells it. Each key there is a piece with `on="key enter"`, so it is a button.
 - These names have an act already: `link ADDRESS` opens it in the browser, `file PATH` with its program, and `open AGENT CALL` folds a call. A pull request named `open https://…` was a press that did nothing.
-- `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `on="tell ran"` takes the wheel and a tip, and no press.
+- `@click("ran")`, `@tip("ran")`, `@menu("ran")` and `@wheel("ran")` hear each thing whose name begins with that word, and get the rest of it. `@wheel` alone gets no name but the rows, below zero upward, as `def _(rows)`. `on="tell ran"` takes the wheel and a tip, and no press.
+- One step can hold many keys and turns of the wheel, and nothing is drawn between them. So a function that moves by what the last frame measured writes the new place into that measure too: 40 turns moved a text by one, and 40 of `pagedown` opened a view 40 times.
 
 ## State
 
