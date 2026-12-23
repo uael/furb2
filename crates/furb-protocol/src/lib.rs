@@ -41,7 +41,7 @@
 //! The key is made by the client, so a line that a person sends twice counts once, also after a restart. The same key with other words is
 //! refused. `{"kept": k, "n": n, "row": r}` says that the log holds it as entry n, which is row r of its agent, and
 //! `{"refused": k, "why": text}` that it changed nothing, such as an answer that is no value of the type. A field that nobody knows is
-//! passed over, and a line that has a key and no request that this daemon knows is refused, with the fields that it does not know.
+//! passed over, and a line that has a key and no request that this daemon knows is refused, with the fields that it has.
 //!
 //! # Commands
 //!
@@ -68,8 +68,8 @@
 //! it back. Its answer names the file, the line, the old value and the new one.
 
 use compio::net::UnixStream;
-use serde_json::Value;
-use std::{fs, io, os, path::PathBuf, process::Child, result};
+use serde_json::{Value, value::RawValue};
+use std::{borrow::Cow, fs, io, os, path::PathBuf, process::Child, result};
 
 mod socket;
 mod fault;
@@ -77,6 +77,9 @@ mod site;
 
 /// The agent that a person speaks to when he names nobody.
 pub const MAIN: &str = "main";
+
+/// Room for the bytes of a client that is larger than this is given back once what filled it is gone.
+pub const KEPT: usize = 256 << 10;
 
 /// Why no session can be reached, or why it refused, in words for a person.
 #[derive(Debug, thiserror::Error)]
@@ -145,8 +148,8 @@ pub enum Stage {
   Ends,
 }
 
-/// What a line of a client asks of a session.
-pub enum Asked {
+/// What a line of a client asks of a session. It borrows from the line, so what is refused or known already takes no memory.
+pub enum Asked<'a> {
   /// Nothing more than what the [`Caller`] holds now.
   Nothing,
   /// To be taken for the guest of this name. Nobody has looked yet whether he may come.
@@ -168,22 +171,24 @@ pub enum Asked {
   /// An event for the agent `to`, such as `["message", "@ada", "", "", "hello"]`.
   Event {
     /// The agent.
-    to: String,
+    to: Cow<'a, str>,
     /// The key of the client, by which the event counts once.
-    key: String,
-    /// The event.
-    words: Vec<Value>,
+    key: Cow<'a, str>,
+    /// The event, as JSON.
+    said: String,
+    /// The line of it, when it is a command.
+    command: Option<Cow<'a, str>>,
   },
   /// An answer to the ask `name` that the agent `to` asked people.
   Answer {
     /// The agent.
-    to: String,
+    to: Cow<'a, str>,
     /// The ask, such as `ask7`.
-    name: String,
+    name: Cow<'a, str>,
     /// The key of the client, by which the answer counts once.
-    key: String,
+    key: Cow<'a, str>,
     /// The answer.
-    value: Value,
+    value: &'a RawValue,
   },
 }
 
@@ -293,18 +298,19 @@ impl Caller {
 
   /// Reads one line of this client, who holds the right `may` now, or gives the key of that line and why it cannot be. `owner` is who can
   /// give him more. What the client tells of itself stands in the fields after it.
-  pub fn asked(&mut self, line: &str, may: May, owner: &str) -> result::Result<Asked, (String, String)> {
+  pub fn asked<'a>(&mut self, line: &'a str, may: May, owner: &str) -> result::Result<Asked<'a>, (Cow<'a, str>, String)> {
     self.read(line, may, owner)
   }
 }
 
-/// The next whole lines of a client, with the start of the one after them, or nothing once he left. Give that start back as `rest`.
-pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
+/// What a client wrote after `rest`, with where its last whole line ends, or nothing once he left. Take the lines away, and give what is
+/// left back as `rest`: it is the start of the next line, and the same memory takes what comes.
+pub async fn lines(stream: &UnixStream, rest: Vec<u8>) -> Option<(usize, Vec<u8>)> {
   socket::lines(stream, rest).await
 }
 
-/// Writes to a client, and says whether he is still there. After the `last` bytes he reads an end.
-pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> bool {
+/// Writes to a client, and says whether he is still there. After the `last` bytes he reads an end. It gives the memory of the bytes back.
+pub async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec<u8>) {
   socket::send(stream, bytes, last).await
 }
 

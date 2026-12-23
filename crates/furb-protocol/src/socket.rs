@@ -1,15 +1,26 @@
 //! socket: how a line becomes what a client asks, and how bytes go through the socket. The contract says what each line means.
-use crate::{Asked, Caller, Look, MAIN, May, Stage};
-use compio::{BufResult, io::{AsyncRead as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
-use serde::Deserialize;
-use serde_json::{Value, json};
-use std::collections::BTreeMap;
+use crate::{Asked, Caller, KEPT, Look, MAIN, May, Stage};
+use compio::{BufResult, io::{AsyncReadExt as _, AsyncWrite as _, AsyncWriteExt as _}, net::UnixStream};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json, value::RawValue};
+use std::{borrow::Cow, collections::BTreeMap};
 
 /// A line longer than this ends its connection.
 const MOST: usize = 32 << 20;
+/// So much of it is read at once.
+const PART: usize = 16 << 10;
+
+/// The JSON of an event, in one text of its own, since the log and the agent take it later.
+fn said(words: &impl Serialize) -> String {
+  serde_json::to_string(words).unwrap_or_default()
+}
+
+/// A text of a line, which stands in it as it is unless a sign of it is escaped.
+#[derive(Deserialize, Serialize)]
+struct Word<'a>(#[serde(borrow)] Cow<'a, str>);
 
 #[derive(Deserialize)]
-struct Line {
+struct Line<'a> {
   login: Option<String>,
   #[serde(default)]
   window: bool,
@@ -20,31 +31,33 @@ struct Line {
   look: Option<String>,
   files: Option<Vec<String>>,
   paths: Option<String>,
-  #[serde(default, rename = "for")]
-  reader: String,
-  #[serde(default)]
-  key: String,
-  #[serde(default)]
-  to: String,
-  #[serde(default)]
-  about: String,
-  say: Option<String>,
-  ask: Option<String>,
-  command: Option<String>,
-  #[serde(default)]
-  answer_type: String,
-  #[serde(default)]
-  first_programs: Vec<String>,
-  stop: Option<String>,
-  answer: Option<String>,
-  #[serde(default)]
-  value: Value,
-  /// The fields that nobody knows here, as a newer client writes them.
-  #[serde(flatten)]
-  more: BTreeMap<String, Value>,
+  #[serde(borrow, default, rename = "for")]
+  reader: Cow<'a, str>,
+  #[serde(borrow, default)]
+  key: Cow<'a, str>,
+  #[serde(borrow, default)]
+  to: Cow<'a, str>,
+  #[serde(borrow, default)]
+  about: Cow<'a, str>,
+  #[serde(borrow)]
+  say: Option<Word<'a>>,
+  #[serde(borrow)]
+  ask: Option<Word<'a>>,
+  #[serde(borrow)]
+  command: Option<Word<'a>>,
+  #[serde(borrow, default)]
+  answer_type: Cow<'a, str>,
+  #[serde(borrow, default)]
+  first_programs: Vec<Word<'a>>,
+  #[serde(borrow)]
+  stop: Option<Word<'a>>,
+  #[serde(borrow)]
+  answer: Option<Word<'a>>,
+  #[serde(borrow, default)]
+  value: Option<&'a RawValue>,
 }
 
-impl Line {
+impl Line<'_> {
   fn needs(&self) -> May {
     if self.command.is_some() {
       May::Command
@@ -96,9 +109,9 @@ pub(crate) fn ago(seconds: f64) -> String {
 
 impl Caller {
   /// A login comes before all else, so nothing that a guest says can hold one.
-  pub(crate) fn read(&mut self, line: &str, may: May, owner: &str) -> Result<Asked, (String, String)> {
-    let line: Line = serde_json::from_str(line).map_err(|why| (String::new(), why.to_string()))?;
-    let key = line.look.as_ref().unwrap_or(&line.key).clone();
+  pub(crate) fn read<'a>(&mut self, text: &'a str, may: May, owner: &str) -> Result<Asked<'a>, (Cow<'a, str>, String)> {
+    let line: Line = serde_json::from_str(text).map_err(|why| (Cow::Borrowed(""), why.to_string()))?;
+    let key = line.look.clone().map_or_else(|| line.key.clone(), Cow::Owned);
     let fresh = self.stage == Stage::Fresh;
     if fresh {
       self.stage = Stage::Speaks;
@@ -110,10 +123,10 @@ impl Caller {
     if may < needs {
       return Err((key, format!("you may {} here, and not {}: {owner} can change that with /allow {} {}", may.word(), needs.word(), self.who.trim_start_matches('@'), needs.word())));
     }
-    self.wants(line, may).map_err(|why| (key, why))
+    self.wants(line, text, may).map_err(|why| (key, why))
   }
 
-  fn wants(&mut self, line: Line, may: May) -> Result<Asked, String> {
+  fn wants<'a>(&mut self, line: Line<'a>, whole: &str, may: May) -> Result<Asked<'a>, String> {
     if let Some(from) = line.entries {
       (self.from, self.last, self.stage) = (Some(from), line.last, if line.window { Stage::Window } else { Stage::Speaks });
     }
@@ -130,55 +143,54 @@ impl Caller {
       };
       return Ok(Asked::Look { key, look });
     }
-    let to = if line.to.is_empty() { MAIN.to_owned() } else { line.to };
-    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, entries, more, .. } = line;
+    let to = if line.to.is_empty() { Cow::Borrowed(MAIN) } else { line.to };
+    let Line { key, about, reader, say, ask, command, answer_type, first_programs, stop, answer, value, entries, .. } = line;
     if key.is_empty() && [&say, &ask, &command, &stop, &answer].iter().any(|one| one.is_some()) {
       return Err("an event needs a key".to_owned());
     }
     if let Some(name) = answer {
-      return Ok(Asked::Answer { to, name, key, value });
+      return Ok(Asked::Answer { to, name: name.0, key, value: value.unwrap_or(RawValue::NULL) });
     }
-    let words = if let Some(text) = say {
-      vec![json!("message"), json!(self.who), json!(reader), json!(about), json!(text)]
+    let said = if let Some(text) = say {
+      said(&("message", &self.who, reader, about, text))
     } else if let Some(text) = ask {
-      vec![json!("ask"), Value::Null, json!(if answer_type.is_empty() { "str" } else { &answer_type }), json!(text), json!(first_programs), json!(self.who)]
-    } else if let Some(text) = command {
-      vec![json!("command"), json!(self.who), json!(text)]
+      said(&("ask", (), if answer_type.is_empty() { "str" } else { &answer_type }, text, first_programs, &self.who))
+    } else if let Some(text) = &command {
+      said(&("command", &self.who, text))
     } else if let Some(name) = stop {
-      vec![json!("stop"), json!(name)]
+      said(&("stop", name))
     } else if key.is_empty() || entries.is_some() {
       return Ok(Asked::Nothing);
     } else {
       // Who sent a key waits for what comes of it, so what this daemon does not know is said and not passed over.
-      let named: Vec<&str> = more.keys().map(String::as_str).collect();
-      return Err(format!("this furb knows no request in that line, whose fields it does not know are: {}", if named.is_empty() { "none".to_owned() } else { named.join(", ") }));
+      let named: BTreeMap<String, Value> = serde_json::from_str(whole).map_err(|why| why.to_string())?;
+      return Err(format!("this furb knows no request in a line with the fields {}", named.into_keys().collect::<Vec<_>>().join(", ")));
     };
-    Ok(Asked::Event { to, key, words })
+    Ok(Asked::Event { to, key, said, command: command.map(|text| text.0) })
   }
 }
 
-/// The next whole lines, with what came after them, or nothing once the other side left.
-pub(crate) async fn lines(stream: &UnixStream, mut rest: Vec<u8>) -> Option<(Vec<String>, Vec<u8>)> {
+/// What a client wrote, up to where its last whole line ends, or nothing once it left. The room is the same at each read.
+pub(crate) async fn lines(mut stream: &UnixStream, mut text: Vec<u8>) -> Option<(usize, Vec<u8>)> {
+  text.shrink_to(KEPT);
   loop {
-    if let Some(end) = rest.iter().rposition(|byte| *byte == b'\n') {
-      let after = rest.split_off(end + 1);
-      let lines = String::from_utf8_lossy(&rest).lines().map(str::to_owned).collect();
-      return Some((lines, after));
-    }
-    let mut stream = stream;
-    let BufResult(got, more) = stream.read(Vec::with_capacity(16 << 10)).await;
-    if got.is_ok_and(|size| size > 0) && rest.len() < MOST {
-      rest.extend_from_slice(&more);
-    } else {
+    let before = text.len();
+    text.reserve(PART);
+    let BufResult(got, more) = stream.append(text).await;
+    text = more;
+    if got.is_err() || text.len() == before || before >= MOST {
       return None;
     }
+    if let Some(end) = text.iter().skip(before).rposition(|byte| *byte == b'\n') {
+      return Some((before + end + 1, text));
+    }
   }
 }
 
-pub(crate) async fn send(stream: &UnixStream, bytes: Vec<u8>, last: bool) -> bool {
-  let mut stream = stream;
-  let well = stream.write_all(bytes).await.0.is_ok();
-  if last { stream.shutdown().await.is_ok() && well } else { well }
+pub(crate) async fn send(mut stream: &UnixStream, bytes: Vec<u8>, last: bool) -> (bool, Vec<u8>) {
+  let BufResult(got, bytes) = stream.write_all(bytes).await;
+  let ended = !last || stream.shutdown().await.is_ok();
+  (got.is_ok() && ended, bytes)
 }
 
 pub(crate) fn replied(out: &str) -> Result<Value, String> {

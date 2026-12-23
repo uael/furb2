@@ -30,7 +30,7 @@ impl Session {
   /// daemon lives, so a start after a kill knows since when he is gone.
   pub(super) fn presence(&mut self) -> Result<()> {
     let now = now();
-    for one in self.clients.values_mut().filter(|one| one.caller.stage == Stage::Window && now > one.heard + SILENT) {
+    for one in self.clients.values_mut().filter(|one| one.caller.stage == Stage::Window && now > one.spoke + SILENT) {
       one.end();
     }
     let here: BTreeSet<String> = self.clients.values().filter(|one| one.caller.stage == Stage::Window).map(|one| one.caller.who.clone()).collect();
@@ -55,11 +55,10 @@ impl Session {
   }
 
   /// A command that the session does itself, so it acts also while an agent computes or cannot go on: `/allow bob read`.
-  pub(super) fn ordered(&mut self, event: &Event) -> Result<bool> {
-    let Ok((kind, by, line)) = serde_json::from_str::<(String, String, String)>(&event.said) else { return Ok(false) };
+  pub(super) fn ordered(&mut self, event: &Event, line: &str) -> Result<bool> {
     let words: Vec<&str> = line.split_whitespace().collect();
-    let ("command", ["/allow", name, may]) = (kind.as_str(), words.as_slice()) else { return Ok(false) };
-    let got = self.allow(&by, (name, may), event.key.as_deref())?;
+    let (Some(by), ["/allow", name, may]) = (event.key.as_deref().and_then(who), words.as_slice()) else { return Ok(false) };
+    let got = self.allow(by, (name, may), event.key.as_deref())?;
     if let Some((client, key)) = &event.client && let Some(one) = self.clients.get_mut(client) {
       match got {
         Ok(text) => one.put(&json!({"kept": key, "text": text})),

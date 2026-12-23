@@ -2,6 +2,7 @@
 //! wakes: a right counts from the moment at which its row stands, also while an agent computes or cannot go on.
 use crate::{Fault, Result};
 use furb_config::near;
+use furb_log::kind;
 use furb_machine::files::Outcome;
 use furb_protocol::{May, ago, person};
 use serde_json::{Value, json};
@@ -24,8 +25,11 @@ pub(crate) fn needs(kind: &str, said: &str) -> May {
 /// An event as an agent hears it. The row of an ask names the person who asked in a sixth word, and here the text names him, so an engine
 /// that an older build gave to an agent takes it as it is.
 pub(crate) fn spoken(said: &str) -> Cow<'_, str> {
+  if kind(said) != "ask" {
+    return Cow::Borrowed(said);
+  }
   match serde_json::from_str::<(String, String, String, String, Value, String)>(said) {
-    Ok((kind, id, answer_type, text, first_programs, who)) if kind == "ask" => Cow::Owned(json!([kind, id, answer_type, format!("{text}\n[{who} asks]"), first_programs]).to_string()),
+    Ok((kind, id, answer_type, text, first_programs, who)) => Cow::Owned(json!([kind, id, answer_type, format!("{text}\n[{who} asks]"), first_programs]).to_string()),
     _ => Cow::Borrowed(said),
   }
 }
