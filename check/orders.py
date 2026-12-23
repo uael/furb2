@@ -1010,6 +1010,37 @@ def interrupts(texts, Walk):
   name = asked()[0]; w.wrote[name] = ["def f():\n  return 1\n", 9]; w.step("wrote", name, 0, "def f():\n"); w.step("message", "@ada", "", "", "more")
   if asked()[0] != name: return "what the model writes is cut"
 
+@own("a program is undone and its room is told")
+def tells(texts, Walk):
+  """The host undoes a step of a program that waits, after its answer was given. The agent is asked, since it must read that."""
+  w = Walk(texts, []); w.say(""); [name] = w.open; w.give(name, ["say('done'); await asyncio.sleep(100)", 100])
+  if any(a[0] == "reply" for a in w.open.values()): return f"before it there runs {w.open}"
+  w.undone(name)
+  if [a[:2] for a in w.open.values()] != [("reply", "room")]: return f"after it there runs {w.open}"
+
+@own("what waits at that moment")
+def waited(texts, Walk):
+  """An agent goes back to while a program and a kit wait. The program is over, and the kit goes on."""
+  w = Walk(texts, [], keeps=True)
+  w.kits["lent"] = ["lent", "@on('message')\nasync def _waits(*_): await asyncio.sleep(5); to_inbox('lent', 'the kit went on')", {}]; w.step("kit", *w.kits["lent"])
+  w.say(""); w.give(next(n for n, a in w.open.items() if a[0] == "reply"), ["await asyncio.sleep(5); to_inbox('old', 'the program went on')", 100]); w.step("message", "@ada", "@people", "", "hi")
+  w.back(types.SimpleNamespace(choice=lambda marks: marks[-1]))
+  for _ in range(3): w.clock is None or w.tick()
+  if (told := [who for who, _ in w.furb.history + w.furb.inbox if who in ("old", "lent")]) != ["lent"]: return f"after it goes on {told}"
+
+@own("a message to an ask that ends")
+def moves_on(texts, Walk):
+  """A person speaks to an ask that ends before its model read him. The room is asked for it, also one that was stuck."""
+  for why in "", "refused: no":
+    w = Walk(texts, []); w.step("ask", "ask8", "int", "one", []); w.step("ask", "ask9", "int", "two", []); asked = lambda: next(((n, a[1]) for n, a in w.open.items() if a[0] == "reply"), (None, None))
+    for _ in range(2): w.give(asked()[0], [f"await bash({asked()[1]!r}); answer(1)", 100])
+    w.step("message", "judge", "ask8", "", "a word"); name = asked()[0]
+    w.wrote[name] = ["def f():\n  return 1\n", 9]; w.step("wrote", name, 0, "def f():\n"); w.furb.asks["room"].why = why
+    w.step("message", "@ada", "ask9", "", "and you?"); w.give(next(n for n, a in w.open.items() if a[0] == "bash" and a[1] == "ask9"), [0, "ok"])
+    if asked()[0] != name: return f"what the model writes is cut, and there runs {w.open}"
+    w.give(name, ["def f():\n  return 1\n", 100])
+    if asked()[1] != "room": return f"after an ask that ended, with a room that says {why!r}, there runs {w.open}"
+
 @own("a room that was asked at that moment")
 def returned(texts, Walk):
   """An agent goes back to while its room was asked. That reply is let go, so the room is asked again."""

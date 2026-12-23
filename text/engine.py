@@ -308,7 +308,7 @@ async def run(p, name, parts):
 
 # What follows is in no text that you read at your start. await read("furb:text/engine.py", defined()) names it.
 
-_exact = Text.replace
+_exact = Text.replace  # it holds no super(): a new text in an open agent gives this body a class of which no older Text is one
 
 def _replace(self, old, new, *count, **named):
   """The library takes a Text for any str, so there it replaces as a str does. What a program or a kit names must stand in it."""

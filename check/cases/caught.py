@@ -3,7 +3,7 @@ def caught(s):
   kit = s.folder / "h/kits/breaks"; kit.mkdir()
   (kit / "kit.toml").write_text('about = "It breaks."\ndefault = true\n')
   (kit / "agent.py").write_text('"""breaks: a verb with a fault."""\ndef divided(): return 1 / 0\ndef refused(): raise Refused("not so")\n')
-  s.gives("/reload")
+  s.gives("/reload")  # an open session takes a new kit by that alone, and not by a restart
   got = s.answer(s.ask("a", """for n in range(3):
   try: divided()
   except Exception: pass

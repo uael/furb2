@@ -4,6 +4,9 @@ Each line here is paid at each reply of each agent of everybody who uses furb. L
 
 - A model reads `engine.py` at its start down to the line that begins `# What follows is in no text`. What no model must know to call or to judge stands below it, with a `_` before its name. It runs all the same, and `read("furb:text/engine.py", defined())` shows it.
 - A line of `text/` or of a kit stands elsewhere word for word: `check/aware.toml` quotes it, and planted faults replace it. When you change such a line, search for it in `check/`, and play `awarely` and the planted faults.
+- Before you land a change of `engine.py` or of the kernel, play `orders.py 60 7` last and read all that it prints. A planted fault names a line word for word, and one whose place is gone ends that check for everyone. A `tail` hides it.
+- Others change kits in the same tree, and what they have half written breaks a scene here. So prove a change on `git archive HEAD` in a folder of its own, with only your files over it. To see a case of `check/breaks.py` fail on an older engine, put that folder beside the repository: a socket below a longer path does not open.
+- A fault that only the random orders see costs 3,000 walks each time that nothing sees it, and the next change of a walk hides it. Give it a scene.
 - In seconds, with no build: `uv run -q --no-project -p 3.15 python -B check/orders.py 60 7` plays the scenes and 60 walks, and `uv run -q --no-project --with tiktoken python check/size.py` counts against the walls.
 - **Changes of `text/` and of the kits that are on for all** land together, since a new text at the front of a request makes each open agent pay its whole past again.
 
