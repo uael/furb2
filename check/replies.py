@@ -36,7 +36,7 @@ ANSWERED = [  # of an ask that takes a str
   ("bash(ls -la)", False), ("import os,\nprint 1", False), ("for x in y print(x)", False), ("\n<parameter_placeholder>", False), ("<b>Fixed.</b>", True),
 ]
 PLANTS = [
-  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("a tag alone is the answer", "not ran and said and", "not ran and text.strip() and"), ("words are the answer while its commands run", " and not p.live(furb.calls)", ""),
+  ("an answer in words is refused", 'to == "answer" and', "False and"), ("what an agent does next is taken for its answer", "(?i)\\b(i'll|i will|i am going to|i'm going to|let me|let's|next,? i|now i)", "(?i)\\b(zzz)"), ("a tag alone is the answer", "not ran and said and", "not ran and text.strip() and"), ("words are the answer once a program ran", " and not p.last", ""),
   ("words alone in the room raise", 'to == "say" and speech(rows) or', "False or"), ("a broken program is said in the room", '"=" not in row and ', ""),
   ("a broken statement is taken for words", "fault([row]) and not misspelled(row) and not keyword.iskeyword(row.split()[0]) ", "fault([row]) "), ("an open bracket is taken for words", 'all(text.count(a) == text.count(b) for a, b in ("()", "[]", "{}")) and ', ""),
   ("a program that is indented as a whole is refused", 'textwrap.dedent("\\n".join(rows[head:]))', '"\\n".join(rows[head:])'), ("a program that is right is changed", "  if fault(rows) is None: return \"\\n\".join(acting(rows, ran))\n", ""),
@@ -69,12 +69,12 @@ def faults(texts):
     got = walk.kernel.mended(text, "answer")
     if got != (f"answer({text.strip()!r})" if want else text): bad.append(f"as an answer {text!r}: {got!r}")
   for answer_type, ends in ("str", True), ("int", False):
-    for runs in "", "job = bash('x')":
+    for runs in "", "job = bash('x')", "seen = 1":
       asked = Walk(texts, []); asked.step("ask", "ask9", answer_type, "do it", [])
       give = lambda code: asked.give(next(n for n, (kind, *_) in asked.open.items() if kind == "reply"), [code, 1])
       if runs: give(runs + "\nprint(1)")
       give("The port is 8080.")
-      if ("ask9" not in asked.answer_types) != (ends and not runs): bad.append(f"words alone for {answer_type} while {runs or 'nothing'} runs leave open {[*asked.answer_types]}")
+      if ("ask9" not in asked.answer_types) != (ends and not runs): bad.append(f"words alone for {answer_type} after {runs or 'nothing'} leave open {[*asked.answer_types]}")
   talk = Walk(texts, [])
   talk.step("message", "@ada", "", "", "hi")
   talk.give(next(n for n, (kind, *_) in talk.open.items() if kind == "reply"), ["It is done.", 1])
@@ -87,7 +87,7 @@ def faults(texts):
 WHOLE = {**TEXTS, "kernel": KERNEL}
 bad = faults(WHOLE)
 print("\n".join(bad) or f"{len(CASES) + len(SPOKEN) + len(ANSWERED) + 15} cases hold")
-ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == program.get(): ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
+ENGINE_PLANTS = [("a broken reply is not told what a reply is", 'if getattr(x, "filename", "") == (program.get() or None): ', "if False: "), ("an agent never reads what its program told", 'to_inbox("told", str(text))', "pass"), ("an agent reads twice what it told", "if not any(t[0] == program.get() and str(text) in t[1] for t in history): ", "")]
 for where, name, old, new in [("kernel", *one) for one in PLANTS] + [("engine", *one) for one in ENGINE_PLANTS]:
   there = WHOLE[where].count(old) == 1
   if not there or not faults({**WHOLE, where: WHOLE[where].replace(old, new)}): bad.append(name); print(f"planted: {name}: {'NOT SEEN' if there else 'its place is gone'}")

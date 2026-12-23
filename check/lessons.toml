@@ -31,6 +31,7 @@ held = [
   { law = "A damaged snapshot is made again, since it is only a cache.", case = "check/breaks.py damaged", at = "crates/furb-agent", line = 'digest(memory) == file.note', instead = 'digest(memory) == file.note || true' },
   { law = "A command whose supervisor was killed ends as lost, never as an empty output.", case = "check/breaks.py supervisor", at = "crates/furb-machine", line = 'if how == How::Ended { How::Lost } else { how }', instead = 'how' },
   { law = "A log of a newer build is refused by its version, and one of an older build is taken along.", case = "check/breaks.py tables", at = "crates/furb-log", line = 'if version > VERSION {', instead = 'if version > VERSION && false {' },
+  { law = "A note between two steps is no answer.", case = "check/breaks.py notes" },
   { law = "A reply whose provider ended before it did is a fault.", at = "crates/furb-protocol", line = "the provider ended before its reply did" },
   { law = "A pipe whose first part fails is told as failed.", case = "check/breaks.py pipe", at = "crates/furb-session", line = '"-o", "pipefail"', instead = '"+o", "pipefail"' },
   { law = "A call with words of another type is refused alone, and empties no file.", case = "check/breaks.py bad" },

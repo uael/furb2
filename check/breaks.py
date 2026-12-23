@@ -1137,7 +1137,7 @@ def full(s):
   s.env, s.place = own; s.begin_again()
 
 @case
-def folders(s):
+def job_folders(s):
   """The folder of each job stayed for ever, and that of a reply held its whole conversation: 64 of the 118 MB of a session of 80 minutes."""
   (s.folder / "h/kits/scripted/words").write_text("\n---\n".join(['await bash("true")'] * 6 + ['answer("done")']))
   [got] = s.send({"key": "r", "to": "main", "ask": "r"})
@@ -1206,7 +1206,7 @@ answer(1)""")
   law(s.file("late") is None, "the work of a stopped ask went on")
 
 @case
-def unread(s):
+def unheard(s):
   """A write replaced a text of another person that a read had brought, and that its agent had not heard yet."""
   (s.work / "x").write_text("v1")
   s.answer(s.ask("a", "await read('x')\nanswer(1)"))

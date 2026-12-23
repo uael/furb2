@@ -258,7 +258,7 @@ def acting(rows, ran=False):
   return ["# " + row if row.strip() else "" for row in rows] + ["raise Refused('This reply is a value alone, which does nothing: write Python that acts, such as await bash(command) or answer(value)')"]
 
 def mended(text, to="", ran=False):
-  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn. For any other ask they stay a fault, since they answer nothing. A call of a tool becomes a fault that says what to write."""
+  """The program of a reply. A model can write words before it or after it. They become comments, and a program that is indented as a whole moves to the left, so each line keeps its number, and in its past it reads programs alone. Words alone are said in the room, where they end its turn, and answer an ask of which no program ran. Once a program ran for an ask they are a fault: a note between two steps once ended the work of hours. A call of a tool becomes a fault that says what to write."""
   rows = text.split("\n")
   aside = lambda part: ["# " + row.strip() if re.match(r"\s*\w", row) else "" for row in part]
   if fault(rows) is None: return "\n".join(acting(rows, ran))
@@ -278,7 +278,7 @@ def mended(text, to="", ran=False):
 
 def pieces(text, last=False, p=None, ran=False):
   """The statements at the top of what a model wrote, each with the lines before it, and the rest, which is no whole statement yet. One with a body goes on until a line at the left edge begins another. A fault of form is a piece too, so all that stands before it runs. While words can still become comments, they wait for the end."""
-  rows = re.findall(r".*\n|.+$", mended(text, "say" if p and p.id == "room" else "answer" if p and p.answer_type is str and not p.live(furb.calls) else "", ran) if last else text)
+  rows = re.findall(r".*\n|.+$", mended(text, "say" if p and p.id == "room" else "answer" if p and p.answer_type is str and not p.last else "", ran) if last else text)
   bare, end = [row.removesuffix("\n") for row in rows], len(rows)
   while end and (at := fault(bare[:end])): end = next((n for n in range(min(end, at) - 1, 0, -1) if re.match(r"(?!(else|elif|except|finally)\b)[^\s#)\]}]", bare[n])), 0)
   cuts, tree = [0], ast.parse("".join(rows[:end])).body

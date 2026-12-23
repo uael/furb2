@@ -684,7 +684,7 @@ def _source(name, code):
 
 def _fault(x):
   """A fault as you read it: the lines of your programs and of kits that led there, and the place itself, unless furb refused what they asked."""
-  if getattr(x, "filename", "") == program.get(): x.add_note("A reply is one Python program, with no prose")
+  if getattr(x, "filename", "") == (program.get() or None): x.add_note("A reply is one Python program, with no prose" + ", and answer(value) ends your ask" * (asking.get().id != "room"))
   told = [traceback.TracebackException.from_exception(x)]
   for one in told:
     own = [f for f in one.stack if f.filename in _yours][-3:]
